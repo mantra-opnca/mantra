@@ -485,6 +485,7 @@ fn opnca_s_metrics_join_mantra_s_in_one_check() {
         model_id: SemanticId("m".into()),
         model_hash: "sha256:m".into(),
         provenance: SimulationProvenance {
+            process_noise: None,
             rng_algorithm: "none".into(),
             seed: 3,
             replicates: 2,

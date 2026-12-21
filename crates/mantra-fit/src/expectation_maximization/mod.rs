@@ -112,6 +112,11 @@ fn draw_m_step_family_refusal(family: LikelihoodFamily) -> Option<&'static str> 
             "a time_to_event record reads its cumulative hazard from the subject's solve, and the \
              stage's recovery on one is not shown (issues #355, #387)",
         ),
+        // Issue #22: the stochastic stages are not taught the Kalman innovation law.
+        LikelihoodFamily::KalmanInnovation => Some(
+            "a plan with process noise is scored by the subject-level Kalman innovation law, \
+             which the stochastic stages are not taught (issue #22, slice 1)",
+        ),
         LikelihoodFamily::UserDefined => None,
     }
 }
@@ -128,6 +133,7 @@ fn continuous_only_refuses(family: LikelihoodFamily) -> bool {
         | LikelihoodFamily::ObservedLagLikelihood
         | LikelihoodFamily::HiddenMarkovLikelihood
         | LikelihoodFamily::HiddenMarkovMember
+        | LikelihoodFamily::KalmanInnovation
         | LikelihoodFamily::TimeToEvent => true,
         LikelihoodFamily::Distribution(family) => family.is_discrete(),
         LikelihoodFamily::UserDefined => false,

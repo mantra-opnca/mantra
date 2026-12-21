@@ -501,6 +501,8 @@ fn lower_component(
             state_units: Default::default(),
             reactions: Vec::new(),
             assignments: Vec::new(),
+            // A closed-form kernel declares no process noise.
+            process_noise: None,
         },
         volume,
     ))

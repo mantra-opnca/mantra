@@ -192,6 +192,7 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
                 dose_compartment: SemanticId("Central".into()),
             },
             assignments: Vec::new(),
+            process_noise: None,
         }],
         endpoints: vec![Endpoint {
             unit: None,

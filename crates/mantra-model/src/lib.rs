@@ -51,6 +51,7 @@ mod population_values;
 #[cfg(test)]
 mod positive_zero;
 mod prior_factors;
+pub mod process_noise;
 pub mod processed_values;
 pub mod reactions;
 pub mod tangent;
@@ -2339,6 +2340,11 @@ pub enum StructuralComponent {
         /// unchanged.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         assignments: Vec<StateAssignment>,
+        /// Declared process noise (issue #22, the SDE slice; `process_noise.rs`): named Wiener
+        /// drivers and a diffusion matrix, `dX = f dt + G dW`. Omitted by every deterministic
+        /// package, whose canonical form and semantic hash are unchanged.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        process_noise: Option<process_noise::ProcessNoise>,
     },
     /// A central compartment plus `peripherals.len()` distributional peripheral compartments
     /// (connected only to central — no peripheral-peripheral coupling, reversible exchange) and
@@ -4048,6 +4054,9 @@ pub enum LikelihoodFamily {
     TimeToEvent,
     /// A user-authored `custom` likelihood: its distribution is whatever its expressions say.
     UserDefined,
+    /// An endpoint of a plan with process noise (issue #22, `process_noise.rs`): scored only by
+    /// the subject-level Kalman innovation law, never record by record.
+    KalmanInnovation,
 }
 
 impl LikelihoodFamily {
@@ -4065,6 +4074,7 @@ impl LikelihoodFamily {
             Self::HiddenMarkovMember => "hidden_markov_member",
             Self::TimeToEvent => "time_to_event",
             Self::UserDefined => "custom",
+            Self::KalmanInnovation => "kalman_innovation",
         }
     }
 }
@@ -5243,6 +5253,9 @@ pub struct CompiledOdeComponent {
     /// The verified reaction declaration (issue #329, slice 3), or `None` where the component
     /// declares none.
     pub reactions: Option<reactions::CompiledReactions>,
+    /// The declared process noise as compilation resolved it (issue #22), or `None` for a
+    /// deterministic component.
+    pub process_noise: Option<Box<process_noise::CompiledProcessNoise>>,
 }
 
 impl CompiledOdeComponent {
@@ -13020,6 +13033,15 @@ state"
             ));
         };
         affine_form_forward(form, fixed, random, scratch)
+    }
+
+    /// The `generic_ode` component's declared process noise (issue #22), or `None` for a
+    /// deterministic plan.
+    pub fn process_noise(&self) -> Option<&process_noise::CompiledProcessNoise> {
+        match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => kernel.process_noise.as_deref(),
+            _ => None,
+        }
     }
 
     /// The feed-forward affine block of a `generic_ode` component (issue #437), or why it has none;
@@ -21131,7 +21153,7 @@ masking to the active one; pick one IOV representation"
                 "multi-component execution is not supported by the initial compiler".into(),
             ));
         }
-        let kernel = match &self.components[0] {
+        let mut kernel = match &self.components[0] {
             StructuralComponent::OneCompartmentLinear {
                 id,
                 administration,
@@ -21232,6 +21254,7 @@ declare exactly one"
                 state_units: _,
                 reactions,
                 assignments: _,
+                process_noise: declared_process_noise,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
                 if compartments.is_empty() {
@@ -21541,8 +21564,52 @@ declare exactly one"
                 };
                 let jacobian_nonzeros =
                     jacobian_structural_nonzeros(compartments, derivatives, &tape_definitions);
+                // Issue #22: declared process noise, resolved against the declared compartments.
+                let process_noise = match declared_process_noise {
+                    Some(declared) => {
+                        let entries: Vec<Expression> = declared
+                            .diffusion
+                            .values()
+                            .flat_map(|row| row.values().cloned())
+                            .collect();
+                        validate_ode_component_references(
+                            &compartment_set,
+                            &entries,
+                            &definitions,
+                            &fixed,
+                            &random_set,
+                        )?;
+                        let kept_on_integrator = if has_processed {
+                            Some("it declares processed values")
+                        } else if self.has_dose_inputs() {
+                            Some("it declares a dose input that changes between events")
+                        } else {
+                            None
+                        };
+                        Some(Box::new(process_noise::compile(
+                            declared,
+                            &process_noise::Context {
+                                model: self,
+                                component: id,
+                                compartments: declared_compartments,
+                                definitions: &tape_definitions,
+                                event_scoped: &event_scoped_parameters,
+                                affine_state: &affine_state,
+                                outputs: &outputs,
+                                kept_on_integrator,
+                                transit_dosed: matches!(
+                                    compiled_dosing,
+                                    CompiledGenericOdeDosing::Transit { .. }
+                                ),
+                                clock_switches: !clock_switches.is_empty(),
+                            },
+                        )?))
+                    }
+                    None => None,
+                };
                 CompiledComponent::GenericOde(CompiledOdeComponent {
                     id: id.clone(),
+                    process_noise,
                     jacobian_nonzeros,
                     reactions: compiled_reactions,
                     compartments: compartments.clone(),
@@ -22153,6 +22220,14 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                 time_to_event: None,
             });
             residual_offset += residual_ids.len();
+        }
+        // Issue #22: a plan with process noise scores no record by itself.
+        if let CompiledComponent::GenericOde(ode) = &mut kernel {
+            process_noise::rewrite_endpoints(
+                ode.process_noise.as_deref_mut(),
+                self,
+                &mut compiled_endpoints,
+            );
         }
         if compiled_endpoints.is_empty() {
             return Err(MantraError::Validation(
@@ -30887,6 +30962,11 @@ selector_text!(RtrCurvature, "RTR curvature", {
     Exact => "exact";
     Adaptive => "adaptive";
 });
+use process_noise::KalmanInformationRoute;
+selector_text!(KalmanInformationRoute, "Kalman information route", {
+    SensitivityFilter => "sensitivity-filter";
+    JointCovariance => "joint-covariance";
+});
 
 impl RtrCurvature {
     pub fn is_default(&self) -> bool {
@@ -31574,6 +31654,20 @@ pub struct RuntimePolicy {
         skip_serializing_if = "is_default_max_quadrature_points_per_subject"
     )]
     pub max_quadrature_points_per_subject: usize,
+    /// The Euler-Maruyama grid for simulating a plan with process noise (issue #22,
+    /// [`process_noise::SdeGrid`]). Read only by that simulator, which refuses a policy without
+    /// one rather than choose a step; absent otherwise, and a policy that declares none
+    /// serializes as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sde_grid: Option<process_noise::SdeGrid>,
+    /// How the exact expected information of the Kalman innovation law (issue #22) is computed:
+    /// the sensitivity filter (default) or the declared joint covariance. The same matrix either
+    /// way; read only for a plan with process noise.
+    #[serde(
+        default,
+        skip_serializing_if = "process_noise::KalmanInformationRoute::is_default"
+    )]
+    pub sde_information_route: process_noise::KalmanInformationRoute,
     /// Set by `rtr`'s adaptive phase on a private copy of the policy; never part of a serialized
     /// policy. See [`LogDetHessianModel`].
     #[serde(skip)]
@@ -31622,6 +31716,8 @@ impl Default for RuntimePolicy {
             occasion_latent_treatment: OccasionLatentTreatmentMode::default(),
             rtr_curvature: RtrCurvature::default(),
             max_quadrature_points_per_subject: default_max_quadrature_points_per_subject(),
+            sde_grid: None,
+            sde_information_route: process_noise::KalmanInformationRoute::SensitivityFilter,
             logdet_hessian: LogDetHessianModel::default(),
             retain_conditional_covariance: false,
         }
@@ -34925,6 +35021,7 @@ got {a1}"
                     dose_compartment: SemanticId("Depot".into()),
                 },
                 assignments: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -35051,6 +35148,7 @@ got {a1}"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -35966,6 +36064,7 @@ got {a1}"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -36203,6 +36302,7 @@ got {a1}"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -38649,6 +38749,11 @@ got {a1}"
             occasion_latent_treatment: OccasionLatentTreatmentMode::JointLaplace,
             rtr_curvature: RtrCurvature::Adaptive,
             max_quadrature_points_per_subject: 1_000,
+            sde_grid: Some(process_noise::SdeGrid {
+                step: 0.25,
+                refinement: 2,
+            }),
+            sde_information_route: process_noise::KalmanInformationRoute::JointCovariance,
             logdet_hessian: LogDetHessianModel::Excluded,
             retain_conditional_covariance: true,
         };
@@ -43860,6 +43965,7 @@ but the order-{} entry is {}",
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,

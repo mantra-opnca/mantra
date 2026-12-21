@@ -977,6 +977,7 @@ fn reference_plan(
         state_units,
         reactions,
         assignments,
+        process_noise: _,
     } = &model.components[0]
     else {
         unreachable!("processed values compile on a generic_ode only");
@@ -1056,6 +1057,8 @@ fn reference_plan(
                 (!kept.values.is_empty()).then_some(kept)
             })
             .collect(),
+        // Compilation refuses processed values beside process noise (issue #22).
+        process_noise: None,
     }];
     // An individual parameter that reads a state outside the subsystem has no value in it.
     let outside: BTreeSet<SemanticId> = compartments

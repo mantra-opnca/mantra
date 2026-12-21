@@ -124,6 +124,7 @@ fn simulation(hash: &str) -> SimulationReport {
         model_id: SemanticId("simple".into()),
         model_hash: hash.into(),
         provenance: SimulationProvenance {
+            process_noise: None,
             rng_algorithm: "none".into(),
             seed: 41,
             replicates: 2,

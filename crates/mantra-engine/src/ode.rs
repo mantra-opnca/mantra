@@ -1972,7 +1972,7 @@ pub(crate) fn instantaneous_effect<A>(
 }
 
 /// The effect of a statically lowered dose record, `None` for any other record.
-fn static_dose_effect(
+pub(crate) fn static_dose_effect(
     ode: &CompiledOdeComponent,
     event: &EventKind,
 ) -> Result<Option<OdeDoseEffect<f64>>> {
@@ -17520,6 +17520,7 @@ mod tests {
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -18992,6 +18993,7 @@ mod tests {
                     bioavailability: None,
                 },
                 assignments: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -19759,6 +19761,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -20076,6 +20079,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -20308,6 +20312,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -21200,6 +21205,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     dose_compartment: SemanticId("A".into()),
                 },
                 assignments: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -21326,6 +21332,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -21987,6 +21994,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -22226,6 +22234,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,

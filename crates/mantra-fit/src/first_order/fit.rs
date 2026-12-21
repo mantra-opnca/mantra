@@ -455,6 +455,8 @@ pub fn fit_first_order_gaussian(
     config: &FitConfig,
 ) -> Result<FirstOrderFitResult> {
     validate_population_objective(OptimizerKind::FullFisherRaoTrustRegion, config)?;
+    // Issue #22: the first-order laws linearize records that are independent given eta.
+    mantra_engine::sde_kalman::refuse(initial, &config.population_objective.name(config))?;
     crate::population_prior::require_read_by(config, ENTRY_POINT)?;
     crate::model_events_support::check_model_events_fit_on(
         OptimizerKind::FullFisherRaoTrustRegion,

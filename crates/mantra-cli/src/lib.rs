@@ -702,6 +702,12 @@ pub struct RuntimePolicyArgs {
     /// The same as `--retry-captured-subjects false`.
     #[arg(long)]
     no_retry_captured_subjects: bool,
+    /// Issue #22: how the exact expected information of the Kalman innovation law of a plan
+    /// with process noise is computed, the sensitivity filter or the declared joint covariance of
+    /// the records. The same matrix either way; read only for such a plan (its fit's confounding
+    /// report).
+    #[arg(long, default_value = "sensitivity-filter", value_parser = clap::builder::PossibleValuesParser::new(model::process_noise::KalmanInformationRoute::NAMES))]
+    sde_information_route: String,
 }
 
 impl RuntimePolicyArgs {
@@ -740,6 +746,10 @@ impl RuntimePolicyArgs {
             identifiability_threshold: self.identifiability_threshold,
             generic_ode_solver,
             max_quadrature_points_per_subject,
+            sde_information_route: self
+                .sde_information_route
+                .parse()
+                .map_err(anyhow::Error::msg)?,
             ..model::RuntimePolicy::default()
         })
     }
@@ -1287,6 +1297,15 @@ enum Command {
         no_random_effects: bool,
         #[arg(long)]
         no_residual_noise: bool,
+        /// Issue #22: the Euler-Maruyama grid's base step `h` (the cells of each driver's
+        /// Brownian tree) for a plan whose `generic_ode` declares `process_noise`; required to
+        /// simulate one, refused for every other plan. Recorded in the run's policy and report.
+        #[arg(long, value_name = "H")]
+        sde_step: Option<f64>,
+        /// The grid's refinement `L` (default 0): the scheme steps `h / 2^L` on the same
+        /// Brownian paths, so refining compares one path at several steps.
+        #[arg(long, value_name = "L", requires = "sde_step")]
+        sde_refinement: Option<u32>,
         #[arg(long)]
         parameter_uncertainty_report: Option<PathBuf>,
         #[arg(long)]
@@ -5514,6 +5533,8 @@ fn run(
             with_variability,
             no_random_effects,
             no_residual_noise,
+            sde_step,
+            sde_refinement,
             parameter_uncertainty_report,
             allow_unqualified_parameter_uncertainty,
             threads,
@@ -5532,7 +5553,17 @@ fn run(
             bundle,
             overwrite,
         } => {
+            // Issue #22: the process-noise grid is runtime policy, declared by the caller.
+            let sde_grid = sde_step
+                .map(|step| model::process_noise::SdeGrid::new(step, sde_refinement.unwrap_or(0)))
+                .transpose()
+                .map_err(anyhow::Error::msg)?;
             if let Some(support_path) = support_distribution {
+                anyhow::ensure!(
+                    sde_grid.is_none(),
+                    "--support-distribution does not simulate a plan with process noise (issue \
+                     #22, slice 1)"
+                );
                 anyhow::ensure!(
                     posterior_sample.is_none()
                         && parameter_uncertainty_report.is_none()
@@ -5623,6 +5654,13 @@ fn run(
                 }
                 return Ok(Exit::Success);
             }
+            anyhow::ensure!(
+                sde_grid.is_none()
+                    || (posterior_sample.is_none() && parameter_uncertainty_report.is_none()),
+                "--sde-step simulates a plan with process noise at its point estimates; \
+                 --posterior-sample and --parameter-uncertainty-report are not read with it \
+                 (issue #22, slice 1)"
+            );
             if let Some(sample_path) = posterior_sample {
                 anyhow::ensure!(
                     parameter_uncertainty_report.is_none()
@@ -5820,6 +5858,11 @@ fn run(
             // every branch below instead of being rejected outright; every other CLI arg is
             // unchanged either way.
             let occasion_aware = plan.occasion_block.is_some();
+            anyhow::ensure!(
+                sde_grid.is_none() || plan.process_noise().is_some(),
+                "--sde-step is the Euler-Maruyama grid of a plan whose generic_ode declares \
+                 process_noise (issue #22); this plan declares none"
+            );
             // Issue #421: a single-level report records the held set its draws were made under;
             // an occasion-level one does not, so the two flags stay apart there.
             anyhow::ensure!(
@@ -5987,7 +6030,12 @@ fn run(
                             .stdout(&serde_json::to_string_pretty(&manifest)?);
                     }
                 }
-            } else if with_variability || seed.is_some() || replicates > 1 || draws.is_some() {
+            } else if with_variability
+                || seed.is_some()
+                || replicates > 1
+                || draws.is_some()
+                || sde_grid.is_some()
+            {
                 // Issue #87: a declared time grid, its records added to every subject.
                 let (population, sample_grid, grid_rows) = match &sample_grid {
                     Some(text) => {
@@ -6017,9 +6065,26 @@ fn run(
                     num_threads: threads,
                     capture_subject_failures: capture_failures,
                     generic_ode_solver,
+                    sde_grid,
                     ..model::RuntimePolicy::default()
                 };
-                let report = if let Some(draws) = &draws {
+                // Issue #22: a plan with process noise is simulated by Euler-Maruyama on the
+                // declared grid; without one its simulator refuses by name.
+                let report = if plan.process_noise().is_some() {
+                    anyhow::ensure!(
+                        draws.is_none() && segmentation_request.is_none(),
+                        "--guard-reads, --supplied-draws and --segmentation-request are not read \
+                         by the process-noise simulator (issue #22, slice 1)"
+                    );
+                    engine::sde_simulation::simulate_population(
+                        &plan,
+                        &population,
+                        &config,
+                        &policy,
+                        &model_hash,
+                    )
+                    .map_err(anyhow::Error::msg)?
+                } else if let Some(draws) = &draws {
                     anyhow::ensure!(
                         !occasion_aware,
                         "--guard-reads and --supplied-draws are defined for single-level plans"

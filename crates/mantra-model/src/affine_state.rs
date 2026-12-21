@@ -865,6 +865,63 @@ impl Rewriter<'_> {
     }
 }
 
+/// An expression proved linear in the state (issue #22, the SDE slice): `c + sum_j h_j y_j`, its
+/// coefficients and constant kept as expressions over the state-free leaves, by the same
+/// structural rewrite the affine proof uses. A read-out the Kalman law observes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LinearReadout {
+    /// `h_j`; `None` where compartment `j` does not appear.
+    pub coefficients: Vec<Option<Expression>>,
+    /// `c`; `None` where the read-out has no state-free term.
+    pub constant: Option<Expression>,
+}
+
+/// Proves `expression` linear in the `compartments`' state, or names why it is not. A read-out
+/// that reads the event time is refused here as a coefficient that changes between events.
+pub(crate) fn linear_readout(
+    compartments: &[SemanticId],
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    event_scoped: &BTreeSet<SemanticId>,
+) -> std::result::Result<LinearReadout, NotAffineReason> {
+    if crate::expression_reads_time(expression) {
+        return Err(NotAffineReason::TimeCoefficient { through: None });
+    }
+    let time_parameters = crate::time_scoped_parameter_ids(definitions);
+    if let Some(parameter) = expression_leaf_ids(expression, "individual")
+        .into_iter()
+        .find(|id| time_parameters.contains(id))
+    {
+        return Err(NotAffineReason::TimeCoefficient {
+            through: Some(parameter),
+        });
+    }
+    let index: BTreeMap<&SemanticId, usize> = compartments
+        .iter()
+        .enumerate()
+        .map(|(position, id)| (id, position))
+        .collect();
+    let dynamics_scoped = crate::dynamics_scoped_parameter_ids(definitions);
+    let rewriter = Rewriter {
+        index: &index,
+        event_scoped,
+        dynamics: definitions
+            .iter()
+            .filter(|(id, _)| dynamics_scoped.contains(*id))
+            .map(|(id, expression)| (id, *expression))
+            .collect(),
+    };
+    let form = rewriter.rewrite(expression)?;
+    let mut coefficients = vec![None; compartments.len()];
+    for (column, coefficient) in form.coefficients {
+        coefficients[column] = Some(coefficient.materialize());
+    }
+    Ok(LinearReadout {
+        coefficients,
+        constant: form.constant,
+    })
+}
+
 /// The `op` tag an expression carries on the wire.
 fn wire_name(expression: &Expression) -> String {
     serde_json::to_value(expression)

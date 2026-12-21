@@ -398,6 +398,7 @@ fn prepare_child(
         state_units,
         reactions,
         assignments,
+        process_noise,
         ..
     } = &model.components[0]
     else {
@@ -405,6 +406,14 @@ fn prepare_child(
             "child {namespace} did not lower to a generic_ode"
         )));
     };
+    // Issue #22: a child's Wiener drivers and diffusion are not carried through the flattening;
+    // dropping them would compose a deterministic model in the stochastic one's place.
+    if process_noise.is_some() {
+        return Err(error(format!(
+            "child {namespace} declares process_noise; a composition does not carry process \
+             noise (issue #22, slice 1), and composing without it would change the model"
+        )));
+    }
     if !reactions.is_empty() {
         return Err(error(format!(
             "child {namespace} declares reactions; a composition does not carry a reaction \
@@ -1493,6 +1502,7 @@ pub fn flatten(
             state_units,
             reactions: Vec::new(),
             assignments: Vec::new(),
+            process_noise: None,
         }],
         endpoints: children.iter().flat_map(|c| c.endpoints.clone()).collect(),
         covariates: covariates.into_values().collect(),

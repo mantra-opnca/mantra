@@ -250,6 +250,16 @@ pub struct FitResult {
     /// (issue #225). Absent on a result written before it existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub objective_decomposition: Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
+    /// A fit of a plan with process noise (issue #22): whether its process and measurement noise
+    /// can be told apart, from the exact expected information of the Kalman innovation law at the
+    /// fitted point. Present on every such fit whose report could be made; absent for every
+    /// other fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub process_noise_confounding: Option<Box<mantra_engine::sde_kalman::ProcessNoiseConfounding>>,
+    /// Why a fit of a plan with process noise has no confounding report: the named error its
+    /// computation ended in. Absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub process_noise_confounding_unavailable: Option<String>,
 }
 
 /// What a request for lanes amounted to (issue #17). Lanes change how a kernel pass is computed

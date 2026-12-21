@@ -119,6 +119,7 @@ fn is_discrete_family(family: &LikelihoodFamily) -> Option<bool> {
         | LikelihoodFamily::UserDefined => return None,
         LikelihoodFamily::HiddenMarkovLikelihood
         | LikelihoodFamily::HiddenMarkovMember
+        | LikelihoodFamily::KalmanInnovation
         | LikelihoodFamily::TimeToEvent => return None,
     })
 }
