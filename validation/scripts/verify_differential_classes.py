@@ -263,14 +263,17 @@ def check_pde(pde, claim):
         found = [r for r in cost if r["method"] == method and r["linear_solver"] == solver and r["order"] == order and r["cells"] == cells and r["status"] == "ok"]
         return found[0]["median_seconds"] if found else None
 
-    pairs = [(median("bdf", "dense", o, n), median("bdf", "sparse", o, n)) for o in (0, 1) for n in sorted({r["cells"] for r in cost})]
-    claim("sparse is never faster than dense under BDF", all(s > d for d, s in pairs if d and s))
+    value_pairs = [(median("bdf", "dense", 0, n), median("bdf", "sparse", 0, n)) for n in sorted({r["cells"] for r in cost})]
+    claim("sparse is faster than dense under BDF at value at every size", all(s < d for d, s in value_pairs if d and s))
+    first_pairs = [(n, median("bdf", "dense", 1, n), median("bdf", "sparse", 1, n)) for n in sorted({r["cells"] for r in cost})]
+    claim("sparse is faster than dense under BDF at first order from 64 cells", all(s < d for n, d, s in first_pairs if d and s and n >= 64))
+    claim("sparse is at least 3x faster than dense under BDF at value from 256 cells", all(d / s >= 3 for d, s in value_pairs[-2:] if d and s))
     claim("tsit45 exceeds its step budget at 128 cells", all(r["status"] != "ok" and "StepBudgetExceeded" in r["error"] for r in cost if r["method"] == "tsit45" and r["cells"] == 128))
     retention = [r for r in pde["cost"]["rows"] if r["fixed_solves"] is not None]
     for n in (128, 256):
         series = sorted((r for r in retention if r["linear_solver"] == "sparse" and r["cells"] == n), key=lambda r: r["fixed_solves"])
         per = (series[-1]["max_rss_bytes"] - series[0]["max_rss_bytes"]) / (series[-1]["fixed_solves"] - series[0]["fixed_solves"])
-        claim(f"the sparse path keeps N^3 doubles per solve at {n} cells (within 5%)", abs(per / (8 * n**3) - 1) < 0.05)
+        claim(f"the sparse path keeps under 1 MB per solve at {n} cells", per < 1e6)
         dense = sorted((r for r in retention if r["linear_solver"] == "dense" and r["cells"] == n), key=lambda r: r["fixed_solves"])
         claim(f"the dense path keeps under 1 MB per solve at {n} cells", (dense[-1]["max_rss_bytes"] - dense[0]["max_rss_bytes"]) / (dense[-1]["fixed_solves"] - dense[0]["fixed_solves"]) < 1e6)
 
