@@ -4047,6 +4047,25 @@
         }
       ]
     },
+    "VirtualPopulationSource": {
+      "additionalProperties": false,
+      "description": "The request's reference to a virtual population, by the digests of its two artifacts.",
+      "properties": {
+        "ledger_sha256": {
+          "description": "The SHA-256 of the cohort ledger's bytes (`mantra qsp cohort`).",
+          "type": "string"
+        },
+        "vpop_digest": {
+          "description": "The SHA-256 of the VPop report's canonical JSON (`mantra qsp vpop`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ledger_sha256",
+        "vpop_digest"
+      ],
+      "type": "object"
+    },
     "WeightedTerm": {
       "additionalProperties": false,
       "properties": {
@@ -4156,6 +4175,17 @@
     },
     "strategy": {
       "$ref": "#/$defs/Strategy"
+    },
+    "virtual_population": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VirtualPopulationSource"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Issue #452: a prevalence-weighted virtual population as the population layer, named by the\ndigests of the cohort ledger and the VPop report (`mantra qsp cohort`, `mantra qsp vpop`).\nEach realisation is one virtual patient under one subject of the scenario, and every\ncriterion is reduced by the VPs' weights. `population` stays `typical`: a VP is a point\nover the population parameters, never a random-effect draw."
     }
   },
   "required": [

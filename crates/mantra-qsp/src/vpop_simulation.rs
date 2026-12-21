@@ -5,7 +5,7 @@
 //! population: never a posterior predictive and never parameter uncertainty. A VP that fails
 //! keeps its weight in the report, and every summary names the weight it is over.
 
-use crate::cohort::{read_ledger, CandidateStatus};
+use crate::cohort::{read_ledger, CandidateStatus, Ledger};
 use crate::protocol::QspProtocol;
 use crate::vp::{ExperimentMetrics, VpEvaluator, VpOutput, VpSimulation};
 use crate::vpop::{VpopReport, VpopStatus};
@@ -141,7 +141,10 @@ pub fn run(
             "a quantile probability is in [0, 1], not {p}"
         )));
     }
-    let ledger = read_ledger(ledger, Some(&vpop.ledger_sha256))?;
+    let WeightedPatients {
+        ledger,
+        patients: weighted,
+    } = weighted_patients(ledger, vpop)?;
     let evaluator = VpEvaluator::new(
         package,
         protocol,
@@ -165,25 +168,6 @@ pub fn run(
                 )));
             }
         }
-    }
-    let rows: BTreeMap<usize, &crate::cohort::LedgerRow> =
-        ledger.rows.iter().map(|r| (r.candidate, r)).collect();
-    let mut weighted = Vec::with_capacity(vpop.weights.len());
-    for vp in &vpop.weights {
-        let row = rows.get(&vp.candidate).ok_or_else(|| {
-            MantraError::Validation(format!(
-                "VP {} has a weight and no row in the ledger",
-                vp.candidate
-            ))
-        })?;
-        if row.status != CandidateStatus::Accepted {
-            return Err(MantraError::Validation(format!(
-                "VP {} has a weight and the ledger's status `{}`",
-                vp.candidate,
-                row.status.key()
-            )));
-        }
-        weighted.push((vp.candidate, vp.weight, row.point.clone()));
     }
     let simulated = mantra_exec::map_outer(
         mantra_exec::Axis::Candidate,
@@ -310,15 +294,62 @@ pub fn run(
         model_semantic_hash: evaluator.model_semantic_hash().into(),
         protocol_digest: evaluator.protocol_digest().into(),
         ledger_sha256: ledger.sha256.clone(),
-        vpop_digest: crate::compile::sha256_hex(
-            &serde_json::to_vec(vpop).map_err(|e| MantraError::Serialization(e.to_string()))?,
-        ),
+        vpop_digest: vpop_digest(vpop)?,
         vps,
         summaries,
         contrasts: contrast_summaries,
         metric_summaries,
         metric_contrasts,
     })
+}
+
+/// A VPop's weighted virtual patients, read against the cohort ledger it names by digest.
+pub struct WeightedPatients {
+    pub ledger: Ledger,
+    /// Every weighted VP in the VPop's order: its candidate index, its prevalence weight and its
+    /// point (natural units, in the ledger's axis order).
+    pub patients: Vec<(usize, f64, Vec<f64>)>,
+}
+
+/// The weighted VPs of `vpop` over the cohort `ledger`'s bytes: the ledger must be the one the
+/// VPop names, and every weighted VP an accepted row of it. A VPop whose weighting did not
+/// converge is no virtual population and is refused. Shared by `qsp simulate --vpop` and a
+/// decision search over the VPop (issue #452), so both read the same VPs.
+pub fn weighted_patients(ledger: &[u8], vpop: &VpopReport) -> Result<WeightedPatients> {
+    if vpop.status == VpopStatus::NotConverged {
+        return Err(MantraError::Validation(
+            "the VPop's weighting did not converge; its weights are not a virtual population"
+                .into(),
+        ));
+    }
+    let ledger = read_ledger(ledger, Some(&vpop.ledger_sha256))?;
+    let rows: BTreeMap<usize, &crate::cohort::LedgerRow> =
+        ledger.rows.iter().map(|r| (r.candidate, r)).collect();
+    let mut patients = Vec::with_capacity(vpop.weights.len());
+    for vp in &vpop.weights {
+        let row = rows.get(&vp.candidate).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "VP {} has a weight and no row in the ledger",
+                vp.candidate
+            ))
+        })?;
+        if row.status != CandidateStatus::Accepted {
+            return Err(MantraError::Validation(format!(
+                "VP {} has a weight and the ledger's status `{}`",
+                vp.candidate,
+                row.status.key()
+            )));
+        }
+        patients.push((vp.candidate, vp.weight, row.point.clone()));
+    }
+    Ok(WeightedPatients { ledger, patients })
+}
+
+/// The SHA-256 of a VPop report's canonical JSON, the digest every later step names it by.
+pub fn vpop_digest(vpop: &VpopReport) -> Result<String> {
+    Ok(crate::compile::sha256_hex(
+        &serde_json::to_vec(vpop).map_err(|e| MantraError::Serialization(e.to_string()))?,
+    ))
 }
 
 /// A VP's `ok` value of metric `id` under `experiment`, or the reason it has none.

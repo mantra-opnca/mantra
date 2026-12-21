@@ -122,6 +122,7 @@ impl Context<'_> {
                             failed: 0,
                             not_ok: 0,
                             summarised: 0,
+                            weights: None,
                         },
                         not_ok_realisations: Vec::new(),
                         not_evaluable: Some(message.clone()),
@@ -137,6 +138,7 @@ impl Context<'_> {
             failed: 0,
             not_ok: 0,
             summarised: 0,
+            weights: None,
         };
         let mut by_world = Vec::new();
         let mut not_ok_realisations = Vec::new();

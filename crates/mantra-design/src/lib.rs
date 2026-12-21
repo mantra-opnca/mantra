@@ -19,6 +19,7 @@ pub mod request;
 pub mod sampling;
 pub mod sensitivity;
 mod units;
+pub mod virtual_population;
 mod worlds;
 
 pub use report::{
@@ -47,6 +48,9 @@ use mantra_data::{
 };
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
+pub use virtual_population::{
+    VirtualPatientEntry, VirtualPopulationReport, VirtualPopulationSource, VPOP_WEIGHT_SCALE,
+};
 
 /// The gradient of every criterion of `request` with respect to its decision coordinates at
 /// `point` (default: the `initial` of a single continuous decision), with a differentiability
@@ -118,6 +122,59 @@ pub fn run_decision_with(
 ) -> Result<DecisionReport> {
     policy.validate()?;
     let ctx = Context::build_with(plan, template, request, policy, model_hash, false, inputs)?;
+    run_in(&ctx, plan, template, request, policy, model_hash)
+}
+
+/// [`run_decision`] over a prevalence-weighted virtual population (issue #452): the VPop report
+/// and the cohort ledger's bytes the request's `virtual_population` names by digest. Every
+/// candidate is evaluated over the same virtual patients, each applied to the plan as its fixed
+/// coordinates with no latent effect, and every criterion is reduced by their prevalence weights.
+pub fn run_decision_over_virtual_population(
+    plan: &ExecutableModelPlan,
+    template: &CanonicalEventDocument,
+    request: &DecisionRequest,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+    vpop: &mantra_qsp::vpop::VpopReport,
+    ledger: &[u8],
+) -> Result<DecisionReport> {
+    policy.validate()?;
+    let layer = virtual_population::prepare(plan, request, model_hash, vpop, ledger)?;
+    let ctx = Context::build_over_virtual_population(
+        plan, template, request, policy, model_hash, false, layer,
+    )?;
+    run_in(&ctx, plan, template, request, policy, model_hash)
+}
+
+/// [`decision_sensitivities`] over a prevalence-weighted virtual population (issue #452): each
+/// criterion's gradient is the weighted sum of the virtual patients' gradients, every weight held
+/// fixed.
+#[allow(clippy::too_many_arguments)]
+pub fn decision_sensitivities_over_virtual_population(
+    plan: &ExecutableModelPlan,
+    template: &CanonicalEventDocument,
+    request: &DecisionRequest,
+    point: Option<&Assignment>,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+    vpop: &mantra_qsp::vpop::VpopReport,
+    ledger: &[u8],
+) -> Result<DecisionSensitivityReport> {
+    let layer = virtual_population::prepare(plan, request, model_hash, vpop, ledger)?;
+    Context::build_over_virtual_population(
+        plan, template, request, policy, model_hash, true, layer,
+    )?
+    .sensitivities(point)
+}
+
+fn run_in(
+    ctx: &Context,
+    plan: &ExecutableModelPlan,
+    template: &CanonicalEventDocument,
+    request: &DecisionRequest,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+) -> Result<DecisionReport> {
     let template_fingerprint = scenario_fingerprint(&compile_event_document(template)?)?;
 
     let mut group_tables = Vec::new();
@@ -157,7 +214,7 @@ pub fn run_decision_with(
                 });
             }
             if *separable {
-                let (candidates, selection, tables) = factor::separable_enumeration(&ctx)?;
+                let (candidates, selection, tables) = factor::separable_enumeration(ctx)?;
                 group_tables = tables;
                 (candidates, selection, "enumerate_separable")
             } else {
@@ -168,12 +225,12 @@ pub fn run_decision_with(
                     .enumerate()
                     .map(|(index, assignment)| ctx.evaluate_candidate(index, assignment))
                     .collect();
-                let selection = select(&ctx, &candidates);
+                let selection = select(ctx, &candidates);
                 (candidates, selection, "enumerate")
             }
         }
         Strategy::OrderedBandDp(spec) => {
-            let (candidates, selection, result) = factor::ordered_band_dp(&ctx, spec)?;
+            let (candidates, selection, result) = factor::ordered_band_dp(ctx, spec)?;
             band_dp = Some(result);
             (candidates, selection, "ordered_band_dp")
         }
@@ -200,7 +257,7 @@ pub fn run_decision_with(
         .robustness
         .decision_covariance
         .then(|| ctx.decision_covariance());
-    let pareto = pareto_report(&ctx, &candidates, &selection);
+    let pareto = pareto_report(ctx, &candidates, &selection);
     let failed = candidates
         .iter()
         .filter(|c| c.status == CandidateStatus::Failed)
@@ -235,6 +292,7 @@ declared scenario and the declared population treatment; not a prescribing recom
         decision_covariance,
         pareto,
         grid,
+        virtual_population: ctx.vpop.as_ref().map(|layer| layer.report.clone()),
     })
 }
 

@@ -1104,8 +1104,9 @@ impl DesignObjective<'_, '_> {
                         // The metric sees the soft criterion's rows too.
                         if let Some(rows) = &evaluated.rows[index] {
                             let w = 1.0 / spec.scale.unwrap_or(1.0).powi(2);
-                            for (_, g) in rows {
-                                outer(g, g, w / rows.len() as f64, &mut pullback);
+                            let total: f64 = rows.iter().map(|(_, _, r)| r).sum();
+                            for (_, g, r) in rows {
+                                outer(g, g, w * r / total, &mut pullback);
                             }
                             have_pullback = true;
                         }
@@ -1126,8 +1127,11 @@ impl DesignObjective<'_, '_> {
                     }
                     if let Some(rows) = &evaluated.rows[index] {
                         let w = 1.0 / spec.scale.unwrap_or(1.0).powi(2);
-                        for (_, g) in rows {
-                            outer(g, g, w / rows.len() as f64, &mut pullback);
+                        // Each row's weight (issue #452: its VP's, relative to the largest; one
+                        // otherwise): the pullback is `sum r J'J / sum r`.
+                        let total: f64 = rows.iter().map(|(_, _, r)| r).sum();
+                        for (_, g, r) in rows {
+                            outer(g, g, w * r / total, &mut pullback);
                         }
                         have_pullback = true;
                         if let CStat::TargetLoss {
@@ -1137,16 +1141,15 @@ impl DesignObjective<'_, '_> {
                             ..
                         } = &ctx.criteria[index].stat
                         {
-                            let n = rows.len() as f64;
                             let mut s = vec![vec![0.0; d]; d];
-                            for (m, g) in rows {
+                            for (m, g, r) in rows {
                                 let d_error = match error {
                                     ErrorKind::Absolute => 1.0,
                                     ErrorKind::Relative => 1.0 / target,
                                     ErrorKind::LogRatio => 1.0 / m,
                                 };
                                 let de: Vec<f64> = g.iter().map(|x| x * d_error).collect();
-                                outer(&de, &de, 1.0 / n, &mut s);
+                                outer(&de, &de, r / total, &mut s);
                             }
                             match reduction {
                                 ErrorReduction::MeanSquaredError => {

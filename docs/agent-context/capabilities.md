@@ -586,9 +586,16 @@ dependence, optimizer and search.
     `prevalence_weighted_virtual_population`, never a posterior predictive.
   - `qsp sensitivity`: a protocol output or derived metric as the explorer's `supplied_quantity`,
     with Morris (trajectory or radial) or Sobol' designs over the chart box.
-  - Not built: VPop weights on `ParameterDraws` (that axis is epistemic) and a VPop as the
-    population axis of a `mantra design` decision search (#452). The context-of-use report moved
-    to #328.
+  - `mantra design --vpop VPOP --ledger LEDGER` (#452, `docs/decision-analysis.md`): a VPop as a
+    decision request's population layer, named by digest in `virtual_population`. Each VP is
+    applied as fixed coordinates with no latent effect and keyed by its candidate index in every
+    candidate. Every criterion and decision gradient is weighted as `E_w[loss(metric_i)]`, and a
+    median goes through `weighted_inverse_cdf`. Failed and not-ok VPs keep their weight
+    (`denominators.weights`). Refused by name: a degenerate VPop, random effects, any
+    `parameter_treatment` but `conditional_point_estimate`, `observed_outcome`, and `separable`
+    and `ordered_band_dp`.
+  - Not built: VPop weights on `ParameterDraws` (that axis is epistemic). The context-of-use
+    report moved to #328.
   - **Evidence:** `validation/qsp_vpop/` (on demand, a closed form and an independent primal
     solve).
 - **Slice 5, built in part.**

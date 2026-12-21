@@ -2764,6 +2764,10 @@
         },
         {
           "command": "qsp vpop"
+        },
+        {
+          "command": "design",
+          "flag": "--vpop"
         }
       ],
       "doc": "docs/qsp-vpop.md",
