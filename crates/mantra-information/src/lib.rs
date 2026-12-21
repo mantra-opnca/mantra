@@ -171,6 +171,7 @@ pub mod expected_curvature_closure;
 pub mod first_order_gaussian;
 pub mod first_order_marginal;
 mod frem_term;
+pub mod kalman_information;
 pub mod laplace_expected;
 pub mod linearization;
 pub mod louis;

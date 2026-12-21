@@ -25,6 +25,11 @@ without the owner, and what stays refused.
 | `crates/mantra-engine/tests/sde_kalman.rs` | 18 tests: law against the joint-Gaussian oracle, orders, refusals, simulation |
 | `crates/mantra-fit/tests/sde_kalman_fit.rs` | a population fit through the law with its confounding report; first-order refusals |
 | `crates/mantra-model/tests/process_noise.rs` | grammar round trip, compile refusals, scoring refusal codes, policy fields |
+| `crates/mantra-model/src/lib.rs`, `process_noise.rs` | `ExpectedInformationSupport::ExactSubjectLaw` (decision 9), declared by the sentinel where the law exists; `require_expected_information` refuses it by name |
+| `crates/mantra-engine/src/sde_kalman.rs` | `records_law`: the records' means and joint covariance with first derivatives, shared with the joint-covariance route |
+| `crates/mantra-information/src/kalman_information.rs` | the fit metric's conditional fixed block and the linearized marginal blocks (fixed, residual, Omega) |
+| `crates/mantra-fit/src/metric_blocks.rs`, `geometric_uncertainty.rs` | the fit metric's three blocks and the `ExpectedBlockProductInformation` operator read the law's information for a plan with process noise |
+| `crates/mantra-fit/src/tests/sde_metric.rs` | the metric `rtr` assembles against the oracle's Fisher information, with and without a random effect; thread invariance |
 
 ## What the tests show
 
@@ -57,6 +62,37 @@ without the owner, and what stays refused.
   `0.142` (0.15), SW `3.09` (3.0), SE `1.85` (2.0). The confounding report names SW as the
   process-noise parameter and SE as the measurement noise, correlation `-0.62`, condition number
   `156`. A fit without process noise carries no report; FO and FOCE refuse the plan by name.
+- **The exact Kalman metric** (decision 9; `src/tests/sde_metric.rs`). This uses three oral
+  subjects at the truth, with the oracle's law at each subject's mode built from its `ln K`
+  column. The metric `rtr` assembles matches the oracle at a worst relative distance of:
+  - `4.1e-15` for the fixed block (the conditional Fisher information at eta = 0);
+  - `3.4e-15` for the Omega block (`4.19962` both);
+  - `2.5e-15` for the residual block (`7.15512` both; independent records' `V = R + J Omega J'`
+    would give `42.0`).
+
+  Without a random effect, the fixed and residual blocks match at `4.1e-15` and `4.9e-16`. The
+  uncertainty operator's fixed block matches the marginal law's at `3.3e-15`, and it informs K at
+  `28.9` against `197.2` conditionally, so it carries the random effect's variance. The joint
+  route gives the same fixed block, and the metric is bitwise identical on one and four threads
+  with no Monte Carlo assembly.
+- **`rtr` against `lbfgs`** on the population fit's data and start (`sde_kalman_fit.rs`):
+
+  | | iterations | objective | KA | K | SW | SE | omega |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | `lbfgs` | 22 | `943.6845306900` | `1.1883340` | `0.1418871` | `3.0925280` | `1.8508969` | `0.1018992` |
+  | `rtr` | 13 | `943.6845308610` | `1.1883341` | `0.1418872` | `3.0925275` | `1.8508968` | `0.1018992` |
+
+  Both converge. The objectives differ by `1.7e-7` and the estimates agree to `2e-7` relative
+  (the test holds `1e-8` relative on the objective and `1e-4` on each estimate). `rtr` is bitwise
+  identical on one and four threads (12 of the subjects, four iterations).
+- **Uncertainty after the `rtr` fit** (`ExpectedBlockProductInformation`): the metric is the
+  Kalman law's linearized marginal blocks at the fitted point.
+  - It factors with no ridge, five positive eigenvalues (`58.6`, `78.9`, `262.4`, `372.2`,
+    `6814.1`), condition number `116.4`, and the report is qualified.
+  - Standard deviations: KA `0.0144`, K `0.0077`, SW `0.185`, SE `0.208`, omega `0.0266`.
+- **Refusals.** A state-dependent diffusion is refused by name (`state_dependent_diffusion`)
+  under `rtr` and `lbfgs`. `expected_fim_eta_zero` on an exact plan refuses by name: it needs a
+  per-record weight, and the records are one Kalman innovation law.
 - **Literal grading.** The law's seeds are dense, so every pass runs with dense literals
   (`with_graded_literals(Dense)`); the Laplace closure sets graded literals on its thread and the
   two had clashed (a panic on mismatched grading) before that.
@@ -105,7 +141,11 @@ without the owner, and what stays refused.
 > records independent given eta (`compute_population_diagnostics`, the first-order laws, the
 > factored joint pass, first-order lanes, the expected-curvature closure) refuse by name. Exact
 > expected information has two routes, the sensitivity filter (default) and the joint covariance
-> (declared, `--sde-information-route joint-covariance`); tests hold them equal. Every
+> (declared, `--sde-information-route joint-covariance`); tests hold them equal. The endpoints
+> declare `ExactSubjectLaw` support: the fitters' metric (`rtr` included) and the
+> expected-information uncertainty operator read that law's information, conditional for the
+> fit's fixed block and linearized marginal (`V = S + J Omega J'`) for the rest, with no
+> simulation (`mantra_information::kalman_information`). Every
 > single-level fit of such a plan reports `process_noise_confounding`: the correlations between
 > process-noise and measurement-noise parameters from the exact information of the records at the
 > fitted modes, and that information's spectrum and condition number.
@@ -189,7 +229,7 @@ each against a catalogue. `tests/attribution.rs` will fail on the new flags unti
 | --- | --- | --- |
 | `simulate` | `--sde-step H` | the Euler-Maruyama grid's base step; required to simulate a plan with process noise, refused for any other plan, written into the run's policy |
 | `simulate` | `--sde-refinement L` | the refinement (default 0, at most 12); steps `H / 2^L` on the same Brownian paths; requires `--sde-step` |
-| every command with the runtime-policy flags (`fit`, `screen-models`, ...) | `--sde-information-route sensitivity-filter\|joint-covariance` | how the Kalman law's exact expected information is computed (the fit's confounding report) |
+| every command with the runtime-policy flags (`fit`, `screen-models`, ...) | `--sde-information-route sensitivity-filter\|joint-covariance` | how the Kalman law's exact expected information is computed (the fit's confounding report and the fixed block of its metric) |
 
 `R/commands.R` must be regenerated and `simulate` needs an SDE parity case in
 `validation/r_cli_parity/`. Schemas drift: `RuntimePolicy` (two optional fields), the model
@@ -246,11 +286,34 @@ a justfile change this slice was told not to make.
    read state, clocks and time-reading dynamics or diffusion, observed lags, residual-effect
    bindings, transit inputs, equilibration, resets, records before the state start and series
    covariates. Each is named in its message.
-9. **The fitters' metric.** `kalman_innovation` declares `MonteCarloScore` expected-information
-   support, so a metric-based optimizer (`rtr`) would assemble its metric by simulating replicate
-   populations through the deterministic stochastic simulator, which refuses the plan by name. The
-   slice's fit test uses `lbfgs`. Teaching the fitters' metric the exact Kalman information is a
-   follow-up.
+9. **The fitters' metric** (the owner's ruling: exact Kalman metric). `kalman_innovation` first
+   declared `MonteCarloScore`, so `rtr` assembled its metric by simulating replicate populations,
+   and the simulator refuses the plan: `rtr` failed. It now declares a new support,
+   `ExpectedInformationSupport::ExactSubjectLaw`, where the law exists, and `Unsupported` where
+   scoring is refused. `uses_monte_carlo_information()` is false for it, and
+   `require_expected_information` refuses it by name for every per-record reader. The fitters'
+   metric and the `ExpectedBlockProductInformation` uncertainty operator read the law's own
+   information (`mantra_information::kalman_information`), with no simulation:
+   - **The fit's fixed block** is the law's exact conditional Fisher information
+     (`J' S^-1 J + 1/2 tr(S^-1 dS S^-1 dS)`), at eta = 0 or at the modes as `FixedEffectMetric`
+     says, through `--sde-information-route`.
+   - **The Omega and residual blocks** are the linearized marginal law's at each subject's mode,
+     `V = S + J Omega J'`.
+   - **The uncertainty operator's fixed block** is that marginal law's
+     `dm' V^-1 dm + 1/2 tr(V^-1 dS V^-1 dS)`, so it carries the random effects' variance (#330).
+
+   Decided without the owner:
+   - **No new support for refused plans.** A plan whose scoring is refused declares `Unsupported`,
+     not `ExactSubjectLaw`, since it has no law to be exact about.
+   - **`S` comes from the joint-covariance construction.** The marginal blocks build `S` that way
+     whatever the route, because they need `S` whole. The route selects only how the conditional
+     fixed block is computed.
+   - **The fixed block counts `dS`.** It includes the fixed effects' reach into `S` (the
+     `1/2 tr` term) and leaves out their reach through `J Omega J'`. Without that term a
+     diffusion parameter, which moves `S` and not the mean, would have no information at all.
+   - **No cross blocks.** As for every law the information is block-diagonal, so the
+     uncertainty's standard errors do not carry the process and measurement noise's correlation.
+     The confounding report states that correlation.
 
 ## What stays refused
 

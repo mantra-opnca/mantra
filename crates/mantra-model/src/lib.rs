@@ -4127,6 +4127,13 @@ pub enum ExpectedInformationSupport {
     /// per-record weight reject it; the metric of the fitters and the `monte_carlo_expected_fim`
     /// information kinds use it.
     MonteCarloScore,
+    /// No per-record weight exists, because the subject's records are scored together by one
+    /// Gaussian law (the Kalman innovation law of a plan with process noise, issue #22), and that
+    /// law's expected information is exact and computed from the law itself
+    /// (`mantra_engine::sde_kalman`, `mantra_information::kalman_information`), with no
+    /// simulation. Consumers that need a per-record weight reject it by name; the fitters' metric
+    /// and the expected-information uncertainty operator read the law's information.
+    ExactSubjectLaw,
     /// No closed form exists and none is evaluated. Expected-information consumers return an
     /// explicit error naming `reason`; observed-curvature and Monte Carlo paths are unaffected.
     Unsupported(&'static str),
@@ -8392,6 +8399,16 @@ does not have: {reason}, and its expected information is a Monte Carlo score out
                     endpoint.id.0,
                 )));
             }
+            if endpoint.residual.expected_information_support()
+                == ExpectedInformationSupport::ExactSubjectLaw
+            {
+                return Err(MantraError::Unsupported(format!(
+                    "{context} needs a per-record expected-information weight, which endpoint {} \
+does not have: its records are scored together by the subject-level Kalman innovation law (issue \
+#22), whose exact expected information is the law's own (`sde_kalman::expected_information`)",
+                    endpoint.id.0,
+                )));
+            }
             if let ExpectedInformationSupport::Unsupported(reason) =
                 endpoint.residual.expected_information_support()
             {
@@ -8425,7 +8442,9 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
     /// structural property with no per-endpoint tag to dispatch on, and there is no closed-form
     /// expected information for its K-way class marginal in general — `monte_carlo_score_information`
     /// routes a mixture plan through `population_mixture_laplace_nll_implicit_function_theorem_closure_cached`
-    /// for its per-subject score instead of the ordinary adjoint gradient.
+    /// for its per-subject score instead of the ordinary adjoint gradient. A plan whose records are
+    /// one subject-level law with exact information (`ExactSubjectLaw`, issue #22) is not one: its
+    /// metric is that law's own.
     pub fn uses_monte_carlo_information(&self) -> bool {
         self.population_mixture.is_some()
             || self.endpoints.iter().any(|endpoint| {

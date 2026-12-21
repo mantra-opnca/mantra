@@ -72,6 +72,39 @@ closure. Censored, aggregate and zero-variance records are refused under the law
 - `joint-covariance` (declared): `J' S^-1 J + 1/2 tr(S^-1 dS S^-1 dS)` of the records' joint
   Gaussian.
 
+**The fitters' metric.** Every endpoint of a plan the law scores declares
+`ExpectedInformationSupport::ExactSubjectLaw`: no record has a Fisher weight of its own, and the
+law's expected information is exact and needs no simulation. A plan whose scoring is refused
+declares `Unsupported`. A reader that needs a per-record weight (`expected_fim_eta_zero`, the
+identifiability operator, the information kinds) refuses `ExactSubjectLaw` by name. The fitters'
+metric (`rtr`, `rbfgs`, `natural-gradient`, `fisher`, the saddle audit's information metric) and
+the expected-information uncertainty operator read the law's information
+(`mantra_information::kalman_information`), in the same blocks and at the same points as for
+independent records, with the records' joint covariance `S` in place of the working variance `R`:
+
+- **Fixed-effect block of the fit's metric** (`FixedEffectMetric`): the law's exact conditional
+  Fisher information over the free fixed effects on their declared charts, at eta = 0 (the
+  default, as `expected_fim_eta_zero`) or at each subject's conditional mode (the conditional
+  Gauss-Newton block, and `auto` where the eta = 0 block is degenerate), summed over subjects. It
+  is conditional on the random effects. It counts a fixed effect's reach into `S`, so a diffusion
+  parameter, which moves `S` and not the mean, is informed. `--sde-information-route` selects how
+  it is computed.
+- **Omega and residual blocks of the fit's metric**: the linearized marginal law at each subject's
+  conditional mode, `V = S(eta_hat) + J Omega J'` with `J = dm/deta`, and `1/2 tr(V^-1 dV V^-1 dV)`
+  with `dV = J dOmega J'` for an Omega log-Cholesky coordinate and `dV = dS` for a residual
+  coordinate on its declared chart. The random effects are marginalized by that linearization.
+  The blocks then pass through the same degeneracy repair and uninformed-coordinate rule as for
+  any other law.
+- **The expected-information uncertainty operator** (`ExpectedBlockProductInformation`): the same
+  Omega and residual blocks, and a fixed block of the same linearized marginal law,
+  `dm' V^-1 dm + 1/2 tr(V^-1 dS V^-1 dS)`, read through the same factor of `V`. That fixed block
+  carries the random effects' variance (#330). It is the reduced (block-diagonal) information: no
+  cross block, and no fixed effect's reach into `V` through `J`. It therefore does not carry the
+  process and measurement noise's correlation; the confounding report below does.
+
+`S` is always the joint covariance the joint-covariance route builds, whatever the route, because
+the marginal law needs it whole.
+
 **Confounding.** With sparse records the process and measurement noise are nearly
 indistinguishable. Every single-level fit of such a plan reports `process_noise_confounding`: the
 correlation of each process-noise parameter (a fixed effect the diffusion moves with) with each
@@ -106,4 +139,9 @@ oracle (`mantra_reference::sde`) to `6e-15` (Ornstein-Uhlenbeck) and `2e-13` (or
 both information routes against each other and the oracle, orders three and four against
 differences, Euler-Maruyama's strong order (`1.07` on additive noise), the exact linear law in
 distribution, insertion and thread invariance. `crates/mantra-fit/tests/sde_kalman_fit.rs` fits a
-simulated population through the law and checks its confounding report.
+simulated population through the law, checks its confounding report, shows that `rtr` on the
+exact metric reaches the optimum `lbfgs` reaches and is bitwise thread invariant, reads the
+uncertainty operator's spectrum after the fit, and refuses an out-of-class plan by name.
+`crates/mantra-fit/src/tests/sde_metric.rs` holds the metric `rtr` assembles, and the uncertainty
+operator's fixed block, against the oracle's Fisher information, with and without a random
+effect.

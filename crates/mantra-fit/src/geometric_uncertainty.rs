@@ -1446,6 +1446,19 @@ impl<'a> PopulationMetricField<'a> {
                     ridge: self.ridge,
                 }
             }
+            ExperimentalMetricKind::ExpectedBlockProduct
+                if mantra_engine::sde_kalman::applies(self.model) =>
+            {
+                ExperimentalMetricProvenance {
+                    kind: self.kind,
+                    objective: self.expected_metric_objective_label(),
+                    expectation: "blockwise exact expected information of the linearized marginal law of the Kalman innovation law (issue #22), under that law, no simulation: fixed effects dm^T V^-1 dm + 1/2 tr(V^-1 dS V^-1 dS), residual 1/2 tr(V^-1 dS V^-1 dS), Omega 1/2 tr(V^-1 J dOmega J^T V^-1 J dOmega J^T), all at each subject's conditional eta mode through one factor of V".into(),
+                    chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky".into(),
+                    random_effect_treatment: "marginalized by linearization at each subject's conditional eta mode (V = S + J Omega J^T, S the Kalman law's joint covariance of the records given the random effects, J = dm/deta); an expected information of that linearized law, not the Laplace objective's curvature".into(),
+                    block_treatment: "reduced (block-diagonal) Fisher information: block diagonal across fixed, residual, and Omega, the fixed effects' reach into V through J not formed; within-block dense".into(),
+                    ridge: self.ridge,
+                }
+            }
             ExperimentalMetricKind::ExpectedBlockProduct => ExperimentalMetricProvenance {
                 kind: self.kind,
                 objective: self.expected_metric_objective_label(),
@@ -1792,6 +1805,27 @@ impl<'a> PopulationMetricField<'a> {
                     )?);
                 }
                 place_blocks(&blocks)
+            }
+            // A plan with process noise (issue #22): the same three blocks of the linearized
+            // marginal law, the Kalman law's record covariance `S` in place of `R`, the fixed
+            // block carrying the random effects' variance (issue #330) and the diffusion's reach
+            // into `S`. Exact, with no simulation.
+            ExperimentalMetricKind::ExpectedBlockProduct
+                if mantra_engine::sde_kalman::applies(&candidate) =>
+            {
+                let blocks = mantra_information::kalman_information::linearized_marginal_blocks(
+                    &candidate,
+                    self.population,
+                    self.policy,
+                    None,
+                )?;
+                let mut fixed = blocks.fixed;
+                crate::relation_rows::add_effect_scale_information(
+                    &candidate,
+                    self.population.subjects.len(),
+                    &mut fixed,
+                );
+                place_blocks(&[fixed, blocks.residual, blocks.omega])
             }
             ExperimentalMetricKind::ExpectedBlockProduct => {
                 let mut fixed = expected_information_fixed_linearized_marginal(
