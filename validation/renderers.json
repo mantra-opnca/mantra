@@ -1569,5 +1569,17 @@
   "needs": [
    "validation/model_reduction/reports/model_reduction.json"
   ]
+ },
+ {
+  "script": "render_differential_classes.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/differential_classes/reports/dae.json",
+   "validation/differential_classes/reports/dae_sbml_algebraic.json",
+   "validation/differential_classes/reports/pde.json",
+   "validation/differential_classes/reports/dde.json",
+   "validation/differential_classes/reports/sde.json"
+  ]
  }
 ]

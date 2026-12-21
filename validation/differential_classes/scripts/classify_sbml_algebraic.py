@@ -1,7 +1,9 @@
 """Classify the SBML Test Suite cases that carry an algebraic rule by their DAE structure (#22).
 
 Argument: the extracted root of the pinned semantic suite (the directory holding the case
-folders, or one level above it). The case list is the committed study report
+folders, or one level above it). With no argument the script fetches the pinned archive into a
+temporary directory through `validation/scripts/sbml_test_suite.py`'s `fetch` (network access,
+the sha256 checked; nothing is committed) and classifies from there. The case list is the committed study report
 `validation/sbml_exchange/reports/test_suite.json`; each case is read at the level that report
 names. Writes `validation/differential_classes/reports/dae_sbml_algebraic.json`.
 
@@ -21,6 +23,7 @@ Classes, first match wins after the pre-filter to `other`:
 import json
 import math
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
@@ -745,9 +748,20 @@ def ranges(ids):
 
 
 def main():
-    if len(sys.argv) != 2:
-        raise SystemExit("usage: classify_sbml_algebraic.py <extracted suite root>")
-    root = Path(sys.argv[1])
+    if len(sys.argv) == 2:
+        classify_suite(Path(sys.argv[1]))
+        return
+    if len(sys.argv) != 1:
+        raise SystemExit("usage: classify_sbml_algebraic.py [extracted suite root]")
+    sys.path.insert(0, str(ROOT / "validation/scripts"))
+    from sbml_test_suite import fetch
+
+    with tempfile.TemporaryDirectory() as directory:
+        fetch(Path(directory))
+        classify_suite(Path(directory))
+
+
+def classify_suite(root):
     suite = json.loads(SUITE_REPORT.read_text())
     cases = []
     for entry in suite["cases"]:
@@ -805,7 +819,7 @@ def main():
         "case_ranges_by_class": {c: ranges(v) for c, v in by_class.items()},
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    OUT.write_bytes((json.dumps(report, indent=2, sort_keys=True) + "\n").encode())
     print(json.dumps(report["counts"], indent=2))
     for c in CLASSES:
         print(c, " ".join(report["case_ranges_by_class"][c]))

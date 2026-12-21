@@ -3390,6 +3390,23 @@ checkpointed-adjoint-spike:
     cargo run --release -p mantra-fit --example checkpointed_adjoint_multisegment_oracle_validation
     cargo run --release -p mantra-fit --example checkpointed_adjoint_benchmark
 
+# Issue #22: the four research spikes for differential-equation classes beyond the ODE: index-1
+# DAEs by nested elimination against a mass matrix (Radau and closed-form oracles), a 1D
+# reaction-diffusion PDE lowered to generic_ode (series oracles), constant-lag DDEs by the method of
+# steps (closed-form and RK4 oracles) and affine constant-diffusion SDEs (exact OU/GBM laws and the
+# records' joint Gaussian). Then classifies the SBML Test Suite's algebraic rules, which fetches the
+# pinned archive over the network and keeps nothing, renders the README's tables and asserts its
+# prose. About 5 minutes; record class, not part of `just validation`. See
+# validation/differential_classes/README.md and docs/differential-equation-classes.md.
+differential-classes-spike:
+    cargo run --release -p mantra-engine --example differential_dae_spike
+    cargo run --release -p mantra-engine --example differential_pde_spike
+    cargo run --release -p mantra-engine --example differential_dde_spike
+    cargo run --release -p mantra-engine --example differential_sde_spike
+    python3 validation/differential_classes/scripts/classify_sbml_algebraic.py
+    python3 validation/scripts/render_differential_classes.py .
+    python3 validation/scripts/verify_differential_classes.py .
+
 # Issue #129 research question 3: the exact fixed-effect-block Laplace Hessian-vector-product
 # operator (SubjectLaplaceHessianVectorOperator/PopulationLaplaceHessianVectorOperator). Its own
 # oracle/symmetry/finite-difference/thread-invariance checks are ordinary `cargo test -p

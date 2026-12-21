@@ -330,6 +330,12 @@
     "runs": "`just validation` (`mantra diagnostics` with 100 NPDE replicates, `diagnostics_independent_oracle_validation`, `verify_diagnostics_oracle.py`, `generalized_residuals_evidence`, plots)"
   },
   {
+    "dir": "differential_classes",
+    "evidence": "Research spikes (issue #22): index-1 DAEs by nested elimination against Radau and closed forms, with the SBML algebraic-rule classes; a 1D reaction-diffusion PDE lowered to `generic_ode` against series solutions; constant-lag DDEs by the method of steps against closed forms and RK4; affine constant-diffusion SDEs, Euler-Maruyama orders and the exact Kalman law against the joint Gaussian.",
+    "tier": "on demand",
+    "runs": "`just differential-classes-spike` (fetches the SBML Test Suite archive); not in `just validation`"
+  },
+  {
     "dir": "directional_sensitivity_spike",
     "evidence": "Research spike (issue #128, rounds 1-2): a k-direction forward Jacobian-vector product for `generic_ode` against the dense sensitivity path and independent oracles, with wall-time, dimension-sweep, batched-k and stiffness/event-density benchmarks.",
     "tier": "on demand",
