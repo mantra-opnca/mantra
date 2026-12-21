@@ -587,12 +587,15 @@ pub(crate) fn second_order_pass(
     )?;
     let mut records: Vec<OccasionSecondOrderRecord> = rows
         .into_iter()
-        .map(|(prediction, dual)| OccasionSecondOrderRecord {
-            prediction,
-            dual,
-            live_groups: Vec::new(),
-            live_period_groups: Vec::new(),
-        })
+        .map(
+            |(prediction, dual, binary_units)| OccasionSecondOrderRecord {
+                prediction,
+                dual,
+                live_groups: Vec::new(),
+                live_period_groups: Vec::new(),
+                binary_units,
+            },
+        )
         .collect();
     crate::record_data::attach_record_data(
         model,

@@ -29,7 +29,8 @@ pub(crate) trait SecondOrderCarrier: 'static + DualNumber {
     fn lower(value: SecondOrderDual) -> Self;
     /// `(gradient, Hessian rows)`, as a prediction reports them.
     fn into_gradient_and_hessian(self) -> (Vec<f64>, Vec<Vec<f64>>);
-    /// The dynamic carrier holding this value's entries: the inverse of [`Self::lower`].
+    /// The dynamic carrier holding this value's entries: the inverse of [`Self::lower`]. For the
+    /// log-space carrier, its unit's entries, read beside [`Self::binary_units`] (issue #357).
     fn raise(self) -> SecondOrderDual;
     /// The gradient's entries. With the Hessian rows below, what a pass that moves or drops
     /// derivative blocks between propagation steps reads and writes (the truncated occasion
@@ -60,7 +61,7 @@ impl SecondOrderCarrier for Scaled<SecondOrderDual> {
     }
 
     fn raise(self) -> SecondOrderDual {
-        self.to_plain()
+        self.unit().clone()
     }
 
     fn gradient_entries(&self) -> &[f64] {
@@ -355,14 +356,16 @@ impl ReadOut for Reported {
     }
 }
 
-/// The dynamic carrier, for a caller that goes on to index or embed the jet.
+/// The dynamic carrier, for a caller that goes on to index or embed the jet, with the binary
+/// units of a pass over the log-space carrier (issue #357), whose jet is then the unit's.
 struct Raised;
 
 impl ReadOut for Raised {
-    type Row = (Prediction, SecondOrderDual);
+    type Row = (Prediction, SecondOrderDual, Option<(i64, f64)>);
 
     fn row<C: SecondOrderCarrier>(prediction: Prediction, value: C) -> Self::Row {
-        (prediction, value.raise())
+        let binary_units = value.binary_units();
+        (prediction, value.raise(), binary_units)
     }
 }
 
@@ -403,10 +406,11 @@ pub(crate) fn run_second_order(
 }
 
 /// [`run_second_order`] read out as the dynamic carrier.
+#[allow(clippy::type_complexity)]
 pub(crate) fn run_second_order_raised(
     pass: impl SecondOrderPass,
     choice: CarrierChoice,
-) -> Result<Vec<(Prediction, SecondOrderDual)>> {
+) -> Result<Vec<(Prediction, SecondOrderDual, Option<(i64, f64)>)>> {
     run_over_chosen_carrier::<Raised>(pass, choice)
 }
 

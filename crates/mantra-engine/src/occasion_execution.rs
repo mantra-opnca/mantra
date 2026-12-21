@@ -1219,14 +1219,17 @@ derivative scope; truncated passes are latent-only"
             let mut records: Vec<OccasionSecondOrderRecord> = rows
                 .into_iter()
                 .zip(truncation.live)
-                .map(|((prediction, dual), (live_groups, live_period_groups))| {
-                    OccasionSecondOrderRecord {
-                        prediction,
-                        dual,
-                        live_groups,
-                        live_period_groups,
-                    }
-                })
+                .map(
+                    |((prediction, dual, binary_units), (live_groups, live_period_groups))| {
+                        OccasionSecondOrderRecord {
+                            prediction,
+                            dual,
+                            live_groups,
+                            live_period_groups,
+                            binary_units,
+                        }
+                    },
+                )
                 .collect();
             crate::record_data::attach_record_data(
                 model,
@@ -1933,15 +1936,72 @@ pub(crate) fn occasion_aware_observation_gradient_hessian_and_period(
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
+    let over = |carrier| {
+        occasion_aware_observation_gradient_hessian_over(
+            model,
+            subject,
+            schedule,
+            period_schedule,
+            latent,
+            generic_ode_solver,
+            carrier,
+        )
+    };
+    // Issue #357: a prediction below `f64`'s range, read by a logarithm, is taken again over the
+    // log-space carrier.
+    over(CarrierChoice::ByWidth).or_else(|error| {
+        crate::log_space::structured_rerun(
+            model,
+            || {
+                simulate_subject_occasion_aware_with_period(
+                    model,
+                    subject,
+                    schedule,
+                    period_schedule,
+                    latent,
+                    generic_ode_solver,
+                )
+            },
+            error,
+            || over(CarrierChoice::Scaled),
+        )
+    })
+}
+
+/// [`occasion_aware_observation_gradient_hessian_and_period`] over `carrier`.
+fn occasion_aware_observation_gradient_hessian_over(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    carrier: CarrierChoice,
+) -> Result<SubjectModeCarrier> {
     let n = latent.len();
-    let sensitivities = simulate_subject_occasion_aware_with_second_order_sensitivities_and_period(
+    let records = occasion_aware_second_order_pass_over(
         model,
         subject,
         schedule,
         period_schedule,
         latent,
+        &[],
         generic_ode_solver,
-    )?;
+        DerivativeScope::Full,
+        0,
+        None,
+        carrier,
+    )?
+    .records;
+    let units: Vec<Option<(i64, f64)>> = records.iter().map(|record| record.binary_units).collect();
+    let sensitivities: Vec<PredictionSecondOrderSensitivity> = records
+        .into_iter()
+        .map(|record| PredictionSecondOrderSensitivity {
+            prediction: record.prediction,
+            eta_gradient: record.dual.gradient,
+            eta_hessian: record.dual.hessian.to_rows(),
+        })
+        .collect();
     let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; n];
     let mut hessian = vec![vec![0.0; n]; n];
@@ -1967,7 +2027,7 @@ pub(crate) fn occasion_aware_observation_gradient_hessian_and_period(
         .enumerate()
         .map(|(position, event)| (event.source_row, position))
         .collect();
-    for sensitivity in &sensitivities {
+    for (sensitivity, &binary_units) in sensitivities.iter().zip(&units) {
         let endpoint_idx = sensitivity.prediction.endpoint;
         let position = position_of_source_row[&sensitivity.prediction.source_row];
         let og = schedule.record_group[position];
@@ -2019,7 +2079,7 @@ pub(crate) fn occasion_aware_observation_gradient_hessian_and_period(
                 continue;
             }
             let Some((record_nll, d1, d2, scale)) =
-                record_nll_derivatives(&sensitivity.prediction, residual)?
+                crate::record_nll_derivatives_in(&sensitivity.prediction, residual, binary_units)?
             else {
                 continue;
             };
@@ -2064,7 +2124,11 @@ a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)"
             continue;
         }
         let Some((record_nll, joint_gradient, joint_hessian, scale)) =
-            crate::record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
+            crate::record_nll_joint_derivatives_in(
+                &sensitivity.prediction,
+                &residual,
+                binary_units,
+            )?
         else {
             continue;
         };
@@ -2245,20 +2309,66 @@ pub fn occasion_aware_joint_observation_term_and_period(
         model,
         "conditional_nll_occasion_aware_joint_gradient_hessian_and_period",
     )?;
+    let over = |carrier| {
+        occasion_aware_joint_observation_term_over(
+            model,
+            subject,
+            schedule,
+            period_schedule,
+            latent,
+            generic_ode_solver,
+            carrier,
+        )
+    };
+    // Issue #357: a prediction below `f64`'s range, read by a logarithm, is taken again over the
+    // log-space carrier.
+    over(CarrierChoice::ByWidth).or_else(|error| {
+        crate::log_space::structured_rerun(
+            model,
+            || {
+                simulate_subject_occasion_aware_with_period(
+                    model,
+                    subject,
+                    schedule,
+                    period_schedule,
+                    latent,
+                    generic_ode_solver,
+                )
+            },
+            error,
+            || over(CarrierChoice::Scaled),
+        )
+    })
+}
+
+/// [`occasion_aware_joint_observation_term_and_period`] over `carrier`.
+#[allow(clippy::needless_range_loop)]
+fn occasion_aware_joint_observation_term_over(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    carrier: CarrierChoice,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     let p = model.fixed_parameter_ids.len();
     let s = model.residual_parameter_count();
     let n_latent = latent.len();
     let n = p + s + n_latent;
     let chart = model.residual_chart_derivatives();
-    let pass = occasion_aware_second_order_pass_with_fixed(
+    let pass = occasion_aware_second_order_pass_over(
         model,
         subject,
         schedule,
         period_schedule,
         latent,
+        &[],
         generic_ode_solver,
         DerivativeScope::Full,
         p,
+        None,
+        carrier,
     )?;
     let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; n];
@@ -2388,7 +2498,11 @@ not support a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)
             continue;
         }
         let Some((record_nll, local_gradient, local_hessian, scale)) =
-            crate::record_nll_joint_derivatives(&record.prediction, &residual)?
+            crate::record_nll_joint_derivatives_in(
+                &record.prediction,
+                &residual,
+                record.binary_units,
+            )?
         else {
             continue;
         };
@@ -2582,6 +2696,61 @@ pub(crate) fn occasion_aware_with_group_joint_observation_terms(
     Vec<Vec<f64>>,
     crate::objective_decomposition::EndpointTerms,
 )> {
+    let over = |carrier| {
+        occasion_aware_with_group_joint_observation_terms_over(
+            model,
+            subject,
+            schedule,
+            period_schedule,
+            latent,
+            group,
+            generic_ode_solver,
+            carrier,
+        )
+    };
+    // Issue #357: a prediction below `f64`'s range, read by a logarithm, is taken again over the
+    // log-space carrier.
+    over(CarrierChoice::ByWidth).or_else(|error| {
+        crate::log_space::structured_rerun(
+            model,
+            || {
+                simulate_subject_occasion_aware_with_period_and_group(
+                    model,
+                    subject,
+                    schedule,
+                    period_schedule,
+                    latent,
+                    group,
+                    generic_ode_solver,
+                )
+            },
+            error,
+            || over(CarrierChoice::Scaled),
+        )
+    })
+}
+
+/// [`occasion_aware_with_group_joint_observation_terms`] over `carrier`.
+#[allow(
+    clippy::needless_range_loop,
+    clippy::type_complexity,
+    clippy::too_many_arguments
+)]
+fn occasion_aware_with_group_joint_observation_terms_over(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    group: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    carrier: CarrierChoice,
+) -> Result<(
+    f64,
+    Vec<f64>,
+    Vec<Vec<f64>>,
+    crate::objective_decomposition::EndpointTerms,
+)> {
     crate::reject_leaf_reads_without_derivative_support(
         model,
         "conditional_nll_occasion_aware_with_group_joint_gradient_hessian",
@@ -2609,7 +2778,7 @@ yet"
     let group_dim = model.group_dimension();
     let n = p + s + n_latent + group_dim;
     let chart = model.residual_chart_derivatives();
-    let pass = occasion_aware_second_order_pass_with_fixed_and_group(
+    let pass = occasion_aware_second_order_pass_over(
         model,
         subject,
         schedule,
@@ -2619,6 +2788,8 @@ yet"
         generic_ode_solver,
         DerivativeScope::Full,
         p,
+        None,
+        carrier,
     )?;
     let mut observation_nll_val = 0.0;
     let mut endpoints = crate::objective_decomposition::EndpointTerms::new(model.endpoints.len());
@@ -2741,7 +2912,11 @@ yet"
             continue;
         }
         let Some((record_nll, local_gradient, local_hessian, scale)) =
-            crate::record_nll_joint_derivatives(&record.prediction, &residual)?
+            crate::record_nll_joint_derivatives_in(
+                &record.prediction,
+                &residual,
+                record.binary_units,
+            )?
         else {
             continue;
         };

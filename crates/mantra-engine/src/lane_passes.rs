@@ -651,6 +651,10 @@ pub fn observation_nll_joint_gradients(
                 joint_first_order_in_lanes(lanes, columns, seats, generic_ode_solver),
                 &group_frames,
                 &etas,
+                |seat| {
+                    let index = indices[seat];
+                    first_order_single(frames[index].as_ref(), &passes[index], generic_ode_solver)
+                },
             )
         },
     )
@@ -664,15 +668,7 @@ fn first_order_single(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>)> {
     match frame {
-        Some(frame) => {
-            let rows = crate::joint_first_order_sensitivities(
-                frame.kernel_model(),
-                pass.subject,
-                pass.eta,
-                generic_ode_solver,
-            )?;
-            frame.score(pass.eta, &rows)
-        }
+        Some(frame) => frame.pass_and_score(pass.subject, pass.eta, generic_ode_solver),
         None => crate::observation_nll_joint_gradient(
             pass.model,
             pass.subject,
@@ -682,16 +678,20 @@ fn first_order_single(
     }
 }
 
-/// A lane group's kernel rows scored by each seat's frame.
+/// A lane group's kernel rows scored by each seat's frame. A seat whose scoring fails at a
+/// prediction below `f64`'s range read by a logarithm is `single(seat)`'s, the per-subject
+/// function's, which takes it again in log space (issue #357) or refuses it naming the issue.
 fn scored(
     passes: Vec<SeatPass<Vec<FirstOrderRow>>>,
     frames: &[&FirstOrderFrame<'_>],
     etas: &[&[f64]],
+    single: impl Fn(usize) -> Result<(f64, Vec<f64>)>,
 ) -> Vec<SeatPass<(f64, Vec<f64>)>> {
     passes
         .into_iter()
         .zip(frames.iter().zip(etas))
-        .map(|(pass, (frame, eta))| SeatPass {
+        .enumerate()
+        .map(|(seat, (pass, (frame, eta)))| SeatPass {
             rows: pass.rows.and_then(|rows| {
                 let rows: Vec<JointFirstOrderRow> = rows
                     .into_iter()
@@ -700,7 +700,16 @@ fn scored(
                         gradient,
                     })
                     .collect();
-                frame.score(eta, &rows)
+                frame.score(eta, &rows).or_else(|error| {
+                    if crate::log_space::has_underflowed(
+                        frame.kernel_model(),
+                        rows.iter().map(|row| &row.prediction),
+                    ) {
+                        single(seat)
+                    } else {
+                        Err(error)
+                    }
+                })
             }),
             in_lane: pass.in_lane,
         })
@@ -792,6 +801,7 @@ pub fn observation_nll_joint_gradients_at(
             joint_first_order_in_lanes(width, &columns, &seats, generic_ode_solver),
             &group_frames,
             group,
+            |seat| single(start + seat),
         ) {
             in_lanes += usize::from(pass.in_lane);
             results.push(pass.rows);
@@ -944,7 +954,9 @@ pub fn conditional_nll_joint_derivatives_at(
         )) {
             in_lanes += usize::from(pass.in_lane);
             results.push(pass.rows.and_then(|rows| {
-                ConditionalJoint::new(seat.model)?.compose(seat.eta, max_order, &rows)
+                composed_or_single(seat.model, seat.eta, max_order, &rows, || {
+                    single(&(seat.model, seat.eta))
+                })
             }));
         }
     }
@@ -1076,10 +1088,10 @@ fn joint_gradient_hessians_at(
                 }
             });
             // A lane that failed at a prediction below `f64`'s range read by a logarithm is the
-            // per-subject function's to take again, which reruns it in log space (issue #357);
-            // where that fails too, the lane's own refusal stands.
+            // per-subject function's to take again, which reruns it in log space (issue #357)
+            // or refuses it naming the issue.
             results.push(match result {
-                Err(error) if underflowed => single(seat.eta).map_err(|_| error),
+                Err(_) if underflowed => single(seat.eta),
                 result => result,
             });
         }
@@ -1341,7 +1353,16 @@ pub fn conditional_nll_joint_derivatives<Out: Send>(
                     rows: pass
                         .rows
                         .and_then(|rows| {
-                            ConditionalJoint::new(seat.model)?.compose(seat.eta, max_order, &rows)
+                            composed_or_single(seat.model, seat.eta, max_order, &rows, || {
+                                crate::conditional_nll_joint_derivatives(
+                                    seat.model,
+                                    seat.subject,
+                                    seat.eta,
+                                    max_order,
+                                    policy,
+                                    generic_ode_solver,
+                                )
+                            })
                         })
                         .and_then(|derivative| then(index, derivative)),
                     in_lane: pass.in_lane,
@@ -1349,6 +1370,28 @@ pub fn conditional_nll_joint_derivatives<Out: Send>(
                 .collect()
         },
     )
+}
+
+/// A lane's higher-order rows composed into the conditional derivative, as the per-subject
+/// function composes them; a lane whose composition fails at a prediction below `f64`'s range
+/// read by a logarithm is `single()`'s, the per-subject function's, which takes it again in log
+/// space (issue #357) or refuses it naming the issue.
+fn composed_or_single(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+    max_order: u8,
+    rows: &[PredictionJointHigherOrderSensitivity],
+    single: impl FnOnce() -> Result<HigherOrderDual>,
+) -> Result<HigherOrderDual> {
+    ConditionalJoint::new(model)?
+        .compose(eta, max_order, rows)
+        .or_else(|error| {
+            if crate::log_space::has_underflowed(model, rows.iter().map(|row| &row.prediction)) {
+                single()
+            } else {
+                Err(error)
+            }
+        })
 }
 
 /// Whether a batch of [`conditional_nll_joint_derivatives`] over `subjects`, each under `model`

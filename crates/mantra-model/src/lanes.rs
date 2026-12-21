@@ -451,6 +451,11 @@ pub trait JetAlgebra: Clone {
         let _ = bound;
         None
     }
+    /// [`DualNumber::value_for_sign`] in every lane: the value, whose sign and zeros a lane
+    /// carrier holds as they are.
+    fn value_for_sign(&self) -> Self::Scalar {
+        self.value()
+    }
     /// [`DualNumber::add_positive_zero_owned`], in every lane.
     fn add_positive_zero_owned(self) -> Self;
     /// Each lane of `when_set` where the mask is set and of `otherwise` where it is not, value
@@ -577,6 +582,11 @@ impl<T: DualNumber> JetAlgebra for T {
     #[inline]
     fn entries_within(&self, bound: f64) -> Option<bool> {
         DualNumber::entries_within(self, bound)
+    }
+
+    #[inline]
+    fn value_for_sign(&self) -> f64 {
+        DualNumber::value_for_sign(self)
     }
 
     #[inline]

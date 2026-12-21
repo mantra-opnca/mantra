@@ -52,7 +52,7 @@ pub fn occasion_aware_joint_higher_order_observation(
         )));
     }
     let joint = ConditionalJoint::new(model)?;
-    let records = occasion_aware_joint_higher_order_records(
+    occasion_aware_joint_higher_order_records(
         joint.structural_model(),
         subject,
         schedule,
@@ -60,8 +60,27 @@ pub fn occasion_aware_joint_higher_order_observation(
         max_order,
         policy,
         generic_ode_solver,
-    )?;
-    joint.compose(latent, max_order, &records)
+    )
+    .and_then(|records| joint.compose(latent, max_order, &records))
+    .map_err(|error| {
+        // Issue #357: this pass's latent seeders carry the plain jet only, so a prediction below
+        // `f64`'s range read by a logarithm is refused naming the issue.
+        crate::log_space::refused_on_a_pass_not_built(
+            model,
+            || {
+                crate::occasion_execution::simulate_subject_occasion_aware(
+                    model,
+                    subject,
+                    schedule,
+                    latent,
+                    generic_ode_solver,
+                )
+            },
+            "the occasion pass through third and fourth order, whose latent seeders carry the \
+             plain jet only",
+            error,
+        )
+    })
 }
 
 /// What the exact occasion pass does not cover, by name.

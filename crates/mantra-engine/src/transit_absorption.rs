@@ -261,7 +261,14 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         .iter()
         .map(|l| -l.value())
         .fold(f64::INFINITY, f64::min);
-    let dt_cutoff = dose_pruning_cutoff(mu_min, transit_rate.value(), transit_shape.value());
+    // A dose is pruned where what it has left is below `1e-15` of its amount, which is nothing
+    // against an amount in `f64`'s range; on the log-space carrier (issue #357) the amount it is
+    // added to may itself be far below that range, and every dose is kept.
+    let dt_cutoff = if central_clearance.holds_an_unbounded_exponent() {
+        f64::INFINITY
+    } else {
+        dose_pruning_cutoff(mu_min, transit_rate.value(), transit_shape.value())
+    };
 
     let f_bio = bioavailability.unwrap_or_else(|| T::constant(1.0, dimension));
     let mut historical_doses: Vec<(f64, f64)> = Vec::new();
