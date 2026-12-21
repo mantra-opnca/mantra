@@ -144,6 +144,93 @@ impl OdeAlgebra for SparseAlgebra {
     type LS = FaerSparseLU<f64>;
 }
 
+/// Which product of the state Jacobian `J` a closure [`structural_probe`] wraps computes.
+#[derive(Clone, Copy)]
+enum ProbedProduct {
+    /// `J v`: row `i` reads the entries of `v` at the states derivative `i` reads.
+    Jacobian,
+    /// `-J^T v` (diffsol's adjoint convention): entry `j` reads `v` at the derivatives that read
+    /// state `j`.
+    NegatedTranspose,
+}
+
+/// A state-Jacobian product closure that answers a direction with a non-finite entry as a walk
+/// carrying the NaN would (issue #329, slice 5). diffsol's builder detects a sparse matrix's
+/// pattern by calling the product with a NaN in one state at a time and keeping the entries that
+/// come back NaN. The tape refuses an operation whose result, derivatives included, is not finite,
+/// so a walk handed that direction failed as a whole and every closure answered NaN in every
+/// entry: the detected pattern was the full square, its colouring took one product per state for
+/// each Jacobian, and the "sparse" factor was dense (the 1D reaction-diffusion spike of #22 was
+/// slower than dense LU at every size, with a transient of order `N^3` per solve).
+///
+/// A finite direction is handed to `inner` unchanged, so every solve keeps its bits. Otherwise the
+/// answer is `inner`'s product along the direction with its non-finite entries set to zero, with
+/// NaN in each entry that the compartment pattern (`CompiledOdeComponent::jacobian_pattern`)
+/// links to a non-finite entry, or that `inner`'s product along the non-finite entries' indicator
+/// reaches (nonzero or not finite). The pattern holds the states a derivative reads through every
+/// branch, the product what the walk reads at this point; a point where the walk fails is NaN
+/// throughout, as before.
+fn structural_probe<V, F>(
+    pattern: std::sync::Arc<[Box<[usize]>]>,
+    product: ProbedProduct,
+    inner: F,
+) -> impl Fn(&V, &V, f64, &V, &mut V)
+where
+    V: diffsol::Vector<T = f64>
+        + std::ops::Index<usize, Output = f64>
+        + std::ops::IndexMut<usize, Output = f64>,
+    F: Fn(&V, &V, f64, &V, &mut V),
+{
+    move |x: &V, p: &V, t: f64, v: &V, y: &mut V| {
+        let n = pattern.len();
+        debug_assert_eq!(v.len(), n);
+        if (0..n).all(|k| v[k].is_finite()) {
+            return inner(x, p, t, v, y);
+        }
+        let flagged: Vec<bool> = (0..n).map(|k| !v[k].is_finite()).collect();
+        let context = v.context().clone();
+        let mut finite = V::zeros(n, context.clone());
+        let mut indicator = V::zeros(n, context.clone());
+        let mut finite_part = false;
+        for k in 0..n {
+            if flagged[k] {
+                indicator[k] = 1.0;
+            } else if v[k] != 0.0 {
+                finite[k] = v[k];
+                finite_part = true;
+            }
+        }
+        // The product along a zero direction is zero; where the walk fails at `x`, the
+        // indicator's product below is NaN throughout and so is the answer.
+        if finite_part {
+            inner(x, p, t, &finite, y);
+        } else {
+            for i in 0..n {
+                y[i] = 0.0;
+            }
+        }
+        let mut reached = V::zeros(n, context);
+        inner(x, p, t, &indicator, &mut reached);
+        let mut poisoned = vec![false; n];
+        for (i, row) in pattern.iter().enumerate() {
+            match product {
+                ProbedProduct::Jacobian => poisoned[i] = row.iter().any(|&k| flagged[k]),
+                ProbedProduct::NegatedTranspose if flagged[i] => {
+                    for &k in row.iter() {
+                        poisoned[k] = true;
+                    }
+                }
+                ProbedProduct::NegatedTranspose => {}
+            }
+        }
+        for i in 0..n {
+            if poisoned[i] || reached[i] != 0.0 {
+                y[i] = f64::NAN;
+            }
+        }
+    }
+}
+
 /// Issue #130 Phase 1: drop-in replacement for `LS` at the augmented (second-order/directional)
 /// Newton solve sites, exploiting the shared-diagonal-block structure documented on
 /// `solve_ode_segment_second_order`. See `crate::shared_block_solver`'s module doc comment.
@@ -2666,6 +2753,7 @@ where
             };
         }
     };
+    let jac = structural_probe(ode.jacobian_pattern.clone(), ProbedProduct::Jacobian, jac);
 
     let sens_plan = plan.clone();
     let sens_compartments = compartment_ids.clone();
@@ -3464,6 +3552,7 @@ where
             };
         }
     };
+    let jac = structural_probe(ode.jacobian_pattern.clone(), ProbedProduct::Jacobian, jac);
 
     let sens_plan = plan.clone();
     let sens_compartments = compartment_ids.clone();
@@ -4041,6 +4130,7 @@ where
             };
         }
     };
+    let jac = structural_probe(ode.jacobian_pattern.clone(), ProbedProduct::Jacobian, jac);
 
     Ok((rhs, jac, y0))
 }
@@ -4802,6 +4892,7 @@ where
             };
         }
     };
+    let jac = structural_probe(ode.jacobian_pattern.clone(), ProbedProduct::Jacobian, jac);
 
     let y0_for_init = y0.clone();
     let init = move |_p: &A::V, _t: f64, y: &mut A::V| {
@@ -10999,6 +11090,7 @@ unsplit (issues #129, #261)"
             };
         }
     };
+    let jac = structural_probe(ode.jacobian_pattern.clone(), ProbedProduct::Jacobian, jac);
 
     // `(∂f/∂y)^T v`, negated per diffsol's `AdjointRhs` convention (see this function's doc
     // comment): **one batched `n`-wide unit-tangent probe per row** (issue #129 round 2 —
@@ -11082,6 +11174,11 @@ unsplit (issues #129, #261)"
             y[col] = -acc[col];
         }
     };
+    let rhs_adjoint = structural_probe(
+        ode.jacobian_pattern.clone(),
+        ProbedProduct::NegatedTranspose,
+        rhs_adjoint,
+    );
 
     // `(∂f/∂θ)^T v` in the `[fixed_log_coordinates(); eta_ids]` coordinate, negated per the same
     // convention: **one batched `(p+q)`-wide unit-tangent probe per row** (issue #129 round 2,
@@ -17208,6 +17305,82 @@ mod tests {
     };
     use mantra_types::math;
     use mantra_types::{SubjectId, Unit};
+
+    /// Issue #329, slice 5: a direction with a non-finite entry, diffsol's pattern probe, is
+    /// answered by the structural pattern where the wrapped product, like the tape's walk, fails
+    /// as a whole; a finite direction is the wrapped product's bits. Tridiagonal over four states.
+    #[test]
+    fn a_non_finite_direction_is_answered_by_the_structural_pattern() {
+        const N: usize = 4;
+        let pattern: std::sync::Arc<[Box<[usize]>]> = (0..N)
+            .map(|i| (i.saturating_sub(1)..=(i + 1).min(N - 1)).collect())
+            .collect();
+        let entry = |i: usize, k: usize| {
+            if i.abs_diff(k) <= 1 {
+                (1 + i + N * k) as f64 / 7.0
+            } else {
+                0.0
+            }
+        };
+        let walk = move |transpose: bool| {
+            move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+                let failed = (0..N).any(|k| !v[k].is_finite());
+                for i in 0..N {
+                    y[i] = if failed {
+                        f64::NAN
+                    } else if transpose {
+                        -(0..N).map(|k| entry(k, i) * v[k]).sum::<f64>()
+                    } else {
+                        (0..N).map(|k| entry(i, k) * v[k]).sum::<f64>()
+                    };
+                }
+            }
+        };
+        let context = diffsol::NalgebraContext::default();
+        let x = V::from_vec(vec![1.0; N], context);
+        let answer = |product: ProbedProduct, v: &[f64]| -> Vec<f64> {
+            let transpose = matches!(product, ProbedProduct::NegatedTranspose);
+            let probe = structural_probe(pattern.clone(), product, walk(transpose));
+            let v = V::from_vec(v.to_vec(), context);
+            let mut y = V::zeros(N, context);
+            probe(&x, &x, 0.0, &v, &mut y);
+            (0..N).map(|i| y[i]).collect()
+        };
+        let nan_at = |y: &[f64]| -> Vec<usize> { (0..N).filter(|&i| y[i].is_nan()).collect() };
+
+        // diffsol's probe of state 1: the rows that read it, and zero elsewhere.
+        let probed = answer(ProbedProduct::Jacobian, &[0.0, f64::NAN, 0.0, 0.0]);
+        assert_eq!(nan_at(&probed), [0, 1, 2]);
+        assert_eq!(probed[3], 0.0);
+        // The transpose's probe of derivative 0: the states it reads.
+        let probed = answer(ProbedProduct::NegatedTranspose, &[f64::NAN, 0.0, 0.0, 0.0]);
+        assert_eq!(nan_at(&probed), [0, 1]);
+        assert!(probed[2] == 0.0 && probed[3] == 0.0);
+        // A finite part keeps its product where no non-finite entry reaches.
+        let mixed = answer(ProbedProduct::Jacobian, &[2.0, 0.0, 0.0, f64::INFINITY]);
+        assert_eq!(nan_at(&mixed), [2, 3]);
+        assert_eq!(mixed[0], entry(0, 0) * 2.0);
+        assert_eq!(mixed[1], entry(1, 0) * 2.0);
+        // A finite direction is the wrapped product, bit for bit.
+        for (product, transpose) in [
+            (ProbedProduct::Jacobian, false),
+            (ProbedProduct::NegatedTranspose, true),
+        ] {
+            let direction = [0.3, -1.25, 2.0, 0.7];
+            let wrapped = answer(product, &direction);
+            let mut y = V::zeros(N, context);
+            walk(transpose)(
+                &x,
+                &x,
+                0.0,
+                &V::from_vec(direction.to_vec(), context),
+                &mut y,
+            );
+            for i in 0..N {
+                assert_eq!(wrapped[i].to_bits(), y[i].to_bits());
+            }
+        }
+    }
 
     /// A one-compartment IV-bolus model expressed via `StructuralComponent::GenericOde`
     /// (`dCentral/dt = -(CL_i/V_i) * Central`), physically identical to

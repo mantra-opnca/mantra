@@ -591,7 +591,15 @@ policy `GenericOdeSolverPolicy::linear_solver` (`--generic-ode-linear-solver`) c
 - `dense`, the default: every result keeps its bits.
 - `sparse`: the Jacobian as a sparse matrix (faer's), its pattern detected by diffsol from the
   Jacobian-vector product with a NaN in one state at a time, factored by sparse LU. It is the same
-  solve to the solver's tolerance, never the dense solve's bits.
+  solve to the solver's tolerance, never the dense solve's bits. The tape refuses a non-finite
+  tangent, so a walk handed that probe fails as a whole: the product closures (and the adjoint's
+  transposed one) answer a direction with a non-finite entry from the component's structural
+  pattern (`CompiledOdeComponent::jacobian_pattern`) joined with what the walk reaches along the
+  probed states (`ode.rs`'s `structural_probe`); a finite direction is the walk's bits. Before
+  this, every probe came back NaN in every row, the detected pattern was the full square, each
+  Jacobian took one product per state and the factor was dense: on #22's 1D reaction-diffusion
+  spike sparse was slower than dense at every size, with a transient growing as the cube of the
+  states (`a_lowered_pde_is_factored_over_its_tridiagonal_pattern`).
 - `auto`: sparse where the component has at least `SPARSE_LINEAR_SOLVER_MIN_STATES` (40) states
   and the structural pattern of its derivatives fills at most `SPARSE_LINEAR_SOLVER_MAX_DENSITY`
   (15%) of the square, dense otherwise. The pattern is counted at compilation from the states each
