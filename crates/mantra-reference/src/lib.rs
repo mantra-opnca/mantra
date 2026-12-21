@@ -6,6 +6,7 @@ pub mod agq;
 pub mod causal_er;
 pub mod composite_score;
 pub mod covariate_search;
+pub mod dae;
 pub mod derived_events;
 pub mod diagnostics;
 pub mod discrimination;
