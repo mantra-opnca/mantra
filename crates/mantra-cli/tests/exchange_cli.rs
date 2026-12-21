@@ -1,6 +1,6 @@
-//! `mantra exchange sbml-import` (issue #329, slice 3, `docs/exchange.md`) and `mantra plot
-//! goodness-of-fit` (issue #439) on the command line: the package and certificate written, the
-//! package simulated, and each refusal by name.
+//! `mantra exchange sbml-import`, `petab-import` and `omex-export` (issue #329, slice 3,
+//! `docs/exchange.md`) and `mantra plot goodness-of-fit` (issue #439) on the command line: the
+//! documents and certificate written, the package simulated, and each refusal by name.
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -213,5 +213,191 @@ fn goodness_of_fit_draws_a_bundle_s_records_and_refuses_an_unknown_kind() {
         out.status.success(),
         "{}",
         String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+const DEMONSTRATOR: &str = "examples/models/qsp-ligand-receptor-signal";
+const PETAB: &str = "validation/r_cli_parity/fixtures/qsp/petab/problem.yaml";
+
+/// `mantra exchange petab-import` writes the package, protocol, measurements, request and
+/// certificate, each loading again, and says each declaration the import made on stderr; a lossy
+/// import without `--allow-lossy` is refused by name and writes nothing.
+#[test]
+fn a_petab_problem_is_imported_with_its_declarations() {
+    let dir = scratch("petab");
+    let out = dir.join("imported");
+    let output = mantra(&[
+        "exchange",
+        "petab-import",
+        PETAB,
+        "--output-dir",
+        out.to_str().unwrap(),
+        "--allow-lossy",
+    ]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["adapter"], "mantra.petab-import");
+    assert_eq!(report["lossy_approved"], true);
+    let declared = report["declared_by_import"].as_array().unwrap();
+    assert!(!declared.is_empty());
+    for line in declared {
+        assert!(
+            stderr.contains(&format!(
+                "declared by the import: {}",
+                line.as_str().unwrap()
+            )),
+            "{stderr}"
+        );
+    }
+    let read = |name: &str| -> serde_json::Value {
+        serde_json::from_slice(&std::fs::read(out.join(name)).unwrap()).unwrap()
+    };
+    assert_eq!(read("certificate.json"), report);
+    assert_eq!(
+        read("model.json")["schema_version"],
+        "mantra.model-package/v1alpha5"
+    );
+    assert_eq!(
+        read("protocol.json")["schema_version"],
+        "mantra.qsp-protocol/v1alpha1"
+    );
+    assert_eq!(
+        read("measurements.json")["schema_version"],
+        "mantra.qsp-measurements/v1alpha1"
+    );
+    // The written problem compiles through `qsp compile` as it stands.
+    let compiled = dir.join("compiled");
+    let path = |name: &str| out.join(name).to_str().unwrap().to_string();
+    let output = mantra(&[
+        "qsp",
+        "compile",
+        &path("model.json"),
+        &path("protocol.json"),
+        "--measurements",
+        &path("measurements.json"),
+        "--request",
+        &path("request.json"),
+        "--out-dir",
+        compiled.to_str().unwrap(),
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(compiled.join("events.json").exists());
+
+    let refused = dir.join("refused");
+    let output = mantra(&[
+        "exchange",
+        "petab-import",
+        PETAB,
+        "--output-dir",
+        refused.to_str().unwrap(),
+    ]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("problem.yaml: the import is lossy"),
+        "{stderr}"
+    );
+    assert!(!refused.exists());
+}
+
+/// `mantra exchange omex-export` writes a COMBINE archive and its certificate, at the package's
+/// values or, with `--fit` and the inputs it was fitted from, at the fit's estimates; a lossy
+/// export without `--allow-lossy` is refused by name.
+#[test]
+fn a_protocol_is_exported_as_an_omex_archive_at_the_package_or_a_fit() {
+    let dir = scratch("omex");
+    let input = |name: &str| format!("{DEMONSTRATOR}/{name}");
+    let export = |name: &str, extra: &[&str]| {
+        let archive = dir.join(format!("{name}.omex"));
+        let certificate = dir.join(format!("{name}.certificate.json"));
+        let mut args = vec![
+            "exchange".to_string(),
+            "omex-export".to_string(),
+            input("model.json"),
+            input("protocol.json"),
+            "--output".to_string(),
+            archive.to_str().unwrap().to_string(),
+            "--certificate".to_string(),
+            certificate.to_str().unwrap().to_string(),
+        ];
+        args.extend(extra.iter().map(|s| s.to_string()));
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        (mantra(&args), archive, certificate)
+    };
+    let (output, archive, certificate) = export("package", &["--allow-lossy"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let at_package = std::fs::read(&archive).unwrap();
+    assert_eq!(&at_package[..4], b"PK\x03\x04", "a zip archive");
+    let written: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&certificate).unwrap()).unwrap();
+    let printed: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(written, printed);
+    assert_eq!(written["adapter"], "mantra.omex-export");
+    assert_eq!(written["lossy_approved"], true);
+    assert!(written["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e["class"] == "lossy"));
+
+    let fit = dir.join("fit.json");
+    let fitted = mantra(&[
+        "qsp",
+        "fit",
+        &input("model.json"),
+        &input("protocol.json"),
+        &input("measurements.json"),
+        &input("request.json"),
+        "--threads",
+        "1",
+        "--output",
+        fit.to_str().unwrap(),
+    ]);
+    assert!(
+        fitted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&fitted.stderr)
+    );
+    let (output, archive, certificate) = export(
+        "fit",
+        &[
+            "--fit",
+            fit.to_str().unwrap(),
+            "--measurements",
+            &input("measurements.json"),
+            "--request",
+            &input("request.json"),
+            "--allow-lossy",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let at_fit = std::fs::read(&archive).unwrap();
+    assert_ne!(at_fit, at_package, "the fit's estimates are written");
+    let written: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&certificate).unwrap()).unwrap();
+    assert_ne!(
+        written["source_hash"], printed["source_hash"],
+        "the source is the fitted package"
+    );
+
+    let (output, _, _) = export("refused", &[]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("protocol.json: the export is lossy") && stderr.contains("--allow-lossy"),
+        "{stderr}"
     );
 }

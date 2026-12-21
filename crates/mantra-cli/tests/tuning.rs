@@ -246,6 +246,31 @@ fn a_sweep_selects_reruns_exports_and_agrees_with_a_fresh_execution() {
     let verified = json_of(&["project", "verify", "--project", &s(&project)]);
     assert_eq!(verified["valid"], true, "{verified}");
 
+    // `tune-show` prints the report and its inventory as recorded, and refuses any other record.
+    let shown = json_of(&[
+        "project",
+        "tune-show",
+        "--project",
+        &s(&project),
+        report["report_id"].as_str().unwrap(),
+    ]);
+    assert_eq!(shown, report);
+    let inventory = json_of(&[
+        "project",
+        "tune-show",
+        "--project",
+        &s(&project),
+        report["inventory"].as_str().unwrap(),
+    ]);
+    assert_eq!(inventory["inventory_id"], report["inventory"]);
+    let output = mantra(&["project", "tune-show", "--project", &s(&project), &revision]);
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("not a tuning inventory or report"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
     // A rejected candidate reruns from its pinned inputs: a new attempt, the same fingerprint.
     let rejected = candidates
         .iter()
