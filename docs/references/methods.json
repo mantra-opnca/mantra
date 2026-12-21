@@ -5489,10 +5489,16 @@
         },
         {
           "command": "inspect-model"
+        },
+        {
+          "command": "fit"
+        },
+        {
+          "command": "evaluate-population"
         }
       ],
       "doc": "docs/differential-dde.md",
-      "variant": "Issue #22, DDE slice 1 (`mantra-engine`'s `ode/delay_driver.rs`): a `generic_ode` reading x_j(t - tau), tau a positive literal or a population parameter, is solved interval by interval over diffsol's `bdf` or `tsit45` stepper: stops at most the shortest lag apart, restarts at every propagated discontinuity to depth 5 and at every state change, and a history store of accepted steps read as a quintic Hermite (node and midpoint values with the right-hand side re-evaluated there), trimmed behind the lookback. A cubic store with a step cap was measured and not kept. First order is one augmented solve; a parameter lag adds -x'(t - tau) dtau/dp to each delayed read and the jump correction (f^- - f^+) dtau/dp at the first generation of each jump, MANTRA's own. Second and higher order are refused by name.",
+      "variant": "Issue #22, DDE slice 1 (`mantra-engine`'s `ode/delay_driver.rs`): a `generic_ode` reading x_j(t - tau), tau a positive literal or a population parameter, is solved interval by interval over diffsol's `bdf` or `tsit45` stepper: stops at most the shortest lag apart, restarts at every propagated discontinuity to depth 5 and at every state change, and a history store of accepted steps read as a quintic Hermite (node and midpoint values with the right-hand side re-evaluated there), trimmed behind the lookback. A cubic store with a step cap was measured and not kept. First order is one augmented solve; a parameter lag adds -x'(t - tau) dtau/dp to each delayed read and the jump correction (f^- - f^+) dtau/dp at the first generation of each jump, MANTRA's own. Slice 2 (`ode/delay_driver/carried.rs`) carries second order and above: each delayed read is the Taylor series of the history in the lag's movement, with time jets x^(k) computed from the dynamics at every node and midpoint and the series stopped at the highest power the carrier's shape keeps, and a moving discontinuity corrected by a flow forward on the left dynamics and back on the right, MANTRA's own; so `mantra fit` fits a DDE.",
       "credits": [
         {
           "key": "bellen2003",
@@ -5514,6 +5520,13 @@
           "claim": "Dense output of Runge-Kutta methods, the stepper's interpolant the store's midpoint samples come from.",
           "status": "pending",
           "pending_reason": "book (Springer), no readable copy fetched; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        },
+        {
+          "key": "griewank2008",
+          "role": "advocacy",
+          "claim": "Taylor-mode propagation of univariate Taylor coefficients, the construction of the time jets slice 2 carries the delayed read by.",
+          "status": "pending",
+          "pending_reason": "SIAM book, no readable copy fetched; text not read in the #22 DDE slice 2; the claim was drafted from MANTRA's code and docs"
         }
       ]
     },

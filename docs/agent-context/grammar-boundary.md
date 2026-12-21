@@ -558,8 +558,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `generic_ode` component's derivatives, a constant lag (a positive literal or a population
   parameter whose domain excludes zero), and a required per-state `history` (`value` or `series`).
   It lowers to a synthetic tape slot that only the method-of-steps driver fills; every other
-  evaluator fails with `delays::not_carried` or refuses the plan first with `refuse_delays`. Value
-  and first order only, on `bdf` and `tsit45`. State-dependent, time-varying, distributed and
+  evaluator fails with `delays::not_carried` or refuses the plan first with `refuse_delays`. Every
+  derivative order on `bdf` and `tsit45` (and `auto` from second order up), so `mantra fit` fits a
+  DDE; the occasion-aware, directional, decision-probe and adjoint evaluators refuse. State-dependent, time-varying, distributed and
   neutral delays are not expressible; transit dosing, processed values, model events, model dose
   values, a `gauss_hermite_cohort`, clock switches and composition are refused beside a delayed
   read. A package without delays keeps its bytes and hash.

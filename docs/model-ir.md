@@ -2834,10 +2834,11 @@ declares algebraic variables or `process_noise` (at compile); a composition chil
 The compiled plan holds `CompiledOdeComponent::delays` (distinct lags, distinct reads, histories),
 which `inspect-model` reports under `components[0].delays`. A delayed read lowers to a synthetic
 `fixed` tape slot `__delayed::<state>::<lag>` that only the method-of-steps driver fills
-(`crates/mantra-engine/src/ode/delay_driver.rs`), at value and first order on `bdf` and `tsit45`.
-Every other evaluator that walks the tape fails with `delays::not_carried`, and the second-order,
-higher-order, occasion-aware, directional, decision-probe and adjoint entry points refuse the plan
-by name first (`ExecutableModelPlan::refuse_delays`). The affine-state proof takes `delayed` as a
+(`crates/mantra-engine/src/ode/delay_driver.rs`), at every derivative order on `bdf` and `tsit45`
+(and `auto` from second order up; second order and above in `delay_driver/carried.rs`, slice 2).
+Every other evaluator that walks the tape fails with `delays::not_carried`, and the occasion-aware,
+directional, decision-probe and adjoint entry points refuse the plan by name first
+(`ExecutableModelPlan::refuse_delays`). The affine-state proof takes `delayed` as a
 nonlinear operation, so a DDE never runs on the matrix exponential, and `affine_split` reports
 `DelayedStates`. A package without delays keeps its bytes and semantic hash (`history` is not
 written when empty).

@@ -37,7 +37,7 @@ run, by owner decision. The evidence uses independent oracles throughout.
 | expressed as | algebraic variables with constraints in `generic_ode` | a spatial field lowered at compilation to `generic_ode` states | a `delayed` expression leaf and a per-state history | named Wiener drivers and a diffusion matrix in `generic_ode` |
 | engine route | nested elimination in the right-hand side | the ordinary `generic_ode` paths | method of steps over diffsol, with restarts | Euler-Maruyama on keyed Brownian trees; Kalman innovation law |
 | approximation | none beyond the integrator | the mesh, declared and hashed | the history store and breakpoint depth | simulation: Euler-Maruyama; scoring: exact |
-| derivative orders | value to fourth (built) | value, first, second (built; third and fourth not tested on a field) | value, first; second refused | value to fourth (built) |
+| derivative orders | value to fourth (built) | value, first, second (built; third and fourth not tested on a field) | value to fourth (built, slice 2) | value to fourth (built) |
 | law | the endpoint's ordinary likelihood | the endpoint's ordinary likelihood on a declared operator | the endpoint's ordinary likelihood | a subject-level Gaussian law with innovations as record terms |
 | verdict | go, route (a) | go, bounded slice | go, first order | go, affine constant-diffusion class |
 
@@ -355,10 +355,23 @@ The generator is the `lowering` module of `differential_pde_spike.rs`, and the o
   $\partial y / \partial \tau$ with the jump correction removed; the store bounded over a thousand
   lags; `FixedEffectsLikelihood` at first order, assembled from production parts and minimized by
   `lbfgs`, recovering every parameter, the lag included, with the same bits at 1, 2 and 8 threads.
-- **Refused by name.** As listed under "Typed refusals" below, and also: every marginal fitter.
-  `mantra fit` does not fit a DDE, even with no random effect, because `FixedEffectsLikelihood`
-  goes through the conditional-mode machinery, which reads the second-order pass. A first-order
-  route for `FixedEffectsLikelihood` is the open gap. Also refused: `auto`, `esdirk34`, `rodas4`
+- **Slice 2, at the owner's ruling ("build DDE second order now").** Second order and above
+  (`delay_driver/carried.rs`) carry the delayed read as its Taylor series in the lag's movement,
+  with time jets computed from the dynamics at every node and midpoint and the series stopped at
+  the highest power the carrier's shape keeps; a moving discontinuity is corrected by a flow
+  forward on the left dynamics and back on the right. `mantra fit` fits a DDE at the default
+  `rtr`: `LaplaceContinuous` (its gradient reads third order, `rtr`'s implicit-function Hessian
+  fourth) and `FixedEffectsLikelihood`. Evidence: the closed form through fourth order (tsit45
+  within 9.4e-14), the jump correction withheld leaves the Hessian off by $a^2 = 0.64$, central
+  differences of the first-order gradient on `delayed_inhibition`, the Laplace gradient against
+  differences of the objective, and a recovery fit of 32 subjects with a random effect on K
+  (converged, the objective below the truth's, every fixed effect within 2.5%, the variance 16%
+  high), bitwise at 1 and 8 threads; numbers in `docs/differential-dde.md`.
+- **Refused by name.** As listed under "Typed refusals" below. Slice 1 also refused every marginal
+  fitter (`FixedEffectsLikelihood` reads the second-order pass); slice 2 removed that refusal.
+  From second order up, also: two discontinuities meeting with a parameter moving them
+  differently, a dose or reset on a moving breakpoint, a smooth covariate series in the dynamics
+  and the occasion drive. Also refused: `auto` at value and first order, `esdirk34`, `rodas4`
   and the jet steppers; the sparse linear solver; `sensitivity_error_control = excluded`; an
   equilibrated start; occasion-aware passes; window integrals; model-event crossings and
   time-to-event records; a covariate series, clock switch or deferred dose that changes the
@@ -412,7 +425,8 @@ state.
   followed the tolerance to 1.7e-13. The capped cubic was not measured, so the slice must show it
   converges before keeping it.
 - **Derivative orders.** Value and first order are in slice 1, parameter lags included, with the
-  jump correction. Second order is refused by name.
+  jump correction. Second order was refused by name in slice 1; slice 2 carries every order up to
+  four (see "Slice 2" above).
 - **Moving discontinuity.** When a parameter lag puts a propagated discontinuity of an order-0
   source within a **fixed band** of a record's time, the record's derivative is refused by name.
   The value is still returned. At such a record the one-sided derivatives in $\tau$ differ by the
@@ -434,7 +448,9 @@ linear, feedback and two-lag problems.
 Second order would need about three times the stored state, a $3\tau_{\max}$ lookback and a second
 family of jump corrections. Every consumer that reads second-order sensitivities therefore refuses
 a delayed plan by name. That reaches simulation, VPCs and first-order-gradient fits, but no
-objective that reads a second order.
+objective that reads a second order. (The spike's estimate. Slice 2 built second order and above
+differently: time jets computed from the dynamics, with no stored second-order history; see
+"Slice 2" above.)
 
 **Law and information target.** The endpoints' ordinary likelihoods. An information operator that
 needs only first-order sensitivities applies; one that needs second order refuses a delayed plan.

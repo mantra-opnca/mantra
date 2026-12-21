@@ -751,21 +751,32 @@ NONMEM comparators were not run (owner decision); every slice is held to an inde
   in one augmented solve; a parameter lag adds `-x'(t - tau) d tau/dp` to each delayed read and the
   jump correction `(f^- - f^+) d tau/dp` at the first generation of each jump of the state, one lag
   at a time. The owner's first candidate, a cubic store with a step cap, was measured and not kept.
-  - **Refused by name.** Second and higher order, so every Laplace-family objective, AGQ, any
-    second-order expected information and every marginal fitter (`mantra fit` included, even
-    `FixedEffectsLikelihood` with no random effect, since each reads the conditional Hessian);
-    steppers other than `bdf`/`tsit45`; `affine_split`; the sparse linear solver;
+  Second order and above (slice 2, `delay_driver/carried.rs`) carry the delayed read as its Taylor
+  series in the lag's movement, `sum_k (-delta)^k / k! x^(k)(t - tau_0)`, with time jets `x^(k)`
+  computed from the dynamics at every node and midpoint (never by differentiating the store),
+  stopped at the highest power the carrier's shape keeps; a discontinuity a parameter moves is
+  corrected by a flow forward on the left dynamics and back on the right. So `mantra fit` fits a
+  DDE: `LaplaceContinuous` with random effects and `FixedEffectsLikelihood` without, at the default
+  `rtr` (its exact implicit-function Hessian reads the fourth-order pass), bitwise at 1 and 8
+  threads.
+  - **Refused by name.** Steppers other than `bdf`/`tsit45` (`auto` is accepted from second order
+    up); `affine_split`; the sparse linear solver;
     `sensitivity_error_control = excluded`; the checkpointed adjoint; directional solves; decision
     sensitivities; occasion-aware (IOV) passes; window integrals; model-event crossings and
     time-to-event records; an equilibrated start; a record within `KINK_BAND = 1e-9` (relative to
     `max(1, |t|)`) of a breakpoint a parameter lag moves, at first order only; a covariate series,
-    clock switch or deferred dose that changes the dynamics partway through a subject.
-  - **Evidence.** `ode/delay_driver/tests.rs` (closed form and RK4 oracles of
+    clock switch or deferred dose that changes the dynamics partway through a subject; and from
+    second order up, two discontinuities meeting with a parameter moving them differently, a dose
+    or reset on a moving breakpoint, a smooth covariate series in the dynamics and the occasion
+    drive; the moving-kink record refusal holds at every order at which the kink's derivative jumps.
+  - **Evidence.** `ode/delay_driver/carried/tests.rs` (the closed form through fourth order,
+    central differences of the first-order gradient, the Laplace gradient against differences) and
+    `ode/delay_driver/tests.rs` (closed form and RK4 oracles of
     `mantra-reference::dde`, first order against central differences with and without jumps
     through the lag, the cubic and quintic stores measured, the store's bound) and
     `crates/mantra-fit/tests/delay_differential_fit.rs` (`FixedEffectsLikelihood` at first order,
-    assembled from production parts, recovers the lag by `lbfgs`; 1/2/8 threads bitwise;
-    `fit_with_optimizer` refused by name); numbers in
+    assembled from production parts, recovers the lag by `lbfgs`; 1/2/8 threads bitwise; the
+    default fits with and without a random effect, the former a heavy recovery test); numbers in
     `validation/differential_classes/slices/dde_handoff.md`.
 - **Stochastic differential equations** (slice 1, `docs/differential-sde.md`, `mantra-engine`'s
   `sde_kalman.rs` and `sde_simulation.rs`). A `generic_ode` may declare `process_noise`.

@@ -6898,6 +6898,31 @@
       }
     },
     {
+      "key": "griewank2008",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Griewank",
+          "given": "Andreas"
+        },
+        {
+          "family": "Walther",
+          "given": "Andrea"
+        }
+      ],
+      "title": "Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation",
+      "year": 2008,
+      "publisher": "Society for Industrial and Applied Mathematics",
+      "doi": "10.1137/1.9780898717761",
+      "isbn": "9780898716597",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "SIAM book, second edition; metadata from Crossref; text not read (#22 DDE slice 2)"
+      }
+    },
+    {
       "key": "bellen2003",
       "type": "book",
       "authors": [
