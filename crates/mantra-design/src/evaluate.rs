@@ -10,6 +10,7 @@ use mantra_types::math;
 use crate::bind::{resolve, BindingPlan};
 use crate::report::*;
 use crate::request::*;
+use crate::virtual_population::VirtualPopulationLayer;
 use mantra_data::{
     canonical_hash, compile_event_document, scenario_fingerprint, CanonicalEventDocument,
     SegmentedPopulation,
@@ -19,10 +20,20 @@ use mantra_engine::derived_metrics::{
     MetricOutput, MetricSpec, MetricStatus, OutputKind, DERIVED_METRIC_REQUEST_SCHEMA,
 };
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::quantile::weighted_inverse_cdf;
 use mantra_types::{MantraError, Result, SubjectId};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
-pub(crate) type Key = (String, Option<usize>, Option<usize>, Option<usize>);
+/// One realisation: subject, parameter draw, variability draw, noise draw and, over a
+/// prevalence-weighted virtual population (issue #452), the virtual patient's candidate index.
+pub(crate) type Key = (
+    String,
+    Option<usize>,
+    Option<usize>,
+    Option<usize>,
+    Option<usize>,
+);
 
 #[derive(Clone)]
 pub(crate) struct MetricGroup {
@@ -143,6 +154,10 @@ pub(crate) struct Context<'a> {
     pub worlds: Vec<World>,
     pub aggregation: Aggregation,
     pub uncertainty_source: BTreeMap<String, String>,
+    /// The prevalence-weighted virtual population every candidate is evaluated over (issue #452):
+    /// each realisation is one VP under one subject of the scenario, weighted by the VP's
+    /// prevalence weight. `None`: every realisation weighs one.
+    pub vpop: Option<Arc<VirtualPopulationLayer>>,
 }
 
 /// A criterion before margin/penalty: value, denominators and the reason it is not evaluable.
@@ -158,12 +173,15 @@ pub(crate) struct RawCriterion {
 #[derive(Default)]
 struct NotOkTally {
     count: usize,
+    /// Their prevalence weights' sum (issue #452).
+    weight: f64,
     named: Vec<NotOkRealisation>,
 }
 
 impl NotOkTally {
-    fn note(&mut self, realisation: impl FnOnce() -> NotOkRealisation) {
+    fn note(&mut self, weight: f64, realisation: impl FnOnce() -> NotOkRealisation) {
         self.count += 1;
+        self.weight += weight;
         if self.named.len() < NOT_OK_REALISATIONS_NAMED {
             self.named.push(realisation());
         }
@@ -184,6 +202,8 @@ pub(crate) struct GroupOutput {
         BTreeMap<Key, BTreeMap<String, mantra_engine::derived_metrics::MetricSensitivity>>,
     /// Issue #420: metric id -> what the evaluation said of a metric with no usable value.
     pub not_ok: BTreeMap<Key, BTreeMap<String, NotOkRealisation>>,
+    /// Issue #452: why a virtual patient's realisations failed (its plan, or its evaluation).
+    pub failure_reasons: BTreeMap<Key, String>,
 }
 
 /// A metric as a report names it (issue #420): its kind and what it reads, e.g. `integral of DV`.
@@ -273,6 +293,7 @@ impl<'a> Context<'a> {
             false,
             &UncertaintyInputs::default(),
             None,
+            None,
         )
     }
 
@@ -294,6 +315,31 @@ impl<'a> Context<'a> {
             for_sensitivity,
             inputs,
             None,
+            None,
+        )
+    }
+
+    /// A context whose population layer is a prevalence-weighted virtual population (issue
+    /// #452), prepared and checked by `virtual_population::prepare`.
+    pub fn build_over_virtual_population(
+        plan: &'a ExecutableModelPlan,
+        template: &'a CanonicalEventDocument,
+        request: &'a DecisionRequest,
+        policy: &'a RuntimePolicy,
+        model_hash: &'a str,
+        for_sensitivity: bool,
+        layer: VirtualPopulationLayer,
+    ) -> Result<Self> {
+        Self::build_inner(
+            plan,
+            template,
+            request,
+            policy,
+            model_hash,
+            for_sensitivity,
+            &UncertaintyInputs::default(),
+            None,
+            Some(Arc::new(layer)),
         )
     }
 
@@ -313,6 +359,7 @@ impl<'a> Context<'a> {
                 self.aggregation,
                 self.uncertainty_source.clone(),
             )),
+            self.vpop.clone(),
         )
     }
 
@@ -326,10 +373,18 @@ impl<'a> Context<'a> {
         for_sensitivity: bool,
         inputs: &UncertaintyInputs,
         preset_worlds: Option<(Vec<World>, Aggregation, BTreeMap<String, String>)>,
+        vpop: Option<Arc<VirtualPopulationLayer>>,
     ) -> Result<Self> {
         if request.schema_version != DECISION_REQUEST_SCHEMA_ID {
             return Err(invalid(format!(
                 "decision request schema_version must be `{DECISION_REQUEST_SCHEMA_ID}`"
+            )));
+        }
+        if let (Some(source), None) = (&request.virtual_population, &vpop) {
+            return Err(invalid(format!(
+                "the request's population is a virtual population (ledger {}, VPop {}): supply the \
+cohort ledger and the VPop report it names (`mantra design --ledger --vpop`)",
+                source.ledger_sha256, source.vpop_digest
             )));
         }
         let (worlds, aggregation, uncertainty_source) = match preset_worlds {
@@ -556,7 +611,26 @@ declare one: a metric without a regimen would not depend on the decision",
             worlds,
             aggregation,
             uncertainty_source,
+            vpop,
         })
+    }
+
+    /// A realisation's weight relative to the virtual population's largest (issue #452): one
+    /// wherever there is no virtual population. Every VPop sum is `sum r x / sum r` in these
+    /// units, so a VPop whose weights are all equal sums exactly as the unweighted reduction does.
+    pub fn relative_weight(&self, key: &Key) -> f64 {
+        match (&self.vpop, key.4) {
+            (Some(layer), Some(candidate)) => layer.relative_weight(candidate),
+            _ => 1.0,
+        }
+    }
+
+    /// A realisation's prevalence weight as the VPop report states it; one with no VPop.
+    pub fn prevalence_weight(&self, key: &Key) -> f64 {
+        match (&self.vpop, key.4) {
+            (Some(layer), Some(candidate)) => layer.weight(candidate),
+            _ => 1.0,
+        }
     }
 
     pub fn assignment_arities(&self) -> Vec<(String, usize, Vec<f64>)> {
@@ -650,7 +724,88 @@ scenarios needs `enumerate` or `optimize`",
     }
 
     /// [`Self::run_groups`] on `plan`, which may be the request's plan with decision seeds.
+    ///
+    /// Over a virtual population (issue #452) every VP is run on its own plan (the request's plan
+    /// with the VP's point as its fixed coordinates, and `plan`'s decision seeds), the VPs side by
+    /// side on the candidate axis and collected in their order, and each realisation is keyed by
+    /// the VP's candidate index: the same VPs in every candidate, never keyed by the candidate. A
+    /// VP whose plan or evaluation fails keeps its realisations, as failed, with the reason.
     pub fn run_groups_on(
+        &self,
+        plan: &ExecutableModelPlan,
+        population: &SegmentedPopulation,
+        regimens: &Regimens,
+    ) -> Result<Vec<GroupOutput>> {
+        let Some(layer) = &self.vpop else {
+            return self.run_groups_on_plan(plan, population, regimens);
+        };
+        let seeds = plan.decision_seeds.clone();
+        let per_patient = mantra_exec::map_outer(
+            mantra_exec::Axis::Candidate,
+            self.policy.num_threads,
+            layer.patients.len(),
+            |k| match &layer.patients[k].plan {
+                Err(reason) => Err(reason.clone()),
+                Ok(vp_plan) => match &seeds {
+                    Some(layout) => self.run_groups_on_plan(
+                        &vp_plan.with_decision_seeds(layout.clone()),
+                        population,
+                        regimens,
+                    ),
+                    None => self.run_groups_on_plan(vp_plan, population, regimens),
+                }
+                .map_err(|error| format!("{error}")),
+            },
+        )?;
+        let mut merged: Vec<GroupOutput> =
+            self.groups.iter().map(|_| GroupOutput::default()).collect();
+        for (patient, outcome) in layer.patients.iter().zip(per_patient) {
+            let vp = Some(patient.candidate);
+            let rekey = |key: Key| -> Key { (key.0, key.1, key.2, key.3, vp) };
+            match outcome {
+                Ok(outputs) => {
+                    for (into, from) in merged.iter_mut().zip(outputs) {
+                        into.values
+                            .extend(from.values.into_iter().map(|(k, v)| (rekey(k), v)));
+                        into.events
+                            .extend(from.events.into_iter().map(|(k, v)| (rekey(k), v)));
+                        into.failed.extend(from.failed.into_iter().map(rekey));
+                        into.sensitivities
+                            .extend(from.sensitivities.into_iter().map(|(k, v)| (rekey(k), v)));
+                        into.not_ok
+                            .extend(from.not_ok.into_iter().map(|(k, metrics)| {
+                                let metrics = metrics
+                                    .into_iter()
+                                    .map(|(id, realisation)| {
+                                        (
+                                            id,
+                                            NotOkRealisation {
+                                                virtual_patient: vp,
+                                                ..realisation
+                                            },
+                                        )
+                                    })
+                                    .collect();
+                                (rekey(k), metrics)
+                            }));
+                    }
+                }
+                Err(reason) => {
+                    for into in &mut merged {
+                        for subject in &population.subjects {
+                            let key: Key = (subject.subject.0.clone(), None, None, None, vp);
+                            into.failed.insert(key.clone());
+                            into.failure_reasons.insert(key, reason.clone());
+                        }
+                    }
+                }
+            }
+        }
+        Ok(merged)
+    }
+
+    /// [`Self::run_groups_on`] on one plan, with no virtual population.
+    fn run_groups_on_plan(
         &self,
         plan: &ExecutableModelPlan,
         population: &SegmentedPopulation,
@@ -684,6 +839,7 @@ scenarios needs `enumerate` or `optimize`",
                     result.parameter_draw,
                     result.variability_draw,
                     result.noise_draw,
+                    None,
                 );
                 let mut metrics = BTreeMap::new();
                 for spec in &group.specs {
@@ -715,6 +871,7 @@ scenarios needs `enumerate` or `optimize`",
                                 parameter_draw: key.1,
                                 variability_draw: key.2,
                                 noise_draw: key.3,
+                                virtual_patient: key.4,
                                 metric: metric_label(group, spec),
                                 status: found.map(|metric| metric.status),
                                 estimated_error: found
@@ -743,6 +900,7 @@ scenarios needs `enumerate` or `optimize`",
                     failure.parameter_draw,
                     failure.variability_draw,
                     failure.noise_draw,
+                    None,
                 ));
             }
             outputs.push(output);
@@ -824,15 +982,26 @@ scenarios needs `enumerate` or `optimize`",
             })
             .collect();
         let requested = keys.len();
-        let failed = keys
-            .iter()
-            .filter(|k| slots.iter().any(|s| outputs[s.group].failed.contains(*k)))
-            .count();
+        let is_failed = |k: &Key| slots.iter().any(|s| outputs[s.group].failed.contains(k));
+        let failed = keys.iter().filter(|k| is_failed(k)).count();
+        // Issue #452: every realisation's weight relative to the VPop's largest (one with no VPop),
+        // so every rate and mean is `sum r x / sum r`, and with no VPop (or equal weights) each
+        // sum is the unweighted one to the bit: `1.0 * x` is `x` and a sum of ones is a count.
+        let requested_weight: f64 = keys.iter().map(|k| self.relative_weight(k)).sum();
         let mut not_ok = NotOkTally::default();
         let mut values: Vec<f64> = Vec::new();
-        let mut attained = 0usize;
+        // The relative weight of each value in `values`, and its prevalence weight (the VPop's
+        // own, which a weighted quantile reads, as `qsp simulate --vpop` does).
+        let mut weights: Vec<f64> = Vec::new();
+        let mut prevalence: Vec<f64> = Vec::new();
+        let mut attained = 0.0_f64;
         let mut value: Option<f64> = None;
         let mut not_evaluable: Option<String> = None;
+        let mut push = |values: &mut Vec<f64>, key: &Key, v: f64| {
+            values.push(v);
+            weights.push(self.relative_weight(key));
+            prevalence.push(self.prevalence_weight(key));
+        };
 
         match &criterion.stat {
             CStat::Attainment { conditions } => {
@@ -849,18 +1018,20 @@ scenarios needs `enumerate` or `optimize`",
                         }
                     }
                     if let Some(slot) = missing {
-                        if !slots.iter().any(|s| outputs[s.group].failed.contains(key)) {
-                            not_ok.note(|| self.not_ok_realisation(outputs, slot, key));
+                        if !is_failed(key) {
+                            not_ok.note(self.prevalence_weight(key), || {
+                                self.not_ok_realisation(outputs, slot, key)
+                            });
                         }
                     }
                     if all {
-                        attained += 1;
+                        attained += self.relative_weight(key);
                     }
                 }
                 if requested == 0 {
                     not_evaluable = Some("the scope has no realisations".into());
                 } else {
-                    value = Some(attained as f64 / requested as f64);
+                    value = Some(attained / requested_weight);
                 }
             }
             CStat::TargetLoss {
@@ -875,8 +1046,8 @@ scenarios needs `enumerate` or `optimize`",
                     }
                     match self.slot_value(outputs, *slot, key) {
                         Some(m) => match error_of(*error, m, *target) {
-                            Some(e) => values.push(e),
-                            None => not_ok.note(|| NotOkRealisation {
+                            Some(e) => push(&mut values, key, e),
+                            None => not_ok.note(self.prevalence_weight(key), || NotOkRealisation {
                                 status: Some(MetricStatus::Ok),
                                 reason: Some(format!(
                                     "the target loss is not defined at the metric's value {m}"
@@ -884,7 +1055,9 @@ scenarios needs `enumerate` or `optimize`",
                                 ..self.not_ok_realisation(outputs, *slot, key)
                             }),
                         },
-                        None => not_ok.note(|| self.not_ok_realisation(outputs, *slot, key)),
+                        None => not_ok.note(self.prevalence_weight(key), || {
+                            self.not_ok_realisation(outputs, *slot, key)
+                        }),
                     }
                 }
                 if requested == 0 {
@@ -896,7 +1069,7 @@ over a partial set would silently drop them",
                         not_ok.count
                     ));
                 } else {
-                    value = Some(reduce_errors(*reduction, &values));
+                    value = Some(reduce_errors_weighted(*reduction, &values, &weights));
                 }
             }
             CStat::Summary { slot, summary } => {
@@ -905,8 +1078,10 @@ over a partial set would silently drop them",
                         continue;
                     }
                     match self.slot_value(outputs, *slot, key) {
-                        Some(m) => values.push(m),
-                        None => not_ok.note(|| self.not_ok_realisation(outputs, *slot, key)),
+                        Some(m) => push(&mut values, key, m),
+                        None => not_ok.note(self.prevalence_weight(key), || {
+                            self.not_ok_realisation(outputs, *slot, key)
+                        }),
                     }
                 }
                 if requested == 0 {
@@ -916,8 +1091,12 @@ over a partial set would silently drop them",
                         "{failed} failed and {} not-ok realisation(s) of {requested}",
                         not_ok.count
                     ));
+                } else if self.vpop.is_some() && matches!(summary, Summary::Median) {
+                    // Over a VPop the median is the weighted empirical distribution's inverse
+                    // (`weighted_inverse_cdf`, named in the report), never the unweighted midpoint.
+                    value = weighted_inverse_cdf(&values, &prevalence, 0.5);
                 } else {
-                    value = Some(summarise(*summary, &mut values));
+                    value = Some(summarise_weighted(*summary, &mut values, &weights));
                 }
             }
             CStat::IndicatorRate { slot } => {
@@ -926,12 +1105,14 @@ over a partial set would silently drop them",
                     match self.slot_value(outputs, *slot, key) {
                         Some(v) => {
                             if v == 1.0 {
-                                attained += 1;
+                                attained += self.relative_weight(key);
                             }
                         }
                         None => {
                             if !outputs[slot.group].failed.contains(key) {
-                                not_ok.note(|| self.not_ok_realisation(outputs, *slot, key));
+                                not_ok.note(self.prevalence_weight(key), || {
+                                    self.not_ok_realisation(outputs, *slot, key)
+                                });
                             }
                         }
                     }
@@ -939,7 +1120,7 @@ over a partial set would silently drop them",
                 if requested == 0 {
                     not_evaluable = Some("the scope has no realisations".into());
                 } else {
-                    value = Some(attained as f64 / requested as f64);
+                    value = Some(attained / requested_weight);
                 }
             }
             CStat::Count { slot, reduction } => {
@@ -948,8 +1129,10 @@ over a partial set would silently drop them",
                         continue;
                     }
                     match self.slot_value(outputs, *slot, key) {
-                        Some(m) => values.push(m),
-                        None => not_ok.note(|| self.not_ok_realisation(outputs, *slot, key)),
+                        Some(m) => push(&mut values, key, m),
+                        None => not_ok.note(self.prevalence_weight(key), || {
+                            self.not_ok_realisation(outputs, *slot, key)
+                        }),
                     }
                 }
                 if requested == 0 {
@@ -960,19 +1143,40 @@ over a partial set would silently drop them",
                         not_ok.count
                     ));
                 } else {
-                    values.sort_by(f64::total_cmp);
-                    value = Some(match reduction {
-                        CountReduction::Mean => values.iter().sum::<f64>() / values.len() as f64,
+                    // A stable sort by value: the values in the order the unweighted reduction
+                    // sorts them, each with its own weight.
+                    let mut order: Vec<usize> = (0..values.len()).collect();
+                    order.sort_by(|a, b| values[*a].total_cmp(&values[*b]));
+                    let sorted: Vec<f64> = order.iter().map(|i| values[*i]).collect();
+                    let sorted_weights: Vec<f64> = order.iter().map(|i| weights[*i]).collect();
+                    let total: f64 = sorted_weights.iter().sum();
+                    value = match reduction {
+                        CountReduction::Mean => Some(
+                            sorted
+                                .iter()
+                                .zip(&sorted_weights)
+                                .map(|(v, w)| w * v)
+                                .sum::<f64>()
+                                / total,
+                        ),
                         CountReduction::ZeroFraction => {
-                            values.iter().filter(|v| **v == 0.0).count() as f64
-                                / values.len() as f64
+                            let mut zero = 0.0_f64;
+                            for (v, w) in sorted.iter().zip(&sorted_weights) {
+                                if *v == 0.0 {
+                                    zero += w;
+                                }
+                            }
+                            Some(zero / total)
+                        }
+                        CountReduction::Quantile(p) if self.vpop.is_some() => {
+                            weighted_inverse_cdf(&values, &prevalence, *p)
                         }
                         CountReduction::Quantile(p) => {
-                            let position = p * (values.len() - 1) as f64;
+                            let position = p * (sorted.len() - 1) as f64;
                             let (lo, hi) = (position.floor() as usize, position.ceil() as usize);
-                            values[lo] + (position - lo as f64) * (values[hi] - values[lo])
+                            Some(sorted[lo] + (position - lo as f64) * (sorted[hi] - sorted[lo]))
                         }
-                    });
+                    };
                 }
             }
             CStat::EventProbability { slot, time } => {
@@ -984,13 +1188,15 @@ over a partial set would silently drop them",
                     match self.event_at(outputs, *slot, key) {
                         Some(observation) => match event_by(&observation, *time) {
                             Some(true) => {
-                                attained += 1;
-                                values.push(1.0);
+                                attained += self.relative_weight(key);
+                                push(&mut values, key, 1.0);
                             }
-                            Some(false) => values.push(0.0),
+                            Some(false) => push(&mut values, key, 0.0),
                             None => undecided += 1,
                         },
-                        None => not_ok.note(|| self.not_ok_realisation(outputs, *slot, key)),
+                        None => not_ok.note(self.prevalence_weight(key), || {
+                            self.not_ok_realisation(outputs, *slot, key)
+                        }),
                     }
                 }
                 if requested == 0 {
@@ -1002,7 +1208,7 @@ over a partial set would silently drop them",
                         not_ok.count
                     ));
                 } else {
-                    value = Some(attained as f64 / requested as f64);
+                    value = Some(attained / requested_weight);
                 }
             }
             CStat::RestrictedMean { slot } => {
@@ -1013,10 +1219,12 @@ over a partial set would silently drop them",
                     }
                     match self.event_at(outputs, *slot, key) {
                         Some(observation) => match restricted_time(&observation) {
-                            Some(v) => values.push(v),
+                            Some(v) => push(&mut values, key, v),
                             None => undecided += 1,
                         },
-                        None => not_ok.note(|| self.not_ok_realisation(outputs, *slot, key)),
+                        None => not_ok.note(self.prevalence_weight(key), || {
+                            self.not_ok_realisation(outputs, *slot, key)
+                        }),
                     }
                 }
                 if requested == 0 {
@@ -1029,9 +1237,47 @@ over a partial set would silently drop them",
                         not_ok.count
                     ));
                 } else {
-                    value = Some(values.iter().sum::<f64>() / values.len() as f64);
+                    value = Some(
+                        values.iter().zip(&weights).map(|(v, w)| w * v).sum::<f64>()
+                            / weights.iter().sum::<f64>(),
+                    );
                 }
             }
+        }
+        let summarised = if matches!(
+            criterion.stat,
+            CStat::Attainment { .. } | CStat::IndicatorRate { .. }
+        ) {
+            requested
+        } else {
+            values.len()
+        };
+        let weighted = self.vpop.as_ref().map(|_| {
+            let sum = |keys: &mut dyn Iterator<Item = &Key>| {
+                let mut total = 0.0_f64;
+                for key in keys {
+                    total += self.prevalence_weight(key);
+                }
+                total
+            };
+            let requested_weight = sum(&mut keys.iter());
+            WeightedDenominators {
+                requested: requested_weight,
+                failed: sum(&mut keys.iter().filter(|k| is_failed(k))),
+                not_ok: not_ok.weight,
+                summarised: if summarised == requested {
+                    requested_weight
+                } else {
+                    let mut total = 0.0_f64;
+                    for w in &prevalence {
+                        total += w;
+                    }
+                    total
+                },
+            }
+        });
+        if let (Some(reason), true) = (&mut not_evaluable, failed > 0) {
+            reason.push_str(&self.failed_patients_note(outputs, &slots, &keys));
         }
         RawCriterion {
             value,
@@ -1040,18 +1286,53 @@ over a partial set would silently drop them",
                 evaluated: requested - failed,
                 failed,
                 not_ok: not_ok.count,
-                summarised: if matches!(
-                    criterion.stat,
-                    CStat::Attainment { .. } | CStat::IndicatorRate { .. }
-                ) {
-                    requested
-                } else {
-                    values.len()
-                },
+                summarised,
+                weights: weighted,
             },
             not_ok_realisations: not_ok.named,
             not_evaluable,
         }
+    }
+
+    /// Over a VPop, the failed virtual patients among `keys` by candidate index and the first
+    /// one's reason (issue #452); empty with no VPop.
+    fn failed_patients_note(
+        &self,
+        outputs: &[GroupOutput],
+        slots: &[Slot],
+        keys: &[Key],
+    ) -> String {
+        if self.vpop.is_none() {
+            return String::new();
+        }
+        let mut patients: BTreeSet<usize> = BTreeSet::new();
+        let mut first: Option<String> = None;
+        for key in keys {
+            for slot in slots {
+                let group = &outputs[slot.group];
+                if group.failed.contains(key) {
+                    if let Some(candidate) = key.4 {
+                        patients.insert(candidate);
+                    }
+                    if first.is_none() {
+                        first = group.failure_reasons.get(key).cloned();
+                    }
+                }
+            }
+        }
+        let listed: Vec<String> = patients
+            .iter()
+            .take(NOT_OK_REALISATIONS_NAMED)
+            .map(|c| c.to_string())
+            .collect();
+        let mut note = format!(
+            "; failed virtual patients by candidate index, each keeping its weight: {}",
+            listed.join(", ")
+        );
+        if let Some(reason) = first {
+            note.push_str(&format!(" (the first: {reason})"));
+        }
+        note
     }
 
     /// What the evaluation said of `key`'s metric in `slot`, which has no usable value
@@ -1077,6 +1358,7 @@ over a partial set would silently drop them",
                 parameter_draw: key.1,
                 variability_draw: key.2,
                 noise_draw: key.3,
+                virtual_patient: key.4,
                 metric: metric_label(group, spec),
                 status: None,
                 estimated_error: None,
@@ -1575,12 +1857,52 @@ pub(crate) fn error_of(kind: ErrorKind, metric: f64, target: f64) -> Option<f64>
     e.is_finite().then_some(e)
 }
 
-pub(crate) fn reduce_errors(reduction: ErrorReduction, errors: &[f64]) -> f64 {
-    let n = errors.len() as f64;
+/// The population reduction of per-realisation errors under per-realisation weights,
+/// `sum w loss(e) / sum w` (issue #452): the loss of each realisation, weighted, never the loss of
+/// a weighted mean. With every weight one each sum is the unweighted one to the bit (`1.0 * x` is
+/// `x`, and a sum of ones is a count).
+pub(crate) fn reduce_errors_weighted(
+    reduction: ErrorReduction,
+    errors: &[f64],
+    weights: &[f64],
+) -> f64 {
+    let n: f64 = weights.iter().sum();
     match reduction {
-        ErrorReduction::Rmse => (errors.iter().map(|e| e * e).sum::<f64>() / n).sqrt(),
-        ErrorReduction::MeanSquaredError => errors.iter().map(|e| e * e).sum::<f64>() / n,
-        ErrorReduction::MeanAbsoluteError => errors.iter().map(|e| e.abs()).sum::<f64>() / n,
+        ErrorReduction::Rmse => (errors
+            .iter()
+            .zip(weights)
+            .map(|(e, w)| w * (e * e))
+            .sum::<f64>()
+            / n)
+            .sqrt(),
+        ErrorReduction::MeanSquaredError => {
+            errors
+                .iter()
+                .zip(weights)
+                .map(|(e, w)| w * (e * e))
+                .sum::<f64>()
+                / n
+        }
+        ErrorReduction::MeanAbsoluteError => {
+            errors
+                .iter()
+                .zip(weights)
+                .map(|(e, w)| w * e.abs())
+                .sum::<f64>()
+                / n
+        }
+    }
+}
+
+/// [`summarise`] with a weighted mean (issue #452); the extremes and the unweighted median are
+/// unchanged. With every weight one it is [`summarise`] to the bit.
+fn summarise_weighted(summary: Summary, values: &mut [f64], weights: &[f64]) -> f64 {
+    match summary {
+        Summary::Mean => {
+            values.iter().zip(weights).map(|(v, w)| w * v).sum::<f64>()
+                / weights.iter().sum::<f64>()
+        }
+        other => summarise(other, values),
     }
 }
 

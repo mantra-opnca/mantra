@@ -24,6 +24,13 @@ pub struct DecisionRequest {
     /// declared subjects and draws.
     #[serde(default)]
     pub population: PopulationSpec,
+    /// Issue #452: a prevalence-weighted virtual population as the population layer, named by the
+    /// digests of the cohort ledger and the VPop report (`mantra qsp cohort`, `mantra qsp vpop`).
+    /// Each realisation is one virtual patient under one subject of the scenario, and every
+    /// criterion is reduced by the VPs' weights. `population` stays `typical`: a VP is a point
+    /// over the population parameters, never a random-effect draw.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub virtual_population: Option<crate::virtual_population::VirtualPopulationSource>,
     #[serde(default)]
     pub numerics: NumericsPolicy,
     #[serde(default)]

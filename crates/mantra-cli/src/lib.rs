@@ -1457,6 +1457,18 @@ enum Command {
         /// weights are declared in the request's `robustness.scenarios`.
         #[arg(long = "scenario", value_name = "ID=MODEL")]
         scenarios: Vec<String>,
+        /// A prevalence-weighted virtual population (`mantra qsp vpop`) as the population layer
+        /// (issue #452): every candidate is evaluated over its VPs and every criterion reduced by
+        /// their weights. The request's `virtual_population` names it and `--ledger` by digest.
+        #[arg(
+            long,
+            requires = "ledger",
+            conflicts_with_all = ["parameter_uncertainty_report", "scenarios"]
+        )]
+        vpop: Option<PathBuf>,
+        /// The cohort ledger (`mantra qsp cohort`) the `--vpop` was weighted over.
+        #[arg(long, requires = "vpop")]
+        ledger: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -6441,6 +6453,8 @@ fn run(
             allow_unqualified_parameter_uncertainty,
             held_request,
             scenarios,
+            vpop,
+            ledger,
             output,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
@@ -6448,6 +6462,15 @@ fn run(
             let (plan, held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let _phase = ctx.progress.phase("design_search");
+            let virtual_population = match (&vpop, &ledger) {
+                (Some(vpop), Some(ledger)) => {
+                    let report: mantra_api::qsp::vpop::VpopReport = read_json(vpop)?;
+                    let bytes = std::fs::read(ledger)
+                        .with_context(|| format!("failed to read {}", ledger.display()))?;
+                    Some((report, bytes))
+                }
+                _ => None,
+            };
             let template = load_events(&events)?.document;
             let mut inputs = design::UncertaintyInputs::default();
             if let Some(path) = &parameter_uncertainty_report {
@@ -6487,14 +6510,41 @@ fn run(
                     Some(path) => Some(read_json(path)?),
                     None => None,
                 };
-                let report = design::decision_sensitivities_with(
+                if let Some((vpop, ledger)) = &virtual_population {
+                    let report = design::decision_sensitivities_over_virtual_population(
+                        &plan,
+                        &template,
+                        &decision_request,
+                        point.as_ref(),
+                        &policy,
+                        &model_hash,
+                        vpop,
+                        ledger,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    ctx.write_json(&report, output.as_deref())?;
+                } else {
+                    let report = design::decision_sensitivities_with(
+                        &plan,
+                        &template,
+                        &decision_request,
+                        point.as_ref(),
+                        &policy,
+                        &model_hash,
+                        &inputs,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    ctx.write_json(&report, output.as_deref())?;
+                }
+            } else if let Some((vpop, ledger)) = &virtual_population {
+                let report = design::run_decision_over_virtual_population(
                     &plan,
                     &template,
                     &decision_request,
-                    point.as_ref(),
                     &policy,
                     &model_hash,
-                    &inputs,
+                    vpop,
+                    ledger,
                 )
                 .map_err(anyhow::Error::msg)?;
                 ctx.write_json(&report, output.as_deref())?;

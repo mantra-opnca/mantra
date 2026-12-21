@@ -102,7 +102,9 @@ crates/
                        `explore_surface` (#329); Morris elementary effects (`morris.rs`, the `morris`
                        design, trajectory or radial, and its summary, slice 4)
   mantra-design        decision analysis (#66): choose dose/interval/banded policy against criteria;
-                       decisions bind into event scenarios, never into model parameters
+                       decisions bind into event scenarios, never into model parameters;
+                       a VPop as the population layer (#452, `virtual_population.rs`, reads
+                       `mantra-qsp`'s ledger and VPop by digest; weighted criteria and gradients)
                        and experimental design (#45, #49, `sampling`, docs/experimental-design.md): a
                        separate artifact from decisions. Declared population information (default: the
                        exact Laplace expected information by Monte Carlo on draws common to every

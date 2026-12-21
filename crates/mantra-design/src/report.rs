@@ -50,6 +50,10 @@ pub struct DecisionReport {
     /// the axes the candidates span.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid: Option<DecisionGrid>,
+    /// The prevalence-weighted virtual population every candidate was evaluated over (issue
+    /// #452). Absent for a decision over the request's `population` layer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub virtual_population: Option<crate::virtual_population::VirtualPopulationReport>,
 }
 
 /// The order of a declared grid's candidates: row-major, the last axis fastest, so candidate
@@ -404,6 +408,23 @@ pub struct Denominators {
     pub not_ok: usize,
     /// Realisations that entered the statistic (`requested` for an attainment fraction).
     pub summarised: usize,
+    /// Over a prevalence-weighted virtual population (issue #452): the same denominators in the
+    /// VPs' prevalence weights. Absent with no virtual population.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weights: Option<WeightedDenominators>,
+}
+
+/// A criterion's denominators in prevalence weight (issue #452): each realisation (one virtual
+/// patient under one subject of the scenario) counts its VP's weight as the VPop report states
+/// it, so over one subject they are fractions of the virtual population. A failed or not-ok VP
+/// keeps its weight here, as `failed_weight` does in `qsp simulate --vpop`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WeightedDenominators {
+    pub requested: f64,
+    pub failed: f64,
+    pub not_ok: f64,
+    pub summarised: f64,
 }
 
 /// How many of a criterion's not-ok realisations it names (issue #420); `denominators.not_ok`
@@ -425,6 +446,9 @@ pub struct NotOkRealisation {
     pub variability_draw: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub noise_draw: Option<usize>,
+    /// Over a virtual population (issue #452): the virtual patient, by its cohort candidate index.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub virtual_patient: Option<usize>,
     /// The metric that has no value: its kind and what it reads (`integral of DV`).
     pub metric: String,
     /// Its status; absent where the evaluation returned no such metric. An `ok` status here is a

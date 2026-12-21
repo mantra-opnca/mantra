@@ -292,6 +292,84 @@ Evidence: `validation/decision_uncertainty/README.md`.
 
 Evidence: `validation/decision_multiobjective/README.md`.
 
+## A prevalence-weighted virtual population (issue #452)
+
+A decision can be taken over a prevalence-weighted virtual population (VPop) instead of the
+request's `population` layer. The VPop comes from `mantra qsp cohort` and `mantra qsp vpop`
+(`docs/qsp-vpop.md`). The request names both artifacts by digest in `virtual_population`:
+`ledger_sha256` is the SHA-256 of the cohort ledger's bytes, and `vpop_digest` is the SHA-256 of
+the VPop report's JSON. The CLI reads them with `mantra design MODEL EVENTS REQUEST --vpop VPOP
+--ledger LEDGER`. The library entry points are `run_decision_over_virtual_population` and
+`decision_sensitivities_over_virtual_population`.
+
+Each weighted virtual patient (VP) is a point over the package's population parameters. It is
+applied to the plan as its fixed coordinates (`ExecutableModelPlan::with_fixed_coordinates`), with
+no latent effect, which is the route `qsp simulate --vpop` takes. A realisation is one VP under one
+subject of the scenario template. It is keyed by the VP's cohort candidate index, which is the same
+in every candidate, so the candidates are compared over the same VPs. A candidate id never enters
+a key.
+
+Every criterion is the weighted statistic of its per-VP metrics. With $w_i$ the VP's prevalence
+weight, a target loss is $\sum_i w_i \ell(m_i) / \sum_i w_i$, never $\ell$ of a weighted mean. An
+attainment or indicator rate is the weight of the VPs that attain over the weight requested. A
+metric mean, a count mean and a restricted mean are weighted means, and a zero fraction is a
+weighted fraction. A median and a count quantile are the inverse of the weighted empirical
+distribution function (`mantra_types::quantile::weighted_inverse_cdf`, type 1 at equal weights).
+The report names that definition in `virtual_population.quantile_definition`.
+
+The sums use each weight relative to the largest, $r_i = w_i / \max_j w_j$, named in
+`virtual_population.weight_scale` as `relative_to_largest`. At equal weights every $r_i$ is exactly
+one, so a mean, a loss and a rate are the unweighted reduction to the bit. A median and a count
+quantile are not: the unweighted reduction takes the midpoint median and the type 7 quantile, and a
+VPop takes `weighted_inverse_cdf`. A weighted mean agrees with `qsp simulate --vpop --metrics` on
+the same protocol to a few units in the last place, because `qsp simulate` sums $w_i$ and the
+decision sums $r_i$. A weighted median agrees with it to the bit.
+
+Denominators keep every VP. A VP whose plan cannot be built at its point is failed in every
+candidate and keeps its weight. A VP whose metric is not ok is not attaining. A criterion that would
+otherwise drop such a VP is not evaluable, and the candidate is `failed` with the reason. The
+reason names the failed VPs by candidate index. Each criterion's `denominators.weights` gives the
+requested, failed, not-ok and summarised prevalence weight, and each named not-ok realisation
+carries its `virtual_patient`.
+
+A decision gradient (`--sensitivities`, and the `optimize` strategy's gradient, Gauss-Newton
+curvature and pullback metric) is the weighted sum of the VPs' gradients,
+$\sum_i r_i \nabla \ell(m_i) / \sum_i r_i$, with every weight held fixed. A weighted median's
+gradient is the gradient of the VP that the weights place at one half. It is `non_differentiable` when another VP ties it.
+
+The report's `virtual_population` block names the estimand `prevalence_weighted_virtual_population`,
+the two digests, the VPop's effective sample size and declared floor, the axes, and every VP's
+candidate index, weight and point, with a failure where one occurred. The VPop is population
+variability. It is never parameter uncertainty and never a posterior predictive.
+
+The following are refused by name before any candidate runs:
+
+- a ledger or VPop whose digest is not the one the request names, or a VPop supplied to a request
+  that declares none;
+- a request that declares a VPop when no VPop is supplied;
+- a VPop whose weighting is `degenerate` or `not_converged`, or whose effective sample size is
+  below its declared floor;
+- a VPop or ledger drawn on another model;
+- a model with random effects;
+- a `parameter_treatment` other than `conditional_point_estimate`, including
+  `expected_over_parameter_draws`, because the VPop and the epistemic worlds are separate axes with
+  no defined composition;
+- a `population` other than `typical`;
+- an `observed_outcome` trajectory, because residual draws are keyed by subject and draw and every
+  VP would read the same noise stream;
+- the `separable` enumeration and `ordered_band_dp`, which assume an unweighted per-subject loss;
+- a VP axis that is not a fixed coordinate of the plan.
+
+Evidence: `crates/mantra-design/tests/virtual_population.rs`. The tests cover:
+
+- a closed form of the binding toy (`fixtures/reactions/binding.model.json`) for the weighted loss,
+  attainment, mean and median, the optimized dose and the gradient;
+- agreement with `qsp simulate --vpop --metrics`;
+- equal weights reproducing the unweighted report;
+- one, two and eight threads;
+- a not-ok VP keeping its weight;
+- each refusal.
+
 ## Explicit rejections
 
 Continuous domains under the exact enumeration strategies, a purely discrete request under

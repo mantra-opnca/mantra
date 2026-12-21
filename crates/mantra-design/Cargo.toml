@@ -19,6 +19,7 @@ mantra-information = { path = "../mantra-information" }
 mantra-interop = { path = "../mantra-interop" }
 mantra-manifolds = { path = "../mantra-manifolds" }
 mantra-model = { path = "../mantra-model" }
+mantra-qsp = { path = "../mantra-qsp" }
 mantra-types = { path = "../mantra-types" }
 nalgebra.workspace = true
 schemars.workspace = true

@@ -46,6 +46,7 @@ impl<'a> Context<'a> {
             worlds: vec![world],
             aggregation: Aggregation::WeightedMean,
             uncertainty_source: self.uncertainty_source.clone(),
+            vpop: self.vpop.clone(),
         }
     }
 

@@ -139,13 +139,19 @@ simulated weight alone, renormalized. Every summary is of the estimand
 `prevalence_weighted_virtual_population`. It is never called a posterior predictive, and never
 parameter uncertainty.
 
+**A decision search over a VPop** (#452): `mantra design MODEL EVENTS REQUEST --vpop VPOP
+--ledger LEDGER` takes the VPop as the population layer of a decision request, named in its
+`virtual_population` by the two digests. Each VP is applied as its fixed coordinates with no latent
+effect, the same VPs in every candidate. Every criterion is reduced by weight as
+$\sum_i w_i \ell(m_i) / \sum_i w_i$, and a median through `weighted_inverse_cdf`. A failed or
+not-ok VP keeps its weight in the denominators. The estimand is the same
+`prevalence_weighted_virtual_population`. `docs/decision-analysis.md` states the reductions, the
+refusals and the evidence.
+
 **Not built:**
 
 - The derived metrics' `ParameterDraws`, the outer axis of a `parameter_uncertainty` request, gains
   no weights. That axis is epistemic, and a VPop is population variability.
-- A decision search over a VPop through `mantra design` is not built (#452). Its population layer
-  is the engine's `PopulationSpec`, whose statistics are unweighted. A VPop's weighted metrics
-  and paired intervention contrasts are read through `qsp simulate --vpop --metrics` instead.
 
 ## 5. Global sensitivity of a protocol output: `mantra qsp sensitivity`
 

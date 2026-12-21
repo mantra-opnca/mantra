@@ -435,6 +435,8 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("qsp vpop", "ledger", "result"),
     ("qsp simulate", "ledger", "result"),
     ("qsp simulate", "vpop", "result"),
+    ("design", "ledger", "result"),
+    ("design", "vpop", "result"),
     ("*", "metric", "result"),
     ("*", "against", "result"),
     ("*", "selection", "result"),

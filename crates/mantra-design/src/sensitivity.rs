@@ -42,6 +42,10 @@ pub struct DecisionSensitivityReport {
     pub topology: Vec<TopologyFinding>,
     pub criteria: Vec<CriterionSensitivity>,
     pub note: String,
+    /// The prevalence-weighted virtual population the criteria are taken over (issue #452): each
+    /// gradient is the weighted sum of the virtual patients', every weight held fixed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub virtual_population: Option<crate::virtual_population::VirtualPopulationReport>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -88,8 +92,9 @@ fn coordinate_names(decision: &ResolvedDecision, bands: bool) -> Vec<String> {
     }
 }
 
-/// Per-realisation `(metric, gradient)` rows.
-pub(crate) type MetricRows = Vec<(f64, Vec<f64>)>;
+/// Per-realisation `(metric, gradient, weight)` rows: the weight is the realisation's relative
+/// weight over a virtual population (issue #452), one otherwise, and is never differentiated.
+pub(crate) type MetricRows = Vec<(f64, Vec<f64>, f64)>;
 
 /// One decision point evaluated with sensitivities (issue #66 stages 3-4).
 pub(crate) struct PointEval {
@@ -380,7 +385,7 @@ keyed by source row, which must be unique across the decided subjects",
                     self.world_gradient(criterion, &world_outputs, layout.dimension, &disabled)
                 }
             };
-            let mut all_rows: Vec<(f64, Vec<f64>)> = Vec::new();
+            let mut all_rows: MetricRows = Vec::new();
             let mut rows_ok = true;
             for outputs in world_outputs.iter().flatten() {
                 match self.criterion_rows(criterion, outputs, layout.dimension, &disabled) {
@@ -480,10 +485,10 @@ differentiable there"
                 .as_ref()
                 .is_none_or(|scope| scope.contains(&SubjectId(key.0.clone())))
         }) {
-            rows.push(
-                self.realisation_gradient(outputs, slot, &key, dimension, disabled)
-                    .ok()?,
-            );
+            let (metric, gradient) = self
+                .realisation_gradient(outputs, slot, &key, dimension, disabled)
+                .ok()?;
+            rows.push((metric, gradient, self.relative_weight(&key)));
         }
         (!rows.is_empty()).then_some(rows)
     }
@@ -524,6 +529,7 @@ differentiable there"
 respect to the decision coordinates at the stated point, valid within a neighbourhood whose event \
 order is unchanged; nonsmooth criteria are reported as non_differentiable, never smoothed."
                 .into(),
+            virtual_population: self.vpop.as_ref().map(|layer| layer.report.clone()),
         })
     }
 
@@ -615,7 +621,10 @@ order is unchanged; nonsmooth criteria are reported as non_differentiable, never
         if keys.is_empty() {
             return nondiff("the scope has no realisations".into());
         }
-        let count = keys.len() as f64;
+        // Each realisation's weight (issue #452: relative to the VPop's largest; one otherwise) and
+        // their sum: the criterion's gradient is `sum r grad / sum r` of its realisations', the
+        // weights held fixed. With every weight one, `count` is the realisations' number.
+        let count: f64 = keys.iter().map(|k| self.relative_weight(k)).sum();
         match &criterion.stat {
             CStat::Attainment { .. } => nondiff(
                 "an indicator-based target-attainment rate is piecewise constant in the decision"
@@ -651,6 +660,7 @@ order is unchanged; nonsmooth criteria are reported as non_differentiable, never
                             Ok(pair) => pair,
                             Err(reason) => return nondiff(reason),
                         };
+                    let r = self.relative_weight(key);
                     let Some(e) = error_of(*error, metric, *target) else {
                         return nondiff("the error is not defined for a realisation".into());
                     };
@@ -664,16 +674,16 @@ order is unchanged; nonsmooth criteria are reported as non_differentiable, never
                             if value <= 0.0 {
                                 return nondiff("an RMSE of exactly zero has no derivative".into());
                             }
-                            e * d_error / (count * value)
+                            e * d_error * r / (count * value)
                         }
-                        ErrorReduction::MeanSquaredError => 2.0 * e * d_error / count,
+                        ErrorReduction::MeanSquaredError => 2.0 * e * d_error * r / count,
                         ErrorReduction::MeanAbsoluteError => {
                             if e.abs() <= 1e-12 {
                                 return nondiff(
                                     "an absolute error of exactly zero is a kink".into(),
                                 );
                             }
-                            e.signum() * d_error / count
+                            e.signum() * d_error * r / count
                         }
                     };
                     for (total, g) in sum.iter_mut().zip(&gradient) {
@@ -684,23 +694,58 @@ order is unchanged; nonsmooth criteria are reported as non_differentiable, never
             }
             CStat::Summary { slot, summary } => {
                 let mut rows: Vec<(f64, Vec<f64>)> = Vec::new();
+                let mut weights: Vec<f64> = Vec::new();
+                let mut prevalence: Vec<f64> = Vec::new();
                 for key in &keys {
                     match self.realisation_gradient(outputs, *slot, key, dimension, disabled) {
                         Ok(pair) => rows.push(pair),
                         Err(reason) => return nondiff(reason),
                     }
+                    weights.push(self.relative_weight(key));
+                    prevalence.push(self.prevalence_weight(key));
                 }
                 let strictly_apart =
                     |a: f64, b: f64| (a - b).abs() > 1e-9 * (1.0 + a.abs().max(b.abs()));
                 match summary {
                     Summary::Mean => {
                         let mut sum = vec![0.0; dimension];
-                        for (_, gradient) in &rows {
+                        for ((_, gradient), r) in rows.iter().zip(&weights) {
                             for (total, g) in sum.iter_mut().zip(gradient) {
-                                *total += g / count;
+                                *total += g * r / count;
                             }
                         }
                         (SensitivityStatus::Differentiable, sum, None)
+                    }
+                    Summary::Median if self.vpop.is_some() => {
+                        // The weighted median is one realisation's value, whichever the fixed
+                        // weights place at half the total: its gradient, where no other
+                        // realisation ties it.
+                        let values: Vec<f64> = rows.iter().map(|(m, _)| *m).collect();
+                        let Some(median) = mantra_types::quantile::weighted_inverse_cdf(
+                            &values,
+                            &prevalence,
+                            0.5,
+                        ) else {
+                            return nondiff("the weighted median is not defined".into());
+                        };
+                        let Some(at) = values.iter().position(|v| v.to_bits() == median.to_bits())
+                        else {
+                            return nondiff("the weighted median is not defined".into());
+                        };
+                        if values
+                            .iter()
+                            .enumerate()
+                            .any(|(k, v)| k != at && !strictly_apart(*v, median))
+                        {
+                            return nondiff(
+                                "the weighted median sits on a tie between realisations".into(),
+                            );
+                        }
+                        (
+                            SensitivityStatus::Differentiable,
+                            rows[at].1.clone(),
+                            None,
+                        )
                     }
                     Summary::Minimum | Summary::Maximum => {
                         rows.sort_by(|a, b| a.0.total_cmp(&b.0));

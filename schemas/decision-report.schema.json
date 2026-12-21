@@ -1174,6 +1174,17 @@
         },
         "strategy": {
           "$ref": "#/$defs/Strategy"
+        },
+        "virtual_population": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VirtualPopulationSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Issue #452: a prevalence-weighted virtual population as the population layer, named by the\ndigests of the cohort ledger and the VPop report (`mantra qsp cohort`, `mantra qsp vpop`).\nEach realisation is one virtual patient under one subject of the scenario, and every\ncriterion is reduced by the VPs' weights. `population` stays `typical`: a VP is a point\nover the population parameters, never a random-effect draw."
         }
       },
       "required": [
@@ -1464,6 +1475,17 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "weights": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WeightedDenominators"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Over a prevalence-weighted virtual population (issue #452): the same denominators in the\nVPs' prevalence weights. Absent with no virtual population."
         }
       },
       "required": [
@@ -3291,6 +3313,15 @@
           ]
         },
         "variability_draw": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "virtual_patient": {
+          "description": "Over a virtual population (issue #452): the virtual patient, by its cohort candidate index.",
           "format": "uint",
           "minimum": 0,
           "type": [
@@ -5742,6 +5773,154 @@
         }
       ]
     },
+    "VirtualPatientEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "description": "The VP's cohort candidate index: its identity in every candidate and every protocol.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failure": {
+          "description": "Why no plan could be built at its point; it then fails in every candidate and keeps its\nweight in every denominator.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "point": {
+          "description": "Its point over `axes`, in natural units.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "weight": {
+          "description": "Its prevalence weight, as the VPop report states it.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "candidate",
+        "weight",
+        "point"
+      ],
+      "type": "object"
+    },
+    "VirtualPopulationReport": {
+      "additionalProperties": false,
+      "description": "What a decision report says of the virtual population it was evaluated over.",
+      "properties": {
+        "axes": {
+          "description": "The parameters a VP's point is over, in its order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "effective_sample_size": {
+          "description": "The VPop's own effective sample size `1 / sum w^2` and the floor its request declared.",
+          "format": "double",
+          "type": "number"
+        },
+        "ess_floor": {
+          "format": "double",
+          "type": "number"
+        },
+        "estimand": {
+          "description": "Always `prevalence_weighted_virtual_population`.",
+          "type": "string"
+        },
+        "ledger_sha256": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "quantile_definition": {
+          "description": "The quantile every median and count quantile reads: `weighted_inverse_cdf`, the inverse of\nthe weighted empirical distribution function (type 1 at equal weights).",
+          "type": "string"
+        },
+        "virtual_patients": {
+          "description": "Every VP, in the VPop's order, the same for every candidate.",
+          "items": {
+            "$ref": "#/$defs/VirtualPatientEntry"
+          },
+          "type": "array"
+        },
+        "vpop_digest": {
+          "type": "string"
+        },
+        "weight_scale": {
+          "description": "Always [`VPOP_WEIGHT_SCALE`].",
+          "type": "string"
+        }
+      },
+      "required": [
+        "estimand",
+        "ledger_sha256",
+        "vpop_digest",
+        "effective_sample_size",
+        "ess_floor",
+        "axes",
+        "weight_scale",
+        "quantile_definition",
+        "virtual_patients",
+        "note"
+      ],
+      "type": "object"
+    },
+    "VirtualPopulationSource": {
+      "additionalProperties": false,
+      "description": "The request's reference to a virtual population, by the digests of its two artifacts.",
+      "properties": {
+        "ledger_sha256": {
+          "description": "The SHA-256 of the cohort ledger's bytes (`mantra qsp cohort`).",
+          "type": "string"
+        },
+        "vpop_digest": {
+          "description": "The SHA-256 of the VPop report's canonical JSON (`mantra qsp vpop`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ledger_sha256",
+        "vpop_digest"
+      ],
+      "type": "object"
+    },
+    "WeightedDenominators": {
+      "additionalProperties": false,
+      "description": "A criterion's denominators in prevalence weight (issue #452): each realisation (one virtual\npatient under one subject of the scenario) counts its VP's weight as the VPop report states\nit, so over one subject they are fractions of the virtual population. A failed or not-ok VP\nkeeps its weight here, as `failed_weight` does in `qsp simulate --vpop`.",
+      "properties": {
+        "failed": {
+          "format": "double",
+          "type": "number"
+        },
+        "not_ok": {
+          "format": "double",
+          "type": "number"
+        },
+        "requested": {
+          "format": "double",
+          "type": "number"
+        },
+        "summarised": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "requested",
+        "failed",
+        "not_ok",
+        "summarised"
+      ],
+      "type": "object"
+    },
     "WeightedTerm": {
       "additionalProperties": false,
       "properties": {
@@ -5996,6 +6175,17 @@
     "template_fingerprint": {
       "description": "`mantra_data::scenario_fingerprint` of the *template* scenario, before any decision binds\ninto it. Each candidate carries its own.",
       "type": "string"
+    },
+    "virtual_population": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VirtualPopulationReport"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The prevalence-weighted virtual population every candidate was evaluated over (issue\n#452). Absent for a decision over the request's `population` layer."
     }
   },
   "required": [
