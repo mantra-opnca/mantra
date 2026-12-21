@@ -309,7 +309,11 @@ fn main() {
                 BoxPolicy::Reflect,
             ),
         ),
-        ("ess", Surface::Himmelblau, ess(6, true, 3, 1e-3, 300 * scale)),
+        (
+            "ess",
+            Surface::Himmelblau,
+            ess(6, true, 3, 1e-3, 300 * scale),
+        ),
         (
             "ess_rastrigin_prune",
             Surface::RotatedRastrigin(2),

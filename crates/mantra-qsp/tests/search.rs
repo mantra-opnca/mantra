@@ -366,7 +366,9 @@ fn an_ess_search_runs_the_costs_own_local_fit_inside_it() {
     assert_eq!(locals.len(), 1, "{locals:?}");
     assert_eq!(locals[0].start_kind, "best_ever");
     assert_eq!(locals[0].optimizer, "rtr");
-    let id = locals[0].candidate.expect("the local fit's end is a candidate");
+    let id = locals[0]
+        .candidate
+        .expect("the local fit's end is a candidate");
     let scored = search
         .report
         .archive_rows
