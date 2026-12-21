@@ -4953,6 +4953,10 @@ impl Ctx<'_> {
                 if let Some(algebraic) = &ode.algebraic {
                     component["algebraic"] = algebraic.summary();
                 }
+                // Declared process noise (issue #22, SDE slice 1) and how the plan is scored.
+                if let Some(process_noise) = &ode.process_noise {
+                    component["process_noise"] = process_noise.summary(&ode.compartments);
+                }
             }
             // What this invocation runs, after `--generic-ode-backend` (issue #139).
             component["executes_on"] = json!(plan

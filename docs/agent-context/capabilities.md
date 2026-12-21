@@ -784,9 +784,11 @@ NONMEM comparators were not run (owner decision); every slice is held to an inde
   equal. Every single-level fit of such a plan reports `process_noise_confounding`: the
   correlations between process-noise and measurement-noise parameters from the exact information
   of the records at the fitted modes, and that information's spectrum and condition number. The
-  law declares `MonteCarloScore` expected-information support, so a metric optimizer (`rtr`) would
-  simulate replicate populations through a simulator that refuses the plan by name; the slice's fit
-  evidence uses `lbfgs`, and teaching the fitters' metric the exact Kalman information is open. Evidence:
+  law declares `ExactSubjectLaw` expected-information support: every per-record reader refuses it by
+  name, and the fitters' metric (`rtr`) and the expected block-product uncertainty read the law's
+  exact information (`mantra-information`'s `kalman_information.rs`: the conditional fixed block,
+  and the linearized marginal `V = S + J Omega J'` at each mode for the Omega, residual and
+  uncertainty blocks), with no simulation. Evidence:
   `crates/mantra-engine/tests/sde_kalman.rs`, `crates/mantra-fit/tests/sde_kalman_fit.rs`;
   `just stochastic-invariance-smoke` holds the paths at 1, 2 and 8 threads, under an inserted
   record and through the binary.

@@ -236,6 +236,31 @@ pub struct CompiledProcessNoise {
 }
 
 impl CompiledProcessNoise {
+    /// What `inspect-model` shows (issue #22): the drivers, the interpretation, each declared
+    /// diffusion entry by state and driver, what the diffusion reads, and whether the plan is
+    /// scored by the exact Kalman law or every code refusing it.
+    pub fn summary(&self, compartments: &[SemanticId]) -> serde_json::Value {
+        serde_json::json!({
+            "drivers": self.drivers.iter().map(|id| id.0.as_str()).collect::<Vec<_>>(),
+            "interpretation": self.interpretation.name(),
+            "entries": self
+                .entries
+                .iter()
+                .map(|entry| serde_json::json!({
+                    "state": compartments.get(entry.state).map(|id| id.0.as_str()),
+                    "driver": self.drivers.get(entry.driver).map(|id| id.0.as_str()),
+                }))
+                .collect::<Vec<_>>(),
+            "constant_in_state": self.constant_in_state(),
+            "state_reads": self.state_reads.iter().map(|id| id.0.as_str()).collect::<Vec<_>>(),
+            "reads_time": self.reads_time,
+            "scoring": match &self.scoring {
+                KalmanScoring::Exact(_) => serde_json::json!({"law": "kalman_innovation"}),
+                KalmanScoring::Refused(reasons) => serde_json::json!({"refused": reasons}),
+            },
+        })
+    }
+
     /// Whether the diffusion is constant in the state (its value may still depend on parameters).
     pub fn constant_in_state(&self) -> bool {
         self.state_reads.is_empty()

@@ -510,11 +510,18 @@ and a breakpoint-aligned RK4 with Richardson control.
   equilibration, resets, records before the state start and series covariates in the simulator;
   processed values, a composition child, an `omega` or `sigma` leaf in a diffusion entry, and
   algebraic variables or a delayed read in the same component, at compile.
-- **Not built.** Exact transition sampling (deferred by the owner); the authoring tail
-  (`mantra model` operations, review, rename, `explain` and the model map do not show or edit
-  `process_noise`); `inspect-model`'s display of it; a metric optimizer's metric: the law declares
-  `MonteCarloScore` expected-information support, so `rtr` would simulate replicate populations
-  through a simulator that refuses the plan, and the fit evidence uses `lbfgs`.
+- **Built at the merge.** The fitters' metric: the law declares `ExactSubjectLaw`
+  expected-information support, so `rtr` reads the law's exact conditional Fisher information for
+  the fixed block and the linearized marginal law at each subject's mode for the Omega and residual
+  blocks, with no simulation (`docs/differential-sde.md`, "The fitters' metric"; `rtr` and `lbfgs`
+  reach the same optimum to 2e-7 in the estimates). `inspect-model` shows the drivers, the
+  diffusion entries, what they read and the scoring law or its refusal codes
+  (`crates/mantra-cli/tests/process_noise_inspect_cli.rs`); `rename` classifies the drivers and the
+  diffusion's state-keyed rows.
+- **Not built.** Exact transition sampling (deferred by the owner); `mantra model` operations that
+  write or remove `process_noise` (it is edited as JSON, and `show` prints it as JSON); the
+  uncertainty's cross blocks (the reduced block-diagonal information carries no correlation between
+  process noise and measurement noise; the confounding report states that correlation).
 - **Decided without the owner.** Zero diffusion at a subject's parameters is simulated as the
   deterministic prediction and named in the provenance. Measurement draws are keyed per record, so
   inserting a record moves no other record's noise. Path nodes are the grid and the dose-action
