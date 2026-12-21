@@ -115,6 +115,13 @@ pub struct Cli {
     /// recorded in run bundles. Default `1e-6`. Must be positive and below `1e-2`.
     #[arg(long, global = true, value_name = "MARGIN")]
     guard_margin: Option<f64>,
+    /// The floor on a `generic_ode` algebraic root's constraint-Jacobian pivot, relative to its
+    /// row of `[g_x g_z]` (issue #22, `docs/differential-dae.md`): below it the solve is refused by
+    /// name, since the algebraic variables' derivatives there lose their digits without an error.
+    /// Runtime policy, recorded in run bundles. Default `1e-6`. Must be in (0, 1). Read by models
+    /// with algebraic variables alone.
+    #[arg(long, global = true, value_name = "FLOOR")]
+    algebraic_pivot_floor: Option<f64>,
     /// Absolute error tolerance of every `generic_ode` solve. Default `1e-10`. Must be positive.
     #[arg(long, global = true, value_name = "ATOL")]
     generic_ode_atol: Option<f64>,
@@ -948,6 +955,9 @@ fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolv
                         })?
                     }
                 },
+                algebraic_pivot_floor: cli
+                    .algebraic_pivot_floor
+                    .unwrap_or(defaults.algebraic_pivot_floor),
             };
             tolerances.validate().map_err(anyhow::Error::msg)?;
             tolerances
@@ -4852,6 +4862,11 @@ impl Ctx<'_> {
             if let model::CompiledComponent::GenericOde(ode) = &plan.kernel {
                 if let Some(reactions) = &ode.reactions {
                     component["reactions"] = reactions.summary(&ode.compartments);
+                }
+                // An index-one algebraic part (issue #22): each variable and the constraint the
+                // compiler matched it to, solved by elimination wherever the dynamics run.
+                if let Some(algebraic) = &ode.algebraic {
+                    component["algebraic"] = algebraic.summary();
                 }
             }
             // What this invocation runs, after `--generic-ode-backend` (issue #139).

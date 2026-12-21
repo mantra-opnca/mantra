@@ -799,8 +799,9 @@ pub(crate) fn drive<T: FlatJet>(
                     kind: OdeSolverFailureKind::StepBudgetExceeded,
                     message: format!(
                         "{} solve exceeded the {budget}-step budget without reaching the target \
-                         time",
-                        tableau.name
+                         time{}",
+                        tableau.name,
+                        crate::ode::algebraic_note()
                     ),
                 });
             }
@@ -829,8 +830,9 @@ pub(crate) fn drive<T: FlatJet>(
                         kind: OdeSolverFailureKind::MinimumStepSizeReached,
                         message: format!(
                             "{} step size underflowed below {min_h:e} at t={t} without an \
-                             acceptable local error",
-                            tableau.name
+                             acceptable local error{}",
+                            tableau.name,
+                            crate::ode::algebraic_note()
                         ),
                     });
                 }
@@ -912,8 +914,9 @@ pub(crate) fn drive<T: FlatJet>(
                         kind: OdeSolverFailureKind::NonlinearSolverDiverged,
                         message: format!(
                             "{} exceeded its per-solve rejected-step budget at t={t} (last \
-                             weighted error norm {norm:e})",
-                            tableau.name
+                             weighted error norm {norm:e}){}",
+                            tableau.name,
+                            crate::ode::algebraic_note()
                         ),
                     });
                 }

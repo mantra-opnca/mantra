@@ -785,6 +785,13 @@ fn attribute(document: &Value, segments: &[Segment], class: IdClass) -> Option<D
         {
             format!("initial {state}")
         }
+        // An algebraic variable's constraint (issue #22): `0 = g` determining it.
+        (Section::Components, [Segment::Key(k), Segment::Index(i), Segment::Key(field), ..])
+            if k == "algebraic" && field == "constraint" =>
+        {
+            let variable = entry["algebraic"][*i]["id"].as_str().unwrap_or("?");
+            format!("constraint of {variable}")
+        }
         _ => named_label(entry, within),
     };
     let relation = if in_expression {

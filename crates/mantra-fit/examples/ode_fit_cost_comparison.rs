@@ -184,6 +184,7 @@ fn generic_ode_model(cl: f64, omega: f64, sigma_add: f64) -> ExecutableModelPlan
             dose_compartment: SemanticId("Central".into()),
         },
         assignments: Vec::new(),
+        algebraic: Vec::new(),
     }];
     model.compile().expect("generic_ode twin compiles")
 }

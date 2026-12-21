@@ -161,6 +161,7 @@ fn mm_stiff_model() -> ScientificModel {
                 dose_compartment: SemanticId("Central".into()),
             },
             assignments: Vec::new(),
+            algebraic: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,

@@ -633,7 +633,8 @@ where
                 kind: OdeSolverFailureKind::MinimumStepSizeReached,
                 message: format!(
                     "rodas4 step size underflowed below {min_dt:e} at t={t} without an \
-                     acceptable local error"
+                     acceptable local error{}",
+                    crate::ode::algebraic_note()
                 ),
             });
         }
@@ -683,7 +684,8 @@ where
                 kind: OdeSolverFailureKind::NonlinearSolverDiverged,
                 message: format!(
                     "rodas4 exceeded its per-solve rejected-step budget at t={t} (last \
-                     weighted error norm {err_norm:e})"
+                     weighted error norm {err_norm:e}){}",
+                    crate::ode::algebraic_note()
                 ),
             });
         }
@@ -959,7 +961,8 @@ where
                 kind: OdeSolverFailureKind::StepBudgetExceeded,
                 message: format!(
                     "rodas4 solve exceeded the {budget}-step budget without \
-                     reaching the target time"
+                     reaching the target time{}",
+                    crate::ode::algebraic_note()
                 ),
             });
         }

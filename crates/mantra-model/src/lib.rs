@@ -2,6 +2,7 @@
 
 use mantra_types::math;
 mod affine_state;
+pub mod algebraic;
 pub mod binary_scale;
 pub mod clock_switches;
 pub mod clocks;
@@ -2339,6 +2340,11 @@ pub enum StructuralComponent {
         /// unchanged.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         assignments: Vec<StateAssignment>,
+        /// Algebraic variables, each with its constraint `0 = g(x, z, p)` (issue #22, the
+        /// index-1 DAE slice; `algebraic.rs`). Omitted by every package without one, whose
+        /// canonical form and semantic hash are unchanged.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        algebraic: Vec<algebraic::AlgebraicVariable>,
     },
     /// A central compartment plus `peripherals.len()` distributional peripheral compartments
     /// (connected only to central — no peripheral-peripheral coupling, reversible exchange) and
@@ -5243,6 +5249,8 @@ pub struct CompiledOdeComponent {
     /// The verified reaction declaration (issue #329, slice 3), or `None` where the component
     /// declares none.
     pub reactions: Option<reactions::CompiledReactions>,
+    /// The algebraic variables (issue #22), or `None` where the component declares none.
+    pub algebraic: Option<Box<algebraic::CompiledAlgebraic>>,
 }
 
 impl CompiledOdeComponent {
@@ -7060,6 +7068,8 @@ impl ExecutableModelPlan {
                     && plan.categorical_covariate_ids().is_empty()
                     && plan.population_mixture.is_none()
                     && !(plan.model.has_dose_inputs() && plan.has_moving_switches())
+                    // Issue #22: algebraic variables are solved only inside a subject's solve.
+                    && ode.algebraic.is_none()
                 {
                     // The `omega` cells the model reads are fixed-map entries too (issue #97), as
                     // every runtime seeding writes them; without them an RHS that reads one
@@ -9623,6 +9633,36 @@ affine in its state ({})",
         let output = self.outputs.get(index).ok_or_else(|| {
             MantraError::Validation(format!("the plan has no output port {index}"))
         })?;
+        // Issue #22: an output may read an algebraic variable, solved at this state.
+        let extended;
+        let state = match &self.kernel {
+            CompiledComponent::GenericOde(
+                kernel @ CompiledOdeComponent {
+                    algebraic: Some(algebraic),
+                    ..
+                },
+            ) if algebraic.ids.iter().any(|id| !state.contains_key(id)) => {
+                let dimension = fixed
+                    .values()
+                    .next()
+                    .or_else(|| random.values().next())
+                    .or_else(|| state.values().next())
+                    .map_or(0, |value| value.dimension());
+                let mut with_algebraic = state.clone();
+                self.algebraic_forward(
+                    kernel,
+                    algebraic,
+                    fixed,
+                    random,
+                    &mut with_algebraic,
+                    dimension,
+                    &mut Vec::new(),
+                )?;
+                extended = with_algebraic;
+                &extended
+            }
+            _ => state,
+        };
         evaluate_expression_forward(
             &output.expression,
             &self.individual_parameter_definitions,
@@ -12696,6 +12736,25 @@ matrix_exponential_values family instead (see issue #37)"
         if scratch.len() != op_count {
             *scratch = vec![T::constant(0.0, dimension); op_count];
         }
+        // Issue #22: the algebraic variables are solved from their constraints first.
+        let extended;
+        let state = match &kernel.algebraic {
+            None => state,
+            Some(algebraic) => {
+                let mut with_algebraic = state.clone();
+                self.algebraic_forward(
+                    kernel,
+                    algebraic,
+                    fixed,
+                    random,
+                    &mut with_algebraic,
+                    dimension,
+                    scratch,
+                )?;
+                extended = with_algebraic;
+                &extended
+            }
+        };
         execute_tape_ops_in_range(
             &kernel.tape.ops,
             &kernel.tape.select_branch_starts,
@@ -12728,7 +12787,9 @@ matrix_exponential_values family instead (see issue #37)"
         fusion: &mut NetworkFusion,
     ) -> Result<()> {
         let kernel = match &self.kernel {
-            CompiledComponent::GenericOde(kernel) if !kernel.tape.network_calls.is_empty() => {
+            CompiledComponent::GenericOde(kernel)
+                if !kernel.tape.network_calls.is_empty() && kernel.algebraic.is_none() =>
+            {
                 kernel
             }
             _ => return self.ode_tape_forward(fixed, random, state, scratch),
@@ -12817,7 +12878,9 @@ matrix_exponential_values family instead (see issue #37)"
     /// other component kind.
     pub fn ode_tape_leaf_ids(&self) -> Option<(&[SemanticId], &[SemanticId], &[SemanticId])> {
         match &self.kernel {
-            CompiledComponent::GenericOde(kernel) => Some((
+            // Issue #22: the algebraic variables are solved inside the map walk alone, so a
+            // plan with them offers no slices and every slice path takes the maps.
+            CompiledComponent::GenericOde(kernel) if kernel.algebraic.is_none() => Some((
                 &kernel.tape.fixed_leaves,
                 &kernel.tape.random_leaves,
                 &kernel.tape.state_leaves,
@@ -12886,6 +12949,9 @@ matrix_exponential_values family instead (see issue #37)"
                 "ode_tape_forward_indexed requires a generic_ode component".into(),
             ));
         };
+        if kernel.algebraic.is_some() {
+            return Err(algebraic::slice_walk_refused());
+        }
         let op_count = kernel.tape.ops.len();
         if scratch.len() != op_count {
             *scratch = vec![T::constant(0.0, dimension); op_count];
@@ -12938,6 +13004,11 @@ matrix_exponential_values family instead (see issue #37)"
                 "ode_tape_record requires a generic_ode component".into(),
             ));
         };
+        if kernel.algebraic.is_some() {
+            return Err(RecordingRefusal::Source(
+                algebraic::RECORDING_REFUSED.into(),
+            ));
+        }
         record_tape(&kernel.tape, 1, width, fixed, random, state)
     }
 
@@ -12960,6 +13031,11 @@ matrix_exponential_values family instead (see issue #37)"
                 "ode_tape_record_second_order requires a generic_ode component".into(),
             ));
         };
+        if kernel.algebraic.is_some() {
+            return Err(RecordingRefusal::Source(
+                algebraic::RECORDING_REFUSED.into(),
+            ));
+        }
         record_tape(&kernel.tape, 2, width, fixed, random, state)
     }
 
@@ -12985,6 +13061,11 @@ matrix_exponential_values family instead (see issue #37)"
                 "ode_tape_record_higher_order requires a generic_ode component".into(),
             ));
         };
+        if kernel.algebraic.is_some() {
+            return Err(lanes::recorded::RecordingRefusal::Source(
+                algebraic::RECORDING_REFUSED.into(),
+            ));
+        }
         record_tape_higher_order(&kernel.tape, shapes, entries)
     }
 
@@ -13058,7 +13139,8 @@ feed-forward affine block"
     pub fn ode_tape_has_a_lane_form(&self) -> bool {
         match &self.kernel {
             CompiledComponent::GenericOde(kernel) => {
-                kernel.tape.ops.iter().all(lanes::tape::has_a_lane_form)
+                kernel.algebraic.is_none()
+                    && kernel.tape.ops.iter().all(lanes::tape::has_a_lane_form)
             }
             _ => false,
         }
@@ -13076,7 +13158,10 @@ feed-forward affine block"
 
     pub fn ode_tape_output_slots(&self) -> Option<&[usize]> {
         match &self.kernel {
-            CompiledComponent::GenericOde(kernel) => Some(&kernel.tape.output_slot),
+            // The derivatives' slots alone: a constraint's (issue #22) is no compartment's.
+            CompiledComponent::GenericOde(kernel) => {
+                Some(&kernel.tape.output_slot[..kernel.compartments.len()])
+            }
             _ => None,
         }
     }
@@ -13102,6 +13187,9 @@ feed-forward affine block"
                 "ode_tape_forward_in_lanes requires a generic_ode component".into(),
             ));
         };
+        if kernel.algebraic.is_some() {
+            return Err(algebraic::slice_walk_refused());
+        }
         let dimension = fixed
             .first()
             .or_else(|| random.first())
@@ -13238,6 +13326,15 @@ feed-forward affine block"
         at: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<T>>> {
         let mut at = at.into();
+        // Issue #22: every solve starts here, so its algebraic roots start afresh.
+        algebraic::begin_solve(self);
+        if self.algebraic().is_some() && at.equilibrate.is_some() {
+            return Err(MantraError::Unsupported(
+                "an equilibrated state start of a generic_ode component with algebraic variables \
+                 is not supported in the index-1 DAE slice (issue #22)"
+                    .into(),
+            ));
+        }
         // An equilibrated state start (issue #329, slice 3) is the dynamics' equilibrium from
         // the declared initial state, both under any pre-condition's covariate values.
         if let Some(request) = at.equilibrate.take() {
@@ -21087,10 +21184,18 @@ the endpoint's structural prediction would never enter the likelihood"
             .components
             .first()
             .map(|component| {
+                let algebraic: &[algebraic::AlgebraicVariable] =
+                    if let StructuralComponent::GenericOde { algebraic, .. } = component {
+                        algebraic
+                    } else {
+                        &[]
+                    };
+                // An output may read an algebraic variable (issue #22).
                 component
                     .declared_state_read_names()
                     .into_iter()
                     .map(SemanticId)
+                    .chain(algebraic.iter().map(|variable| variable.id.clone()))
                     .collect()
             })
             .unwrap_or_default();
@@ -21232,6 +21337,7 @@ declare exactly one"
                 state_units: _,
                 reactions,
                 assignments: _,
+                algebraic,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
                 if compartments.is_empty() {
@@ -21443,7 +21549,7 @@ declare exactly one"
                     }
                 };
                 validate_ode_component_references(
-                    &compartment_set,
+                    &algebraic::state_scope(&compartment_set, algebraic),
                     derivatives,
                     &definitions,
                     &fixed,
@@ -21500,11 +21606,25 @@ declare exactly one"
                     .collect();
                 let (compartments, derivatives) = (&extended_compartments, &extended_derivatives);
                 let has_processed = !self.processed_values.is_empty();
+                // Issue #22: the algebraic variables' constraints are the tape's last outputs.
+                let compiled_algebraic = algebraic::compile_algebraic(
+                    id,
+                    &compartment_set,
+                    algebraic,
+                    &definitions,
+                    &fixed,
+                    &random_set,
+                    derivatives.len(),
+                )?;
+                if compiled_algebraic.is_some() {
+                    algebraic::refuse_unsupported(self, &compiled_dosing)?;
+                }
+                let tape_rows = algebraic::tape_rows(derivatives, algebraic);
                 let clock_switches =
                     clock_switches::derive_clock_switches(derivatives, &owned_definitions)?;
                 let tape = build_switched_ode_tape(
                     &clock_switches,
-                    derivatives,
+                    &tape_rows,
                     &owned_definitions,
                     matches!(compiled_dosing, CompiledGenericOdeDosing::Transit { .. }),
                     !smooth_covariate_ids.is_empty(),
@@ -21516,16 +21636,25 @@ declare exactly one"
                         DoseInputTerms::None
                     },
                 )?;
-                let affine_state = affine_state::analyze(
-                    declared_compartments,
-                    &derivatives[..declared_compartments.len()],
-                    &tape_definitions,
-                    &landings,
-                    &event_scoped_parameters,
-                    &smooth_covariate_ids,
-                )?;
+                let affine_state = if compiled_algebraic.is_some() {
+                    AffineStateAnalysis::NotAffine(vec![NotAffine {
+                        compartment: None,
+                        reason: NotAffineReason::AlgebraicVariables,
+                    }])
+                } else {
+                    affine_state::analyze(
+                        declared_compartments,
+                        &derivatives[..declared_compartments.len()],
+                        &tape_definitions,
+                        &landings,
+                        &event_scoped_parameters,
+                        &smooth_covariate_ids,
+                    )?
+                };
                 // Issue #437: the feed-forward affine block a declared split solves in closed form.
-                let affine_split = if affine_state.form().is_some() {
+                let affine_split = if compiled_algebraic.is_some() {
+                    AffineSplitAnalysis::Unavailable(AffineSplitUnavailable::AlgebraicVariables)
+                } else if affine_state.form().is_some() {
                     AffineSplitAnalysis::Unavailable(AffineSplitUnavailable::WhollyAffine)
                 } else if self.has_dose_inputs() || self.has_dose_input_levels() {
                     AffineSplitAnalysis::Unavailable(AffineSplitUnavailable::DoseInputs)
@@ -21539,12 +21668,17 @@ declare exactly one"
                         &smooth_covariate_ids,
                     )?
                 };
-                let jacobian_nonzeros =
-                    jacobian_structural_nonzeros(compartments, derivatives, &tape_definitions);
+                // The reduced ODE reads every state through the algebraic variables: dense.
+                let jacobian_nonzeros = if compiled_algebraic.is_some() {
+                    compartments.len() * compartments.len()
+                } else {
+                    jacobian_structural_nonzeros(compartments, derivatives, &tape_definitions)
+                };
                 CompiledComponent::GenericOde(CompiledOdeComponent {
                     id: id.clone(),
                     jacobian_nonzeros,
                     reactions: compiled_reactions,
+                    algebraic: compiled_algebraic.map(Box::new),
                     compartments: compartments.clone(),
                     derivatives: derivatives.clone(),
                     quadratures: quadratures.len(),
@@ -31248,6 +31382,24 @@ pub struct GenericOdeTolerances {
     /// steps make it. Omitted from a serialized policy at its default.
     #[serde(default, skip_serializing_if = "SensitivityErrorControl::is_included")]
     pub sensitivity_error_control: SensitivityErrorControl,
+    /// The floor on a constraint Jacobian's relative pivot (issue #22, `algebraic.rs`): where an
+    /// algebraic variables' root has a pivot of `g_z`, relative to its row of `[g_x g_z]`, below
+    /// it, the solve is refused by name, since the implicit derivatives there lose their digits
+    /// without any error. Default [`algebraic::DEFAULT_ALGEBRAIC_PIVOT_FLOOR`] (`1e-6`); omitted
+    /// from a serialized policy at its default. Read by plans with algebraic variables alone.
+    #[serde(
+        default = "default_algebraic_pivot_floor",
+        skip_serializing_if = "is_default_algebraic_pivot_floor"
+    )]
+    pub algebraic_pivot_floor: f64,
+}
+
+fn default_algebraic_pivot_floor() -> f64 {
+    algebraic::DEFAULT_ALGEBRAIC_PIVOT_FLOOR
+}
+
+fn is_default_algebraic_pivot_floor(floor: &f64) -> bool {
+    *floor == algebraic::DEFAULT_ALGEBRAIC_PIVOT_FLOOR
 }
 
 /// Whether forward sensitivities take part in a first-order solve's step-size control; see
@@ -31400,6 +31552,7 @@ impl Default for GenericOdeTolerances {
             state_atol: StateAtol::default(),
             step_budget: DEFAULT_GENERIC_ODE_STEP_BUDGET,
             sensitivity_error_control: SensitivityErrorControl::Included,
+            algebraic_pivot_floor: algebraic::DEFAULT_ALGEBRAIC_PIVOT_FLOOR,
         }
     }
 }
@@ -31438,6 +31591,15 @@ are never tolerated more tightly than value slots), got {}",
             return Err(MantraError::Validation(
                 "generic_ode step_budget must be at least 1 step, got 0".into(),
             ));
+        }
+        if !(self.algebraic_pivot_floor.is_finite()
+            && self.algebraic_pivot_floor > 0.0
+            && self.algebraic_pivot_floor < 1.0)
+        {
+            return Err(MantraError::Validation(format!(
+                "generic_ode algebraic_pivot_floor must be in (0, 1), got {}",
+                self.algebraic_pivot_floor
+            )));
         }
         for (state, atol) in self.state_atol.iter() {
             if !(atol.is_finite() && atol > 0.0) {
@@ -34925,6 +35087,7 @@ got {a1}"
                     dose_compartment: SemanticId("Depot".into()),
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -35051,6 +35214,7 @@ got {a1}"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -35966,6 +36130,7 @@ got {a1}"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -36203,6 +36368,7 @@ got {a1}"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -43860,6 +44026,7 @@ but the order-{} entry is {}",
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,

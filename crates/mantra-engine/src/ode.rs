@@ -369,7 +369,8 @@ fn require_finite_step<V: diffsol::Vector<T = f64>>(y: &V, time: f64) -> Result<
         kind: mantra_types::OdeSolverFailureKind::NonFiniteState,
         message: format!(
             "generic_ode solve failed: the stepper accepted a non-finite state at t={time} (a \
-             stage left the right-hand side's domain and the error test did not see it)"
+             stage left the right-hand side's domain and the error test did not see it){}",
+            algebraic_note()
         ),
     })
 }
@@ -498,7 +499,8 @@ impl StepCount {
             } else {
                 format!(
                     "generic_ode solve exceeded the {budget}-step \
-                     budget without reaching the target time"
+                     budget without reaching the target time{}",
+                    algebraic_note()
                 )
             },
         })
@@ -548,8 +550,16 @@ fn classify_diffsol_error(error: &diffsol::DiffsolError) -> mantra_types::OdeSol
 fn ode_solver_failure(context: &str, error: diffsol::DiffsolError) -> MantraError {
     MantraError::OdeSolverFailure {
         kind: classify_diffsol_error(&error),
-        message: format!("{context}: {error}"),
+        message: format!("{context}: {error}{}", algebraic_note()),
     }
+}
+
+/// Why the solve's algebraic elimination refused (issue #22), for a failed solve's message: the
+/// right-hand side runs in closures that cannot return an error, so the reason travels here.
+pub(crate) fn algebraic_note() -> String {
+    mantra_model::algebraic::failure_note()
+        .map(|note| format!(" (the algebraic variables: {note})"))
+        .unwrap_or_default()
 }
 
 /// The solution a diffsol solver holds at its current time (issue #14), which is what the engine
@@ -652,6 +662,10 @@ struct DomainRollback<V> {
     /// Once checked: the last solution the right-hand side accepted, and the one being judged.
     verified: Option<(RestartPoint<V>, RestartPoint<V>)>,
     sensitivities: bool,
+    /// Issue #22: the last accepted step's length, and the step a stepper failure that followed
+    /// an elimination failure restarts with (shrunk by 0.3 per consecutive failure).
+    accepted_step: f64,
+    algebraic_retry: Option<f64>,
 }
 
 impl<V: diffsol::Vector<T = f64>> DomainRollback<V> {
@@ -669,11 +683,25 @@ impl<V: diffsol::Vector<T = f64>> DomainRollback<V> {
             written: 0,
         };
         Self::fill(&mut start, solver, sensitivities)?;
+        // Issue #22: a solve with algebraic variables is checked from its start, so a step that
+        // reached a state whose algebraic root the elimination refuses (a branch that ended or
+        // turned) is rejected and shrunk, never accepted.
+        // Each trial point's root is tracked from the root at the last accepted solution, the
+        // start's first.
+        let verified = mantra_model::algebraic::in_algebraic_solve().then(|| {
+            mantra_model::algebraic::track_acceptance();
+            if !Self::refused(solver, &start.y, start.time) {
+                mantra_model::algebraic::accept();
+            }
+            (start.clone(), start.clone())
+        });
         Ok(Self {
             start,
             start_step: solver.state().h,
-            verified: None,
+            verified,
             sensitivities,
+            accepted_step: solver.state().h,
+            algebraic_retry: None,
         })
     }
 
@@ -726,7 +754,29 @@ impl<V: diffsol::Vector<T = f64>> DomainRollback<V> {
     {
         let failure = || ode_solver_failure("generic_ode solve failed", error);
         if self.verified.is_some() {
-            return Err(failure());
+            // Issue #22: a stepper that failed after the elimination refused one of its trial
+            // points (a step past a fold, whose non-finite rates or Jacobian the stepper could
+            // not recover from) retries from the last accepted solution with a shorter step.
+            if !mantra_model::algebraic::failed_since_accept() {
+                return Err(failure());
+            }
+            use diffsol::OdeSolverConfig;
+            let step = 0.3 * self.algebraic_retry.unwrap_or(self.accepted_step);
+            if step < *solver.config().as_base_ref().minimum_timestep {
+                return Err(MantraError::OdeSolverFailure {
+                    kind: mantra_types::OdeSolverFailureKind::MinimumStepSizeReached,
+                    message: format!(
+                        "generic_ode solve failed: the steps from t = {} reached points whose \
+                         algebraic variables the elimination refuses, and cannot shrink under \
+                         the minimum step{}",
+                        self.restart_point().time,
+                        algebraic_note()
+                    ),
+                });
+            }
+            self.algebraic_retry = Some(step);
+            DOMAIN_ROLLBACKS.with(|count| count.set(count.get() + 1));
+            return Ok(step);
         }
         let mut reached = self.start.clone();
         Self::fill(&mut reached, solver, self.sensitivities)?;
@@ -753,6 +803,12 @@ impl<V: diffsol::Vector<T = f64>> DomainRollback<V> {
         };
         Self::fill(candidate, solver, self.sensitivities)?;
         if !Self::refused(solver, &candidate.y, candidate.time) {
+            // Issue #22: the root at the accepted solution predicts every later trial point's.
+            mantra_model::algebraic::accept();
+            if candidate.time > verified.time {
+                self.accepted_step = candidate.time - verified.time;
+            }
+            self.algebraic_retry = None;
             std::mem::swap(verified, candidate);
             return Ok(None);
         }
@@ -762,8 +818,9 @@ impl<V: diffsol::Vector<T = f64>> DomainRollback<V> {
                 kind: mantra_types::OdeSolverFailureKind::MinimumStepSizeReached,
                 message: format!(
                     "generic_ode solve failed: the step from t = {} reached a solution the \
-                     right-hand side refuses, and cannot shrink under the minimum step",
-                    verified.time
+                     right-hand side refuses, and cannot shrink under the minimum step{}",
+                    verified.time,
+                    algebraic_note()
                 ),
             });
         }
@@ -804,6 +861,12 @@ impl<V: diffsol::Vector<T = f64>> DomainRollback<V> {
         state.dy.copy_from(&rate);
         *state.t = point.time;
         *state.h = step;
+        // Issue #22: a rejected trial past a fold may have left the implicit steppers a
+        // non-finite Jacobian, which a convergence failure need not refresh: it is rebuilt at
+        // the restart point, as at a checkpoint.
+        if mantra_model::algebraic::in_algebraic_solve() {
+            let _ = solver.checkpoint();
+        }
     }
 
     /// [`Self::restart`] for a solver carrying forward sensitivities, whose rates are
@@ -2216,6 +2279,8 @@ impl Integration {
     /// order that does not run it: the split is one law at every order, so every order's method
     /// is an explicit jet stepper.
     pub(crate) fn of(solver: &GenericOdeSolverPolicy) -> Result<Self> {
+        // Issue #22: the declared floor on an algebraic root's relative pivot, for this solve.
+        mantra_model::algebraic::set_pivot_floor(solver.tolerances.algebraic_pivot_floor);
         let affine_split = solver.backend == mantra_model::GenericOdeBackendChoice::AffineSplit;
         if affine_split {
             for (order, method) in [
@@ -9076,6 +9141,17 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     dgdu: impl Fn(&Prediction) -> Result<RecordCotangent>,
     solver: GenericOdeSolverPolicy,
 ) -> Result<(Vec<Prediction>, Vec<f64>)> {
+    // An index-one algebraic part (issue #22) is solved by elimination inside the forward
+    // right-hand side; the adjoint's backward solve and its vector-Jacobian products were not
+    // validated through it.
+    if model.algebraic().is_some() {
+        return Err(MantraError::Unsupported(
+            "the checkpointed adjoint (`--ode-gradient adjoint`) does not differentiate a \
+generic_ode with algebraic variables (issue #22, slice 1): its gradient is the forward \
+sensitivities' (`--ode-gradient forward`)"
+                .into(),
+        ));
+    }
     // The chunks begin at time zero: a state start elsewhere (a negative timeline, issues #303 and
     // #329) is moved there and every prediction moved back. Whatever reads the event time reads
     // it on the subject's own timeline (issue #451).
@@ -17520,6 +17596,7 @@ mod tests {
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -18992,6 +19069,7 @@ mod tests {
                     bioavailability: None,
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -19759,6 +19837,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -20076,6 +20155,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -20308,6 +20388,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -21200,6 +21281,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     dose_compartment: SemanticId("A".into()),
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -21326,6 +21408,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -21987,6 +22070,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -22226,6 +22310,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -23447,6 +23532,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             state_atol: mantra_model::StateAtol::default(),
             step_budget: GENERIC_ODE_STEP_BUDGET,
             sensitivity_error_control: mantra_model::SensitivityErrorControl::Included,
+            algebraic_pivot_floor: mantra_model::algebraic::DEFAULT_ALGEBRAIC_PIVOT_FLOOR,
         };
         let states: Vec<SemanticId> = ["a", "b", "c"]
             .iter()

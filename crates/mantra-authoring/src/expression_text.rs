@@ -561,6 +561,12 @@ impl Declarations {
                         out.states.insert(id.to_string());
                     }
                 }
+                // An algebraic variable (issue #22) is read by `state` leaves too.
+                for variable in component["algebraic"].as_array().into_iter().flatten() {
+                    if let Some(id) = variable["id"].as_str() {
+                        out.states.insert(id.to_string());
+                    }
+                }
             } else {
                 out.states.extend(closed_form_states(model));
             }

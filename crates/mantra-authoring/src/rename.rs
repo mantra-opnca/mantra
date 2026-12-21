@@ -317,6 +317,8 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
             (_, _, Some("individual")) => Position::Id(IdClass::Individual),
             (_, "residual", _) => Position::Id(IdClass::Parameter),
             (_, "compartment", _) => Position::Id(IdClass::State),
+            // An algebraic variable (issue #22) is read as a state, by `state` leaves.
+            (_, "algebraic", _) => Position::Id(IdClass::State),
             (_, "output", _) => Position::Known,
             // A declaration's own name: iov_lumped, random_effect_transforms, population_mixture
             // and its classes, gauss_hermite_cohort, residual_effects, bounded_variability, the
@@ -588,14 +590,26 @@ pub(crate) fn declared_in(document: &Value, class: IdClass) -> Vec<String> {
         IdClass::RandomEffect => d.random_effects.into_iter().collect(),
         IdClass::Individual => d.individuals.into_iter().collect(),
         IdClass::Covariate => d.covariates.into_iter().collect(),
-        // A `generic_ode`'s compartments only: a closed-form kernel's state names, which an
-        // expression may read, are the grammar's and never renamed.
+        // A `generic_ode`'s compartments and algebraic variables (issue #22) only: a closed-form
+        // kernel's state names, which an expression may read, are the grammar's and never renamed.
         IdClass::State => model["components"]
             .as_array()
             .into_iter()
             .flatten()
             .filter(|component| component["kind"] == "generic_ode")
-            .flat_map(|component| component["compartments"].as_array().into_iter().flatten())
+            .flat_map(|component| {
+                component["compartments"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .chain(
+                        component["algebraic"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .map(|variable| &variable["id"]),
+                    )
+            })
             .filter_map(|state| state.as_str().map(String::from))
             .collect(),
         IdClass::Block => ids("random_effects"),

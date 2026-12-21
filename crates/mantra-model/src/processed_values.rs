@@ -977,6 +977,7 @@ fn reference_plan(
         state_units,
         reactions,
         assignments,
+        algebraic: _,
     } = &model.components[0]
     else {
         unreachable!("processed values compile on a generic_ode only");
@@ -1056,6 +1057,8 @@ fn reference_plan(
                 (!kept.values.is_empty()).then_some(kept)
             })
             .collect(),
+        // Processed values are refused beside algebraic variables (issue #22).
+        algebraic: Vec::new(),
     }];
     // An individual parameter that reads a state outside the subsystem has no value in it.
     let outside: BTreeSet<SemanticId> = compartments

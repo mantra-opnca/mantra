@@ -598,7 +598,10 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
     let mut states = BTreeMap::new();
     for component in &model.components {
         if let StructuralComponent::GenericOde {
-            id, state_units, ..
+            id,
+            state_units,
+            algebraic,
+            ..
         } = component
         {
             for (compartment, unit) in state_units {
@@ -609,6 +612,18 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
                         &format!("generic_ode {} state {}", id.0, compartment.0),
                     )?,
                 );
+            }
+            // An algebraic variable's declared unit (issue #22) types every read of it.
+            for variable in algebraic {
+                if let Some(unit) = &variable.unit {
+                    states.insert(
+                        &variable.id,
+                        parse(
+                            unit,
+                            &format!("generic_ode {} algebraic variable {}", id.0, variable.id.0),
+                        )?,
+                    );
+                }
             }
         }
     }
@@ -1201,10 +1216,17 @@ fn check_component(c: &mut Checker<'_>, component: &StructuralComponent) -> Resu
             dosing,
             initial_state,
             reactions,
+            algebraic,
             ..
         } => {
             check_reaction_units(c, id, reactions)?;
-            check_generic_ode(c, id, compartments, derivatives, dosing, initial_state)?
+            check_generic_ode(c, id, compartments, derivatives, dosing, initial_state)?;
+            // Issue #22: a constraint is typed as any expression is, so a sum of terms in
+            // different units is refused; its own unit is free (it is set to zero).
+            for variable in algebraic {
+                c.subject = format!("generic_ode {}: constraint of {}", id.0, variable.id.0);
+                c.infer(&variable.constraint)?;
+            }
         }
     }
     Ok(())
