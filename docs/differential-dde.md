@@ -1,10 +1,12 @@
-# Delay differential equations with constant lags (issue #22, DDE slice 1)
+# Delay differential equations with constant lags (issue #22, DDE slices 1 and 2)
 
 A `generic_ode` component may read a state's past: `x_j(t - tau)`, with `tau` a positive literal or
 a population parameter. The model is then a delay differential equation (DDE), solved by the
-method of steps over the same `bdf` and `tsit45` steppers every `generic_ode` uses, at value and
-first order. Spike E3 (`validation/differential_classes/notes/dde.md`) fixed the design; this page
-states what slice 1 carries, what it refuses and what evidence holds it.
+method of steps over the same `bdf` and `tsit45` steppers every `generic_ode` uses, at value,
+first, second and higher order (slice 2), so `mantra fit` fits it: `FixedEffectsLikelihood` with
+no random effect, `LaplaceContinuous` with them. Spike E3
+(`validation/differential_classes/notes/dde.md`) fixed the design; this page states what the
+driver carries, what it refuses and what evidence holds it.
 
 ## Grammar
 
@@ -79,18 +81,75 @@ states what slice 1 carries, what it refuses and what evidence holds it.
   implicit stepper's Newton iteration reads is a directional difference of the augmented
   right-hand side: it steers the iteration only, never the solution the error test accepts.
 
-## What slice 1 refuses, by name
+## Second order and above (slice 2, `delay_driver/carried.rs`)
 
-- Second and higher order, and every reader that needs them: Laplace-family marginal objectives,
-  the AGQ grid, expected-information and uncertainty that read a second-order pass. Every
-  marginal fitter (`mantra fit`, `FixedEffectsLikelihood` on a plan with no random effect
-  included) reads the conditional Hessian, so it fails on the first subject, by name; a first-order
-  route for `FixedEffectsLikelihood` is not built in slice 1.
-- Steppers other than `bdf` and `tsit45` (`auto`, `esdirk34`, `rodas4`, the jet steppers), the
+Every fitter ends at a final-Hessian stage that reads the second-order pass, and the Laplace
+objective's conditional modes and curvature read the second-order pass, its gradient the
+third-order pass (`GradingPolicy::Gradient`) and its exact Hessian the fourth
+(`GradingPolicy::Hessian`). The carried driver solves all of these: the same stops, store,
+restarts and steppers as first order, over a `SecondOrderDual` or a `HigherOrderDual` per state.
+The first-order driver is unchanged by it, bit for bit.
+
+- **The delayed read.** With `tau = tau_0 + delta(p)` and `delta` a carrier of value zero, the read
+  is exactly, in the carrier's algebra of order `K`,
+  `x_j(t - tau) = sum_{k=0..K} (-delta)^k / k! X_j^(k)(t - tau_0)`, `X^(k)` the `k`-th time
+  derivative of the carried trajectory (value and every parameter derivative). At first order this
+  is slice 1's `s_j - x_j' tau_p`; at second order it adds
+  `y_pq - y'_p tau_q - y'_q tau_p + y'' tau_p tau_q - y' tau_pq`. `X^(0)` and `X^(1)` are the
+  store's interpolant and rate; before the state start the declared history is read at the moving
+  instant itself (`ExecutableModelPlan::delay_history_shifted`).
+- **Time jets.** `X^(k)` for `k >= 2` is never a time derivative of the stored interpolant: a
+  node's values carry the stepper's local errors, and differentiating a piece through them `k`
+  times amplifies them by `h^-k`. (That was the first design. At fourth order with the lag seeded,
+  bdf at rtol 1e-6 took 1918 steps on a four-lag window and returned a fourth derivative wrong by
+  6e13: the amplified error fed back into the error test and the step collapsed.) Each node and
+  each piece's midpoint stores its *jets* `X^(2) .. X^(K)` instead, computed from the dynamics: the
+  flow of the right-hand side over a time direction `e` appended to the carrier, exact because `e`
+  has value zero, whose `k`-th derivative along `e` is `X^(k)` to parameter order `K - k` (all
+  `delta^k X^(k)` reads). The delayed reads inside that flow are the stored jets' own. On a piece
+  an entry is the quintic Hermite through the ends and midpoint with the next jet as its
+  derivative, or the quadratic through the three values where the next jet carries no entry of
+  its order.
+- **The jet order `m`.** The series and the jets stop at `m`, the highest power of a lag's
+  movement the carrier's shape keeps: `K` for a dense carrier or a lag that moves with a random
+  effect, but a fixed-effect lag under the Laplace gradient's or Hessian's grading (at most one or
+  two fixed-effect indices per slot) has `delta^3 = 0`, so `m = 2`, and `m = 1` under
+  `ThetaLinear` (no jets). A term the truncation drops from a jet `X^(k)` carries at least
+  `m + 1 - k` movements and reaches a read only times `delta^k`, so every slot the shape keeps is
+  exact; on the delayed-inhibition fixture this cut the fixed-effects fit from 36.7 s to 10.7 s.
+- **The jump correction.** A discontinuity of order `o` (a bolus 0, an infusion's start 1, a
+  continuous start 1) reaches `x^(o+1)` through lag `k` at `s + tau_k`. Where a parameter moves
+  that instant, `t* = t_0 + Delta(p)` with `Delta` the sum of the lag movements along the path that
+  brought it (`2 tau` from the start moves by `2 delta`), the carrier is corrected there by
+  composing the flows on either side, `X+ = Phi+_{-Delta}(Phi-_{Delta}(X-))` (`switch_jumps::flow`,
+  exact in the carrier's algebra), `Phi-` reading the delayed values from before the
+  discontinuity and `Phi+` from after it. At first order this is slice 1's `(f^- - f^+) tau_p`; an
+  order-`o` discontinuity's correction is `O(Delta^(o+1))`, so a carrier of order `K` corrects every
+  `o < K`: a kink matters at second order, where it adds `a^2` to `d^2 y / d tau^2` at `tau` in the
+  closed-form test.
+- **Records on a moving breakpoint.** As at first order, a record within `KINK_BAND` of a moving
+  instant whose correction is not zero has no derivative of order `o + 1` and is refused by name.
+- **Routing.** `simulate_subject_ode_forward_second_order_probing` and
+  `simulate_subject_ode_forward_higher_order_driven` send a plan with delays to the carried driver;
+  `auto` (the second-order default) runs tsit45 and falls back to bdf on a stiffness failure, as
+  for any `generic_ode`.
+
+## What is refused, by name
+
+- At second order and above: two discontinuities meeting at one stop where at least one instant
+  moves with a parameter lag and the other moves differently or not at all (their order flips with
+  the parameters); a dose or reset on a moving breakpoint; a smoothly interpolated covariate in the
+  dynamics (a moving breakpoint's correction would need its time derivatives); transit dosing; a
+  dose deferred to a later time; analysis probes at higher order (as for every `generic_ode`); the
+  occasion-aware fourth-order pass (the exact occasion closure, #293).
+- Steppers other than `bdf` and `tsit45` (`esdirk34`, `rodas4`, the jet steppers) at every order;
+  `auto` at value and first order (it is the second-order default and is accepted there); the
   `affine_split` backend, the sparse linear solver, and `sensitivity_error_control = excluded`.
-- The checkpointed adjoint, the directional solves, decision sensitivities, the second-order lane
-  loop, the occasion-aware passes (IOV), output integrals over a window, the located crossings of
-  a model-event trigger (time-to-event records included), an equilibrated state start.
+- The checkpointed adjoint, the directional solves, decision sensitivities, the occasion-aware
+  passes (IOV), output integrals over a window, the located crossings of a model-event trigger
+  (time-to-event records included), an equilibrated state start. The second-order lane loop
+  declines a delayed plan, which the scalar loop then carries; kernel programs record no
+  `generic_ode` program.
 - In the grammar: state-dependent, time-varying, distributed and neutral delays (only a constant
   lag is expressible); a vanishing or negative lag; transit dosing, processed values, model
   events, model-sourced dose values, a `gauss_hermite_cohort` and clock switches in the same
@@ -116,5 +175,21 @@ states what slice 1 carries, what it refuses and what evidence holds it.
 - The store holds a window's nodes over a thousand lags.
 - `FixedEffectsLikelihood` of a delayed-inhibition model at first order (the production
   observation term and gradient summed over subjects, minimized by the production `lbfgs`)
-  recovers every parameter, the lag included, and returns the same bits at 1, 2 and 8 threads;
-  `fit_with_optimizer` on the same plan is refused by name.
+  recovers every parameter, the lag included, and returns the same bits at 1, 2 and 8 threads.
+
+Slice 2 (`crates/mantra-engine/src/ode/delay_driver/carried/tests.rs`, and the fit tests):
+
+| Check | Oracle | Result |
+| --- | --- | --- |
+| Value, gradient, Hessian in `(a, tau)` of `y' = a y(t - tau)` either side of `tau`, `2 tau`, `3 tau` | closed form | tsit45 1.6e-15, 7.2e-15, 2.7e-14; bdf 6.4e-11, 2.7e-10, 8.3e-10 (rtol 1e-11) |
+| The same with the moving-breakpoint correction withheld | closed form | Hessian off by 0.64 = `a^2`: the test fails without the correction |
+| Every derivative through the fourth | closed form | tsit45 below 1e-13 at rtol 1e-6 to 1e-10; bdf follows the tolerance (fourth derivative 2.8e-6, 4.0e-7, 8.6e-9 at 1e-6, 1e-8, 1e-10) |
+| Graded shapes (`Hessian`, `Gradient`, `ThetaLinear`), jets stopped at `m` | the dense pass | tsit45 at most 2.4e-15 in every kept slot |
+| Delayed-inhibition fixture, second order | first-order gradient, and central differences of it | tsit45: 9.3e-11, Hessian 4.7e-8; bdf: 8.1e-9, 1.6e-6 |
+| `LaplaceContinuous` adjoint gradient (random effect on `K`) | central differences of the objective | `log K` 5.4e-6, `log TAU` 5.1e-8 relative; 1 and 8 threads bit-identical |
+| `fit_with_optimizer`, no random effect, default `rtr` | the first-order `lbfgs` fit | `FixedEffectsLikelihood`, converged, same estimate to 5 digits; 1 and 8 threads bit-identical |
+| `fit_with_optimizer`, 32 subjects with a random effect on `K`, defaults | simulation truth | `LaplaceContinuous`, converged in 26 iterations; K +2.5%, KOUT -1.5%, IC50 -1.7%, R0 +0.4%, TAU -2.0%, omega +16% |
+
+A record on a moving kink is refused at second order, the checkpointed adjoint refuses a delayed
+plan by name, and the grammar refuses a state-dependent lag and a delayed read beside algebraic
+variables.

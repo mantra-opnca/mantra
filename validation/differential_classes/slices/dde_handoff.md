@@ -1,10 +1,168 @@
-# DDE slice 1: handoff (issue #22)
+# DDE slices 1 and 2: handoff (issue #22)
 
 Constant lags with an explicit history, by the method of steps over the diffsol `generic_ode`
-steppers `bdf` and `tsit45`, at value and first order (lags that are parameters included). The
-user-facing page is `docs/differential-dde.md`. This file holds what the coordinator applies to
-the files this slice did not edit, the measurements behind the slice's decisions, and what stays
-refused.
+steppers `bdf` and `tsit45`, at value and first order (slice 1) and at second and higher order
+(slice 2, owner ruling "Build DDE second order now"), lags that are parameters included. The
+user-facing page is `docs/differential-dde.md`. Slice 2's section comes first; slice 1's follows
+unchanged except where slice 2 made a statement false (marked).
+
+# Slice 2: second and higher order
+
+## What the fit route requests
+
+Read from the code (`mantra-fit` `dispatch.rs`, `mantra-information`
+`population_conditional_nll_closure.rs`, `mantra-engine` `lib.rs`) and confirmed by the fits
+below:
+
+- Every fitter's final-Hessian stage and every conditional-mode search read the second-order pass
+  (`second_order_pass` -> `simulate_subject_ode_forward_second_order_probing`), even for a plan
+  with no random effect (a 0 x 0 conditional Hessian).
+- The `LaplaceContinuous` gradient (`population_laplace_nll_implicit_adjoint_gradient`) reads a
+  third-order pass (`GradingPolicy::Gradient`: at most one fixed-effect index per third-order
+  slot), and `rtr`'s exact implicit-function Hessian a fourth-order pass
+  (`GradingPolicy::Hessian`: at most two), both through
+  `simulate_subject_ode_forward_higher_order_driven`.
+- So the delayed read is carried at every order through 4, as the brief's "if so" required.
+
+## Design
+
+`crates/mantra-engine/src/ode/delay_driver/carried.rs` (new; module docs hold the derivation):
+
+- **One driver for both carriers.** A `Carrier` trait over `SecondOrderDual` and
+  `HigherOrderDual` (packing, the order `K`, the record push, and the time-direction operations
+  below). The first-order driver's stops, schedule, propagation, quintic store, restarts and
+  stepper loop are shared through a `System` trait and a `Course` (both factored out of the
+  first-order code with its arithmetic unchanged).
+- **Delayed read.** `x(t - tau) = sum_{k<=m} (-delta)^k / k! X^(k)(t - tau_0)` in the carrier's
+  algebra, `delta = tau - tau_0` (value zero). `X^(0)`, `X^(1)`: the store's interpolant and rate.
+  Before the state start the declared history is evaluated at the moving instant
+  (`ExecutableModelPlan::delay_history_shifted`, new in `delays.rs`).
+- **Time jets.** `X^(k)`, `k >= 2`, are stored per node and per midpoint, computed from the
+  dynamics: the flow of the right-hand side over a time direction `e` appended to the carrier
+  (`Carrier::extend`, `direction`, `slice`), exact because `e` has value zero. On a piece an entry
+  is the quintic Hermite with the next jet as derivative, or the quadratic through the three
+  values where the next jet holds no entry of that order (`Store::eval_jets`).
+- **`m`, the jet order.** The series and the jets stop at `m`, the highest power of a lag's
+  movement the carrier's shape keeps (`jet_order`): `K` for a dense shape or a lag with a random
+  effect; 2 under the Laplace gradient's and Hessian's gradings for a fixed-effect lag; 1 under
+  `ThetaLinear` (no jets at all). The truncation is exact in every slot the shape keeps (the
+  module docs give the argument; the graded-shape test checks it to 2e-15).
+- **Jump correction.** At a stop where a discontinuity of order `o < K` arrives along a lag path
+  that a parameter moves, `X+ = Phi+_{-Delta}(Phi-_{Delta}(X-))` by `switch_jumps::flow`, `Delta`
+  the summed movement of the path (`crossings` mirrors `propagate`'s traversal and keeps each
+  crossing's path and source order). At first order the first-order driver keeps its own
+  `(f^- - f^+) tau_p` code.
+- **Newton Jacobian.** The value block's Jacobian by differences, applied to every coefficient
+  block (block diagonal); it steers the iteration only.
+- **Routing** in `ode.rs`: `simulate_subject_ode_forward_second_order_probing` and
+  `simulate_subject_ode_forward_higher_order_driven` call `carried::simulate_subject_delayed` for
+  a plan with delays (`auto` falls back from tsit45 to bdf as for every `generic_ode`); an
+  occasion drive is still refused by name.
+
+## Evidence (slice 2)
+
+`cargo test -p mantra-engine --lib delay_driver` (15 tests),
+`cargo test -p mantra-fit --test delay_differential_fit` (the heavy ones with `--ignored`).
+
+| Test | What it holds | Result |
+| --- | --- | --- |
+| `second_order_matches_the_closed_form_on_both_sides_of_each_breakpoint` | `y' = a y(t - tau)`, history 1, `y(0) = 1` (a kink at the start), `a = -0.8`, `tau = 1`; 12 outputs a millitau either side of `tau, 2 tau, 3 tau`; value, gradient and Hessian in `(a, tau)` against the closed form `sum_k a^k (t - (k-1) tau)^k / k!` differentiated analytically; rtol 1e-11 | tsit45: value 1.6e-15, gradient 7.2e-15, Hessian 2.7e-14; bdf: 6.4e-11, 2.7e-10, 8.3e-10 |
+| `without_the_correction_the_second_derivative_in_the_lag_fails` | the same with every moving-breakpoint correction withheld (a test-only switch) | value and gradient unchanged; Hessian off by 0.64 = `a^2` (the kink's second-order term): fails visibly |
+| `fourth_order_matches_the_closed_form` | every derivative through the fourth (dense shape, 2 directions) at rtol 1e-6, 1e-8, 1e-10 | tsit45 at most 9.4e-14 at every order and tolerance (the solution is piecewise polynomial); bdf by order 0..4: 1.3e-7, 2.7e-7, 7.9e-7, 2.1e-6, 2.8e-6 (1e-6); 2.4e-8, 7.3e-8, 2.1e-7, 6.8e-7, 4.0e-7 (1e-8); 7.7e-10, 1.6e-9, 4.3e-9, 1.4e-8, 8.6e-9 (1e-10) |
+| the same, before the time jets (first design: `X^(k)` the `k`-th derivative of the stored quintic) | measured, then replaced | tsit45 fourth derivative off by 1.2e-3 at rtol 1e-11 (worse than at 1e-8, 1.6e-5); bdf at rtol 1e-6: 1918 nodes instead of 200, fourth derivative off by 6e13, third by 4e4; at 1e-8 the bdf solve failed |
+| `graded_shapes_stop_the_jets_early_and_keep_every_slot_exact` | lag a fixed effect, `a` a random effect, under `Hessian` (order 4, `m = 2`), `Gradient` (order 3, `m = 2`) and `ThetaLinear` (order 3, `m = 1`), every kept slot against the dense pass | tsit45 at most 2.4e-15; bdf 4.0e-9 to 1.3e-8 (its steps differ with the carried shape), rtol 1e-10 |
+| `second_order_matches_central_differences_of_the_first_order_gradient` | `delayed_inhibition`, one subject dosed 10, 16 records; the second-order gradient against the first-order pass, and each Hessian row against central differences (step 1e-4 relative) of the validated first-order gradient at rtol 1e-12, all five structural parameters, the lag included | tsit45: gradient 9.3e-11, Hessian 4.7e-8 (rows or columns in TAU 2.5e-8); bdf: 8.1e-9, 1.6e-6 |
+| `a_record_on_a_moving_kink_is_refused_at_second_order` | a record `1e-11` after `tau`, where the start's kink makes `y''` jump | second order refused by name ("derivative of order 2 jumps there"); first order computes it |
+| `other_steppers_are_refused_by_name_at_second_and_higher_order` | rodas4, esdirk34, rodas4_jet, tsit45_jet, vern7_jet at second and higher order; and the default policy (`auto`, `bdf`) through the public entry points | refused by name; the defaults solve, the two passes agree to 1e-7 |
+| `the_laplace_gradient_of_a_delay_model_matches_differences_and_is_thread_invariant` (mantra-fit) | `delayed_inhibition` with `K_i = K exp(ETA_K)`, omega 0.04, 6 simulated subjects; the `LaplaceContinuous` adjoint gradient (third-order pass) against central differences of the objective (step 1e-4 in log coordinates) in `K` and `TAU`; 1 against 8 threads | `log K`: adjoint 34.95056 against 34.95075 (5.4e-6 relative, the difference's own error at step 1e-4); `log TAU`: -330.672752 against -330.672735 (5.1e-8); all eight entries bit-identical at 1 and 8 threads; 1.0 s |
+| `the_library_fit_of_a_delay_model_is_fixed_effects_likelihood_and_thread_invariant` (mantra-fit, heavy) | `fit_with_optimizer` at the default optimizer (`rtr`) on the slice-1 data (no random effect), start K x1.3, KOUT x0.7, IC50 x1.5, TAU x1.2 | objective `FixedEffectsLikelihood`; converged in 21 iterations (exact implicit-function Hessian), objective -114.564: K 0.30022, KOUT 0.49959, IC50 1.9951, R0 10.0048, TAU 2.00358 (the first-order lbfgs fit's estimate); objective and estimate bits equal at 1 and 8 threads; 10.7 s for both fits after the jet-order cap (36.7 s before; heavy) |
+| `a_laplace_fit_recovers_a_delay_model_with_a_random_effect` (mantra-fit, heavy) | `K_i = K exp(ETA_K)`, omega 0.04, 32 subjects (doses 5 to 40 mg), 10 times x 2 endpoints, simulated with random effects and residual draws (seed 22); `fit_with_optimizer` at the defaults (`LaplaceContinuous`, `rtr`), start K x1.25, KOUT x0.8, IC50 x1.3, TAU x1.15, omega 0.1 | `LaplaceContinuous`, converged in 26 iterations, objective -450.815 (at the truth -446.825): K 0.3075 (+2.5%), KOUT 0.4923 (-1.5%), IC50 1.967 (-1.7%), R0 10.038 (+0.4%), TAU 1.960 (-2.0%), omega 0.0463 (+16%); 296 s (heavy). A first run (omega 0.09, 24 subjects, all jets to `K = 4`) converged too, K off by 13% with its objective below the truth's (a sample property at that size), in 450 s |
+
+Non-delay plans: no bit moved. The routing in `ode.rs` is a `has_delays()` branch ahead of the
+existing code; `delays.rs` gains a function and two refusal texts. The first-order driver's
+arithmetic is unchanged (the `System`/`Course` factoring moves code, the store's jet rows are
+empty for it and its `stored` hook is a no-op), and its tests print the same numbers as slice 1's
+table to every digit shown (8.16e-11, 2.71e-9, 3.76e-11, 2.74e-9, 8.78e-12, 2.79e-9, 2.93e-9,
+5.67e-7, 1.58e-9, 6.36e-7; store peaks 76/2586 and 128/11898).
+
+## Decisions made without the owner (slice 2)
+
+1. **Time jets instead of differentiating the store.** The first implementation read `X^(k)` as
+   the `k`-th derivative of the stored quintic. It passed at second order, but at fourth order its
+   error grew as the tolerance tightened and bdf's step collapsed (table above). The jets cost a
+   flow of `m (m+1)` right-hand-side evaluations in the extended carrier per node and midpoint.
+2. **`m` below `K` where the shape drops the powers.** Exact in every kept slot (argument in
+   `carried.rs`'s `jet_order`, test above); it saves most of the jets' cost on the production
+   gradings when the lag is a fixed effect.
+3. **Refusals at second order and above**, each where the derivative is not defined or not
+   carried: two discontinuities meeting at one stop with at least one moving and the two moving
+   differently (order flips with the parameters); a dose or reset on a moving breakpoint; a record
+   within `KINK_BAND` of a moving instant whose correction is not zero ("derivative of order
+   `o + 1`"); a smooth covariate series in the dynamics (the corrections' flows would need its time
+   derivatives); transit dosing and deferred doses; the occasion drive.
+4. **The first-order path is untouched.** Its own jump correction stays; the flow-based correction
+   is used from second order up (at first order the two agree analytically).
+5. **Second-order default `auto` is accepted** for a delay plan (tsit45, then bdf on a stiffness
+   failure), since it is every `generic_ode`'s second-order default; value and first order keep
+   refusing `auto`, as in slice 1.
+6. **Newton Jacobian block diagonal** (the value block by differences, applied to each
+   coefficient block); it steers the iteration only.
+7. **Test-only switch** `WITHOUT_CORRECTION` (`#[cfg(test)]` thread-local) withholds the
+   corrections for the failing-implementation test; production never reads it.
+
+## What stays refused (slice 2)
+
+The occasion-aware passes at every order (IOV, the exact occasion closure's fourth-order pass);
+the checkpointed adjoint (`--ode-gradient adjoint`); directional solves; decision sensitivities;
+window integrals; model-event crossings and time-to-event records; an equilibrated start; steppers
+other than bdf and tsit45 (and `auto` at value and first order); `affine_split`; the sparse
+linear solver; `sensitivity_error_control = excluded`; the second-order lane loop declines a
+delayed plan (the scalar loop carries it); kernel programs have no `generic_ode` program; the
+grammar refusals of slice 1 (state-dependent, time-varying, vanishing, distributed and neutral
+delays are not expressible; delay DAEs: a delayed read beside algebraic states is not offered by
+the grammar); and the run-time refusals of decision 3.
+
+## Drafted text (supersedes slice 1's drafts below where they differ)
+
+Slice 1's drafts for `docs/model-ir.md`, `capabilities.md`, `grammar-boundary.md` and `CLAUDE.md`
+say "value and first order only" and list second order, every marginal fitter and
+`FixedEffectsLikelihood` as refused. Apply them with these replacements:
+
+- `docs/model-ir.md`: replace "the second-order, higher-order, occasion-aware, directional,
+  decision-probe and adjoint entry points refuse the plan by name first" with "the occasion-aware,
+  directional, decision-probe and adjoint entry points refuse the plan by name first; the
+  second-order and higher-order passes carry it (`delay_driver/carried.rs`)".
+- `capabilities.md`, after the first-order sentence: "Second order and above (slice 2,
+  `delay_driver/carried.rs`) carry the delayed read as its Taylor series in the lag's movement,
+  `sum_k (-delta)^k / k! x^(k)(t - tau_0)`, with time jets `x^(k)` computed from the dynamics at
+  every node and midpoint (never by differentiating the store), stopped at the highest power the
+  carrier's shape keeps; a discontinuity a parameter moves is corrected by a flow forward on the
+  left dynamics and back on the right. So `mantra fit` fits a DDE: `LaplaceContinuous` with random
+  effects and `FixedEffectsLikelihood` without, at the default `rtr` (its exact implicit-function
+  Hessian reads the fourth-order pass), bitwise at 1 and 8 threads." In **Refused by name**,
+  delete "Second and higher order ... since each reads the conditional Hessian);" and add "two
+  discontinuities meeting with a parameter moving them differently, a dose on a moving
+  breakpoint, a smooth covariate series in the dynamics, and the occasion drive, from second order
+  up; the moving-kink record refusal holds at every order at which the kink's derivative jumps".
+  In **Evidence**, replace "`mantra fit` refused by name" with "the closed form through fourth
+  order, central differences of the first-order gradient, the Laplace gradient against
+  differences, the default fits with and without a random effect
+  (`delay_driver/carried/tests.rs`, `delay_differential_fit.rs`)".
+- `grammar-boundary.md`: "Value and first order only, on `bdf` and `tsit45`" becomes "Every
+  derivative order on `bdf` and `tsit45` (and `auto` from second order up); the occasion-aware,
+  directional, decision-probe and adjoint evaluators refuse".
+- `CLAUDE.md`: "**Delay differential equations** (#22, `docs/differential-dde.md`): `delayed`
+  state reads with a constant lag and a declared `history`, by the method of steps on
+  `bdf`/`tsit45` at every order, so `mantra fit` fits them; occasion, adjoint, directional and
+  decision evaluators refuse by name."
+- Method credits (pending, no source read): the second-order and higher derivatives of a DDE in
+  its lag and the discontinuity's moving instant follow Bellen and Zennaro, *Numerical Methods
+  for Delay Differential Equations* (2003), ch. 4 and 7 (propagated breakpoints and their
+  smoothness), and Baker, Paul and Wille (1995, the sensitivity of DDE solutions to the lag) as in
+  slice 1's list; the time-jet construction is Taylor-mode differentiation (Griewank and Walther,
+  *Evaluating Derivatives*, 2nd ed. 2008, ch. 13).
+
+# Slice 1
 
 ## Files
 
@@ -254,7 +412,8 @@ deferred doses; a record on a breakpoint a parameter lag moves, at first order.
 
 ## What did not work or was not done
 
-- **`mantra fit` does not fit a DDE, even with no random effect.** Every marginal fitter, including
+- (Resolved by slice 2, which carries the second-order pass.) **`mantra fit` does not fit a DDE,
+  even with no random effect.** Every marginal fitter, including
   `FixedEffectsLikelihood` on a plan with no random effect, goes through the conditional-mode
   machinery, which reads the second-order pass (`observation_nll_gradient_hessian_through`, at the
   `FinalHessian` stage) even when the Hessian is 0x0. That pass is refused by name ("the
