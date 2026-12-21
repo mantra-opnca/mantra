@@ -514,9 +514,9 @@ pub(crate) trait LinearSystem {
     /// The rate in force after a recorded infusion stop of `rate` where `active` was running.
     fn stopped_rate(&self, active: f64, rate: f64) -> Result<f64>;
 
-    /// What endpoint `endpoint` observes at these amounts, at the record's event `time` and with
-    /// the record's own clock values `clocks` (issue #303: an output that reads `time` or a clock
-    /// reads the record's own).
+    /// What endpoint `endpoint` observes at these amounts, at `record` (its event time; the
+    /// sensor it selects on a spatial field, issue #22) and with the record's own clock values
+    /// `clocks` (issue #303: an output that reads `time` or a clock reads the record's own).
     #[allow(clippy::too_many_arguments)]
     fn read<T: DualNumber>(
         &self,
@@ -525,7 +525,7 @@ pub(crate) trait LinearSystem {
         amounts: &[T],
         fixed: &BTreeMap<SemanticId, T>,
         random: &BTreeMap<SemanticId, T>,
-        time: f64,
+        record: &mantra_data::EventRecord,
         clocks: &BTreeMap<SemanticId, f64>,
     ) -> Result<T>;
 }
@@ -600,7 +600,7 @@ impl LinearSystem for AuthoredRates {
         amounts: &[T],
         _fixed: &BTreeMap<SemanticId, T>,
         _random: &BTreeMap<SemanticId, T>,
-        _time: f64,
+        _record: &mantra_data::EventRecord,
         _clocks: &BTreeMap<SemanticId, f64>,
     ) -> Result<T> {
         Ok(amounts[self.observed[endpoint]].clone())
@@ -910,30 +910,15 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                 let clocks = record_clocks.as_ref().map_or_else(BTreeMap::new, |clocks| {
                     clocks.at(subject, record.time, Some(record.source_row))
                 });
-                let observed = system.read(
-                    model,
-                    endpoint,
-                    &amounts,
-                    &fixed,
-                    &random,
-                    record.time,
-                    &clocks,
-                )?;
+                let observed =
+                    system.read(model, endpoint, &amounts, &fixed, &random, record, &clocks)?;
                 if let Some(sink) = probes.as_mut() {
                     // The linear system in force (issue #237): the read-out's coefficients are
                     // its reads of the unit states less its read of the zero state, which is the
                     // offset a read-out not linear in the state shows.
                     let read_at = |values: Vec<T>| -> Result<f64> {
                         Ok(system
-                            .read(
-                                model,
-                                endpoint,
-                                &values,
-                                &fixed,
-                                &random,
-                                record.time,
-                                &clocks,
-                            )?
+                            .read(model, endpoint, &values, &fixed, &random, record, &clocks)?
                             .value())
                     };
                     let zero = vec![T::constant(0.0, dim); n];
@@ -1036,7 +1021,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                     &amounts,
                     &fixed,
                     &random,
-                    record.time,
+                    record,
                     &record_clocks.as_ref().map_or_else(BTreeMap::new, |clocks| {
                         clocks.at(subject, record.time, Some(record.source_row))
                     }),

@@ -30,6 +30,7 @@ fn two_tier_model() -> ExecutableModelPlan {
         model_event_registers: Vec::new(),
         hidden_markov_chains: Vec::new(),
         networks: Vec::new(),
+        spatial_fields: Vec::new(),
         id: SemanticId("group-chain-population-closure-test".into()),
         parameters: vec![
             PopulationParameter {
@@ -283,6 +284,7 @@ fn single_tier_model() -> ExecutableModelPlan {
         model_event_registers: Vec::new(),
         hidden_markov_chains: Vec::new(),
         networks: Vec::new(),
+        spatial_fields: Vec::new(),
         id: SemanticId("group-chain-population-closure-single-tier-test".into()),
         parameters: vec![
             PopulationParameter {

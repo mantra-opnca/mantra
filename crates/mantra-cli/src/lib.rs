@@ -203,6 +203,7 @@ impl Command {
             Command::BindData { output, .. } => ("bind-data", output.is_none()),
             Command::ValidateData { output, .. } => ("validate-data", output.is_none()),
             Command::InspectModel { output, .. } => ("inspect-model", output.is_none()),
+            Command::SpatialRefinement { output, .. } => ("spatial-refinement", output.is_none()),
             Command::Compose { .. } => ("compose", false),
             Command::ComposeStage { .. } => ("compose-stage", false),
             Command::ComposeRebindEvents { output, .. } => {
@@ -761,6 +762,52 @@ impl StoppingArgs {
     }
 }
 
+/// The `inspect-model` summary of each spatial field (issue #22): its domain and mesh, the states
+/// it was lowered to and each sensor's observation operator (its cell weights, and whether it
+/// reads the value a Robin end implies, whose weights depend on the parameters).
+fn spatial_field_summary(plan: &model::ExecutableModelPlan) -> Value {
+    let fields: Vec<Value> = plan
+        .spatial_fields
+        .iter()
+        .map(|field| {
+            let sensors: Vec<Value> = field
+                .sensors
+                .iter()
+                .map(|sensor| {
+                    json!({
+                        "id": sensor.id,
+                        "code": sensor.code,
+                        "location": sensor.location,
+                        "output": sensor.output_id,
+                        "cell_weights": sensor.weights,
+                        "reads_robin_boundary": sensor.reads_robin_boundary,
+                    })
+                })
+                .collect();
+            let endpoints: Vec<&str> = field
+                .endpoints
+                .iter()
+                .map(|&e| plan.endpoints[e].id.0.as_str())
+                .collect();
+            json!({
+                "id": field.id,
+                "unit": field.unit,
+                "length": field.length,
+                "length_unit": field.length_unit,
+                "cells": field.cells,
+                "cell_width": field.length / field.cells as f64,
+                "first_state": field.states.first(),
+                "last_state": field.states.last(),
+                "output": field.output,
+                "selector": field.selector,
+                "endpoints": endpoints,
+                "sensors": sensors,
+            })
+        })
+        .collect();
+    json!(fields)
+}
+
 /// The `inspect-model` summary of each declared network (issue #56).
 fn network_summary(model: &model::ScientificModel, plan: &model::ExecutableModelPlan) -> Value {
     use model::networks::WeightSlot;
@@ -1100,6 +1147,21 @@ enum Command {
     /// clock reads, the execution backend chosen, units, parameter relations and networks.
     InspectModel {
         model: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// The mesh refinement check of a model's spatial field (issue #22, PDE slice 1;
+    /// `docs/differential-pde.md`): solves the package's typical subject (random effects zero) at
+    /// the declared cell count N and at 2N and 4N, and reports per record the Richardson bound
+    /// `|u_N - u_4N| * 16/15` on the declared mesh's spatial error, set against the record's
+    /// residual standard deviation. A record is within when the bound is at most `--sd-fraction`
+    /// of that SD. An analysis: it never changes the package.
+    SpatialRefinement {
+        model: PathBuf,
+        events: PathBuf,
+        /// The largest bound, as a fraction of the residual SD, a record may carry. Default 0.1.
+        #[arg(long, default_value_t = 0.1)]
+        sd_fraction: f64,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -5117,6 +5179,27 @@ fn run(
             if !plan.networks.is_empty() {
                 report["networks"] = network_summary(&package.scientific_model, &plan);
             }
+            // Each spatial field (issue #22): its mesh and its sensors' observation operators.
+            if !plan.spatial_fields.is_empty() {
+                report["spatial_fields"] = spatial_field_summary(&plan);
+            }
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::SpatialRefinement {
+            model: source,
+            events,
+            sd_fraction,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let report = engine::spatial_refinement::spatial_refinement_check(
+                &plan,
+                &population.subjects,
+                generic_ode_solver,
+                sd_fraction,
+            )
+            .map_err(anyhow::Error::msg)?;
             ctx.write_json(&report, output.as_deref())?;
         }
         Command::Compose {

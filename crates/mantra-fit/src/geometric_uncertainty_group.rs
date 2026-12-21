@@ -947,6 +947,7 @@ mod tests {
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             id: SemanticId("group-metric-field-test".into()),
             parameters,
             random_effects: vec![

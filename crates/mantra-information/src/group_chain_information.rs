@@ -737,6 +737,7 @@ mod tests {
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             id: ModelSemanticId("group-chain-information-test".into()),
             parameters: vec![
                 PopulationParameter {
@@ -1106,6 +1107,7 @@ mod tests {
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             id: ModelSemanticId("group-chain-information-eta-only-oracle".into()),
             parameters: vec![
                 PopulationParameter {
@@ -1205,6 +1207,7 @@ mod tests {
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             id: ModelSemanticId("group-chain-information-two-tier-test".into()),
             parameters: vec![
                 PopulationParameter {

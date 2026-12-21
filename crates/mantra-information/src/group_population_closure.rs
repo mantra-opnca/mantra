@@ -524,6 +524,7 @@ mod tests {
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             id: SemanticId("group-population-closure-test".into()),
             parameters: vec![
                 PopulationParameter {

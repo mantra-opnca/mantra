@@ -94,6 +94,7 @@ fn omega_metric_is_not_degenerate_for_a_residual_only_random_effect() {
         model_event_registers: Vec::new(),
         hidden_markov_chains: Vec::new(),
         networks: Vec::new(),
+        spatial_fields: Vec::new(),
         id: SemanticId("omega-metric-residual-only-test".into()),
         parameters: vec![
             PopulationParameter {

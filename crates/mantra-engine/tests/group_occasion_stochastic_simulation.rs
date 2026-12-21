@@ -57,6 +57,7 @@ fn group_occasion_isolated_model() -> ExecutableModelPlan {
         model_event_registers: Vec::new(),
         hidden_markov_chains: Vec::new(),
         networks: Vec::new(),
+        spatial_fields: Vec::new(),
         id: SemanticId("group-occasion-stochastic-test".into()),
         parameters: vec![
             PopulationParameter {

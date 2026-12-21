@@ -1155,33 +1155,18 @@ compartments: it is an input relation into the compartment it feeds, never nodes
         let plan = self.plan;
         let residual_ids = plan.residual_parameter_ids();
         for (index, endpoint) in plan.endpoints.iter().enumerate() {
-            let source = if let Some(compartment) = endpoint.compartment_index {
-                state(&states[compartment])
+            let sources = if let Some(compartment) = endpoint.compartment_index {
+                vec![state(&states[compartment])]
             } else if let Some(output) = endpoint.output {
-                let output = &plan.outputs[output];
-                let fresh = !self
-                    .nodes
+                vec![self.output_readout(output, states)]
+            } else if let Some(field) = plan.spatial_field_of_endpoint(index) {
+                // A spatial field's endpoint (issue #22) observes each sensor's port; a record
+                // selects which by its code.
+                field
+                    .sensors
                     .iter()
-                    .any(|n| n.id == format!("readout:{}", output.id.0));
-                let readout = self.node(NodeRole::Readout, &output.id.0);
-                if fresh {
-                    let text = self.text(&output.expression);
-                    self.detail(&readout, format!("{} = {text}", output.id.0));
-                    self.root(&readout, dependency::Root::expression(&output.expression));
-                    for read in self.reads_of(&output.expression) {
-                        if states.contains(&read) {
-                            self.relate(
-                                RelationKind::Derive,
-                                &state(&read),
-                                &readout,
-                                None,
-                                &[],
-                                "output_reads_state",
-                            );
-                        }
-                    }
-                }
-                readout
+                    .map(|sensor| self.output_readout(sensor.output, states))
+                    .collect()
             } else {
                 let fresh = !self
                     .nodes
@@ -1202,7 +1187,7 @@ compartments: it is an input relation into the compartment it feeds, never nodes
                         "central_concentration_prediction",
                     );
                 }
-                readout
+                vec![readout]
             };
             let node = self.node(NodeRole::Endpoint, &endpoint.id.0);
             let unit = plan
@@ -1221,19 +1206,51 @@ compartments: it is an input relation into the compartment it feeds, never nodes
                 .iter()
                 .collect();
             let names: Vec<&str> = residuals.iter().map(|id| id.0.as_str()).collect();
-            self.relate(
-                RelationKind::Observe,
-                &source,
-                &node,
-                Some(format!(
-                    "{}({})",
-                    plan.endpoint_likelihood_kind(index),
-                    names.join(", ")
-                )),
-                &residuals,
-                "endpoint_likelihood",
-            );
+            for source in &sources {
+                self.relate(
+                    RelationKind::Observe,
+                    source,
+                    &node,
+                    Some(format!(
+                        "{}({})",
+                        plan.endpoint_likelihood_kind(index),
+                        names.join(", ")
+                    )),
+                    &residuals,
+                    "endpoint_likelihood",
+                );
+            }
         }
+    }
+
+    /// The readout node of output port `output`, added with its definition and its reads of the
+    /// states the first time an endpoint observes it.
+    fn output_readout(&mut self, output: usize, states: &[String]) -> String {
+        let plan = self.plan;
+        let output = &plan.outputs[output];
+        let fresh = !self
+            .nodes
+            .iter()
+            .any(|n| n.id == format!("readout:{}", output.id.0));
+        let readout = self.node(NodeRole::Readout, &output.id.0);
+        if fresh {
+            let text = self.text(&output.expression);
+            self.detail(&readout, format!("{} = {text}", output.id.0));
+            self.root(&readout, dependency::Root::expression(&output.expression));
+            for read in self.reads_of(&output.expression) {
+                if states.contains(&read) {
+                    self.relate(
+                        RelationKind::Derive,
+                        &state(&read),
+                        &readout,
+                        None,
+                        &[],
+                        "output_reads_state",
+                    );
+                }
+            }
+        }
+        readout
     }
 
     /// A model event's doses and resets as annotations on the nodes they act on (issue #334):
@@ -1549,11 +1566,18 @@ pub fn project_plan_with(
     // A network call (issue #56) reaches what it reads through the synthetic definitions
     // compilation lowers it to: the walks read the model with its calls lowered the same way.
     // The plan compiled, so the lowering succeeds; were it to fail, no call would be followed.
-    let lowered = (!plan.networks.is_empty())
-        .then(|| mantra_model::networks::lower_networks(&plan.model).ok())
+    // A spatial field (issue #22) is read the same way: through the model its lowering writes,
+    // whose cell widths and centres are typed constants the dynamics and sensors read.
+    let fields_lowered = (!plan.spatial_fields.is_empty())
+        .then(|| mantra_model::spatial_fields::lower_spatial_fields(&plan.model).ok())
         .flatten()
         .map(|(model, _)| model);
-    let walked = lowered.as_ref().unwrap_or(&plan.model);
+    let authored = fields_lowered.as_ref().unwrap_or(&plan.model);
+    let lowered = (!plan.networks.is_empty())
+        .then(|| mantra_model::networks::lower_networks(authored).ok())
+        .flatten()
+        .map(|(model, _)| model);
+    let walked = lowered.as_ref().unwrap_or(authored);
     let synthetic: BTreeMap<String, Value> = walked
         .individual_parameters
         .iter()
@@ -1568,14 +1592,14 @@ pub fn project_plan_with(
     let mut calls = BTreeMap::new();
     if let Some(lowered) = &lowered {
         network_calls(
-            &serde_json::to_value(&plan.model).expect("a model serializes"),
+            &serde_json::to_value(authored).expect("a model serializes"),
             &serde_json::to_value(lowered).expect("a model serializes"),
             &mut calls,
         );
     }
     let mut builder = Builder {
         plan,
-        declarations: Declarations::of_model(&plan.model),
+        declarations: Declarations::of_model(authored),
         nodes: Vec::new(),
         relations: Vec::new(),
         omissions: Vec::new(),

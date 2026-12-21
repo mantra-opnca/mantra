@@ -4344,7 +4344,7 @@ impl IntegralReadout {
         match (compiled.compartment_index, compiled.output) {
             (Some(index), _) => Ok(Self::Compartment(index)),
             (None, Some(output)) => Ok(Self::Output(output)),
-            (None, None) => Err(central_concentration_unsupported()),
+            (None, None) => Err(readout_unsupported(model, endpoint, "a window integral")),
         }
     }
 }
@@ -5066,12 +5066,83 @@ fn central_concentration_unsupported() -> MantraError {
 /// (issue #46) or a declared output (issue #34). `central_concentration` is a property of the
 /// analytical kernels and is rejected here.
 pub(crate) fn check_endpoint_readouts(model: &ExecutableModelPlan) -> Result<()> {
-    for endpoint in &model.endpoints {
-        if endpoint.compartment_index.is_none() && endpoint.output.is_none() {
+    for (index, endpoint) in model.endpoints.iter().enumerate() {
+        // An endpoint on a spatial field (issue #22) reads the sensor each record selects.
+        if endpoint.compartment_index.is_none()
+            && endpoint.output.is_none()
+            && model.spatial_field_of_endpoint(index).is_none()
+        {
             return Err(central_concentration_unsupported());
         }
     }
     Ok(())
+}
+
+/// The error for a path that reads endpoint `endpoint` with neither a compartment nor an output:
+/// a spatial field's sensor-table endpoint (issue #22) is named, any other is `central_concentration`.
+fn readout_unsupported(model: &ExecutableModelPlan, endpoint: usize, path: &str) -> MantraError {
+    model
+        .spatial_sensor_refusal(endpoint, path)
+        .unwrap_or_else(central_concentration_unsupported)
+}
+
+/// The record values a sensor-table endpoint's record selects its sensor by (issue #22): the
+/// record's selector, `None` when it carries none or declares it missing.
+fn record_selector(
+    model: &ExecutableModelPlan,
+    endpoint: usize,
+    record: &mantra_data::EventRecord,
+) -> Option<f64> {
+    let field = model.spatial_field_of_endpoint(endpoint)?;
+    let selector = field.selector.as_ref()?;
+    record
+        .record_values
+        .get(&selector.0)
+        .and_then(mantra_data::RecordValue::number)
+}
+
+/// [`endpoint_prediction`] at `record`: an endpoint that observes a spatial field (issue #22)
+/// reads the sensor the record selects, every other endpoint what [`endpoint_prediction`] reads.
+pub(crate) fn endpoint_prediction_at_record<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    endpoint: usize,
+    record: &mantra_data::EventRecord,
+    compartments: &[T],
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+) -> Result<T> {
+    if model.spatial_fields.is_empty() {
+        return endpoint_prediction(model, endpoint, compartments, fixed, random);
+    }
+    let selector = record_selector(model, endpoint, record);
+    match model.spatial_sensor_output(
+        endpoint,
+        selector,
+        format_args!(
+            "the record at source row {} (time {})",
+            record.source_row, record.time
+        ),
+    )? {
+        Some(output) => output_on_state(model, output, compartments, fixed, random),
+        None => endpoint_prediction(model, endpoint, compartments, fixed, random),
+    }
+}
+
+/// Declared output `output` evaluated on the state's jets.
+fn output_on_state<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    output: usize,
+    compartments: &[T],
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+) -> Result<T> {
+    let state: BTreeMap<SemanticId, T> = generic_ode_kernel(model)?
+        .compartments
+        .iter()
+        .cloned()
+        .zip(compartments.iter().cloned())
+        .collect();
+    model.evaluate_output_with_state(output, fixed, random, &state)
 }
 
 /// What endpoint `endpoint` (an index into `model.endpoints`) observes at the current state, at
@@ -5117,15 +5188,13 @@ pub(crate) fn endpoint_prediction<T: DualNumber>(
         return Ok(compartments[index].clone());
     }
     let Some(output) = compiled.output else {
-        return Err(central_concentration_unsupported());
+        return Err(readout_unsupported(
+            model,
+            endpoint,
+            "a read with no record",
+        ));
     };
-    let state: BTreeMap<SemanticId, T> = generic_ode_kernel(model)?
-        .compartments
-        .iter()
-        .cloned()
-        .zip(compartments.iter().cloned())
-        .collect();
-    model.evaluate_output_with_state(output, fixed, random, &state)
+    output_on_state(model, output, compartments, fixed, random)
 }
 
 /// The `GenericOde` analogue of `crate::simulate_subject_forward`: iterates `subject.events`,
@@ -7548,8 +7617,14 @@ fn push_value_prediction_or_probe(
     if let EventKind::AnalysisProbe { side } = &record.event {
         let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
         if let Some(sink) = probes {
-            let observed =
-                endpoint_prediction(model, endpoint, &state.compartments, fixed, random)?;
+            let observed = endpoint_prediction_at_record(
+                model,
+                endpoint,
+                record,
+                &state.compartments,
+                fixed,
+                random,
+            )?;
             sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                 time: record.time,
                 amounts: None,
@@ -7630,7 +7705,8 @@ fn push_forward_value_prediction(
         }
     };
     let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-    let dual = endpoint_prediction(model, endpoint, &state.compartments, fixed, random)?;
+    let dual =
+        endpoint_prediction_at_record(model, endpoint, record, &state.compartments, fixed, random)?;
     let read = read_record_state(
         model,
         endpoint,
@@ -10619,11 +10695,16 @@ where
     let endpoint_compartments: Vec<Option<usize>> = model
         .endpoints
         .iter()
+        .enumerate()
         .map(
-            |endpoint| match (endpoint.compartment_index, endpoint.output) {
+            |(index, endpoint)| match (endpoint.compartment_index, endpoint.output) {
                 (_, Some(_)) => Ok(None),
-                (Some(index), None) => Ok(Some(index)),
-                (None, None) => Err(central_concentration_unsupported()),
+                (Some(compartment), None) => Ok(Some(compartment)),
+                (None, None) => Err(readout_unsupported(
+                    model,
+                    index,
+                    "the checkpointed adjoint (`--ode-gradient adjoint`)",
+                )),
             },
         )
         .collect::<Result<_>>()?;
@@ -15087,7 +15168,14 @@ fn push_second_order_prediction_or_probe(
     if let EventKind::AnalysisProbe { side } = &record.event {
         let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
         if let Some(sink) = probes {
-            let dual = &endpoint_prediction(model, endpoint, &state.compartments, fixed, random)?;
+            let dual = &endpoint_prediction_at_record(
+                model,
+                endpoint,
+                record,
+                &state.compartments,
+                fixed,
+                random,
+            )?;
             sink.push(crate::derived_metrics::probe::TrajectoryPoint {
                 time: record.time,
                 amounts: None,
@@ -15148,7 +15236,8 @@ fn push_second_order_prediction(
         }
     };
     let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-    let dual = endpoint_prediction(model, endpoint, &state.compartments, fixed, random)?;
+    let dual =
+        endpoint_prediction_at_record(model, endpoint, record, &state.compartments, fixed, random)?;
     let read = read_record_state(
         model,
         endpoint,
@@ -17166,7 +17255,8 @@ fn push_observation_prediction(
         }
     };
     let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-    let dual = &endpoint_prediction(model, endpoint, compartments, fixed, random)?;
+    let dual =
+        &endpoint_prediction_at_record(model, endpoint, record, compartments, fixed, random)?;
     let read = read_record_state(model, endpoint, compartments, crate::CarriedState::Higher)?;
     predictions.push((
         Prediction {
@@ -17418,6 +17508,7 @@ mod tests {
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -18866,6 +18957,7 @@ mod tests {
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -19026,6 +19118,7 @@ mod tests {
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -19658,6 +19751,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -19975,6 +20069,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -20195,6 +20290,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -21086,6 +21182,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -21231,6 +21328,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -21357,6 +21455,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -21885,6 +21984,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -22163,6 +22263,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

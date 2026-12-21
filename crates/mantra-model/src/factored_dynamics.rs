@@ -48,6 +48,9 @@ pub(crate) fn build(plan: &ExecutableModelPlan) -> std::result::Result<FactoredD
     if ode.lowered_from.is_some() {
         return Err("the generic_ode is lowered from another component kind".into());
     }
+    if !plan.spatial_fields.is_empty() {
+        return Err("the generic_ode is lowered from a spatial field (issue #22)".into());
+    }
     if matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. }) {
         return Err("a transit input reads its rate and bioavailability from the plan".into());
     }

@@ -1,0 +1,164 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "capability_requirements": [
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "scientific_model": {
+    "id": "tissue-reaction-diffusion-1d",
+    "parameters": [
+      {
+        "id": "D",
+        "role": "structural",
+        "domain": "positive",
+        "unit": {
+          "symbol": "cm2/h"
+        },
+        "value": 0.05
+      },
+      {
+        "id": "K",
+        "role": "structural",
+        "domain": "positive",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "value": 0.2
+      },
+      {
+        "id": "H",
+        "role": "structural",
+        "domain": "positive",
+        "unit": {
+          "symbol": "cm/h"
+        },
+        "value": 0.3
+      },
+      {
+        "id": "SD",
+        "role": "residual",
+        "domain": "nonnegative",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "value": 0.05
+      }
+    ],
+    "random_effects": [],
+    "individual_parameters": [],
+    "components": [],
+    "endpoints": [
+      {
+        "id": "C",
+        "component": "TISSUE",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "prediction": {
+          "output": {
+            "id": "C_TISSUE"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SD"
+        }
+      }
+    ],
+    "spatial_fields": [
+      {
+        "id": "TISSUE",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": {
+          "dimension": 1,
+          "geometry": "planar",
+          "extent": {
+            "kind": "fixed",
+            "length": 1.0
+          },
+          "unit": {
+            "symbol": "cm"
+          }
+        },
+        "mesh": {
+          "kind": "uniform_cell_centred",
+          "cells": 32
+        },
+        "diffusivity": {
+          "op": "fixed",
+          "id": "D"
+        },
+        "reaction": {
+          "op": "negate",
+          "arg": {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "K"
+              },
+              {
+                "op": "state",
+                "id": "TISSUE"
+              }
+            ]
+          }
+        },
+        "initial": {
+          "kind": "uniform",
+          "value": 0.0
+        },
+        "boundaries": {
+          "left": {
+            "kind": "robin",
+            "transfer": {
+              "op": "fixed",
+              "id": "H"
+            },
+            "exterior": {
+              "op": "constant",
+              "value": 2.0
+            }
+          },
+          "right": {
+            "kind": "zero_flux"
+          }
+        },
+        "sensors": {
+          "output": "C_TISSUE",
+          "selector": "sensor",
+          "sensors": [
+            {
+              "id": "SURFACE",
+              "code": 1,
+              "location": {
+                "kind": "point",
+                "x": 0.0
+              }
+            },
+            {
+              "id": "MIDDLE",
+              "code": 2,
+              "location": {
+                "kind": "point",
+                "x": 0.4
+              }
+            },
+            {
+              "id": "CORE",
+              "code": 3,
+              "location": {
+                "kind": "region",
+                "from": 0.5,
+                "to": 1.0
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

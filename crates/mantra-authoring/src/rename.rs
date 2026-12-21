@@ -244,6 +244,21 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
             return Position::Id(IdClass::Parameter)
         }
         ["scientific_model", "networks", ..] => return Position::Known,
+        // A spatial field (issue #22): its id is the component its endpoints name (its reaction's
+        // `state` read of it is classed with it, so a rename moves both); its sensor output is the output port its endpoints observe; its
+        // coordinate is the individual parameter its reaction reads. Its sensors' names and
+        // codes, its selector (a record value's name) and its words are labels.
+        ["scientific_model", "spatial_fields", "id"] => return Position::Id(IdClass::Component),
+        ["scientific_model", "spatial_fields", "sensors", "output"] => {
+            return Position::Id(IdClass::Output)
+        }
+        ["scientific_model", "spatial_fields", "domain", "coordinate"] => {
+            return Position::Id(IdClass::Individual)
+        }
+        ["scientific_model", "spatial_fields", "sensors", "selector"]
+        | ["scientific_model", "spatial_fields", "sensors", "sensors", "id"]
+        | ["scientific_model", "spatial_fields", "sensors", "sensors", "location", _]
+        | ["scientific_model", "spatial_fields", "domain", "geometry"] => return Position::Known,
         ["scientific_model", "covariates", "id"] => return Position::Id(IdClass::Covariate),
         // A FREM section (issue #212): its covariate, the row that is its coordinate, its mean.
         ["scientific_model", "frem", "covariates", "covariate"] => {
@@ -537,7 +552,18 @@ impl Renamer<'_> {
                     keys.push(key.clone());
                     if let Value::String(s) = child {
                         let position = match &op {
-                            Some(op) => expression_position(op, key),
+                            // The one state a spatial field's expressions may read is the field
+                            // itself (issue #22): that leaf names the field, so a rename of the
+                            // field reaches it.
+                            Some(op) => match expression_position(op, key) {
+                                Position::Id(IdClass::State)
+                                    if keys.get(1).map(String::as_str)
+                                        == Some("spatial_fields") =>
+                                {
+                                    Position::Id(IdClass::Component)
+                                }
+                                other => other,
+                            },
                             None => {
                                 let key_refs: Vec<&str> = keys.iter().map(String::as_str).collect();
                                 position(&key_refs, sibling_source.as_deref())
@@ -599,13 +625,25 @@ pub(crate) fn declared_in(document: &Value, class: IdClass) -> Vec<String> {
             .filter_map(|state| state.as_str().map(String::from))
             .collect(),
         IdClass::Block => ids("random_effects"),
-        IdClass::Component => ids("components"),
+        // A spatial field (issue #22) is the component its endpoints name.
+        IdClass::Component => ids("components")
+            .into_iter()
+            .chain(ids("spatial_fields"))
+            .collect(),
         IdClass::Endpoint => ids("endpoints"),
+        // A spatial field's sensor output is the output its endpoints observe.
         IdClass::Output => model["interface"]["outputs"]
             .as_array()
             .into_iter()
             .flatten()
             .filter_map(|e| e.get("id").and_then(Value::as_str).map(String::from))
+            .chain(
+                model["spatial_fields"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|f| f["sensors"]["output"].as_str().map(String::from)),
+            )
             .collect(),
         IdClass::Model => model["id"].as_str().map(String::from).into_iter().collect(),
     }

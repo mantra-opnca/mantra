@@ -73,6 +73,7 @@ fn group_model(
         model_event_registers: Vec::new(),
         hidden_markov_chains: Vec::new(),
         networks: Vec::new(),
+        spatial_fields: Vec::new(),
         id: SemanticId("group-fit-test".into()),
         parameters: vec![
             PopulationParameter {

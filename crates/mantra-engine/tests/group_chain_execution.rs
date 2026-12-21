@@ -181,6 +181,7 @@ fn build_model(group_blocks: Vec<RandomEffectBlock>) -> ExecutableModelPlan {
         model_event_registers: Vec::new(),
         hidden_markov_chains: Vec::new(),
         networks: Vec::new(),
+        spatial_fields: Vec::new(),
         id: SemanticId("group-chain-execution-test".into()),
         parameters: vec![
             PopulationParameter {

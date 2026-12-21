@@ -469,6 +469,17 @@ fn every_operation_word_is_its_serde_tag() {
                "transitions": [{"from": "a", "to": [{"state": "a"}, {"state": "b"}]},
                                {"from": "b", "to": [{"state": "a"}, {"state": "b"}]}]}}),
         json!({"kind": "remove_hidden_chain", "id": "C"}),
+        json!({"kind": "add_spatial_field", "field": {
+            "id": "F", "unit": {"symbol": "mg/L"},
+            "domain": {"dimension": 1, "geometry": "planar",
+                       "extent": {"kind": "fixed", "length": 1.0}, "unit": {"symbol": "cm"}},
+            "mesh": {"kind": "uniform_cell_centred", "cells": 4},
+            "diffusivity": {"op": "fixed", "id": "D"},
+            "initial": {"kind": "uniform", "value": 1.0},
+            "boundaries": {"left": {"kind": "zero_flux"}, "right": {"kind": "zero_flux"}},
+            "sensors": {"output": "C_F", "sensors": [
+                {"id": "S", "code": 1, "location": {"kind": "point", "x": 0.5}}]}}}),
+        json!({"kind": "remove_spatial_field", "id": "F"}),
         json!({"kind": "add_model_event_rule", "rule": {"id": "R",
                "trigger": {"kind": "state_start"}, "events": []}}),
         json!({"kind": "remove_model_event_rule", "id": "R"}),
