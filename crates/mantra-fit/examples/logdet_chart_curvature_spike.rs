@@ -195,6 +195,7 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
             },
             assignments: Vec::new(),
             algebraic: Vec::new(),
+            process_noise: None,
         }],
         endpoints: vec![Endpoint {
             unit: None,

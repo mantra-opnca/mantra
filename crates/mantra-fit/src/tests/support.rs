@@ -382,6 +382,7 @@ pub(super) fn generic_ode_iv_model(
             },
             assignments: Vec::new(),
             algebraic: Vec::new(),
+            process_noise: None,
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -523,6 +524,7 @@ pub(super) fn generic_ode_iv_model_real_cl(
             },
             assignments: Vec::new(),
             algebraic: Vec::new(),
+            process_noise: None,
         }],
         endpoints: vec![Endpoint {
             unit: None,

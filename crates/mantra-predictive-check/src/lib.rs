@@ -320,6 +320,12 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
             }
         }
         F::Distribution(_) => Ok(None),
+        // Issue #22: a measurement of a state with process noise, continuous; its replicates are
+        // the Euler-Maruyama simulator's.
+        F::KalmanInnovation => Ok(Some(format!(
+            "endpoint `{}` observes a state with process noise, compared as a continuous variable",
+            endpoint.id.0
+        ))),
         F::UserDefined => Ok(Some(format!(
             "endpoint `{}` has a custom likelihood, compared as a continuous variable",
             endpoint.id.0

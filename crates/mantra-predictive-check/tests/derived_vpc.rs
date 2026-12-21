@@ -135,6 +135,7 @@ fn report(replicates: usize, records: Vec<SimulatedRecord>) -> SimulationReport 
         model_id: SemanticId("hand-built".into()),
         model_hash: "sha256:hand-built".into(),
         provenance: mantra_engine::simulate::SimulationProvenance {
+            process_noise: None,
             rng_algorithm: "none".into(),
             seed: 1,
             replicates,

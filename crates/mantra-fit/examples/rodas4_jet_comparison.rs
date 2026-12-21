@@ -276,6 +276,7 @@ fn linear_twin_fixture() -> Fixture {
             },
             assignments: Vec::new(),
             algebraic: Vec::new(),
+            process_noise: None,
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -410,6 +411,7 @@ fn mm_stiff_fixture() -> Fixture {
             },
             assignments: Vec::new(),
             algebraic: Vec::new(),
+            process_noise: None,
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -538,6 +540,7 @@ fn wide_carrier_fixture() -> Fixture {
             },
             assignments: Vec::new(),
             algebraic: Vec::new(),
+            process_noise: None,
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -666,6 +669,7 @@ fn wide_carrier_15_fixture() -> Fixture {
             },
             assignments: Vec::new(),
             algebraic: Vec::new(),
+            process_noise: None,
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -904,6 +908,7 @@ fn stiff_linear_fixture() -> Fixture {
             },
             assignments: Vec::new(),
             algebraic: Vec::new(),
+            process_noise: None,
         }],
         endpoints: vec![Endpoint {
             unit: None,

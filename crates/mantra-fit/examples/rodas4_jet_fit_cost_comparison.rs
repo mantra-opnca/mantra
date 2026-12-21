@@ -156,6 +156,7 @@ fn wide_carrier_model() -> ScientificModel {
             },
             assignments: Vec::new(),
             algebraic: Vec::new(),
+            process_noise: None,
         }],
         endpoints: vec![Endpoint {
             unit: None,

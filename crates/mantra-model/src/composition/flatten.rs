@@ -402,6 +402,7 @@ fn prepare_child(
         reactions,
         assignments,
         algebraic,
+        process_noise,
         ..
     } = &model.components[0]
     else {
@@ -413,6 +414,14 @@ fn prepare_child(
         return Err(error(format!(
             "child {namespace} declares algebraic variables; a composition does not carry them \
              in the index-1 DAE slice (issue #22): compose the child's model without them"
+        )));
+    }
+    // Issue #22: a child's Wiener drivers and diffusion are not carried through the flattening;
+    // dropping them would compose a deterministic model in the stochastic one's place.
+    if process_noise.is_some() {
+        return Err(error(format!(
+            "child {namespace} declares process_noise; a composition does not carry process \
+             noise (issue #22, slice 1), and composing without it would change the model"
         )));
     }
     if !reactions.is_empty() {
@@ -1512,6 +1521,7 @@ pub fn flatten(
             assignments: Vec::new(),
             history: Default::default(),
             algebraic: Vec::new(),
+            process_noise: None,
         }],
         endpoints: children.iter().flat_map(|c| c.endpoints.clone()).collect(),
         covariates: covariates.into_values().collect(),

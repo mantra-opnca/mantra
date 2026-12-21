@@ -89,6 +89,8 @@ pub mod rng;
 mod rodas4;
 mod rodas4_jet;
 mod rodas4_jet_primal;
+pub mod sde_kalman;
+pub mod sde_simulation;
 mod second_order_pass;
 pub mod segmentation;
 mod shared_block_solver;
@@ -5654,6 +5656,10 @@ pub fn observation_nll_at_eta(
     reject_group_level_random_effects(model, "conditional_nll")?;
     reject_non_subject_residual_effect_bindings(model, "conditional_nll")?;
     telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Value);
+    // Issue #22: a plan with process noise is scored by the subject-level Kalman innovation law.
+    if sde_kalman::applies(model) {
+        return sde_kalman::observation_nll(model, subject, eta);
+    }
     // `simulate_subject_predictions` (not the public `simulate_subject`) — a residual-effect
     // binding only ever perturbs a downstream residual *scale*, never the mean prediction computed
     // here (issue #81 axis 3 phase 4a, mirroring phase 3's own `simulate_subject_stochastic`
@@ -5929,6 +5935,10 @@ pub(crate) fn observation_nll_gradient_hessian_internal(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
+    // Issue #22: the Kalman innovation law's own value, gradient and Hessian in eta.
+    if sde_kalman::applies(model) {
+        return sde_kalman::mode_carrier(model, subject, eta);
+    }
     // Issue #357: a prediction below `f64`'s range, read by a logarithm, is taken again over the
     // log-space carrier.
     observation_nll_gradient_hessian_in_f64(model, subject, eta, generic_ode_solver)
@@ -5957,6 +5967,9 @@ pub(crate) fn observation_nll_gradient_hessian_through(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
+    if sde_kalman::applies(model) {
+        return sde_kalman::mode_carrier(model, subject, eta);
+    }
     sensitivities
         .at(eta)
         .and_then(|computed| observation_nll_gradient_hessian_of(model, eta, &computed))
@@ -6533,6 +6546,10 @@ pub fn conditional_nll_joint_gradient_hessian(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    if sde_kalman::applies(model) {
+        let observation = sde_kalman::joint_gradient_hessian(model, subject, eta)?;
+        return add_eta_prior_to_joint(model, eta, observation);
+    }
     let joint = SecondOrderJoint::new(model)?;
     let sensitivities = simulate_subject_with_joint_second_order_sensitivities(
         joint.structural_model(),
@@ -6566,6 +6583,9 @@ pub fn observation_nll_joint_gradient_hessian(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    if sde_kalman::applies(model) {
+        return sde_kalman::joint_gradient_hessian(model, subject, eta);
+    }
     let joint = SecondOrderJoint::new(model)?;
     let sensitivities = simulate_subject_with_joint_second_order_sensitivities(
         joint.structural_model(),
@@ -7087,6 +7107,9 @@ pub fn observation_nll_joint_gradient(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>)> {
+    if sde_kalman::applies(model) {
+        return sde_kalman::joint_gradient(model, subject, eta);
+    }
     let frame = FirstOrderFrame::new(model, eta.len())?;
     frame.pass_and_score(subject, eta, generic_ode_solver)
 }
@@ -7119,6 +7142,8 @@ impl<'a> FirstOrderFrame<'a> {
     /// no pass counted, since each pass taken through the frame counts itself.
     pub(crate) fn for_passes(model: &'a ExecutableModelPlan, q: usize) -> Result<Self> {
         const WHO: &str = "conditional_nll_joint_gradient";
+        // Issue #22: a lane pass scores records one by one.
+        sde_kalman::refuse(model, "a first-order pass over several subjects (lanes)")?;
         reject_occasion_level_random_effects(model, WHO)?;
         reject_unfolded_omega_reads(model, WHO)?;
         reject_group_level_random_effects(model, WHO)?;
@@ -7878,7 +7903,12 @@ pub(crate) fn rows_under_the_pass_grading(
     )
 }
 
-fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> HigherOrderDual {
+pub(crate) fn widen_structural(
+    dual: &HigherOrderDual,
+    p: usize,
+    r: usize,
+    q: usize,
+) -> HigherOrderDual {
     let slot_map: Vec<usize> = (0..p).chain((p..p + q).map(|k| p + r + (k - p))).collect();
     dual.embed(&slot_map, p + r + q, p + r)
 }
@@ -8108,6 +8138,11 @@ fn conditional_nll_joint_derivatives_through_order(
     policy: GradingPolicy,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
+    // Issue #22: the Kalman innovation law through `max_order`, on the same carrier.
+    if sde_kalman::applies(model) {
+        return sde_kalman::observation_joint(model, subject, eta, max_order)
+            .map(|(total, _, _)| total);
+    }
     let joint = ConditionalJoint::new(model)?;
     let plain = (|| {
         let sensitivities = if max_order >= 4 {
@@ -8160,6 +8195,7 @@ pub fn conditional_nll_joint_third_order_with_records(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Option<(HigherOrderDual, Vec<PredictionJointHigherOrderSensitivity>)>> {
+    sde_kalman::refuse(model, "the expected-curvature closure's per-record pass")?;
     if !ConditionalJoint::runs_on_the_model(model) {
         return Ok(None);
     }
@@ -8235,6 +8271,7 @@ pub fn conditional_nll_joint_derivatives_realized(
         ),
         mantra_types::JointPassRealization::Factored => {
             let name = "conditional_nll_joint_derivatives (factored joint pass)";
+            sde_kalman::refuse(model, name)?;
             reject_occasion_level_random_effects(model, name)?;
             reject_group_level_random_effects(model, name)?;
             reject_non_subject_residual_effect_bindings(model, name)?;
@@ -8264,6 +8301,7 @@ pub fn conditional_nll_joint_factors(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<factored_joint::JointFactors> {
     let name = "conditional_nll_joint_factors (factored joint pass)";
+    sde_kalman::refuse(model, name)?;
     reject_occasion_level_random_effects(model, name)?;
     reject_group_level_random_effects(model, name)?;
     reject_non_subject_residual_effect_bindings(model, name)?;
@@ -8881,6 +8919,15 @@ pub fn subject_data_fisher_information(
     reject_occasion_level_random_effects(model, "subject_data_fisher_information")?;
     reject_group_level_random_effects(model, "subject_data_fisher_information")?;
     reject_non_subject_residual_effect_bindings(model, "subject_data_fisher_information")?;
+    // Issue #22: the Kalman innovation law's exact information in eta, by the sensitivity filter.
+    if sde_kalman::applies(model) {
+        return sde_kalman::eta_information(
+            model,
+            subject,
+            eta,
+            sde_kalman::KalmanInformationRoute::default(),
+        );
+    }
     model.require_expected_information("subject_data_fisher_information")?;
     let q = eta.len();
     let sensitivities = eta_first_order_sensitivities(model, subject, eta, generic_ode_solver)?;

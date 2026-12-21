@@ -503,6 +503,8 @@ fn lower_component(
             assignments: Vec::new(),
             history: Default::default(),
             algebraic: Vec::new(),
+            // A closed-form kernel declares no process noise.
+            process_noise: None,
         },
         volume,
     ))

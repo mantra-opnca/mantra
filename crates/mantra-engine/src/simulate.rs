@@ -152,6 +152,9 @@ pub struct SimulationProvenance {
     /// The fit whose estimates the simulated package carries (`simulate --fit`, issue #87).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fitted_estimates: Option<FittedEstimates>,
+    /// The Euler-Maruyama scheme and grid a plan with process noise was simulated on (issue #22).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub process_noise: Option<crate::sde_simulation::SdeSimulationProvenance>,
 }
 
 /// The fit a package took its values from (a simulation's, a Laplace-adequacy report's): the
@@ -450,6 +453,13 @@ at a time"
                         .into(),
                 ))
             }
+            // A plan with process noise draws its records from the declared measurement residual
+            // at the Euler-Maruyama path (`sde_simulation`), never from the sentinel.
+            LikelihoodFamily::KalmanInnovation => Err(MantraError::Unsupported(
+                "an endpoint of a plan with process noise is drawn by the Euler-Maruyama simulator \
+from its declared measurement residual (issue #22), not from the deterministic prediction"
+                    .into(),
+            )),
             // An event time is drawn by inverting the cumulative hazard along the subject's solve
             // before the subject is predicted, which places the record (`time_to_event`).
             LikelihoodFamily::TimeToEvent => Err(MantraError::Unsupported(
@@ -531,6 +541,15 @@ pub fn simulate_subject_stochastic_drawn(
 ) -> Result<Vec<SimulatedRecord>> {
     crate::reject_occasion_level_random_effects(model, "simulate_subject_stochastic")?;
     crate::reject_group_level_random_effects(model, "simulate_subject_stochastic")?;
+    // A plan with process noise is simulated on its declared grid (issue #22).
+    if model.process_noise().is_some() {
+        return Err(MantraError::Unsupported(
+            "simulate_subject_stochastic draws the deterministic prediction; a plan with process \
+noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simulate_population`, \
+`mantra simulate --sde-step`, issue #22)"
+                .into(),
+        ));
+    }
     // A FREM plan's simulation names its experiment (issue #212; `crate::frem::simulate_frem`).
     crate::reject_frem_covariate_density(model, "simulate_subject_stochastic")?;
     // No `reject_residual_effect_bindings` call here (issue #81 axis 3 phase 3): the two guards
@@ -733,7 +752,7 @@ fn group_vector_for_subject(
 }
 
 /// Whether a simulated value falls in the censoring region of a template record's limits.
-fn is_censored(limits: mantra_types::CensoringLimits, value: f64) -> bool {
+pub(crate) fn is_censored(limits: mantra_types::CensoringLimits, value: f64) -> bool {
     match (limits.direction(), limits.lloq, limits.uloq) {
         (Some(CensoringDirection::Left), Some(lloq), _) => value < lloq,
         (Some(CensoringDirection::Right), _, Some(uloq)) => value > uloq,
@@ -1788,6 +1807,7 @@ fn simulate_population_stochastic_replicates_drawn(
         provenance: SimulationProvenance {
             sample_grid: None,
             fitted_estimates: None,
+            process_noise: None,
             rng_algorithm: "ChaCha8".into(),
             seed: config.seed,
             replicates: replicates.len(),
@@ -2107,6 +2127,7 @@ fn simulate_occasion_population(
         provenance: SimulationProvenance {
             sample_grid: None,
             fitted_estimates: None,
+            process_noise: None,
             rng_algorithm: "ChaCha8".into(),
             seed: config.seed,
             replicates: replicates.len(),

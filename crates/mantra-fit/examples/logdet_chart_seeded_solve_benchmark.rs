@@ -251,6 +251,7 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
             assignments: Vec::new(),
             history: Default::default(),
             algebraic: Vec::new(),
+            process_noise: None,
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -384,6 +385,7 @@ fn mm_stiff_fixture() -> (ExecutableModelPlan, SubjectEvents) {
             assignments: Vec::new(),
             history: Default::default(),
             algebraic: Vec::new(),
+            process_noise: None,
         }],
         endpoints: vec![Endpoint {
             unit: None,

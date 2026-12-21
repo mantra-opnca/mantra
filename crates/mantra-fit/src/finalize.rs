@@ -1049,6 +1049,20 @@ pub(crate) fn finalize_result(
         Err(error) => (None, Some(error.to_string())),
     };
     let held = model.held_parameter_request();
+    // Issue #22: every fit of a plan with process noise reports whether its process and
+    // measurement noise can be told apart, never silently.
+    let (process_noise_confounding, process_noise_confounding_unavailable) = if model
+        .process_noise()
+        .is_some()
+    {
+        match process_noise_confounding(&model, &active_population, &population_evaluation, policy)
+        {
+            Ok(report) => (Some(Box::new(report)), None),
+            Err(error) => (None, Some(error.to_string())),
+        }
+    } else {
+        (None, None)
+    };
     let likelihood = population_evaluation.objective_value()?;
     // A maximum a posteriori fit (issue #202): the objective it minimized is the likelihood plus
     // the declared prior, recorded with its parts.
@@ -1097,7 +1111,32 @@ pub(crate) fn finalize_result(
         population_prior,
         group_lasso: None,
         objective_decomposition: None,
+        process_noise_confounding,
+        process_noise_confounding_unavailable,
     })
+}
+
+/// The confounding report at the fit's conditional modes, over the subjects the evaluation
+/// scored (issue #22).
+fn process_noise_confounding(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    evaluation: &mantra_engine::PopulationEvaluation,
+    policy: &RuntimePolicy,
+) -> Result<mantra_engine::sde_kalman::ProcessNoiseConfounding> {
+    let mut subjects = Vec::new();
+    let mut etas = Vec::new();
+    for scored in &evaluation.subjects {
+        if let Some(subject) = population
+            .subjects
+            .iter()
+            .find(|subject| subject.subject == scored.subject)
+        {
+            subjects.push(subject.clone());
+            etas.push(scored.eta.clone());
+        }
+    }
+    mantra_engine::sde_kalman::confounding(model, &subjects, &etas, policy.sde_information_route)
 }
 
 #[cfg(test)]

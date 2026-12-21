@@ -944,6 +944,13 @@ pub fn compute_population_diagnostics(
     evaluation: &PopulationEvaluation,
     config: &DiagnosticsConfig,
 ) -> Result<PopulationDiagnostics> {
+    // Issue #22: these residuals read records as independent given the random effects; a plan
+    // with process noise has its standardized innovations (`sde_kalman::innovations`) instead.
+    crate::sde_kalman::refuse(
+        model,
+        "compute_population_diagnostics (residuals of records independent given eta; read \
+         `sde_kalman::innovations` for the standardized innovations)",
+    )?;
     if model.occasion_block.is_some() {
         return Err(MantraError::Unsupported(
             "compute_population_diagnostics does not support an occasion-level model; use \

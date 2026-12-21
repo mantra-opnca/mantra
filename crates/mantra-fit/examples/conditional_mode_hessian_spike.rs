@@ -164,6 +164,7 @@ fn mm_stiff_model() -> ScientificModel {
             assignments: Vec::new(),
             history: Default::default(),
             algebraic: Vec::new(),
+            process_noise: None,
         }],
         endpoints: vec![Endpoint {
             unit: None,

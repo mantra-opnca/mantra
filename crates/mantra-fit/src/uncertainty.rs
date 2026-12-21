@@ -1997,6 +1997,8 @@ mod tests {
             population_prior: None,
             group_lasso: None,
             objective_decomposition: None,
+            process_noise_confounding: None,
+            process_noise_confounding_unavailable: None,
         };
         (fit, population, policy)
     }
@@ -2129,6 +2131,8 @@ mod tests {
             population_prior: None,
             group_lasso: None,
             objective_decomposition: None,
+            process_noise_confounding: None,
+            process_noise_confounding_unavailable: None,
         };
         let request = ParameterUncertaintyRequest {
             metric_operator: MetricOperator::ExpectedBlockProductInformation,

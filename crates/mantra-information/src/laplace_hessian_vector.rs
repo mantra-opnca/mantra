@@ -1347,6 +1347,7 @@ mod tests {
                 },
                 assignments: Vec::new(),
                 algebraic: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,

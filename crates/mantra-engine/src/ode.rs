@@ -2038,7 +2038,7 @@ pub(crate) fn instantaneous_effect<A>(
 }
 
 /// The effect of a statically lowered dose record, `None` for any other record.
-fn static_dose_effect(
+pub(crate) fn static_dose_effect(
     ode: &CompiledOdeComponent,
     event: &EventKind,
 ) -> Result<Option<OdeDoseEffect<f64>>> {
@@ -17718,6 +17718,7 @@ mod tests {
                 },
                 assignments: Vec::new(),
                 algebraic: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -19193,6 +19194,7 @@ mod tests {
                 },
                 assignments: Vec::new(),
                 algebraic: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -19964,6 +19966,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
                 assignments: Vec::new(),
                 algebraic: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -20284,6 +20287,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
                 assignments: Vec::new(),
                 algebraic: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -20519,6 +20523,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
                 assignments: Vec::new(),
                 algebraic: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -21414,6 +21419,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
                 assignments: Vec::new(),
                 algebraic: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -21543,6 +21549,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
                 assignments: Vec::new(),
                 algebraic: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -22208,6 +22215,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
                 assignments: Vec::new(),
                 algebraic: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -22450,6 +22458,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
                 assignments: Vec::new(),
                 algebraic: Vec::new(),
+                process_noise: None,
             }],
             endpoints: vec![Endpoint {
                 unit: None,

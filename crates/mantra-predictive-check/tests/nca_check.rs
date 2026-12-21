@@ -166,6 +166,7 @@ fn simulation(replicates: usize, absent: &[(&str, usize)]) -> SimulationReport {
         model_id: SemanticId("nca".into()),
         model_hash: "sha256:model".into(),
         provenance: SimulationProvenance {
+            process_noise: None,
             rng_algorithm: "none".into(),
             seed: 87,
             replicates,

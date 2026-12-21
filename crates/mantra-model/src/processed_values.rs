@@ -979,6 +979,7 @@ fn reference_plan(
         assignments,
         history: _,
         algebraic: _,
+        process_noise: _,
     } = &model.components[0]
     else {
         unreachable!("processed values compile on a generic_ode only");
@@ -1058,9 +1059,11 @@ fn reference_plan(
                 (!kept.values.is_empty()).then_some(kept)
             })
             .collect(),
-        // Processed values are refused beside delays and algebraic variables (issue #22).
+        // Processed values are refused beside delays, algebraic variables and process noise
+        // (issue #22).
         history: Default::default(),
         algebraic: Vec::new(),
+        process_noise: None,
     }];
     // An individual parameter that reads a state outside the subsystem has no value in it.
     let outside: BTreeSet<SemanticId> = compartments
