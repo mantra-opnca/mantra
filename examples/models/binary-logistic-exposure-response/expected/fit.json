@@ -8,7 +8,7 @@
   "random_effects": {
    "IIV": [
     [
-     1.3039407511659484
+     1.3039407511659489
     ]
    ]
   }
@@ -20,9 +20,9 @@
   "metric_operator": "full_observed_laplace_hessian",
   "qualified": true,
   "standard_errors": {
-   "P0": 0.021510605175719653,
-   "SLOPE": 0.15154761417834264,
-   "omega_variance[ETA_B0]": 0.817549742290206
+   "P0": 0.021510605175719642,
+   "SLOPE": 0.1515476141783426,
+   "omega_variance[ETA_B0]": 0.8175497422902062
   },
   "status": "ok"
  }

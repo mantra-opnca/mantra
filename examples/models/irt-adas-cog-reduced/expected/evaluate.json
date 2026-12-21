@@ -33,7 +33,7 @@
    "subject": "s05"
   },
   {
-   "conditional_nll": 7.373452861410996,
+   "conditional_nll": 7.373452861410997,
    "converged": true,
    "laplace_nll": 7.494965457963164,
    "subject": "s06"
@@ -63,15 +63,15 @@
    "subject": "s10"
   },
   {
-   "conditional_nll": 23.74462347344128,
+   "conditional_nll": 23.744623473441273,
    "converged": true,
-   "laplace_nll": 24.602707581204875,
+   "laplace_nll": 24.602707581204868,
    "subject": "s11"
   },
   {
-   "conditional_nll": 16.583351204753924,
+   "conditional_nll": 16.58335120475392,
    "converged": true,
-   "laplace_nll": 17.394511136254867,
+   "laplace_nll": 17.394511136254863,
    "subject": "s12"
   },
   {
@@ -129,27 +129,27 @@
    "subject": "s21"
   },
   {
-   "conditional_nll": 15.11076100891486,
+   "conditional_nll": 15.110761008914862,
    "converged": true,
-   "laplace_nll": 16.01253457539745,
+   "laplace_nll": 16.012534575397453,
    "subject": "s22"
   },
   {
-   "conditional_nll": 17.43676866961308,
+   "conditional_nll": 17.436768669613087,
    "converged": true,
-   "laplace_nll": 18.08495880159818,
+   "laplace_nll": 18.084958801598187,
    "subject": "s23"
   },
   {
-   "conditional_nll": 19.15601499931538,
+   "conditional_nll": 19.156014999315374,
    "converged": true,
-   "laplace_nll": 19.991297317209643,
+   "laplace_nll": 19.991297317209636,
    "subject": "s24"
   },
   {
-   "conditional_nll": 15.639838191389838,
+   "conditional_nll": 15.63983819138984,
    "converged": true,
-   "laplace_nll": 16.511913761415133,
+   "laplace_nll": 16.511913761415137,
    "subject": "s25"
   },
   {
@@ -159,9 +159,9 @@
    "subject": "s26"
   },
   {
-   "conditional_nll": 21.76528495133357,
+   "conditional_nll": 21.765284951333562,
    "converged": true,
-   "laplace_nll": 22.645891083311273,
+   "laplace_nll": 22.645891083311266,
    "subject": "s27"
   },
   {
@@ -177,9 +177,9 @@
    "subject": "s29"
   },
   {
-   "conditional_nll": 13.924778165564414,
+   "conditional_nll": 13.924778165564426,
    "converged": true,
-   "laplace_nll": 14.152368961299327,
+   "laplace_nll": 14.152368961299345,
    "subject": "s30"
   }
  ],

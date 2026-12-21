@@ -9,15 +9,15 @@
    "subject": "s01"
   },
   {
-   "conditional_nll": 8.052160150204239,
+   "conditional_nll": 8.05216015020424,
    "converged": true,
-   "laplace_nll": 7.633310181276613,
+   "laplace_nll": 7.633310181276615,
    "subject": "s02"
   },
   {
-   "conditional_nll": 11.220615893150699,
+   "conditional_nll": 11.220615893150697,
    "converged": true,
-   "laplace_nll": 10.85563879142874,
+   "laplace_nll": 10.855638791428738,
    "subject": "s03"
   },
   {
@@ -39,15 +39,15 @@
    "subject": "s06"
   },
   {
-   "conditional_nll": 9.928528376269009,
+   "conditional_nll": 9.928528376269007,
    "converged": true,
-   "laplace_nll": 9.544352242540642,
+   "laplace_nll": 9.54435224254064,
    "subject": "s07"
   },
   {
-   "conditional_nll": 6.9694514270880354,
+   "conditional_nll": 6.969451427088034,
    "converged": true,
-   "laplace_nll": 6.488095396218663,
+   "laplace_nll": 6.488095396218659,
    "subject": "s08"
   },
   {
@@ -65,7 +65,7 @@
   {
    "conditional_nll": 6.557034710125732,
    "converged": true,
-   "laplace_nll": 6.160390651205754,
+   "laplace_nll": 6.160390651205756,
    "subject": "s11"
   },
   {
@@ -81,9 +81,9 @@
    "subject": "s13"
   },
   {
-   "conditional_nll": 10.632029476447588,
+   "conditional_nll": 10.632029476447585,
    "converged": true,
-   "laplace_nll": 10.295660852207442,
+   "laplace_nll": 10.295660852207439,
    "subject": "s14"
   },
   {
@@ -93,9 +93,9 @@
    "subject": "s15"
   },
   {
-   "conditional_nll": 11.754589179261789,
+   "conditional_nll": 11.754589179261787,
    "converged": true,
-   "laplace_nll": 11.339756987473407,
+   "laplace_nll": 11.339756987473406,
    "subject": "s16"
   },
   {
@@ -113,25 +113,25 @@
   {
    "conditional_nll": 8.602315589077184,
    "converged": true,
-   "laplace_nll": 8.263875110667565,
+   "laplace_nll": 8.263875110667566,
    "subject": "s19"
   },
   {
-   "conditional_nll": 8.74552170649627,
+   "conditional_nll": 8.745521706496268,
    "converged": true,
-   "laplace_nll": 8.348713760166316,
+   "laplace_nll": 8.348713760166314,
    "subject": "s20"
   },
   {
-   "conditional_nll": 9.467889133031294,
+   "conditional_nll": 9.467889133031296,
    "converged": true,
-   "laplace_nll": 9.108542207576006,
+   "laplace_nll": 9.108542207576008,
    "subject": "s21"
   },
   {
-   "conditional_nll": 7.749225251845916,
+   "conditional_nll": 7.7492252518459175,
    "converged": true,
-   "laplace_nll": 7.402568178269432,
+   "laplace_nll": 7.4025681782694335,
    "subject": "s22"
   },
   {
@@ -147,9 +147,9 @@
    "subject": "s24"
   },
   {
-   "conditional_nll": 9.350448779797235,
+   "conditional_nll": 9.350448779797237,
    "converged": true,
-   "laplace_nll": 8.98569773467594,
+   "laplace_nll": 8.985697734675941,
    "subject": "s25"
   },
   {
@@ -183,9 +183,9 @@
    "subject": "s30"
   },
   {
-   "conditional_nll": 9.372754318393534,
+   "conditional_nll": 9.372754318393532,
    "converged": true,
-   "laplace_nll": 9.009521181004068,
+   "laplace_nll": 9.009521181004066,
    "subject": "s31"
   },
   {
@@ -201,9 +201,9 @@
    "subject": "s33"
   },
   {
-   "conditional_nll": 9.609361990632209,
+   "conditional_nll": 9.609361990632207,
    "converged": true,
-   "laplace_nll": 9.283865418073324,
+   "laplace_nll": 9.283865418073322,
    "subject": "s34"
   },
   {
@@ -231,15 +231,15 @@
    "subject": "s38"
   },
   {
-   "conditional_nll": 9.826661019025991,
+   "conditional_nll": 9.82666101902599,
    "converged": true,
-   "laplace_nll": 9.526520415673247,
+   "laplace_nll": 9.526520415673245,
    "subject": "s39"
   },
   {
-   "conditional_nll": 6.709309986670052,
+   "conditional_nll": 6.70930998667005,
    "converged": true,
-   "laplace_nll": 6.364695690306702,
+   "laplace_nll": 6.3646956903067,
    "subject": "s40"
   }
  ],
