@@ -475,7 +475,8 @@ The engine now answers such a probe from the compiled structural pattern
 | BDF sparse, value | 512 | 72 after 1 |  |
 <!-- pde-retention:end -->
 
-With the fix, sparse BDF is faster than dense at value at every size (at least 3x from 256 cells)
+With the fix, sparse BDF is faster than dense at value at every size (at least 2.5x at 256 cells
+and 4x at 512)
 and at first order from 64 cells. Rodas4's sparse path, MANTRA's own stepper, still builds a large
 factor (447 MB at 128 cells); it was not part of the fix. The explicit stepper exceeds its step
 budget at 128 cells, because the stiffness grows as $N^2$.
@@ -782,8 +783,9 @@ Paths under `diffsol-0.16.2/src/`:
 **Verdict: go, with first order.** With the quintic history, restarts at propagated breakpoints
 and the jump correction, both tsit45 and BDF converge to the closed form. They give first-order
 derivatives with respect to rates and parameter lags that agree with the oracles to between 1e-12
-and 2e-8 at tolerance 1e-10, on the linear, feedback and two-lag problems. Second order is reachable but not built: it needs about three times the stored
-state, a $3\tau_{\max}$ lookback and a second family of jump corrections. Limits that remain:
+and 2e-8 at tolerance 1e-10, on the linear, feedback and two-lag problems. The spike estimated that second order needs about three times the stored
+state, a $3\tau_{\max}$ lookback and a second family of jump corrections. (Slice 2 built second order and above
+differently, from time jets of the dynamics with no stored second-order history; `docs/differential-dde.md`.) Limits that remain:
 
 - the cubic store with a step cap was not measured;
 - esdirk34, rodas4, the jet steppers, kernel programs and the adjoint were not run with a lag.

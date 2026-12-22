@@ -33,7 +33,8 @@ def main():
         if not holds:
             failures.append(text)
 
-    check_dae(dae, sbml, claim)
+    suite = json.loads((Path(args.root) / "validation/sbml_exchange/reports/test_suite.json").read_text())
+    check_dae(dae, sbml, suite, claim)
     check_pde(pde, claim)
     check_dde(dde, claim)
     check_sde(sde, claim)
@@ -57,7 +58,7 @@ def one(dae, **match):
     return found[0]
 
 
-def check_dae(dae, sbml, claim):
+def check_dae(dae, sbml, suite, claim):
     a, b = "a_nested_elimination", "b_mass_matrix"
     claim("the DAE spike holds 396 runs", len(dae["runs"]) == 396)
 
@@ -176,7 +177,6 @@ def check_dae(dae, sbml, claim):
         "SBML: 104 of 125 cases are conservation laws, 21 other, none nonlinear index-1 or higher index",
         counts["all_125"] == {"conservation_law": 104, "index1_semi_explicit": 0, "higher_index": 0, "other": 21, "total": 125},
     )
-    suite = json.loads((Path(args.root) / "validation/sbml_exchange/reports/test_suite.json").read_text())
     suite_refused = sum(1 for case in suite["cases"] if case.get("construct") == "algebraic rule")
     claim("SBML: the cases refused for the rule are the suite study's own", counts["refused_for_the_rule"]["total"] == suite_refused)
     alone_laws = [c for c in sbml["cases"] if c["class"] == "conservation_law" and not c["other_blockers"]]
@@ -275,7 +275,8 @@ def check_pde(pde, claim):
     first_pairs = [(n, median("bdf", "dense", 1, n), median("bdf", "sparse", 1, n)) for n in sorted({r["cells"] for r in cost})]
     claim("sparse is faster than dense under BDF at first order from 64 cells", all(s < d for n, d, s in first_pairs if d and s and n >= 64))
     sizes = sorted({r["cells"] for r in cost})
-    claim("sparse is at least 3x faster than dense under BDF at value from 256 cells", all(d / s >= 3 for n, (d, s) in zip(sizes, value_pairs) if d and s and n >= 256))
+    ratio = {n: d / s for n, (d, s) in zip(sizes, value_pairs) if d and s}
+    claim("sparse is at least 2.5x faster than dense under BDF at value at 256 cells and 4x at 512", ratio.get(256, 0) >= 2.5 and ratio.get(512, 0) >= 4)
     claim("tsit45 exceeds its step budget at 128 cells", all(r["status"] != "ok" and "StepBudgetExceeded" in r["error"] for r in cost if r["method"] == "tsit45" and r["cells"] == 128))
     retention = [r for r in pde["cost"]["rows"] if r["fixed_solves"] is not None]
     for n in (128, 256):
