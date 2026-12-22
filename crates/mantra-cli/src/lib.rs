@@ -1150,9 +1150,6 @@ enum Command {
         /// The data-binding profile; required unless `--adppk-request` is given.
         #[arg(long, required_unless_present = "adppk_request")]
         binding: Option<PathBuf>,
-        /// The `mantra.adppk-import/v1alpha1` request to bind the source by, in place of a profile.
-        #[arg(long, conflicts_with = "binding")]
-        adppk_request: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -1162,6 +1159,9 @@ enum Command {
         /// it, and the bound events carry it.
         #[arg(long)]
         unit_definitions: Option<PathBuf>,
+        /// The `mantra.adppk-import/v1alpha1` request to bind the source by, in place of a profile.
+        #[arg(long, conflicts_with = "binding")]
+        adppk_request: Option<PathBuf>,
         /// Where the ADPPK import report is written, for a refused import too.
         #[arg(long, requires = "adppk_request")]
         provenance_output: Option<PathBuf>,
