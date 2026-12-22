@@ -64,9 +64,18 @@ pub(super) fn search(
     tolerance: f64,
 ) -> Result<PosteriorPoint> {
     let (family, k) = (objective.family, objective.k);
+    // The steps read the posterior's gradient alone; the population's is taken once, at the end.
+    let latent_only = steps > 0 && at.has_latent_pass();
+    let term = |p: &[f64]| {
+        if latent_only {
+            objective.posterior_term(at, i, p)
+        } else {
+            objective.subject_term(at, i, p)
+        }
+    };
     let mut found = PosteriorPoint {
         parameters: start.to_vec(),
-        term: objective.subject_term(at, i, start)?,
+        term: term(start)?,
         evaluations: 1,
         failed_trials: 0,
     };
@@ -105,7 +114,7 @@ pub(super) fn search(
                     .collect(),
             };
             found.evaluations += 1;
-            match objective.subject_term(at, i, &trial) {
+            match term(&trial) {
                 Ok(term) if term.value() <= value + ARMIJO * size * slope + slack(value) => {
                     if optimizer == PosteriorOptimizer::Lbfgs {
                         remember(
@@ -135,6 +144,10 @@ pub(super) fn search(
         if !accepted {
             break;
         }
+    }
+    if latent_only {
+        found.term = objective.subject_term(at, i, &found.parameters)?;
+        found.evaluations += 1;
     }
     Ok(found)
 }

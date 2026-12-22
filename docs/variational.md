@@ -69,6 +69,16 @@ fresh draws always ends on its budget. A trial point where any draw cannot be ev
 and counted, never averaged without that draw. A subject with no conditional Gaussian to start from
 starts at the prior and is named in `prior_started_subjects`.
 
+## What a posterior step costs
+
+A posterior's own steps hold the shared parameters, so they need the gradient over the random
+effects alone. Where a `generic_ode` is integrated and that pass carries fewer derivative columns
+than the joint gradient (`q (q + 3) / 2` for `q` random effects, against `q` plus the fixed effects),
+the steps take it, and the joint gradient is evaluated once at the posterior they end on. The choice
+is made from the plan and the solver policy, never from a solve. The two agree to the solver's
+tolerance, not to their bits. `gradient_route` names the pass that gave the shared parameters'
+gradient.
+
 ## What to expect of a schedule
 
 With rich data a subject's posterior is much narrower than the prior, and in `w` its mean moves

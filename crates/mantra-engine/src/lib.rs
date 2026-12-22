@@ -6167,6 +6167,25 @@ pub fn conditional_nll_gradient_hessian(
     Ok((carrier.conditional_nll, carrier.gradient, carrier.hessian))
 }
 
+/// The observation term's value and gradient with respect to `eta` alone, with no eta prior: the
+/// gradient of [`conditional_nll_gradient_hessian`]'s second-order eta pass. An integrated
+/// `generic_ode` has no first-order pass over the random effects only
+/// ([`eta_first_order_sensitivities`] carries every fixed effect beside them), so with few random
+/// effects and many fixed ones, a network's weights above all, this is the cheaper exact one.
+pub fn observation_nll_eta_gradient(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>)> {
+    reject_occasion_level_random_effects(model, "observation_nll_eta_gradient")?;
+    reject_group_level_random_effects(model, "observation_nll_eta_gradient")?;
+    reject_non_subject_residual_effect_bindings(model, "observation_nll_eta_gradient")?;
+    let carrier =
+        observation_nll_gradient_hessian_internal(model, subject, eta, generic_ode_solver)?;
+    Ok((carrier.conditional_nll, carrier.gradient))
+}
+
 /// Per-record `(nll, gradient, hessian, scale)` in the local `[pred / scale, sigma_1, ..,
 /// sigma_r]` coordinate (see `likelihood_derivatives::observed_nll_joint_derivatives`'s doc for the
 /// ordering convention, and [`record_prediction_scale`] for the scale), or `None` if the record

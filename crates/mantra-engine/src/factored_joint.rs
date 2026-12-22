@@ -313,7 +313,7 @@ fn outer_term(
 
 /// Whether `model`'s kernel is a `generic_ode` the integrator solves under `solver`: its third-
 /// and fourth-order solve takes the dynamic carrier alone ([`integrated_rows`]).
-fn integrates(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> bool {
+pub fn integrates(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> bool {
     matches!(model.kernel, CompiledComponent::GenericOde(_))
         && !crate::generic_ode_exponential::selected(model, solver)
 }

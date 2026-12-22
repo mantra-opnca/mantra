@@ -179,6 +179,35 @@ impl SubjectPoint<'_> {
         compose_moving_gradient(plan, w, &point.basis, value, &gradient)
     }
 
+    /// Whether [`Self::latent_gradient`] has a pass of its own here: the kernel is integrated and
+    /// the second-order pass over the `q` random effects carries fewer columns, `q (q + 3) / 2`,
+    /// than the joint first-order one's fixed effects and random effects. Decided from the plan
+    /// and the solver policy, never from a solve.
+    pub fn has_latent_pass(&self) -> bool {
+        let plan = self.bound.as_ref().unwrap_or(self.point.model);
+        let q = plan.eta_ids.len();
+        mantra_engine::factored_joint::integrates(plan, self.point.solver)
+            && q * (q + 3) / 2 < plan.fixed_parameter_ids.len() + q
+    }
+
+    /// `J` and its gradient over `w` alone, by the engine's eta pass, for a search that holds the
+    /// shared parameters. [`Self::joint_gradient`]'s to the solver's tolerance, not its bits.
+    pub fn latent_gradient(&self, w: &[f64]) -> Result<(f64, Vec<f64>)> {
+        let point = self.point;
+        let plan = self.bound.as_ref().unwrap_or(point.model);
+        let (value, by_eta) = mantra_engine::observation_nll_eta_gradient(
+            plan,
+            self.subject,
+            &point.basis.eta(w),
+            point.solver,
+        )?;
+        let mut gradient =
+            vec![0.0; plan.fixed_parameter_ids.len() + plan.residual_parameter_count()];
+        gradient.extend(by_eta);
+        let joint = compose_moving_gradient(plan, w, &point.basis, value, &gradient)?;
+        Ok((joint.conditional_nll, joint.latent_gradient))
+    }
+
     /// The observation term's value alone, on the engine's value-only pass.
     pub fn observation_value(&self, w: &[f64]) -> Result<f64> {
         mantra_engine::observation_nll_at_eta(

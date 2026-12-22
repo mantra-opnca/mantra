@@ -22,7 +22,7 @@ use mantra_engine::KeyedRng;
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
 use mantra_information::subject_gradient::{PopulationPoint, SubjectGradientRoute, SubjectPoint};
-use mantra_information::SubjectGradientProgram;
+use mantra_information::{SubjectGradientProgram, SubjectJointGradient};
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use std::sync::Mutex;
@@ -186,6 +186,27 @@ impl<'a> VariationalObjective<'a> {
     /// Subject `i`'s term at posterior parameters `p`. A draw that cannot be evaluated is an
     /// error naming the subject and the draw: it is never averaged over the rest.
     pub fn subject_term(&self, at: &SubjectPoint<'_>, i: usize, p: &[f64]) -> Result<SubjectTerm> {
+        self.term(at, i, p, false)
+    }
+
+    /// [`Self::subject_term`] with no population gradient, by the pass over the random effects
+    /// alone: what a posterior's search reads where [`SubjectPoint::has_latent_pass`].
+    pub fn posterior_term(
+        &self,
+        at: &SubjectPoint<'_>,
+        i: usize,
+        p: &[f64],
+    ) -> Result<SubjectTerm> {
+        self.term(at, i, p, true)
+    }
+
+    fn term(
+        &self,
+        at: &SubjectPoint<'_>,
+        i: usize,
+        p: &[f64],
+        latent_only: bool,
+    ) -> Result<SubjectTerm> {
         let subject = &self.population.subjects[i].subject.0;
         let mut program = self.programs[i].lock().expect("a subject's program");
         let mut posterior_gradient = vec![0.0; p.len()];
@@ -199,9 +220,17 @@ impl<'a> VariationalObjective<'a> {
         let mut population_gradient = Vec::new();
         for (s, e) in noise.iter().enumerate() {
             let w = self.family.draw(self.k, p, e);
-            let mut joint = at
-                .joint_gradient(&w, &mut program)
-                .map_err(|e| named(subject, &format!("draw {s}"), &e))?;
+            let mut joint = if latent_only {
+                at.latent_gradient(&w)
+                    .map(|(conditional_nll, latent_gradient)| SubjectJointGradient {
+                        conditional_nll,
+                        theta_gradient: Vec::new(),
+                        latent_gradient,
+                    })
+            } else {
+                at.joint_gradient(&w, &mut program)
+            }
+            .map_err(|e| named(subject, &format!("draw {s}"), &e))?;
             let value = joint.conditional_nll - 0.5 * w.iter().map(|v| v * v).sum::<f64>();
             for (g, w) in joint.latent_gradient.iter_mut().zip(&w) {
                 *g -= w;

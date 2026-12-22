@@ -191,3 +191,43 @@ fn the_forward_route_is_the_central_difference_of_the_value_pass() {
         );
     }
 }
+
+/// The pass a posterior search takes at held shared parameters is the joint gradient's latent
+/// block on a neural ODE, and is not offered where it would carry more columns or where nothing is
+/// integrated.
+#[test]
+fn the_latent_pass_is_the_joint_gradients_latent_block_of_a_neural_ode() {
+    let population = population("neural_hybrid_ode.events.json");
+    let plan = mantra_engine::covariates::bind_series_backed_covariates(
+        plan_of(&document("neural_hybrid_ode.model.json")),
+        &population.declarations,
+    )
+    .unwrap();
+    let mut solver = GenericOdeSolverPolicy::default();
+    solver.tolerances.rtol = 1e-10;
+    solver.tolerances.atol = 1e-12;
+    let point = PopulationPoint::new(&plan, None, solver).unwrap();
+    for (s, subject) in population.subjects.iter().take(4).enumerate() {
+        let at = point.subject(subject).unwrap();
+        assert!(at.has_latent_pass());
+        let w = latent(point.basis().latent_dimension(), s);
+        let joint = at
+            .joint_gradient(&w, &mut SubjectGradientProgram::default())
+            .unwrap();
+        let (value, gradient) = at.latent_gradient(&w).unwrap();
+        assert!(joint.latent_gradient.iter().any(|g| g.abs() > 1e-2));
+        assert_agree(
+            "latent pass",
+            &[(value, gradient)],
+            &[(joint.conditional_nll, joint.latent_gradient)],
+            1e-6,
+        );
+    }
+    let closed_form = plan_of(&document("neural_covariate.model.json"));
+    let point = PopulationPoint::new(&closed_form, None, solver).unwrap();
+    let covariates = self::population("neural_covariate.events.json");
+    assert!(!point
+        .subject(&covariates.subjects[0])
+        .unwrap()
+        .has_latent_pass());
+}
