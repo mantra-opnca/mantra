@@ -2636,7 +2636,9 @@ same functions by cofactor expansion and Cramer's rule, not by elimination.
 
 `scientific_model.networks` declares feed-forward networks, and
 `{"op": "network", "network": ID, "inputs": [...], "output": OUT}` reads one named output of one,
-its inputs bound in declaration order. `docs/neural-networks.md` is the contract; in short:
+its inputs bound in declaration order. Read in an individual parameter it is a neural covariate
+effect; read in a `generic_ode` component's `derivatives` it makes a neural ODE, hybrid or fully
+neural. `docs/neural-networks.md` is the contract; in short:
 
 | field | meaning |
 |---|---|

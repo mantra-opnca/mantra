@@ -371,3 +371,86 @@ fn a_network_feeding_two_endpoints_predicts_both_as_an_independent_rk4_does() {
         "{refused}"
     );
 }
+
+/// A fully neural right-hand side: both states' derivatives are outputs of one network of the two
+/// states, a random effect and the event time, with no mechanistic term beside it.
+#[test]
+fn a_fully_neural_right_hand_side_solves_the_system_an_independent_rk4_does() {
+    let mut document = hybrid("tanh");
+    let model = &mut document["scientific_model"];
+    let mut slot = |id: String, value: f64| {
+        let parameters = model["parameters"].as_array_mut().unwrap();
+        parameters.push(parameter(&id, value));
+        json!({"parameter": id})
+    };
+    let w1: Vec<Value> = (0..12)
+        .map(|i| slot(format!("N1_{i}"), 0.4 * math::sin(1.3 * i as f64 + 0.2)))
+        .collect();
+    let b1: Vec<Value> = (0..3)
+        .map(|i| slot(format!("C1_{i}"), 0.1 * i as f64 - 0.1))
+        .collect();
+    let w2: Vec<Value> = (0..6)
+        .map(|i| slot(format!("N2_{i}"), [-0.5, 0.3, 0.2, 0.4, -0.3, 0.1][i]))
+        .collect();
+    let input = |id: &str, unit: &str, center: f64, scale: f64| json!({"id": id, "unit": {"symbol": unit}, "center": center, "scale": scale});
+    let output = |id: &str| {
+        json!({"id": id, "unit": {"symbol": "mg/h"}, "transform": "identity",
+               "offset": 0.0, "scale": 4.0})
+    };
+    model["networks"] = json!([{
+        "id": "NODE",
+        "inputs": [input("X", "mg", 40.0, 40.0), input("L", "mg", 0.0, 20.0),
+                   input("Z", "1", 0.0, 1.0), input("T", "h", 7.0, 7.0)],
+        "layers": [
+            {"kind": "dense", "width": 3, "activation": "tanh", "weights": w1, "bias": b1},
+            {"kind": "dense", "width": 2, "activation": "identity", "weights": w2}
+        ],
+        "outputs": [output("DX"), output("DL")]
+    }]);
+    let call = |output: &str| {
+        json!({"op": "network", "network": "NODE", "output": output, "inputs": [
+            {"op": "state", "id": "Central"}, {"op": "state", "id": "Latent"},
+            {"op": "random_effect", "id": "ETA_CL"},
+            {"op": "time", "unit": {"symbol": "h"}}]})
+    };
+    let component = &mut model["components"][0];
+    component["compartments"] = json!(["Central", "Latent"]);
+    component["derivatives"] = json!([call("DX"), call("DL")]);
+    component["dosing"] = json!({"mode": "routes", "iv": {"compartment": "Central"}});
+    let loaded = load_model_package(&serde_json::to_vec(&document).unwrap()).unwrap();
+    let model = &loaded.package.scientific_model;
+    let plan = model.compile().unwrap();
+    let values: BTreeMap<SemanticId, f64> = model
+        .parameters
+        .iter()
+        .map(|p| (p.id.clone(), p.value))
+        .collect();
+    let mut ends = Vec::new();
+    for eta in [0.6, -0.6] {
+        let production = simulate_subject(&plan, &design(), &[eta, 0.0], solver()).unwrap();
+        let rhs = |t: f64, y: &[f64]| {
+            (0..2)
+                .map(|k| {
+                    network_gradient(&model.networks[0], &values, &[y[0], y[1], eta, t], k).value
+                })
+                .collect::<Vec<f64>>()
+        };
+        let (mut state, mut t) = (vec![100.0, 0.0], 0.0);
+        for (time, got) in TIMES.iter().zip(&production) {
+            state = integrate_transit_forced_ode(rhs, t, &state, *time, 4000);
+            t = *time;
+            assert!(
+                (got.prediction - state[0]).abs() <= 1e-7 * state[0].abs().max(1.0),
+                "eta {eta} at {time}: production {} vs RK4 {}",
+                got.prediction,
+                state[0]
+            );
+        }
+        ends.push(state);
+    }
+    // The random effect and the latent state move, so neither input is ignored by both solves.
+    assert!(
+        (ends[0][0] - ends[1][0]).abs() > 1.0 && ends[0][1].abs() > 1.0,
+        "{ends:?}"
+    );
+}

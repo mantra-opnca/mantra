@@ -1,15 +1,69 @@
-# Declarative neural networks (issue #56)
+# Neural networks: covariate effects and neural ODEs (issues #56, #103)
 
 A feed-forward network is a model component: a package declares it once in
-`scientific_model.networks` and reads its outputs anywhere an expression may appear, in an
-individual parameter, a structural expression, an endpoint or likelihood expression, and (stage 3)
-a `generic_ode` right-hand side. Its weights are ordinary structural fixed effects, so simulation,
-`LaplaceContinuous` evaluation, fitting, holding, priors, transfer and reports treat them as
-they treat any fixed effect. Nothing about a network is runtime policy: solver tolerances, the
-derivative route and the optimizer stay outside the package.
+`scientific_model.networks` and reads its outputs anywhere an expression may appear. That gives
+three kinds of model:
 
-This page is the contract. `docs/model-ir.md` ("Networks") lists the fields; the derivative
-route for fitting networks of moderate size is #103, documented below as it lands.
+| kind | where the network sits | start from |
+| --- | --- | --- |
+| Neural covariate effect | an individual parameter, such as clearance as a function of weight and age | `fixtures/neural_covariate.model.json` |
+| Hybrid neural ODE | one or more terms of a `generic_ode` right-hand side, beside known mechanisms | `fixtures/neural_hybrid_ode.model.json` |
+| Fully neural ODE | every derivative of the `generic_ode`, hidden states included | the example in "Neural ODEs" below |
+
+A network may also be read in a structural, endpoint or likelihood expression. Its weights are
+ordinary structural fixed effects, so simulation, `LaplaceContinuous` evaluation, fitting, holding,
+priors, transfer and reports treat them as they treat any fixed effect. Nothing about a network is
+runtime policy: solver tolerances, the derivative route and the optimizer stay outside the package.
+
+This page is the contract. `docs/model-ir.md` ("Networks") lists the fields, and
+["The supported envelope"](#the-supported-envelope) says what sizes and designs were tested.
+
+## Neural ODEs
+
+A neural ODE is a `generic_ode` component whose `derivatives` read a network of the state. There is
+no separate component kind, so doses, routes, initial states and endpoints work as
+[`model-ir.md`](model-ir.md) describes them for any `generic_ode`.
+
+A **hybrid** model keeps the known mechanism and learns what is missing. In the fixture, the
+central amount's derivative gains a term of that amount and renal function:
+
+```text
+dCentral/dt = Ka_i * Depot + k21_i * Peripheral - (k10_i + k12_i) * Central
+              + network(FLUX, [Central, covariate(RENAL)], RATE)
+```
+
+A **fully neural** model has no mechanistic term. One network with two outputs can drive an observed
+state and a hidden one:
+
+```json
+"compartments": ["Central", "Latent"],
+"derivatives": [
+  {"op": "network", "network": "NODE", "output": "DX", "inputs": [
+    {"op": "state", "id": "Central"}, {"op": "state", "id": "Latent"},
+    {"op": "random_effect", "id": "ETA_Z"}, {"op": "time", "unit": {"symbol": "h"}}]},
+  {"op": "network", "network": "NODE", "output": "DL", "inputs": ["the same four"]}
+]
+```
+
+- **Between-subject variability** enters through the inputs, as `ETA_Z` does here, or through the
+  expression around the call. A random effect never sits in a weight slot. An additive random
+  weight can be written as an explicit expression instead of a network.
+- **Time** is an input only where the model names it. Without it the dynamics are autonomous.
+- **Doses** act on the states through the declared routes, outside the network.
+- **Outputs are rates**, in the state's unit per time. Their `scale` sets their size, and a small
+  `output_gain` starts the network as a small correction ("Initialization", below).
+- **Constraints are the model's.** Nothing keeps a neural state positive or conserves mass unless
+  the expression does.
+
+Gradients of the marginal objective take the `network_forward` route when a network reads the state;
+the result names it as `gradient_realization`. Variational EM and importance-sampling EM need only
+first derivatives of the solve ([`variational.md`](variational.md),
+[`importance-em.md`](importance-em.md)). They are research and opt-in.
+
+**What is tested.** Hybrid models were tested in fits and held-out prediction at 33 weights, and for gradient
+agreement and cost up to 981 ("The supported envelope", below). A fully neural right-hand side is held to an independent solver
+(`crates/mantra-engine/tests/network_generic_ode.rs`), with no recovery or calibration study yet.
+Comparisons with published neural ODE models are issue #448.
 
 ## Declaration
 
@@ -103,7 +157,7 @@ The weights are `EFF_L<l>_W<j>_<k>` and `EFF_L<l>_B<j>` (layers from 1); `mantra
 counts them under their network instead of listing them, and `inspect-model` reports each
 network's shape, free parameters, constant slots and distinct calls.
 
-Two runnable packages are built this way by `validation/scripts/neural_network_examples.py`,
+Two runnable packages, one covariate effect and one hybrid neural ODE, are built this way by `validation/scripts/neural_network_examples.py`,
 each with data simulated from itself under a recorded seed (rebuilt byte for byte):
 
 - `fixtures/neural_covariate.model.json` with `.events.json`: an oral one-compartment model
