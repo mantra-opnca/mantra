@@ -93,6 +93,18 @@ fn walked<const N: usize>(
     )
 }
 
+/// A package's own salt, from its folder and file names: the points it is tested at do not move
+/// when another package is added.
+fn salt_of(path: &std::path::Path) -> u64 {
+    path.iter()
+        .rev()
+        .take(3)
+        .flat_map(|part| part.as_encoded_bytes())
+        .fold(0xCBF2_9CE4_8422_2325, |hash, &byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01B3)
+        })
+}
+
 fn bits(values: &[f64]) -> Vec<u64> {
     values.iter().map(|value| value.to_bits()).collect()
 }
@@ -108,19 +120,28 @@ struct Tally {
 }
 
 fn sweep<const N: usize>(tally: &mut Tally) {
-    for (salt, path) in packages().iter().enumerate() {
+    for path in &packages() {
+        let salt = salt_of(path);
         let Some(plan) = plan(path) else { continue };
         let Some((fixed_ids, random_ids, state_ids)) = plan.ode_tape_leaf_ids() else {
             continue;
         };
         let counts = [fixed_ids.len(), random_ids.len(), state_ids.len()];
         let at = |point: u64| {
-            let all = leaves(counts.iter().sum(), N, salt as u64, point);
+            let all = leaves(counts.iter().sum(), N, salt, point);
             let (fixed, rest) = all.split_at(counts[0] * (N + 1));
             let (random, state) = rest.split_at(counts[1] * (N + 1));
             (fixed.to_vec(), random.to_vec(), state.to_vec())
         };
-        let (fixed, random, state) = at(0);
+        // A drawn point may lie outside a function's domain (a negative base of a power, from a
+        // difference of leaves), where the walk has no value: the first inside it is recorded.
+        let origin = (0..12)
+            .find(|&point| {
+                let (fixed, random, state) = at(point);
+                walked::<N>(&plan, &fixed, &random, &state).is_some()
+            })
+            .unwrap_or_else(|| panic!("{}: no point inside the domain", path.display()));
+        let (fixed, random, state) = at(origin);
         let (program, returned) = match plan.ode_tape_record(N, &fixed, &random, &state) {
             Ok(recorded) => recorded,
             Err(RecordingRefusal::Source(reason)) => {
@@ -156,7 +177,12 @@ fn sweep<const N: usize>(tally: &mut Tally) {
                 );
                 tally.points_held += 1;
             } else {
-                assert_ne!(point, 0, "{}: stopped at its own point", path.display());
+                assert_ne!(
+                    point,
+                    origin,
+                    "{}: stopped at its own point",
+                    path.display()
+                );
                 tally.points_stopped += 1;
             }
         }

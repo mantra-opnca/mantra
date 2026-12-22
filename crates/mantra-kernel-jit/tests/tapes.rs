@@ -53,6 +53,18 @@ fn leaves(count: usize, width: usize, salt: u64, point: u64) -> Vec<f64> {
         .collect()
 }
 
+/// A package's own salt, from its folder and file names: the point it is tested at does not move
+/// when another package is added.
+fn salt_of(path: &Path) -> u64 {
+    path.iter()
+        .rev()
+        .take(3)
+        .flat_map(|part| part.as_encoded_bytes())
+        .fold(0xCBF2_9CE4_8422_2325, |hash, &byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01B3)
+        })
+}
+
 fn bits(values: &[f64]) -> Vec<u64> {
     values.iter().map(|value| value.to_bits()).collect()
 }
@@ -61,7 +73,8 @@ fn bits(values: &[f64]) -> Vec<u64> {
 fn a_compiled_tape_is_its_recorded_program_to_the_bit() {
     let (mut compiled_tapes, mut held, mut stopped) = (0, 0, 0);
     for width in [0, 3, 7] {
-        for (salt, path) in packages().iter().enumerate() {
+        for path in &packages() {
+            let salt = salt_of(path);
             let Some(plan) = load_model_package(&std::fs::read(path).unwrap())
                 .ok()
                 .and_then(|loaded| loaded.package.compile().ok())
@@ -73,16 +86,23 @@ fn a_compiled_tape_is_its_recorded_program_to_the_bit() {
             };
             let counts = [fixed_ids.len(), random_ids.len(), state_ids.len()];
             let entries = width + 1;
-            let at = |point: u64| leaves(counts.iter().sum(), width, salt as u64, point);
+            let at = |point: u64| leaves(counts.iter().sum(), width, salt, point);
             let split = |all: &[f64]| {
                 let (fixed, rest) = all.split_at(counts[0] * entries);
                 let (random, state) = rest.split_at(counts[1] * entries);
                 (fixed.to_vec(), random.to_vec(), state.to_vec())
             };
-            let (fixed, random, state) = split(&at(0));
-            let (program, _) = plan
-                .ode_tape_record(width, &fixed, &random, &state)
-                .unwrap_or_else(|refusal| panic!("{}: {refusal}", path.display()));
+            // A drawn point may lie outside a function's domain (a negative base of a power, from a
+            // difference of leaves), where there is no value to record: the first inside it is.
+            let mut refusals = Vec::new();
+            let (program, _) = (0..12)
+                .find_map(|point| {
+                    let (fixed, random, state) = split(&at(point));
+                    plan.ode_tape_record(width, &fixed, &random, &state)
+                        .map_err(|refusal| refusals.push(refusal.to_string()))
+                        .ok()
+                })
+                .unwrap_or_else(|| panic!("{}: {refusals:?}", path.display()));
             let compiled = CompiledProgram::compile(&program)
                 .unwrap_or_else(|refusal| panic!("{}: {refusal:?}", path.display()));
             compiled_tapes += 1;
