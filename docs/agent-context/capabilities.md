@@ -171,6 +171,11 @@ only) is runtime policy and is reported. Only `stationary` on fixed, moment-matc
 converged; a trial point where any draw fails is refused and counted, never averaged without it. The
 natural gradient is the exact Fisher step in the posterior's own chart, so its zeros are the ordinary
 gradient's. The bound is never ranked against a Laplace value: one importance evaluation scores both.
+Alternating updates of network weights and the other coordinates (issue #177,
+`FitConfig::block_schedule`, `--block-schedule`, `mantra-fit`'s `block_schedule.rs`) are a declared
+schedule of `bfgs`/`lbfgs` on the unchanged marginal objective, converged on the joint gradient;
+importance EM's `conditional_maximization: first_order` descends the unchanged surrogate by
+gradients alone (`expectation_maximization/first_order_maximization.rs`).
 `BayesianJointContinuous` (issue #304, `docs/posterior-sampling.md`, `docs/extended-inference.md`
 section 5; optimizers `nuts` and `metropolis-gibbs`, `--sampling-request`, `mantra-fit`'s
 `posterior_sampling/`) is the joint posterior of the population parameters and every subject's

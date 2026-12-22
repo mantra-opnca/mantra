@@ -80,6 +80,10 @@ pub struct FitConfig {
         skip_serializing_if = "crate::conventional_trust_region::TrustRegionStep::is_default"
     )]
     pub trust_region_step: crate::conventional_trust_region::TrustRegionStep,
+    /// Alternating updates of the network weights and the other population parameters (issue
+    /// #177), read by `bfgs` and `lbfgs` only; absent, every coordinate moves at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_schedule: Option<crate::block_schedule::BlockSchedule>,
     /// The saddle audit and its curvature-guided resets (issue #286): an analysis request, off by
     /// default, when it adds no evaluation and serializes to nothing. A non-default request is
     /// refused by name where it has no implementation.
@@ -189,6 +193,7 @@ impl Default for FitConfig {
             covariance_pivot_floor: None,
             latent_coordinates: LatentCoordinates::default(),
             trust_region_step: Default::default(),
+            block_schedule: None,
             saddle_audit: crate::SaddleAuditRequest::default(),
             global_search: None,
             group_lasso: None,
@@ -273,6 +278,9 @@ impl FitConfig {
             if !self.trust_region_step.is_default() {
                 dropped.push("trust_region_step");
             }
+            if self.block_schedule.is_some() {
+                dropped.push("block_schedule");
+            }
             if !self.fixed_effect_metric.is_default() {
                 dropped.push("fixed_effect_metric");
             }
@@ -314,6 +322,9 @@ impl FitConfig {
                 if !self.trust_region_step.is_default() {
                     dropped.push("trust_region_step");
                 }
+                if self.block_schedule.is_some() {
+                    dropped.push("block_schedule");
+                }
                 if !self.fixed_effect_metric.is_default() {
                     dropped.push("fixed_effect_metric");
                 }
@@ -344,6 +355,12 @@ impl FitConfig {
             return Ok(());
         }
         self.stopping.validate_for(family, entry_point)?;
+        if self.block_schedule.is_some() && !crate::bfgs::is_quasi_newton(entry_point) {
+            return Err(MantraError::Validation(format!(
+                "block_schedule has no effect under {entry_point}: only bfgs and lbfgs take \
+                 alternating blocks (issue #177)"
+            )));
+        }
         if family != crate::OptimizerFamily::TrustRegion && !self.trust_region_step.is_default() {
             return Err(MantraError::Validation(format!(
                 "trust_region_step = {} has no effect under {entry_point}: only rtr takes a \

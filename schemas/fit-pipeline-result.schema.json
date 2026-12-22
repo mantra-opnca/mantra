@@ -1362,6 +1362,14 @@
       ],
       "type": "object"
     },
+    "ConditionalMaximizationMethod": {
+      "description": "The derivatives the M-step's conditional maximization reads (issue #177). Both descend the same\nsurrogate.",
+      "enum": [
+        "trust_region",
+        "first_order"
+      ],
+      "type": "string"
+    },
     "CorrectionCarrier": {
       "description": "The carrier a structured Laplace correction was read from, where it is not the full-width\nHessian at the joint mode.",
       "oneOf": [
@@ -7903,6 +7911,10 @@
       "properties": {
         "ascent": {
           "$ref": "#/$defs/AscentRule"
+        },
+        "conditional_maximization": {
+          "$ref": "#/$defs/ConditionalMaximizationMethod",
+          "description": "How those steps are taken: `trust_region` in the surrogate's exact Hessian, or\n`first_order` by limited-memory BFGS on its gradient, whose cost does not grow with the\nsquare of a network's weights (issue #177)."
         },
         "conditional_maximization_steps": {
           "description": "Trust-region iterations of the surrogate's conditional maximization per M-step.",

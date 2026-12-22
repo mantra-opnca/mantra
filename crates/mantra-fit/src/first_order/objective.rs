@@ -791,6 +791,9 @@ pub(crate) fn validate_population_objective(
     if !config.latent_coordinates.is_default() {
         ignored.push("latent_coordinates");
     }
+    if config.block_schedule.is_some() {
+        ignored.push("block_schedule");
+    }
     if !config.fixed_effect_metric.is_default() {
         ignored.push("fixed_effect_metric");
     }

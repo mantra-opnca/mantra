@@ -448,6 +448,10 @@ pub fn fit_with_optimizer(
             fit.laplace_gradient_backend = Some(resolved_backend);
             fit.gradient_realization = realization;
             fit.lanes = crate::result::LaneUse::over(lanes, &fit.iterations);
+            // Issue #177: so is a declared alternating schedule.
+            if let Some(schedule) = config.block_schedule {
+                fit.optimizer = format!("{}[schedule={}]", fit.optimizer, schedule.label());
+            }
             // Issue #413: a declared step other than rtr's own is named with the optimizer.
             if let crate::TrustRegionStep::Conventional(request) = &config.trust_region_step {
                 fit.optimizer = format!(

@@ -12,6 +12,20 @@ use mantra_data::SegmentedPopulation;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::Result;
 
+/// Whether `entry_point`, a fitter's name as `FitConfig::validate_for` is given it, is one of the
+/// two quasi-Newton fitters: the ones that read a block schedule (issue #177).
+pub(crate) fn is_quasi_newton(entry_point: &str) -> bool {
+    [OptimizerKind::Bfgs, OptimizerKind::Lbfgs]
+        .iter()
+        .any(|kind| kind.spec().entry_point == entry_point)
+        || QUASI_NEWTON_METHODS.contains(&entry_point)
+}
+
+const QUASI_NEWTON_METHODS: [&str; 2] = [
+    "damped_bfgs_product_manifold",
+    "damped_lbfgs_product_manifold",
+];
+
 pub fn dot(a: &[f64], b: &[f64]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
@@ -302,7 +316,13 @@ fn quasi_newton_episode(
     let mut x_k = coordinates.to_vec();
     let dim = x_k.len();
 
-    let mut quasi_newton = QuasiNewton::new(dim, is_limited_memory.then_some(history_size));
+    let fresh = || QuasiNewton::new(dim, is_limited_memory.then_some(history_size));
+    let mut quasi_newton = fresh();
+    // Issue #177: a declared alternating schedule keeps one state per block.
+    let mut turns = config
+        .block_schedule
+        .map(|schedule| crate::block_schedule::Turns::new(schedule, &run.model, dim, fresh))
+        .transpose()?;
 
     // Issue #138: `run.gradient` records this (already-accepted) point's mode sensitivity for the
     // first outer iteration's line-search trials below, as in `run_descent`. At a point the
@@ -342,7 +362,10 @@ fn quasi_newton_episode(
         }
 
         // Descent direction p_k such that the candidate is x_k + alpha * p_k
-        let (p_k, g_dot_p) = quasi_newton.direction(&g_k);
+        let (p_k, g_dot_p) = match &turns {
+            Some(turns) => turns.direction(&g_k),
+            None => quasi_newton.direction(&g_k),
+        };
 
         // Backtracking line search with Armijo condition
         let search = armijo_backtrack(run, line_search, config.initial_step, g_dot_p, |alpha| {
@@ -405,13 +428,19 @@ fn quasi_newton_episode(
                 }
             };
             let y_k: Vec<f64> = next_g.iter().zip(&g_k).map(|(ng, g)| ng - g).collect();
-            quasi_newton.update(s_k, y_k);
+            match &mut turns {
+                Some(turns) => turns.accepted(s_k, &y_k),
+                None => quasi_newton.update(s_k, y_k),
+            }
 
             run.set_point(next);
             x_k = next_x;
             g_k = next_g;
             norm = l2_norm(&g_k);
         } else {
+            if turns.as_mut().is_some_and(|turns| turns.pass_when_stuck()) {
+                continue;
+            }
             if search.stopped_without_step(config, norm) {
                 return Ok(EpisodeEnd::new(
                     true,
@@ -445,7 +474,7 @@ pub fn fit_bfgs(
         policy,
         config,
         (
-            "damped_bfgs_product_manifold",
+            QUASI_NEWTON_METHODS[0],
             "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
         ),
         false,
@@ -471,7 +500,7 @@ pub fn fit_lbfgs(
         policy,
         config,
         (
-            "damped_lbfgs_product_manifold",
+            QUASI_NEWTON_METHODS[1],
             "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
         ),
         true,

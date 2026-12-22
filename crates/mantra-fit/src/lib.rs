@@ -7,6 +7,7 @@ mod adaptive_closure;
 pub mod any_fit;
 mod bfgs;
 mod block_evaluations;
+pub mod block_schedule;
 mod capabilities;
 mod catalog;
 mod chart;
@@ -134,9 +135,9 @@ pub use importance::{
     IMPORTANCE_SAMPLING_OBJECTIVE,
 };
 pub use importance_em::{
-    fit_importance_em, AscentRule, ImportanceEmAscent, ImportanceEmFitResult,
-    ImportanceEmIteration, ImportanceEmPolicy, ImportanceEmStop, ProposalPolicy,
-    IMPORTANCE_EM_OBJECTIVE,
+    fit_importance_em, AscentRule, ConditionalMaximizationMethod, ImportanceEmAscent,
+    ImportanceEmFitResult, ImportanceEmIteration, ImportanceEmPolicy, ImportanceEmStop,
+    ProposalPolicy, IMPORTANCE_EM_OBJECTIVE,
 };
 pub use intrinsic_hessian::fit_rtr_intrinsic_experimental;
 pub use iterative_two_stage::{

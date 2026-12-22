@@ -520,6 +520,12 @@ fn validate_structured_request(
             "the recovery stages are single-level stages",
         );
     }
+    if config.block_schedule.is_some() {
+        return refuse(
+            "a block schedule",
+            "alternating network and population blocks are a single-level fit's (issue #177)",
+        );
+    }
     if config.latent_start.is_some() {
         return refuse(
             "a latent seed",

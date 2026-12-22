@@ -417,6 +417,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     // Issue #304: two importance-sampling EM iterates of 100 draws per subject, every subject's
     // draws and the ascent rule's terms in parallel over subjects, then the final evaluation.
+    let variational_config = FitConfig {
+        population_objective: mantra_fit::PopulationObjective::GaussianVariationalBound,
+        variational: Some(mantra_fit::VariationalPolicy {
+            iterations: 2,
+            evaluation_draws: 20,
+            ..mantra_fit::VariationalPolicy::default()
+        }),
+        ..FitConfig::default()
+    };
     let importance_em_config = FitConfig {
         population_objective: mantra_fit::PopulationObjective::ImportanceSamplingEm,
         importance_em: Some(mantra_fit::ImportanceEmPolicy {
@@ -638,6 +647,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Saem,
         ImportanceSampling,
         ImportanceEm,
+        Variational,
         PosteriorSampling,
         SupportDistribution,
     }
@@ -735,6 +745,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "importance-em",
             PolicyVariant::ImportanceEm,
         ),
+        // Issue #55: two profiled iterations of the variational stage, every subject's posterior
+        // searched on the subject axis.
+        (
+            OptimizerKind::Variational,
+            "variational",
+            PolicyVariant::Variational,
+        ),
         // Issue #304: two chains of ten warm-up and ten retained transitions per sampler, the
         // chains on the chain axis and every potential's subjects inside each chain's worker.
         (
@@ -789,6 +806,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             | PolicyVariant::Saem
             | PolicyVariant::ImportanceSampling
             | PolicyVariant::ImportanceEm
+            | PolicyVariant::Variational
             | PolicyVariant::PosteriorSampling
             | PolicyVariant::SupportDistribution => (&single_policy, &parallel_policy),
             PolicyVariant::RtrMatrixFree => (
@@ -809,6 +827,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::Saem => &saem_config,
             PolicyVariant::ImportanceSampling => &importance_config,
             PolicyVariant::ImportanceEm => &importance_em_config,
+            PolicyVariant::Variational => &variational_config,
             PolicyVariant::PosteriorSampling => &posterior_config,
             PolicyVariant::SupportDistribution => &support_config,
             _ => &optimizer_config,

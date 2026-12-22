@@ -2283,6 +2283,12 @@ enum Command {
         /// clipped.
         #[arg(long)]
         trust_region_bounds: Option<PathBuf>,
+        /// Alternating updates of a neural model's weights and its other population parameters
+        /// (issue #177), as `NETWORK,POPULATION` steps per turn, for example `5,5`: `bfgs` and
+        /// `lbfgs` only, on the same objective and the same convergence test. Absent, every
+        /// coordinate moves at once. The result's optimizer names it.
+        #[arg(long, value_name = "NETWORK,POPULATION")]
+        block_schedule: Option<String>,
         /// Issue #368: a group-LASSO request, required by `--optimizer group-lasso` and refused
         /// for every other optimizer: groups of real-domain fixed effects, the penalty `lambda`,
         /// each group's weight (the root of its size unless given) and each parameter's unit.
@@ -8405,6 +8411,7 @@ fn run(
             search_project,
             trust_region_step,
             trust_region_bounds,
+            block_schedule,
             group_lasso_request,
             population_objective,
             first_order_information,
@@ -8464,6 +8471,7 @@ fn run(
                 && search_request.is_none()
                 && trust_region_step == "riemannian"
                 && trust_region_bounds.is_none()
+                && block_schedule.is_none()
                 && group_lasso_request.is_none()
                 && population_prior.is_none();
             let stage_request: Option<fit::pipeline::StageFitRequest> =
@@ -8603,10 +8611,25 @@ fn run(
                 ),
                 (_, None) => fit::TrustRegionStep::Riemannian,
             };
+            let block_schedule = block_schedule
+                .map(|text| -> Result<fit::block_schedule::BlockSchedule> {
+                    let steps: Option<(usize, usize)> = text
+                        .split_once(',')
+                        .and_then(|(n, p)| Some((n.trim().parse().ok()?, p.trim().parse().ok()?)));
+                    let (network_steps, population_steps) = steps.with_context(|| {
+                        format!("--block-schedule takes two step counts, as `5,5`; got {text:?}")
+                    })?;
+                    Ok(fit::block_schedule::BlockSchedule {
+                        network_steps,
+                        population_steps,
+                    })
+                })
+                .transpose()?;
             let config = fit::FitConfig {
                 global_search,
                 group_lasso,
                 trust_region_step,
+                block_schedule,
                 fisher_rao,
                 iterative_two_stage,
                 saem,
