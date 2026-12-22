@@ -276,7 +276,11 @@ fn algebraic_variables_round_trip_as_algebraic_rules() {
     let (again, exported) = round_trip(&package);
     assert_eq!(exported.document.matches("<algebraicRule>").count(), 1);
     assert_eq!(exported.document.matches("<rateRule").count(), 2);
-    let held = exported.document.split(r#"<species id="H""#).nth(1).unwrap();
+    let held = exported
+        .document
+        .split(r#"<species id="H""#)
+        .nth(1)
+        .unwrap();
     let held = &held[..held.find("/>").unwrap()];
     assert!(held.ends_with(r#"constant="true""#), "{held}");
     assert!(

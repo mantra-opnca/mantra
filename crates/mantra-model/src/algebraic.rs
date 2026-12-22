@@ -728,11 +728,8 @@ fn consistent_start(problem: &mut ValueProblem<'_>, guess: &[f64]) -> Result<Vec
     // guess's weight is `ABSOLUTE_SCALE`, under which a root reached to rounding (a step of 1e-17
     // at a value of 0.9) still read as far from converged, and the search refused it because no
     // step could lower a residual already at rounding (SBML Test Suite cases 00534 and 00570).
-    let weights_at = |z: &[f64]| -> Vec<f64> {
-        z.iter()
-            .map(|value| value.abs() + ABSOLUTE_SCALE)
-            .collect()
-    };
+    let weights_at =
+        |z: &[f64]| -> Vec<f64> { z.iter().map(|value| value.abs() + ABSOLUTE_SCALE).collect() };
     let mut z = guess.to_vec();
     let mut residual = problem.residual(&z)?;
     // Each constraint's residual over its row's scale at the guess, held for the whole search so
