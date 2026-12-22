@@ -3409,6 +3409,7 @@ differential-classes-spike:
     cargo run --release -p mantra-engine --example differential_dde_spike
     cargo run --release -p mantra-engine --example differential_sde_spike
     python3 validation/differential_classes/scripts/classify_sbml_algebraic.py
+    python3 validation/scripts/plot_differential_classes.py .
     python3 validation/scripts/render_differential_classes.py .
     python3 validation/scripts/verify_differential_classes.py .
 

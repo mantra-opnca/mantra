@@ -67,6 +67,11 @@ error it can measure. That floor is the "reference gradient resolution" column b
 
 ### Accuracy at rtol 1e-8
 
+![DAE: value error against tolerance by route and integrator](assets/dae_accuracy.svg)
+
+Every tolerance of the run, not only 1e-8: route (a) on each integrator and route (b) on BDF against the
+independent oracles, and each run that did not solve as a cross in the band above the data.
+
 The table shows each route at rtol 1e-8 from a consistent start, with the sensitivities in the
 step-size test. Second-order rows use the central-difference Newton matrix.
 
@@ -270,6 +275,11 @@ The oracle does no time stepping and no spatial discretization. It shares only t
 definitions.
 
 ### Spatial convergence
+
+![PDE: spatial convergence and the cost of the Jacobian's linear solve](assets/pde_convergence_cost.svg)
+
+Left, each case's error at a point and over a region as the mesh doubles, beside a slope-2 line; right, the
+BDF solve's median time with the dense and the sparse LU (the table under "Cost and memory as N grows").
 
 The table shows zero flux with linear decay, solved by the matrix exponential (exact in time).
 Each error is the largest over the record times 0.5 to 8 h.
@@ -522,6 +532,12 @@ Derivative references are Richardson-extrapolated central differences of those o
 no stepper, history store or breakpoint logic with the method.
 
 ### Convergence to the closed form
+
+![DDE: error against tolerance by breakpoint policy, and the error after a bolus](assets/dde_breakpoints.svg)
+
+Left, the closed-form problem on the production (quintic) history store by integrator and breakpoint policy,
+the cubic store faint; right, the bolus problem's error at each output under the four breakpoint variants
+(the table under "Restarts and a bolus's breakpoints").
 
 The fixture is $y' = -y(t - 1)$, $\phi = 1$, on $[0, 10]$. Each cell gives the largest error over
 19 outputs, with the step count in brackets. Column headers are the tolerance (rtol = atol).
@@ -822,6 +838,12 @@ recursion, exponential or carrier with the filter. Simulation orders are checked
 OU transition and the exact GBM path.
 
 ### Simulation
+
+![SDE: strong and weak orders, and the correlation of the two noises as the sampling gap grows](assets/sde_orders_identifiability.svg)
+
+Left and middle, Euler-Maruyama's strong and weak errors against the step beside slope lines; right, the
+correlation of the process and measurement noise scales from the exact Kalman information as the records
+spread out (the table under "Process against measurement noise").
 
 The test processes are OU ($\theta = 2$) and GBM, with base grid $h = 0.25$. Levels 0 to 8 halve
 the step, all on the same tree.
