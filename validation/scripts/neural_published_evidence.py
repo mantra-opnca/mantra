@@ -1,0 +1,589 @@
+#!/usr/bin/env python3
+"""The published neural ODE benchmark (issue #448): checks, smoke fits and the arm A study.
+
+    python3 validation/scripts/neural_published_evidence.py --mode smoke [--baaz-work DIR]
+    python3 validation/scripts/neural_published_evidence.py --mode full --splits 0-9 --seeds 1-3
+
+`smoke` verifies every right-hand side, then runs short fits on split 0's training subjects and
+rehearses the scoring on simulated subjects. It fits and scores no held-out subject. `full` scores held-out
+subjects, so it refuses to start until `predeclared.json` has the status `frozen`.
+"""
+
+import argparse
+import concurrent.futures
+import csv
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import neural_published_models as models  # noqa: E402
+import neural_published_reference as reference  # noqa: E402
+from evidence_provenance import stamp  # noqa: E402
+from evidence_tier import add_mode_argument, report_path  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+STUDY = ROOT / "validation/neural_published"
+WORK = ROOT / "target/neural_published"
+TIMES = [0.25, 0.5, 1.0, 2.0, 4.0, 7.0, 12.0, 24.0]
+SCALE = 0.01
+TRAIN = 8
+# The effects of the reduced Laplace fit, whose other 54 weights stay at their pooled values: the
+# absorption network's output layer, the elimination network's output bias and first output weight.
+# No more than eight, the training subjects: MANTRA refuses a Laplace fit with more variances.
+REDUCED = [f"AA_W2_{i}" for i in range(1, 6)] + ["AA_B2", "CC_B2", "CC_W2_1"]
+
+
+# ------------------------------------------------------------------ data and tools
+
+
+def theoph():
+    """R's datasets::Theoph, exported at run time; the samples at time zero are left out (Monolix's
+    copy has none, and no model here can predict a nonzero one)."""
+    path = WORK / "Theoph.csv"
+    subprocess.run(["Rscript", "-e", f'write.csv(datasets::Theoph, "{path}", row.names = FALSE)'],
+                   check=True, capture_output=True)
+    subjects = {}
+    with open(path, newline="") as f:
+        for r in csv.DictReader(f):
+            s = subjects.setdefault(int(r["Subject"]), {"id": int(r["Subject"]),
+                                                        "dose": float(r["Dose"]), "times": [],
+                                                        "values": []})
+            if float(r["Time"]) > 0:
+                s["times"].append(float(r["Time"]))
+                s["values"].append(float(r["conc"]))
+    return [subjects[k] for k in sorted(subjects)]
+
+
+def split(ids, number):
+    """Training and held-out subjects of a split: the subjects ordered by a keyed hash."""
+    order = sorted(ids, key=lambda i: hashlib.sha256(f"neural_published:{number}:{i}".encode()).digest())
+    return sorted(order[:TRAIN]), sorted(order[TRAIN:])
+
+
+class Mantra:
+    def __init__(self, binary, folder):
+        self.binary, self.folder = str(binary), Path(folder)
+        self.folder.mkdir(parents=True, exist_ok=True)
+
+    def write(self, name, document):
+        path = self.folder / name
+        path.write_bytes(json.dumps(document).encode())
+        return str(path)
+
+    def call(self, argv, timeout):
+        start = time.monotonic()
+        try:
+            done = subprocess.run([self.binary, *argv], capture_output=True, text=True,
+                                  timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return None, f"stopped at the {timeout} s limit", time.monotonic() - start
+        seconds = time.monotonic() - start
+        if done.returncode:
+            return None, done.stderr.strip()[-600:], seconds
+        return json.loads(done.stdout), None, seconds
+
+    def simulate(self, package, dose, times=TIMES, covariate=True):
+        """Typical concentrations: every random effect at zero."""
+        events = models.event_document([{"id": "s", "dose": dose, "times": times,
+                                         "values": [1.0] * len(times)}], covariate)
+        records, error, _ = self.call(["simulate", self.write("sim.model.json", package),
+                                       self.write("sim.events.json", events)], 120)
+        if error:
+            return error
+        return np.array([r["prediction"] for r in records])
+
+    def fit(self, name, package, subjects, options, timeout, covariate=True, threads=4):
+        document, error, seconds = self.call(
+            ["fit", self.write(f"{name}.model.json", package),
+             self.write(f"{name}.events.json", models.event_document(subjects, covariate)),
+             "--no-uncertainty", "--threads", str(threads), *options], timeout)
+        entry = {"name": name, "options": [o for o in options if "/" not in o], "seconds": seconds,
+                 "subjects": len(subjects)}
+        if error:
+            return entry | {"status": "failed", "reason": error}
+        (self.folder / f"{name}.fit.json").write_bytes(json.dumps(document).encode())
+        return entry | summary(document)
+
+
+def summary(document):
+    """What a fit result or a pipeline stage's result (the variational one) says of itself."""
+    if "payload" in document:
+        document = document["payload"]["result"]
+    return {"status": "converged" if document["converged"] else "not_converged",
+            "stop": document.get("stop"), "objective_name": document.get("objective_name"),
+            "objective": document["objective"], "optimizer": document["optimizer"],
+            "iterations": len(document.get("iterations", [])),
+            "observation_trace": [i["observation"] for i in document.get("iterations", [])
+                                  if "observation" in i],
+            "estimates": estimates(document)}
+
+
+def estimates(document):
+    """{"parameters": {id: value}, "omega": {effect: variance}} of a fit result's model."""
+    model = document["model"].get("scientific_model", document["model"])
+    omega = {}
+    for block in model["random_effects"]:
+        for i, effect in enumerate(block["effects"]):
+            omega[effect] = block["covariance"][i][i]
+    return {"parameters": {p["id"]: p["value"] for p in model["parameters"]}, "omega": omega}
+
+
+def nlmixr2(folder, name, values, random, subjects, settings, timeout):
+    """The exact ReLU model in nlmixr2, a different tool standing in for Monolix."""
+    request = {"values": dict(zip(reference.NAMES, map(float, values), strict=True)),
+               "random": list(random), "predict": [{"id": 1, "dose": 4.4, "time": t} for t in TIMES],
+               "data": [{"id": s["id"], "dose": s["dose"], "time": t, "dv": y} for s in subjects
+                        for t, y in zip(s["times"], s["values"], strict=True)],
+               "omega_sd": 0.1, "sigma_add": 0.5, "sigma_prop": 0.1, "cores": 4, "seed": 1,
+               "simulate_only": False} | settings
+    source, target = Path(folder) / f"{name}.request.json", Path(folder) / f"{name}.result.json"
+    source.write_bytes(json.dumps(request).encode())
+    target.unlink(missing_ok=True)
+    start = time.monotonic()
+    try:
+        done = subprocess.run(["Rscript", str(ROOT / "validation/scripts/neural_published_nlmixr2.R"),
+                               str(source), str(target)], capture_output=True, text=True,
+                              timeout=timeout)
+        reason = done.stderr.strip()[-600:]
+    except subprocess.TimeoutExpired:
+        reason = f"stopped at the {timeout} s limit"
+    if not target.exists():
+        return {"status": "failed", "reason": reason, "seconds": time.monotonic() - start}
+    return json.loads(target.read_text())
+
+
+# ------------------------------------------------------------------ scoring
+
+
+def neural_scorer(parameters, sds, sigma_add, sigma_prop, activation, scale):
+    """(typical, forecast): the typical concentrations, and those at `later` given a subject's
+    observations. Both tools' fits are scored by this one independent program."""
+    values = np.array([parameters[n] for n in reference.NAMES])
+
+    def typical(dose, times):
+        return reference.predict_with_sensitivities(values, dose, times, activation, scale)[0]
+
+    def forecast(dose, times, observed, later):
+        eta, _, converged = reference.conditional_mode(
+            values, sds, sigma_add, sigma_prop,
+            {"dose": dose, "times": times, "values": observed}, activation, scale)
+        full = values.copy()
+        full[[reference.NAMES.index(n) for n in sds]] += eta
+        return reference.predict_with_sensitivities(full, dose, later, activation, scale)[0], converged
+
+    return typical, forecast
+
+
+def mechanistic_scorer(parameters, omega, sigma_add, sigma_prop):
+    names = list(models.MECHANISTIC)
+    typical_values = np.array([parameters[n] for n in names])
+    sds = np.array([omega[f"ETA_{n}"] ** 0.5 for n in names])
+
+    def typical(dose, times):
+        return reference.oral_two_compartment(*typical_values, dose, times)
+
+    def forecast(dose, times, observed, later):
+        observed = np.asarray(observed)
+
+        def objective(x):
+            c = reference.oral_two_compartment(*(typical_values * np.exp(sds * x)), dose, times)
+            v = sigma_add**2 + (sigma_prop * c) ** 2
+            return 0.5 * np.sum((observed - c) ** 2 / v + np.log(2 * np.pi * v)) + 0.5 * x @ x
+
+        found = reference.minimize(objective, np.zeros(len(names)), method="BFGS")
+        return (reference.oral_two_compartment(*(typical_values * np.exp(sds * found.x)), dose,
+                                               later), bool(np.abs(found.jac).max() < 1e-2))
+
+    return typical, forecast
+
+
+def score(scorer, subjects):
+    """The source's two evaluations. Primary: typical predictions of every observation. Secondary:
+    for each m, each subject's observations after its first m are predicted from its conditional mode
+    given those m alone; the errors at one m are pooled, and the median over m is the summary."""
+    typical, forecast = scorer
+    primary = [typical(s["dose"], s["times"]) for s in subjects]
+    observed = np.concatenate([s["values"] for s in subjects])
+    out = {"primary": {"mse": reference.mse(np.concatenate(primary), observed),
+                       "mrae": reference.mrae(np.concatenate(primary), observed)},
+           "prefix": [], "searches": 0, "searches_not_converged": 0}
+    for m in range(1, max(len(s["times"]) for s in subjects)):
+        predicted, later = [], []
+        for s in subjects:
+            if len(s["times"]) <= m:
+                continue
+            p, converged = forecast(s["dose"], s["times"][:m], s["values"][:m], s["times"][m:])
+            out["searches"] += 1
+            out["searches_not_converged"] += not converged
+            predicted.extend(p)
+            later.extend(s["values"][m:])
+        out["prefix"].append({"m": m, "records": len(later), "mse": reference.mse(predicted, later),
+                              "mrae": reference.mrae(predicted, later)})
+    out["secondary"] = {k: float(np.median([p[k] for p in out["prefix"]])) for k in ("mse", "mrae")}
+    return out
+
+
+# ------------------------------------------------------------------ smoke
+
+
+def largest(a, b):
+    """The largest difference, or the reason one side has no solution."""
+    for side in (a, b):
+        if isinstance(side, str):
+            return side
+    return float(np.max(np.abs(np.asarray(a) - np.asarray(b))))
+
+
+def check_right_hand_sides(mantra, folder):
+    """Every writing of the model against the exact piecewise solution, and controls: a deliberately
+    wrong equation must differ by far more than the tolerance."""
+    rows, controls, grid = [], [], []
+    tolerance = {"reference": 1e-9, "mantra": 1e-5, "nlmixr2": 1e-6}
+    for seed in range(1, 6):
+        values, dose = reference.initial_values(seed), 4.4
+        exact = reference.exact_flow(values, dose, TIMES)[:, 1]
+        smooth = reference.integrate(values, dose, TIMES, reference.scaled_softplus(SCALE))[:, 1]
+        dense = mantra.simulate(models.dense_package(values, SCALE), dose)
+        scalar = mantra.simulate(models.scalar_package(values, scale=SCALE), dose)
+        effects = mantra.simulate(models.scalar_package(values, scale=SCALE, random=REDUCED), dose)
+        r = nlmixr2(folder, "check", values, [], [], {"simulate_only": True}, 300)
+        found = {
+            "reference: adaptive solve against the exact ReLU solution":
+                ("reference", largest(reference.integrate(values, dose, TIMES)[:, 1], exact)),
+            "MANTRA, scalar relu, against the exact ReLU solution":
+                ("mantra", largest(mantra.simulate(models.scalar_package(values, "relu"), dose), exact)),
+            "MANTRA, scalar softplus, against the reference at the same scale":
+                ("mantra", largest(scalar, smooth)),
+            "MANTRA, scalar form with effects at zero, against the same without":
+                ("mantra", largest(effects, scalar)),
+            "MANTRA, four declared networks, against the scalar form":
+                ("mantra", largest(dense, scalar)),
+            "nlmixr2 (rxode2), ReLU, against the exact ReLU solution":
+                ("nlmixr2", largest(r["start_prediction"], exact))}
+        rows += [{"seed": seed, "check": k, "tolerance": tolerance[t],
+                  "largest_difference": None if isinstance(d, str) else d,
+                  "failure": d if isinstance(d, str) else None,
+                  "passed": not isinstance(d, str) and d <= tolerance[t]}
+                 for k, (t, d) in found.items()]
+        for s in (0.1, 0.03, 0.01, 0.003):
+            d = largest(reference.integrate(values, dose, TIMES, reference.scaled_softplus(s))[:, 1],
+                        exact)
+            grid.append({"seed": seed, "scale": s, "largest_difference": d,
+                         "largest_concentration": float(np.max(np.abs(exact)))})
+        for name, wrong in wrong_equations(values, dose).items():
+            d = largest(wrong, exact)
+            controls.append({"seed": seed, "control": name, "largest_difference": d,
+                             "detected": d > 100 * tolerance["mantra"]})
+    mechanistic = {k: v for k, (v, _) in models.MECHANISTIC.items()}
+    d = largest(mantra.simulate(models.mechanistic_package(), 4.4, covariate=False),
+                reference.oral_two_compartment(*mechanistic.values(), 4.4, TIMES))
+    rows.append({"seed": None, "check": "MANTRA, two-compartment model, against a matrix exponential",
+                 "largest_difference": d, "tolerance": 1e-8, "passed": d <= 1e-8})
+    return {"checks": rows, "controls": controls, "smoothing": grid}
+
+
+def wrong_equations(values, dose):
+    from scipy.integrate import solve_ivp
+
+    nets = reference.layers(values)
+
+    def solve(f, start=(dose, 0.0)):
+        return solve_ivp(f, (0, TIMES[-1]), start, method="DOP853", rtol=1e-9, atol=1e-11,
+                         t_eval=TIMES).y[1]
+
+    def flux(t, y):
+        return reference.fluxes(nets, t, y[0], y[1])
+
+    def absorbed(f):
+        return dose * f["AT"] + f["AA"]
+
+    def reversed_flux(t, y):
+        f = flux(t, y)
+        return [-absorbed(f), absorbed(f) - f["CC"] + dose * f["CT"]]
+
+    def no_dose_factor(t, y):
+        f = flux(t, y)
+        return [-absorbed(f), f["AT"] + f["AA"] + f["CC"] + dose * f["CT"]]
+
+    def absorption_reads_central(t, y):
+        f = flux(t, y) | {"AA": reference.fluxes(nets, t, y[1], y[1])["AA"]}
+        return [-absorbed(f), absorbed(f) + f["CC"] + dose * f["CT"]]
+
+    def right(t, y):
+        f = flux(t, y)
+        return [-absorbed(f), absorbed(f) + f["CC"] + dose * f["CT"]]
+
+    return {"elimination network's sign reversed": solve(reversed_flux),
+            "dose factor missing from the central balance (the R script's comment)":
+                solve(no_dose_factor),
+            "absorption network reads the central state (the NONMEM file)":
+                solve(absorption_reads_central),
+            "dose counted twice": solve(right, (2 * dose, 0.0))}
+
+
+def simulated_subjects():
+    """Two subjects from the mechanistic model with 10% noise: the scoring's rehearsal data."""
+    rng, times = np.random.default_rng(448), TIMES[2:7]
+    out = []
+    for k in range(2):
+        p = [v * np.exp(0.2 * rng.standard_normal()) for v, _ in models.MECHANISTIC.values()]
+        dose = 3.5 + 0.5 * k
+        c = reference.oral_two_compartment(*p, dose, times)
+        out.append({"id": k + 1, "dose": dose, "times": times,
+                    "values": list(c * (1 + 0.1 * rng.standard_normal(len(c))))})
+    return out
+
+
+def check_scoring(fits):
+    """The scoring on simulated subjects, and that a forecast cannot read a later observation."""
+    subjects, out = simulated_subjects(), {}
+    for name, scorer in fits.items():
+        out[name] = score(scorer, subjects)
+        altered = [dict(s, values=s["values"][:3] + [9.9] * (len(s["times"]) - 3)) for s in subjects]
+        a, b = ([scorer[1](s["dose"], s["times"][:3], s["values"][:3], s["times"][3:])[0]
+                 for s in group] for group in (subjects, altered))
+        out[name]["forecast_unchanged_by_later_observations"] = bool(np.array_equal(a, b))
+    return out
+
+
+def variability_cost(mantra, values, subject):
+    """One subject's LaplaceContinuous evaluation as the number of random effects grows."""
+    rows = []
+    order = REDUCED + [n for n in reference.NAMES if n not in REDUCED]
+    for q in (2, 8, 16, 31, 62):  # stops at the first failure
+        document, error, seconds = mantra.call(
+            ["evaluate-population", mantra.write("cost.model.json", models.scalar_package(
+                values, scale=SCALE, random=order[:q])),
+             mantra.write("cost.events.json", models.event_document([subject]))], 120)
+        rows.append({"effects": q, "seconds": seconds, "status": "failed" if error else "evaluated",
+                     "reason": error, "objective": document and document["objective"]})
+        if error:
+            break
+    return rows
+
+
+def held(mantra, targets):
+    return ["--held-request", mantra.write("held.json", {
+        "schema_version": "mantra.held-parameter-request/v1alpha1", "held": targets})]
+
+
+def fit_reduced(mantra, pooled, training, iterations, timeout, threads=4):
+    """LaplaceContinuous with eight effects. The gradient is a fourth-order solve in every free weight,
+    so the weights without an effect are held at the pooled fit's values."""
+    package = models.scalar_package([pooled[n] for n in reference.NAMES], scale=SCALE, random=REDUCED)
+    keep = [{"kind": "parameter", "id": n} for n in reference.NAMES if n not in REDUCED]
+    return mantra.fit("reduced", package, training,
+                      ["--optimizer", "lbfgs", "--max-iterations", str(iterations),
+                       *held(mantra, keep)], timeout, True, threads)
+
+
+def fit_all_effects(mantra, pooled, training, iterations, seed, timeout, threads=4):
+    """Every weight with its own additive effect, as the source. The objective is a variational bound,
+    not a marginal likelihood, and fresh draws never give a convergence test."""
+    package = models.scalar_package([pooled[n] for n in reference.NAMES], scale=SCALE,
+                                    random=reference.NAMES)
+    rules = {"seed": seed, "family": {"kind": "mean_field"}, "draws": 2, "draw_rule": "fresh",
+             "schedule": {"kind": "joint", "optimizer": "adam"},
+             "posterior_optimizer": "natural_gradient",
+             "adam": {"learning_rate": 0.02, "final_learning_rate": 0.002},
+             "posterior_start": "prior", "iterations": iterations, "gradient_tolerance": 1e-3,
+             "posterior_tolerance": 1e-5, "evaluation_draws": 20}
+    return mantra.fit("all_effects", package, training,
+                      ["--optimizer", "variational", "--population-objective",
+                       "gaussian-variational-bound", "--ode-gradient", "checkpointed_adjoint",
+                       "--variational-request", mantra.write("variational.json", rules)],
+                      timeout, True, threads)
+
+
+NO_START = {"status": "failed", "reason": "the pooled fit gave no start"}
+ADJOINT = ["--optimizer", "lbfgs", "--ode-gradient", "checkpointed_adjoint"]
+
+
+def smoke(args, mantra, folder):
+    subjects = {s["id"]: s for s in theoph()}
+    train, held = split(sorted(subjects), 0)
+    training = [subjects[i] for i in train]
+    print("right-hand sides", flush=True)
+    report = {"right_hand_sides": check_right_hand_sides(mantra, folder)}
+    report["initialization"] = [
+        {"seed": seed, "convention": name, "active": reference.active_fractions(v)}
+        for seed in range(1, 11) for name, v in (
+            ("paper", reference.initial_values(seed)),
+            ("r_script", reference.script_bias_convention(reference.initial_values(seed))))]
+    report["split_0"] = {"train": train, "held_out": held}
+    values = reference.initial_values(1)
+    print("fits", flush=True)
+    fits = {"mechanistic": mantra.fit("mechanistic", models.mechanistic_package(), training,
+                                      ["--optimizer", "bfgs", "--max-iterations", "200"], 300, False),
+            "population": mantra.fit("population", models.scalar_package(values, scale=SCALE),
+                                     training, [*ADJOINT, "--max-iterations",
+                                                str(args.iterations)], 850)}
+    pooled = fits["population"].get("estimates", {}).get("parameters")
+    fits["reduced"] = fit_reduced(mantra, pooled, training, args.reduced, 600) if pooled else NO_START
+    fits["all_effects"] = (fit_all_effects(mantra, pooled, training, args.variational, 1, 850)
+                           if pooled else NO_START)
+    print("nlmixr2", flush=True)
+    fits["nlmixr2_saem"] = nlmixr2(folder, "saem", values, reference.NAMES, training,
+                                   {"nBurn": args.saem[0], "nEm": args.saem[1]}, 850)
+    report["fits"] = fits
+    print("cost", flush=True)
+    report["variability_cost"] = variability_cost(mantra, values, training[0])
+    print("scoring", flush=True)
+    report["scoring_rehearsal"] = check_scoring(scorers(fits))
+    report["curves"] = curves(fits, training)
+    if args.baaz_work:
+        import neural_published_baaz as baaz
+
+        rows = baaz.theoph(WORK / "Theoph.csv")
+        summary = json.loads((Path(args.baaz_run) / "summary.json").read_text())
+        ours = baaz.recompute(args.baaz_run, rows, summary["requested_random_splits"])
+        history = []
+        for path in sorted(Path(args.baaz_run).glob("splits/*/training_history.csv")):
+            with open(path, newline="") as f:
+                history.append([float(r["duration"]) for r in csv.DictReader(f, delimiter=";")
+                                if r["split"] == "train"])
+        report["baaz_pilot"] = {
+            "commit": baaz.LATER, "authors_summary": summary, "recomputed": ours,
+            "largest_difference": max(abs(ours[k] - summary[k]) for k in ours
+                                      if k in summary and isinstance(ours[k], float)),
+            "epoch_seconds": [float(np.median(h)) for h in history],
+            "paper_tag": baaz.probe_tag(args.baaz_work)}
+    return report
+
+
+def scorers(fits):
+    """A scorer for every fit that ended with estimates."""
+    out = {}
+    for name, effects in (("reduced", REDUCED), ("all_effects", reference.NAMES), ("mechanistic", None)):
+        fit = fits.get(name, {})
+        if "estimates" in fit:
+            p, omega = fit["estimates"]["parameters"], fit["estimates"]["omega"]
+            sigmas = p["SIGMA_ADD"], p["SIGMA_PROP"]
+            out[name] = (mechanistic_scorer(p, omega, *sigmas) if name == "mechanistic" else
+                         neural_scorer(p, {n: omega[f"ETA_{n}"] ** 0.5 for n in effects}, *sigmas,
+                                       "softplus", SCALE))
+    saem = fits.get("nlmixr2_saem", {})
+    if saem.get("status") == "completed_schedule":
+        p, omega = saem["estimates"], saem["omega"]
+        out["nlmixr2_saem"] = neural_scorer(
+            p, {n: omega[f"eta_{n}"] ** 0.5 for n in reference.NAMES}, p["add_sd"], p["prop_sd"],
+            "relu", None)
+    return out
+
+
+def curves(fits, training):
+    """Typical curves at the training subjects' mean dose, for the figure."""
+    dose = float(np.mean([s["dose"] for s in training]))
+    grid = np.linspace(0.05, 24.5, 200)
+    lines = {}
+    if "estimates" in fits["population"]:
+        p = fits["population"]["estimates"]["parameters"]
+        lines["population"] = reference.integrate(np.array([p[n] for n in reference.NAMES]), dose, grid,
+                                                  reference.scaled_softplus(SCALE))[:, 1].tolist()
+    for name, (typical, _) in scorers(fits).items():
+        lines[name] = np.asarray(typical(dose, grid)).tolist()
+    return {"dose": dose, "times": grid.tolist(), "typical": lines, "training": training}
+
+
+# ------------------------------------------------------------------ full (refused until frozen)
+
+
+def one(task):
+    """One split, seed and softplus scale: every arm fitted on the training subjects and scored on the
+    others. A run at another scale than the declared one fits the pooled and 62-effect forms alone."""
+    global SCALE
+    binary, number, seed, scale, budget = task
+    main_scale, SCALE = scale == budget["scale"], scale
+    folder = WORK / f"full/split_{number:02d}_seed_{seed:02d}_scale_{scale}"
+    done = folder / "result.json"
+    if done.exists():
+        return json.loads(done.read_text())
+    subjects = {s["id"]: s for s in theoph()}
+    train, held = split(sorted(subjects), number)
+    training, testing = ([subjects[i] for i in group] for group in (train, held))
+    mantra, values = Mantra(binary, folder), reference.initial_values(seed)
+    fits = {}
+    if main_scale and seed == budget["seeds"][0]:  # the mechanistic model has one start
+        fits["mechanistic"] = mantra.fit("mechanistic", models.mechanistic_package(), training,
+                                         ["--optimizer", "bfgs", "--max-iterations", "500"],
+                                         budget["seconds"], False, 1)
+    fits["population"] = mantra.fit("population", models.scalar_package(values, scale=SCALE), training,
+                                    [*ADJOINT, "--max-iterations", str(budget["population"])],
+                                    budget["seconds"], True, 1)
+    pooled = fits["population"].get("estimates", {}).get("parameters")
+    if main_scale:
+        fits["reduced"] = (fit_reduced(mantra, pooled, training, budget["reduced"], budget["seconds"],
+                                       1) if pooled else NO_START)
+        fits["nlmixr2_saem"] = nlmixr2(folder, "saem", values, reference.NAMES, training,
+                                       {"nBurn": budget["saem"][0], "nEm": budget["saem"][1],
+                                        "seed": seed, "cores": 1}, budget["seconds"])
+    fits["all_effects"] = (fit_all_effects(mantra, pooled, training, budget["variational"], seed,
+                                           budget["seconds"], 1) if pooled else NO_START)
+    scores = {}
+    for name, scorer in scorers(fits).items():
+        try:
+            scores[name] = score(scorer, testing)
+        except (ArithmeticError, ValueError) as error:
+            scores[name] = {"status": "failed", "reason": str(error)}
+    result = {"split": number, "seed": seed, "scale": scale, "train": train, "held_out": held, "fits": fits,
+              "scores": scores}
+    done.write_bytes(json.dumps(result).encode())
+    return result
+
+
+def numbers(text):
+    first, _, last = text.partition("-")
+    return list(range(int(first), int(last or first) + 1))
+
+
+def full(args, _mantra, _folder):
+    declared = json.loads((STUDY / "predeclared.json").read_text())
+    if declared["status"] != "frozen":
+        raise SystemExit("predeclared.json is a draft: its margins and failure limits are not "
+                         "reviewed, so no held-out subject may be scored")
+    form = declared["arm_a"]["smooth_form"]
+    budget = declared["arm_a"]["budget"] | {"seeds": numbers(args.seeds), "scale": form["scale"]}
+    seeds, sensitivity = numbers(args.seeds), form["sensitivity"]
+    tasks = [(args.mantra, n, s, form["scale"], budget) for n in numbers(args.splits) for s in seeds]
+    tasks += [(args.mantra, n, s, scale, budget) for scale in sensitivity["scales"]
+              for n in sensitivity["splits"] for s in seeds]
+    with concurrent.futures.ProcessPoolExecutor(args.workers) as pool:
+        return {"runs": list(pool.map(one, tasks))}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    add_mode_argument(parser)
+    parser.add_argument("--mantra", default=str(ROOT / "target/release/mantra"))
+    parser.add_argument("--iterations", type=int, default=300, help="smoke: population iterations")
+    parser.add_argument("--reduced", type=int, default=5, help="smoke: Laplace iterations")
+    parser.add_argument("--variational", type=int, default=100, help="smoke: Adam steps")
+    parser.add_argument("--saem", type=int, nargs=2, default=(60, 30), help="smoke: burn-in, EM")
+    parser.add_argument("--baaz-work", help="smoke: the directory `neural_published_baaz.py` prepared")
+    parser.add_argument("--baaz-run", help="smoke: its pilot's run directory")
+    parser.add_argument("--splits", default="0-9")
+    parser.add_argument("--seeds", default="1-3")
+    parser.add_argument("--workers", type=int, default=4)
+    args = parser.parse_args()
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    folder = WORK / args.mode
+    folder.mkdir(parents=True, exist_ok=True)
+    start = time.monotonic()
+    body = (smoke if args.mode == "smoke" else full)(args, Mantra(args.mantra, folder), folder)
+    report = stamp({"schema": "mantra.neural-published/v1", "issue": 448, "mode": args.mode}, ROOT)
+    report |= body | {"seconds": time.monotonic() - start}
+    path = report_path(STUDY / "reports", "neural_published", args.mode)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
+    print(path)
+
+
+if __name__ == "__main__":
+    main()

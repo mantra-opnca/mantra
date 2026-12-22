@@ -767,6 +767,9 @@
   "neural-prediction-optimizers": {
    "class": "heavy"
   },
+  "neural-published-smoke": {
+   "class": "record"
+  },
   "neural-roughness": {
    "class": "heavy"
   },

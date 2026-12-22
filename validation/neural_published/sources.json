@@ -1,0 +1,176 @@
+{
+ "schema": "mantra.neural-published-sources/v1",
+ "issue": 448,
+ "rule": "No file of either source is committed. neural_published_sources.py fetches arm A's files by URL and refuses one whose hash differs; neural_published_baaz.py clones arm B's repository and refuses a tree that is not an unmodified checkout of the pinned commit.",
+ "arm_a": {
+  "citation": "Bräm et al., CPT Pharmacometrics Syst Pharmacol, doi:10.1002/psp4.13265, PMC11706426",
+  "licence": "CC BY-NC-ND 4.0 (the article's own record): no copy or adaptation of its files is kept here",
+  "files": [
+   {
+    "file": "PMC11706426.1.txt",
+    "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC11706426.1/PMC11706426.1.txt",
+    "sha256": "e4439a4230fc66f2fa2b8eea312c28b89f817e88876d257814069dba18543e65",
+    "holds": "the article's text"
+   },
+   {
+    "file": "PMC11706426.1.pdf",
+    "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC11706426.1/PMC11706426.1.pdf",
+    "sha256": "86dc7c69a52882d8bc794aa67280131839e47f72c25f995027908a84fab549ab",
+    "holds": "the article"
+   },
+   {
+    "file": "PMC11706426.1.json",
+    "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC11706426.1/PMC11706426.1.json",
+    "sha256": "9ab88b21894189168e3e5b434788f069fac9ecc197eaaae16558601829e1aff2",
+    "holds": "the record, with the licence"
+   },
+   {
+    "file": "PSP4-14-5-s005.zip",
+    "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC11706426.1/PSP4-14-5-s005.zip",
+    "sha256": "62933c7487b2185e9161c25d523182a7bb5ebacf8b759e5cd54334c8862ba93a",
+    "holds": "Monolix model files and NONMEM control streams of every project"
+   },
+   {
+    "file": "PSP4-14-5-s007.docx",
+    "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC11706426.1/PSP4-14-5-s007.docx",
+    "sha256": "751bc404783bd365e1aa2f46dfbc3641f8503807b76420df5304f1f943f21fd7",
+    "holds": "supplementary text, Table S1's activation ranges"
+   },
+   {
+    "file": "PSP4-14-5-s008.r",
+    "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC11706426.1/PSP4-14-5-s008.r",
+    "sha256": "36ec81403cc25889d3b562e349f75aa895ea4af0a7eca0aa6b40a534e5ed27ed",
+    "holds": "the initialization script"
+   }
+  ],
+  "inside_the_zip": [
+   {
+    "file": "Monolix/theophylline_NODE_model.txt",
+    "sha256": "7014ad81427f1f1b3449d18f92ed940c4dfaff74a241810d02fa08ae5f662866",
+    "holds": "the right-hand side with its 62 inputs"
+   },
+   {
+    "file": "NONMEM/theoph_po_ind.ctl",
+    "sha256": "934325a46c29cf0e92470f2ce1d44389cd8bf84f4aedaee400294948d021e0df",
+    "holds": "a 62-THETA control stream, 27 of them fixed at zero with their OMEGAs"
+   }
+  ],
+  "read": [
+   "the article",
+   "the supplementary text",
+   "both theophylline model files",
+   "the initialization script"
+  ],
+  "not_read": [
+   "the supplementary figures (s001 to s004, s006), not fetched",
+   "the other projects' model files, beyond their names",
+   "the earlier low-dimensional neural ODE paper the article cites as its reference 5"
+  ],
+  "data": {
+   "used": "R's datasets::Theoph, exported at run time",
+   "compared_with": [
+    {
+     "url": "https://raw.githubusercontent.com/nlmixr2/monolix2rx/3b3b78ca971d4782d8f1280b7a700fc14d1445fd/inst/theo/data/theophylline_data.txt",
+     "sha256": "b35e336b6ca2678466ddaa909d42c5282c1fe734015a5a3875f94634768d9824",
+     "holds": "a public copy of Monolix's demonstration data set"
+    },
+    {
+     "url": "https://raw.githubusercontent.com/simulations-plus/mlxModelFinder/b8b8236c6f3a1c23eadeb3c86eeb572b05c5fc71/bench/projects/Theoph_demo.csv",
+     "sha256": "a3ee7cdeed70b315bccfd7b1d3705431ba121dac44833d8bd3c1652f0db2e675",
+     "holds": "a second public copy"
+    }
+   ],
+   "result": "The 120 observations after time zero, the doses in mg/kg and the weights are identical, row by row. R holds 12 more samples at time zero (nonzero for subjects 1, 7 and 10). The comparison is with public copies, not with an installed Monolix."
+  },
+  "parameter_count": {
+   "count": 62,
+   "reconciliation": "Two networks of a state have 5 input weights, 5 biases, 5 output weights and 1 output bias (16 each); two networks of time have no output bias (15 each): 2 x 16 + 2 x 15 = 62. The Monolix file lists 62 inputs and the NONMEM file 62 THETAs. 64 is what an output bias on all four networks would give."
+  },
+  "contradictions": [
+   "The R script sets a time unit's bias to -(w^2) t_act; the model's unit is max(0, -w^2 t + b), so equation 8 needs +w^2 t_act. With the script's sign no time unit is active at any t >= 0 and both time networks start at exactly zero.",
+   "The R script draws the central network's activation points from the time range and the central time network's from the concentration range; Table S1 has them the other way round.",
+   "The R script's header comment leaves the dose factor out of the absorption-time network's term in the central balance; the Monolix file and equation 16 have it.",
+   "The NONMEM file's absorption network reads A(1), the central amount, where the Monolix file and equation 15 read the depot.",
+   "The text says weights are drawn between -0.3 and 0.3; the script draws them without replacement from 12 discrete values.",
+   "The text starts the random effects' standard deviations between 0.1 and 0.01; the script writes 0.1 for all.",
+   "Table S1 gives the depot's range as an amount; the values only fit mg/kg (the doses are 3.1 to 5.86 mg/kg)."
+  ],
+  "missing": [
+   "the Monolix projects: which weights carry a random effect, the residual model and the SAEM settings are not verifiable",
+   "which subjects were held out, the seed, and how 70% of 12 was rounded",
+   "the data sets",
+   "the comparator's parameters beyond 'two compartments, first-order absorption', and its variability model",
+   "the trained Monolix weights",
+   "how the secondary evaluation treats subjects with different numbers of observations"
+  ],
+  "published": {
+   "primary": {
+    "neural": {
+     "mse": 2.49,
+     "mrae": 25.2
+    },
+    "mechanistic": {
+     "mse": 3.41,
+     "mrae": 26.5
+    }
+   },
+   "secondary": {
+    "neural": {
+     "mse": 0.09,
+     "mrae": 5.96
+    },
+    "mechanistic": {
+     "mse": 0.35,
+     "mrae": 11.1
+    }
+   }
+  }
+ },
+ "arm_b": {
+  "citation": "Baaz et al., CPT Pharmacometrics Syst Pharmacol, doi:10.1002/psp4.70280",
+  "licence": "the article CC BY; the repository MIT",
+  "repository": "https://github.com/FraunhoferChalmersCentre/neuralODEpopulation",
+  "commits": {
+   "paper_tag": {
+    "tag": "psp4-2026",
+    "commit": "b960138458a2281c1dc3c28a9016cbbb4d958aef"
+   },
+   "later": {
+    "commit": "b4cad610bcdcd1026b58ef40d2a92150ea82411f",
+    "holds": "the authors' reorganized experiment, with a 100-split runner"
+   }
+  },
+  "article_sha256": "2e3dc85f7c6d712d6611dd98d2292e4dba292c364f95d6ff9710967f0a8a92b0",
+  "read": [
+   "the article",
+   "both commits' theophylline paths: data preparation, model, training loop, split, metric"
+  ],
+  "not_read": [
+   "the simulation-study and survival code"
+  ],
+  "contradictions": [
+   "The paper tag's clinical script runs one split, not 100, after a 1000-epoch fit for Figure 6; its split is an unseeded shuffle.",
+   "The paper tag's script cannot reach a metric: compute_test_metrics unpacks 14 values from a function that returns 13. Confirmed by running it with the training loops capped at 2 epochs.",
+   "The paper tag hides observations by time (a fraction 0.3 of the longest time); the later commit hides each held-out subject's last 3 observations, which is what the article's comparison describes. The two are different experiments.",
+   "In the article's comparison the low-dimensional model kept the test subjects in training with their last three observations removed, and the EB-VAE left those subjects out: the two methods saw different information."
+  ],
+  "missing": [
+   "the theophylline data file the paper tag reads, and what its covariate column holds",
+   "an environment file or versions at either commit",
+   "the 100 splits behind the article's numbers, and its seeds"
+  ],
+  "published": {
+   "eb_vae": {
+    "median_absolute_error": 0.42,
+    "trimmed_mse": 0.4,
+    "trimmed_r2": 0.88
+   },
+   "low_dimensional": {
+    "median_absolute_error": 0.57,
+    "trimmed_mse": 0.46,
+    "trimmed_r2": 0.87
+   }
+  },
+  "reconstructed_here": "The tag's data file, from the later commit's converter, with a covariate column of zeros."
+ }
+}

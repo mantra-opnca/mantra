@@ -196,6 +196,14 @@
   ]
  },
  {
+  "script": "render_neural_published.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/neural_published/reports/neural_published_smoke.json"
+  ]
+ },
+ {
   "script": "render_saem.py",
   "args": [],
   "write": true
