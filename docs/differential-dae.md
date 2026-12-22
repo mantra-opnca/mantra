@@ -31,12 +31,15 @@ depend on the parameters.
 }
 ```
 
-- `id`: a name no compartment or other declaration holds. It is read by `state` leaves in the
+- `id`: a name no compartment or other declaration holds; one a compartment or a parameter
+  holds is refused by name before the unit check. It is read by `state` leaves in the
   derivatives, in the constraints, in definitions and in interface outputs. An endpoint reads an
   algebraic variable through an output; `prediction.compartment` names compartments only.
 - `unit`: optional. Where it is given, the unit check infers each constraint's unit.
 - `constraint`: an expression whose root is the variable. It may read the states, every
-  algebraic variable, individual parameters and definitions. It may not read `time`.
+  algebraic variable, individual parameters and definitions. It may not read the event time:
+  not by `time` or a clock operation (`time_since`, `phase` and the rest), and not through an
+  individual parameter that reads one.
 - `guess`: optional (default 0). It is where the consistent start's Newton begins, and nothing
   else. It is not a declared initial value: the start is the constraints' root.
 
