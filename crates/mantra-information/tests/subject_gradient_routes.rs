@@ -1,0 +1,193 @@
+//! The three routes of a subject's joint gradient (issues #55, #177) are one derivative: each
+//! agrees with the forward pass, and the forward pass with central differences of a value computed
+//! by the engine's value-only pass. A weight block that dropped a call, an output or a shared
+//! slot, or an adjoint that kept the eta prior the composition adds, shows as a disagreement.
+
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_information::subject_gradient::{PopulationPoint, SubjectGradientRoute};
+use mantra_information::{theta_parameter_names, MovingBasis, SubjectGradientProgram};
+use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_types::math;
+use serde_json::{json, Value};
+
+fn fixture(name: &str) -> Vec<u8> {
+    std::fs::read(format!(
+        "{}/../../fixtures/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap()
+}
+
+fn plan_of(model: &Value) -> ExecutableModelPlan {
+    load_model_package(&serde_json::to_vec(model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn document(name: &str) -> Value {
+    serde_json::from_slice(&fixture(name)).unwrap()
+}
+
+fn population(name: &str) -> SegmentedPopulation {
+    compile_event_document(&load_event_document(&fixture(name)).unwrap().document).unwrap()
+}
+
+fn latent(k: usize, s: usize) -> Vec<f64> {
+    (0..k)
+        .map(|j| 0.7 * math::sin(1.1 * (j + 3 * s) as f64 + 0.3))
+        .collect()
+}
+
+/// Every subject's `(value, [theta; c; w] gradient)` by `route`.
+fn gradients(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    route: Option<SubjectGradientRoute>,
+    solver: GenericOdeSolverPolicy,
+) -> (SubjectGradientRoute, Vec<(f64, Vec<f64>)>) {
+    let point = PopulationPoint::new(plan, route, solver).unwrap();
+    let k = point.basis().latent_dimension();
+    let out = population
+        .subjects
+        .iter()
+        .take(4)
+        .enumerate()
+        .map(|(s, subject)| {
+            let at = point.subject(subject).unwrap();
+            let mut program = SubjectGradientProgram::default();
+            // Two points per subject: the second reads what the first left in the seat.
+            at.joint_gradient(&vec![0.1; k], &mut program)
+                .unwrap_or_else(|e| panic!("{}: {e}", point.route().name()));
+            let g = at.joint_gradient(&latent(k, s), &mut program).unwrap();
+            let mut all = g.theta_gradient;
+            all.extend(g.latent_gradient);
+            (g.conditional_nll, all)
+        })
+        .collect();
+    (point.route(), out)
+}
+
+fn assert_agree(label: &str, a: &[(f64, Vec<f64>)], b: &[(f64, Vec<f64>)], tolerance: f64) {
+    for (s, ((va, ga), (vb, gb))) in a.iter().zip(b).enumerate() {
+        assert!(
+            (va - vb).abs() <= tolerance * (1.0 + vb.abs()),
+            "{label} subject {s}: value {va} vs {vb}"
+        );
+        assert_eq!(ga.len(), gb.len());
+        let scale = gb.iter().fold(1.0_f64, |m, v| m.max(v.abs()));
+        for (c, (x, y)) in ga.iter().zip(gb).enumerate() {
+            assert!(
+                (x - y).abs() <= tolerance * scale,
+                "{label} subject {s} coordinate {c}: {x} vs {y}"
+            );
+        }
+    }
+}
+
+/// The covariate network with a random effect as an input, so the weights' sweep depends on `w`.
+fn effect_input() -> Value {
+    let mut model = document("neural_covariate.model.json");
+    let network = &mut model["scientific_model"]["networks"][0];
+    network["inputs"][1] =
+        json!({"id": "ETA", "unit": {"symbol": "1"}, "center": 0.0, "scale": 0.3});
+    let expression = &mut model["scientific_model"]["individual_parameters"][0]["expression"];
+    let call = expression["args"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|arg| arg["op"] == "network")
+        .unwrap();
+    call["inputs"][1] = json!({"op": "random_effect", "id": "ETA_V"});
+    model
+}
+
+#[test]
+fn the_network_reverse_route_is_the_forward_gradient_and_is_the_structural_choice() {
+    let population = population("neural_covariate.events.json");
+    let solver = GenericOdeSolverPolicy::default();
+    for (label, model) in [
+        ("covariates", document("neural_covariate.model.json")),
+        ("effect input", effect_input()),
+    ] {
+        let plan = plan_of(&model);
+        let (route, reverse) = gradients(&plan, &population, None, solver);
+        assert_eq!(route, SubjectGradientRoute::NetworkReverse);
+        let (_, forward) = gradients(
+            &plan,
+            &population,
+            Some(SubjectGradientRoute::Forward),
+            solver,
+        );
+        assert_agree(label, &reverse, &forward, 1e-11);
+        // The weights carry a gradient: the agreement is not of zeros.
+        let network = &plan.model.networks[0];
+        let names = theta_parameter_names(&plan);
+        for weight in network.parameters() {
+            let c = names.iter().position(|n| n.contains(&weight.0)).unwrap();
+            assert!(
+                reverse.iter().any(|(_, g)| g[c] != 0.0),
+                "{label}: {weight:?} has no gradient in any subject"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_checkpointed_adjoint_route_is_the_forward_gradient_of_a_neural_ode() {
+    let population = population("neural_hybrid_ode.events.json");
+    let plan = mantra_engine::covariates::bind_series_backed_covariates(
+        plan_of(&document("neural_hybrid_ode.model.json")),
+        &population.declarations,
+    )
+    .unwrap();
+    let mut solver = GenericOdeSolverPolicy::default();
+    solver.tolerances.rtol = 1e-10;
+    solver.tolerances.atol = 1e-12;
+    let (route, forward) = gradients(&plan, &population, None, solver);
+    // The network reads the state, so the plan has no reduction; the adjoint is never assumed.
+    assert_eq!(route, SubjectGradientRoute::Forward);
+    let (_, adjoint) = gradients(
+        &plan,
+        &population,
+        Some(SubjectGradientRoute::CheckpointedAdjoint),
+        solver,
+    );
+    assert_agree("adjoint", &adjoint, &forward, 1e-6);
+    let error = PopulationPoint::new(&plan, Some(SubjectGradientRoute::NetworkReverse), solver)
+        .err()
+        .expect("refused");
+    assert!(error.to_string().contains("network_reverse"), "{error}");
+}
+
+#[test]
+fn the_forward_route_is_the_central_difference_of_the_value_pass() {
+    let plan = plan_of(&effect_input());
+    let population = population("neural_covariate.events.json");
+    let solver = GenericOdeSolverPolicy::default();
+    let (_, analytic) = gradients(&plan, &population, None, solver);
+    let basis = MovingBasis::for_omega(&plan).unwrap();
+    let k = basis.latent_dimension();
+    let subject = &population.subjects[0];
+    let w = latent(k, 0);
+    let value = |w: &[f64]| {
+        let bound = mantra_engine::covariates::bind_subject_covariates(&plan, subject).unwrap();
+        let at = bound.as_ref().unwrap_or(&plan);
+        mantra_engine::observation_nll_at_eta(at, subject, &basis.eta(w), solver).unwrap()
+            + 0.5 * w.iter().map(|v| v * v).sum::<f64>()
+    };
+    let offset = analytic[0].1.len() - k;
+    for j in 0..k {
+        let h = 1e-5;
+        let (mut up, mut down) = (w.clone(), w.clone());
+        up[j] += h;
+        down[j] -= h;
+        let difference = (value(&up) - value(&down)) / (2.0 * h);
+        let got = analytic[0].1[offset + j];
+        assert!(
+            (difference - got).abs() <= 1e-6 * (1.0 + got.abs()),
+            "w[{j}]: {got} vs {difference}"
+        );
+    }
+}

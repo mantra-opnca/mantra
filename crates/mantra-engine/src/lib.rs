@@ -3746,6 +3746,42 @@ pub fn conditional_nll_adjoint_gradient(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
+    let (_, mut gradient) = observation_adjoint_pass(model, subject, eta, generic_ode_solver)?;
+    let omega_inv_eta = solve_cholesky(model.omega_lower()?, eta)?;
+    let offset = gradient.len() - eta.len();
+    for (g, value) in gradient[offset..].iter_mut().zip(&omega_inv_eta) {
+        *g += value;
+    }
+    Ok(gradient)
+}
+
+/// The observation term of [`conditional_nll_adjoint_gradient`] with its value: what
+/// [`observation_nll_joint_gradient`] returns, over the same `[fixed_log; residual_log; eta]`
+/// coordinate, by one backward solve (issue #177). The value is scored from the adjoint's own
+/// forward solve, so a line search compares a value and a gradient of one trajectory. It agrees
+/// with the forward pass to the solver's tolerance, never to its bits.
+pub fn observation_nll_adjoint_gradient(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>)> {
+    let (predictions, gradient) =
+        observation_adjoint_pass(model, subject, eta, generic_ode_solver)?;
+    Ok((
+        observation_nll_for_plan_with_eta(&predictions, model, eta)?,
+        gradient,
+    ))
+}
+
+/// The adjoint's forward predictions and the observation term's gradient over
+/// `[fixed_log; residual_log; eta]`, with no eta prior.
+fn observation_adjoint_pass(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(Vec<Prediction>, Vec<f64>)> {
     generic_ode_exponential::reject(
         model,
         generic_ode_solver,
@@ -3822,7 +3858,7 @@ subject's forward solve; the forward sensitivities do",
             residual_gradient[*a] += g;
         }
     }
-    let (_, ode_gradient) = ode::simulate_subject_ode_forward_adjoint(
+    let (predictions, ode_gradient) = ode::simulate_subject_ode_forward_adjoint(
         model,
         subject,
         &fixed,
@@ -3887,15 +3923,9 @@ subject's forward solve; the forward sensitivities do",
     gradient[..p].copy_from_slice(&ode_gradient[..p]);
     gradient[p..p + r].copy_from_slice(&residual_gradient);
     gradient[p + r..].copy_from_slice(&ode_gradient[p..]);
-
-    let omega_lower = model.omega_lower()?;
-    let omega_inv_eta = solve_cholesky(omega_lower, eta)?;
-    for (g, value) in gradient[p + r..].iter_mut().zip(&omega_inv_eta) {
-        *g += value;
-    }
     // A residual relation's dependent slot (issue #98) folds onto its source and auxiliary.
     model.residual_fold().fold_gradient(&mut gradient, p);
-    Ok(gradient)
+    Ok((predictions, gradient))
 }
 
 /// A prediction plus the exact eta-gradient and the mixed second-order cross term against one

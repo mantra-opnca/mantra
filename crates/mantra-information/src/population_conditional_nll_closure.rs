@@ -1979,20 +1979,32 @@ impl MovingGradientSeat {
         value: f64,
         gradient: &[f64],
     ) -> Result<SubjectJointGradient> {
-        let model = self.plan(model);
-        let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_count();
-        let composed = basis.compose_gradient(theta_count, w, gradient)?;
-        let layout = JetLayout::moving_basis(model, basis.coordinates());
-        Ok(SubjectJointGradient {
-            conditional_nll: value + 0.5 * w.iter().map(|v| v * v).sum::<f64>(),
-            theta_gradient: layout.positions.iter().map(|&c| composed[c]).collect(),
-            latent_gradient: w
-                .iter()
-                .enumerate()
-                .map(|(j, value)| composed[layout.latent_offset + j] + value)
-                .collect(),
-        })
+        compose_moving_gradient(self.plan(model), w, basis, value, gradient)
     }
+}
+
+/// The moving-basis joint objective's value and gradient from `model`'s observation term at
+/// `eta = B(c) w`: its value and its gradient over `[fixed; residual; eta]`, whichever pass
+/// computed them. `model` has the subject's covariates bound.
+pub(crate) fn compose_moving_gradient(
+    model: &ExecutableModelPlan,
+    w: &[f64],
+    basis: &MovingBasis,
+    value: f64,
+    gradient: &[f64],
+) -> Result<SubjectJointGradient> {
+    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_count();
+    let composed = basis.compose_gradient(theta_count, w, gradient)?;
+    let layout = JetLayout::moving_basis(model, basis.coordinates());
+    Ok(SubjectJointGradient {
+        conditional_nll: value + 0.5 * w.iter().map(|v| v * v).sum::<f64>(),
+        theta_gradient: layout.positions.iter().map(|&c| composed[c]).collect(),
+        latent_gradient: w
+            .iter()
+            .enumerate()
+            .map(|(j, value)| composed[layout.latent_offset + j] + value)
+            .collect(),
+    })
 }
 
 /// The observation term's joint derivative over `[fixed; residual; c; w]` at `eta = B(c) w`, and
