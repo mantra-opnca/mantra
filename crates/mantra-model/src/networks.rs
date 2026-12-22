@@ -1087,9 +1087,9 @@ fn transformed<T: crate::DualNumber>(declared: &NetworkOutput, raw: &T, one: &T)
 
 /// The outputs of `network` at `coordinates`, by the forward sweep alone. `weight(s)` reads slot
 /// `s` in the documented order.
-pub(crate) fn network_outputs<T: crate::DualNumber>(
+pub(crate) fn network_outputs<T: crate::DualNumber, W: SweepWeight<T>>(
     network: &NetworkDeclaration,
-    weight: impl Fn(usize) -> f64,
+    weight: impl Fn(usize) -> W,
     coordinates: &[T],
 ) -> Result<Vec<T>> {
     let (values, _) = forward_sweep(network, &weight, coordinates)?;

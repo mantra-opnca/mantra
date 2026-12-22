@@ -690,6 +690,7 @@ pub fn branch_on<T: JetAlgebra>(
     }
 }
 
+pub mod looped;
 pub mod recorded;
 pub(crate) mod tape;
 

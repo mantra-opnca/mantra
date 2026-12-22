@@ -57,6 +57,7 @@ pub mod processed_values;
 pub mod reactions;
 pub mod spatial_fields;
 pub mod tangent;
+mod tape_loops;
 pub use prior_factors::{min_pivot_fraction_of_factor, principal_sub_block_factor};
 pub mod composition;
 pub mod delays;
@@ -117,7 +118,8 @@ pub use higher_order_dual::{
     HigherOrderDual, HigherOrderShape, LiteralShapes,
 };
 pub use higher_order_fixed::HigherOrderFixed;
-pub use network_fusion::NetworkFusion;
+pub use network_fusion::{FusedPattern, NetworkFusion};
+pub use tape_loops::TapeWalk;
 pub use tensor::{
     canonical_tuples, compose_plan, dense_offsets, retained_indices_order3,
     retained_indices_order4, ComposePlanKey, DenseOffsets, DenseOffsetsKey, Grading, Tensor2,
@@ -13111,8 +13113,8 @@ matrix_exponential_values family instead (see issue #37)"
     /// recording is made under this thread's literal shapes ([`with_graded_literals`]), as the
     /// walk it records builds its constants. Returns the program, whose outputs are each
     /// compartment's derivative's entries one after another, and those derivatives' shapes.
-    /// A tape with network calls is refused: the walk the solves take fuses them
-    /// ([`NetworkFusion`]).
+    /// A tape with network calls is refused: one formula per weight, or per pair of them, is no
+    /// bounded program, and a solve may fuse the calls. [`Self::ode_tape_record_looped`] records it.
     pub fn ode_tape_record_higher_order(
         &self,
         shapes: &[HigherOrderShape],
@@ -13132,6 +13134,44 @@ matrix_exponential_values family instead (see issue #37)"
             ));
         }
         record_tape_higher_order(&kernel.tape, shapes, entries)
+    }
+
+    /// The walk a solve over these fixed leaves takes through the tape's network calls (issue
+    /// #425), given in [`Self::ode_tape_leaf_ids`]'s order; `None` for any other component kind.
+    pub fn ode_tape_walk(&self, fixed: &[&HigherOrderDual]) -> Option<TapeWalk> {
+        match &self.kernel {
+            CompiledComponent::GenericOde(kernel) if kernel.algebraic.is_none() => {
+                Some(TapeWalk::of(&kernel.tape, fixed))
+            }
+            _ => None,
+        }
+    }
+
+    /// [`Self::ode_tape_record_higher_order`] with the theta-typed coordinates in loops
+    /// (`tape_loops`), over the walk `pattern` names: a program whose size does not grow with
+    /// those coordinates, and that holds the fused step of each call the walk fuses. `shapes`
+    /// leaves out the fixed leaves a fused step alone reads ([`TapeWalk::reads`]), and `inputs`
+    /// holds [`TapeWalk::numbers`] after the leaves' entries. Recorded under `literals`.
+    pub fn ode_tape_record_looped(
+        &self,
+        literals: &LiteralShapes,
+        pattern: Option<&FusedPattern>,
+        shapes: &[HigherOrderShape],
+        inputs: &[f64],
+    ) -> std::result::Result<
+        (lanes::looped::LoopedProgram, Vec<HigherOrderShape>),
+        lanes::recorded::RecordingRefusal,
+    > {
+        let refused = |reason: &str| lanes::recorded::RecordingRefusal::Source(reason.into());
+        let CompiledComponent::GenericOde(kernel) = &self.kernel else {
+            return Err(refused(
+                "ode_tape_record_looped requires a generic_ode component",
+            ));
+        };
+        if kernel.algebraic.is_some() {
+            return Err(refused(algebraic::RECORDING_REFUSED));
+        }
+        tape_loops::record_looped(&kernel.tape, literals, pattern, shapes, inputs)
     }
 
     /// What compilation proved about a `generic_ode` component's dependence on its state (issue
@@ -16007,6 +16047,10 @@ impl GenericOdeTape {
             // is its shortest round-trip form, and `-0.0` and `NaN` are spelled out) and leaf.
             let mut text = String::new();
             write!(text, "{:?}{:?}", self.ops, self.output_slot).expect("writing to a string");
+            // A fused call is evaluated from its declaration, not from its operations.
+            if !self.network_calls.is_empty() {
+                write!(text, "{:?}", self.network_calls).expect("writing to a string");
+            }
             let hash = [0u8, 1].map(|salt| {
                 let mut hasher = std::collections::hash_map::DefaultHasher::new();
                 salt.hash(&mut hasher);
@@ -16034,7 +16078,7 @@ fn record_tape_higher_order(
     use lanes::recorded::{record, refuse_recording, Recorded, RecordingRefusal};
     if !tape.network_calls.is_empty() {
         return Err(RecordingRefusal::Source(
-            "a tape with network calls is walked fused".into(),
+            "a tape with network calls is recorded with loops (ode_tape_record_looped)".into(),
         ));
     }
     let counts = [

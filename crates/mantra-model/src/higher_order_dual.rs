@@ -314,6 +314,32 @@ impl LiteralShapes {
     pub fn install<R>(&self, body: impl FnOnce() -> R) -> R {
         with_graded_literals(self.policy, &self.shapes, body)
     }
+
+    /// The theta counts literals of `dimension` are built at: one or none.
+    pub(crate) fn theta_of(&self, dimension: usize) -> impl Iterator<Item = usize> + '_ {
+        self.shapes
+            .iter()
+            .filter(move |(listed, _)| *listed == dimension)
+            .map(|&(_, theta)| theta)
+    }
+
+    /// Whether literals of `dimension` are built in a shape of their own.
+    pub(crate) fn lists(&self, dimension: usize) -> bool {
+        self.theta_of(dimension).next().is_some()
+    }
+
+    /// The snapshot with each carrier over `theta` theta-typed coordinates over `count` of them.
+    pub(crate) fn reduced(&self, theta: usize, count: usize) -> Self {
+        Self {
+            policy: self.policy,
+            shapes: self
+                .shapes
+                .iter()
+                .filter(|(dimension, listed)| *listed == theta && *dimension >= theta)
+                .map(|(dimension, _)| (dimension - theta + count, count))
+                .collect(),
+        }
+    }
 }
 
 /// [`with_graded_literals`] under [`GradingPolicy::ThetaLinear`].
@@ -2163,6 +2189,16 @@ pub(crate) struct RecordedHigherOrderTapeJet(pub(crate) HigherOrderDual<Recorded
 use crate::lanes::recorded::{HostFunction, HostTest, OuterRule, Recorded};
 
 impl RecordedHigherOrderTapeJet {
+    /// `scale` by a number of the recording (a fused call's weight).
+    pub(crate) fn scaled(&self, factor: Recorded) -> Self {
+        Self(self.0.clone().jet_scale(factor))
+    }
+
+    /// `constant` of a number of the recording.
+    pub(crate) fn lifted(value: Recorded, dimension: usize) -> Self {
+        Self(literal(value, dimension))
+    }
+
     /// `rule` of `self` by the carrier's chain rule, or the rule's own error where it has no
     /// value at `self`.
     fn outer(&self, rule: OuterRule) -> Result<Self> {
