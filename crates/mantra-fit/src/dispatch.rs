@@ -174,12 +174,16 @@ pub fn refuse_ode_gradient_unless_read(
         | OptimizerKind::Saem
         | OptimizerKind::ImportanceSampling
         | OptimizerKind::ImportanceEm
+        | OptimizerKind::Variational
         | OptimizerKind::Nuts
         | OptimizerKind::MetropolisGibbs
         | OptimizerKind::Npag
         | OptimizerKind::GroupLasso => Some(optimizer),
     };
-    if !matches!(reader, Some(OptimizerKind::Bfgs | OptimizerKind::Lbfgs)) {
+    // The variational stage (issue #55) reads each subject's joint gradient at given latent
+    // vectors, never a conditional mode's derivatives, so its plan may declare random effects.
+    let variational = reader == Some(OptimizerKind::Variational);
+    if !variational && !matches!(reader, Some(OptimizerKind::Bfgs | OptimizerKind::Lbfgs)) {
         return Err(mantra_types::MantraError::Validation(format!(
             "{entry_point}: the checkpointed adjoint (`--ode-gradient checkpointed_adjoint`, issue \
              #329) gives a gradient and no curvature, so only bfgs and lbfgs, which step on a \
@@ -188,7 +192,9 @@ pub fn refuse_ode_gradient_unless_read(
             optimizer.name()
         )));
     }
-    mantra_information::checkpointed_adjoint::refuse_unless_fixed_effects(plan, entry_point)?;
+    if !variational {
+        mantra_information::checkpointed_adjoint::refuse_unless_fixed_effects(plan, entry_point)?;
+    }
     if !matches!(plan.kernel, mantra_model::CompiledComponent::GenericOde(_))
         || !plan.is_numerically_integrated(policy.generic_ode_solver.backend)
         || policy.generic_ode_solver.first_order != mantra_model::GenericOdeSolverMethod::Bdf
@@ -219,6 +225,8 @@ pub fn fit_with_optimizer(
             ("runs the ImportanceSamplingContinuous evaluation", "#54")
         } else if optimizer == OptimizerKind::ImportanceEm {
             ("runs the ImportanceSamplingEm stage", "#304")
+        } else if optimizer == OptimizerKind::Variational {
+            ("runs the GaussianVariationalBound stage", "#55")
         } else if matches!(
             optimizer,
             OptimizerKind::Nuts | OptimizerKind::MetropolisGibbs
@@ -375,6 +383,7 @@ pub fn fit_with_optimizer(
         | OptimizerKind::Saem
         | OptimizerKind::ImportanceSampling
         | OptimizerKind::ImportanceEm
+        | OptimizerKind::Variational
         | OptimizerKind::Nuts
         | OptimizerKind::MetropolisGibbs
         | OptimizerKind::Npag => {
@@ -439,6 +448,10 @@ pub fn fit_with_optimizer(
             fit.laplace_gradient_backend = Some(resolved_backend);
             fit.gradient_realization = realization;
             fit.lanes = crate::result::LaneUse::over(lanes, &fit.iterations);
+            // Issue #177: so is a declared alternating schedule.
+            if let Some(schedule) = config.block_schedule {
+                fit.optimizer = format!("{}[schedule={}]", fit.optimizer, schedule.label());
+            }
             // Issue #413: a declared step other than rtr's own is named with the optimizer.
             if let crate::TrustRegionStep::Conventional(request) = &config.trust_region_step {
                 fit.optimizer = format!(

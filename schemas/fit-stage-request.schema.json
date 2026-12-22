@@ -182,6 +182,11 @@
           "type": "string"
         },
         {
+          "const": "variational",
+          "description": "The variational stage (issue #55, research): a Gaussian posterior per subject and the shared\nparameters, stepped by a declared schedule on the negative evidence lower bound. Opt-in\nonly; runs only the `GaussianVariationalBound` stage, through `fit_variational` /\n`stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
           "const": "nuts",
           "description": "The no-U-turn sampler on the joint posterior under a declared population prior (issue\n#304), on the non-centred state. Opt-in only; runs only the `BayesianJointContinuous`\nstage, through `fit_posterior_sampling` / `stage::fit_stage`, never `fit_with_optimizer`.",
           "type": "string"

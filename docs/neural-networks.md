@@ -310,6 +310,21 @@ The 12 GiB peak of the first scaling study's 261-weight fit was the fourth-order
 default uncertainty step, before the closure was refused past its limit: the same fit now peaks at
 76 MiB.
 
+### Alternating updates (issue #177)
+
+`--block-schedule NETWORK,POPULATION` (`FitConfig::block_schedule`, `bfgs` and `lbfgs` only) makes
+the network weights and every other population coordinate take turns: that many steps over the
+weights, then that many over the rest, each block with its own quasi-Newton state. It is a schedule,
+not another objective. Every trial is scored by the fit's own marginal objective with every
+conditional mode solved again, and the fit converges on the gradient over all coordinates, so a
+converged alternating fit meets the joint fit's own test. The result's optimizer names it
+(`[schedule=alternating(network 5, population 5)]`). A plan without both blocks, any other optimizer
+and a structured plan refuse it by name. The default moves every coordinate at once.
+
+Two stages update the weights over each subject's posterior instead of at its mode, from first
+derivatives alone: importance-sampling EM with `conditional_maximization: first_order`
+([`importance-em.md`](importance-em.md)) and variational EM ([`variational.md`](variational.md)).
+
 ### The supported envelope
 
 What #103's evidence covers, and so what is claimed:

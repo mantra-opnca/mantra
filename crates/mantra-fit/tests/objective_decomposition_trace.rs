@@ -154,6 +154,10 @@ fn every_local_optimizer_decomposes_its_initial_accepted_and_final_points() {
                  draws",
             ),
             (
+                OptimizerKind::Variational,
+                "a variational stage: its result is a bound's point, not a marginal fit (issue #55)",
+            ),
+            (
                 OptimizerKind::Nuts,
                 "a posterior sampler: draws, with no point whose objective is decomposed",
             ),

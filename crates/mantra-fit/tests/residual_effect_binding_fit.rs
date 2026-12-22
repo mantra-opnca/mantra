@@ -106,6 +106,10 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
                 "an EM stage whose shared M-step refuses residual-effect bindings (issue #304)",
             ),
             (
+                OptimizerKind::Variational,
+                "a variational stage: its result is a bound's point, not a marginal fit (issue #55)",
+            ),
+            (
                 OptimizerKind::Nuts,
                 "a posterior sampler whose target refuses residual-effect bindings (issue #304)",
             ),

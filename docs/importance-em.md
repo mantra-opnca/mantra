@@ -38,6 +38,12 @@ At iterate `k`, from the current point `psi_k`:
 3. **M-step.** The shared one: Omega and the mu-referenced population parameters in closed form,
    everything else by the conditional maximization of the surrogate `Q` over the weighted draws. A
    population prior makes it a MAP-EM, as for SAEM and the iterative two-stage stage.
+   `conditional_maximization` declares how the surrogate is descended. `trust_region` (the default)
+   steps in its exact Hessian. `first_order` (issue #177) takes limited-memory BFGS steps on its
+   gradient, by the plan's own gradient route (one reverse sweep for a network's weights), so its
+   cost does not grow with the square of the weights. The surrogate, its coordinates and the ascent
+   rule are the same; many cheap steps replace a few expensive ones, so declare more of them in
+   `conditional_maximization_steps`.
 4. **Ascent.** The change in `Q` the step makes, `dQ`, is estimated at the same draws, with the
    latent variable the M-step holds fixed. `ASE` is its asymptotic standard error (Caffo, Jank and
    Jones 2005, expressions 7 and 14).

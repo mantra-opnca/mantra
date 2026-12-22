@@ -1,0 +1,234 @@
+//! One subject's joint-density gradient by a named route (issues #55 and #177).
+//!
+//! An EM, a variational or an alternating update of the shared parameters needs only the first
+//! order of `J(theta, c, w) = f(theta, B(c) w) + 0.5 w'w` at given latent vectors, never a mode's
+//! or a log-determinant's derivatives. Three exact passes give it, and which one ran is part of the
+//! result that used it:
+//!
+//! - `forward`: the engine's first-order joint pass, one tangent per coordinate, through the
+//!   subject's kernel program where it has one ([`subject_moving_joint_gradient_in_program`]);
+//! - `network_reverse`: the same pass on the plan's network reduction, whose carrier holds each
+//!   call output's perturbation instead of the weights, and one reverse sweep per output for the
+//!   weights. It exists where every call is evaluated once per subject;
+//! - `checkpointed_adjoint`: one backward solve of a `generic_ode` whatever the number of
+//!   coordinates. It agrees with the forward pass to the solver's tolerance, not to its bits, so
+//!   it is taken only where it is asked for.
+//!
+//! [`subject_moving_joint_gradient_in_program`]: crate::subject_moving_joint_gradient_in_program
+
+use mantra_data::SubjectEvents;
+use mantra_model::networks::{output_slot_derivatives, NetworkReduction, WeightSlot};
+use mantra_model::{DualNumber, ExecutableModelPlan, GenericOdeSolverPolicy, SecondOrderDual};
+use mantra_types::{MantraError, Result, SemanticId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+use crate::population_conditional_nll_closure::{
+    compose_moving_gradient, SubjectGradientProgram, SubjectJointGradient,
+};
+use crate::MovingBasis;
+
+/// The pass a subject's joint gradient is taken by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SubjectGradientRoute {
+    Forward,
+    NetworkReverse,
+    CheckpointedAdjoint,
+}
+
+impl SubjectGradientRoute {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Forward => "forward",
+            Self::NetworkReverse => "network_reverse",
+            Self::CheckpointedAdjoint => "checkpointed_adjoint",
+        }
+    }
+}
+
+/// A plan's joint-gradient pass at one point of its shared parameters: the route, and what the
+/// route reads of the whole population (the network reduction, the moving basis).
+pub struct PopulationPoint<'a> {
+    model: &'a ExecutableModelPlan,
+    basis: MovingBasis,
+    solver: GenericOdeSolverPolicy,
+    route: SubjectGradientRoute,
+    reduction: Option<NetworkReduction>,
+    /// Every parameter's value, for the reverse sweep's weights; empty on the other routes.
+    values: BTreeMap<SemanticId, f64>,
+}
+
+impl<'a> PopulationPoint<'a> {
+    /// `model` under `route`, or, with none given, under the structural choice: `network_reverse`
+    /// where the plan has a network reduction, `forward` otherwise. A route the plan cannot take
+    /// is refused by name; nothing falls back.
+    pub fn new(
+        model: &'a ExecutableModelPlan,
+        route: Option<SubjectGradientRoute>,
+        solver: GenericOdeSolverPolicy,
+    ) -> Result<Self> {
+        if model.frem().is_some() {
+            return Err(MantraError::Validation(
+                "a subject's joint gradient has no FREM covariate term (issue #212); a FREM plan \
+                 is refused here"
+                    .into(),
+            ));
+        }
+        let basis = MovingBasis::for_omega(model)?;
+        let reduction = match route {
+            Some(SubjectGradientRoute::NetworkReverse) => {
+                Some(model.network_reduction()?.map_err(|why| {
+                    MantraError::Unsupported(format!(
+                        "the network_reverse subject gradient does not apply to this plan: {}",
+                        why.0
+                    ))
+                })?)
+            }
+            None if !model.model.networks.is_empty() => model.network_reduction()?.ok(),
+            _ => None,
+        };
+        let route = route.unwrap_or(if reduction.is_some() {
+            SubjectGradientRoute::NetworkReverse
+        } else {
+            SubjectGradientRoute::Forward
+        });
+        let values = if reduction.is_some() {
+            model
+                .model
+                .parameters
+                .iter()
+                .map(|p| (p.id.clone(), p.value))
+                .collect()
+        } else {
+            BTreeMap::new()
+        };
+        Ok(Self {
+            model,
+            basis,
+            solver,
+            route,
+            reduction,
+            values,
+        })
+    }
+
+    pub fn route(&self) -> SubjectGradientRoute {
+        self.route
+    }
+
+    pub fn basis(&self) -> &MovingBasis {
+        &self.basis
+    }
+
+    /// `subject` at this point, its covariates bound once for every latent vector asked of it.
+    pub fn subject<'s>(&'s self, subject: &'s SubjectEvents) -> Result<SubjectPoint<'s>> {
+        let bind = |plan| mantra_engine::covariates::bind_subject_covariates(plan, subject);
+        Ok(SubjectPoint {
+            point: self,
+            subject,
+            bound: bind(self.model)?,
+            reduced: match &self.reduction {
+                Some(reduction) => bind(&reduction.plan)?,
+                None => None,
+            },
+        })
+    }
+}
+
+/// One subject at a [`PopulationPoint`].
+pub struct SubjectPoint<'a> {
+    point: &'a PopulationPoint<'a>,
+    subject: &'a SubjectEvents,
+    bound: Option<ExecutableModelPlan>,
+    reduced: Option<ExecutableModelPlan>,
+}
+
+impl SubjectPoint<'_> {
+    /// `J` and its gradient over `(theta, c)`, in the closures' theta order, and over `w`.
+    /// `program` is this subject's, kept by the caller from one point to the next; the `forward`
+    /// route alone reads it.
+    pub fn joint_gradient(
+        &self,
+        w: &[f64],
+        program: &mut SubjectGradientProgram,
+    ) -> Result<SubjectJointGradient> {
+        let point = self.point;
+        let plan = self.bound.as_ref().unwrap_or(point.model);
+        if point.route == SubjectGradientRoute::Forward {
+            return crate::subject_moving_joint_gradient_in_program(
+                plan,
+                self.subject,
+                w,
+                &point.basis,
+                point.solver,
+                program,
+            );
+        }
+        let eta = point.basis.eta(w);
+        let (value, gradient) = match &point.reduction {
+            Some(reduction) => self.reverse(reduction, &eta)?,
+            None => mantra_engine::observation_nll_adjoint_gradient(
+                plan,
+                self.subject,
+                &eta,
+                point.solver,
+            )?,
+        };
+        compose_moving_gradient(plan, w, &point.basis, value, &gradient)
+    }
+
+    /// The observation term's value alone, on the engine's value-only pass.
+    pub fn observation_value(&self, w: &[f64]) -> Result<f64> {
+        mantra_engine::observation_nll_at_eta(
+            self.bound.as_ref().unwrap_or(self.point.model),
+            self.subject,
+            &self.point.basis.eta(w),
+            self.point.solver,
+        )
+    }
+
+    /// The observation term's value and gradient over the original plan's `[fixed; residual;
+    /// eta]`, from the reduced plan's pass and one reverse sweep per network output.
+    fn reverse(&self, reduction: &NetworkReduction, eta: &[f64]) -> Result<(f64, Vec<f64>)> {
+        let point = self.point;
+        let reduced = self.reduced.as_ref().unwrap_or(&reduction.plan);
+        let (value, inner) = mantra_engine::observation_nll_joint_gradient(
+            reduced,
+            self.subject,
+            eta,
+            point.solver,
+        )?;
+        let mut gradient: Vec<f64> = reduction
+            .kept
+            .iter()
+            .map(|kept| kept.map_or(0.0, |k| inner[k]))
+            .collect();
+        let slot_value = |slot: &WeightSlot| match slot {
+            WeightSlot::Parameter(id) => point.values[id],
+            WeightSlot::Constant(value) => *value,
+        };
+        for call in &reduction.calls {
+            let coordinates: Vec<SecondOrderDual> = reduced
+                .individual_eta_jets(&call.coordinates, eta)?
+                .iter()
+                .map(|jet| SecondOrderDual::constant(jet.value, 0))
+                .collect();
+            let (_, derivatives) = output_slot_derivatives(
+                &point.model.model.networks[call.network],
+                slot_value,
+                &coordinates,
+            )?;
+            for (&delta, by_slot) in call.deltas.iter().zip(&derivatives) {
+                for (slot, slope) in call.slots.iter().zip(by_slot) {
+                    if let Some(weight) = slot {
+                        gradient[*weight] += inner[delta] * slope.value;
+                    }
+                }
+            }
+        }
+        gradient.extend_from_slice(&inner[reduced.fixed_parameter_ids.len()..]);
+        Ok((value, gradient))
+    }
+}

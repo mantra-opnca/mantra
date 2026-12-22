@@ -662,6 +662,68 @@
       ]
     },
     {
+      "method": "variational",
+      "name": "GaussianVariationalBound",
+      "title": "Variational EM with a Gaussian posterior per subject",
+      "surfaces": [
+        {
+          "command": "fit",
+          "flag": "--optimizer",
+          "value": "variational"
+        },
+        {
+          "command": "fit",
+          "flag": "--population-objective",
+          "value": "gaussian-variational-bound"
+        },
+        {
+          "command": "fit",
+          "flag": "--variational-request"
+        },
+        {
+          "command": "fit-pipeline",
+          "request_field": "stages[].optimizer",
+          "value": "variational"
+        }
+      ],
+      "doc": "docs/variational.md",
+      "variant": "Research. The negative evidence lower bound under one Gaussian posterior per subject (mean field, low rank plus diagonal, or a full Cholesky covariance) in the prior-whitened latent coordinates, with an exact divergence and reparameterized draws. The population parameters are point estimates, not variational. By default the draws are fixed, antithetic and matched to the identity's second moment, so the bound has a gradient test, and the shared parameters descend the bound profiled over the posteriors by L-BFGS; joint and alternating schedules, Adam and a natural-gradient step in the Gaussian's own Fisher metric are declared options. It is a bound on the marginal likelihood, never that likelihood or LaplaceContinuous.",
+      "credits": [
+        {
+          "key": "kucukelbir2016",
+          "role": "variant_implemented",
+          "claim": "Gives the mean-field and full-rank (Cholesky) Gaussian families on unconstrained coordinates and the reparameterized gradient of the bound; MANTRA applies them to each subject's latent vector only.",
+          "locator": "sections 2.4 and 2.5",
+          "quote": "The full-rank Gaussian generalizes the mean-field Gaussian approximation.",
+          "status": "verified"
+        },
+        {
+          "key": "ong2017",
+          "role": "variant_implemented",
+          "claim": "Gives the Gaussian family whose covariance is a low-rank factor plus a diagonal, with its reparameterized draw.",
+          "locator": "abstract and section 3",
+          "quote": "low-dimensional factor covariance structures are considered",
+          "status": "verified"
+        },
+        {
+          "key": "lin2020",
+          "role": "advocacy",
+          "claim": "States natural-gradient descent of the bound in the Fisher information of the approximating distribution.",
+          "locator": "section 2",
+          "quote": "An alternative approach is to use natural-gradient descent which exploits the information geometry of q to speed-up convergence.",
+          "status": "verified"
+        },
+        {
+          "key": "kingma2014",
+          "role": "variant_implemented",
+          "claim": "Gives the bias-corrected Adam update and its default constants, which the Adam schedules use with a declared geometric rate.",
+          "locator": "Algorithm 1",
+          "quote": "Good default settings for the tested machine learning problems are",
+          "status": "verified"
+        }
+      ]
+    },
+    {
       "method": "npag",
       "name": "DiscreteMixingContinuous",
       "title": "Nonparametric adaptive grid (NPAG)",

@@ -184,6 +184,9 @@ impl AnyFitConfig {
                     crate::ObjectiveSupport::ImportanceSamplingEm => {
                         "runs the ImportanceSamplingEm stage"
                     }
+                    crate::ObjectiveSupport::GaussianVariationalBound => {
+                        "runs the GaussianVariationalBound stage"
+                    }
                     crate::ObjectiveSupport::BayesianJointContinuous => {
                         "samples the BayesianJointContinuous posterior"
                     }
@@ -509,11 +512,18 @@ fn validate_structured_request(
         || config.saem.is_some()
         || config.importance_sampling.is_some()
         || config.importance_em.is_some()
+        || config.variational.is_some()
         || config.posterior_sampling.is_some()
     {
         return refuse(
             "a recovery-stage policy",
             "the recovery stages are single-level stages",
+        );
+    }
+    if config.block_schedule.is_some() {
+        return refuse(
+            "a block schedule",
+            "alternating network and population blocks are a single-level fit's (issue #177)",
         );
     }
     if config.latent_start.is_some() {

@@ -9,7 +9,7 @@
 
 #[path = "support/linear_gaussian.rs"]
 mod linear_gaussian;
-use linear_gaussian::{lmm_data, plan, point_of, root, LMM_MODEL};
+use linear_gaussian::{lmm_data, plan, point_of, population, root, LMM_MODEL};
 
 use mantra_engine::importance_sampling::ImportanceProposal;
 use mantra_fit::checkpointing::Checkpointing;
@@ -18,9 +18,9 @@ use mantra_fit::pipeline::{
     FIT_PIPELINE_REQUEST_SCHEMA,
 };
 use mantra_fit::{
-    fit_importance_em, AscentRule, FailedSubjectPolicy, FitConfig, ImportanceEmFitResult,
-    ImportanceEmPolicy, ImportanceEmStop, ImportanceSamplingPolicy, OptimizerKind,
-    PopulationObjective, ProposalPolicy, SaemPolicy,
+    fit_importance_em, AscentRule, ConditionalMaximizationMethod, FailedSubjectPolicy, FitConfig,
+    ImportanceEmFitResult, ImportanceEmPolicy, ImportanceEmStop, ImportanceSamplingPolicy,
+    OptimizerKind, PopulationObjective, ProposalPolicy, SaemPolicy,
 };
 use mantra_jobs::Checkpoint;
 use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
@@ -87,6 +87,54 @@ fn run(rules: ImportanceEmPolicy, subjects: usize) -> (ImportanceEmFitResult, Li
     )
     .unwrap();
     (result, mle)
+}
+
+/// The first-order conditional maximization descends the trust region's own surrogate (issue
+/// #177): on the same draws both start one M-step at the same value and take the same decrease, to
+/// the few percent a network's flat directions leave either short of its minimum.
+#[test]
+fn a_first_order_conditional_maximization_takes_the_trust_region_s_decrease() {
+    let plan = plan("fixtures/neural_covariate.model.json");
+    let population = population("fixtures/neural_covariate.events.json");
+    let step = |method, steps| {
+        let rules = ImportanceEmPolicy {
+            draws: 40,
+            ascent: AscentRule {
+                maximum_draws: 40,
+                ..AscentRule::default()
+            },
+            iterations: 1,
+            conditional_maximization: method,
+            conditional_maximization_steps: steps,
+            final_evaluation: final_evaluation(50),
+            ..ImportanceEmPolicy::default()
+        };
+        fit_importance_em(
+            &plan,
+            &population,
+            &RuntimePolicy::default(),
+            &config(rules),
+        )
+        .unwrap()
+    };
+    let newton = step(ConditionalMaximizationMethod::TrustRegion, 40);
+    let first = step(ConditionalMaximizationMethod::FirstOrder, 600);
+    let (a, b) = (&newton.iterations[0], &first.iterations[0]);
+    eprintln!(
+        "{:?} {:?} {:?}",
+        a.surrogate_before, a.surrogate_after, b.surrogate_after
+    );
+    let (start, end) = (a.surrogate_before.unwrap(), a.surrogate_after.unwrap());
+    assert!((b.surrogate_before.unwrap() - start).abs() < 1e-9 * start.abs());
+    assert!(
+        start - end > 1e-2,
+        "the step must move something: {start} to {end}"
+    );
+    assert!(
+        b.surrogate_after.unwrap() - end < 0.03 * (start - end),
+        "{:?} against {end}",
+        b.surrogate_after
+    );
 }
 
 #[test]

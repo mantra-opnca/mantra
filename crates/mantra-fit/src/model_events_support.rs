@@ -122,6 +122,14 @@ pub fn check_model_events_fit(
                     .into(),
             ))
         }
+        OptimizerKind::Variational => {
+            return Err(MantraError::Unsupported(
+                "the `variational` stage is not verified with model-triggered events (issue \
+                 #55): every draw would decide the model's events again, and the bound jumps \
+                 where a decision changes (docs/model-events.md)"
+                    .into(),
+            ))
+        }
         OptimizerKind::Nuts | OptimizerKind::MetropolisGibbs => {
             return Err(MantraError::Unsupported(format!(
                 "the `{}` posterior sampler is not defined with model-triggered events (issue \
@@ -160,6 +168,7 @@ pub fn check_model_events_fit(
         | PopulationObjective::StochasticApproximationEm
         | PopulationObjective::ImportanceSamplingContinuous
         | PopulationObjective::ImportanceSamplingEm
+        | PopulationObjective::GaussianVariationalBound
         | PopulationObjective::BayesianJointContinuous
         | PopulationObjective::DiscreteMixingContinuous => {}
     }

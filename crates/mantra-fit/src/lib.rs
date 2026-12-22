@@ -7,6 +7,7 @@ mod adaptive_closure;
 pub mod any_fit;
 mod bfgs;
 mod block_evaluations;
+pub mod block_schedule;
 mod capabilities;
 mod catalog;
 mod chart;
@@ -62,6 +63,7 @@ mod metric_blocks;
 pub mod no_estimated_coordinate;
 mod structured_two_start;
 mod two_start;
+pub mod variational;
 pub use no_estimated_coordinate::{estimated_coordinate_names, estimates_no_coordinate};
 pub mod metric_spectrum;
 pub mod model_events_support;
@@ -133,9 +135,9 @@ pub use importance::{
     IMPORTANCE_SAMPLING_OBJECTIVE,
 };
 pub use importance_em::{
-    fit_importance_em, AscentRule, ImportanceEmAscent, ImportanceEmFitResult,
-    ImportanceEmIteration, ImportanceEmPolicy, ImportanceEmStop, ProposalPolicy,
-    IMPORTANCE_EM_OBJECTIVE,
+    fit_importance_em, AscentRule, ConditionalMaximizationMethod, ImportanceEmAscent,
+    ImportanceEmFitResult, ImportanceEmIteration, ImportanceEmPolicy, ImportanceEmStop,
+    ProposalPolicy, IMPORTANCE_EM_OBJECTIVE,
 };
 pub use intrinsic_hessian::fit_rtr_intrinsic_experimental;
 pub use iterative_two_stage::{
@@ -196,6 +198,10 @@ pub use uncertainty::{
     ScaleSummary, UncertaintyDraw, UncertaintyDrawRequest, UncertaintyProvenance,
     UncertaintyProvider, UncertaintyQualification, PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
     PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+};
+pub use variational::{
+    fit_variational, PosteriorFamily, SubjectPosterior, VariationalFitResult, VariationalIteration,
+    VariationalPolicy, VariationalSchedule, VariationalStop,
 };
 
 pub(crate) use acceptance::*;

@@ -141,6 +141,8 @@ fn figures() -> Vec<Figure> {
                 operator: "expected".into(),
                 chart: "log".into(),
                 eigenvalues: vec![10.0, 1.0, 1e-3],
+                signs: vec![],
+                numerical_rank: 3,
                 rank_tolerance: 1e-9,
                 outcome: "full rank".into(),
             }],

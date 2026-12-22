@@ -31,6 +31,7 @@ pub use third_order_jet_memo::ThirdOrderJetMemo;
 
 pub mod checkpointed_adjoint;
 mod population_conditional_nll_closure;
+pub mod subject_gradient;
 pub use population_conditional_nll_closure::{
     population_conditional_nll_implicit_function_theorem_closure,
     population_laplace_nll_implicit_adjoint_gradient,

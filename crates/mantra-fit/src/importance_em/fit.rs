@@ -20,7 +20,8 @@ use serde::{Deserialize, Serialize};
 use super::result::{
     ImportanceEmAscent, ImportanceEmFitResult, ImportanceEmIteration, ImportanceEmStop,
 };
-use super::{ImportanceEmPolicy, IMPORTANCE_EM_OBJECTIVE};
+use super::{ConditionalMaximizationMethod, ImportanceEmPolicy, IMPORTANCE_EM_OBJECTIVE};
+use crate::expectation_maximization::first_order_maximization::WeightedDraw;
 use crate::expectation_maximization::{
     LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SufficientStatistics,
     SurrogatePoint, CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
@@ -409,26 +410,6 @@ impl Driver<'_> {
                 Err(error) => return refuse(record, crate::result::rejection_detail(&error)),
             };
         record.population_moves = closed.moves.clone();
-        // The surrogate's points: every weighted point in latent units, moved with the closed
-        // form's means so that each individual parameter stays where the E-step drew it.
-        let surrogate_points: Vec<Vec<SurrogatePoint>> = points
-            .iter()
-            .zip(&closed.shift)
-            .map(|(points, shift)| {
-                points
-                    .iter()
-                    .map(|point| {
-                        let shifted: Vec<f64> =
-                            point.z.iter().zip(shift).map(|(z, d)| z - d).collect();
-                        SurrogatePoint {
-                            eta: whitening.latent(&shifted),
-                            weight: point.weight,
-                            covariance: None,
-                        }
-                    })
-                    .collect()
-            })
-            .collect();
         let base = match crate::expectation_maximization::m_step::with_fixed_values(
             &model,
             &closed.values,
@@ -436,16 +417,71 @@ impl Driver<'_> {
             Ok(base) => base,
             Err(error) => return refuse(record, crate::result::rejection_detail(&error)),
         };
-        let maximized = match crate::expectation_maximization::surrogate::conditional_maximization(
-            base,
-            self.population,
-            self.policy,
-            surrogate_points,
-            &closed.values,
-            self.run.prior.as_ref().map(|prior| &prior.bound),
-            self.rules.conditional_maximization_steps,
-            self.config.gradient_tolerance,
-        )? {
+        // The surrogate's points: every weighted point in latent units, moved with the closed
+        // form's means so that each individual parameter stays where the E-step drew it.
+        let surrogate_points = || -> Vec<Vec<SurrogatePoint>> {
+            points
+                .iter()
+                .zip(&closed.shift)
+                .map(|(points, shift)| {
+                    points
+                        .iter()
+                        .map(|point| {
+                            let shifted: Vec<f64> =
+                                point.z.iter().zip(shift).map(|(z, d)| z - d).collect();
+                            SurrogatePoint {
+                                eta: whitening.latent(&shifted),
+                                weight: point.weight,
+                                covariance: None,
+                            }
+                        })
+                        .collect()
+                })
+                .collect()
+        };
+        let prior = self.run.prior.as_ref().map(|prior| &prior.bound);
+        let steps = self.rules.conditional_maximization_steps;
+        let tolerance = self.config.gradient_tolerance;
+        let outcome = match self.rules.conditional_maximization {
+            ConditionalMaximizationMethod::TrustRegion => {
+                crate::expectation_maximization::surrogate::conditional_maximization(
+                    base,
+                    self.population,
+                    self.policy,
+                    surrogate_points(),
+                    &closed.values,
+                    prior,
+                    steps,
+                    tolerance,
+                )
+            }
+            ConditionalMaximizationMethod::FirstOrder => {
+                let draws: Vec<Vec<WeightedDraw>> = points
+                    .iter()
+                    .zip(&closed.shift)
+                    .map(|(points, shift)| {
+                        points
+                            .iter()
+                            .map(|point| WeightedDraw {
+                                w: point.z.iter().zip(shift).map(|(z, d)| z - d).collect(),
+                                weight: point.weight,
+                            })
+                            .collect()
+                    })
+                    .collect();
+                crate::expectation_maximization::first_order_maximization::conditional_maximization(
+                    base,
+                    self.population,
+                    self.policy,
+                    &draws,
+                    &closed.values,
+                    prior,
+                    steps,
+                    tolerance,
+                )
+            }
+        };
+        let maximized = match outcome? {
             Ok(found) => {
                 self.surrogate_evaluations += found.evaluations;
                 record.surrogate_before = found.before;

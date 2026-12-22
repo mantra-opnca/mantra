@@ -218,6 +218,9 @@ pub fn comparison_figure(
                         operator: s.operator.clone(),
                         chart: s.chart.clone(),
                         eigenvalues: s.eigenvalues.clone(),
+                        // A comparison records the rank, not each direction's class.
+                        signs: Vec::new(),
+                        numerical_rank: s.numerical_rank as usize,
                         rank_tolerance: s.rank_tolerance,
                         outcome: s.outcome.clone(),
                     })

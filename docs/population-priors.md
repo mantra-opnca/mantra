@@ -449,6 +449,7 @@ carry no information on is not refused when a prior informs it: the MAP is defin
 | `FirstOrderGaussianContinuous`, the conditional and prior-moment laws | the law's score and Fisher information gain the prior's gradient and metric |
 | `iterative-two-stage` | a MAP-EM: the M-step is the conjugate update of each covered Omega group, `(N S + Psi)/(N + nu + q + 1)`, a penalized GLS for the mu-referenced coefficients (Newton on the GLS quadratic plus the prior, one exact step for a Gaussian on their charts), and the prior in the surrogate `Q`; acceptance compares `LaplaceContinuous` plus the prior. An inverse-Wishart on an Omega with `same` replicas has no conjugate update and is refused by name there |
 | `saem` | the same MAP M-step on the averaged statistics (issue #54) |
+| `variational` (issue #55) | value and gradient added once to the bound, `map(GaussianVariationalBound)` |
 | `importance-sampling` (an evaluation, issue #304) | the prior's value at the point evaluated, added to the estimate and recorded as `map(ImportanceSamplingContinuous)`; nothing moves, so there is no gradient or metric to add |
 
 The experimental entry points that are not catalog optimizers (`fit_rtr_intrinsic_experimental`,

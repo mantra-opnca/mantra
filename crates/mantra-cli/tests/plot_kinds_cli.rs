@@ -731,7 +731,7 @@ fn the_uncertainty_kinds_list_pairs_and_the_spectrum_and_refuse_a_bad_level() {
     assert!(
         notes(&spectrum)
             .iter()
-            .any(|n| n.starts_with(&format!("{bundle_id}: 0 of {parameters} at or below"))),
+            .any(|n| n.starts_with(&format!("{bundle_id}: 0 of {parameters} directions null"))),
         "{:?}",
         notes(&spectrum)
     );

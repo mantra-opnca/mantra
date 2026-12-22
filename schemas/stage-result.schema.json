@@ -272,6 +272,25 @@
       ],
       "type": "string"
     },
+    "AdamSettings": {
+      "additionalProperties": false,
+      "description": "Adam's settings (Kingma and Ba 2015); the rate moves geometrically from the first to the last.",
+      "properties": {
+        "final_learning_rate": {
+          "format": "double",
+          "type": "number"
+        },
+        "learning_rate": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "learning_rate",
+        "final_learning_rate"
+      ],
+      "type": "object"
+    },
     "AdministrationRoute": {
       "oneOf": [
         {
@@ -1343,6 +1362,14 @@
       ],
       "type": "object"
     },
+    "ConditionalMaximizationMethod": {
+      "description": "The derivatives the M-step's conditional maximization reads (issue #177). Both descend the same\nsurrogate.",
+      "enum": [
+        "trust_region",
+        "first_order"
+      ],
+      "type": "string"
+    },
     "CorrectionCarrier": {
       "description": "The carrier a structured Laplace correction was read from, where it is not the full-width\nHessian at the joint mode.",
       "oneOf": [
@@ -2006,6 +2033,21 @@
         }
       },
       "type": "object"
+    },
+    "DrawRule": {
+      "description": "Which draws an iteration's expectation reads.",
+      "oneOf": [
+        {
+          "const": "fixed",
+          "description": "The same noise at every iteration, in antithetic pairs whose second moment is the identity\nexactly: the bound is a smooth deterministic function with a gradient test.",
+          "type": "string"
+        },
+        {
+          "const": "fresh",
+          "description": "New antithetic noise at every iteration (Adam only). Such a run stops on its budget and is\nnever `converged`.",
+          "type": "string"
+        }
+      ]
     },
     "DrawsArtifactRecord": {
       "additionalProperties": false,
@@ -7870,6 +7912,10 @@
         "ascent": {
           "$ref": "#/$defs/AscentRule"
         },
+        "conditional_maximization": {
+          "$ref": "#/$defs/ConditionalMaximizationMethod",
+          "description": "How those steps are taken: `trust_region` in the surrogate's exact Hessian, or\n`first_order` by limited-memory BFGS on its gradient, whose cost does not grow with the\nsquare of a network's weights (issue #177)."
+        },
         "conditional_maximization_steps": {
           "description": "Trust-region iterations of the surrogate's conditional maximization per M-step.",
           "format": "uint",
@@ -9419,6 +9465,26 @@
         }
       },
       "type": "object"
+    },
+    "JointOptimizer": {
+      "description": "How the blocks of a joint schedule are stepped.",
+      "oneOf": [
+        {
+          "const": "lbfgs",
+          "description": "One limited-memory quasi-Newton state over the shared and variational parameters.",
+          "type": "string"
+        },
+        {
+          "const": "adam",
+          "description": "One Adam state over both.",
+          "type": "string"
+        },
+        {
+          "const": "natural_gradient_adam",
+          "description": "Adam on the shared parameters and a natural-gradient step on each subject's posterior.",
+          "type": "string"
+        }
+      ]
     },
     "JointPassRealization": {
       "description": "How a subject's joint conditional derivative of third or fourth order is taken (issue #434):\nthe same derivative, computed two ways.",
@@ -14850,6 +14916,20 @@
         },
         {
           "additionalProperties": false,
+          "description": "The negative evidence lower bound under one Gaussian posterior per subject (issue #55,\n`docs/variational.md`), research. A bound on the marginal negative log-likelihood, never\nthat likelihood and never `LaplaceContinuous`. Only [`OptimizerKind::Variational`] runs it.",
+          "properties": {
+            "kind": {
+              "const": "gaussian_variational_bound",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "The joint posterior of the population parameters and every subject's random effects under\na declared population prior (issue #304, `docs/posterior-sampling.md`), sampled by\n[`OptimizerKind::Nuts`] or [`OptimizerKind::MetropolisGibbs`]: draws, never an estimate.\nNot another tool's BAYES.",
           "properties": {
             "kind": {
@@ -14971,6 +15051,14 @@
         "failed_subjects"
       ],
       "type": "object"
+    },
+    "PopulationOptimizer": {
+      "description": "How the shared parameters are stepped at fixed posteriors.",
+      "enum": [
+        "lbfgs",
+        "adam"
+      ],
+      "type": "string"
     },
     "PopulationParameter": {
       "additionalProperties": false,
@@ -15535,6 +15623,58 @@
       ],
       "type": "object"
     },
+    "PosteriorFamily": {
+      "description": "The declared covariance structure of every subject's Gaussian posterior.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "mean_field",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`diag(d^2) + U U'` with `rank` columns in `U`.",
+          "properties": {
+            "kind": {
+              "const": "low_rank",
+              "type": "string"
+            },
+            "rank": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "rank"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A full covariance by its lower Cholesky factor.",
+          "properties": {
+            "kind": {
+              "const": "structured",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "PosteriorLocalReport": {
       "additionalProperties": false,
       "properties": {
@@ -15585,6 +15725,22 @@
         "natural_matrix_summary"
       ],
       "type": "object"
+    },
+    "PosteriorOptimizer": {
+      "description": "How each subject's posterior is refreshed at fixed shared parameters.",
+      "oneOf": [
+        {
+          "enum": [
+            "lbfgs"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "natural_gradient",
+          "description": "Steps along the natural gradient under the Gaussian's exact Fisher metric, each accepted on\na decrease of the subject's own term. `mean_field` and `structured` only.",
+          "type": "string"
+        }
+      ]
     },
     "PosteriorSampleResult": {
       "additionalProperties": false,
@@ -15824,6 +15980,21 @@
         }
       },
       "type": "object"
+    },
+    "PosteriorStart": {
+      "description": "Where every posterior starts.",
+      "oneOf": [
+        {
+          "const": "laplace",
+          "description": "The Gaussian at the subject's conditional mode with the inverse of its conditional Hessian,\nprojected on the family. A subject with no such Gaussian starts at the prior and is named.",
+          "type": "string"
+        },
+        {
+          "const": "prior",
+          "description": "`N(0, I)`.",
+          "type": "string"
+        }
+      ]
     },
     "PosteriorSummary": {
       "additionalProperties": false,
@@ -20099,6 +20270,23 @@
           "type": "object"
         },
         {
+          "description": "A variational stage (issue #55): a Gaussian posterior per subject and the shared parameters\nat the bound's point, never a marginal fit.",
+          "properties": {
+            "kind": {
+              "const": "variational",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/VariationalFitResult"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
           "description": "A posterior sample (issue #304): `nuts` or `metropolis-gibbs` draws of the\n`BayesianJointContinuous` posterior, never an estimate.",
           "properties": {
             "kind": {
@@ -20877,6 +21065,15 @@
       ],
       "type": "object"
     },
+    "SubjectGradientRoute": {
+      "description": "The pass a subject's joint gradient is taken by.",
+      "enum": [
+        "forward",
+        "network_reverse",
+        "checkpointed_adjoint"
+      ],
+      "type": "string"
+    },
     "SubjectObjectiveDecomposition": {
       "additionalProperties": false,
       "description": "One evaluation unit's (a subject's, or a group-level unit's) term of the objective decomposed.",
@@ -20940,6 +21137,49 @@
       "type": "object"
     },
     "SubjectPosterior": {
+      "additionalProperties": false,
+      "description": "A subject's Gaussian posterior on the latent vector `w` with prior `N(0, I)`.",
+      "properties": {
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "mean": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "objective": {
+          "description": "The subject's term of the closing estimate, and its standard error.",
+          "format": "double",
+          "type": "number"
+        },
+        "objective_standard_error": {
+          "format": "double",
+          "type": "number"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "mean",
+        "covariance",
+        "objective",
+        "objective_standard_error"
+      ],
+      "type": "object"
+    },
+    "SubjectPosterior2": {
       "additionalProperties": false,
       "description": "A subject's posterior weights over the support, `P(k | y_i) = p_k Psi_ik / (Psi p)_i`, every\npoint with a positive weight, by id.",
       "properties": {
@@ -21254,7 +21494,7 @@
         },
         "subjects": {
           "items": {
-            "$ref": "#/$defs/SubjectPosterior"
+            "$ref": "#/$defs/SubjectPosterior2"
           },
           "type": "array"
         },
@@ -22178,6 +22418,412 @@
         "substances"
       ],
       "type": "object"
+    },
+    "VariationalFitResult": {
+      "additionalProperties": false,
+      "properties": {
+        "boundary_diagnostics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "coordinates": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "divergence": {
+          "format": "double",
+          "type": "number"
+        },
+        "execution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_observation": {
+          "description": "The bound's two parts.",
+          "format": "double",
+          "type": "number"
+        },
+        "finite_accepted_point": {
+          "type": "boolean"
+        },
+        "gradient_route": {
+          "$ref": "#/$defs/SubjectGradientRoute",
+          "description": "How every subject's gradient was taken."
+        },
+        "held": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldParameterRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "iterations": {
+          "items": {
+            "$ref": "#/$defs/VariationalIteration"
+          },
+          "type": "array"
+        },
+        "latent_seed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IterativeTwoStageLatentSeed"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metric": {
+          "type": "string"
+        },
+        "model": true,
+        "objective": {
+          "description": "The bound at the reported point, estimated on draws no step read: a Monte Carlo estimate of\na bound on the marginal negative log-likelihood, not that likelihood. Under a population\nprior it is `map(GaussianVariationalBound)`, the prior's negative log density added.",
+          "format": "double",
+          "type": "number"
+        },
+        "objective_name": {
+          "type": "string"
+        },
+        "objective_standard_error": {
+          "format": "double",
+          "type": "number"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "parameters": {
+          "description": "The population chart coordinates, by name, and their values at the reported point.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "population_prior": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PopulationPriorRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The population prior and its parts of `objective` (issue #202)."
+        },
+        "posteriors": {
+          "items": {
+            "$ref": "#/$defs/SubjectPosterior"
+          },
+          "type": "array"
+        },
+        "prior_started_subjects": {
+          "description": "Subjects whose posterior started at the prior because their conditional mode or curvature\nwas not available, each with why.",
+          "items": {
+            "$ref": "#/$defs/SubjectUpdateFailure"
+          },
+          "type": "array"
+        },
+        "rules": {
+          "$ref": "#/$defs/VariationalPolicy"
+        },
+        "stop": {
+          "$ref": "#/$defs/VariationalStop"
+        },
+        "subject_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "training_objective": {
+          "description": "The bound at the reported point on the run's own draws.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "objective_name",
+        "optimizer",
+        "metric",
+        "rules",
+        "gradient_route",
+        "model",
+        "objective",
+        "objective_standard_error",
+        "expected_observation",
+        "divergence",
+        "training_objective",
+        "converged",
+        "stop",
+        "finite_accepted_point",
+        "total_subjects",
+        "parameters",
+        "coordinates",
+        "iterations",
+        "posteriors",
+        "subject_evaluations",
+        "boundary_diagnostics"
+      ],
+      "type": "object"
+    },
+    "VariationalIteration": {
+      "additionalProperties": false,
+      "description": "One iteration: the bound on the iteration's draws at the point it ended on.",
+      "properties": {
+        "divergence": {
+          "description": "The summed divergence of the posteriors from the prior.",
+          "format": "double",
+          "type": "number"
+        },
+        "failed_trials": {
+          "default": 0,
+          "description": "Trial points refused because a draw could not be evaluated, or a covariance reached the\nfit's pivot floor. Each stays counted here; none is averaged away.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "iteration": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observation": {
+          "description": "The expected observation term.",
+          "format": "double",
+          "type": "number"
+        },
+        "population_gradient_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "population_prior": {
+          "description": "`-ln pi` of the fit's population prior there; absent without one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "posterior_gradient_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "subject_evaluations": {
+          "description": "Subject gradient evaluations, each over every draw.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "iteration",
+        "observation",
+        "divergence",
+        "population_gradient_norm",
+        "posterior_gradient_norm",
+        "subject_evaluations"
+      ],
+      "type": "object"
+    },
+    "VariationalPolicy": {
+      "additionalProperties": false,
+      "description": "The declared rules of the stage: a `mantra fit --variational-request`.",
+      "properties": {
+        "adam": {
+          "$ref": "#/$defs/AdamSettings",
+          "default": {
+            "final_learning_rate": 0.002,
+            "learning_rate": 0.02
+          }
+        },
+        "draw_rule": {
+          "$ref": "#/$defs/DrawRule"
+        },
+        "draws": {
+          "description": "Reparameterized draws per subject and iteration, even: they come in antithetic pairs.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "evaluation_draws": {
+          "description": "Independent draws per subject of the closing estimate, the stage's reported objective.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "family": {
+          "$ref": "#/$defs/PosteriorFamily"
+        },
+        "gradient_tolerance": {
+          "description": "The run is `stationary` where the shared parameters' gradient and the posteriors' gradient\n(in the Fisher norm for a family that has one) are both below this.",
+          "format": "double",
+          "type": "number"
+        },
+        "iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "posterior_optimizer": {
+          "$ref": "#/$defs/PosteriorOptimizer",
+          "description": "The posterior steps of the alternating and profiled schedules; a joint one reads its own."
+        },
+        "posterior_start": {
+          "$ref": "#/$defs/PosteriorStart"
+        },
+        "posterior_tolerance": {
+          "description": "A subject's posterior search stops below this norm of its gradient.",
+          "format": "double",
+          "type": "number"
+        },
+        "schedule": {
+          "$ref": "#/$defs/VariationalSchedule"
+        },
+        "seed": {
+          "description": "The master seed of every draw.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seed",
+        "family",
+        "draws",
+        "draw_rule",
+        "schedule",
+        "posterior_optimizer",
+        "posterior_start",
+        "iterations",
+        "gradient_tolerance",
+        "posterior_tolerance",
+        "evaluation_draws"
+      ],
+      "type": "object"
+    },
+    "VariationalSchedule": {
+      "description": "When each block moves.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every parameter moves at once.",
+          "properties": {
+            "kind": {
+              "const": "joint",
+              "type": "string"
+            },
+            "optimizer": {
+              "$ref": "#/$defs/JointOptimizer"
+            }
+          },
+          "required": [
+            "kind",
+            "optimizer"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Each iteration refreshes every posterior by at most `posterior_steps` steps at fixed\nshared parameters, then takes `population_steps` steps of the shared parameters at fixed\nposteriors. With `closed_form` the shared M-step first moves Omega and the mu-referenced\nparameters to their exact conditional optimum.",
+          "properties": {
+            "closed_form": {
+              "default": false,
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "alternating",
+              "type": "string"
+            },
+            "population_optimizer": {
+              "$ref": "#/$defs/PopulationOptimizer"
+            },
+            "population_steps": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "posterior_steps": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "posterior_steps",
+            "population_steps",
+            "population_optimizer"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The shared parameters descend `min_q F(theta, q)` by L-BFGS: every trial point's posteriors\nare optimized to the inner tolerance (at most `posterior_steps` steps each), so the\ngradient is the profile's by the envelope theorem.",
+          "properties": {
+            "kind": {
+              "const": "profiled",
+              "type": "string"
+            },
+            "posterior_steps": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "posterior_steps"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "VariationalStop": {
+      "description": "Why the stage stopped. Only `stationary` is convergence, and only of the bound on the run's\nown fixed draws.",
+      "oneOf": [
+        {
+          "enum": [
+            "budget"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "stationary",
+          "description": "Both gradients of the bound met the tolerance, on fixed draws.",
+          "type": "string"
+        },
+        {
+          "const": "no_decrease",
+          "description": "No trial step lowered the bound while a gradient was above the tolerance.",
+          "type": "string"
+        },
+        {
+          "const": "failed_evaluation",
+          "description": "Every shortened step landed on a point that could not be evaluated.",
+          "type": "string"
+        }
+      ]
     },
     "WalkScale": {
       "additionalProperties": false,

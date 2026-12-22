@@ -2301,6 +2301,12 @@ enum Command {
         /// clipped.
         #[arg(long)]
         trust_region_bounds: Option<PathBuf>,
+        /// Alternating updates of a neural model's weights and its other population parameters
+        /// (issue #177), as `NETWORK,POPULATION` steps per turn, for example `5,5`: `bfgs` and
+        /// `lbfgs` only, on the same objective and the same convergence test. Absent, every
+        /// coordinate moves at once. The result's optimizer names it.
+        #[arg(long, value_name = "NETWORK,POPULATION")]
+        block_schedule: Option<String>,
         /// Issue #368: a group-LASSO request, required by `--optimizer group-lasso` and refused
         /// for every other optimizer: groups of real-domain fixed effects, the penalty `lambda`,
         /// each group's weight (the root of its size unless given) and each parameter's unit.
@@ -2364,6 +2370,12 @@ enum Command {
         /// (issue #438, `docs/importance-em.md`).
         #[arg(long)]
         importance_em_request: Option<PathBuf>,
+        /// The variational stage's declared rules, a JSON `VariationalPolicy` (seed, posterior
+        /// family, draws and whether they are fixed, the schedule and its optimizers, the
+        /// posteriors' start, iterations, tolerances); omitted, the defaults (issue #55,
+        /// docs/variational.md).
+        #[arg(long)]
+        variational_request: Option<PathBuf>,
         /// A posterior sampler's declared rules (`nuts`, `metropolis-gibbs`), a JSON
         /// `PosteriorSamplingPolicy` (seed, chains, warm-up and retained draws, starts, latent
         /// retention, the output model, the qualification rule, the kernel's settings); omitted,
@@ -3393,7 +3405,7 @@ fn gaussian_law_of(
 }
 /// The `fit --population-objective` values: every objective of the one catalog (issue #339),
 /// the stages included.
-const FIT_POPULATION_OBJECTIVES: [&str; 10] = fit::PopulationObjectiveChoice::FLAGS;
+const FIT_POPULATION_OBJECTIVES: [&str; 11] = fit::PopulationObjectiveChoice::FLAGS;
 
 /// The population objective `--population-objective` and `--first-order-information` declare.
 fn population_objective_of(
@@ -8517,6 +8529,7 @@ fn run(
             search_project,
             trust_region_step,
             trust_region_bounds,
+            block_schedule,
             group_lasso_request,
             population_objective,
             first_order_information,
@@ -8526,6 +8539,7 @@ fn run(
             saem_request,
             importance_request,
             importance_em_request,
+            variational_request,
             sampling_request,
             support_request,
             segmentation_request,
@@ -8568,12 +8582,14 @@ fn run(
                 && saem_request.is_none()
                 && importance_request.is_none()
                 && importance_em_request.is_none()
+                && variational_request.is_none()
                 && sampling_request.is_none()
                 && support_request.is_none()
                 && segmentation_request.is_none()
                 && search_request.is_none()
                 && trust_region_step == "riemannian"
                 && trust_region_bounds.is_none()
+                && block_schedule.is_none()
                 && group_lasso_request.is_none()
                 && population_prior.is_none();
             let stage_request: Option<fit::pipeline::StageFitRequest> =
@@ -8599,6 +8615,8 @@ fn run(
                 .as_deref()
                 .map(read_json)
                 .transpose()?;
+            let variational: Option<fit::VariationalPolicy> =
+                variational_request.as_deref().map(read_json).transpose()?;
             let posterior_sampling: Option<fit::PosteriorSamplingPolicy> =
                 sampling_request.as_deref().map(read_json).transpose()?;
             let support_distribution: Option<fit::SupportDistributionPolicy> =
@@ -8711,15 +8729,31 @@ fn run(
                 ),
                 (_, None) => fit::TrustRegionStep::Riemannian,
             };
+            let block_schedule = block_schedule
+                .map(|text| -> Result<fit::block_schedule::BlockSchedule> {
+                    let steps: Option<(usize, usize)> = text
+                        .split_once(',')
+                        .and_then(|(n, p)| Some((n.trim().parse().ok()?, p.trim().parse().ok()?)));
+                    let (network_steps, population_steps) = steps.with_context(|| {
+                        format!("--block-schedule takes two step counts, as `5,5`; got {text:?}")
+                    })?;
+                    Ok(fit::block_schedule::BlockSchedule {
+                        network_steps,
+                        population_steps,
+                    })
+                })
+                .transpose()?;
             let config = fit::FitConfig {
                 global_search,
                 group_lasso,
                 trust_region_step,
+                block_schedule,
                 fisher_rao,
                 iterative_two_stage,
                 saem,
                 importance_sampling,
                 importance_em,
+                variational,
                 posterior_sampling,
                 support_distribution,
                 segmentation,
@@ -8869,18 +8903,22 @@ fn run(
                 let saem_stage = config.population_objective.is_saem();
                 let importance_stage = config.population_objective.is_importance_sampling();
                 let importance_em_stage = config.population_objective.is_importance_em();
+                let variational_stage = config.population_objective.is_variational();
                 let posterior_stage = config.population_objective.is_posterior_sampling();
                 let discrete_stage = config.population_objective.is_discrete_mixing();
                 let iterative = config.population_objective.is_iterative_two_stage()
                     || saem_stage
                     || importance_stage
                     || importance_em_stage
+                    || variational_stage
                     || posterior_stage
                     || discrete_stage;
                 let (objective, issue) = if discrete_stage {
                     ("a DiscreteMixingContinuous".to_string(), "#304")
                 } else if posterior_stage {
                     ("a BayesianJointContinuous".to_string(), "#304")
+                } else if variational_stage {
+                    ("a GaussianVariationalBound".to_string(), "#55")
                 } else if importance_em_stage {
                     ("an ImportanceSamplingEm".to_string(), "#304")
                 } else if importance_stage {

@@ -76,6 +76,10 @@ pub enum PopulationObjective {
     /// final iterate is scored by the evaluation-only importance estimate. Not another tool's
     /// IMP. Only [`OptimizerKind::ImportanceEm`] runs it.
     ImportanceSamplingEm,
+    /// The negative evidence lower bound under one Gaussian posterior per subject (issue #55,
+    /// `docs/variational.md`), research. A bound on the marginal negative log-likelihood, never
+    /// that likelihood and never `LaplaceContinuous`. Only [`OptimizerKind::Variational`] runs it.
+    GaussianVariationalBound,
     /// The joint posterior of the population parameters and every subject's random effects under
     /// a declared population prior (issue #304, `docs/posterior-sampling.md`), sampled by
     /// [`OptimizerKind::Nuts`] or [`OptimizerKind::MetropolisGibbs`]: draws, never an estimate.
@@ -101,12 +105,13 @@ pub enum PopulationObjectiveChoice {
     StochasticApproximationEm,
     ImportanceSamplingContinuous,
     ImportanceSamplingEm,
+    GaussianVariationalBound,
     BayesianJointContinuous,
     DiscreteMixingContinuous,
 }
 
 impl PopulationObjectiveChoice {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::MarginalIntegral,
         Self::FirstOrderGaussianContinuous,
         Self::FirstOrderConditionalGaussianContinuous,
@@ -115,15 +120,16 @@ impl PopulationObjectiveChoice {
         Self::StochasticApproximationEm,
         Self::ImportanceSamplingContinuous,
         Self::ImportanceSamplingEm,
+        Self::GaussianVariationalBound,
         Self::BayesianJointContinuous,
         Self::DiscreteMixingContinuous,
     ];
 
     /// Every `--population-objective` spelling, in [`Self::ALL`]'s order.
-    pub const FLAGS: [&'static str; 10] = {
-        let mut flags = [""; 10];
+    pub const FLAGS: [&'static str; 11] = {
+        let mut flags = [""; 11];
         let mut i = 0;
-        while i < 10 {
+        while i < 11 {
             flags[i] = Self::ALL[i].flag();
             i += 1;
         }
@@ -135,7 +141,7 @@ impl PopulationObjectiveChoice {
     pub const EVALUABLE_FLAGS: [&'static str; 4] = {
         let mut flags = [""; 4];
         let (mut i, mut k) = (0, 0);
-        while i < 10 {
+        while i < 11 {
             if Self::ALL[i].evaluable() {
                 flags[k] = Self::ALL[i].flag();
                 k += 1;
@@ -159,6 +165,7 @@ impl PopulationObjectiveChoice {
             Self::StochasticApproximationEm => "stochastic-approximation-em",
             Self::ImportanceSamplingContinuous => "importance-sampling-continuous",
             Self::ImportanceSamplingEm => "importance-sampling-em",
+            Self::GaussianVariationalBound => "gaussian-variational-bound",
             Self::BayesianJointContinuous => "bayesian-joint-continuous",
             Self::DiscreteMixingContinuous => "discrete-mixing-continuous",
         }
@@ -180,6 +187,7 @@ impl PopulationObjectiveChoice {
             | Self::StochasticApproximationEm
             | Self::ImportanceSamplingContinuous
             | Self::ImportanceSamplingEm
+            | Self::GaussianVariationalBound
             | Self::BayesianJointContinuous
             | Self::DiscreteMixingContinuous => false,
         }
@@ -198,6 +206,7 @@ impl PopulationObjectiveChoice {
             Self::StochasticApproximationEm => S::StochasticApproximationEm,
             Self::ImportanceSamplingContinuous => S::ImportanceSamplingContinuous,
             Self::ImportanceSamplingEm => S::ImportanceSamplingEm,
+            Self::GaussianVariationalBound => S::GaussianVariationalBound,
             Self::BayesianJointContinuous => S::BayesianJointContinuous,
             Self::DiscreteMixingContinuous => S::DiscreteMixingContinuous,
         }
@@ -217,6 +226,7 @@ impl PopulationObjectiveChoice {
                 Some(PopulationObjective::ImportanceSamplingContinuous)
             }
             Self::ImportanceSamplingEm => Some(PopulationObjective::ImportanceSamplingEm),
+            Self::GaussianVariationalBound => Some(PopulationObjective::GaussianVariationalBound),
             Self::BayesianJointContinuous => Some(PopulationObjective::BayesianJointContinuous),
             Self::DiscreteMixingContinuous => Some(PopulationObjective::DiscreteMixingContinuous),
         }
@@ -246,6 +256,7 @@ impl PopulationObjective {
             Self::StochasticApproximationEm => C::StochasticApproximationEm,
             Self::ImportanceSamplingContinuous => C::ImportanceSamplingContinuous,
             Self::ImportanceSamplingEm => C::ImportanceSamplingEm,
+            Self::GaussianVariationalBound => C::GaussianVariationalBound,
             Self::BayesianJointContinuous => C::BayesianJointContinuous,
             Self::DiscreteMixingContinuous => C::DiscreteMixingContinuous,
         }
@@ -281,6 +292,7 @@ impl PopulationObjective {
             | Self::StochasticApproximationEm
             | Self::ImportanceSamplingContinuous
             | Self::ImportanceSamplingEm
+            | Self::GaussianVariationalBound
             | Self::BayesianJointContinuous
             | Self::DiscreteMixingContinuous => None,
         }
@@ -329,6 +341,11 @@ impl PopulationObjective {
         *self == Self::ImportanceSamplingEm
     }
 
+    /// Whether the objective is the variational stage's (issue #55).
+    pub fn is_variational(&self) -> bool {
+        *self == Self::GaussianVariationalBound
+    }
+
     /// Whether the objective is the posterior samplers' (issue #304).
     pub fn is_posterior_sampling(&self) -> bool {
         *self == Self::BayesianJointContinuous
@@ -375,6 +392,7 @@ impl PopulationObjective {
                 crate::importance::IMPORTANCE_SAMPLING_OBJECTIVE.into()
             }
             Self::ImportanceSamplingEm => crate::importance_em::IMPORTANCE_EM_OBJECTIVE.into(),
+            Self::GaussianVariationalBound => crate::variational::GAUSSIAN_VARIATIONAL_BOUND.into(),
             Self::BayesianJointContinuous => {
                 crate::posterior_sampling::POSTERIOR_SAMPLING_OBJECTIVE.into()
             }
@@ -549,6 +567,7 @@ pub(crate) fn validate_population_objective(
     let saem = declared == S::StochasticApproximationEm;
     let importance = declared == S::ImportanceSamplingContinuous;
     let importance_em = declared == S::ImportanceSamplingEm;
+    let variational = declared == S::GaussianVariationalBound;
     let posterior = declared == S::BayesianJointContinuous;
     let discrete = declared == S::DiscreteMixingContinuous;
     let fits_first_order = support == S::FirstOrderGaussian;
@@ -556,6 +575,7 @@ pub(crate) fn validate_population_objective(
     let fits_saem = support == S::StochasticApproximationEm;
     let fits_importance = support == S::ImportanceSamplingContinuous;
     let fits_importance_em = support == S::ImportanceSamplingEm;
+    let fits_variational = support == S::GaussianVariationalBound;
     let fits_posterior = support == S::BayesianJointContinuous;
     let fits_discrete = support == S::DiscreteMixingContinuous;
     if first_order && !fits_first_order {
@@ -571,6 +591,8 @@ pub(crate) fn validate_population_objective(
                 "the ImportanceSamplingContinuous evaluation"
             } else if fits_importance_em {
                 "the ImportanceSamplingEm stage"
+            } else if fits_variational {
+                "the GaussianVariationalBound stage"
             } else if fits_posterior {
                 "the BayesianJointContinuous posterior (it samples it)"
             } else if fits_discrete {
@@ -649,6 +671,21 @@ pub(crate) fn validate_population_objective(
             optimizer.name()
         )));
     }
+    if variational && !fits_variational {
+        return Err(MantraError::Validation(format!(
+            "{} does not run the GaussianVariationalBound stage, which only variational does \
+             (issue #55)",
+            optimizer.name()
+        )));
+    }
+    if fits_variational && !variational {
+        return Err(MantraError::Validation(format!(
+            "{} runs the GaussianVariationalBound stage; declare it \
+             (FitConfig::population_objective; `--population-objective \
+             gaussian-variational-bound`) (issue #55)",
+            optimizer.name()
+        )));
+    }
     if posterior && !fits_posterior {
         return Err(MantraError::Validation(format!(
             "{} does not sample the BayesianJointContinuous posterior, which only nuts and \
@@ -691,6 +728,12 @@ pub(crate) fn validate_population_objective(
                 .into(),
         ));
     }
+    if !variational && config.variational.is_some() {
+        return Err(MantraError::Validation(
+            "variational rules are read only by the variational stage (variational, issue #55)"
+                .into(),
+        ));
+    }
     if !importance_em && config.importance_em.is_some() {
         return Err(MantraError::Validation(
             "importance_em rules are read only by the importance-sampling EM stage \
@@ -729,6 +772,7 @@ pub(crate) fn validate_population_objective(
         && !saem
         && !importance
         && !importance_em
+        && !variational
         && !posterior
         && !discrete
     {
@@ -746,6 +790,9 @@ pub(crate) fn validate_population_objective(
     }
     if !config.latent_coordinates.is_default() {
         ignored.push("latent_coordinates");
+    }
+    if config.block_schedule.is_some() {
+        ignored.push("block_schedule");
     }
     if !config.fixed_effect_metric.is_default() {
         ignored.push("fixed_effect_metric");
@@ -771,7 +818,7 @@ pub(crate) fn validate_population_objective(
         }
         _ => {}
     }
-    if discrete
+    if (discrete || variational)
         && (config.conditional_hessian_flag_below.is_some()
             || config.stopping.conditional_hessian_stop_below.is_some())
     {
@@ -810,6 +857,13 @@ pub(crate) fn validate_population_objective(
                 "the DiscreteMixingContinuous support distribution is estimated by the interior \
                  point and the adaptive grid, which take no metric, marginal approximation or \
                  search, so {} would have no effect (issue #304)",
+                ignored.join(", ")
+            )
+        } else if variational {
+            format!(
+                "the GaussianVariationalBound stage moves one Gaussian posterior per subject and \
+                 the shared parameters by its own declared schedule, so {} would have no effect \
+                 (issue #55)",
                 ignored.join(", ")
             )
         } else if posterior {
@@ -908,6 +962,10 @@ mod verdict_matrix {
             (
                 "importance-sampling-em",
                 PopulationObjective::ImportanceSamplingEm,
+            ),
+            (
+                "gaussian-variational-bound",
+                PopulationObjective::GaussianVariationalBound,
             ),
             (
                 "bayesian-joint-continuous",

@@ -1,0 +1,18 @@
+{
+  "seed": 55,
+  "family": {
+    "kind": "structured"
+  },
+  "draws": 12,
+  "draw_rule": "fixed",
+  "schedule": {
+    "kind": "profiled",
+    "posterior_steps": 2
+  },
+  "posterior_optimizer": "natural_gradient",
+  "posterior_start": "laplace",
+  "iterations": 2,
+  "gradient_tolerance": 0.001,
+  "posterior_tolerance": 0.001,
+  "evaluation_draws": 20
+}

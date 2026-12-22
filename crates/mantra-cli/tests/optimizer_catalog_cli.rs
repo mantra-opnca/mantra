@@ -62,6 +62,13 @@ fn search_request_args(spelling: &str) -> Vec<&'static str> {
             "--importance-em-request",
             "crates/mantra-cli/tests/fixtures/probe_importance_em.json",
         ],
+        // And the variational stage (issue #55), for two iterations of a handful of draws.
+        Ok(OptimizerKind::Variational) => vec![
+            "--population-objective",
+            "gaussian-variational-bound",
+            "--variational-request",
+            "crates/mantra-cli/tests/fixtures/probe_variational.json",
+        ],
         // And the posterior samplers (issue #304), for two short chains under a proper prior.
         Ok(OptimizerKind::Nuts | OptimizerKind::MetropolisGibbs) => vec![
             "--population-objective",

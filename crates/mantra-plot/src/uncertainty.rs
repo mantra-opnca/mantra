@@ -495,6 +495,8 @@ pub fn spectrum(title_run: &str, report: &ParameterUncertaintyReport) -> Option<
             operator: spectrum.operator.clone(),
             chart: report.provenance.chart.clone(),
             eigenvalues,
+            signs: spectrum.directions.iter().map(|d| d.sign).collect(),
+            numerical_rank: spectrum.numerical_rank,
             rank_tolerance: spectrum.rank_tolerance,
             outcome: outcome_word(&spectrum.outcome).to_string(),
         }],

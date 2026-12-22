@@ -149,6 +149,36 @@ impl<'a> ConditionalSurrogate<'a> {
         Ok(plan)
     }
 
+    /// The population prior's term at `plan` and each surrogate coordinate's index in it.
+    pub(crate) fn prior_term(
+        &self,
+        plan: &ExecutableModelPlan,
+    ) -> Result<
+        Option<(
+            crate::population_prior::bound::PopulationPriorTerm,
+            Vec<usize>,
+        )>,
+    > {
+        let Some(prior) = &self.prior else {
+            return Ok(None);
+        };
+        let point = crate::read_coordinates(plan)?;
+        let layout = point.layout();
+        let index = self
+            .coordinates
+            .iter()
+            .map(|c| {
+                let block = if c.residual {
+                    crate::ParameterBlockKind::Residual
+                } else {
+                    crate::ParameterBlockKind::Fixed
+                };
+                layout.range(block).start + c.free_position
+            })
+            .collect();
+        Ok(Some((prior.term(&point.to_vec())?, index)))
+    }
+
     /// `Q` at `x`, with its exact gradient and Hessian over the surrogate's coordinates.
     pub fn evaluate_at(&mut self, x: &[f64]) -> Result<SurrogateValue> {
         self.evaluations += 1;
@@ -265,22 +295,7 @@ impl<'a> ConditionalSurrogate<'a> {
         }
         let mut value = value.finish();
         let mut gradient = gradient.finish();
-        if let Some(prior) = &self.prior {
-            let point = crate::read_coordinates(&plan)?;
-            let layout = point.layout();
-            let index: Vec<usize> = self
-                .coordinates
-                .iter()
-                .map(|c| {
-                    let block = if c.residual {
-                        crate::ParameterBlockKind::Residual
-                    } else {
-                        crate::ParameterBlockKind::Fixed
-                    };
-                    layout.range(block).start + c.free_position
-                })
-                .collect();
-            let term = prior.term(&point.to_vec())?;
+        if let Some((term, index)) = self.prior_term(&plan)? {
             value += term.value;
             for a in 0..k {
                 gradient[a] += term.gradient[index[a]];

@@ -128,6 +128,22 @@ impl Default for AscentRule {
     }
 }
 
+/// The derivatives the M-step's conditional maximization reads (issue #177). Both descend the same
+/// surrogate.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ConditionalMaximizationMethod {
+    #[default]
+    TrustRegion,
+    FirstOrder,
+}
+
+impl ConditionalMaximizationMethod {
+    fn is_default(&self) -> bool {
+        *self == Self::TrustRegion
+    }
+}
+
 /// The declared rules of the stage.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -145,6 +161,14 @@ pub struct ImportanceEmPolicy {
     pub ascent: AscentRule,
     /// Trust-region iterations of the surrogate's conditional maximization per M-step.
     pub conditional_maximization_steps: usize,
+    /// How those steps are taken: `trust_region` in the surrogate's exact Hessian, or
+    /// `first_order` by limited-memory BFGS on its gradient, whose cost does not grow with the
+    /// square of a network's weights (issue #177).
+    #[serde(
+        default,
+        skip_serializing_if = "ConditionalMaximizationMethod::is_default"
+    )]
+    pub conditional_maximization: ConditionalMaximizationMethod,
     /// What the M-step does with a subject whose draws have no weight.
     pub failed_subject: FailedSubjectPolicy,
     /// The evaluation at the last iterate that is the stage's reported objective: the
@@ -172,6 +196,7 @@ impl Default for ImportanceEmPolicy {
             iterations: 50,
             ascent: AscentRule::default(),
             conditional_maximization_steps: 3,
+            conditional_maximization: ConditionalMaximizationMethod::TrustRegion,
             failed_subject: FailedSubjectPolicy::RefuseIteration,
             final_evaluation: ImportanceSamplingPolicy::default(),
         }
