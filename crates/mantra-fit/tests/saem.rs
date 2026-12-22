@@ -1079,3 +1079,70 @@ fn annealing_bounds_how_fast_a_variance_falls_and_leaves_the_estimate() {
         .is_err());
     }
 }
+
+/// Issue #448: a combined error whose proportional part starts where its own derivatives vanish.
+/// In the chart's logarithm the surrogate's derivatives there are of order `s^2`, so the M-step's
+/// gradient test passes at once and the scale used to stay where it was, whatever the data said.
+#[test]
+fn a_residual_scale_caught_near_zero_reaches_the_estimate_of_an_ordinary_start() {
+    let mut normals = linear_gaussian::Normals(448);
+    let mut records = Vec::new();
+    for i in 0..30 {
+        let (a, b) = (10.0 + normals.next(), 5.0 + 0.2 * normals.next());
+        for t in [0.0, 0.0, 1.0, 2.0, 4.0, 8.0, 8.0] {
+            let mean = a + b * t;
+            let value = mean + 0.3 * normals.next() + 0.15 * mean * normals.next();
+            records.push(
+                serde_json::json!({"subject": format!("s{i:03}"), "time": t, "order": null,
+                "source_row": records.len(), "kind": "observation", "value": value}),
+            );
+        }
+    }
+    for (k, record) in records.iter_mut().enumerate() {
+        record["order"] = k.into();
+    }
+    let events = serde_json::json!({"schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records});
+    let events = mantra_data::load_event_document(&serde_json::to_vec(&events).unwrap()).unwrap();
+    let population = mantra_data::compile_event_document(&events.document).unwrap();
+    let from = |start: f64| {
+        let path = linear_gaussian::root().join(LMM_MODEL);
+        let mut document: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let model = &mut document["scientific_model"];
+        let parameters = model["parameters"].as_array_mut().unwrap();
+        for parameter in parameters.iter_mut() {
+            if parameter["id"] == "B" {
+                parameter["value"] = 5.0.into();
+            }
+        }
+        parameters.push(serde_json::json!({"id": "SIGMA_PROP", "value": start,
+            "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}));
+        model["endpoints"][0]["likelihood"] = serde_json::json!({"kind": "combined_normal",
+            "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"});
+        let plan = mantra_model::load_model_package(&serde_json::to_vec(&document).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let rules = SaemPolicy {
+            burn_in_iterations: 40,
+            accumulation_iterations: 60,
+            ..SaemPolicy::default()
+        };
+        let result = fit_saem(&plan, &population, &threads(4), &config(rules)).unwrap();
+        let model = serde_json::to_value(&result.model).unwrap();
+        let parameters = model["parameters"].as_array().unwrap();
+        let found = parameters.iter().find(|p| p["id"] == "SIGMA_PROP").unwrap();
+        found["value"].as_f64().unwrap()
+    };
+    let (ordinary, small, smallest) = (from(0.1), from(1e-7), from(1e-60));
+    eprintln!("ordinary {ordinary}, small {small}, smallest {smallest}");
+    assert!((0.12..0.18).contains(&ordinary), "{ordinary}");
+    for caught in [small, smallest] {
+        assert!(
+            (caught / ordinary - 1.0).abs() < 0.05,
+            "{caught} against {ordinary}"
+        );
+    }
+}

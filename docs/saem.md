@@ -94,6 +94,16 @@ moves within the solver's tolerance against the pass below; on a closed form it 
 A structural parameter with no random effect is what keeps a model on the pass below, and there the
 M-step can be most of the stage's time.
 
+**A residual scale near zero** (issue #448). Where a scale `s` is one part of a record's variance, as
+the proportional part of a combined error is, the surrogate near `s = 0` is `Q_0 + k s^2`. Its
+derivatives in the chart's `ln s` vanish with `s^2`, so a gradient test passes there even where a
+larger scale fits better, and a scale one iteration's draws had sent to zero never came back. Each
+M-step therefore starts by asking the surrogate itself: where both derivatives are negative, zero is
+no minimizer, and the scale climbs, never past the minimizer, before the trust region runs. Where
+zero is the minimizer the first derivative is positive and the scale stays there. The importance-EM,
+two-stage and nonparametric stages share this step; importance EM's `first_order` maximization,
+which reads no curvature, does not take it.
+
 For other draws the surrogate reads the observation term's second-order pass alone
 (`observation_nll_joint_gradient_hessian`): the fourth-order pass the iterative two-stage stage
 needs for its spread term is not taken, which is most of the stage's cost saved (a factor of six

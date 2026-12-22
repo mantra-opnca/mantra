@@ -78,6 +78,9 @@ pub struct ConditionalSurrogate<'a> {
     /// A fit's population prior (issue #202), in the chart order of the plan: `Q` gains its value,
     /// gradient and Hessian over the surrogate's coordinates, every other coordinate held.
     prior: Option<crate::population_prior::BoundPopulationPrior>,
+    /// The last point evaluated and what was found there: the maximization starts where
+    /// [`Self::leave_zero`] ended.
+    last: Option<(Vec<f64>, SurrogateValue)>,
 }
 
 /// What one surrogate evaluation found.
@@ -128,6 +131,7 @@ impl<'a> ConditionalSurrogate<'a> {
             residual_terms,
             evaluations: 0,
             prior: None,
+            last: None,
         })
     }
 
@@ -253,6 +257,62 @@ impl<'a> ConditionalSurrogate<'a> {
 
     /// `Q` at `x`, with its exact gradient and Hessian over the surrogate's coordinates.
     pub fn evaluate_at(&mut self, x: &[f64]) -> Result<SurrogateValue> {
+        if let Some((at, found)) = &self.last {
+            if at == x {
+                return Ok(found.clone());
+            }
+        }
+        let found = self.evaluate_new(x)?;
+        self.last = Some((x.to_vec(), found.clone()));
+        Ok(found)
+    }
+
+    /// `x` with every residual scale that is caught near zero moved out of it (issue #448).
+    ///
+    /// Where a scale `s` is one part of a record's variance (the proportional part of a combined
+    /// error), `Q` near `s = 0` is `Q_0 + k s^2`, so its derivatives in the chart's `ln s` are
+    /// `2 k s^2` and `4 k s^2`: they vanish with `s` whatever the sign of `k`, a gradient test
+    /// passes there, and a scale that one iteration's draws sent to zero stayed for good. With
+    /// `k < 0` both are negative, zero is no minimizer, and this climbs until `Q` curves upward,
+    /// never past the minimizer. The test has no threshold and reads no unit, and it never holds at a
+    /// minimizer or for a scale that is merely too small for its records (`Q` curves upward
+    /// there), so any other start is returned as it is.
+    fn leave_zero(&mut self, x: Vec<f64>) -> Vec<f64> {
+        const MOST_TRIALS: usize = 64;
+        let caught = |found: &SurrogateValue, k: usize| {
+            found.value.is_finite() && found.gradient[k] < 0.0 && found.hessian[k][k] < 0.0
+        };
+        let Ok(start) = self.evaluate_at(&x) else {
+            return x;
+        };
+        let mut at = x.clone();
+        let mut here = start.clone();
+        for k in 0..self.coordinates.len() {
+            if !self.coordinates[k].residual {
+                continue;
+            }
+            let mut step = std::f64::consts::LN_2;
+            for _ in 0..MOST_TRIALS {
+                if !caught(&here, k) || step < std::f64::consts::LN_2 / 8.0 {
+                    break;
+                }
+                let mut trial = at.clone();
+                trial[k] += step;
+                match self.evaluate_at(&trial) {
+                    // Past the minimizer (`Q` rises there) is no place to start from, however much
+                    // lower `Q` is than near zero.
+                    Ok(found) if found.value <= here.value && found.gradient[k] <= 0.0 => {
+                        (at, here) = (trial, found);
+                        step *= 2.0;
+                    }
+                    _ => step /= 2.0,
+                }
+            }
+        }
+        at
+    }
+
+    fn evaluate_new(&mut self, x: &[f64]) -> Result<SurrogateValue> {
         self.evaluations += 1;
         let plan = self.plan_at(x)?;
         let q = plan.omega_lower()?.len();
@@ -523,7 +583,17 @@ pub(crate) fn conditional_maximization(
     }
     let mut surrogate = ConditionalSurrogate::new(base, population, policy, points, coordinates)?
         .with_population_prior(prior);
-    let start = surrogate.start();
+    let declared = surrogate.start();
+    let start = surrogate.leave_zero(declared.clone());
+    // `Q` where the step began, where a scale was moved out of zero first.
+    let before = if start == declared {
+        None
+    } else {
+        surrogate
+            .evaluate_at(&declared)
+            .ok()
+            .map(|found| found.value)
+    };
     let manifold = ProductManifold::new(vec![ManifoldFactor::Real {
         dimension: start.len(),
     }]);
@@ -545,12 +615,12 @@ pub(crate) fn conditional_maximization(
     };
     Ok(Ok(ConditionalMaximization {
         plan,
-        before: Some(
+        before: before.or(Some(
             outcome
                 .iterations
                 .first()
                 .map_or(outcome.value, |first| first.value),
-        ),
+        )),
         after: Some(outcome.value),
         iterations: outcome.iterations.len(),
         stop: Some(format!("{:?}", outcome.reason)),
