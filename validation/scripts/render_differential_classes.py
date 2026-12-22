@@ -330,7 +330,7 @@ def dae_sbml_block(sbml):
     counts = sbml["counts"]
     subsets = [
         ("all_125", "every case with an algebraicRule"),
-        ("construct_algebraic_rule_97", "the cases the suite study refused for the algebraic rule"),
+        ("refused_for_the_rule", "the cases the suite study refuses for the algebraic rule"),
         ("algebraic_rule_alone", "the cases with no other blocking tag"),
     ]
     rows = [
@@ -345,6 +345,7 @@ def dae_sbml_block(sbml):
             kinds.setdefault(other_kind(case), []).append(case["case"])
     with_gz = [c for c in sbml["cases"] if "g_z_at_declared_values" in c]
     nonsingular = sum(1 for c in with_gz if c["g_z_at_declared_values"].get("nonsingular"))
+    outcomes = sorted({o for tally in sbml["suite_outcomes"].values() for o in tally})
     other_rows = [[kind, str(len(ids)), ", ".join(ids)] for kind, ids in sorted(kinds.items(), key=lambda kv: -len(kv[1]))]
     return (
         table(["subset", "cases", "conservation law", "index-1 semi-explicit (nonlinear)", "higher index", "other"], rows)
@@ -354,6 +355,11 @@ def dae_sbml_block(sbml):
         f"$g_z$ at the declared values is nonsingular in {nonsingular} of the {len(with_gz)} cases where it applies. "
         f"SBML Test Suite {sbml['release']} (archive sha256 `{sbml['sha256'][:12]}`).\n\n"
         + table(["other, by kind", "cases", "case ids"], other_rows)
+        + "\n\nThe suite study's outcome of each case (`validation/sbml_exchange`, as last committed):\n\n"
+        + table(
+            ["class", *outcomes],
+            [[group, *(str(tally[o]) for o in outcomes)] for group, tally in sbml["suite_outcomes"].items()],
+        )
     )
 
 

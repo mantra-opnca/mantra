@@ -176,7 +176,14 @@ def check_dae(dae, sbml, claim):
         "SBML: 104 of 125 cases are conservation laws, 21 other, none nonlinear index-1 or higher index",
         counts["all_125"] == {"conservation_law": 104, "index1_semi_explicit": 0, "higher_index": 0, "other": 21, "total": 125},
     )
-    claim("SBML: the 97 refused for the rule hold 83 conservation laws", counts["construct_algebraic_rule_97"]["total"] == 97 and counts["construct_algebraic_rule_97"]["conservation_law"] == 83)
+    suite = json.loads((Path(args.root) / "validation/sbml_exchange/reports/test_suite.json").read_text())
+    suite_refused = sum(1 for case in suite["cases"] if case.get("construct") == "algebraic rule")
+    claim("SBML: the cases refused for the rule are the suite study's own", counts["refused_for_the_rule"]["total"] == suite_refused)
+    alone_laws = [c for c in sbml["cases"] if c["class"] == "conservation_law" and not c["other_blockers"]]
+    claim(
+        "SBML: every conservation law with no other blocking tag passes the suite study or is refused for another construct",
+        all(c["report_outcome"] == "passed" or (c["report_outcome"] == "refused" and c["report_construct"] != "algebraic rule") for c in alone_laws),
+    )
     claim("SBML: the 86 with no other blocker hold 74 conservation laws", counts["algebraic_rule_alone"]["total"] == 86 and counts["algebraic_rule_alone"]["conservation_law"] == 74)
     claim("SBML: the pinned suite release is 3.5.0", sbml["release"] == "3.5.0")
 
@@ -267,7 +274,8 @@ def check_pde(pde, claim):
     claim("sparse is faster than dense under BDF at value at every size", all(s < d for d, s in value_pairs if d and s))
     first_pairs = [(n, median("bdf", "dense", 1, n), median("bdf", "sparse", 1, n)) for n in sorted({r["cells"] for r in cost})]
     claim("sparse is faster than dense under BDF at first order from 64 cells", all(s < d for n, d, s in first_pairs if d and s and n >= 64))
-    claim("sparse is at least 3x faster than dense under BDF at value from 256 cells", all(d / s >= 3 for d, s in value_pairs[-2:] if d and s))
+    sizes = sorted({r["cells"] for r in cost})
+    claim("sparse is at least 3x faster than dense under BDF at value from 256 cells", all(d / s >= 3 for n, (d, s) in zip(sizes, value_pairs) if d and s and n >= 256))
     claim("tsit45 exceeds its step budget at 128 cells", all(r["status"] != "ok" and "StepBudgetExceeded" in r["error"] for r in cost if r["method"] == "tsit45" and r["cells"] == 128))
     retention = [r for r in pde["cost"]["rows"] if r["fixed_solves"] is not None]
     for n in (128, 256):

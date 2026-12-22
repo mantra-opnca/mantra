@@ -811,8 +811,23 @@ def classify_suite(root):
         },
         "counts": {
             "all_125": count(cases),
-            "construct_algebraic_rule_97": count([x for x in cases if x["report_construct"] == "algebraic rule"]),
+            "refused_for_the_rule": count([x for x in cases if x["report_construct"] == "algebraic rule"]),
             "algebraic_rule_alone": count([x for x in cases if not x["other_blockers"]]),
+        },
+        # The suite study's outcome of each case, by class and by whether another tag blocks it:
+        # read from the committed report, so it moves with each run of that study.
+        "suite_outcomes": {
+            f"{c}{'' if alone else ' (another blocking tag)'}": {
+                outcome: sum(
+                    1
+                    for x in cases
+                    if x["class"] == c and (not x["other_blockers"]) == alone and x["report_outcome"] == outcome
+                )
+                for outcome in sorted({x["report_outcome"] for x in cases})
+            }
+            for c in sorted({x["class"] for x in cases})
+            for alone in (True, False)
+            if any(x["class"] == c and (not x["other_blockers"]) == alone for x in cases)
         },
         "cases": cases,
         "case_ids_by_class": by_class,
