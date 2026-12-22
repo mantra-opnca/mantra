@@ -47,6 +47,7 @@ def theoph():
     """R's datasets::Theoph, exported at run time; the samples at time zero are left out (Monolix's
     copy has none, and no model here can predict a nonzero one)."""
     path = WORK / "Theoph.csv"
+    path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["Rscript", "-e", f'write.csv(datasets::Theoph, "{path}", row.names = FALSE)'],
                    check=True, capture_output=True)
     subjects = {}
@@ -118,7 +119,7 @@ def summary(document):
         document = document["payload"]["result"]
     return {"status": "converged" if document["converged"] else "not_converged",
             "stop": document.get("stop"), "objective_name": document.get("objective_name"),
-            "objective": document["objective"], "optimizer": document["optimizer"],
+            "objective": document.get("objective"), "optimizer": document["optimizer"],
             "iterations": len(document.get("iterations", [])),
             "observation_trace": [i["observation"] for i in document.get("iterations", [])
                                   if "observation" in i],
@@ -384,11 +385,21 @@ def fit_reduced(mantra, pooled, training, iterations, timeout, threads=4):
                        *held(mantra, keep)], timeout, True, threads)
 
 
-def fit_all_effects(mantra, pooled, training, iterations, seed, timeout, threads=4):
+def all_effects_package(pooled, activation):
+    """The model with an additive effect on every weight, at the pooled estimates."""
+    package = models.scalar_package([pooled[n] for n in reference.NAMES], activation, SCALE,
+                                    random=reference.NAMES)
+    for parameter in package["scientific_model"]["parameters"]:
+        if parameter["id"] in ("SIGMA_ADD", "SIGMA_PROP"):
+            parameter["value"] = pooled[parameter["id"]]
+    return package
+
+
+def fit_all_effects(mantra, pooled, training, iterations, seed, timeout, threads=4,
+                    activation="softplus"):
     """Every weight with its own additive effect, as the source. The objective is a variational bound,
     not a marginal likelihood, and fresh draws never give a convergence test."""
-    package = models.scalar_package([pooled[n] for n in reference.NAMES], scale=SCALE,
-                                    random=reference.NAMES)
+    package = all_effects_package(pooled, activation)
     rules = {"seed": seed, "family": {"kind": "mean_field"}, "draws": 2, "draw_rule": "fresh",
              "schedule": {"kind": "joint", "optimizer": "adam"},
              "posterior_optimizer": "natural_gradient",
@@ -399,6 +410,27 @@ def fit_all_effects(mantra, pooled, training, iterations, seed, timeout, threads
                       ["--optimizer", "variational", "--population-objective",
                        "gaussian-variational-bound", "--ode-gradient", "checkpointed_adjoint",
                        "--variational-request", mantra.write("variational.json", rules)],
+                      timeout, True, threads)
+
+
+def fit_saem(mantra, pooled, training, schedule, seed, timeout, threads=4, activation="relu"):
+    """MANTRA's SAEM on nlmixr2's settings: three chains, two proposals of each of three kernels, a
+    burn-in at step one, then steps 1/k, and its annealing of the variances (0.95 an iteration,
+    over the first three quarters of the burn-in). No marginal objective is evaluated: ten subjects cannot support 62 variances'."""
+    package = all_effects_package(pooled, activation)
+    burn_in, averaging = schedule
+    rules = {"seed": seed, "chains": 3, "sweeps_per_iteration": 1, "prior_independence_proposals": 2,
+             "random_walk_proposals": 2, "coordinate_walk_passes": 2, "acceptance_target": 0.4,
+             "adaptation_iterations": burn_in, "burn_in_iterations": burn_in,
+             "accumulation_iterations": averaging, "step_exponent": 1.0,
+             "retained_iterations": max(averaging, 1), "conditional_maximization_steps": 3,
+             "stationarity_test": False, "stationarity_tolerance": 0.01, "marginal_evaluation": False}
+    if round(0.75 * burn_in):
+        rules["annealing"] = {"iterations": round(0.75 * burn_in), "factor": 0.95}
+    return mantra.fit("mantra_saem", package, training,
+                      ["--generic-ode-solver-value-only", "tsit45_jet", "--optimizer", "saem",
+                       "--population-objective", "stochastic-approximation-em",
+                       "--saem-request", mantra.write("saem_request.json", rules)],
                       timeout, True, threads)
 
 
@@ -458,21 +490,24 @@ def smoke(args, mantra, folder):
     return report
 
 
-def scorers(fits):
-    """A scorer for every fit that ended with estimates."""
+def scorers(fits, activation="softplus"):
+    """A scorer for every fit that ended with estimates; `activation` is MANTRA's fits' unit."""
     out = {}
-    for name, effects in (("reduced", REDUCED), ("all_effects", reference.NAMES), ("mechanistic", None)):
+    for name, effects in (("reduced", REDUCED), ("all_effects", reference.NAMES),
+                          ("mantra_saem", reference.NAMES), ("mechanistic", None)):
         fit = fits.get(name, {})
         if "estimates" in fit:
             p, omega = fit["estimates"]["parameters"], fit["estimates"]["omega"]
             sigmas = p["SIGMA_ADD"], p["SIGMA_PROP"]
             out[name] = (mechanistic_scorer(p, omega, *sigmas) if name == "mechanistic" else
                          neural_scorer(p, {n: omega[f"ETA_{n}"] ** 0.5 for n in effects}, *sigmas,
-                                       "softplus", SCALE))
-    saem = fits.get("nlmixr2_saem", {})
-    if saem.get("status") == "completed_schedule":
+                                       activation, SCALE))
+    for name in ("nlmixr2_saem", "nlmixr2_saem_raw_start"):
+        saem = fits.get(name, {})
+        if saem.get("status") != "completed_schedule":
+            continue
         p, omega = saem["estimates"], saem["omega"]
-        out["nlmixr2_saem"] = neural_scorer(
+        out[name] = neural_scorer(
             p, {n: omega[f"eta_{n}"] ** 0.5 for n in reference.NAMES}, p["add_sd"], p["prop_sd"],
             "relu", None)
     return out
@@ -495,67 +530,104 @@ def curves(fits, training):
 # ------------------------------------------------------------------ full (refused until frozen)
 
 
+DOSE = 4.56  # mg/kg, near the subjects' mean; every split's typical curve is drawn at it
+
+
 def one(task):
-    """One split, seed and softplus scale: every arm fitted on the training subjects and scored on the
-    others. A run at another scale than the declared one fits the pooled and 62-effect forms alone."""
-    global SCALE
-    binary, number, seed, scale, budget = task
-    main_scale, SCALE = scale == budget["scale"], scale
-    folder = WORK / f"full/split_{number:02d}_seed_{seed:02d}_scale_{scale}"
+    """One split: every arm fitted on its training subjects and scored on the others. Both tools' 62
+    effect fits start at the same pooled estimates; nlmixr2 also runs from the raw starting weights."""
+    binary, number, budget, key, subjects = task
+    folder = WORK / f"full/{key}/split_{number:02d}"
     done = folder / "result.json"
     if done.exists():
         return json.loads(done.read_text())
-    subjects = {s["id"]: s for s in theoph()}
     train, held = split(sorted(subjects), number)
     training, testing = ([subjects[i] for i in group] for group in (train, held))
+    seed, limit, threads = number + 1, budget["seconds"], budget["threads"]
     mantra, values = Mantra(binary, folder), reference.initial_values(seed)
-    fits = {}
-    if main_scale and seed == budget["seeds"][0]:  # the mechanistic model has one start
-        fits["mechanistic"] = mantra.fit("mechanistic", models.mechanistic_package(), training,
-                                         ["--optimizer", "bfgs", "--max-iterations", "500"],
-                                         budget["seconds"], False, 1)
-    fits["population"] = mantra.fit("population", models.scalar_package(values, scale=SCALE), training,
-                                    [*ADJOINT, "--max-iterations", str(budget["population"])],
-                                    budget["seconds"], True, 1)
+    saem = {"nBurn": budget["saem"][0], "nEm": budget["saem"][1], "seed": seed, "cores": threads}
+    fits = {"mechanistic": mantra.fit("mechanistic", models.mechanistic_package(), training,
+                                      ["--optimizer", "bfgs", "--max-iterations", "500"], limit, False,
+                                      threads),
+            "population": mantra.fit("population", models.scalar_package(values, "relu"), training,
+                                     [*ADJOINT, "--max-iterations", str(budget["population"])], limit,
+                                     True, threads),
+            "nlmixr2_saem_raw_start": nlmixr2(folder, "saem_raw", values, reference.NAMES, training,
+                                              saem, limit)}
     pooled = fits["population"].get("estimates", {}).get("parameters")
-    if main_scale:
-        fits["reduced"] = (fit_reduced(mantra, pooled, training, budget["reduced"], budget["seconds"],
-                                       1) if pooled else NO_START)
-        fits["nlmixr2_saem"] = nlmixr2(folder, "saem", values, reference.NAMES, training,
-                                       {"nBurn": budget["saem"][0], "nEm": budget["saem"][1],
-                                        "seed": seed, "cores": 1}, budget["seconds"])
-    fits["all_effects"] = (fit_all_effects(mantra, pooled, training, budget["variational"], seed,
-                                           budget["seconds"], 1) if pooled else NO_START)
-    scores = {}
-    for name, scorer in scorers(fits).items():
+    if pooled:
+        start = [pooled[n] for n in reference.NAMES]
+        fits["nlmixr2_saem"] = nlmixr2(folder, "saem", start, reference.NAMES, training,
+                                       saem | {"sigma_add": pooled["SIGMA_ADD"],
+                                               "sigma_prop": pooled["SIGMA_PROP"]}, limit)
+        fits["all_effects"] = fit_all_effects(mantra, pooled, training, budget["variational"], seed,
+                                              limit, threads, "relu")
+        fits["mantra_saem"] = fit_saem(mantra, pooled, training, budget["saem"], seed, limit, threads)
+    else:
+        fits["nlmixr2_saem"] = fits["all_effects"] = fits["mantra_saem"] = NO_START
+    result = {"split": number, "seed": seed, "train": train, "held_out": held, "fits": fits,
+              "scores": {}, "training_scores": {}, "curves": {}, "observations": testing}
+    grid = np.linspace(0.05, 24.5, 100)
+    result["curve_times"] = grid.tolist()
+    for name, scorer in scorers(fits, "relu").items():
         try:
-            scores[name] = score(scorer, testing)
+            result["scores"][name] = score(scorer, testing)
+            result["training_scores"][name] = score_typical(scorer, training)
+            result["curves"][name] = np.asarray(scorer[0](DOSE, grid)).tolist()
         except (ArithmeticError, ValueError) as error:
-            scores[name] = {"status": "failed", "reason": str(error)}
-    result = {"split": number, "seed": seed, "scale": scale, "train": train, "held_out": held, "fits": fits,
-              "scores": scores}
+            result["scores"][name] = {"status": "failed", "reason": str(error)}
     done.write_bytes(json.dumps(result).encode())
     return result
 
 
-def numbers(text):
-    first, _, last = text.partition("-")
-    return list(range(int(first), int(last or first) + 1))
+def score_typical(scorer, subjects):
+    observed = np.concatenate([s["values"] for s in subjects])
+    predicted = np.concatenate([scorer[0](s["dose"], s["times"]) for s in subjects])
+    return {"mse": reference.mse(predicted, observed), "mrae": reference.mrae(predicted, observed)}
+
+
+def verdict(runs, declared):
+    """The declared rule for each of MANTRA's two fits of the network: in both evaluations, the median
+    over splits of its error divided by each comparator's. A split without both scores is missing from
+    the ratio and counted as failed."""
+    failed = {name: sum("primary" not in r["scores"].get(name, {}) for r in runs)
+              for name in ("mantra_saem", "all_effects", "nlmixr2_saem", "mechanistic")}
+    out = {}
+    for ours in ("mantra_saem", "all_effects"):
+        found = {}
+        for other in ("nlmixr2_saem", "mechanistic"):
+            for evaluation in ("primary", "secondary"):
+                ratios = [r["scores"][ours][evaluation]["mse"] / r["scores"][other][evaluation]["mse"]
+                          for r in runs if all(evaluation in r["scores"].get(n, {}) for n in (ours, other))]
+                found[f"{other}/{evaluation}"] = {
+                    "ratios": ratios, "median": float(np.median(ratios)) if ratios else None,
+                    "within": bool(ratios) and float(np.median(ratios)) <= declared["ratio"]}
+        usable = all(failed[n] <= declared["failed_splits"] for n in (ours, "nlmixr2_saem", "mechanistic"))
+        out[ours] = {"comparisons": found, "usable": usable,
+                     "holds_up": usable and all(c["within"] for c in found.values())}
+    return {"arms": out, "failed_splits": failed}
 
 
 def full(args, _mantra, _folder):
-    declared = json.loads((STUDY / "predeclared.json").read_text())
+    plan = STUDY / "predeclared.json"
+    declared = json.loads(plan.read_text())
     if declared["status"] != "frozen":
         raise SystemExit("predeclared.json is a draft: its margins and failure limits are not "
                          "reviewed, so no held-out subject may be scored")
-    form = declared["arm_a"]["smooth_form"]
-    budget = declared["arm_a"]["budget"] | {"seeds": numbers(args.seeds), "scale": form["scale"]}
-    seeds, sensitivity = numbers(args.seeds), form["sensitivity"]
-    tasks = [(args.mantra, n, s, form["scale"], budget) for n in numbers(args.splits) for s in seeds]
-    tasks += [(args.mantra, n, s, scale, budget) for scale in sensitivity["scales"]
-              for n in sensitivity["splits"] for s in seeds]
+    arm = declared["arm_a"]
+    # A finished split is kept, and only for the same binary and the same plan.
+    key = hashlib.sha256(Path(args.mantra).read_bytes() + plan.read_bytes()).hexdigest()[:12]
+    subjects = {s["id"]: s for s in theoph()}
+    tasks = [(args.mantra, n, arm["budget"], key, subjects) for n in arm["splits"]["numbers"]]
     with concurrent.futures.ProcessPoolExecutor(args.workers) as pool:
-        return {"runs": list(pool.map(one, tasks))}
+        runs = list(pool.map(one, tasks))
+    report = {"dose": DOSE, "runs": runs, "verdict": verdict(runs, arm["rule"])}
+    if args.baaz_run:
+        import neural_published_baaz as baaz
+
+        report["baaz"] = {"commit": baaz.LATER, "recomputed": baaz.recompute(
+            args.baaz_run, baaz.theoph(WORK / "Theoph.csv"), baaz.SPLITS)}
+    return report
 
 
 def main():
@@ -567,9 +639,7 @@ def main():
     parser.add_argument("--variational", type=int, default=100, help="smoke: Adam steps")
     parser.add_argument("--saem", type=int, nargs=2, default=(60, 30), help="smoke: burn-in, EM")
     parser.add_argument("--baaz-work", help="smoke: the directory `neural_published_baaz.py` prepared")
-    parser.add_argument("--baaz-run", help="smoke: its pilot's run directory")
-    parser.add_argument("--splits", default="0-9")
-    parser.add_argument("--seeds", default="1-3")
+    parser.add_argument("--baaz-run", help="the directory of its finished run")
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
     os.environ.setdefault("OMP_NUM_THREADS", "1")

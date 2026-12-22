@@ -3837,12 +3837,19 @@ neural-prediction-joint-stops:
     python3 validation/scripts/render_neural_prediction.py .
 
 # Issue #448: the published neural ODE benchmark's equation checks and short fits (about 15 minutes; needs R with
-# nlmixr2). It scores no held-out subject; the study itself waits for its plan's review (predeclared.json). Arm B's pilot
+# nlmixr2). It scores no held-out subject. Arm B's pilot
 # section needs `--baaz-work DIR --baaz-run DIR`, from neural_published_baaz.py.
 neural-published-smoke *args:
     cargo build --release -p mantra-cli
     python3 validation/scripts/neural_published_evidence.py --mode smoke {{args}}
     python3 validation/scripts/render_neural_published.py .
+
+# Issue #448: the study itself, ten splits of theophylline fitted in MANTRA and nlmixr2 and scored on held-out subjects
+# (about 4 hours; needs R with nlmixr2). `--baaz-run DIR` adds arm B from its finished run directory.
+neural-published *args:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_published_evidence.py --mode full --workers 3 {{args}}
+    python3 validation/scripts/render_neural_published.py . --mode full
 
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
 # `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is

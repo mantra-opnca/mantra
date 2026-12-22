@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Render the published neural ODE benchmark's smoke page and figures (issue #448) from
-`validation/neural_published/reports/neural_published_smoke.json`. `--check` writes nothing and
-fails when the page is out of date.
+"""Render the published neural ODE benchmark's pages and figures (issue #448) from its reports: the
+smoke page, and the result block of README.md once the full report exists. `--check` writes nothing
+and fails when a page is out of date.
 
-    python3 validation/scripts/render_neural_published.py [ROOT] [--check]
+    python3 validation/scripts/render_neural_published.py [ROOT] [--check] [--mode smoke|full]
 """
 
 import argparse
@@ -16,7 +16,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evidence_provenance import describe  # noqa: E402
 from evidence_tier import STAMP, asset_name, asset_path, readme_path, report_path  # noqa: E402
-from readme_blocks import table as aligned_table  # noqa: E402
+from readme_blocks import render, table as aligned_table  # noqa: E402
 
 MODE = "smoke"
 LABELS = {"mechanistic": "Two-compartment model (MANTRA)",
@@ -42,7 +42,7 @@ def outcome(fit):
     return "failed: " + (lines[-1].strip() if lines else "no reason given")
 
 
-def figures(report, assets):
+def smoke_figures(report, assets):
     import dashboard_style as style
     import matplotlib.pyplot as plt
 
@@ -106,7 +106,7 @@ def figures(report, assets):
     save(figure, "variability_cost")
 
 
-def page(report):
+def smoke_page(report):
     assets, checks = "assets", report["right_hand_sides"]
     fits = report["fits"]
     grouped = {}
@@ -126,8 +126,7 @@ def page(report):
         STAMP.format(mode=MODE), "# Published neural ODE benchmark: smoke slice (issue #448)\n",
         "> **Smoke slice.** Equation checks, short fits and a rehearsal of the scoring. It holds no "
         "result of the study: split 0's held-out subjects were neither fitted nor scored, and the fits are "
-        "short. The plan is "
-        "[`predeclared.json`](predeclared.json), a draft until it is reviewed; see "
+        "short. The plan is [`predeclared.json`](predeclared.json) and the study is on "
         "[`README.md`](README.md).\n",
         f"Computed at {describe(report)} in {report['seconds'] / 60:.1f} minutes.\n",
         "## The equations\n",
@@ -182,20 +181,132 @@ def page(report):
     return "\n".join(parts) + "\n"
 
 
+ARMS = {"mantra_saem": "Neural ODE, MANTRA SAEM", "all_effects": "Neural ODE, MANTRA variational EM",
+        "nlmixr2_saem": "Neural ODE, nlmixr2 SAEM",
+        "nlmixr2_saem_raw_start": "Neural ODE, nlmixr2 SAEM, raw start",
+        "mechanistic": "Two-compartment model, MANTRA"}
+EVALUATIONS = {"primary": "Typical prediction", "secondary": "Forecast from early samples"}
+
+
+def scored(runs, arm, evaluation, metric="mse"):
+    """{split: error} of the splits that have one."""
+    return {r["split"]: r["scores"][arm][evaluation][metric] for r in runs
+            if evaluation in r["scores"].get(arm, {})}
+
+
+def full_figures(report, assets):
+    import dashboard_style as style
+    import matplotlib.pyplot as plt
+
+    style.use()
+    runs = report["runs"]
+    colours = dict(zip(ARMS, (style.BLUE, style.PURPLE, style.TEAL, style.TEXT_MUTED, style.ORANGE)))
+    figure, axes = plt.subplots(1, 2, figsize=(12, 4.8))
+    for axis, (evaluation, title) in zip(axes, EVALUATIONS.items()):
+        for k, (arm, label) in enumerate(ARMS.items()):
+            points = scored(runs, arm, evaluation)
+            axis.semilogy([n + 0.14 * (k - 2) for n in points], list(points.values()), "o", ms=7,
+                          color=colours[arm], label=label)
+        axis.set(xlabel="Split", ylabel="Held-out mean squared error (mg/L)², log scale", title=title,
+                 xticks=[r["split"] for r in runs])
+        axis.grid(True, axis="y")
+    figure.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=3, fontsize=9)
+    figure.tight_layout(rect=(0, 0.1, 1, 1))
+    figure.savefig(asset_path(assets, "held_out_error", "png", "full"), dpi=130, bbox_inches="tight")
+    plt.close(figure)
+    columns = 5
+    figure, axes = plt.subplots(-(-len(runs) // columns), columns, figsize=(15, 6.2), sharex=True,
+                                sharey=True, squeeze=False)
+    for axis, r in zip(axes.flat, runs):
+        for k, s in enumerate(r["observations"]):
+            axis.plot(s["times"], [v * report["dose"] / s["dose"] for v in s["values"]], "o", ms=3.5,
+                      color=style.TEXT_LIGHT, alpha=0.6, label="Held-out subjects, dose-scaled" if not k else None)
+        for arm, label in ARMS.items():
+            if arm in r["curves"] and arm != "nlmixr2_saem_raw_start":
+                axis.plot(r["curve_times"], r["curves"][arm], lw=1.8, color=colours[arm], label=label,
+                          ls="--" if arm == "mechanistic" else "-")
+        axis.set(title=f"Split {r['split']}", ylim=(0, 14))
+        axis.grid(True)
+    for axis in axes[-1]:
+        axis.set_xlabel("Time after dose (h)")
+    for row in axes:
+        row[0].set_ylabel("Theophylline (mg/L)")
+    figure.legend(*axes[0][0].get_legend_handles_labels(), loc="lower center", ncol=5, fontsize=10)
+    figure.tight_layout(rect=(0, 0.05, 1, 1))
+    figure.savefig(asset_path(assets, "held_out_curves", "png", "full"), dpi=120, bbox_inches="tight")
+    plt.close(figure)
+
+
+def full_block(report, plan):
+    runs, found, rule = report["runs"], report["verdict"], plan["arm_a"]["rule"]
+    middle = lambda values: number(float(np.median(values))) if len(values) else "none"  # noqa: E731
+    rows = []
+    for arm, label in ARMS.items():
+        fits = [r["fits"][arm] for r in runs]
+        rows.append([label, f"{sum('primary' in r['scores'].get(arm, {}) for r in runs)} of {len(runs)}",
+                     *(middle(list(scored(runs, arm, e, m).values())) for e in EVALUATIONS for m in ("mse", "mrae")),
+                     middle([r["training_scores"][arm]["mse"] for r in runs if arm in r["training_scores"]]),
+                     middle([f["seconds"] / 60 for f in fits if f.get("seconds")])])
+    comparisons = []
+    verdicts = []
+    for ours, arm in found["arms"].items():
+        verdicts.append(f"- **{ARMS[ours]}:** " + (
+            "no verdict, because more splits failed than the plan allows." if not arm["usable"] else
+            "holds up by the declared rule." if arm["holds_up"] else
+            "does not hold up by the declared rule."))
+        for name, c in arm["comparisons"].items():
+            other, evaluation = name.split("/")
+            comparisons.append([ARMS[ours], ARMS[other], EVALUATIONS[evaluation], number(c["median"]),
+                                f"{sum(x < 1 for x in c['ratios'])} of {len(c['ratios'])}",
+                                "yes" if c["within"] else "no"])
+    parts = [f"Computed at {describe(report)}.\n", *verdicts, "",
+             f"The rule asks for a median error ratio of at most {rule['ratio']} in all four rows of a fit.\n",
+             table(["Fit", "Against", "Evaluation", "Median error ratio", "Fit lower", "Within"],
+                   comparisons),
+             "\nMedians over the splits. Errors are in (mg/L)² (MSE) or relative (MRAE).\n",
+             table(["Fit", "Scored", "Typical MSE", "Typical MRAE", "Forecast MSE", "Forecast MRAE",
+                    "Training MSE", "Minutes"], rows),
+             f"\n![Held-out error by split](assets/{asset_name('held_out_error', 'png', 'full')})\n",
+             f"![Typical curves over the held-out subjects](assets/{asset_name('held_out_curves', 'png', 'full')})\n"]
+    failures = [f"- split {r['split']}, {ARMS.get(a, a)}: {outcome(f)}" for r in runs
+                for a, f in r["fits"].items() if f["status"] == "failed"]
+    if failures:
+        parts += ["Failed fits:\n", *failures, ""]
+    if "baaz" in report:
+        ours = report["baaz"]["recomputed"]
+        parts += ["### Arm B: the EB-VAE's own code\n",
+                  f"{ours['requested_splits']} splits, {len(ours['failed_splits'])} failed.\n",
+                  table(["Metric", "Article", "Recomputed here"], [
+                      ["Median absolute error (mg/L)", "0.42", f"{ours['pooled_median_absolute_prediction_error']:.3f}"],
+                      ["Mean squared error, trimmed 5%", "0.40", f"{ours['trimmed_mean_squared_error']:.3f}"],
+                      ["R squared, trimmed 5%", "0.88", f"{ours['trimmed_r2']:.3f}"]])]
+    return "\n".join(parts)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--mode", choices=("smoke", "full"), help="one page alone; both by default")
     args = parser.parse_args()
     layer = Path(args.root) / "validation/neural_published"
-    report = json.loads(report_path(layer / "reports", "neural_published", MODE).read_text())
-    target, text = readme_path(layer, MODE), page(report)
-    if args.check:
-        if not target.exists() or target.read_text() != text:
-            raise SystemExit(f"{target} is out of date; run render_neural_published.py")
-        return
-    figures(report, layer / "assets")
-    target.write_bytes(text.encode())
+    if args.mode != "full":
+        report = json.loads(report_path(layer / "reports", "neural_published", MODE).read_text())
+        target, text = readme_path(layer, MODE), smoke_page(report)
+        if args.check:
+            if not target.exists() or target.read_text() != text:
+                raise SystemExit(f"{target} is out of date; run render_neural_published.py")
+        else:
+            smoke_figures(report, layer / "assets")
+            target.write_bytes(text.encode())
+    source = report_path(layer / "reports", "neural_published", "full")
+    if args.mode != "smoke" and source.exists():
+        report = json.loads(source.read_text())
+        plan = json.loads((layer / "predeclared.json").read_text())
+        if not args.check:
+            full_figures(report, layer / "assets")
+        render(readme_path(layer, "full"), {"result": full_block(report, plan)}, args.check,
+               "render_neural_published.py")
 
 
 if __name__ == "__main__":

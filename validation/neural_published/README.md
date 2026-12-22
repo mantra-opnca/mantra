@@ -1,14 +1,20 @@
 # Published neural ODE benchmark (issue #448)
 
-Two published neural ODE analyses of the theophylline data, prepared and not yet run as a study.
-**This page holds no result.** The plan, [`predeclared.json`](predeclared.json), is a draft until its
-margins and failure limits are reviewed. Until its `status` is `frozen`, the full mode refuses to
-start, so no held-out subject of arm A can be scored. The checks and short fits made so far are on
+Two published neural ODE analyses of the theophylline data, refitted here to test MANTRA against
+other people's models, data and programs. The plan, rule and failure limits were fixed in
+[`predeclared.json`](predeclared.json) before any held-out subject of arm A was scored; the full mode
+refuses to start otherwise. The equation checks and short fits are on
 [`README.smoke.md`](README.smoke.md).
+
+## Result
+
+<!-- result:start -->
+Not run yet.
+<!-- result:end -->
 
 | Arm | Source | What runs here |
 | --- | --- | --- |
-| A | Bräm et al., low-dimensional neural ODEs in Monolix and NONMEM ([doi](https://doi.org/10.1002/psp4.13265)) | The same equations in MANTRA (a smooth form) and in nlmixr2 (the exact form), beside a mechanistic model |
+| A | Bräm et al., low-dimensional neural ODEs in Monolix and NONMEM ([doi](https://doi.org/10.1002/psp4.13265)) | The same network, with ReLU units, in MANTRA and in nlmixr2, beside a mechanistic model |
 | B | Baaz et al., an encoder and neural ODE decoder ([doi](https://doi.org/10.1002/psp4.70280)) | The authors' own code, unmodified, with its metrics recomputed |
 
 The arms are not compared with each other: they hide different records from different numbers of
@@ -40,14 +46,17 @@ dC/dt =  d f1(t) + f2(A) + f3(C) + d f4(t)     C(0) = 0
 A network of a state has 16 parameters. A network of time has 15: its input weight is `-w^2` and it
 has no output bias. That makes 62. A count of 64 would need an output bias on all four networks.
 
-- **Activation.** MANTRA refuses `relu` inside a declared network. The fitted form replaces it by
-  `s softplus(z / s)`, a different and smooth function. MANTRA's scalar `relu` operator does exist and
-  reproduces the exact form in simulation.
+- **Activation.** The study fits the article's ReLU units. MANTRA refuses `relu` inside a declared
+  network, so every weight is written out as a scalar and the units use the scalar `relu` operator,
+  which declares a subgradient at the kink. The smoke page's fits predate this and use a smooth
+  stand-in, `s softplus(z / s)`.
 - **Random effects.** A random effect cannot sit in a network's weight slot, so the fitted package
   writes every weight out as a scalar, `W + ETA_W`.
-- **Two routes to the random effects.** MANTRA refuses a `LaplaceContinuous` fit with more variances
-  than subjects, and one evaluation of one subject with 62 effects takes about a minute. All 62 are fitted under `GaussianVariationalBound`, and
-  eight of them, the other weights held, under `LaplaceContinuous`.
+- **Estimators.** All 62 effects are fitted under `GaussianVariationalBound` and by SAEM. `LaplaceContinuous`
+  refuses more variances than subjects, and one evaluation of one subject with 62 effects takes about
+  a minute. MANTRA's SAEM (`StochasticApproximationEm`) fits the same model on nlmixr2's schedule, so
+  that comparison is of two programs under one algorithm. All three start at the same fit without
+  random effects.
 
 ## Running it
 
@@ -55,6 +64,7 @@ has no output bias. That makes 62. A count of 64 would need an output bias on al
 python3 -I validation/scripts/neural_published_sources.py DIRECTORY   # fetch and check arm A's files
 python3 validation/scripts/neural_published_baaz.py prepare --work DIRECTORY --theoph Theoph.csv
 just neural-published-smoke                                         # checks and short fits
+just neural-published                                               # arm A, ten splits
 ```
 
 The full study's commands and their estimated durations are in `predeclared.json` under `commands`.
