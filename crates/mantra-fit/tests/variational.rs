@@ -1,0 +1,373 @@
+//! Issue #55: the variational stage.
+//!
+//! On a linear-Gaussian model every subject's conditional distribution is Gaussian, so the
+//! structured bound is tight: its minimum is the exact maximum-likelihood estimate, its value there
+//! is the exact marginal negative log-likelihood, and its posteriors are the exact conditional
+//! distributions. The oracles are `mantra-reference`'s, which share no code with the stage. The
+//! mean-field bound's gap is held to its closed form.
+
+#![allow(clippy::needless_range_loop)]
+
+#[path = "support/linear_gaussian.rs"]
+mod linear_gaussian;
+use linear_gaussian::{lmm_data, plan, point_of, population, LMM_MODEL};
+
+use mantra_data::SegmentedPopulation;
+use mantra_fit::variational::{
+    AdamSettings, DrawRule, JointOptimizer, PopulationOptimizer, PosteriorOptimizer, PosteriorStart,
+};
+use mantra_fit::{
+    fit_variational, FitConfig, PopulationObjective, PosteriorFamily, VariationalFitResult,
+    VariationalPolicy, VariationalSchedule, VariationalStop,
+};
+use mantra_model::RuntimePolicy;
+use mantra_reference::em::{
+    reference_linear_gaussian_em_step, reference_linear_gaussian_posterior, LinearGaussianPoint,
+    LinearGaussianSubject,
+};
+use mantra_reference::marginal_likelihood::reference_gaussian_marginal_loglik;
+use mantra_types::math;
+
+fn config(rules: VariationalPolicy) -> FitConfig {
+    FitConfig {
+        population_objective: PopulationObjective::GaussianVariationalBound,
+        variational: Some(rules),
+        ..FitConfig::default()
+    }
+}
+
+fn fit(rules: VariationalPolicy, population: &SegmentedPopulation) -> VariationalFitResult {
+    fit_variational(
+        &plan(LMM_MODEL),
+        population,
+        &RuntimePolicy::default(),
+        &config(rules),
+    )
+    .unwrap()
+}
+
+fn tight() -> VariationalPolicy {
+    VariationalPolicy {
+        draws: 8,
+        iterations: 400,
+        gradient_tolerance: 1e-6,
+        posterior_tolerance: 1e-9,
+        evaluation_draws: 200,
+        ..VariationalPolicy::default()
+    }
+}
+
+fn exact_mle(reference: &[LinearGaussianSubject]) -> LinearGaussianPoint {
+    let mut point = point_of(&serde_json::to_value(&plan(LMM_MODEL).model).unwrap());
+    for _ in 0..5000 {
+        point = reference_linear_gaussian_em_step(reference, &point);
+    }
+    point
+}
+
+fn fitted(result: &VariationalFitResult) -> LinearGaussianPoint {
+    point_of(&serde_json::to_value(&result.model).unwrap())
+}
+
+/// The largest difference in each parameter's own scale.
+fn worst(a: &LinearGaussianPoint, b: &LinearGaussianPoint) -> f64 {
+    let mut worst = (a.sigma2 - b.sigma2).abs() / b.sigma2;
+    for i in 0..2 {
+        worst = worst.max((a.theta[i] - b.theta[i]).abs() / b.omega[i][i].sqrt());
+        for j in 0..2 {
+            worst = worst.max(
+                (a.omega[i][j] - b.omega[i][j]).abs() / (b.omega[i][i] * b.omega[j][j]).sqrt(),
+            );
+        }
+    }
+    worst
+}
+
+/// The lower Cholesky factor of a 2 x 2 matrix, written out.
+fn lower_factor(a: &[Vec<f64>]) -> [[f64; 2]; 2] {
+    let l00 = a[0][0].sqrt();
+    let l10 = a[1][0] / l00;
+    [[l00, 0.0], [l10, (a[1][1] - l10 * l10).sqrt()]]
+}
+
+fn exact_nll(reference: &[LinearGaussianSubject], point: &LinearGaussianPoint) -> f64 {
+    -reference
+        .iter()
+        .map(|s| {
+            let mean: Vec<f64> = s
+                .design
+                .iter()
+                .map(|x| x[0] * point.theta[0] + x[1] * point.theta[1])
+                .collect();
+            reference_gaussian_marginal_loglik(
+                &s.y,
+                &mean,
+                &vec![point.sigma2; s.y.len()],
+                &s.design,
+                &point.omega,
+            )
+        })
+        .sum::<f64>()
+}
+
+#[test]
+fn the_structured_bound_is_tight_on_a_linear_gaussian_model() {
+    let (reference, population) = lmm_data(20);
+    let mle = exact_mle(&reference);
+    let result = fit(tight(), &population);
+    let point = fitted(&result);
+    eprintln!(
+        "{:?} in {}: {:e}",
+        result.stop,
+        result.iterations.len(),
+        worst(&point, &mle)
+    );
+    assert_eq!(result.stop, VariationalStop::Stationary);
+    assert!(worst(&point, &mle) < 1e-5, "{point:?} against {mle:?}");
+    // The bound equals the exact marginal value: constants included, no Monte Carlo error on
+    // draws whose first two moments are the noise's own.
+    let exact = exact_nll(&reference, &point);
+    assert!(
+        (result.training_objective - exact).abs() < 1e-7 * exact.abs(),
+        "{} against {exact}",
+        result.training_objective
+    );
+    assert!((result.objective - exact).abs() < 4.0 * result.objective_standard_error + 1e-9);
+    // Each posterior is the exact conditional distribution, in `w = L^-1 eta`.
+    let l = lower_factor(&point.omega);
+    for (subject, posterior) in reference.iter().zip(&result.posteriors) {
+        let (mean, covariance) = reference_linear_gaussian_posterior(subject, &point);
+        for i in 0..2 {
+            // The oracle's is the posterior of `theta + eta`.
+            let eta: f64 =
+                point.theta[i] + (0..2).map(|j| l[i][j] * posterior.mean[j]).sum::<f64>();
+            assert!((eta - mean[i]).abs() < 1e-6, "{eta} against {}", mean[i]);
+            for j in 0..2 {
+                let mut value = 0.0;
+                for a in 0..2 {
+                    for b in 0..2 {
+                        value += l[i][a] * posterior.covariance[a][b] * l[j][b];
+                    }
+                }
+                assert!((value - covariance[i][j]).abs() < 1e-6);
+            }
+        }
+    }
+}
+
+/// Every schedule and optimizer descends one objective, so each ends at the same point.
+#[test]
+fn every_schedule_reaches_the_same_point() {
+    let (reference, population) = lmm_data(12);
+    let mle = exact_mle(&reference);
+    let alternating = |population_optimizer, closed_form| VariationalSchedule::Alternating {
+        posterior_steps: 5,
+        population_steps: 3,
+        population_optimizer,
+        closed_form,
+    };
+    for (name, schedule, posterior_optimizer) in [
+        (
+            "joint L-BFGS",
+            VariationalSchedule::Joint {
+                optimizer: JointOptimizer::Lbfgs,
+            },
+            PosteriorOptimizer::NaturalGradient,
+        ),
+        (
+            "alternating with the closed form",
+            alternating(PopulationOptimizer::Lbfgs, true),
+            PosteriorOptimizer::NaturalGradient,
+        ),
+        (
+            "alternating by gradient",
+            alternating(PopulationOptimizer::Lbfgs, false),
+            PosteriorOptimizer::NaturalGradient,
+        ),
+        (
+            "profiled with L-BFGS posteriors",
+            VariationalSchedule::Profiled {
+                posterior_steps: 60,
+            },
+            PosteriorOptimizer::Lbfgs,
+        ),
+    ] {
+        let result = fit(
+            VariationalPolicy {
+                schedule,
+                posterior_optimizer,
+                iterations: 1500,
+                gradient_tolerance: 1e-4,
+                ..tight()
+            },
+            &population,
+        );
+        let distance = worst(&fitted(&result), &mle);
+        eprintln!(
+            "{name}: {:?} in {}: {distance:e}",
+            result.stop,
+            result.iterations.len()
+        );
+        assert_eq!(result.stop, VariationalStop::Stationary, "{name}");
+        assert!(distance < 1e-3, "{name}: {distance:e}");
+    }
+    for optimizer in [JointOptimizer::Adam, JointOptimizer::NaturalGradientAdam] {
+        let result = fit(
+            VariationalPolicy {
+                schedule: VariationalSchedule::Joint { optimizer },
+                draw_rule: DrawRule::Fresh,
+                // A rate that decays fast strands a natural-gradient run: the posteriors follow the
+                // shared means at once, so what is left of those means' gradient is small, as EM's
+                // step is under rich data.
+                adam: AdamSettings {
+                    learning_rate: 0.02,
+                    final_learning_rate: 5e-3,
+                },
+                draws: 64,
+                iterations: 1500,
+                ..tight()
+            },
+            &population,
+        );
+        let distance = worst(&fitted(&result), &mle);
+        eprintln!("{optimizer:?}: {distance:e}");
+        // Fresh draws never pass a gradient test.
+        assert_eq!(result.stop, VariationalStop::Budget);
+        assert!(!result.converged);
+        assert!(distance < 0.05, "{optimizer:?}: {distance:e}");
+    }
+}
+
+/// At held shared parameters a mean field's optimal variances are the reciprocal diagonal of the
+/// exact precision, and its gap is `(sum ln P_ii - ln det P) / 2`: a family error, which no more
+/// draws or steps remove. One alternating step at a negligible rate leaves the shared parameters.
+#[test]
+fn the_mean_field_gap_is_its_closed_form() {
+    let (reference, population) = lmm_data(6);
+    let start = plan(LMM_MODEL);
+    let point = point_of(&serde_json::to_value(&start.model).unwrap());
+    let result = fit(
+        VariationalPolicy {
+            family: PosteriorFamily::MeanField,
+            schedule: VariationalSchedule::Alternating {
+                posterior_steps: 400,
+                population_steps: 1,
+                population_optimizer: PopulationOptimizer::Adam,
+                closed_form: false,
+            },
+            adam: AdamSettings {
+                learning_rate: 1e-14,
+                final_learning_rate: 1e-14,
+            },
+            posterior_start: PosteriorStart::Prior,
+            iterations: 1,
+            ..tight()
+        },
+        &population,
+    );
+    let l = lower_factor(&point.omega);
+    let mut gap = 0.0;
+    for (subject, posterior) in reference.iter().zip(&result.posteriors) {
+        // The exact precision in `w`: I + L' X' X L / sigma^2.
+        let mut p = [[1.0, 0.0], [0.0, 1.0]];
+        for x in &subject.design {
+            let row = [x[0] * l[0][0] + x[1] * l[1][0], x[1] * l[1][1]];
+            for i in 0..2 {
+                for j in 0..2 {
+                    p[i][j] += row[i] * row[j] / point.sigma2;
+                }
+            }
+        }
+        for i in 0..2 {
+            assert!((posterior.covariance[i][i] * p[i][i] - 1.0).abs() < 1e-6);
+        }
+        let determinant: f64 = p[0][0] * p[1][1] - p[0][1] * p[1][0];
+        gap += 0.5 * (math::ln(p[0][0] * p[1][1]) - math::ln(determinant));
+    }
+    let exact = exact_nll(&reference, &point);
+    let found = result.training_objective - exact;
+    assert!(gap > 0.1, "the correlation must matter: {gap}");
+    assert!(
+        (found - gap).abs() < 1e-6 * exact.abs(),
+        "{found} against {gap}"
+    );
+}
+
+/// The same bits at one, two and eight threads, for fixed and fresh draws.
+#[test]
+fn a_run_is_bitwise_the_same_at_any_thread_count() {
+    let plan = plan("fixtures/neural_covariate.model.json");
+    let population = population("fixtures/neural_covariate.events.json");
+    for (draw_rule, schedule) in [
+        (
+            DrawRule::Fixed,
+            VariationalSchedule::Profiled { posterior_steps: 4 },
+        ),
+        (
+            DrawRule::Fresh,
+            VariationalSchedule::Joint {
+                optimizer: JointOptimizer::NaturalGradientAdam,
+            },
+        ),
+    ] {
+        let rules = VariationalPolicy {
+            draw_rule,
+            schedule,
+            iterations: 4,
+            evaluation_draws: 20,
+            ..VariationalPolicy::default()
+        };
+        let run = |threads| {
+            let policy = RuntimePolicy {
+                num_threads: Some(threads),
+                ..RuntimePolicy::default()
+            };
+            serde_json::to_string(
+                &fit_variational(&plan, &population, &policy, &config(rules.clone())).unwrap(),
+            )
+            .unwrap()
+        };
+        let one = run(1);
+        assert_eq!(one, run(2));
+        assert_eq!(one, run(8));
+    }
+}
+
+#[test]
+fn a_request_that_cannot_run_is_refused_by_name() {
+    let (_, population) = lmm_data(4);
+    let refused = |rules: VariationalPolicy| {
+        fit_variational(
+            &plan(LMM_MODEL),
+            &population,
+            &RuntimePolicy::default(),
+            &config(rules),
+        )
+        .unwrap_err()
+        .to_string()
+    };
+    let base = VariationalPolicy::default;
+    assert!(refused(VariationalPolicy { draws: 7, ..base() }).contains("even"));
+    assert!(refused(VariationalPolicy { draws: 2, ..base() }).contains("second moment"));
+    assert!(refused(VariationalPolicy {
+        draw_rule: DrawRule::Fresh,
+        ..base()
+    })
+    .contains("line search"));
+    assert!(refused(VariationalPolicy {
+        family: PosteriorFamily::LowRank { rank: 1 },
+        ..base()
+    })
+    .contains("low_rank"));
+    assert!(refused(VariationalPolicy {
+        family: PosteriorFamily::MeanField,
+        schedule: VariationalSchedule::Alternating {
+            posterior_steps: 1,
+            population_steps: 1,
+            population_optimizer: PopulationOptimizer::Lbfgs,
+            closed_form: true,
+        },
+        ..base()
+    })
+    .contains("closed-form Omega update"));
+}

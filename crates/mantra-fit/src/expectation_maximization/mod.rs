@@ -47,6 +47,9 @@ pub(crate) enum Consumer {
     DrawMStep,
     PosteriorSampling,
     Nonparametric,
+    /// The variational stage (issue #55): it reads the observation term's value and first-order
+    /// joint pass at each draw, for the plans the M-step over draws takes.
+    Variational,
 }
 
 impl Consumer {
@@ -55,6 +58,7 @@ impl Consumer {
         match self {
             Self::MomentMStep | Self::DrawMStep => "has no derived M-step",
             Self::PosteriorSampling => "is not part of the posterior sampler's target (issue #308)",
+            Self::Variational => "is not shown under the variational stage (issue #55)",
             Self::Nonparametric => "is not part of NPAG's support likelihood (issue #308)",
         }
     }
@@ -167,7 +171,7 @@ pub(crate) fn refuse_unsupported_for(
     }
     if plan.omega_held.iter().any(|group| group.zero) {
         return Err(MantraError::Unsupported(match consumer {
-            Consumer::MomentMStep | Consumer::DrawMStep => format!(
+            Consumer::MomentMStep | Consumer::DrawMStep | Consumer::Variational => format!(
                 "{what}: a held-zero random effect has no whitened conditional mode to read"
             ),
             Consumer::PosteriorSampling => {
@@ -184,6 +188,8 @@ pub(crate) fn refuse_unsupported_for(
             let family = custom.family.name();
             let why = match consumer {
                 Consumer::DrawMStep => draw_m_step_family_refusal(custom.family),
+                Consumer::Variational => continuous_only_refuses(custom.family)
+                    .then_some("the variational stage is shown on continuous likelihoods only"),
                 Consumer::MomentMStep | Consumer::PosteriorSampling | Consumer::Nonparametric => {
                     continuous_only_refuses(custom.family)
                         .then_some("the first release covers continuous likelihoods only")
@@ -242,9 +248,9 @@ pub(crate) fn refuse_unsupported_for(
                             | ResidualError::LogNormal { .. } => None,
                         }
                     }
-                    Consumer::PosteriorSampling | Consumer::Nonparametric => {
-                        Some(format!("a censored contribution {lacks}"))
-                    }
+                    Consumer::PosteriorSampling
+                    | Consumer::Nonparametric
+                    | Consumer::Variational => Some(format!("a censored contribution {lacks}")),
                 },
                 EventKind::AggregateObservation { lloq, uloq, .. }
                     if lloq.is_some() || uloq.is_some() =>
@@ -256,7 +262,8 @@ pub(crate) fn refuse_unsupported_for(
                             .to_string(),
                         Consumer::MomentMStep
                         | Consumer::PosteriorSampling
-                        | Consumer::Nonparametric => format!("a censored contribution {lacks}"),
+                        | Consumer::Nonparametric
+                        | Consumer::Variational => format!("a censored contribution {lacks}"),
                     })
                 }
                 _ => None,

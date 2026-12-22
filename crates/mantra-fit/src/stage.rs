@@ -122,6 +122,9 @@ pub enum StagePayload {
     ImportanceEvaluation(Box<crate::ImportanceEvaluationResult>),
     /// An importance-sampling EM stage (issue #304).
     ImportanceEm(Box<crate::ImportanceEmFitResult>),
+    /// A variational stage (issue #55): a Gaussian posterior per subject and the shared parameters
+    /// at the bound's point, never a marginal fit.
+    Variational(Box<crate::VariationalFitResult>),
     /// A posterior sample (issue #304): `nuts` or `metropolis-gibbs` draws of the
     /// `BayesianJointContinuous` posterior, never an estimate.
     PosteriorSample(Box<crate::PosteriorSampleResult>),
@@ -145,19 +148,21 @@ pub enum StageKind {
     Saem,
     ImportanceEvaluation,
     ImportanceEm,
+    Variational,
     PosteriorSample,
     SupportDistribution,
     StructuredFit,
 }
 
 impl StageKind {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::MarginalFit,
         Self::FirstOrderGaussian,
         Self::IterativeTwoStage,
         Self::Saem,
         Self::ImportanceEvaluation,
         Self::ImportanceEm,
+        Self::Variational,
         Self::PosteriorSample,
         Self::SupportDistribution,
         Self::StructuredFit,
@@ -173,6 +178,7 @@ impl StageKind {
             | Self::Saem
             | Self::ImportanceEvaluation
             | Self::ImportanceEm
+            | Self::Variational
             | Self::PosteriorSample
             | Self::SupportDistribution => false,
         }
@@ -188,6 +194,7 @@ impl StagePayload {
             Self::Saem(_) => StageKind::Saem,
             Self::ImportanceEvaluation(_) => StageKind::ImportanceEvaluation,
             Self::ImportanceEm(_) => StageKind::ImportanceEm,
+            Self::Variational(_) => StageKind::Variational,
             Self::PosteriorSample(_) => StageKind::PosteriorSample,
             Self::SupportDistribution(_) => StageKind::SupportDistribution,
             Self::StructuredFit(_) => StageKind::StructuredFit,
@@ -258,6 +265,12 @@ impl NotAMarginalFit {
                 "{subject} is an {objective} stage result: a Monte Carlo EM stage's point, scored \
                  by an importance estimate and never a marginal fit, with no uncertainty of its \
                  own; fit a marginal objective from it first (`mantra fit-pipeline`) (issue #304)"
+            ),
+            StageKind::Variational => format!(
+                "{subject} is a {objective} stage result: a point that minimizes a bound on the \
+                 marginal likelihood under Gaussian posteriors, never a marginal fit, with no \
+                 uncertainty of its own; score it with an `importance-sampling` evaluation, or \
+                 fit a marginal objective from it (`mantra fit-pipeline`) (issue #55)"
             ),
             StageKind::PosteriorSample => format!(
                 "{subject} is a {objective} posterior sample: draws of a posterior, never a fit, \
@@ -504,6 +517,10 @@ impl StageResult {
                 StageKind::ImportanceEm,
                 crate::importance_em::IMPORTANCE_EM_OBJECTIVE,
             )),
+            StagePayload::Variational(_) => Err(refused(
+                StageKind::Variational,
+                crate::variational::GAUSSIAN_VARIATIONAL_BOUND,
+            )),
             StagePayload::PosteriorSample(_) => Err(refused(
                 StageKind::PosteriorSample,
                 crate::posterior_sampling::POSTERIOR_SAMPLING_OBJECTIVE,
@@ -524,6 +541,7 @@ impl StageResult {
             | StagePayload::Saem(_)
             | StagePayload::ImportanceEvaluation(_)
             | StagePayload::ImportanceEm(_)
+            | StagePayload::Variational(_)
             | StagePayload::PosteriorSample(_)
             | StagePayload::SupportDistribution(_)
             | StagePayload::StructuredFit(_) => None,
@@ -540,6 +558,7 @@ impl StageResult {
             | StagePayload::Saem(_)
             | StagePayload::ImportanceEvaluation(_)
             | StagePayload::ImportanceEm(_)
+            | StagePayload::Variational(_)
             | StagePayload::PosteriorSample(_)
             | StagePayload::SupportDistribution(_) => None,
         }
@@ -561,6 +580,7 @@ impl StageResult {
             | StagePayload::Saem(_)
             | StagePayload::ImportanceEvaluation(_)
             | StagePayload::ImportanceEm(_)
+            | StagePayload::Variational(_)
             | StagePayload::PosteriorSample(_)
             | StagePayload::SupportDistribution(_) => None,
         }
@@ -611,6 +631,14 @@ impl StageResult {
     pub fn importance_em(&self) -> Option<&crate::ImportanceEmFitResult> {
         match &self.payload {
             StagePayload::ImportanceEm(fit) => Some(fit),
+            _ => None,
+        }
+    }
+
+    /// The variational stage this is, if it is one.
+    pub fn variational(&self) -> Option<&crate::VariationalFitResult> {
+        match &self.payload {
+            StagePayload::Variational(fit) => Some(fit),
             _ => None,
         }
     }
@@ -884,6 +912,47 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                     iterations: fit.iterations.len(),
                     objective_evaluations: fit.laplace_evaluations as u64,
                     gradient_evaluations: 0,
+                    wall_seconds,
+                },
+                latent_seed: fit.latent_seed.as_ref().map(|seed| LatentSeed {
+                    coordinates: "prior_whitened".into(),
+                    effects: seed.effects.clone(),
+                    source_covariance_factor: seed.covariance_factor.clone(),
+                    subjects: seed.subjects.clone(),
+                }),
+            }
+        }
+        StagePayload::Variational(fit) => {
+            let (active, held) = identities(&fit.model, fit.held.as_ref());
+            StageHeader {
+                stage_id: stage_id.into(),
+                objective_name: fit.objective_name.clone(),
+                population_objective: PopulationObjective::GaussianVariationalBound,
+                optimizer: fit.optimizer.clone(),
+                metric: fit.metric.clone(),
+                model: fit.model.clone(),
+                active,
+                held,
+                source_chart: "the marginal fitters' joint chart (log/identity/square fixed \
+                               effects, log residual scales, log-Cholesky covariances)"
+                    .into(),
+                converged: fit.converged,
+                terminal_reason: fit.stop.name().into(),
+                finite_accepted_point: fit.finite_accepted_point,
+                standing: StageStanding {
+                    objective: fit.objective,
+                    total_subjects: fit.total_subjects,
+                    failed_subjects: 0,
+                    groups: None,
+                },
+                boundary_diagnostics: fit.boundary_diagnostics.clone(),
+                execution: fit.execution,
+                cost: StageCost {
+                    iterations: fit.iterations.len(),
+                    objective_evaluations: 0,
+                    // In whole-population passes, each over every draw.
+                    gradient_evaluations: (fit.subject_evaluations / fit.total_subjects.max(1))
+                        as u64,
                     wall_seconds,
                 },
                 latent_seed: fit.latent_seed.as_ref().map(|seed| LatentSeed {
@@ -1187,6 +1256,9 @@ pub fn fit_stage_with(
         }
         ObjectiveSupport::ImportanceSamplingEm => StagePayload::ImportanceEm(Box::new(
             crate::fit_importance_em(initial, population, policy, config)?,
+        )),
+        ObjectiveSupport::GaussianVariationalBound => StagePayload::Variational(Box::new(
+            crate::fit_variational(initial, population, policy, config)?,
         )),
         ObjectiveSupport::DiscreteMixingContinuous => StagePayload::SupportDistribution(Box::new(
             crate::fit_support_distribution(initial, population, policy, config)?,

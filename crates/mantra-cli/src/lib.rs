@@ -2346,6 +2346,12 @@ enum Command {
         /// (issue #438, `docs/importance-em.md`).
         #[arg(long)]
         importance_em_request: Option<PathBuf>,
+        /// The variational stage's declared rules, a JSON `VariationalPolicy` (seed, posterior
+        /// family, draws and whether they are fixed, the schedule and its optimizers, the
+        /// posteriors' start, iterations, tolerances); omitted, the defaults (issue #55,
+        /// docs/variational.md).
+        #[arg(long)]
+        variational_request: Option<PathBuf>,
         /// A posterior sampler's declared rules (`nuts`, `metropolis-gibbs`), a JSON
         /// `PosteriorSamplingPolicy` (seed, chains, warm-up and retained draws, starts, latent
         /// retention, the output model, the qualification rule, the kernel's settings); omitted,
@@ -3307,7 +3313,7 @@ fn gaussian_law_of(
 }
 /// The `fit --population-objective` values: every objective of the one catalog (issue #339),
 /// the stages included.
-const FIT_POPULATION_OBJECTIVES: [&str; 10] = fit::PopulationObjectiveChoice::FLAGS;
+const FIT_POPULATION_OBJECTIVES: [&str; 11] = fit::PopulationObjectiveChoice::FLAGS;
 
 /// The population objective `--population-objective` and `--first-order-information` declare.
 fn population_objective_of(
@@ -8408,6 +8414,7 @@ fn run(
             saem_request,
             importance_request,
             importance_em_request,
+            variational_request,
             sampling_request,
             support_request,
             segmentation_request,
@@ -8450,6 +8457,7 @@ fn run(
                 && saem_request.is_none()
                 && importance_request.is_none()
                 && importance_em_request.is_none()
+                && variational_request.is_none()
                 && sampling_request.is_none()
                 && support_request.is_none()
                 && segmentation_request.is_none()
@@ -8481,6 +8489,8 @@ fn run(
                 .as_deref()
                 .map(read_json)
                 .transpose()?;
+            let variational: Option<fit::VariationalPolicy> =
+                variational_request.as_deref().map(read_json).transpose()?;
             let posterior_sampling: Option<fit::PosteriorSamplingPolicy> =
                 sampling_request.as_deref().map(read_json).transpose()?;
             let support_distribution: Option<fit::SupportDistributionPolicy> =
@@ -8602,6 +8612,7 @@ fn run(
                 saem,
                 importance_sampling,
                 importance_em,
+                variational,
                 posterior_sampling,
                 support_distribution,
                 segmentation,
@@ -8751,18 +8762,22 @@ fn run(
                 let saem_stage = config.population_objective.is_saem();
                 let importance_stage = config.population_objective.is_importance_sampling();
                 let importance_em_stage = config.population_objective.is_importance_em();
+                let variational_stage = config.population_objective.is_variational();
                 let posterior_stage = config.population_objective.is_posterior_sampling();
                 let discrete_stage = config.population_objective.is_discrete_mixing();
                 let iterative = config.population_objective.is_iterative_two_stage()
                     || saem_stage
                     || importance_stage
                     || importance_em_stage
+                    || variational_stage
                     || posterior_stage
                     || discrete_stage;
                 let (objective, issue) = if discrete_stage {
                     ("a DiscreteMixingContinuous".to_string(), "#304")
                 } else if posterior_stage {
                     ("a BayesianJointContinuous".to_string(), "#304")
+                } else if variational_stage {
+                    ("a GaussianVariationalBound".to_string(), "#55")
                 } else if importance_em_stage {
                     ("an ImportanceSamplingEm".to_string(), "#304")
                 } else if importance_stage {

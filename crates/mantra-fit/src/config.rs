@@ -129,6 +129,10 @@ pub struct FitConfig {
     /// serializes to nothing. Refused by name for any other objective.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub importance_em: Option<crate::ImportanceEmPolicy>,
+    /// The variational stage's declared rules (issue #55); read only by it, and its defaults where
+    /// absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variational: Option<crate::VariationalPolicy>,
     /// The declared rules of a posterior sampler (issue #304): chains, schedule, starts,
     /// retention, the output model and the qualification rule; `None` is the default policy and
     /// serializes to nothing. Refused by name for any other objective.
@@ -194,6 +198,7 @@ impl Default for FitConfig {
             saem: None,
             importance_sampling: None,
             importance_em: None,
+            variational: None,
             posterior_sampling: None,
             support_distribution: None,
             segmentation: None,

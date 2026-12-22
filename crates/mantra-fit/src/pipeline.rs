@@ -239,6 +239,10 @@ pub fn validate_stage_for(
                  conditional distribution and updates Omega alone"
                     .to_string()
             }
+            crate::ObjectiveSupport::GaussianVariationalBound => {
+                "the variational stage's posteriors are over the single-level random effects"
+                    .to_string()
+            }
             crate::ObjectiveSupport::BayesianJointContinuous => {
                 "the posterior samplers' target is the single-level joint posterior".to_string()
             }
@@ -330,6 +334,7 @@ pub fn starts_from_modes(optimizer: OptimizerKind) -> bool {
             | OptimizerKind::Saem
             | OptimizerKind::ImportanceSampling
             | OptimizerKind::ImportanceEm
+            | OptimizerKind::Variational
     )
 }
 

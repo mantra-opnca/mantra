@@ -62,6 +62,7 @@ mod metric_blocks;
 pub mod no_estimated_coordinate;
 mod structured_two_start;
 mod two_start;
+pub mod variational;
 pub use no_estimated_coordinate::{estimated_coordinate_names, estimates_no_coordinate};
 pub mod metric_spectrum;
 pub mod model_events_support;
@@ -196,6 +197,10 @@ pub use uncertainty::{
     ScaleSummary, UncertaintyDraw, UncertaintyDrawRequest, UncertaintyProvenance,
     UncertaintyProvider, UncertaintyQualification, PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
     PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+};
+pub use variational::{
+    fit_variational, PosteriorFamily, SubjectPosterior, VariationalFitResult, VariationalIteration,
+    VariationalPolicy, VariationalSchedule, VariationalStop,
 };
 
 pub(crate) use acceptance::*;

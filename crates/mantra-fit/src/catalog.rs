@@ -65,6 +65,11 @@ pub enum OptimizerKind {
     /// runs only the `ImportanceSamplingEm` stage, through `fit_importance_em` /
     /// `stage::fit_stage`, never `fit_with_optimizer`.
     ImportanceEm,
+    /// The variational stage (issue #55, research): a Gaussian posterior per subject and the shared
+    /// parameters, stepped by a declared schedule on the negative evidence lower bound. Opt-in
+    /// only; runs only the `GaussianVariationalBound` stage, through `fit_variational` /
+    /// `stage::fit_stage`, never `fit_with_optimizer`.
+    Variational,
     /// The no-U-turn sampler on the joint posterior under a declared population prior (issue
     /// #304), on the non-centred state. Opt-in only; runs only the `BayesianJointContinuous`
     /// stage, through `fit_posterior_sampling` / `stage::fit_stage`, never `fit_with_optimizer`.
@@ -127,6 +132,9 @@ pub enum OptimizerFamily {
     ExpectationMaximization,
     /// No step: the declared objective evaluated at the point given (issue #54).
     Evaluation,
+    /// Descent of an evidence lower bound over the shared parameters and every subject's
+    /// approximate posterior (issue #55).
+    VariationalInference,
     /// Markov chains on the joint posterior under a declared population prior: draws, never a
     /// point estimate, and never converged (issue #304).
     PosteriorSampling,
@@ -157,6 +165,9 @@ pub enum ObjectiveSupport {
     /// The `ImportanceSamplingEm` stage (issue #304), whose final iterate the evaluation-only
     /// importance estimate scores.
     ImportanceSamplingEm,
+    /// The `GaussianVariationalBound` (issue #55): a bound on the marginal likelihood, never that
+    /// likelihood.
+    GaussianVariationalBound,
     /// The `BayesianJointContinuous` posterior (issue #304), sampled, never optimized.
     BayesianJointContinuous,
     /// The `DiscreteMixingContinuous` likelihood (issue #304): every subject's integral a finite
@@ -246,7 +257,7 @@ const SINGLE_LEVEL_AND_GROUPS: &[mantra_engine::LatentStructure] = &[
 ];
 
 /// One entry per [`OptimizerKind`], in declaration order.
-static CATALOG: [OptimizerSpec; 21] = [
+static CATALOG: [OptimizerSpec; 22] = [
     OptimizerSpec {
         kind: OptimizerKind::NaturalGradient,
         name: "natural-gradient",
@@ -511,6 +522,22 @@ static CATALOG: [OptimizerSpec; 21] = [
         latent_structures: SINGLE_LEVEL,
     },
     OptimizerSpec {
+        kind: OptimizerKind::Variational,
+        name: "variational",
+        aliases: &[],
+        status: OptimizerStatus::Experimental,
+        family: OptimizerFamily::VariationalInference,
+        entry_point: "fit_variational",
+        display_name: "Variational EM (a Gaussian posterior per subject)",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+        marginal_approximation: false,
+        objective: ObjectiveSupport::GaussianVariationalBound,
+        latent_structures: SINGLE_LEVEL,
+    },
+    OptimizerSpec {
         kind: OptimizerKind::Nuts,
         name: "nuts",
         aliases: &[],
@@ -594,7 +621,7 @@ static CATALOG: [OptimizerSpec; 21] = [
 
 impl OptimizerKind {
     /// Every production optimizer, in the order reports and help text list them.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::NaturalGradient,
         Self::Fisher,
         Self::Euclidean,
@@ -611,6 +638,7 @@ impl OptimizerKind {
         Self::Saem,
         Self::ImportanceSampling,
         Self::ImportanceEm,
+        Self::Variational,
         Self::Nuts,
         Self::MetropolisGibbs,
         Self::Npag,
@@ -897,6 +925,7 @@ mod tests {
                 "importance_sampling",
                 "importance-em",
                 "importance_em",
+                "variational",
                 "nuts",
                 "metropolis-gibbs",
                 "metropolis_gibbs",
@@ -913,7 +942,7 @@ mod tests {
                  'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', \
                  'joint-simultaneous', 'gage', 'cma-es', 'multistart', \
                  'full-fisher-rao-trust-region', 'iterative-two-stage', 'saem', \
-                 'importance-sampling', 'importance-em', 'nuts', 'metropolis-gibbs', 'npag', 'group-lasso', \
+                 'importance-sampling', 'importance-em', 'variational', 'nuts', 'metropolis-gibbs', 'npag', 'group-lasso', \
                  'ess'"
                     .into()
             )

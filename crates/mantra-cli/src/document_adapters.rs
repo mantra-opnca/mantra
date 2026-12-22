@@ -466,6 +466,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("fit", "saem_request", "unregistered"),
     ("fit", "importance_request", "unregistered"),
     ("fit", "importance_em_request", "unregistered"),
+    ("fit", "variational_request", "unregistered"),
     ("fit", "sampling_request", "unregistered"),
     ("fit", "support_request", "unregistered"),
 ];

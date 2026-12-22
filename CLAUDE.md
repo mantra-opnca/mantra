@@ -73,6 +73,8 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
   production estimator; the Louis information (`complete_data_louis`) is never qualified.
 - `ImportanceSamplingContinuous` (#54) evaluates and moves no parameter; `ImportanceSamplingEm`
   (#304, `docs/importance-em.md`).
+- `GaussianVariationalBound` (#55, #177, research, `docs/variational.md`): variational EM, a Gaussian
+  posterior per subject; a bound, never a marginal likelihood, and never ranked against one.
 - `BayesianJointContinuous` (#304, `docs/posterior-sampling.md`): optimizers `nuts` and
   `metropolis-gibbs`, a required population prior, a `PosteriorSample` payload that is never
   converged or authoritative.

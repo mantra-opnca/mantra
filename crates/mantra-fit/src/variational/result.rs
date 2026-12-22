@@ -1,0 +1,112 @@
+//! What a variational stage reports (issue #55).
+
+use super::VariationalPolicy;
+use crate::expectation_maximization::SubjectUpdateFailure;
+use mantra_information::subject_gradient::SubjectGradientRoute;
+use mantra_model::ScientificModel;
+use mantra_types::SubjectId;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// Why the stage stopped. Only `stationary` is convergence, and only of the bound on the run's
+/// own fixed draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum VariationalStop {
+    /// Both gradients of the bound met the tolerance, on fixed draws.
+    Stationary,
+    Budget,
+    /// No trial step lowered the bound while a gradient was above the tolerance.
+    NoDecrease,
+    /// Every shortened step landed on a point that could not be evaluated.
+    FailedEvaluation,
+}
+
+impl VariationalStop {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Stationary => "stationary",
+            Self::Budget => "budget",
+            Self::NoDecrease => "no_decrease",
+            Self::FailedEvaluation => "failed_evaluation",
+        }
+    }
+
+    pub fn converged(self) -> bool {
+        self == Self::Stationary
+    }
+}
+
+/// One iteration: the bound on the iteration's draws at the point it ended on.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct VariationalIteration {
+    pub iteration: usize,
+    /// The expected observation term.
+    pub observation: f64,
+    /// The summed divergence of the posteriors from the prior.
+    pub divergence: f64,
+    pub population_gradient_norm: f64,
+    pub posterior_gradient_norm: f64,
+    /// Subject gradient evaluations, each over every draw.
+    pub subject_evaluations: usize,
+    /// Trial points refused because a draw could not be evaluated, or a covariance reached the
+    /// fit's pivot floor. Each stays counted here; none is averaged away.
+    #[serde(default)]
+    pub failed_trials: usize,
+}
+
+/// A subject's Gaussian posterior on the latent vector `w` with prior `N(0, I)`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectPosterior {
+    pub subject: SubjectId,
+    pub mean: Vec<f64>,
+    pub covariance: Vec<Vec<f64>>,
+    /// The subject's term of the closing estimate, and its standard error.
+    pub objective: f64,
+    pub objective_standard_error: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct VariationalFitResult {
+    pub objective_name: String,
+    pub optimizer: String,
+    pub metric: String,
+    pub rules: VariationalPolicy,
+    /// How every subject's gradient was taken.
+    pub gradient_route: SubjectGradientRoute,
+    #[schemars(with = "serde_json::Value")]
+    pub model: ScientificModel,
+    /// The bound at the reported point, estimated on draws no step read: a Monte Carlo estimate of
+    /// a bound on the marginal negative log-likelihood, not that likelihood.
+    pub objective: f64,
+    pub objective_standard_error: f64,
+    /// `objective`'s two parts.
+    pub expected_observation: f64,
+    pub divergence: f64,
+    /// The bound at the reported point on the run's own draws.
+    pub training_objective: f64,
+    pub converged: bool,
+    pub stop: VariationalStop,
+    pub finite_accepted_point: bool,
+    pub total_subjects: usize,
+    /// Subjects whose posterior started at the prior because their conditional mode or curvature
+    /// was not available, each with why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prior_started_subjects: Vec<SubjectUpdateFailure>,
+    /// The population chart coordinates, by name, and their values at the reported point.
+    pub parameters: Vec<String>,
+    pub coordinates: Vec<f64>,
+    pub iterations: Vec<VariationalIteration>,
+    pub posteriors: Vec<SubjectPosterior>,
+    pub subject_evaluations: usize,
+    pub boundary_diagnostics: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latent_seed: Option<crate::iterative_two_stage::IterativeTwoStageLatentSeed>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<mantra_model::held::HeldParameterRequest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub execution: Option<mantra_types::ExecutionProvenance>,
+}

@@ -1,0 +1,896 @@
+//! The variational stage's loop (issue #55): the declared schedule over the shared parameters'
+//! chart coordinates and every subject's posterior parameters, each step decided on the bound at
+//! the iteration's draws.
+
+use super::objective::{BoundValue, VariationalObjective};
+use super::posterior_search::{
+    remember, search, slack, squared_norm, ARMIJO, HISTORY, MAXIMUM_NATURAL_STEP,
+};
+use super::result::{
+    SubjectPosterior, VariationalFitResult, VariationalIteration, VariationalStop,
+};
+use super::{
+    DrawRule, JointOptimizer, PopulationOptimizer, PosteriorFamily, PosteriorStart,
+    VariationalPolicy, VariationalSchedule, GAUSSIAN_VARIATIONAL_BOUND,
+};
+use crate::bfgs::QuasiNewton;
+use crate::expectation_maximization::m_step::with_fixed_values;
+use crate::expectation_maximization::{
+    closed_form_m_step, LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure,
+    SufficientStatistics,
+};
+use crate::geometric_uncertainty::{apply_coordinates_of, coordinates_of};
+use crate::{FitConfig, OptimizerKind};
+use mantra_data::SegmentedPopulation;
+use mantra_engine::conditional_sampler::subject_whitening;
+use mantra_information::subject_gradient::SubjectGradientRoute;
+use mantra_information::{theta_parameter_names, MovingBasis};
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{math, MantraError, OdeGradientRealization, Result};
+
+const ENTRY_POINT: &str = "fit_variational";
+const WHAT: &str = "the variational stage (issue #55)";
+/// Consecutive Adam steps that may land on a point no draw can be evaluated at, the rate halved
+/// after each, before the run stops.
+const FAILED_ADAM_STEPS: usize = 12;
+
+/// Kingma and Ba's Adam with bias correction, on one block of parameters.
+struct Adam {
+    first: Vec<f64>,
+    second: Vec<f64>,
+    steps: i32,
+}
+
+impl Adam {
+    fn new(length: usize) -> Self {
+        Self {
+            first: vec![0.0; length],
+            second: vec![0.0; length],
+            steps: 0,
+        }
+    }
+
+    /// The step from the gradient at rate `rate`.
+    fn step(&mut self, gradient: &[f64], rate: f64) -> Vec<f64> {
+        const BETA1: f64 = 0.9;
+        const BETA2: f64 = 0.999;
+        const EPSILON: f64 = 1e-8;
+        self.steps += 1;
+        let (c1, c2) = (1.0 - BETA1.powi(self.steps), 1.0 - BETA2.powi(self.steps));
+        gradient
+            .iter()
+            .zip(self.first.iter_mut().zip(&mut self.second))
+            .map(|(g, (m, v))| {
+                *m = BETA1 * *m + (1.0 - BETA1) * g;
+                *v = BETA2 * *v + (1.0 - BETA2) * g * g;
+                -rate * (*m / c1) / ((*v / c2).sqrt() + EPSILON)
+            })
+            .collect()
+    }
+}
+
+fn norm(v: &[f64]) -> f64 {
+    v.iter().map(|x| x * x).sum::<f64>().sqrt()
+}
+
+fn plus(x: &[f64], step: &[f64], size: f64) -> Vec<f64> {
+    x.iter().zip(step).map(|(x, d)| x + size * d).collect()
+}
+
+fn minus(a: &[f64], b: &[f64]) -> Vec<f64> {
+    a.iter().zip(b).map(|(a, b)| a - b).collect()
+}
+
+/// The shared parameters, their plan, every posterior and the bound there.
+#[derive(Clone)]
+struct Point {
+    coordinates: Vec<f64>,
+    plan: ExecutableModelPlan,
+    posteriors: Vec<Vec<f64>>,
+    value: BoundValue,
+}
+
+struct Driver<'a> {
+    objective: VariationalObjective<'a>,
+    rules: &'a VariationalPolicy,
+    /// The bound plan every coordinate vector is applied to.
+    base: ExecutableModelPlan,
+    floor: f64,
+    design: MuDesign,
+    point: Point,
+    subject_evaluations: usize,
+    failed_trials: usize,
+}
+
+/// The joint quasi-Newton state's units: one for a shared parameter, and each posterior's own at
+/// the point the run started from ([`PosteriorFamily::units`]).
+struct Units {
+    shared: usize,
+    posteriors: Vec<(Vec<Vec<f64>>, Vec<f64>)>,
+}
+
+impl Units {
+    fn at(family: PosteriorFamily, k: usize, point: &Point) -> Result<Self> {
+        Ok(Self {
+            shared: point.coordinates.len(),
+            posteriors: point
+                .posteriors
+                .iter()
+                .map(|p| family.units(k, p))
+                .collect::<Result<_>>()?,
+        })
+    }
+
+    /// `v` with each posterior's block mapped by `mean` (the factor and the mean's entries) and
+    /// its other numbers scaled.
+    fn map(&self, v: &[f64], mean: impl Fn(&[Vec<f64>], &[f64], usize) -> f64) -> Vec<f64> {
+        let mut out = v[..self.shared].to_vec();
+        let mut at = self.shared;
+        for (factor, scales) in &self.posteriors {
+            let k = factor.len();
+            let block = &v[at..at + k + scales.len()];
+            out.extend((0..k).map(|i| mean(factor, block, i)));
+            out.extend(block[k..].iter().zip(scales).map(|(v, s)| v * s));
+            at += block.len();
+        }
+        out
+    }
+
+    fn gradient(&self, g: &[f64]) -> Vec<f64> {
+        self.map(g, |factor, block, j| {
+            (j..factor.len()).map(|i| factor[i][j] * block[i]).sum()
+        })
+    }
+
+    fn step(&self, d: &[f64]) -> Vec<f64> {
+        self.map(d, |factor, block, i| {
+            (0..=i).map(|j| factor[i][j] * block[j]).sum()
+        })
+    }
+}
+
+/// What one iteration did.
+enum Moved {
+    Yes,
+    /// Every trial could be evaluated and none lowered the bound.
+    NoDecrease,
+    Failed,
+}
+
+impl Driver<'_> {
+    fn subjects(&self) -> usize {
+        self.objective.population.subjects.len()
+    }
+
+    /// The plan at `coordinates`, or why the point is refused.
+    fn plan_at(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
+        let plan = apply_coordinates_of(&self.base, coordinates)?;
+        match crate::chart::covariance_pivot_refusal(&plan, self.floor)? {
+            Some(refusal) => Err(MantraError::Numerical(refusal)),
+            None => Ok(plan),
+        }
+    }
+
+    fn evaluate(&mut self, coordinates: Vec<f64>, posteriors: Vec<Vec<f64>>) -> Result<Point> {
+        self.subject_evaluations += self.subjects();
+        let plan = self.plan_at(&coordinates)?;
+        let value = self.objective.evaluate(&plan, &posteriors)?;
+        Ok(Point {
+            coordinates,
+            plan,
+            posteriors,
+            value,
+        })
+    }
+
+    /// Every posterior searched from `start` at `plan`, in parallel, and the bound there.
+    fn refresh(
+        &mut self,
+        coordinates: Vec<f64>,
+        plan: ExecutableModelPlan,
+        start: &[Vec<f64>],
+        steps: usize,
+    ) -> Result<Point> {
+        let rules = self.rules;
+        let objective = &self.objective;
+        let found = objective.each_subject(&plan, |i, at| {
+            search(
+                objective,
+                at,
+                i,
+                &start[i],
+                rules.posterior_optimizer,
+                steps,
+                rules.posterior_tolerance,
+            )
+        })?;
+        let mut posteriors = Vec::with_capacity(found.len());
+        let mut terms = Vec::with_capacity(found.len());
+        for subject in found {
+            self.subject_evaluations += subject.evaluations;
+            self.failed_trials += subject.failed_trials;
+            posteriors.push(subject.parameters);
+            terms.push(subject.term);
+        }
+        let value = self.objective.total(terms);
+        Ok(Point {
+            coordinates,
+            plan,
+            posteriors,
+            value,
+        })
+    }
+
+    /// The posteriors' gradient norm at the point.
+    fn posterior_norm(&self) -> f64 {
+        let (family, k) = (self.objective.family, self.objective.k);
+        self.point
+            .value
+            .subjects
+            .iter()
+            .zip(&self.point.posteriors)
+            .map(|(term, p)| squared_norm(family, k, p, &term.posterior_gradient))
+            .sum::<f64>()
+            .sqrt()
+    }
+
+    /// Backtracks along `trial(size)` from size one until the bound falls by the
+    /// sufficient-decrease rule, and adopts that point.
+    fn line_search(
+        &mut self,
+        slope: f64,
+        mut trial: impl FnMut(&mut Self, f64) -> Result<Point>,
+    ) -> Moved {
+        let value = self.point.value.value();
+        let mut size = 1.0;
+        let mut evaluated = false;
+        for _ in 0..30 {
+            match trial(self, size) {
+                Ok(point) => {
+                    evaluated = true;
+                    let decrease = value - point.value.value();
+                    if decrease >= -ARMIJO * size * slope - slack(value) {
+                        self.point = point;
+                        return Moved::Yes;
+                    }
+                }
+                Err(_) => self.failed_trials += 1,
+            }
+            size *= 0.5;
+        }
+        if evaluated {
+            Moved::NoDecrease
+        } else {
+            Moved::Failed
+        }
+    }
+
+    /// The shared and variational parameters as one vector.
+    fn joint_vector(point: &Point) -> (Vec<f64>, Vec<f64>) {
+        let mut x = point.coordinates.clone();
+        let mut g = point.value.population_gradient.clone();
+        for (p, term) in point.posteriors.iter().zip(&point.value.subjects) {
+            x.extend_from_slice(p);
+            g.extend_from_slice(&term.posterior_gradient);
+        }
+        (x, g)
+    }
+
+    fn split(&self, x: &[f64]) -> (Vec<f64>, Vec<Vec<f64>>) {
+        let shared = self.point.coordinates.len();
+        let width = self.objective.family.parameters(self.objective.k);
+        (
+            x[..shared].to_vec(),
+            x[shared..].chunks(width).map(<[f64]>::to_vec).collect(),
+        )
+    }
+
+    /// One L-BFGS step of every parameter. Its state is kept in `units`, a fixed linear chart of
+    /// each posterior's block: it changes the path, never the objective or its minimum.
+    fn joint_lbfgs(&mut self, memory: &mut QuasiNewton, units: &Units) -> Moved {
+        let (x, g) = Self::joint_vector(&self.point);
+        let scaled = units.gradient(&g);
+        let (step, slope) = memory.direction(&scaled);
+        let direction = units.step(&step);
+        let mut taken = 0.0;
+        let moved = self.line_search(slope, |driver, size| {
+            taken = size;
+            let (coordinates, posteriors) = driver.split(&plus(&x, &direction, size));
+            driver.evaluate(coordinates, posteriors)
+        });
+        if matches!(moved, Moved::Yes) {
+            let (_, g_new) = Self::joint_vector(&self.point);
+            remember(
+                memory,
+                step.iter().map(|d| taken * d).collect(),
+                minus(&units.gradient(&g_new), &scaled),
+            );
+        }
+        moved
+    }
+
+    /// One L-BFGS step of the shared parameters, `trial` giving the point at new coordinates.
+    fn shared_lbfgs(
+        &mut self,
+        memory: &mut QuasiNewton,
+        trial: impl Fn(&mut Self, Vec<f64>) -> Result<Point>,
+    ) -> Moved {
+        let x = self.point.coordinates.clone();
+        let g = self.point.value.population_gradient.clone();
+        let (direction, slope) = memory.direction(&g);
+        let moved = self.line_search(slope, |driver, size| {
+            trial(driver, plus(&x, &direction, size))
+        });
+        if matches!(moved, Moved::Yes) {
+            remember(
+                memory,
+                minus(&self.point.coordinates, &x),
+                minus(&self.point.value.population_gradient, &g),
+            );
+        }
+        moved
+    }
+
+    /// Adopts the point a step without a decrease test leads to, the step halved while it cannot
+    /// be evaluated.
+    fn stochastic_step(&mut self, trial: impl Fn(&mut Self, f64) -> Result<Point>) -> Moved {
+        let mut size = 1.0;
+        for _ in 0..FAILED_ADAM_STEPS {
+            match trial(self, size) {
+                Ok(point) => {
+                    self.point = point;
+                    return Moved::Yes;
+                }
+                Err(_) => self.failed_trials += 1,
+            }
+            size *= 0.5;
+        }
+        Moved::Failed
+    }
+
+    /// The shared M-step's exact conditional optimum of Omega and the mu-referenced parameters
+    /// at the posteriors, which move with it so that every individual parameter's law stays what
+    /// it was. It is taken only where it lowers the bound.
+    fn closed_form(&mut self) -> Result<Moved> {
+        let (family, k) = (self.objective.family, self.objective.k);
+        let plan = self.point.plan.clone();
+        let basis = MovingBasis::for_omega(&plan)?;
+        let sets: Vec<SubjectLatentSet> = self
+            .objective
+            .population
+            .subjects
+            .iter()
+            .zip(&self.point.posteriors)
+            .map(|(subject, p)| SubjectLatentSet::Points {
+                subject: subject.subject.clone(),
+                points: vec![LatentPoint {
+                    z: p[..k].to_vec(),
+                    weight: 1.0,
+                    covariance: Some(family.covariance(k, p)),
+                }],
+            })
+            .collect();
+        let order = self.objective.policy.execution.reduction();
+        let update = SufficientStatistics::accumulate(&sets, basis.factor(), order)
+            .and_then(|statistics| closed_form_m_step(&plan, &statistics, &self.design, order))?;
+        let moved = with_fixed_values(&plan, &update.values)?
+            .with_free_omega_factor(&update.free_factor)?;
+        let whitening = subject_whitening(&moved)?;
+        // `w_new = M (w - shift)` with `M = L_new^-1 L_old`.
+        let mut map = vec![vec![0.0; k]; k];
+        for j in 0..k {
+            let column: Vec<f64> = basis.factor().iter().map(|row| row[j]).collect();
+            for (i, value) in whitening.coordinates(&column)?.into_iter().enumerate() {
+                map[i][j] = value;
+            }
+        }
+        let posteriors = self
+            .point
+            .posteriors
+            .iter()
+            .zip(&update.shift)
+            .map(|(p, shift)| {
+                let s = family.covariance(k, p);
+                let half: Vec<Vec<f64>> = (0..k)
+                    .map(|i| {
+                        (0..k)
+                            .map(|j| (0..k).map(|l| map[i][l] * s[l][j]).sum())
+                            .collect()
+                    })
+                    .collect();
+                let covariance: Vec<Vec<f64>> = (0..k)
+                    .map(|i| {
+                        (0..k)
+                            .map(|j| (0..k).map(|l| half[i][l] * map[j][l]).sum())
+                            .collect()
+                    })
+                    .collect();
+                let mean: Vec<f64> = (0..k)
+                    .map(|i| (0..k).map(|j| map[i][j] * (p[j] - shift[j])).sum())
+                    .collect();
+                family.from_gaussian(&mean, &covariance)
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let coordinates = coordinates_of(&moved)?;
+        let before = self.point.value.value();
+        match self.evaluate(coordinates, posteriors) {
+            Ok(point) if point.value.value() <= before + slack(before) => {
+                self.point = point;
+                Ok(Moved::Yes)
+            }
+            Ok(_) => Ok(Moved::NoDecrease),
+            Err(_) => {
+                self.failed_trials += 1;
+                Ok(Moved::Failed)
+            }
+        }
+    }
+
+    /// The rate of iteration `iteration`, geometric between the declared ends.
+    fn rate(&self, iteration: usize) -> f64 {
+        let adam = &self.rules.adam;
+        let share = iteration as f64 / (self.rules.iterations.max(2) - 1) as f64;
+        adam.learning_rate
+            * math::exp(share * math::ln(adam.final_learning_rate / adam.learning_rate))
+    }
+}
+
+/// The optimizer states a run keeps between iterations.
+struct Memory {
+    shared: QuasiNewton,
+    joint: QuasiNewton,
+    adam_shared: Adam,
+    adam_joint: Adam,
+    units: Units,
+}
+
+fn iterate(driver: &mut Driver<'_>, memory: &mut Memory, iteration: usize) -> Result<Moved> {
+    let rate = driver.rate(iteration);
+    if driver.rules.draw_rule == DrawRule::Fresh && iteration > 0 {
+        driver.objective.draw_noise(iteration)?;
+        let (coordinates, posteriors) = (
+            driver.point.coordinates.clone(),
+            driver.point.posteriors.clone(),
+        );
+        // The accepted point under new draws. One that fails on them has no gradient to step on.
+        match driver.evaluate(coordinates, posteriors) {
+            Ok(point) => driver.point = point,
+            Err(_) => {
+                driver.failed_trials += 1;
+                return Ok(Moved::Failed);
+            }
+        }
+    }
+    Ok(match driver.rules.schedule {
+        VariationalSchedule::Joint { optimizer } => match optimizer {
+            JointOptimizer::Lbfgs => driver.joint_lbfgs(&mut memory.joint, &memory.units),
+            JointOptimizer::Adam => {
+                let (x, g) = Driver::joint_vector(&driver.point);
+                let step = memory.adam_joint.step(&g, rate);
+                driver.stochastic_step(|driver, size| {
+                    let (coordinates, posteriors) = driver.split(&plus(&x, &step, size));
+                    driver.evaluate(coordinates, posteriors)
+                })
+            }
+            JointOptimizer::NaturalGradientAdam => {
+                let (family, k) = (driver.objective.family, driver.objective.k);
+                let step = memory
+                    .adam_shared
+                    .step(&driver.point.value.population_gradient, rate);
+                // Half the natural step at first, decaying with Adam's rate: a full one fits the
+                // iteration's own draws, whose second moment is noise.
+                let own = 0.5 * rate / driver.rules.adam.learning_rate;
+                let start = driver.point.clone();
+                let directions: Vec<(Vec<f64>, f64)> = start
+                    .posteriors
+                    .iter()
+                    .zip(&start.value.subjects)
+                    .map(|(p, term)| {
+                        let (direction, square) =
+                            family.natural_direction(k, p, &term.posterior_gradient);
+                        (
+                            direction,
+                            own * (MAXIMUM_NATURAL_STEP / square.sqrt()).min(1.0),
+                        )
+                    })
+                    .collect();
+                driver.stochastic_step(|driver, size| {
+                    let posteriors = start
+                        .posteriors
+                        .iter()
+                        .zip(&directions)
+                        .map(|(p, (direction, own))| family.retract(k, p, direction, size * own))
+                        .collect();
+                    driver.evaluate(plus(&start.coordinates, &step, size), posteriors)
+                })
+            }
+        },
+        VariationalSchedule::Alternating {
+            posterior_steps,
+            population_steps,
+            population_optimizer,
+            closed_form,
+        } => {
+            let start = driver.point.clone();
+            driver.point = driver.refresh(
+                start.coordinates,
+                start.plan,
+                &start.posteriors,
+                posterior_steps,
+            )?;
+            if closed_form {
+                // Refused where it does not lower the bound: the steps below still move it.
+                driver.closed_form()?;
+            }
+            let mut moved = Moved::Yes;
+            for _ in 0..population_steps {
+                let fixed = driver.point.posteriors.clone();
+                moved = match population_optimizer {
+                    PopulationOptimizer::Lbfgs => driver
+                        .shared_lbfgs(&mut memory.shared, |driver, coordinates| {
+                            driver.evaluate(coordinates, fixed.clone())
+                        }),
+                    PopulationOptimizer::Adam => {
+                        let x = driver.point.coordinates.clone();
+                        let step = memory
+                            .adam_shared
+                            .step(&driver.point.value.population_gradient, rate);
+                        driver.stochastic_step(|driver, size| {
+                            driver.evaluate(plus(&x, &step, size), fixed.clone())
+                        })
+                    }
+                };
+                if !matches!(moved, Moved::Yes) {
+                    break;
+                }
+            }
+            moved
+        }
+        VariationalSchedule::Profiled { posterior_steps } => {
+            let from = driver.point.posteriors.clone();
+            driver.shared_lbfgs(&mut memory.shared, |driver, coordinates| {
+                let plan = driver.plan_at(&coordinates)?;
+                driver.refresh(coordinates, plan, &from, posterior_steps)
+            })
+        }
+    })
+}
+
+/// Every posterior's start, and the subjects that started at the prior because they had no
+/// conditional Gaussian to start from.
+fn starts(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    rules: &VariationalPolicy,
+    k: usize,
+) -> Result<(Vec<Vec<f64>>, Vec<SubjectUpdateFailure>)> {
+    let family = rules.family;
+    let identity: Vec<Vec<f64>> = (0..k)
+        .map(|i| (0..k).map(|j| f64::from(i == j)).collect())
+        .collect();
+    let prior = family.from_gaussian(&vec![0.0; k], &identity)?;
+    if rules.posterior_start == PosteriorStart::Prior {
+        return Ok((vec![prior; population.subjects.len()], Vec::new()));
+    }
+    let mut policy = policy.clone();
+    policy.retain_conditional_covariance = true;
+    policy.capture_subject_failures = true;
+    policy.retry_captured_subjects = true;
+    let evaluation = crate::run_context::FitRunContext::start(plan, population, &policy, config)?
+        .evaluation
+        .clone();
+    let mut failures = Vec::new();
+    let mut found = Vec::with_capacity(population.subjects.len());
+    for subject in &population.subjects {
+        let at = evaluation
+            .subjects
+            .iter()
+            .find(|s| s.subject == subject.subject);
+        let gaussian = at.and_then(|s| {
+            Some((
+                s.eta_whitened.as_ref()?,
+                s.conditional_covariance_whitened.as_ref()?,
+            ))
+        });
+        let start = match gaussian {
+            Some((mean, covariance)) => family
+                .from_gaussian(mean, covariance)
+                .map_err(|e| ("conditional_covariance".to_string(), e.to_string())),
+            None => Err(
+                match evaluation
+                    .failures
+                    .iter()
+                    .find(|f| f.subject == subject.subject)
+                {
+                    Some(f) => (format!("{:?}", f.stage).to_lowercase(), f.message.clone()),
+                    None => (
+                        "conditional_covariance".into(),
+                        "the evaluation kept no whitened mode or covariance".into(),
+                    ),
+                },
+            ),
+        };
+        found.push(start.unwrap_or_else(|(stage, message)| {
+            failures.push(SubjectUpdateFailure {
+                subject: subject.subject.clone(),
+                stage,
+                message,
+            });
+            prior.clone()
+        }));
+    }
+    Ok((found, failures))
+}
+
+/// Whether Omega holds no covariance, so that a diagonal map keeps a mean field in its family.
+fn omega_is_diagonal(plan: &ExecutableModelPlan) -> Result<bool> {
+    let lower = plan.omega_lower()?;
+    Ok(lower
+        .iter()
+        .enumerate()
+        .all(|(i, row)| row.iter().take(i).all(|v| *v == 0.0)))
+}
+
+/// Runs the variational stage from `initial` (see the module doc of [`super`]). `config` must
+/// declare the `GaussianVariationalBound` objective; its rules are `config.variational`'s.
+pub fn fit_variational(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<VariationalFitResult> {
+    crate::population_prior::require_read_by(config, ENTRY_POINT)?;
+    crate::model_events_support::check_model_events_fit_on(
+        OptimizerKind::Variational,
+        initial,
+        config,
+        ENTRY_POINT,
+    )?;
+    mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
+        fit_in_region(initial, population, policy, config)
+    })?
+}
+
+#[allow(clippy::too_many_lines)]
+fn fit_in_region(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<VariationalFitResult> {
+    crate::first_order::validate_population_objective(OptimizerKind::Variational, config)?;
+    policy.generic_ode_solver.tolerances.validate()?;
+    let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    let initial = bound.as_ref();
+    crate::catalog::validate_plan_structure(initial, ENTRY_POINT)?;
+    crate::expectation_maximization::refuse_unsupported_for(
+        initial,
+        population,
+        WHAT,
+        crate::expectation_maximization::Consumer::Variational,
+    )?;
+    let basis = MovingBasis::for_omega(initial)?;
+    if basis.has_replicas() {
+        return Err(MantraError::Unsupported(format!(
+            "{WHAT}: a covariance block shared by `same` writes one coordinate into several \
+             effects, and the posteriors' start and the closed form are not derived for it"
+        )));
+    }
+    let k = basis.latent_dimension();
+    if k == 0 {
+        return Err(MantraError::Unsupported(format!(
+            "{WHAT}: the plan has no random effect, so no subject has a posterior; its objective \
+             is FixedEffectsLikelihood"
+        )));
+    }
+    let rules = config.variational.clone().unwrap_or_default();
+    rules.validate(k)?;
+    let uses_closed_form = matches!(
+        rules.schedule,
+        VariationalSchedule::Alternating {
+            closed_form: true,
+            ..
+        }
+    );
+    if uses_closed_form
+        && rules.family != PosteriorFamily::Structured
+        && !(rules.family == PosteriorFamily::MeanField && omega_is_diagonal(initial)?)
+    {
+        return Err(MantraError::Unsupported(format!(
+            "{WHAT}: the closed-form Omega update re-expresses each posterior in the new Omega's \
+             basis, which leaves the {} family; declare `structured` (or `mean_field` with a \
+             diagonal Omega), or `closed_form: false`",
+            rules.family.name()
+        )));
+    }
+    let floor = config.covariance_pivot_floor()?;
+    let (posteriors, prior_started_subjects) =
+        starts(initial, population, policy, config, &rules, k)?;
+    let route = match policy.execution.ode_gradient {
+        OdeGradientRealization::Forward => None,
+        OdeGradientRealization::CheckpointedAdjoint => {
+            Some(SubjectGradientRoute::CheckpointedAdjoint)
+        }
+    };
+    let objective = VariationalObjective::new(
+        population,
+        policy,
+        rules.family,
+        route,
+        k,
+        rules.seed,
+        rules.draws,
+        rules.draw_rule == DrawRule::Fixed,
+    )?;
+    let gradient_route = objective.point(initial)?.route();
+    let coordinates = coordinates_of(initial)?;
+    let value = objective.evaluate(initial, &posteriors)?;
+    let shared = coordinates.len();
+    let total = shared + population.subjects.len() * rules.family.parameters(k);
+    let mut driver = Driver {
+        objective,
+        rules: &rules,
+        base: initial.clone(),
+        floor,
+        design: MuDesign::new(
+            initial,
+            population
+                .subjects
+                .iter()
+                .map(mantra_engine::covariates::resolve_subject_covariates)
+                .collect(),
+        ),
+        point: Point {
+            coordinates,
+            plan: initial.clone(),
+            posteriors,
+            value,
+        },
+        subject_evaluations: population.subjects.len(),
+        failed_trials: 0,
+    };
+    let mut memory = Memory {
+        shared: QuasiNewton::new(shared, Some(HISTORY)),
+        joint: QuasiNewton::new(total, Some(HISTORY)),
+        adam_shared: Adam::new(shared),
+        adam_joint: Adam::new(total),
+        units: Units::at(rules.family, k, &driver.point)?,
+    };
+    if let VariationalSchedule::Profiled { posterior_steps } = rules.schedule {
+        // The profile's own start: the outer search compares optimized posteriors only.
+        let start = driver.point.clone();
+        driver.point = driver.refresh(
+            start.coordinates,
+            start.plan,
+            &start.posteriors,
+            posterior_steps,
+        )?;
+    }
+    let fixed = rules.draw_rule == DrawRule::Fixed;
+    let mut trace: Vec<VariationalIteration> = Vec::new();
+    let mut stop = VariationalStop::Budget;
+    let (mut evaluations, mut failed) = (0, 0);
+    for iteration in 0..=rules.iterations {
+        let population_gradient_norm = norm(&driver.point.value.population_gradient);
+        let posterior_gradient_norm = driver.posterior_norm();
+        trace.push(VariationalIteration {
+            iteration,
+            observation: driver.point.value.observation,
+            divergence: driver.point.value.divergence,
+            population_gradient_norm,
+            posterior_gradient_norm,
+            subject_evaluations: driver.subject_evaluations - evaluations,
+            failed_trials: driver.failed_trials - failed,
+        });
+        (evaluations, failed) = (driver.subject_evaluations, driver.failed_trials);
+        if fixed
+            && population_gradient_norm <= rules.gradient_tolerance
+            && posterior_gradient_norm <= rules.gradient_tolerance
+        {
+            stop = VariationalStop::Stationary;
+            break;
+        }
+        if iteration == rules.iterations {
+            break;
+        }
+        crate::run_context::attempt_started();
+        match iterate(&mut driver, &mut memory, iteration)? {
+            Moved::Yes => {}
+            Moved::NoDecrease => {
+                stop = VariationalStop::NoDecrease;
+                break;
+            }
+            Moved::Failed => {
+                stop = VariationalStop::FailedEvaluation;
+                break;
+            }
+        }
+    }
+
+    let Driver {
+        objective,
+        point,
+        subject_evaluations,
+        ..
+    } = driver;
+    let closing = objective.estimate(&point.plan, &point.posteriors, rules.evaluation_draws)?;
+    let mut boundary_diagnostics = vec![format!(
+        "{GAUSSIAN_VARIATIONAL_BOUND} is the negative evidence lower bound under a {} posterior \
+         per subject, estimated on {} draws no step read: never a marginal likelihood, and \
+         compared with another method's fit only after one evaluation scores both points",
+        rules.family.name(),
+        rules.evaluation_draws
+    )];
+    if !prior_started_subjects.is_empty() {
+        boundary_diagnostics.push(format!(
+            "{} of {} subjects had no conditional Gaussian to start from and started at the prior",
+            prior_started_subjects.len(),
+            population.subjects.len()
+        ));
+    }
+    let failed_trials: usize = trace.iter().map(|t| t.failed_trials).sum();
+    if failed_trials > 0 {
+        boundary_diagnostics.push(format!(
+            "{failed_trials} trial points could not be evaluated at every draw and were refused, \
+             each step shortened"
+        ));
+    }
+    let family = rules.family;
+    let posteriors = population
+        .subjects
+        .iter()
+        .zip(&point.posteriors)
+        .zip(&closing.subjects)
+        .map(
+            |((subject, p), &(objective, objective_standard_error))| SubjectPosterior {
+                subject: subject.subject.clone(),
+                mean: p[..k].to_vec(),
+                covariance: family.covariance(k, p),
+                objective,
+                objective_standard_error,
+            },
+        )
+        .collect::<Vec<_>>();
+    let model = &point.plan;
+    Ok(VariationalFitResult {
+        objective_name: GAUSSIAN_VARIATIONAL_BOUND.into(),
+        optimizer: OptimizerKind::Variational.name().into(),
+        metric: match rules.posterior_optimizer {
+            super::PosteriorOptimizer::NaturalGradient if family.has_natural_gradient() => {
+                "each posterior's own Gaussian Fisher metric; none on the shared parameters".into()
+            }
+            _ => "none".into(),
+        },
+        gradient_route,
+        objective: closing.observation + closing.divergence,
+        objective_standard_error: closing.standard_error,
+        expected_observation: closing.observation,
+        divergence: closing.divergence,
+        training_objective: point.value.value(),
+        converged: stop.converged(),
+        stop,
+        finite_accepted_point: true,
+        total_subjects: population.subjects.len(),
+        prior_started_subjects,
+        parameters: theta_parameter_names(model),
+        coordinates: point.coordinates.clone(),
+        iterations: trace,
+        latent_seed: Some(crate::iterative_two_stage::IterativeTwoStageLatentSeed {
+            effects: model.eta_ids.iter().map(|id| id.0.clone()).collect(),
+            covariance_factor: model.omega_lower()?.to_vec(),
+            subjects: posteriors
+                .iter()
+                .map(|p| (p.subject.clone(), p.mean.clone()))
+                .collect(),
+        }),
+        posteriors,
+        subject_evaluations,
+        boundary_diagnostics,
+        held: model.held_parameter_request(),
+        execution: (!policy.execution.is_default()).then(|| policy.execution.provenance()),
+        model: model.model.clone(),
+        rules,
+    })
+}

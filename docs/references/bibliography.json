@@ -7228,6 +7228,134 @@
         "checked_on": "2026-12-21",
         "pending_reason": "SIAM journal, paywalled; metadata from Crossref; text not read (#22 slices)"
       }
+    },
+    {
+      "key": "kucukelbir2016",
+      "type": "preprint",
+      "authors": [
+        {
+          "family": "Kucukelbir",
+          "given": "Alp"
+        },
+        {
+          "family": "Tran",
+          "given": "Dustin"
+        },
+        {
+          "family": "Ranganath",
+          "given": "Rajesh"
+        },
+        {
+          "family": "Gelman",
+          "given": "Andrew"
+        },
+        {
+          "family": "Blei",
+          "given": "David M."
+        }
+      ],
+      "title": "Automatic Differentiation Variational Inference",
+      "container": "arXiv",
+      "year": 2016,
+      "url": "https://arxiv.org/abs/1603.00788v1",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-22",
+        "text_read": {
+          "kind": "arxiv_preprint",
+          "url": "https://arxiv.org/abs/1603.00788v1"
+        }
+      }
+    },
+    {
+      "key": "ong2017",
+      "type": "preprint",
+      "authors": [
+        {
+          "family": "Ong",
+          "given": "Victor M.-H."
+        },
+        {
+          "family": "Nott",
+          "given": "David J."
+        },
+        {
+          "family": "Smith",
+          "given": "Michael S."
+        }
+      ],
+      "title": "Gaussian variational approximation with a factor covariance structure",
+      "container": "arXiv",
+      "year": 2017,
+      "url": "https://arxiv.org/abs/1701.03208v1",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-22",
+        "text_read": {
+          "kind": "arxiv_preprint",
+          "url": "https://arxiv.org/abs/1701.03208v1"
+        }
+      }
+    },
+    {
+      "key": "lin2020",
+      "type": "preprint",
+      "authors": [
+        {
+          "family": "Lin",
+          "given": "Wu"
+        },
+        {
+          "family": "Khan",
+          "given": "Mohammad Emtiyaz"
+        },
+        {
+          "family": "Schmidt",
+          "given": "Mark"
+        }
+      ],
+      "title": "Fast and Simple Natural-Gradient Variational Inference with Mixture of Exponential-family Approximations",
+      "container": "arXiv",
+      "year": 2020,
+      "url": "https://arxiv.org/abs/1906.02914v3",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-22",
+        "text_read": {
+          "kind": "arxiv_preprint",
+          "url": "https://arxiv.org/abs/1906.02914v3"
+        }
+      }
+    },
+    {
+      "key": "kingma2014",
+      "type": "preprint",
+      "authors": [
+        {
+          "family": "Kingma",
+          "given": "Diederik P."
+        },
+        {
+          "family": "Ba",
+          "given": "Jimmy"
+        }
+      ],
+      "title": "Adam: A Method for Stochastic Optimization",
+      "container": "arXiv",
+      "year": 2014,
+      "url": "https://arxiv.org/abs/1412.6980v9",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-22",
+        "text_read": {
+          "kind": "arxiv_preprint",
+          "url": "https://arxiv.org/abs/1412.6980v9"
+        }
+      }
     }
   ]
 }

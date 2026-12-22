@@ -161,6 +161,16 @@ in `Q` at the same draws, its ratio-estimator standard error, appended draws unt
 positive, the next start sized by their equation 15), `stationary` only on the upper bound below a
 declared tolerance at an iterate with no failed draw; its one objective is the evaluation-only
 estimate at its last iterate on its own streams, the surrogate and its changes reported apart.
+`GaussianVariationalBound` (issues #55, #177, research, `docs/variational.md`; optimizer
+`variational`, `--variational-request`, `mantra-fit`'s `variational/`) is the negative evidence lower
+bound under one Gaussian posterior per subject on the moving basis's `w`, normalizing constants kept,
+its divergence exact and its expectation over reparameterized draws. Target, posterior family,
+schedule, optimizer and gradient route are five separate declarations; the route
+(`mantra_information::subject_gradient`: forward, network reverse or checkpointed adjoint, first order
+only) is runtime policy and is reported. Only `stationary` on fixed, moment-matched draws is
+converged; a trial point where any draw fails is refused and counted, never averaged without it. The
+natural gradient is the exact Fisher step in the posterior's own chart, so its zeros are the ordinary
+gradient's. The bound is never ranked against a Laplace value: one importance evaluation scores both.
 `BayesianJointContinuous` (issue #304, `docs/posterior-sampling.md`, `docs/extended-inference.md`
 section 5; optimizers `nuts` and `metropolis-gibbs`, `--sampling-request`, `mantra-fit`'s
 `posterior_sampling/`) is the joint posterior of the population parameters and every subject's
