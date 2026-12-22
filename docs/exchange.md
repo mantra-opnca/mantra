@@ -81,12 +81,12 @@ refused by name.
 
 | Package | SBML |
 |---|---|
-| state | a species held in amount (`hasOnlySubstanceUnits="true"`) in one dimensionless compartment of size one, `mantra_compartment`; its initial amount the literal, or an initial assignment reading the individual parameter |
+| state | a species held in amount (`hasOnlySubstanceUnits="true"`) in one dimensionless compartment of size one, `mantra_compartment`; its initial amount the literal, or an initial assignment reading the individual parameter; a state whose derivative is the literal zero and that no reaction changes is a constant species with no rule |
 | declared reactions | reactions whose kinetic law is each reaction's flux in amount per time (`reaction_flux`), the stoichiometry split into reactants and products; the derivatives, proved equal to `N v`, are not written apart |
 | derivatives with no reactions | a rate rule per species |
 | fixed parameter | a constant parameter with its value |
 | individual parameter | a constant parameter set by an initial assignment |
-| algebraic variable (#22) | a non-constant parameter with its guess as the value, determined by an `algebraicRule` holding the constraint; the import reads it back as the same variable (exact) |
+| algebraic variable (#22) | a non-constant parameter with its guess as the value, determined by an `algebraicRule` holding the constraint, renamed `<id>_state` where an output shares its id; the import reads it back as the same variable (exact) |
 | output | a parameter set by an assignment rule, in the unit of the endpoints that observe it where they declare one; where an output shares a state's id (SBML has one namespace), the species is written `<id>_state`, an equivalent rewrite |
 | unit | a unit definition where the UCUM symbol is a product of `s`, `min`, `h`, `d`, `L`, `mol`, `g`, `m` with integer exponents and a decimal prefix (one parenthesized group per `/`) |
 | model id | its `SId`, other characters written `_`, the id kept as the model's name |

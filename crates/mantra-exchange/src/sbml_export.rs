@@ -555,7 +555,12 @@ pub fn export_sbml(package: &Value, request: &SbmlExportRequest) -> Result<SbmlE
         );
     }
     let mut renamed = Vec::new();
-    for state in &states {
+    // An algebraic variable is read through the same `state` leaf, so it is renamed the same way.
+    let algebraic_ids: Vec<String> = algebraic
+        .iter()
+        .filter_map(|v| v.get("id").and_then(Value::as_str).map(str::to_string))
+        .collect();
+    for state in states.iter().chain(&algebraic_ids) {
         let mut id = state.clone();
         if output_ids.contains(state) {
             id = format!("{state}_state");
@@ -572,8 +577,8 @@ pub fn export_sbml(package: &Value, request: &SbmlExportRequest) -> Result<SbmlE
             "species ids",
             TranslationClass::EquivalentRewrite,
             format!(
-                "an output shares its id with a state, and SBML has one namespace: the species \
-                 are written {}",
+                "an output shares its id with a state or an algebraic variable, and SBML has one \
+                 namespace: they are written {}",
                 renamed.join(", ")
             ),
         );
@@ -599,6 +604,28 @@ pub fn export_sbml(package: &Value, request: &SbmlExportRequest) -> Result<SbmlE
     let mut rules = String::new();
     let mut reactions_out = String::new();
     let mut domains = 0usize;
+
+    // A state whose derivative is the literal zero and that no declared reaction changes is a
+    // constant species: written `constant="false"` with no rule, an algebraic rule beside it
+    // would read it as one more undetermined symbol (SBML Test Suite case 00555's `S2`).
+    let in_reactions: BTreeSet<&str> = component
+        .get("reactions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|r| r.get("stoichiometry").and_then(Value::as_object))
+        .flat_map(|s| s.keys().map(String::as_str))
+        .collect();
+    let held: BTreeSet<&str> = states
+        .iter()
+        .zip(derivatives)
+        .filter(|(state, derivative)| {
+            derivative.get("op").and_then(Value::as_str) == Some("constant")
+                && derivative.get("value").and_then(Value::as_f64) == Some(0.0)
+                && !in_reactions.contains(state.as_str())
+        })
+        .map(|(state, _)| state.as_str())
+        .collect();
 
     for state in &states {
         let unit = units.attribute(state_units.and_then(|u| u.get(state)), "substanceUnits");
@@ -634,8 +661,9 @@ pub fn export_sbml(package: &Value, request: &SbmlExportRequest) -> Result<SbmlE
         let _ = write!(
             species,
             "<species id=\"{}\" compartment=\"{EXPORT_COMPARTMENT}\"{initial}{unit} \
-             hasOnlySubstanceUnits=\"true\" boundaryCondition=\"false\" constant=\"false\"/>",
-            sid(&species_id(state))?
+             hasOnlySubstanceUnits=\"true\" boundaryCondition=\"false\" constant=\"{}\"/>",
+            sid(&species_id(state))?,
+            held.contains(state.as_str())
         );
     }
 
@@ -816,7 +844,7 @@ pub fn export_sbml(package: &Value, request: &SbmlExportRequest) -> Result<SbmlE
         let _ = write!(
             parameters,
             "<parameter id=\"{}\"{value}{unit} constant=\"false\"/>",
-            sid(id)?
+            sid(&species_id(id))?
         );
         let _ = write!(
             rules,
@@ -841,6 +869,10 @@ pub fn export_sbml(package: &Value, request: &SbmlExportRequest) -> Result<SbmlE
     };
     if declared.is_empty() {
         for (state, derivative) in states.iter().zip(derivatives) {
+            if held.contains(state.as_str()) {
+                // A constant species takes no rule.
+                continue;
+            }
             let rate = writer
                 .math(derivative)
                 .map_err(|e| format!("d({state})/dt: {e}"))?;

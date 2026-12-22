@@ -232,28 +232,57 @@ fn algebraic_variables_round_trip_as_algebraic_rules() {
         .unwrap()
         .remove("reactions")
         .unwrap();
-    component["initial_state"] = json!({"A": {"source": "literal", "value": 5.0}});
+    // A held state `H` (derivative zero, in no reaction) that the constraint reads: SBML needs it
+    // a constant species, or the rule reads two undetermined symbols (Test Suite case 00555).
+    component["initial_state"] = json!({"A": {"source": "literal", "value": 5.0},
+                                        "H": {"source": "literal", "value": 2.0}});
+    component["compartments"] = json!(["A", "B", "H"]);
+    component["state_units"]["H"] = json!({"symbol": "mg"});
     let forward = json!({"op": "multiply", "args": [{"op": "fixed", "id": "KF"},
                                                     {"op": "state", "id": "A"}]});
     let z = json!({"op": "state", "id": "Z"});
     component["derivatives"] = json!([
         {"op": "subtract", "left": z, "right": forward},
-        {"op": "subtract", "left": forward, "right": z}
+        {"op": "subtract", "left": forward, "right": z},
+        {"op": "constant", "value": 0.0}
     ]);
+    // 0 = H Z - KR B H, so Z = KR B while H is not zero.
     component["algebraic"] = json!([{
         "id": "Z",
         "unit": {"symbol": "mg/h"},
-        "constraint": {"op": "subtract", "left": z,
+        "constraint": {"op": "subtract",
+                       "left": {"op": "multiply", "args": [{"op": "state", "id": "H"}, z]},
                        "right": {"op": "multiply", "args": [{"op": "fixed", "id": "KR"},
-                                                            {"op": "state", "id": "B"}]}},
+                                                            {"op": "state", "id": "B"},
+                                                            {"op": "state", "id": "H"}]}},
         "guess": 0.5
     }]);
+    // An output sharing the variable's id, observed: SBML has one namespace, so the variable is
+    // written `Z_state` (as the import of SBML Test Suite case 00182 names its output).
+    let model = &mut package["scientific_model"];
+    model["interface"]["outputs"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "Z", "expression": z}));
+    model["parameters"].as_array_mut().unwrap().push(
+        json!({"id": "SD_Z", "value": 0.05, "unit": {"symbol": "mg/h"}, "domain": "nonnegative",
+               "role": "residual"}),
+    );
+    model["endpoints"].as_array_mut().unwrap().push(json!({
+        "id": "Z_OBS", "component": "AB", "unit": {"symbol": "mg/h"},
+        "prediction": {"output": {"id": "Z"}},
+        "likelihood": {"kind": "additive_normal", "sigma_add": "SD_Z"}
+    }));
     let (again, exported) = round_trip(&package);
     assert_eq!(exported.document.matches("<algebraicRule>").count(), 1);
+    assert_eq!(exported.document.matches("<rateRule").count(), 2);
+    let held = exported.document.split(r#"<species id="H""#).nth(1).unwrap();
+    let held = &held[..held.find("/>").unwrap()];
+    assert!(held.ends_with(r#"constant="true""#), "{held}");
     assert!(
         exported
             .document
-            .contains(r#"<parameter id="Z" value="0.5" units="#),
+            .contains(r#"<parameter id="Z_state" value="0.5" units="#),
         "{}",
         exported.document
     );
@@ -263,7 +292,7 @@ fn algebraic_variables_round_trip_as_algebraic_rules() {
         .iter()
         .any(|e| e.construct == "algebraic" && matches!(e.class, TranslationClass::Exact)));
     let read_back = &again["scientific_model"]["components"][0]["algebraic"];
-    assert_eq!(read_back[0]["id"], "Z", "{read_back:#}");
+    assert_eq!(read_back[0]["id"], "Z_state", "{read_back:#}");
     assert_eq!(read_back[0]["guess"], 0.5, "{read_back:#}");
 }
 
