@@ -237,6 +237,46 @@ def full_figures(report, assets):
     plt.close(figure)
 
 
+EARLY_STOPS = {"m_step_failed": "its M-step failed", "failed_evaluation": "its objective could not be evaluated"}
+LARGE_FORECAST = 50.0  # (mg/L)^2; the observations stay below 14 mg/L
+
+
+def strict_median(runs, ours, other, evaluation):
+    """The median error ratio over every split, a missing score or an early stop of `ours` counted as
+    the worst. A reading added after the run; the verdict does not use it."""
+    ratios = []
+    for r in runs:
+        score = r["scores"].get(ours, {}).get(evaluation)
+        stopped = r["fits"][ours].get("stop") in EARLY_STOPS
+        ratios.append(np.inf if score is None or stopped
+                      else score["mse"] / r["scores"][other][evaluation]["mse"])
+    return float(np.median(ratios))
+
+
+def exceptions(runs):
+    """Every fit that failed, stopped early or has no score, and every forecast far off the data."""
+    lines = []
+    for r in runs:
+        for arm, fit in r["fits"].items():
+            head, score = f"- split {r['split']}, {ARMS.get(arm, arm)}: ", r["scores"].get(arm, {})
+            if fit["status"] == "failed":
+                lines.append(head + outcome(fit))
+                continue
+            if fit.get("stop") in EARLY_STOPS:
+                lines.append(f"{head}stopped after {fit['iterations']} iteration(s) because "
+                             f"{EARLY_STOPS[fit['stop']]}; its last point was scored.")
+            if score.get("status") == "failed":
+                lines.append(f"{head}fitted, but the scorer failed: {score['reason']}")
+            far = [str(p["m"]) for p in score.get("prefix", []) if not p["mse"] <= LARGE_FORECAST]
+            if far:
+                lines.append(f"{head}forecast MSE above {LARGE_FORECAST:g} (mg/L)² from the first "
+                             f"{', '.join(far)} sample(s); the median over sample counts hides it.")
+            training = r["training_scores"].get(arm, {}).get("mse", 0)
+            if not training <= LARGE_FORECAST:
+                lines.append(f"{head}training MSE {training:.2g} (mg/L)².")
+    return lines
+
+
 def full_block(report, plan):
     runs, found, rule = report["runs"], report["verdict"], plan["arm_a"]["rule"]
     middle = lambda values: number(float(np.median(values))) if len(values) else "none"  # noqa: E731
@@ -257,21 +297,23 @@ def full_block(report, plan):
         for name, c in arm["comparisons"].items():
             other, evaluation = name.split("/")
             comparisons.append([ARMS[ours], ARMS[other], EVALUATIONS[evaluation], number(c["median"]),
+                                number(strict_median(runs, ours, other, evaluation)),
                                 f"{sum(x < 1 for x in c['ratios'])} of {len(c['ratios'])}",
                                 "yes" if c["within"] else "no"])
     parts = [f"Computed at {describe(report)}.\n", *verdicts, "",
              f"The rule asks for a median error ratio of at most {rule['ratio']} in all four rows of a fit.\n",
-             table(["Fit", "Against", "Evaluation", "Median error ratio", "Fit lower", "Within"],
+             table(["Fit", "Against", "Evaluation", "Median error ratio", "Failures as worst", "Fit lower", "Within"],
                    comparisons),
+             "\n`Failures as worst` was added after the run and is not part of the rule: it counts a split "
+             "with no score, or whose fit stopped early, as the largest ratio of the ten.\n",
              "\nMedians over the splits. Errors are in (mg/L)² (MSE) or relative (MRAE).\n",
              table(["Fit", "Scored", "Typical MSE", "Typical MRAE", "Forecast MSE", "Forecast MRAE",
                     "Training MSE", "Minutes"], rows),
              f"\n![Held-out error by split](assets/{asset_name('held_out_error', 'png', 'full')})\n",
              f"![Typical curves over the held-out subjects](assets/{asset_name('held_out_curves', 'png', 'full')})\n"]
-    failures = [f"- split {r['split']}, {ARMS.get(a, a)}: {outcome(f)}" for r in runs
-                for a, f in r["fits"].items() if f["status"] == "failed"]
-    if failures:
-        parts += ["Failed fits:\n", *failures, ""]
+    found_exceptions = exceptions(runs)
+    if found_exceptions:
+        parts += ["Failures, early stops and extreme errors:\n", *found_exceptions, ""]
     if "baaz" in report:
         ours = report["baaz"]["recomputed"]
         parts += ["### Arm B: the EB-VAE's own code\n",
