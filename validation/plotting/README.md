@@ -35,7 +35,7 @@ Regenerate with `python3 validation/scripts/plotting_evidence.py .` (part of `ju
 | Renders (3 themes x SVG and PNG) | 216 |
 | Byte-identical on a second render | 216 / 216 |
 | Rendering record names the file's digest | 216 / 216 |
-| MANTRA revision | `22dfbfe986` |
+| MANTRA revision | a working tree based at `c17c5a82b3` with uncommitted changes to the code |
 <!-- summary:end -->
 
 ## Figures
@@ -59,7 +59,7 @@ replicates.
 | `residual_qq` | `mantra plot residual-qq validation/plotting/fixtures/golden_bundle --kind cwres` | 2 | 64 | 1 | 6/6 | 18,090 / 62,116 |
 | `forest` | `mantra plot forest validation/plotting/fixtures/golden_bundle --level 0.95` | 1 | 11 | 0 | 6/6 | 24,005 / 79,582 |
 | `correlation` | `mantra plot correlation validation/plotting/fixtures/golden_bundle` | 4 | 18 | 4 | 6/6 | 21,211 / 140,232 |
-| `spectrum` | `mantra plot spectrum validation/plotting/fixtures/golden_bundle` | 2 | 13 | 2 | 6/6 | 7,768 / 63,802 |
+| `spectrum` | `mantra plot spectrum validation/plotting/fixtures/golden_bundle` | 2 | 13 | 3 | 6/6 | 7,513 / 53,780 |
 | `trajectories` | `mantra plot trajectories validation/plotting/fixtures/oral_simulation_replicates.json --limit 40` | 1 | 120 | 0 | 6/6 | 10,226 / 139,622 |
 | `envelope` | `mantra plot envelope validation/plotting/fixtures/oral_simulation_replicates.json --minimum 10` | 2 | 12 | 1 | 6/6 | 6,643 / 65,340 |
 | `ridgeline` | `mantra plot ridgeline --source single dose=<scratch>/single_grid.json --time-unit h --unit mg/L --overlap 4 --points 96` | 1 | 9506 | 1 | 6/6 | 157,163 / 205,242 |
@@ -80,7 +80,7 @@ replicates.
 | `surface_filled_contours` | `mantra plot slice <scratch>/two_axis/report.json --points <scratch>/two_axis/points.ndjson --view filled-contours` | 3 | 320 | 4 | 6/6 | 14,725 / 104,599 |
 | `surface_tiles_contours` | `mantra plot slice <scratch>/two_axis/report.json --points <scratch>/two_axis/points.ndjson --view tiles-contours` | 4 | 100 | 4 | 6/6 | 19,458 / 120,966 |
 | `surface_gradient_contours` | `mantra plot slice <scratch>/two_axis/report.json --points <scratch>/two_axis/points.ndjson --view gradient-contours` | 4 | 100 | 5 | 6/6 | 188,268 / 196,094 |
-| `geometry_spectrum` | `mantra plot spectrum <scratch>/geometry.json` | 2 | 13 | 3 | 6/6 | 11,210 / 152,028 |
+| `geometry_spectrum` | `mantra plot spectrum <scratch>/geometry.json` | 2 | 13 | 4 | 6/6 | 9,441 / 90,559 |
 | `geometry_probes` | `mantra plot slice <scratch>/geometry.json` | 12 | 28 | 7 | 6/6 | 34,948 / 234,578 |
 | `sensitivity_trajectory` | `mantra plot sensitivity <scratch>/sensitivity_trajectory.json` | 2 | 114 | 2 | 6/6 | 9,735 / 76,479 |
 | `sensitivity_tornado` | `mantra plot sensitivity <scratch>/sensitivity_metrics.json --view tornado --metric auc` | 2 | 24 | 5 | 6/6 | 8,206 / 71,271 |
@@ -133,9 +133,9 @@ replicates.
 
 ![Correlation of the estimates](assets/correlation.png)
 
-**full observed Laplace Hessian · declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky** (`spectrum`)
+**Metric spectrum** (`spectrum`)
 
-![full observed Laplace Hessian · declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky](assets/spectrum.png)
+![Metric spectrum](assets/spectrum.png)
 
 **Simulated trajectories** (`trajectories`)
 
@@ -217,9 +217,9 @@ replicates.
 
 ![The laplace continuous observed nll over log_CL and log_V](assets/surface_gradient_contours.png)
 
-**population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) · log-positive (fixed effects, residual parameters); log-cholesky (Omega)** (`geometry_spectrum`)
+**Metric spectrum** (`geometry_spectrum`)
 
-![population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) · log-positive (fixed effects, residual parameters); log-cholesky (Omega)](assets/geometry_spectrum.png)
+![Metric spectrum](assets/geometry_spectrum.png)
 
 **Profile along the weak directions** (`geometry_probes`)
 
