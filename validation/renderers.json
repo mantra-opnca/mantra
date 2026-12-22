@@ -1456,6 +1456,14 @@
   ]
  },
  {
+  "script": "render_network_tape_cost.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/kernel_program/reports/network_tape_cost.json"
+  ]
+ },
+ {
   "script": "render_accelerator_spike.py",
   "args": [],
   "write": true,

@@ -4268,6 +4268,14 @@ tape-program-cost:
     python3 validation/scripts/tape_program_cost.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_kernel_program_cost.py .
 
+# Issue #425 (tier X, research), on demand: whole gradients and short fits whose `generic_ode` tape calls a network
+# of 33 to 981 weights, the tape walked and compiled as loops over the weights, under
+# validation/kernel_program/network_protocol.json; every timed gradient is asserted bitwise in the binary.
+# About 40 minutes after the builds, estimated from a preview on a busy machine; up to 4 GB.
+network-tape-cost:
+    python3 validation/scripts/network_tape_cost.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_network_tape_cost.py .
+
 # Issue #88 Phase 1 (tier X, research): the accelerator spike's one-compartment timings, a
 # hand-lowered kernel on a CUDA device and on the CPU against the engine. Needs an NVIDIA device,
 # the CUDA toolkit and its NVRTC library; the crate is outside the workspace, so nothing else

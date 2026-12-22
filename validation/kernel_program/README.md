@@ -327,6 +327,65 @@ solves' tapes (the mode search's) and the third- and fourth-order closures' tape
 `tape_solves` and `higher_order_tapes` hold every order to the walk's bits. The supported library
 installs none.
 
+## Tapes that call a network, at third and fourth order
+
+A network's weights are fixed effects, so a gradient of a neural ODE carries one derivative
+coordinate per weight, and a closure of fourth order the pairs of them. Recording one formula per
+entry, as the tapes above are recorded, would write a program that grows with the weights, and with
+their square where pairs are kept. But a carrier computes the entries of every such coordinate by
+one formula. The walk is therefore recorded over one or two *representative* coordinates and
+compiled as loops over the others (`mantra-model`'s `tape_loops.rs` and `lanes/looped.rs`,
+`mantra-kernel-jit`'s `loops.rs`). Nothing is reassociated: each entry is computed by its own
+operations on its own operands, and only the order among independent entries differs, so the
+result is the walk's bits.
+
+Two walks exist and a program reproduces the one its solve takes. On theta-linear third-order
+carriers (`network_forward`) a call is evaluated in one fused step, recorded from the same source;
+on a dense third-order or a fourth-order carrier the call's operations are walked, and recorded.
+The program's key holds which, with the coordinates each weight moves along.
+
+`crates/mantra-model/src/tape_loops.rs` holds the interpreted loops to the walk's bits over both
+walks, with one and two hidden layers, a skip, a frozen weight, a shared weight and a `positive`
+second output, and to its failures at an infinite entry of any order.
+`crates/mantra-kernel-jit/tests/network_tapes.rs` holds whole population gradients to the walk's
+bits, compiled, on `rodas4_jet` and both explicit steppers and on the dense third- and
+fourth-order closures, at 1, 2 and 8 threads, and asserts for each that programs answered the
+calls.
+
+This part has its own protocol, [`network_protocol.json`](network_protocol.json).
+
+<!-- network-environment:start -->
+Not recorded yet: `just on-demand network-tape-cost` writes this table.
+<!-- network-environment:end -->
+
+What a call does and what is compiled:
+
+<!-- network-operations:start -->
+Not recorded yet: `just on-demand network-tape-cost` writes this table.
+<!-- network-operations:end -->
+
+A whole population gradient, one thread:
+
+<!-- network-gradients:start -->
+Not recorded yet: `just on-demand network-tape-cost` writes this table.
+<!-- network-gradients:end -->
+
+A short fit of eight subjects through `mantra fit`, the compile time inside it:
+
+<!-- network-fits:start -->
+Not recorded yet: `just on-demand network-tape-cost` writes this table.
+<!-- network-fits:end -->
+
+**What batches, for a device.** Iterations of one block read nothing another iteration writes, so
+they can run at once, each with its own copy of the numbers the parts of a cut body hand over;
+blocks run in order, and so do the stages and steps of a solve. Subjects are
+independent, and a subject's latent vectors are, each with its own step sequence. A guard that fails
+in any iteration sends the whole call to the walk.
+
+<!-- network-batches:start -->
+Not recorded yet: `just on-demand network-tape-cost` writes this table.
+<!-- network-batches:end -->
+
 ## What dispatches to a program
 
 Importance-sampling draws (`importance_sampling::SubjectImportanceSampler::draw`) and adaptive
@@ -352,9 +411,11 @@ first and second order are dispatched nowhere.
 - Compiled first- and second-order steps for the other three stepped kernels. The recording and
   the back end are not specific to a kernel; the driver and `step_program` are the
   one-compartment kernel's.
-- Programs for a tape with trigonometry, or, at third and fourth order, with network calls (a
-  neural ODE's walk is fused there); both are walked. A fourth-order program wider than
-  `MAX_OPERATIONS` closes its key and is walked.
+- Programs for a tape with trigonometry, which is walked. A third- or fourth-order program
+  larger than the cap on compiled operations closes its key and is walked, unless
+  `MANTRA_KERNEL_JIT_MAX_OPERATIONS` raises it.
+- The sensitivity algebra of the stepper itself (products and the stage solves over the jets) in
+  generated code: with the right-hand side compiled it is most of a network gradient.
 - A whole pass as one compiled function, and vector instructions from the lane form of the
   step. Either would remove part of what the compiled step loses on a recurring interval.
 - Device source.
@@ -364,5 +425,7 @@ first and second order are dispatched nowhere.
 ```sh
 just on-demand kernel-program-cost      # about 25 minutes; builds two release examples
 just on-demand tape-program-cost        # a few minutes; builds two release examples
+just on-demand network-tape-cost        # about 40 minutes (estimated); builds two release programs
 python3 validation/scripts/render_kernel_program_cost.py . --check
+python3 validation/scripts/render_network_tape_cost.py . --check
 ```
