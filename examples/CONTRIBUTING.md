@@ -72,6 +72,8 @@ Every new runnable example must answer these, mostly in its README:
      `vpc`, `nca-check` and every `plot <kind>` builder.
      A path is dotted, with `[i]`, `[*]` or `[key=value]` selectors;
    - `expect_exit` and `expect_stderr`: for a command the example shows being refused by name;
+   - `timeout`: the seconds the command may take, a positive whole number (default 1800). Declare
+     one only for a command that needs more, with headroom for a busy machine;
    - `figure = "figures/<name>.svg"`: the workflow draws an image (`{out}` is the image, so the
      command is `mantra plot render ... --format svg --output {out}`). `refresh` writes it to that
      path and `check` compares it byte for byte; it has no summary and no tolerance.

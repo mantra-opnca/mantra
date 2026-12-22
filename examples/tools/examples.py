@@ -50,7 +50,9 @@ EXAMPLE_KEYS = {
     "workflows", "extra_files", "authoring",
 }
 WORKFLOW_KEYS = {"name", "tier", "args", "start", "rtol", "atol", "summary", "expect_exit", "expect_stderr",
-                 "description", "figure"}
+                 "description", "figure", "timeout"}
+# Seconds a workflow's command may take; a workflow may declare a longer `timeout`.
+DEFAULT_TIMEOUT = 1800
 FIGURE_SUFFIXES = (".svg", ".png")
 REFERENCE_KEYS = {"citation", "doi", "pmid", "url", "role"}
 DATA_KEYS = {"kind", "license", "generator", "seed", "script", "lloq", "uloq", "description"}
@@ -229,6 +231,9 @@ def validate_example(directory, section_of):
                         problems.append(f"{name}: quick workflow {label} reads the full workflow {token[:-4]}")
                     continue
                 problems.append(f"{name}: workflow {label}: unknown placeholder {{{token}}}")
+        timeout = workflow.get("timeout", DEFAULT_TIMEOUT)
+        if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout <= 0:
+            problems.append(f"{name}: workflow {label}: timeout must be a positive whole number of seconds")
         expect_exit = workflow.get("expect_exit", 0)
         figure = workflow.get("figure")
         if figure is not None:
@@ -283,7 +288,7 @@ def load_all(slugs=None):
 # ---------------------------------------------------------------------------------------- binary
 
 
-def run(mantra, args, cwd=None, timeout=1800):
+def run(mantra, args, cwd=None, timeout=DEFAULT_TIMEOUT):
     done = subprocess.run([str(mantra), *args], capture_output=True, text=True, cwd=cwd, timeout=timeout)
     return done.returncode, done.stdout, done.stderr
 
@@ -704,7 +709,7 @@ def run_workflows(mantra, directory, meta, tier, work, write=False):
             continue
         args = [resolve(a, values) for a in workflow["args"]]
         started = time.monotonic()
-        code, stdout, stderr = run(mantra, args, cwd=work)
+        code, stdout, stderr = run(mantra, args, cwd=work, timeout=workflow.get("timeout", DEFAULT_TIMEOUT))
         seconds = time.monotonic() - started
         expected_exit = workflow.get("expect_exit", 0)
         if code != expected_exit:

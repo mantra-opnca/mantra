@@ -169,6 +169,16 @@ class MetadataGate(unittest.TestCase):
         self.assertRefused(library, "unknown key 'colour'")
         self.assertRefused(library, "rtol must be declared")
 
+    def test_a_declared_timeout_must_be_a_positive_whole_number(self):
+        for value in ("0", "-5", "12.5", '"long"', "true"):
+            library = self.library({"s": ["a"]})
+            library.example("a", RUNNABLE.format(slug="a").replace(
+                'tier = "quick"', f'tier = "quick"\ntimeout = {value}'))
+            self.assertRefused(library, "timeout must be a positive whole number of seconds")
+        library = self.library({"s": ["a"]})
+        library.example("a", RUNNABLE.format(slug="a").replace('tier = "quick"', 'tier = "quick"\ntimeout = 3600'))
+        self.assertEqual(library.problems(), [])
+
     def test_stale_expectation(self):
         library = self.library({"s": ["a"]})
         library.example("a", files=("README.md", "model.json", "events.json", "expected/evaluate.json",
