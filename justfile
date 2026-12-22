@@ -2705,6 +2705,8 @@ validation-serial:
     just composite-scores
     # Issue #383: prior-aware design and posterior decisions, validation/bayesian_design/.
     just bayesian-design-smoke
+    # Issue #428: the CDISC ADPPK import against hand-written events, validation/adppk_binding/.
+    just adppk-binding
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_denominator_conservation.py .
@@ -2810,6 +2812,16 @@ composite-scores:
     python3 validation/scripts/composite_scores_evidence.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_composite_scores.py .
     python3 validation/scripts/render_composite_scores.py .
+
+# The CDISC ADPPK import (issue #428, validation/adppk_binding/README.md): two synthetic tables against
+# events written by hand and an ordinary binding, the whole state table against rules stated in the
+# script, wrong readings and refusals. Under a minute; needs the release binary; part of `just validation`.
+adppk-binding:
+    python3 validation/scripts/release.py build -p mantra-cli --bin mantra
+    python3 validation/scripts/release.py build -p mantra-data --example adppk_state_table
+    python3 validation/scripts/adppk_binding_evidence.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_adppk_binding.py .
+    python3 validation/scripts/render_adppk_binding.py .
 
 # Prior-aware design and posterior decisions (issue #383, validation/bayesian_design/README.smoke.md),
 # the every-commit slice: the Gaussian oracle in full, six matrix cells at 6 replicates, the design

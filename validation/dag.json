@@ -2584,6 +2584,11 @@
    "command": "just bayesian-design-smoke",
    "seconds": 60.0,
    "after": []
+  },
+  {
+   "command": "just adppk-binding",
+   "seconds": 45.0,
+   "after": []
   }
  ],
  "epilogue": [

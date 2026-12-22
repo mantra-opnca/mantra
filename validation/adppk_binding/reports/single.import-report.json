@@ -1,0 +1,1452 @@
+{
+  "schema_version": "mantra.adppk-import-report/v1alpha1",
+  "status": "success",
+  "request": "demo-101-popPK",
+  "profile_revision": 1,
+  "source_standard": {
+    "name": "ADPPK",
+    "implementation_guide": "1.0"
+  },
+  "assessment": {
+    "supported_profile": "passed",
+    "semantic_binding": "passed",
+    "adam_conformance": "not_evaluated"
+  },
+  "digests": {
+    "source": "5dff8079ca7fafac60ba60d5e45d1e941fffe6415623cf8b0c512d1a22fc13e3",
+    "request": "6b56639fd1d4cb1c444f51f0cf2af830a991395f4f753eabfd8baf459ff843ab",
+    "resolved_profile": "1128148759c04752a808f5e46816758e541ca7b7c3f4b66f9b4e0015b3e306d8",
+    "normalization_plan": "9d7081cd5896f3b2db79aaf6345bbb3bd98f18f605537e8af7264aad32e1cf86",
+    "normalized_table": "a308d2ab0d3ef5b27fcd560017abda49269bd87bffd0bade0c84bd84629ae989",
+    "binding_report": "034c490217a388ca63782f47f1f5a3a4949ca1db92e782f820662f73a3a1009d",
+    "events": "9bf012b8077159f5f8493a2558c1a7cc9a1be655067dc1f1f7cb78ce17891ad5",
+    "semantic_event_fingerprint": "282a2f4f081369dac6d8b9980bab59d4e7540db604b3c3f75c5aa38259d152e6"
+  },
+  "source": {
+    "dataset": "ADPPK",
+    "metadata": [
+      {
+        "id": "spec",
+        "description": "Synthetic analysis dataset specification, version 1"
+      }
+    ],
+    "rows": 16,
+    "columns": 30
+  },
+  "refusals": [],
+  "resolved": {
+    "profile": {
+      "schema_version": "mantra.data-binding/v1alpha2",
+      "id": "demo-101-popPK/resolved",
+      "columns": {
+        "id": "MANTRA_SUBJECT",
+        "time": "MANTRA_TIME",
+        "evid": "MANTRA_EVENT",
+        "amt": "MANTRA_AMOUNT",
+        "rate": null,
+        "dur": null,
+        "dv": "MANTRA_VALUE",
+        "mdv": "MANTRA_MISSING",
+        "cens": "MANTRA_CENSORED",
+        "lloq": "MANTRA_LOWER_LIMIT",
+        "uloq": "MANTRA_UPPER_LIMIT",
+        "cens_direction": "MANTRA_CENSORED_SIDE",
+        "exclusion_reason": "MANTRA_EXCLUSION_REASON",
+        "route": "MANTRA_ROUTE",
+        "compartment": null,
+        "order": "MANTRA_ORDER",
+        "nominal_time": "MANTRA_NOMINAL_TIME",
+        "observation_unit": "MANTRA_VALUE_UNIT"
+      },
+      "event_codes": {
+        "dose": "dose",
+        "observation": "observation"
+      },
+      "mdv_mapping": {
+        "true_values": [
+          "yes"
+        ],
+        "false_values": [
+          "no"
+        ],
+        "blank_is_false": false
+      },
+      "cens_mapping": {
+        "true_values": [
+          "yes"
+        ],
+        "false_values": [
+          "no"
+        ],
+        "blank_is_false": false
+      },
+      "cens_direction_mapping": {
+        "left": "left",
+        "right": "right"
+      },
+      "route_mappings": {
+        "bolus": "bolus",
+        "extravascular": "extravascular",
+        "extravascular_infusion": "extravascular_infusion",
+        "infusion": "infusion"
+      },
+      "compartment_mappings": {},
+      "default_route": null,
+      "event_priorities": {
+        "dose": null,
+        "observation": null
+      },
+      "units": {
+        "time": {
+          "source_unit": "h",
+          "canonical_unit": "h",
+          "factor": 1.0
+        },
+        "amount": {
+          "source_unit": "mg",
+          "canonical_unit": "mg",
+          "factor": 1.0
+        },
+        "concentration": {
+          "source_unit": "mg/L",
+          "canonical_unit": "mg/L",
+          "factor": 1.0
+        },
+        "rate": {
+          "source_unit": "mg/h",
+          "canonical_unit": "mg/h",
+          "factor": 1.0
+        }
+      },
+      "series_columns": [
+        {
+          "column": "CRCL",
+          "declaration": {
+            "id": "CRCL",
+            "value": {
+              "type": "numeric",
+              "unit": "mL/min"
+            },
+            "missingness": {
+              "policy": "forbidden"
+            }
+          },
+          "unit_conversion": {
+            "source_unit": "mL/min",
+            "canonical_unit": "mL/min",
+            "factor": 1.0
+          }
+        }
+      ],
+      "covariate_columns": [
+        {
+          "column": "WTBL",
+          "declaration": {
+            "id": "WTBL",
+            "value": {
+              "type": "numeric",
+              "unit": "kg"
+            },
+            "missingness": {
+              "policy": "forbidden"
+            }
+          },
+          "unit_conversion": {
+            "source_unit": "kg",
+            "canonical_unit": "kg",
+            "factor": 1.0
+          }
+        },
+        {
+          "column": "SEX",
+          "declaration": {
+            "id": "SEX",
+            "value": {
+              "type": "categorical",
+              "levels": [
+                "female",
+                "male"
+              ]
+            },
+            "missingness": {
+              "policy": "forbidden"
+            }
+          },
+          "level_codes": {
+            "F": "female",
+            "M": "male"
+          }
+        }
+      ],
+      "timeline": {
+        "origin": {
+          "name": "first_exposure"
+        }
+      },
+      "observation_units": {
+        "ng/mL": {
+          "source_unit": "ng/mL",
+          "canonical_unit": "mg/L",
+          "factor": 0.001
+        }
+      },
+      "state_start": {
+        "rule": "earliest_record"
+      }
+    },
+    "normalization": {
+      "row_map": "same_row",
+      "columns": [
+        {
+          "name": "MANTRA_SUBJECT",
+          "from": [
+            "USUBJID"
+          ],
+          "how": "the subject identifier as written"
+        },
+        {
+          "name": "MANTRA_TIME",
+          "from": [
+            "AFRLT"
+          ],
+          "how": "the event time as written"
+        },
+        {
+          "name": "MANTRA_NOMINAL_TIME",
+          "from": [
+            "NFRLT"
+          ],
+          "how": "the nominal time as written"
+        },
+        {
+          "name": "MANTRA_EVENT",
+          "from": [
+            "EVID"
+          ],
+          "how": "the event class of the code: dose or observation"
+        },
+        {
+          "name": "MANTRA_ORDER",
+          "from": [
+            "EVID",
+            "RECSEQ"
+          ],
+          "how": "10000 x place of the kind + 100 x place of the analyte + place among ties"
+        },
+        {
+          "name": "MANTRA_VALUE",
+          "from": [
+            "DV"
+          ],
+          "how": "the value as written, on an observed or excluded observation row"
+        },
+        {
+          "name": "MANTRA_MISSING",
+          "from": [
+            "EVID",
+            "DV",
+            "MDV",
+            "BLQFL",
+            "BLQFN",
+            "ALQFL",
+            "ALQFN",
+            "EXCLF"
+          ],
+          "how": "yes where the state table finds a missing observation"
+        },
+        {
+          "name": "MANTRA_CENSORED",
+          "from": [
+            "EVID",
+            "DV",
+            "MDV",
+            "BLQFL",
+            "BLQFN",
+            "ALQFL",
+            "ALQFN",
+            "EXCLF"
+          ],
+          "how": "yes where the state table censors the row"
+        },
+        {
+          "name": "MANTRA_CENSORED_SIDE",
+          "from": [
+            "EVID",
+            "DV",
+            "MDV",
+            "BLQFL",
+            "BLQFN",
+            "ALQFL",
+            "ALQFN",
+            "EXCLF"
+          ],
+          "how": "the side the row is censored on"
+        },
+        {
+          "name": "MANTRA_LOWER_LIMIT",
+          "from": [
+            "ALLOQ"
+          ],
+          "how": "the lower limit as written, on a left-censored row"
+        },
+        {
+          "name": "MANTRA_UPPER_LIMIT",
+          "from": [
+            "AULOQ"
+          ],
+          "how": "the upper limit as written, on a right-censored row"
+        },
+        {
+          "name": "MANTRA_EXCLUSION_REASON",
+          "from": [
+            "EXCLF",
+            "EXCLFCOM"
+          ],
+          "how": "the reason as written, on an excluded row"
+        },
+        {
+          "name": "MANTRA_AMOUNT",
+          "from": [
+            "AMT"
+          ],
+          "how": "the amount as written; blank on an observation row"
+        },
+        {
+          "name": "MANTRA_ROUTE",
+          "from": [
+            "ROUTE"
+          ],
+          "how": "the route of a dose row's code and whether it states a rate or duration"
+        },
+        {
+          "name": "MANTRA_VALUE_UNIT",
+          "from": [
+            "AVALU"
+          ],
+          "how": "the code the row's observation unit is declared under"
+        },
+        {
+          "name": "WTBL",
+          "from": [
+            "WTBL"
+          ],
+          "how": "as written"
+        },
+        {
+          "name": "SEX",
+          "from": [
+            "SEX"
+          ],
+          "how": "as written"
+        },
+        {
+          "name": "CRCL",
+          "from": [
+            "CRCL"
+          ],
+          "how": "as written"
+        }
+      ]
+    }
+  },
+  "observations": [
+    {
+      "check": "missing_flag_on_dose_rows",
+      "guide": "\u00a73.2 MDV",
+      "departures": 0,
+      "message": "dose rows whose missing-value flag is not raised"
+    },
+    {
+      "check": "dose_fields_on_dose_rows_only",
+      "guide": "\u00a73.2 AMT",
+      "departures": 0,
+      "message": "observation rows that repeat a dose field"
+    },
+    {
+      "check": "every_subject_dosed",
+      "guide": "\u00a72",
+      "departures": 0,
+      "message": "subjects with no dose record"
+    },
+    {
+      "check": "record_sequence_from_one",
+      "guide": "\u00a73.2 RECSEQ",
+      "departures": 0,
+      "message": "subjects whose record sequence does not count 1, 2, ... down the file"
+    },
+    {
+      "check": "first_dose_at_time_zero",
+      "guide": "\u00a73.2 AFRLT",
+      "departures": 0,
+      "message": "subjects whose first dose is not at elapsed time 0"
+    }
+  ],
+  "columns": [
+    {
+      "column": "STUDYID",
+      "disposition": "checked",
+      "roles": [
+        "study"
+      ]
+    },
+    {
+      "column": "USUBJID",
+      "disposition": "bound",
+      "roles": [
+        "subject"
+      ]
+    },
+    {
+      "column": "USUBJIDN",
+      "disposition": "checked",
+      "roles": [
+        "numeric subject"
+      ]
+    },
+    {
+      "column": "RECSEQ",
+      "disposition": "retained",
+      "roles": [
+        "record sequence"
+      ]
+    },
+    {
+      "column": "AFRLT",
+      "disposition": "bound",
+      "roles": [
+        "event time"
+      ]
+    },
+    {
+      "column": "NFRLT",
+      "disposition": "bound",
+      "roles": [
+        "nominal time"
+      ]
+    },
+    {
+      "column": "RLTU",
+      "disposition": "checked",
+      "roles": [
+        "time unit"
+      ]
+    },
+    {
+      "column": "EVID",
+      "disposition": "bound",
+      "roles": [
+        "event class"
+      ]
+    },
+    {
+      "column": "MDV",
+      "disposition": "bound",
+      "roles": [
+        "missing flag"
+      ]
+    },
+    {
+      "column": "DV",
+      "disposition": "bound",
+      "roles": [
+        "observed value"
+      ]
+    },
+    {
+      "column": "AVAL",
+      "disposition": "checked",
+      "roles": [
+        "copy of the observed value"
+      ]
+    },
+    {
+      "column": "AVALU",
+      "disposition": "bound",
+      "roles": [
+        "observation unit"
+      ]
+    },
+    {
+      "column": "USTRESC",
+      "disposition": "retained",
+      "roles": [
+        "retained"
+      ]
+    },
+    {
+      "column": "ALLOQ",
+      "disposition": "bound",
+      "roles": [
+        "below limit"
+      ]
+    },
+    {
+      "column": "AULOQ",
+      "disposition": "bound",
+      "roles": [
+        "above limit"
+      ]
+    },
+    {
+      "column": "BLQFL",
+      "disposition": "bound",
+      "roles": [
+        "below-limit flag"
+      ]
+    },
+    {
+      "column": "BLQFN",
+      "disposition": "bound",
+      "roles": [
+        "below-limit flag"
+      ]
+    },
+    {
+      "column": "ALQFL",
+      "disposition": "bound",
+      "roles": [
+        "above-limit flag"
+      ]
+    },
+    {
+      "column": "ALQFN",
+      "disposition": "bound",
+      "roles": [
+        "above-limit flag"
+      ]
+    },
+    {
+      "column": "PARAMCD",
+      "disposition": "retained",
+      "roles": [
+        "retained"
+      ]
+    },
+    {
+      "column": "AMT",
+      "disposition": "bound",
+      "roles": [
+        "dose amount"
+      ]
+    },
+    {
+      "column": "ROUTE",
+      "disposition": "bound",
+      "roles": [
+        "route"
+      ]
+    },
+    {
+      "column": "EXCLF",
+      "disposition": "bound",
+      "roles": [
+        "exclusion flag"
+      ]
+    },
+    {
+      "column": "EXCLFCOM",
+      "disposition": "bound",
+      "roles": [
+        "exclusion reason"
+      ]
+    },
+    {
+      "column": "WTBL",
+      "disposition": "bound",
+      "roles": [
+        "covariate"
+      ]
+    },
+    {
+      "column": "SEX",
+      "disposition": "bound",
+      "roles": [
+        "covariate"
+      ]
+    },
+    {
+      "column": "SEXN",
+      "disposition": "unbound"
+    },
+    {
+      "column": "CRCL",
+      "disposition": "bound",
+      "roles": [
+        "series"
+      ]
+    },
+    {
+      "column": "SS",
+      "disposition": "inactive",
+      "roles": [
+        "declared inactive"
+      ]
+    },
+    {
+      "column": "UDTC",
+      "disposition": "retained",
+      "roles": [
+        "retained"
+      ]
+    }
+  ],
+  "code_pairs": [
+    {
+      "character": "USUBJID",
+      "numeric": "USUBJIDN",
+      "mapping": {
+        "DEMO-101-001": "1",
+        "DEMO-101-002": "2",
+        "DEMO-101-003": "3"
+      }
+    },
+    {
+      "character": "SEX",
+      "numeric": "SEXN",
+      "mapping": {
+        "F": "2",
+        "M": "1"
+      }
+    }
+  ],
+  "subjects": [
+    {
+      "subject": "DEMO-101-001",
+      "studies": [
+        "DEMO-101"
+      ],
+      "source_identifiers": [
+        "DEMO-101-001"
+      ],
+      "numeric_identifiers": [
+        "1"
+      ],
+      "rows": 6
+    },
+    {
+      "subject": "DEMO-101-002",
+      "studies": [
+        "DEMO-101"
+      ],
+      "source_identifiers": [
+        "DEMO-101-002"
+      ],
+      "numeric_identifiers": [
+        "2"
+      ],
+      "rows": 6
+    },
+    {
+      "subject": "DEMO-101-003",
+      "studies": [
+        "DEMO-101"
+      ],
+      "source_identifiers": [
+        "DEMO-101-003"
+      ],
+      "numeric_identifiers": [
+        "3"
+      ],
+      "rows": 4
+    }
+  ],
+  "rows": [
+    {
+      "row": 0,
+      "record_sequence": "1",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-001",
+      "subject": "DEMO-101-001",
+      "rule": "below_limit_censored_over_missing",
+      "state": "left_censored_observation",
+      "source_cells": {
+        "ALLOQ": "50",
+        "ALQFL": "N",
+        "ALQFN": "0",
+        "AULOQ": "2000",
+        "AVALU": "ng/mL",
+        "BLQFL": "Y",
+        "BLQFN": "1",
+        "DV": ".",
+        "EVID": "0",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "1"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "missing_flag_lowered",
+        "missing_token_blanked",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DEMOCONC",
+        "UDTC": "2021-03-02T07:28",
+        "USTRESC": "<50"
+      },
+      "canonical_indices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "row": 1,
+      "record_sequence": "2",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-001",
+      "subject": "DEMO-101-001",
+      "rule": "dose_record",
+      "state": "dose",
+      "source_cells": {
+        "ALLOQ": ".",
+        "ALQFL": "",
+        "ALQFN": "",
+        "AMT": "100",
+        "AULOQ": ".",
+        "BLQFL": "",
+        "BLQFN": "",
+        "DV": ".",
+        "EVID": "1",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "1",
+        "ROUTE": "ORAL"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "missing_token_blanked",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DOSE",
+        "UDTC": "2021-03-02T07:58",
+        "USTRESC": ""
+      },
+      "canonical_indices": [
+        5
+      ]
+    },
+    {
+      "row": 2,
+      "record_sequence": "3",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-001",
+      "subject": "DEMO-101-001",
+      "rule": "observed_record",
+      "state": "observation",
+      "source_cells": {
+        "ALLOQ": "50",
+        "ALQFL": "N",
+        "ALQFN": "0",
+        "AULOQ": "2000",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "BLQFN": "0",
+        "DV": "1250",
+        "EVID": "0",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DEMOCONC",
+        "UDTC": "2021-03-02T08:58",
+        "USTRESC": "1250"
+      },
+      "canonical_indices": [
+        6
+      ]
+    },
+    {
+      "row": 3,
+      "record_sequence": "4",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-001",
+      "subject": "DEMO-101-001",
+      "rule": "observed_record",
+      "state": "observation",
+      "source_cells": {
+        "ALLOQ": "50",
+        "ALQFL": "N",
+        "ALQFN": "0",
+        "AULOQ": "2000",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "BLQFN": "0",
+        "DV": "1500",
+        "EVID": "0",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DEMOCONC",
+        "UDTC": "2021-03-02T12:13",
+        "USTRESC": "1500"
+      },
+      "canonical_indices": [
+        7
+      ]
+    },
+    {
+      "row": 4,
+      "record_sequence": "5",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-001",
+      "subject": "DEMO-101-001",
+      "rule": "observed_record",
+      "state": "observation",
+      "source_cells": {
+        "ALLOQ": "50",
+        "ALQFL": "N",
+        "ALQFN": "0",
+        "AULOQ": "2000",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "BLQFN": "0",
+        "DV": "625",
+        "EVID": "0",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DEMOCONC",
+        "UDTC": "2021-03-02T19:58",
+        "USTRESC": "625"
+      },
+      "canonical_indices": [
+        8,
+        9
+      ]
+    },
+    {
+      "row": 5,
+      "record_sequence": "6",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-001",
+      "subject": "DEMO-101-001",
+      "rule": "missing_record",
+      "state": "missing_observation",
+      "source_cells": {
+        "ALLOQ": "50",
+        "ALQFL": "N",
+        "ALQFN": "0",
+        "AULOQ": "2000",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "BLQFN": "0",
+        "DV": ".",
+        "EVID": "0",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "1"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "missing_token_blanked",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DEMOCONC",
+        "UDTC": "2021-03-03",
+        "USTRESC": "NOT DONE"
+      },
+      "canonical_indices": [
+        10
+      ]
+    },
+    {
+      "row": 6,
+      "record_sequence": "1",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-002",
+      "subject": "DEMO-101-002",
+      "rule": "below_limit_censored_over_missing",
+      "state": "left_censored_observation",
+      "source_cells": {
+        "ALLOQ": "50",
+        "ALQFL": "N",
+        "ALQFN": "0",
+        "AULOQ": "2000",
+        "AVALU": "ng/mL",
+        "BLQFL": "Y",
+        "BLQFN": "1",
+        "DV": ".",
+        "EVID": "0",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "1"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "missing_flag_lowered",
+        "missing_token_blanked",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DEMOCONC",
+        "UDTC": "2021-03-04T07:40",
+        "USTRESC": "<50"
+      },
+      "canonical_indices": [
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "row": 7,
+      "record_sequence": "2",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-002",
+      "subject": "DEMO-101-002",
+      "rule": "dose_record",
+      "state": "dose",
+      "source_cells": {
+        "ALLOQ": ".",
+        "ALQFL": "",
+        "ALQFN": "",
+        "AMT": "100",
+        "AULOQ": ".",
+        "BLQFL": "",
+        "BLQFN": "",
+        "DV": ".",
+        "EVID": "1",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "1",
+        "ROUTE": "ORAL"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "missing_token_blanked",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DOSE",
+        "UDTC": "2021-03-04T07:55",
+        "USTRESC": ""
+      },
+      "canonical_indices": [
+        16
+      ]
+    },
+    {
+      "row": 8,
+      "record_sequence": "3",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-002",
+      "subject": "DEMO-101-002",
+      "rule": "above_limit_censored_over_missing",
+      "state": "right_censored_observation",
+      "source_cells": {
+        "ALLOQ": "50",
+        "ALQFL": "Y",
+        "ALQFN": "1",
+        "AULOQ": "2000",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "BLQFN": "0",
+        "DV": ".",
+        "EVID": "0",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "1"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "missing_flag_lowered",
+        "missing_token_blanked",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DEMOCONC",
+        "UDTC": "2021-03-04T09:25",
+        "USTRESC": ">2000"
+      },
+      "canonical_indices": [
+        17
+      ]
+    },
+    {
+      "row": 9,
+      "record_sequence": "4",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-002",
+      "subject": "DEMO-101-002",
+      "rule": "observed_record",
+      "state": "observation",
+      "source_cells": {
+        "ALLOQ": "50",
+        "ALQFL": "N",
+        "ALQFN": "0",
+        "AULOQ": "2000",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "BLQFN": "0",
+        "DV": "1375",
+        "EVID": "0",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DEMOCONC",
+        "UDTC": "2021-03-04T11:55",
+        "USTRESC": "1375"
+      },
+      "canonical_indices": [
+        18
+      ]
+    },
+    {
+      "row": 10,
+      "record_sequence": "5",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-002",
+      "subject": "DEMO-101-002",
+      "rule": "excluded_record",
+      "state": "excluded_observation",
+      "source_cells": {
+        "ALLOQ": "50",
+        "ALQFL": "N",
+        "ALQFN": "0",
+        "AULOQ": "2000",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "BLQFN": "0",
+        "DV": "500",
+        "EVID": "0",
+        "EXCLF": "1",
+        "EXCLFCOM": "Haemolysed sample",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "order_written"
+      ],
+      "exclusion_reason": "Haemolysed sample",
+      "retained": {
+        "PARAMCD": "DEMOCONC",
+        "UDTC": "2021-03-04T19:55",
+        "USTRESC": "500"
+      },
+      "canonical_indices": [
+        19
+      ]
+    },
+    {
+      "row": 11,
+      "record_sequence": "6",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-002",
+      "subject": "DEMO-101-002",
+      "rule": "below_limit_censored_over_missing",
+      "state": "left_censored_observation",
+      "source_cells": {
+        "ALLOQ": "50",
+        "ALQFL": "N",
+        "ALQFN": "0",
+        "AULOQ": "2000",
+        "AVALU": "ng/mL",
+        "BLQFL": "Y",
+        "BLQFN": "1",
+        "DV": ".",
+        "EVID": "0",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "1"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "missing_flag_lowered",
+        "missing_token_blanked",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DEMOCONC",
+        "UDTC": "2021-03-06T07:55",
+        "USTRESC": "<50"
+      },
+      "canonical_indices": [
+        20
+      ]
+    },
+    {
+      "row": 12,
+      "record_sequence": "1",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-003",
+      "subject": "DEMO-101-003",
+      "rule": "dose_record",
+      "state": "dose",
+      "source_cells": {
+        "ALLOQ": ".",
+        "ALQFL": "",
+        "ALQFN": "",
+        "AMT": "100",
+        "AULOQ": ".",
+        "BLQFL": "",
+        "BLQFN": "",
+        "DV": ".",
+        "EVID": "1",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "1",
+        "ROUTE": "ORAL"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "missing_token_blanked",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DOSE",
+        "UDTC": "2021-03-09T08:01",
+        "USTRESC": ""
+      },
+      "canonical_indices": [
+        21,
+        22,
+        23,
+        24
+      ]
+    },
+    {
+      "row": 13,
+      "record_sequence": "2",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-003",
+      "subject": "DEMO-101-003",
+      "rule": "observed_record",
+      "state": "observation",
+      "source_cells": {
+        "ALLOQ": "50",
+        "ALQFL": "N",
+        "ALQFN": "0",
+        "AULOQ": "2000",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "BLQFN": "0",
+        "DV": "1125",
+        "EVID": "0",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DEMOCONC",
+        "UDTC": "2021-03-09T10:01",
+        "USTRESC": "1125"
+      },
+      "canonical_indices": [
+        25
+      ]
+    },
+    {
+      "row": 14,
+      "record_sequence": "3",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-003",
+      "subject": "DEMO-101-003",
+      "rule": "observed_record",
+      "state": "observation",
+      "source_cells": {
+        "ALLOQ": "50",
+        "ALQFL": "N",
+        "ALQFN": "0",
+        "AULOQ": "2000",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "BLQFN": "0",
+        "DV": "875",
+        "EVID": "0",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DEMOCONC",
+        "UDTC": "2021-03-09T16:01",
+        "USTRESC": "875"
+      },
+      "canonical_indices": [
+        26,
+        27
+      ]
+    },
+    {
+      "row": 15,
+      "record_sequence": "4",
+      "study": "DEMO-101",
+      "source_subject": "DEMO-101-003",
+      "subject": "DEMO-101-003",
+      "rule": "observed_record",
+      "state": "observation",
+      "source_cells": {
+        "ALLOQ": "50",
+        "ALQFL": "N",
+        "ALQFN": "0",
+        "AULOQ": "2000",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "BLQFN": "0",
+        "DV": "250",
+        "EVID": "0",
+        "EXCLF": "0",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "inactive_code_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "PARAMCD": "DEMOCONC",
+        "UDTC": "2021-03-10T08:01",
+        "USTRESC": "250"
+      },
+      "canonical_indices": [
+        28
+      ]
+    }
+  ],
+  "records": [
+    {
+      "canonical_index": 0,
+      "row": 0,
+      "state": "state_start",
+      "origin": "subject_frame"
+    },
+    {
+      "canonical_index": 1,
+      "row": 0,
+      "state": "series_event",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 2,
+      "row": 0,
+      "state": "covariate_value",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 3,
+      "row": 0,
+      "state": "covariate_value",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 4,
+      "row": 0,
+      "state": "censored",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 5,
+      "row": 1,
+      "state": "dose",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 6,
+      "row": 2,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 7,
+      "row": 3,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 8,
+      "row": 4,
+      "state": "series_event",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 9,
+      "row": 4,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 10,
+      "row": 5,
+      "state": "missing",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 11,
+      "row": 6,
+      "state": "state_start",
+      "origin": "subject_frame"
+    },
+    {
+      "canonical_index": 12,
+      "row": 6,
+      "state": "series_event",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 13,
+      "row": 6,
+      "state": "covariate_value",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 14,
+      "row": 6,
+      "state": "covariate_value",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 15,
+      "row": 6,
+      "state": "censored",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 16,
+      "row": 7,
+      "state": "dose",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 17,
+      "row": 8,
+      "state": "censored",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 18,
+      "row": 9,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 19,
+      "row": 10,
+      "state": "excluded",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 20,
+      "row": 11,
+      "state": "censored",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 21,
+      "row": 12,
+      "state": "covariate_value",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 22,
+      "row": 12,
+      "state": "covariate_value",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 23,
+      "row": 12,
+      "state": "series_event",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 24,
+      "row": 12,
+      "state": "dose",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 25,
+      "row": 13,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 26,
+      "row": 14,
+      "state": "series_event",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 27,
+      "row": 14,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 28,
+      "row": 15,
+      "state": "observed",
+      "origin": "row"
+    }
+  ],
+  "reconciliation": {
+    "source_rows": 16,
+    "rows_by_state": {
+      "dose": 3,
+      "excluded_observation": 1,
+      "left_censored_observation": 3,
+      "missing_observation": 1,
+      "observation": 7,
+      "right_censored_observation": 1
+    },
+    "rows_by_rule": {
+      "above_limit_censored_over_missing": 1,
+      "below_limit_censored_over_missing": 3,
+      "dose_record": 3,
+      "excluded_record": 1,
+      "missing_record": 1,
+      "observed_record": 7
+    },
+    "canonical_records": 29,
+    "records_by_origin": {
+      "declared_value": 11,
+      "row": 16,
+      "subject_frame": 2
+    },
+    "normalizations": {
+      "inactive_code_dropped": 16,
+      "missing_flag_lowered": 4,
+      "missing_token_blanked": 8,
+      "order_written": 16
+    },
+    "complete": true
+  }
+}

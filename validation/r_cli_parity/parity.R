@@ -24,6 +24,7 @@
 
 parity_cases <- function() {
   fx <- "fixtures"
+  adppk <- file.path("validation", "adppk_binding", "fixtures")
   basic <- "validation/basic/fixtures"
   uncertainty <- "validation/geometric_uncertainty"
   effect <- "validation/sindy_effect_functions/fixtures"
@@ -150,6 +151,21 @@ parity_cases <- function() {
         "--binding", file.path(fx, "one_compartment_oral.binding.json"),
         "--report-output", file.path(out, "binding-report.json")),
       files = "binding-report.json"),
+    # The CDISC ADPPK import (issue #428): the same command, by a request instead of a profile.
+    case("bind-data-adppk", "bind-data",
+      function(out) mantra::mantra_bind_data(file.path(adppk, "pooled.adppk.csv"),
+        adppk_request = file.path(adppk, "pooled.request.json"),
+        report_output = file.path(out, "binding-report.json"),
+        provenance_output = file.path(out, "import-report.json"),
+        resolved_binding_output = file.path(out, "resolved.binding.json"),
+        normalized_output = file.path(out, "normalized.csv")),
+      function(out) c("bind-data", file.path(adppk, "pooled.adppk.csv"),
+        "--adppk-request", file.path(adppk, "pooled.request.json"),
+        "--report-output", file.path(out, "binding-report.json"),
+        "--provenance-output", file.path(out, "import-report.json"),
+        "--resolved-binding-output", file.path(out, "resolved.binding.json"),
+        "--normalized-output", file.path(out, "normalized.csv")),
+      files = c("binding-report.json", "import-report.json", "resolved.binding.json", "normalized.csv")),
     case("validate-data", "validate-data",
       function(out) mantra::mantra_validate_data(file.path(fx, "one_compartment_oral.events.v1alpha1.json")),
       function(out) c("validate-data", file.path(fx, "one_compartment_oral.events.v1alpha1.json"))),

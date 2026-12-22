@@ -118,6 +118,8 @@ Analysis requests and research capabilities:
 - **Tuning sweeps** (#176, `docs/tuning.md`, `mantra project tune`).
 - **Document authoring** (#384, `docs/document-authoring.md`, `mantra document`): every contract
   shown, checked by layer and built by typed operations or guided entry; never run, never defaulted.
+- **CDISC ADPPK import** (#428, `docs/adppk-import.md`, `mantra bind-data --adppk-request`): a declared
+  request expanded into an ordinary binding; states by one table; conformance never evaluated.
 - **Method credits** (#427, `docs/references/README.md`, `mantra references`): a new or changed
   method updates `docs/references/methods.json` and `bibliography.json` in the same commit; only
   credits checked in the text are shown, and `tests/attribution.rs` fails on an unmapped surface.

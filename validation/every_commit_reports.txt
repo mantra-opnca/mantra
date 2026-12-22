@@ -1,5 +1,10 @@
 validation/adjoint_laplace/reports/analytical_benchmark_smoke.json
 validation/adjoint_laplace/reports/oral_ebe_sensitivity_geometry.json
+validation/adppk_binding/reports/adppk_binding.json
+validation/adppk_binding/reports/pooled.events.json
+validation/adppk_binding/reports/pooled.import-report.json
+validation/adppk_binding/reports/single.events.json
+validation/adppk_binding/reports/single.import-report.json
 validation/aggregate_integration/reports/study_smoke.json
 validation/analytical/reports/k0ka_linked_predictions.json
 validation/analytical/reports/k0ka_predictions.json

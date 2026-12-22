@@ -1,0 +1,191 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "adppk-single-oral",
+    "covariates": [
+      {
+        "id": "CRCL",
+        "imputation": "step_forward"
+      }
+    ],
+    "parameters": [
+      {
+        "id": "KA",
+        "value": 1.1,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "CLNR",
+        "value": 1.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SLOPE",
+        "value": 0.05,
+        "unit": {
+          "symbol": "L/h/(mL/min)"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 50.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SD",
+        "value": 0.15,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "positive",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL",
+          "ETA_V"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0.01
+          ],
+          [
+            0.01,
+            0.04
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "KA_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "KA"
+        }
+      },
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "add",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "CLNR"
+                },
+                {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "fixed",
+                      "id": "SLOPE"
+                    },
+                    {
+                      "op": "covariate",
+                      "id": "CRCL"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "V"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "one_compartment_linear",
+        "id": "PK",
+        "clearance": "CL_i",
+        "volume": "V_i",
+        "administration": "extravascular_first_order",
+        "absorption_rate": "KA_i"
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "CP",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "likelihood": {
+          "kind": "distribution",
+          "family": "normal",
+          "parameters": {
+            "mu": {
+              "prediction": {
+                "link": "identity"
+              }
+            },
+            "sigma": {
+              "residual": {
+                "id": "SD"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [],
+  "extensions": {}
+}

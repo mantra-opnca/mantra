@@ -12,6 +12,12 @@
     "runs": "`just validation` (2-repeat smoke benchmark into `analytical_benchmark_smoke.json`, smoke figures, the EBE-sensitivity geometry report); the full 10-repeat benchmark on demand (`just adjoint-laplace-benchmark-full`); the issue #89 studies on demand (`just adjoint-gradient-backend-benchmark`, `just adjoint-gradient-backend-scaling-round2`)"
   },
   {
+    "dir": "adppk_binding",
+    "evidence": "The CDISC ADPPK import (issue #428): two synthetic tables bound to the events written by hand and to an ordinary binding's bytes, with the same predictions, `LaplaceContinuous` value and derivatives; the whole state table against rules stated in the script; wrong readings that move the objective; refusals by row and rule.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-data --test adppk`, `-p mantra-cli --test bind_data_cli`); `just adppk-binding` (under a minute, run by `just validation`)"
+  },
+  {
     "dir": "aggregate_integration",
     "evidence": "Issue #207 (research): an arm's reported means scored through the individual model, integrated over a declared population law of covariates and the model's random effects (`mantra aggregate`, `AggregateMomentGaussianNestedQuadrature`), run as the preregistered `protocol.json`. Against numpy references: each method's integrated moments by budget (plug-in, Taylor, Gauss-Hermite, randomized QMC, control variate) with the audit's own error, the nested objective of a study under a study and an arm effect, a distributed observation window against the nominal visit, and thread invariance; and simulation-estimation from individual records, mixed studies and arm means alone against the plug-in and second-order Taylor baselines. The gate table and the decision.",
     "tier": "every commit",

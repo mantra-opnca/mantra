@@ -44,6 +44,14 @@ crates/
                        `review/law.rs` (each endpoint's law from its likelihood's parts),
                        `review/ledger.rs` (the coverage ledger) and `review/v1alpha1.rs` (legacy)
   mantra-data          canonical event/data types built on mantra-types
+                       and the CSV binding (docs/data-binding.md); `adppk/` (#428, docs/adppk-import.md): a
+                       declared CDISC ADPPK request expanded once into an ordinary profile and a
+                       normalized table (`expand.rs`, `rows.rs`), then `bind_csv_with_definitions`
+                       unchanged: never a second binder. `state.rs` is the one total state table and
+                       `rules.rs` names every rule with its guide section; a new reading is a rule
+                       there, never a branch elsewhere. A below-limit row marked missing is censored
+                       only by a declared rule, and a repeated amount is never a dose. ADaM conformance
+                       is never evaluated or claimed. `validation/adppk_binding/` is the evidence
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics;
                        `derived_metrics` (#64, #255; docs/derived-metrics.md): request v1alpha2 (v1alpha1
                        read losslessly), declared series, typed outputs (indicator, count, censored event

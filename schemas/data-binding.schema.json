@@ -149,6 +149,13 @@
             "null"
           ]
         },
+        "observation_unit": {
+          "description": "The column stating the unit of a row's observed value and censoring limits (`AVALU`-style,\nissue #428); requires `observation_units`. Without it every row is in\n`units.concentration`'s source unit.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "order": {
           "default": null,
           "description": "The explicit order column: a 32-bit integer ordering records at one time, lower first. A\nblank cell takes the record kind's `event_priorities` entry.",
@@ -847,6 +854,45 @@
       ],
       "type": "object"
     },
+    "StateStartRule": {
+      "description": "Where a subject's state begins when the source has no state-start row (issue #428).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "At the subject's earliest dose, observation or measurement where that is before time zero;\na subject with none before zero begins at zero, as without the rule.",
+          "properties": {
+            "rule": {
+              "const": "earliest_record",
+              "type": "string"
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "At one time for every subject, in `units.time`'s source unit.",
+          "properties": {
+            "rule": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "time": {
+              "description": "The time. It may be negative only under a declared `timeline`, and may not follow any\ndose or observation of any subject.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "rule",
+            "time"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Timeline": {
       "additionalProperties": false,
       "description": "The event document's time axis (issue #303): what its zero is. Times before the origin are\nnegative and legal; a subject's state begins at its `state_start` record, wherever that is.",
@@ -1020,6 +1066,13 @@
       },
       "type": "array"
     },
+    "observation_units": {
+      "additionalProperties": {
+        "$ref": "#/$defs/MultiplicativeUnitConversion"
+      },
+      "description": "Source unit code of `columns.observation_unit` -> the conversion of that row's DV, LLOQ and\nULOQ (issue #428), each into `units.concentration`'s canonical unit. Every observation row\nthat carries a value or a limit must carry a mapped code; `units.concentration` then converts no\nvalue.",
+      "type": "object"
+    },
     "record_value_columns": {
       "description": "Declared record-value columns (issue #416): each observation row's record carries the\ncolumn's value, or a declared missing state, beside its measurement.",
       "items": {
@@ -1044,6 +1097,17 @@
         "$ref": "#/$defs/SeriesColumnBinding"
       },
       "type": "array"
+    },
+    "state_start": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StateStartRule"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Where each subject's state begins when no row marks it (issue #428): a declared rule in\nplace of a `state_start` EVID row. Absent, a subject's state begins at its state-start row,\nor at zero."
     },
     "timeline": {
       "anyOf": [

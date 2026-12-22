@@ -1,0 +1,424 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "adppk-pooled-parent-metabolite",
+    "parameters": [
+      {
+        "id": "KA",
+        "value": 1.2,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "CL",
+        "value": 10.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 50.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "CLM",
+        "value": 20.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "VM",
+        "value": 30.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "WT_CL",
+        "value": 0.75,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "structural"
+      },
+      {
+        "id": "SD_PARENT",
+        "value": 0.12,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "positive",
+        "role": "residual"
+      },
+      {
+        "id": "SD_METABOLITE",
+        "value": 0.08,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "positive",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_CLM"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0.01,
+            0.0
+          ],
+          [
+            0.01,
+            0.04,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.09
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "KA_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "KA"
+        }
+      },
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "pow",
+              "base": {
+                "op": "divide",
+                "numerator": {
+                  "op": "covariate",
+                  "id": "WTBL"
+                },
+                "denominator": {
+                  "op": "constant",
+                  "value": 70.0
+                }
+              },
+              "exponent": {
+                "op": "fixed",
+                "id": "WT_CL"
+              }
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "V"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CLM_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CLM"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CLM"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "VM_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "VM"
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PK",
+        "compartments": [
+          "GUT",
+          "AP",
+          "AM"
+        ],
+        "dosing": {
+          "mode": "routes",
+          "iv": {
+            "compartment": "AP"
+          },
+          "extravascular": {
+            "kind": "direct",
+            "compartment": "GUT"
+          }
+        },
+        "derivatives": [
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "KA_i"
+                },
+                {
+                  "op": "state",
+                  "id": "GUT"
+                }
+              ]
+            }
+          },
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "KA_i"
+                },
+                {
+                  "op": "state",
+                  "id": "GUT"
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "individual",
+                    "id": "CL_i"
+                  },
+                  "denominator": {
+                    "op": "individual",
+                    "id": "V_i"
+                  }
+                },
+                {
+                  "op": "state",
+                  "id": "AP"
+                }
+              ]
+            }
+          },
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "individual",
+                    "id": "CL_i"
+                  },
+                  "denominator": {
+                    "op": "individual",
+                    "id": "V_i"
+                  }
+                },
+                {
+                  "op": "state",
+                  "id": "AP"
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "individual",
+                    "id": "CLM_i"
+                  },
+                  "denominator": {
+                    "op": "individual",
+                    "id": "VM_i"
+                  }
+                },
+                {
+                  "op": "state",
+                  "id": "AM"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "id": "CP",
+          "expression": {
+            "op": "divide",
+            "numerator": {
+              "op": "state",
+              "id": "AP"
+            },
+            "denominator": {
+              "op": "individual",
+              "id": "V_i"
+            }
+          }
+        },
+        {
+          "id": "CM",
+          "expression": {
+            "op": "divide",
+            "numerator": {
+              "op": "state",
+              "id": "AM"
+            },
+            "denominator": {
+              "op": "individual",
+              "id": "VM_i"
+            }
+          }
+        }
+      ]
+    },
+    "endpoints": [
+      {
+        "id": "PARENT",
+        "component": "PK",
+        "prediction": {
+          "output": {
+            "id": "CP"
+          }
+        },
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "likelihood": {
+          "kind": "distribution",
+          "family": "normal",
+          "parameters": {
+            "mu": {
+              "prediction": {
+                "link": "identity"
+              }
+            },
+            "sigma": {
+              "residual": {
+                "id": "SD_PARENT"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "METABOLITE",
+        "component": "PK",
+        "prediction": {
+          "output": {
+            "id": "CM"
+          }
+        },
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "likelihood": {
+          "kind": "distribution",
+          "family": "normal",
+          "parameters": {
+            "mu": {
+              "prediction": {
+                "link": "identity"
+              }
+            },
+            "sigma": {
+              "residual": {
+                "id": "SD_METABOLITE"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [],
+  "extensions": {}
+}

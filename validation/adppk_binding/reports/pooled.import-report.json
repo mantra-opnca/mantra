@@ -1,0 +1,2022 @@
+{
+  "schema_version": "mantra.adppk-import-report/v1alpha1",
+  "status": "success",
+  "request": "demo-pool",
+  "profile_revision": 1,
+  "source_standard": {
+    "name": "ADPPK",
+    "implementation_guide": "1.0"
+  },
+  "assessment": {
+    "supported_profile": "passed",
+    "semantic_binding": "passed",
+    "adam_conformance": "not_evaluated"
+  },
+  "digests": {
+    "source": "7612f72cbd0bd4c923c271d2ff87b44eda774149b2da7f48328e60778e8cb7d5",
+    "request": "ca75a30d1f862e33cb90f38ff10ad7acf3f53e38139ed38d44181efaf4f343a9",
+    "resolved_profile": "355a858bd785f8a75f566808a8e7c5dd7dd4ae45cf1a518a98ca0fbe22dd8adf",
+    "normalization_plan": "23c4818f1b8d997e742e91e12381c3e8a4012eb484399eceea1886a9a977eddd",
+    "normalized_table": "c6166975595de09935320c77b2a49d3bfc046c51933f802fb9b4d61db2e84112",
+    "binding_report": "c6b1c6cef0612519b6199db8d86925edb3e1d91321551d48d653c8efe81fb228",
+    "events": "14c7c2877b79b2922209de6b06985306df292160bb9f77fe5eadb823dc02517f",
+    "semantic_event_fingerprint": "0c495b16185273ed95f255f5849c14b8fe3122e251be8144385109f04769ccac"
+  },
+  "source": {
+    "dataset": "ADPPKPOOL",
+    "metadata": [
+      {
+        "id": "pool-spec",
+        "description": "Synthetic pooled dataset specification, version 1"
+      }
+    ],
+    "rows": 25,
+    "columns": 31
+  },
+  "refusals": [],
+  "resolved": {
+    "profile": {
+      "schema_version": "mantra.data-binding/v1alpha2",
+      "id": "demo-pool/resolved",
+      "columns": {
+        "id": "MANTRA_SUBJECT",
+        "time": "MANTRA_TIME",
+        "evid": "MANTRA_EVENT",
+        "amt": "MANTRA_AMOUNT",
+        "rate": null,
+        "dur": "MANTRA_DURATION",
+        "dv": "MANTRA_VALUE",
+        "mdv": "MANTRA_MISSING",
+        "cens": "MANTRA_CENSORED",
+        "lloq": "MANTRA_LOWER_LIMIT",
+        "uloq": "MANTRA_UPPER_LIMIT",
+        "cens_direction": "MANTRA_CENSORED_SIDE",
+        "exclusion_reason": "MANTRA_EXCLUSION_REASON",
+        "route": "MANTRA_ROUTE",
+        "compartment": null,
+        "order": "MANTRA_ORDER",
+        "endpoint": "MANTRA_ENDPOINT",
+        "addl": "MANTRA_ADDITIONAL_DOSES",
+        "ii": "MANTRA_DOSE_INTERVAL",
+        "observation_unit": "MANTRA_VALUE_UNIT"
+      },
+      "event_codes": {
+        "dose": "dose",
+        "observation": "observation"
+      },
+      "mdv_mapping": {
+        "true_values": [
+          "yes"
+        ],
+        "false_values": [
+          "no"
+        ],
+        "blank_is_false": false
+      },
+      "cens_mapping": {
+        "true_values": [
+          "yes"
+        ],
+        "false_values": [
+          "no"
+        ],
+        "blank_is_false": false
+      },
+      "cens_direction_mapping": {
+        "left": "left",
+        "right": "right"
+      },
+      "route_mappings": {
+        "bolus": "bolus",
+        "extravascular": "extravascular",
+        "extravascular_infusion": "extravascular_infusion",
+        "infusion": "infusion"
+      },
+      "compartment_mappings": {},
+      "endpoint_mappings": {
+        "METABOLITE": "METABOLITE",
+        "PARENT": "PARENT"
+      },
+      "default_route": null,
+      "event_priorities": {
+        "dose": null,
+        "observation": null
+      },
+      "units": {
+        "time": {
+          "source_unit": "h",
+          "canonical_unit": "h",
+          "factor": 1.0
+        },
+        "amount": {
+          "source_unit": "mg",
+          "canonical_unit": "mg",
+          "factor": 1.0
+        },
+        "concentration": {
+          "source_unit": "mg/L",
+          "canonical_unit": "mg/L",
+          "factor": 1.0
+        },
+        "rate": {
+          "source_unit": "mg/h",
+          "canonical_unit": "mg/h",
+          "factor": 1.0
+        }
+      },
+      "series_columns": [
+        {
+          "column": "OCC",
+          "declaration": {
+            "id": "OCC",
+            "value": {
+              "type": "categorical",
+              "levels": [
+                "1",
+                "2",
+                "3"
+              ]
+            },
+            "missingness": {
+              "policy": "forbidden"
+            }
+          }
+        }
+      ],
+      "dose_tag_columns": [
+        {
+          "column": "FORM",
+          "declaration": {
+            "id": "FORM",
+            "levels": [
+              "solution",
+              "tablet",
+              "capsule"
+            ],
+            "missingness": {
+              "policy": "forbidden"
+            }
+          },
+          "level_codes": {
+            "CAPSULE": "capsule",
+            "SOLUTION": "solution",
+            "TABLET": "tablet"
+          }
+        }
+      ],
+      "covariate_columns": [
+        {
+          "column": "WTBL",
+          "declaration": {
+            "id": "WTBL",
+            "value": {
+              "type": "numeric",
+              "unit": "kg"
+            },
+            "missingness": {
+              "policy": "forbidden"
+            }
+          },
+          "unit_conversion": {
+            "source_unit": "kg",
+            "canonical_unit": "kg",
+            "factor": 1.0
+          }
+        },
+        {
+          "column": "STUDYID",
+          "declaration": {
+            "id": "STUDY",
+            "value": {
+              "type": "categorical",
+              "levels": [
+                "DEMO-201",
+                "DEMO-202"
+              ]
+            },
+            "missingness": {
+              "policy": "forbidden"
+            }
+          }
+        }
+      ],
+      "timeline": {
+        "origin": {
+          "name": "first_exposure"
+        }
+      },
+      "observation_units": {
+        "ng/mL": {
+          "source_unit": "ng/mL",
+          "canonical_unit": "mg/L",
+          "factor": 0.001
+        },
+        "ug/mL": {
+          "source_unit": "ug/mL",
+          "canonical_unit": "mg/L",
+          "factor": 1.0
+        }
+      }
+    },
+    "normalization": {
+      "row_map": "same_row",
+      "columns": [
+        {
+          "name": "MANTRA_SUBJECT",
+          "from": [
+            "STUDYID",
+            "USUBJID"
+          ],
+          "how": "study, '/', subject"
+        },
+        {
+          "name": "MANTRA_TIME",
+          "from": [
+            "AFRLT"
+          ],
+          "how": "the event time as written"
+        },
+        {
+          "name": "MANTRA_EVENT",
+          "from": [
+            "EVID"
+          ],
+          "how": "the event class of the code: dose or observation"
+        },
+        {
+          "name": "MANTRA_ORDER",
+          "from": [
+            "EVID",
+            "DVID",
+            "RECSEQ"
+          ],
+          "how": "10000 x place of the kind + 100 x place of the analyte + place among ties"
+        },
+        {
+          "name": "MANTRA_ENDPOINT",
+          "from": [
+            "DVID"
+          ],
+          "how": "the endpoint of an observation row's analyte code"
+        },
+        {
+          "name": "MANTRA_VALUE",
+          "from": [
+            "DV"
+          ],
+          "how": "the value as written, on an observed or excluded observation row"
+        },
+        {
+          "name": "MANTRA_MISSING",
+          "from": [
+            "EVID",
+            "DV",
+            "MDV",
+            "BLQFL",
+            "ALQFL",
+            "EXCLF"
+          ],
+          "how": "yes where the state table finds a missing observation"
+        },
+        {
+          "name": "MANTRA_CENSORED",
+          "from": [
+            "EVID",
+            "DV",
+            "MDV",
+            "BLQFL",
+            "ALQFL",
+            "EXCLF"
+          ],
+          "how": "yes where the state table censors the row"
+        },
+        {
+          "name": "MANTRA_CENSORED_SIDE",
+          "from": [
+            "EVID",
+            "DV",
+            "MDV",
+            "BLQFL",
+            "ALQFL",
+            "EXCLF"
+          ],
+          "how": "the side the row is censored on"
+        },
+        {
+          "name": "MANTRA_LOWER_LIMIT",
+          "from": [
+            "ALLOQ"
+          ],
+          "how": "the lower limit as written, on a left-censored row"
+        },
+        {
+          "name": "MANTRA_UPPER_LIMIT",
+          "from": [
+            "AULOQ"
+          ],
+          "how": "the upper limit as written, on a right-censored row"
+        },
+        {
+          "name": "MANTRA_EXCLUSION_REASON",
+          "from": [
+            "EXCLF",
+            "EXCLFCOM"
+          ],
+          "how": "the reason as written, on an excluded row"
+        },
+        {
+          "name": "MANTRA_AMOUNT",
+          "from": [
+            "AMT"
+          ],
+          "how": "the amount as written; blank on an observation row"
+        },
+        {
+          "name": "MANTRA_DURATION",
+          "from": [
+            "DOSEDUR"
+          ],
+          "how": "the duration as written; blank on an observation row"
+        },
+        {
+          "name": "MANTRA_ROUTE",
+          "from": [
+            "ROUTE"
+          ],
+          "how": "the route of a dose row's code and whether it states a rate or duration"
+        },
+        {
+          "name": "MANTRA_ADDITIONAL_DOSES",
+          "from": [
+            "ADDL"
+          ],
+          "how": "the count as written; blank on an observation row"
+        },
+        {
+          "name": "MANTRA_DOSE_INTERVAL",
+          "from": [
+            "II"
+          ],
+          "how": "the interval as written; blank on an observation row"
+        },
+        {
+          "name": "MANTRA_VALUE_UNIT",
+          "from": [
+            "AVALU"
+          ],
+          "how": "the code the row's observation unit is declared under"
+        },
+        {
+          "name": "WTBL",
+          "from": [
+            "WTBL"
+          ],
+          "how": "as written"
+        },
+        {
+          "name": "STUDYID",
+          "from": [
+            "STUDYID"
+          ],
+          "how": "as written"
+        },
+        {
+          "name": "OCC",
+          "from": [
+            "OCC"
+          ],
+          "how": "as written"
+        },
+        {
+          "name": "FORM",
+          "from": [
+            "FORM"
+          ],
+          "how": "as written"
+        }
+      ]
+    }
+  },
+  "observations": [
+    {
+      "check": "missing_flag_on_dose_rows",
+      "guide": "\u00a73.2 MDV",
+      "departures": 0,
+      "message": "dose rows whose missing-value flag is not raised"
+    },
+    {
+      "check": "dose_fields_on_dose_rows_only",
+      "guide": "\u00a73.2 AMT",
+      "departures": 20,
+      "message": "observation rows that repeat a dose field"
+    },
+    {
+      "check": "every_subject_dosed",
+      "guide": "\u00a72",
+      "departures": 0,
+      "message": "subjects with no dose record"
+    },
+    {
+      "check": "record_sequence_from_one",
+      "guide": "\u00a73.2 RECSEQ",
+      "departures": 0,
+      "message": "subjects whose record sequence does not count 1, 2, ... down the file"
+    },
+    {
+      "check": "first_dose_at_time_zero",
+      "guide": "\u00a73.2 AFRLT",
+      "departures": 0,
+      "message": "subjects whose first dose is not at elapsed time 0"
+    }
+  ],
+  "columns": [
+    {
+      "column": "STUDYID",
+      "disposition": "bound",
+      "roles": [
+        "study",
+        "covariate"
+      ]
+    },
+    {
+      "column": "STUDYIDN",
+      "disposition": "unbound"
+    },
+    {
+      "column": "USUBJID",
+      "disposition": "bound",
+      "roles": [
+        "subject"
+      ]
+    },
+    {
+      "column": "RECSEQ",
+      "disposition": "retained",
+      "roles": [
+        "record sequence"
+      ]
+    },
+    {
+      "column": "AFRLT",
+      "disposition": "bound",
+      "roles": [
+        "event time"
+      ]
+    },
+    {
+      "column": "RLTU",
+      "disposition": "checked",
+      "roles": [
+        "time unit"
+      ]
+    },
+    {
+      "column": "EVID",
+      "disposition": "bound",
+      "roles": [
+        "event class"
+      ]
+    },
+    {
+      "column": "MDV",
+      "disposition": "bound",
+      "roles": [
+        "missing flag"
+      ]
+    },
+    {
+      "column": "DV",
+      "disposition": "bound",
+      "roles": [
+        "observed value"
+      ]
+    },
+    {
+      "column": "AVALU",
+      "disposition": "bound",
+      "roles": [
+        "observation unit"
+      ]
+    },
+    {
+      "column": "DVID",
+      "disposition": "bound",
+      "roles": [
+        "analyte"
+      ]
+    },
+    {
+      "column": "DVIDN",
+      "disposition": "retained",
+      "roles": [
+        "retained"
+      ]
+    },
+    {
+      "column": "ALLOQ",
+      "disposition": "bound",
+      "roles": [
+        "below limit"
+      ]
+    },
+    {
+      "column": "AULOQ",
+      "disposition": "bound",
+      "roles": [
+        "above limit"
+      ]
+    },
+    {
+      "column": "BLQFL",
+      "disposition": "bound",
+      "roles": [
+        "below-limit flag"
+      ]
+    },
+    {
+      "column": "ALQFL",
+      "disposition": "bound",
+      "roles": [
+        "above-limit flag"
+      ]
+    },
+    {
+      "column": "AMT",
+      "disposition": "bound",
+      "roles": [
+        "dose amount"
+      ]
+    },
+    {
+      "column": "DOSEA",
+      "disposition": "retained",
+      "roles": [
+        "retained"
+      ]
+    },
+    {
+      "column": "DOSEDUR",
+      "disposition": "bound",
+      "roles": [
+        "infusion duration"
+      ]
+    },
+    {
+      "column": "RATE",
+      "disposition": "checked",
+      "roles": [
+        "infusion rate"
+      ]
+    },
+    {
+      "column": "ADDL",
+      "disposition": "bound",
+      "roles": [
+        "additional doses"
+      ]
+    },
+    {
+      "column": "II",
+      "disposition": "bound",
+      "roles": [
+        "dosing interval"
+      ]
+    },
+    {
+      "column": "ROUTE",
+      "disposition": "bound",
+      "roles": [
+        "route"
+      ]
+    },
+    {
+      "column": "ROUTEN",
+      "disposition": "retained",
+      "roles": [
+        "retained"
+      ]
+    },
+    {
+      "column": "FORM",
+      "disposition": "bound",
+      "roles": [
+        "dose tag"
+      ]
+    },
+    {
+      "column": "FORMN",
+      "disposition": "retained",
+      "roles": [
+        "retained"
+      ]
+    },
+    {
+      "column": "OCC",
+      "disposition": "bound",
+      "roles": [
+        "series"
+      ]
+    },
+    {
+      "column": "EXCLF",
+      "disposition": "bound",
+      "roles": [
+        "exclusion flag"
+      ]
+    },
+    {
+      "column": "EXCLFCOM",
+      "disposition": "bound",
+      "roles": [
+        "exclusion reason"
+      ]
+    },
+    {
+      "column": "WTBL",
+      "disposition": "bound",
+      "roles": [
+        "covariate"
+      ]
+    },
+    {
+      "column": "WTBLI",
+      "disposition": "retained",
+      "roles": [
+        "imputation flag"
+      ]
+    }
+  ],
+  "code_pairs": [
+    {
+      "character": "STUDYID",
+      "numeric": "STUDYIDN",
+      "mapping": {
+        "DEMO-201": "1",
+        "DEMO-202": "2"
+      }
+    },
+    {
+      "character": "DVID",
+      "numeric": "DVIDN",
+      "mapping": {
+        "DOSE": "0",
+        "METABOLITE": "2",
+        "PARENT": "1"
+      }
+    },
+    {
+      "character": "ROUTE",
+      "numeric": "ROUTEN",
+      "mapping": {
+        "INTRAVENOUS": "1",
+        "ORAL": "2"
+      }
+    },
+    {
+      "character": "FORM",
+      "numeric": "FORMN",
+      "mapping": {
+        "CAPSULE": "3",
+        "SOLUTION": "1",
+        "TABLET": "2"
+      }
+    }
+  ],
+  "subjects": [
+    {
+      "subject": "DEMO-201/1001",
+      "studies": [
+        "DEMO-201"
+      ],
+      "source_identifiers": [
+        "1001"
+      ],
+      "rows": 8
+    },
+    {
+      "subject": "DEMO-201/1002",
+      "studies": [
+        "DEMO-201"
+      ],
+      "source_identifiers": [
+        "1002"
+      ],
+      "rows": 5
+    },
+    {
+      "subject": "DEMO-202/1001",
+      "studies": [
+        "DEMO-202"
+      ],
+      "source_identifiers": [
+        "1001"
+      ],
+      "rows": 6
+    },
+    {
+      "subject": "DEMO-202/1003",
+      "studies": [
+        "DEMO-202"
+      ],
+      "source_identifiers": [
+        "1003"
+      ],
+      "rows": 6
+    }
+  ],
+  "rows": [
+    {
+      "row": 0,
+      "record_sequence": "1",
+      "study": "DEMO-201",
+      "source_subject": "1001",
+      "subject": "DEMO-201/1001",
+      "rule": "below_limit_censored_over_missing",
+      "state": "left_censored_observation",
+      "analyte": "PARENT",
+      "endpoint": "PARENT",
+      "source_cells": {
+        "ALLOQ": "5",
+        "ALQFL": "N",
+        "AULOQ": ".",
+        "AVALU": "ng/mL",
+        "BLQFL": "Y",
+        "DV": "0",
+        "DVID": "PARENT",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "1"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "missing_flag_lowered",
+        "placeholder_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "100",
+        "DVIDN": "1",
+        "FORMN": "1",
+        "ROUTEN": "1"
+      },
+      "canonical_indices": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "row": 1,
+      "record_sequence": "2",
+      "study": "DEMO-201",
+      "source_subject": "1001",
+      "subject": "DEMO-201/1001",
+      "rule": "below_limit_censored_over_missing",
+      "state": "left_censored_observation",
+      "analyte": "METABOLITE",
+      "endpoint": "METABOLITE",
+      "source_cells": {
+        "ALLOQ": "0.002",
+        "ALQFL": "N",
+        "AULOQ": "1",
+        "AVALU": "ug/mL",
+        "BLQFL": "Y",
+        "DV": "0",
+        "DVID": "METABOLITE",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "1"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "missing_flag_lowered",
+        "placeholder_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "100",
+        "DVIDN": "2",
+        "FORMN": "1",
+        "ROUTEN": "1"
+      },
+      "canonical_indices": [
+        4
+      ]
+    },
+    {
+      "row": 2,
+      "record_sequence": "3",
+      "study": "DEMO-201",
+      "source_subject": "1001",
+      "subject": "DEMO-201/1001",
+      "rule": "dose_record",
+      "state": "dose",
+      "source_cells": {
+        "ADDL": ".",
+        "ALLOQ": ".",
+        "ALQFL": "",
+        "AMT": "100",
+        "AULOQ": ".",
+        "BLQFL": "",
+        "DOSEDUR": ".",
+        "DV": "0",
+        "EVID": "1",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "II": ".",
+        "MDV": "1",
+        "RATE": ".",
+        "ROUTE": "INTRAVENOUS"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "intravenous_resolved",
+        "placeholder_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "100",
+        "DVIDN": "0",
+        "FORMN": "1",
+        "ROUTEN": "1"
+      },
+      "canonical_indices": [
+        5
+      ]
+    },
+    {
+      "row": 3,
+      "record_sequence": "4",
+      "study": "DEMO-201",
+      "source_subject": "1001",
+      "subject": "DEMO-201/1001",
+      "rule": "observed_record",
+      "state": "observation",
+      "analyte": "PARENT",
+      "endpoint": "PARENT",
+      "source_cells": {
+        "ALLOQ": "5",
+        "ALQFL": "N",
+        "AULOQ": ".",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "DV": "1250",
+        "DVID": "PARENT",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "100",
+        "DVIDN": "1",
+        "FORMN": "1",
+        "ROUTEN": "1"
+      },
+      "canonical_indices": [
+        6
+      ]
+    },
+    {
+      "row": 4,
+      "record_sequence": "5",
+      "study": "DEMO-201",
+      "source_subject": "1001",
+      "subject": "DEMO-201/1001",
+      "rule": "observed_record",
+      "state": "observation",
+      "analyte": "METABOLITE",
+      "endpoint": "METABOLITE",
+      "source_cells": {
+        "ALLOQ": "0.002",
+        "ALQFL": "N",
+        "AULOQ": "1",
+        "AVALU": "ug/mL",
+        "BLQFL": "N",
+        "DV": "0.35",
+        "DVID": "METABOLITE",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "100",
+        "DVIDN": "2",
+        "FORMN": "1",
+        "ROUTEN": "1"
+      },
+      "canonical_indices": [
+        7
+      ]
+    },
+    {
+      "row": 5,
+      "record_sequence": "6",
+      "study": "DEMO-201",
+      "source_subject": "1001",
+      "subject": "DEMO-201/1001",
+      "rule": "observed_record",
+      "state": "observation",
+      "analyte": "PARENT",
+      "endpoint": "PARENT",
+      "source_cells": {
+        "ALLOQ": "5",
+        "ALQFL": "N",
+        "AULOQ": ".",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "DV": "375",
+        "DVID": "PARENT",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "100",
+        "DVIDN": "1",
+        "FORMN": "1",
+        "ROUTEN": "1"
+      },
+      "canonical_indices": [
+        8
+      ]
+    },
+    {
+      "row": 6,
+      "record_sequence": "7",
+      "study": "DEMO-201",
+      "source_subject": "1001",
+      "subject": "DEMO-201/1001",
+      "rule": "observed_record",
+      "state": "observation",
+      "analyte": "METABOLITE",
+      "endpoint": "METABOLITE",
+      "source_cells": {
+        "ALLOQ": "0.002",
+        "ALQFL": "N",
+        "AULOQ": "1",
+        "AVALU": "ug/mL",
+        "BLQFL": "N",
+        "DV": "0.3",
+        "DVID": "METABOLITE",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "100",
+        "DVIDN": "2",
+        "FORMN": "1",
+        "ROUTEN": "1"
+      },
+      "canonical_indices": [
+        9
+      ]
+    },
+    {
+      "row": 7,
+      "record_sequence": "8",
+      "study": "DEMO-201",
+      "source_subject": "1001",
+      "subject": "DEMO-201/1001",
+      "rule": "below_limit_censored_over_missing",
+      "state": "left_censored_observation",
+      "analyte": "PARENT",
+      "endpoint": "PARENT",
+      "source_cells": {
+        "ALLOQ": "5",
+        "ALQFL": "N",
+        "AULOQ": ".",
+        "AVALU": "ng/mL",
+        "BLQFL": "Y",
+        "DV": "0",
+        "DVID": "PARENT",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "1"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "missing_flag_lowered",
+        "placeholder_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "100",
+        "DVIDN": "1",
+        "FORMN": "1",
+        "ROUTEN": "1"
+      },
+      "canonical_indices": [
+        10
+      ]
+    },
+    {
+      "row": 8,
+      "record_sequence": "1",
+      "study": "DEMO-201",
+      "source_subject": "1002",
+      "subject": "DEMO-201/1002",
+      "rule": "dose_record",
+      "state": "dose",
+      "source_cells": {
+        "ADDL": ".",
+        "ALLOQ": ".",
+        "ALQFL": "",
+        "AMT": "120",
+        "AULOQ": ".",
+        "BLQFL": "",
+        "DOSEDUR": "2",
+        "DV": "0",
+        "EVID": "1",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "II": ".",
+        "MDV": "1",
+        "RATE": "60",
+        "ROUTE": "INTRAVENOUS"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "intravenous_resolved",
+        "placeholder_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "120",
+        "DVIDN": "0",
+        "FORMN": "1",
+        "ROUTEN": "1"
+      },
+      "canonical_indices": [
+        11,
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "row": 9,
+      "record_sequence": "2",
+      "study": "DEMO-201",
+      "source_subject": "1002",
+      "subject": "DEMO-201/1002",
+      "rule": "observed_record",
+      "state": "observation",
+      "analyte": "PARENT",
+      "endpoint": "PARENT",
+      "source_cells": {
+        "ALLOQ": "5",
+        "ALQFL": "N",
+        "AULOQ": ".",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "DV": "1500",
+        "DVID": "PARENT",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "120",
+        "DVIDN": "1",
+        "FORMN": "1",
+        "ROUTEN": "1"
+      },
+      "canonical_indices": [
+        15
+      ]
+    },
+    {
+      "row": 10,
+      "record_sequence": "3",
+      "study": "DEMO-201",
+      "source_subject": "1002",
+      "subject": "DEMO-201/1002",
+      "rule": "observed_record",
+      "state": "observation",
+      "analyte": "METABOLITE",
+      "endpoint": "METABOLITE",
+      "source_cells": {
+        "ALLOQ": "0.002",
+        "ALQFL": "N",
+        "AULOQ": "1",
+        "AVALU": "ug/mL",
+        "BLQFL": "N",
+        "DV": "0.25",
+        "DVID": "METABOLITE",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "120",
+        "DVIDN": "2",
+        "FORMN": "1",
+        "ROUTEN": "1"
+      },
+      "canonical_indices": [
+        16
+      ]
+    },
+    {
+      "row": 11,
+      "record_sequence": "4",
+      "study": "DEMO-201",
+      "source_subject": "1002",
+      "subject": "DEMO-201/1002",
+      "rule": "missing_record",
+      "state": "missing_observation",
+      "analyte": "PARENT",
+      "endpoint": "PARENT",
+      "source_cells": {
+        "ALLOQ": "5",
+        "ALQFL": "N",
+        "AULOQ": ".",
+        "AVALU": "",
+        "BLQFL": "N",
+        "DV": ".",
+        "DVID": "PARENT",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "1"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "missing_token_blanked",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "120",
+        "DVIDN": "1",
+        "FORMN": "1",
+        "ROUTEN": "1"
+      },
+      "canonical_indices": [
+        17
+      ]
+    },
+    {
+      "row": 12,
+      "record_sequence": "5",
+      "study": "DEMO-201",
+      "source_subject": "1002",
+      "subject": "DEMO-201/1002",
+      "rule": "observed_record",
+      "state": "observation",
+      "analyte": "METABOLITE",
+      "endpoint": "METABOLITE",
+      "source_cells": {
+        "ALLOQ": "0.002",
+        "ALQFL": "N",
+        "AULOQ": "1",
+        "AVALU": "ug/mL",
+        "BLQFL": "N",
+        "DV": "0.4",
+        "DVID": "METABOLITE",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "120",
+        "DVIDN": "2",
+        "FORMN": "1",
+        "ROUTEN": "1"
+      },
+      "canonical_indices": [
+        18
+      ]
+    },
+    {
+      "row": 13,
+      "record_sequence": "1",
+      "study": "DEMO-202",
+      "source_subject": "1001",
+      "subject": "DEMO-202/1001",
+      "rule": "dose_record",
+      "state": "dose",
+      "source_cells": {
+        "ADDL": "2",
+        "ALLOQ": ".",
+        "ALQFL": "",
+        "AMT": "50",
+        "AULOQ": ".",
+        "BLQFL": "",
+        "DOSEDUR": ".",
+        "DV": ".",
+        "EVID": "1",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "II": "24",
+        "MDV": "1",
+        "RATE": ".",
+        "ROUTE": "ORAL"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "missing_token_blanked",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "50",
+        "DVIDN": "0",
+        "FORMN": "2",
+        "ROUTEN": "2"
+      },
+      "canonical_indices": [
+        19,
+        20,
+        21,
+        22,
+        25,
+        26
+      ]
+    },
+    {
+      "row": 14,
+      "record_sequence": "2",
+      "study": "DEMO-202",
+      "source_subject": "1001",
+      "subject": "DEMO-202/1001",
+      "rule": "observed_record",
+      "state": "observation",
+      "analyte": "PARENT",
+      "endpoint": "PARENT",
+      "source_cells": {
+        "ALLOQ": "5",
+        "ALQFL": "N",
+        "AULOQ": ".",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "DV": "500",
+        "DVID": "PARENT",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "50",
+        "DVIDN": "1",
+        "FORMN": "2",
+        "ROUTEN": "2"
+      },
+      "canonical_indices": [
+        23
+      ]
+    },
+    {
+      "row": 15,
+      "record_sequence": "3",
+      "study": "DEMO-202",
+      "source_subject": "1001",
+      "subject": "DEMO-202/1001",
+      "rule": "observed_record",
+      "state": "observation",
+      "analyte": "METABOLITE",
+      "endpoint": "METABOLITE",
+      "source_cells": {
+        "ALLOQ": "0.002",
+        "ALQFL": "N",
+        "AULOQ": "1",
+        "AVALU": "ug/mL",
+        "BLQFL": "N",
+        "DV": "0.1",
+        "DVID": "METABOLITE",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "50",
+        "DVIDN": "2",
+        "FORMN": "2",
+        "ROUTEN": "2"
+      },
+      "canonical_indices": [
+        24
+      ]
+    },
+    {
+      "row": 16,
+      "record_sequence": "4",
+      "study": "DEMO-202",
+      "source_subject": "1001",
+      "subject": "DEMO-202/1001",
+      "rule": "observed_record",
+      "state": "observation",
+      "analyte": "PARENT",
+      "endpoint": "PARENT",
+      "source_cells": {
+        "ALLOQ": "5",
+        "ALQFL": "N",
+        "AULOQ": ".",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "DV": "625",
+        "DVID": "PARENT",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "50",
+        "DVIDN": "1",
+        "FORMN": "2",
+        "ROUTEN": "2"
+      },
+      "canonical_indices": [
+        27,
+        28
+      ]
+    },
+    {
+      "row": 17,
+      "record_sequence": "5",
+      "study": "DEMO-202",
+      "source_subject": "1001",
+      "subject": "DEMO-202/1001",
+      "rule": "observed_record",
+      "state": "observation",
+      "analyte": "METABOLITE",
+      "endpoint": "METABOLITE",
+      "source_cells": {
+        "ALLOQ": "0.002",
+        "ALQFL": "N",
+        "AULOQ": "1",
+        "AVALU": "ug/mL",
+        "BLQFL": "N",
+        "DV": "0.15",
+        "DVID": "METABOLITE",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "50",
+        "DVIDN": "2",
+        "FORMN": "2",
+        "ROUTEN": "2"
+      },
+      "canonical_indices": [
+        29
+      ]
+    },
+    {
+      "row": 18,
+      "record_sequence": "6",
+      "study": "DEMO-202",
+      "source_subject": "1001",
+      "subject": "DEMO-202/1001",
+      "rule": "below_limit_censored_over_missing",
+      "state": "left_censored_observation",
+      "analyte": "PARENT",
+      "endpoint": "PARENT",
+      "source_cells": {
+        "ALLOQ": "5",
+        "ALQFL": "N",
+        "AULOQ": ".",
+        "AVALU": "ng/mL",
+        "BLQFL": "Y",
+        "DV": ".",
+        "DVID": "PARENT",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "1"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "missing_flag_lowered",
+        "missing_token_blanked",
+        "order_written"
+      ],
+      "retained": {
+        "DOSEA": "50",
+        "DVIDN": "1",
+        "FORMN": "2",
+        "ROUTEN": "2"
+      },
+      "canonical_indices": [
+        30
+      ]
+    },
+    {
+      "row": 19,
+      "record_sequence": "1",
+      "study": "DEMO-202",
+      "source_subject": "1003",
+      "subject": "DEMO-202/1003",
+      "rule": "dose_record",
+      "state": "dose",
+      "source_cells": {
+        "ADDL": ".",
+        "ALLOQ": ".",
+        "ALQFL": "",
+        "AMT": "50",
+        "AULOQ": ".",
+        "BLQFL": "",
+        "DOSEDUR": ".",
+        "DV": ".",
+        "EVID": "1",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "II": ".",
+        "MDV": "1",
+        "RATE": ".",
+        "ROUTE": "ORAL"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "missing_token_blanked",
+        "order_written"
+      ],
+      "imputed": [
+        "WTBL"
+      ],
+      "retained": {
+        "DOSEA": "50",
+        "DVIDN": "0",
+        "FORMN": "3",
+        "ROUTEN": "2"
+      },
+      "canonical_indices": [
+        31,
+        32,
+        33,
+        34
+      ]
+    },
+    {
+      "row": 20,
+      "record_sequence": "2",
+      "study": "DEMO-202",
+      "source_subject": "1003",
+      "subject": "DEMO-202/1003",
+      "rule": "observed_record",
+      "state": "observation",
+      "analyte": "PARENT",
+      "endpoint": "PARENT",
+      "source_cells": {
+        "ALLOQ": "5",
+        "ALQFL": "N",
+        "AULOQ": ".",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "DV": "62.5",
+        "DVID": "PARENT",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "order_written"
+      ],
+      "imputed": [
+        "WTBL"
+      ],
+      "retained": {
+        "DOSEA": "50",
+        "DVIDN": "1",
+        "FORMN": "3",
+        "ROUTEN": "2"
+      },
+      "canonical_indices": [
+        35
+      ]
+    },
+    {
+      "row": 21,
+      "record_sequence": "3",
+      "study": "DEMO-202",
+      "source_subject": "1003",
+      "subject": "DEMO-202/1003",
+      "rule": "observed_record",
+      "state": "observation",
+      "analyte": "METABOLITE",
+      "endpoint": "METABOLITE",
+      "source_cells": {
+        "ALLOQ": "0.002",
+        "ALQFL": "N",
+        "AULOQ": "1",
+        "AVALU": "ug/mL",
+        "BLQFL": "N",
+        "DV": "0.05",
+        "DVID": "METABOLITE",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "order_written"
+      ],
+      "imputed": [
+        "WTBL"
+      ],
+      "retained": {
+        "DOSEA": "50",
+        "DVIDN": "2",
+        "FORMN": "3",
+        "ROUTEN": "2"
+      },
+      "canonical_indices": [
+        36
+      ]
+    },
+    {
+      "row": 22,
+      "record_sequence": "4",
+      "study": "DEMO-202",
+      "source_subject": "1003",
+      "subject": "DEMO-202/1003",
+      "rule": "dose_record",
+      "state": "dose",
+      "source_cells": {
+        "ADDL": ".",
+        "ALLOQ": ".",
+        "ALQFL": "",
+        "AMT": "50",
+        "AULOQ": ".",
+        "BLQFL": "",
+        "DOSEDUR": ".",
+        "DV": ".",
+        "EVID": "1",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "II": ".",
+        "MDV": "1",
+        "RATE": ".",
+        "ROUTE": "ORAL"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "missing_token_blanked",
+        "order_written"
+      ],
+      "imputed": [
+        "WTBL"
+      ],
+      "retained": {
+        "DOSEA": "50",
+        "DVIDN": "0",
+        "FORMN": "3",
+        "ROUTEN": "2"
+      },
+      "canonical_indices": [
+        37,
+        38
+      ]
+    },
+    {
+      "row": 23,
+      "record_sequence": "5",
+      "study": "DEMO-202",
+      "source_subject": "1003",
+      "subject": "DEMO-202/1003",
+      "rule": "excluded_record",
+      "state": "excluded_observation",
+      "analyte": "PARENT",
+      "endpoint": "PARENT",
+      "source_cells": {
+        "ALLOQ": "5",
+        "ALQFL": "N",
+        "AULOQ": ".",
+        "AVALU": "ng/mL",
+        "BLQFL": "N",
+        "DV": "750",
+        "DVID": "PARENT",
+        "EVID": "0",
+        "EXCLF": "Y",
+        "EXCLFCOM": "Tube mislabelled",
+        "MDV": "0"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "order_written"
+      ],
+      "exclusion_reason": "Tube mislabelled",
+      "imputed": [
+        "WTBL"
+      ],
+      "retained": {
+        "DOSEA": "50",
+        "DVIDN": "1",
+        "FORMN": "3",
+        "ROUTEN": "2"
+      },
+      "canonical_indices": [
+        39
+      ]
+    },
+    {
+      "row": 24,
+      "record_sequence": "6",
+      "study": "DEMO-202",
+      "source_subject": "1003",
+      "subject": "DEMO-202/1003",
+      "rule": "above_limit_censored_over_missing",
+      "state": "right_censored_observation",
+      "analyte": "METABOLITE",
+      "endpoint": "METABOLITE",
+      "source_cells": {
+        "ALLOQ": "0.002",
+        "ALQFL": "Y",
+        "AULOQ": "1",
+        "AVALU": "ug/mL",
+        "BLQFL": "N",
+        "DV": ".",
+        "DVID": "METABOLITE",
+        "EVID": "0",
+        "EXCLF": "N",
+        "EXCLFCOM": "",
+        "MDV": "1"
+      },
+      "normalizations": [
+        "subject_key_joined",
+        "dose_annotation_dropped",
+        "missing_flag_lowered",
+        "missing_token_blanked",
+        "order_written"
+      ],
+      "imputed": [
+        "WTBL"
+      ],
+      "retained": {
+        "DOSEA": "50",
+        "DVIDN": "2",
+        "FORMN": "3",
+        "ROUTEN": "2"
+      },
+      "canonical_indices": [
+        40
+      ]
+    }
+  ],
+  "records": [
+    {
+      "canonical_index": 0,
+      "row": 0,
+      "state": "series_event",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 1,
+      "row": 0,
+      "state": "covariate_value",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 2,
+      "row": 0,
+      "state": "covariate_value",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 3,
+      "row": 0,
+      "state": "censored",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 4,
+      "row": 1,
+      "state": "censored",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 5,
+      "row": 2,
+      "state": "dose",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 6,
+      "row": 3,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 7,
+      "row": 4,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 8,
+      "row": 5,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 9,
+      "row": 6,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 10,
+      "row": 7,
+      "state": "censored",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 11,
+      "row": 8,
+      "state": "covariate_value",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 12,
+      "row": 8,
+      "state": "covariate_value",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 13,
+      "row": 8,
+      "state": "series_event",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 14,
+      "row": 8,
+      "state": "dose",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 15,
+      "row": 9,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 16,
+      "row": 10,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 17,
+      "row": 11,
+      "state": "missing",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 18,
+      "row": 12,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 19,
+      "row": 13,
+      "state": "covariate_value",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 20,
+      "row": 13,
+      "state": "covariate_value",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 21,
+      "row": 13,
+      "state": "series_event",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 22,
+      "row": 13,
+      "state": "dose",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 23,
+      "row": 14,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 24,
+      "row": 15,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 25,
+      "row": 13,
+      "state": "dose",
+      "origin": "additional_dose",
+      "additional_dose": 1
+    },
+    {
+      "canonical_index": 26,
+      "row": 13,
+      "state": "dose",
+      "origin": "additional_dose",
+      "additional_dose": 2
+    },
+    {
+      "canonical_index": 27,
+      "row": 16,
+      "state": "series_event",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 28,
+      "row": 16,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 29,
+      "row": 17,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 30,
+      "row": 18,
+      "state": "censored",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 31,
+      "row": 19,
+      "state": "covariate_value",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 32,
+      "row": 19,
+      "state": "covariate_value",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 33,
+      "row": 19,
+      "state": "series_event",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 34,
+      "row": 19,
+      "state": "dose",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 35,
+      "row": 20,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 36,
+      "row": 21,
+      "state": "observed",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 37,
+      "row": 22,
+      "state": "series_event",
+      "origin": "declared_value"
+    },
+    {
+      "canonical_index": 38,
+      "row": 22,
+      "state": "dose",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 39,
+      "row": 23,
+      "state": "excluded",
+      "origin": "row"
+    },
+    {
+      "canonical_index": 40,
+      "row": 24,
+      "state": "censored",
+      "origin": "row"
+    }
+  ],
+  "reconciliation": {
+    "source_rows": 25,
+    "rows_by_state": {
+      "dose": 5,
+      "excluded_observation": 1,
+      "left_censored_observation": 4,
+      "missing_observation": 1,
+      "observation": 13,
+      "right_censored_observation": 1
+    },
+    "rows_by_rule": {
+      "above_limit_censored_over_missing": 1,
+      "below_limit_censored_over_missing": 4,
+      "dose_record": 5,
+      "excluded_record": 1,
+      "missing_record": 1,
+      "observed_record": 13
+    },
+    "canonical_records": 41,
+    "records_by_origin": {
+      "additional_dose": 2,
+      "declared_value": 14,
+      "row": 25
+    },
+    "normalizations": {
+      "dose_annotation_dropped": 20,
+      "intravenous_resolved": 2,
+      "missing_flag_lowered": 5,
+      "missing_token_blanked": 6,
+      "order_written": 25,
+      "placeholder_dropped": 5,
+      "subject_key_joined": 25
+    },
+    "complete": true
+  }
+}

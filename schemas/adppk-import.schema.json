@@ -1,0 +1,2003 @@
+{
+  "$defs": {
+    "AdditionalDoses": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "description": "The number of further doses (`ADDL`).",
+          "type": "string"
+        },
+        "interval": {
+          "description": "The interval between them (`II`), in the event time's unit.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "count",
+        "interval"
+      ],
+      "type": "object"
+    },
+    "AdppkCovariates": {
+      "additionalProperties": false,
+      "description": "The generic binding's own column declarations. Their cells are passed through as written, so\nmissing codes are declared on each.",
+      "properties": {
+        "dose_tags": {
+          "description": "Attributes of a dose (`FORM`).",
+          "items": {
+            "$ref": "#/$defs/DoseTagColumnBinding"
+          },
+          "type": "array"
+        },
+        "invariant": {
+          "description": "One value per subject (`WTBL`, `SEX`).",
+          "items": {
+            "$ref": "#/$defs/CovariateColumnBinding"
+          },
+          "type": "array"
+        },
+        "measured": {
+          "description": "Covariates measured with error.",
+          "items": {
+            "$ref": "#/$defs/MeasurementColumnBinding"
+          },
+          "type": "array"
+        },
+        "record_values": {
+          "description": "Numbers an observation carries beside its value.",
+          "items": {
+            "$ref": "#/$defs/RecordValueColumnBinding"
+          },
+          "type": "array"
+        },
+        "series": {
+          "description": "Values that change over a subject's record (`WT`, `OCC`).",
+          "items": {
+            "$ref": "#/$defs/SeriesColumnBinding"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "AdppkEventClass": {
+      "description": "The event classes this revision reads. Resets and other events have none.",
+      "enum": [
+        "observation",
+        "dose"
+      ],
+      "type": "string"
+    },
+    "AdppkRoute": {
+      "oneOf": [
+        {
+          "const": "intravenous_bolus",
+          "description": "Intravenous, at once. A rate or duration beside it is refused.",
+          "type": "string"
+        },
+        {
+          "const": "intravenous_infusion",
+          "description": "Intravenous, over a duration the row must state.",
+          "type": "string"
+        },
+        {
+          "const": "intravenous",
+          "description": "Intravenous: an infusion where the row states a rate or duration, else a bolus.",
+          "type": "string"
+        },
+        {
+          "const": "extravascular",
+          "description": "Into an absorption site, at once.",
+          "type": "string"
+        },
+        {
+          "const": "extravascular_infusion",
+          "description": "Into an absorption site over a duration the row must state.",
+          "type": "string"
+        }
+      ]
+    },
+    "AdppkUnits": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "$ref": "#/$defs/UnitDeclaration",
+          "description": "The unit of the amount received."
+        },
+        "observation": {
+          "$ref": "#/$defs/ObservationUnits",
+          "description": "The unit of the observed value and the limits."
+        },
+        "rate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnitDeclaration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The unit of the infusion rate, required where a rate is read."
+        },
+        "time": {
+          "$ref": "#/$defs/UnitDeclaration",
+          "description": "The unit of the elapsed times, the infusion duration and the dosing interval."
+        }
+      },
+      "required": [
+        "time",
+        "amount",
+        "observation"
+      ],
+      "type": "object"
+    },
+    "AmbiguousLocalTime": {
+      "description": "How a local reading inside a fall-back fold (one that occurs twice) is resolved.",
+      "oneOf": [
+        {
+          "const": "earlier",
+          "description": "The first occurrence (the offset before the transition).",
+          "type": "string"
+        },
+        {
+          "const": "later",
+          "description": "The second occurrence (the offset after it).",
+          "type": "string"
+        },
+        {
+          "const": "reject",
+          "description": "Refused by name.",
+          "type": "string"
+        }
+      ]
+    },
+    "AnalyteDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "column": {
+          "description": "The analyte column (`DVID`, `PARAMCD`), read on observation rows only.",
+          "type": "string"
+        },
+        "endpoints": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code to model endpoint. A code that is not listed is refused on an observation row.",
+          "type": "object"
+        },
+        "sequence": {
+          "description": "The endpoints in the order their simultaneous records take under a declared event\nsequence. Required there when several endpoints are mapped.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "column",
+        "endpoints"
+      ],
+      "type": "object"
+    },
+    "BooleanStateMapping": {
+      "additionalProperties": false,
+      "properties": {
+        "blank_is_false": {
+          "default": false,
+          "description": "Whether a blank cell reads as false. Otherwise a blank must be one of the listed codes, or\nit is an unknown code and an error.",
+          "type": "boolean"
+        },
+        "false_values": {
+          "description": "Source codes read as false. Nonempty.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "true_values": {
+          "description": "Source codes read as true. Nonempty, and sharing no code with `false_values`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "true_values",
+        "false_values"
+      ],
+      "type": "object"
+    },
+    "CalendarBinding": {
+      "additionalProperties": false,
+      "description": "How a binding reads local calendar timestamps (issue #303).",
+      "properties": {
+        "ambiguous": {
+          "$ref": "#/$defs/AmbiguousLocalTime",
+          "description": "How a reading inside a fall-back fold is resolved; one inside a spring-forward gap is\nalways refused."
+        },
+        "format": {
+          "description": "A `strftime` format for a local reading without an offset (`%Y-%m-%d %H:%M`).",
+          "type": "string"
+        },
+        "origin_column": {
+          "description": "The column holding each subject's origin reading, the instant its TIME zero is.",
+          "type": "string"
+        },
+        "time_zone": {
+          "description": "The IANA zone the readings are local to, from the bundled tz database.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "time_zone",
+        "ambiguous",
+        "origin_column"
+      ],
+      "type": "object"
+    },
+    "CodePair": {
+      "additionalProperties": false,
+      "properties": {
+        "character": {
+          "type": "string"
+        },
+        "numeric": {
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/PairScope",
+          "description": "Where one code has one partner."
+        }
+      },
+      "required": [
+        "character",
+        "numeric",
+        "scope"
+      ],
+      "type": "object"
+    },
+    "CovariateColumnBinding": {
+      "additionalProperties": false,
+      "description": "Binds one source column to a declared time-invariant covariate (issue #60, Stage 1; issue\n#219 for the categorical branch). Unlike [`SeriesColumnBinding`], this is never read as a\nper-row change: binding collapses a subject's rows to one declared value, and a genuinely\ndiffering value across that subject's rows is a fatal binding error rather than a lowered\nchange — the same source column can be bound either way, and the binding declares which\nsemantics apply. `declaration.value` is [`DeclaredValueType::Numeric`] or\n[`DeclaredValueType::Categorical`] (`EventDeclarations::validate` rejects `Marker`), mirroring\n[`SeriesColumnBinding`]'s own two live branches: a numeric declaration requires\n`unit_conversion` and forbids `level_codes`, a categorical one requires `level_codes` (mapping\nsource codes to declared levels) and forbids `unit_conversion`.",
+      "properties": {
+        "column": {
+          "description": "The source column collapsed to each subject's one `covariate_value` record.",
+          "type": "string"
+        },
+        "declaration": {
+          "$ref": "#/$defs/CovariateDeclaration"
+        },
+        "level_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code to declared level, required for a categorical covariate declaration.",
+          "type": "object"
+        },
+        "missing_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code (including the empty cell, `\"\"`) to declared missing state.",
+          "type": "object"
+        },
+        "unit_conversion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MultiplicativeUnitConversion"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required for, and only for, a numeric covariate; its canonical unit must equal the\ndeclared unit."
+        }
+      },
+      "required": [
+        "column",
+        "declaration"
+      ],
+      "type": "object"
+    },
+    "CovariateDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared time-invariant covariate (issue #60, Stage 1): a per-subject value declared once,\nnever read as \"whatever column happens to sit at an event time\". Exactly one\n[`EventKind::CovariateValue`](crate::EventKind::CovariateValue) record per subject supplies\nit (or an explicit declared missing state, when `missingness` admits one) — never zero,\nnever more than one.\n\n`value` is [`DeclaredValueType::Numeric`] (read by a `covariate` expression leaf as a number)\nor [`DeclaredValueType::Categorical`] (read by a `categorical_select`/`categorical_condition`\nexpression, issue #187 Stage 3, resolved by substitution rather than as a runtime leaf).\n`Marker` is rejected: a time-invariant marker is a contradiction, and meaningful marker\nsemantics reduce to missing-covariate branching, which this project has not built (issue\n#187's Stage 3 comment) — rejected rather than accepted-but-unusable, matching\n[`SummaryStatisticDeclaration`].",
+      "properties": {
+        "id": {
+          "description": "The covariate's id, nonempty and unique among the document's covariates; a model's\n`covariate` or categorical leaf names it.",
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "DeclaredValueType": {
+      "description": "The value carried by each record of a declared event series.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The record's occurrence is the information; it carries no value.",
+          "properties": {
+            "type": {
+              "const": "marker",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value from a declared, finite set of levels.",
+          "properties": {
+            "levels": {
+              "description": "The admissible levels: nonempty, unique, nonblank labels.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": {
+              "const": "categorical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "levels"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A finite number in a declared canonical unit, optionally restricted to a closed interval.\nA value outside the declared bounds is an error, never clamped.",
+          "properties": {
+            "lower": {
+              "description": "The inclusive lower bound, finite and below `upper`. Absent, no lower bound.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": {
+              "const": "numeric",
+              "type": "string"
+            },
+            "unit": {
+              "description": "The canonical UCUM unit the values are carried in.",
+              "type": "string"
+            },
+            "upper": {
+              "description": "The inclusive upper bound, finite and above `lower`. Absent, no upper bound.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "unit"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DoseFieldsOnObservationRows": {
+      "oneOf": [
+        {
+          "const": "refuse",
+          "description": "A nonzero dose field on an observation row is refused.",
+          "type": "string"
+        },
+        {
+          "const": "annotation",
+          "description": "It repeats a dose given on its own row. It is dropped from the bound row and counted, and\nis never a dose. An amount no dose row of the subject gives is refused.",
+          "type": "string"
+        }
+      ]
+    },
+    "DoseTagColumnBinding": {
+      "additionalProperties": false,
+      "description": "Binds one source column to a declared categorical dose tag. Only dose rows read the column.",
+      "properties": {
+        "column": {
+          "description": "The source column holding the tag, read on dose rows only.",
+          "type": "string"
+        },
+        "declaration": {
+          "$ref": "#/$defs/DoseTagDeclaration"
+        },
+        "level_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code to declared level. When empty, a cell must spell a declared level.",
+          "type": "object"
+        },
+        "missing_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code (including the empty cell, `\"\"`) to declared missing state. A blank cell with no\ndeclared missing code is an error, never an inferred missing value.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "column",
+        "declaration"
+      ],
+      "type": "object"
+    },
+    "DoseTagDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared categorical dose attribute such as a formulation. Every dose record must carry\nevery declared tag, either as a declared level or as an explicit declared missing state.",
+      "properties": {
+        "id": {
+          "description": "The tag's id, nonempty and unique among the document's dose tags; an occasion rule's\n`tag_change` and a dose clock anchor's `tag` name it.",
+          "type": "string"
+        },
+        "levels": {
+          "description": "The tag's admissible levels: nonempty, unique, nonblank labels.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        }
+      },
+      "required": [
+        "id",
+        "levels",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "DosingDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "additional": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AdditionalDoses"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Additional doses (`ADDL`, `II`), bound as explicit doses."
+        },
+        "amount": {
+          "description": "The amount received (`AMT`). A nominal, daily or weight-normalized dose (`DOSEA`, `DOSEP`,\n`DOSETDD`) is refused by name.",
+          "type": "string"
+        },
+        "infusion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InfusionDeclaration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the length of an infusion is read. Required where the source has `RATE` or `DOSEDUR`."
+        },
+        "on_observation_rows": {
+          "$ref": "#/$defs/DoseFieldsOnObservationRows",
+          "description": "What a dose field filled on an observation row is. The guide says `AMT` is populated on\ndosing records only, and its Appendix A example repeats it on every record."
+        },
+        "route": {
+          "$ref": "#/$defs/RouteDeclaration",
+          "description": "The route of each dose."
+        }
+      },
+      "required": [
+        "amount",
+        "on_observation_rows",
+        "route"
+      ],
+      "type": "object"
+    },
+    "EventDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "codes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/AdppkEventClass"
+          },
+          "description": "Source code to event class. A code that is not listed is refused.",
+          "type": "object"
+        },
+        "column": {
+          "description": "The event identifier column (`EVID`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "column",
+        "codes"
+      ],
+      "type": "object"
+    },
+    "EventOrder": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No order is stated: a dose and an observation of one subject at one time are refused.",
+          "properties": {
+            "from": {
+              "const": "none",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An integer column of the source, lower first.",
+          "properties": {
+            "column": {
+              "type": "string"
+            },
+            "from": {
+              "const": "column",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "column"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One declared sequence of event kinds, the same at every time. The bound order is\n`10000 p + 100 e + k`: `p` the kind's place in the sequence, `e` the analyte's place in\n`analytes.sequence` (0 without one, and for a dose), `k` the place among ties.",
+          "properties": {
+            "from": {
+              "const": "sequence",
+              "type": "string"
+            },
+            "sequence": {
+              "description": "Every kind the source holds, first to last.",
+              "items": {
+                "$ref": "#/$defs/OrderedKind"
+              },
+              "type": "array"
+            },
+            "ties": {
+              "$ref": "#/$defs/TieRule",
+              "description": "What two records of one kind (and analyte) at one time are."
+            }
+          },
+          "required": [
+            "from",
+            "sequence",
+            "ties"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ExclusionOverlap": {
+      "oneOf": [
+        {
+          "enum": [
+            "refuse"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "exclude",
+          "description": "It is excluded; its flags and limit stay in the report.",
+          "type": "string"
+        }
+      ]
+    },
+    "ExclusionRule": {
+      "additionalProperties": false,
+      "properties": {
+        "flag": {
+          "$ref": "#/$defs/FlagColumn"
+        },
+        "quantification_overlap": {
+          "$ref": "#/$defs/ExclusionOverlap",
+          "description": "What a record that is both excluded and flagged below or above a limit is."
+        },
+        "reason": {
+          "description": "The reason column (`EXCLFCOM`), filled exactly where the flag is raised.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "flag",
+        "reason",
+        "quantification_overlap"
+      ],
+      "type": "object"
+    },
+    "FlagColumn": {
+      "additionalProperties": false,
+      "description": "One flag column and its codes.",
+      "properties": {
+        "codes": {
+          "$ref": "#/$defs/BooleanStateMapping",
+          "description": "The codes that raise and lower the flag. A code that is neither is refused."
+        },
+        "column": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "column",
+        "codes"
+      ],
+      "type": "object"
+    },
+    "IdentityDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/SubjectKey",
+          "description": "Which identity a bound record's subject is."
+        },
+        "record_sequence": {
+          "description": "The record sequence column (`RECSEQ`), carried in the report as provenance.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "study": {
+          "description": "The study identifier column (`STUDYID`).",
+          "type": "string"
+        },
+        "subject": {
+          "description": "The unique subject identifier column (`USUBJID`).",
+          "type": "string"
+        },
+        "subject_numeric": {
+          "description": "The numeric subject identifier column (`USUBJIDN`), held to one-to-one with `subject` as\ntext and never read as a floating-point number.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "study",
+        "subject",
+        "key"
+      ],
+      "type": "object"
+    },
+    "ImputationFlag": {
+      "additionalProperties": false,
+      "properties": {
+        "applies_to": {
+          "description": "The source column whose value the flag is about.",
+          "type": "string"
+        },
+        "codes": {
+          "$ref": "#/$defs/BooleanStateMapping",
+          "description": "The codes that say imputed and not imputed."
+        },
+        "column": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "column",
+        "applies_to",
+        "codes"
+      ],
+      "type": "object"
+    },
+    "InactiveColumn": {
+      "additionalProperties": false,
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "inactive_codes": {
+          "description": "The codes that mean the column does nothing on its row (`0`, `.`, blank).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "column",
+        "inactive_codes"
+      ],
+      "type": "object"
+    },
+    "InfusionDeclaration": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The duration column (`DOSEDUR`), with the rate as an optional check.",
+          "properties": {
+            "check": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ValueCopy"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "column": {
+              "type": "string"
+            },
+            "from": {
+              "const": "duration",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "column"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The rate column (`RATE`), with the duration as an optional check.",
+          "properties": {
+            "check": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ValueCopy"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "column": {
+              "type": "string"
+            },
+            "from": {
+              "const": "rate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "column"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MeasuredCovariateDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared covariate measured with error (issue #212, Stage 2): a covariate process the model\ndescribes by a trajectory, each of whose\n[`EventKind::CovariateMeasurement`](crate::EventKind::CovariateMeasurement) records is one\nobservation of it (or an explicit declared missing state for a scheduled measurement). It is\nnever read as known data: the same id may not also be a series, a covariate or a summary\nstatistic, and a model that reads it through a `covariate` leaf is refused by name. `value`\nmust be [`DeclaredValueType::Numeric`]: the issue's measurement model is Gaussian on an\nidentity or log scale.",
+      "properties": {
+        "id": {
+          "description": "The measured covariate's id, nonempty and unique, and never also a series, covariate or\nsummary-statistic id; a model's FREM `trajectories` entry names it.",
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "MeasurementColumnBinding": {
+      "additionalProperties": false,
+      "description": "Binds one source column to a declared covariate measured with error (issue #212, Stage 2).\nEvery row that carries a measurement emits one `covariate_measurement` record: there is no\nchange detection, so an equal value on a later row is a second observation, never collapsed.\nWhich rows carry a measurement is either every row whose cell is not blank (a blank is then\nabsence, never a missing measurement) or, with `scheduled`, the rows a schedule column marks,\nwhose cells must each be a number or a declared missing code; a scheduled row's blank is an\nerror unless `\"\"` is a declared missing code, and an unscheduled row's value is an error.",
+      "properties": {
+        "column": {
+          "description": "The source column holding the measured values.",
+          "type": "string"
+        },
+        "declaration": {
+          "$ref": "#/$defs/MeasuredCovariateDeclaration"
+        },
+        "missing_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code (including the empty cell, `\"\"`, with a schedule) to declared missing state.",
+          "type": "object"
+        },
+        "scheduled": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScheduledMeasurementRows"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The rows that carry a scheduled measurement. Absent, every row with a nonblank cell is a\nmeasurement and a blank is the absence of one."
+        },
+        "unit_conversion": {
+          "$ref": "#/$defs/MultiplicativeUnitConversion",
+          "description": "Converts the measured values; its canonical unit must equal the declared numeric unit."
+        }
+      },
+      "required": [
+        "column",
+        "declaration",
+        "unit_conversion"
+      ],
+      "type": "object"
+    },
+    "MetadataReference": {
+      "additionalProperties": false,
+      "description": "One metadata document, named so a unit can say it was read there.",
+      "properties": {
+        "description": {
+          "description": "What the document is (a dataset specification, a define file) and its version.",
+          "type": "string"
+        },
+        "digest": {
+          "description": "Its SHA-256, where it is a file.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The name a unit's `reference` gives.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "description"
+      ],
+      "type": "object"
+    },
+    "MissingnessDeclaration": {
+      "description": "How a missing value is represented. There is no default: a declaration must say whether\nmissingness is impossible or which explicit missing states records may carry.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "forbidden",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "explicit_states",
+              "type": "string"
+            },
+            "states": {
+              "description": "The missing states a record may carry in place of a value: nonempty, unique, nonblank\nlabels.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "policy",
+            "states"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MultiplicativeUnitConversion": {
+      "additionalProperties": false,
+      "properties": {
+        "canonical_unit": {
+          "description": "The UCUM unit the bound events carry the value in.",
+          "type": "string"
+        },
+        "factor": {
+          "description": "The positive, finite multiplier from source to canonical. It must equal the ratio the two\nunits imply within `1e-9` relative, or the declared unit definitions' constant (issue #240).",
+          "format": "double",
+          "type": "number"
+        },
+        "source_unit": {
+          "description": "The UCUM unit the source column records the value in.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_unit",
+        "canonical_unit",
+        "factor"
+      ],
+      "type": "object"
+    },
+    "NegativeValues": {
+      "enum": [
+        "refuse",
+        "measured"
+      ],
+      "type": "string"
+    },
+    "NominalTime": {
+      "additionalProperties": false,
+      "properties": {
+        "column": {
+          "description": "The nominal elapsed-time column, in the event time's unit and frame.",
+          "type": "string"
+        },
+        "rows": {
+          "$ref": "#/$defs/NominalTimeRows",
+          "description": "The rows it is bound on. A dose row with additional doses cannot carry one: the\nadditional doses' nominal times are not stated."
+        }
+      },
+      "required": [
+        "column",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "NominalTimeRows": {
+      "enum": [
+        "all",
+        "observations"
+      ],
+      "type": "string"
+    },
+    "ObservationDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "above_limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuantificationRule"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The above-limit flags and limit (`ALQFL`, `ALQFN`, `AULOQ`)."
+        },
+        "below_limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuantificationRule"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The below-limit flags and limit (`BLQFL`, `BLQFN`, `ALLOQ`)."
+        },
+        "copy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ValueCopy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The other of `DV` and `AVAL`, required where the source holds both."
+        },
+        "dose_row_placeholders": {
+          "description": "Texts of the value column that carry no value on a dose row (`0`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "exclusion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExclusionRule"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The exclusion flag and reason (`EXCLF`, `EXCLFCOM`)."
+        },
+        "missing_flag": {
+          "$ref": "#/$defs/FlagColumn",
+          "description": "The missing-value flag column (`MDV`); `true_values` mark a missing value."
+        },
+        "negative_values": {
+          "$ref": "#/$defs/NegativeValues",
+          "description": "Whether a value below zero is a measurement. A sentinel such as `-99` is otherwise\nrefused until it is declared a missing token."
+        },
+        "value": {
+          "description": "The column the observed value is read from (`DV` or `AVAL`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "negative_values",
+        "missing_flag"
+      ],
+      "type": "object"
+    },
+    "ObservationUnits": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "One unit for every observation, from a metadata document.",
+          "properties": {
+            "by": {
+              "const": "metadata",
+              "type": "string"
+            },
+            "conversion": {
+              "$ref": "#/$defs/MultiplicativeUnitConversion"
+            },
+            "reference": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "by",
+            "reference",
+            "conversion"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One unit per endpoint, from a metadata document.",
+          "properties": {
+            "by": {
+              "const": "endpoint",
+              "type": "string"
+            },
+            "conversions": {
+              "additionalProperties": {
+                "$ref": "#/$defs/MultiplicativeUnitConversion"
+              },
+              "type": "object"
+            },
+            "reference": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "by",
+            "reference",
+            "conversions"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The unit column (`AVALU`), a conversion per code.",
+          "properties": {
+            "by": {
+              "const": "column",
+              "type": "string"
+            },
+            "column": {
+              "type": "string"
+            },
+            "conversions": {
+              "additionalProperties": {
+                "$ref": "#/$defs/MultiplicativeUnitConversion"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "by",
+            "column",
+            "conversions"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OnQuantificationFlag": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A raised flag is refused.",
+          "properties": {
+            "action": {
+              "const": "refuse",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The record is censored at its limit, on the flag's side. The value is never replaced.",
+          "properties": {
+            "action": {
+              "const": "censor",
+              "type": "string"
+            },
+            "missing_flag": {
+              "$ref": "#/$defs/RaisedMissingFlag",
+              "description": "Whether the missing-value flag may be raised too, as in the guide's Appendix A\nexample. The record is then censored, not missing, and the normalization is counted."
+            },
+            "placeholder": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ValuePlaceholder"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What the source writes in the value column of a flagged row. Absent, a number\nbeside the flag is refused."
+            }
+          },
+          "required": [
+            "action",
+            "missing_flag"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OrderedKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "observation"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "dose",
+          "description": "A dose with no rate or duration.",
+          "type": "string"
+        },
+        {
+          "const": "infusion",
+          "description": "A dose given over a duration.",
+          "type": "string"
+        }
+      ]
+    },
+    "PairScope": {
+      "enum": [
+        "dataset",
+        "study"
+      ],
+      "type": "string"
+    },
+    "PartialDates": {
+      "oneOf": [
+        {
+          "enum": [
+            "refuse"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "retain",
+          "description": "It is kept as text, and no time is made from it.",
+          "type": "string"
+        }
+      ]
+    },
+    "QuantificationRule": {
+      "additionalProperties": false,
+      "description": "How a quantification flag is read. Only a declared rule makes a flagged record censored.",
+      "properties": {
+        "flags": {
+          "description": "The flag's columns, the character one and its numeric partner. They must agree on every row.",
+          "items": {
+            "$ref": "#/$defs/FlagColumn"
+          },
+          "type": "array"
+        },
+        "limit": {
+          "description": "The limit column of that side.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "on_flag": {
+          "$ref": "#/$defs/OnQuantificationFlag",
+          "description": "What a raised flag does."
+        }
+      },
+      "required": [
+        "flags",
+        "on_flag"
+      ],
+      "type": "object"
+    },
+    "RaisedMissingFlag": {
+      "enum": [
+        "refuse",
+        "accept"
+      ],
+      "type": "string"
+    },
+    "RecordValueColumnBinding": {
+      "additionalProperties": false,
+      "description": "Binds one source column to a declared record value (issue #416): the number an individual\nobservation carries beside its measurement, such as a known standard deviation. The value goes\non the observed, censored, missing or excluded record of the row, where the declaration\napplies to that record's endpoint, and never on a covariate measurement of the same row. Each\nsuch row's cell is a number or a declared missing code; a blank is an error unless `\"\"` is one.\nOn every other row the cell is blank or a declared missing code, and a number there is an\nerror, never dropped.",
+      "properties": {
+        "column": {
+          "description": "The source column holding the values.",
+          "type": "string"
+        },
+        "declaration": {
+          "$ref": "#/$defs/RecordValueDeclaration",
+          "description": "The record value the column supplies, written into the bound event document. Naming\n`endpoints` requires `columns.endpoint`, and each one named must be mapped."
+        },
+        "missing_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code (including the empty cell, `\"\"`) to declared missing state.",
+          "type": "object"
+        },
+        "unit_conversion": {
+          "$ref": "#/$defs/MultiplicativeUnitConversion",
+          "description": "Converts the values; its canonical unit must equal the declared numeric unit."
+        }
+      },
+      "required": [
+        "column",
+        "declaration",
+        "unit_conversion"
+      ],
+      "type": "object"
+    },
+    "RecordValueDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared value each observation-class record carries beside its observation (issue #329):\nthe known standard deviation of its measurement, a per-record assay scale, anything a\nlikelihood reads of the record that is neither its value nor its censoring limits. The model\npackage only names one (`record_value`, `has_record_value`); the number is data and lives on\nthe record, so a dataset-bound quantity stays out of the model artifact (the rule #206 set for\nsummary statistics).\n\nIt applies to the observed, censored, missing and excluded records of `endpoints` (every\nendpoint where the list is empty), and every such record carries it, as a number or an\nexplicit declared missing state: absence is never read as missing. An aggregate record's\nfurther values are its summary statistics, never record values. `value` must be\n[`DeclaredValueType::Numeric`].",
+      "properties": {
+        "endpoints": {
+          "description": "The endpoints whose records carry it; empty, every observation-class record. A record of\nanother endpoint may not carry it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "The value's id, nonempty, unique, and never also a series, covariate, summary-statistic or\nmeasured-covariate id; a model's `record_value` leaf names it.",
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "RetainedColumn": {
+      "additionalProperties": false,
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "partial_dates": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartialDates"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a partial ISO 8601 date in the column does. Absent, it is refused."
+        }
+      },
+      "required": [
+        "column"
+      ],
+      "type": "object"
+    },
+    "RouteDeclaration": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A code column (`ROUTE`, `ROUTEN`, `CMT`), read on dose rows.",
+          "properties": {
+            "codes": {
+              "additionalProperties": {
+                "$ref": "#/$defs/AdppkRoute"
+              },
+              "description": "Source code to route. A code that is not listed is refused on a dose row.",
+              "type": "object"
+            },
+            "column": {
+              "type": "string"
+            },
+            "from": {
+              "const": "column",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "column",
+            "codes"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Every dose has this route.",
+          "properties": {
+            "from": {
+              "const": "every",
+              "type": "string"
+            },
+            "route": {
+              "$ref": "#/$defs/AdppkRoute"
+            }
+          },
+          "required": [
+            "from",
+            "route"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ScheduledMeasurementRows": {
+      "additionalProperties": false,
+      "description": "The rows of a measurement column that carry a scheduled measurement: those whose `column`\ncell `mapping` reads as true.",
+      "properties": {
+        "column": {
+          "description": "The source column marking scheduled rows; it may mark the rows of several measurement\ncolumns.",
+          "type": "string"
+        },
+        "mapping": {
+          "$ref": "#/$defs/BooleanStateMapping",
+          "description": "The codes of `column` that mark a row scheduled (true) or not (false)."
+        }
+      },
+      "required": [
+        "column",
+        "mapping"
+      ],
+      "type": "object"
+    },
+    "SeriesColumnBinding": {
+      "additionalProperties": false,
+      "description": "Binds one source column to a declared event series (issue #52). The column is never read as a\nrunning per-row value by execution: binding lowers it to `series_event` records at each\nsubject's first row and at every value change (or, for a marker series, at each declared\noccurrence row). An `OCC` column is bound this way.",
+      "properties": {
+        "column": {
+          "description": "The source column lowered to the series' `series_event` records.",
+          "type": "string"
+        },
+        "declaration": {
+          "$ref": "#/$defs/SeriesDeclaration"
+        },
+        "level_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code to declared level. When empty, a categorical cell must spell a declared level.",
+          "type": "object"
+        },
+        "missing_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code (including the empty cell, `\"\"`) to declared missing state. A blank cell with no\ndeclared missing code is an error, never an inferred missing value.",
+          "type": "object"
+        },
+        "occurrence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BooleanStateMapping"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required for, and only for, a marker series: which codes mark an occurrence."
+        },
+        "unit_conversion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MultiplicativeUnitConversion"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required for, and only for, a numeric series; its canonical unit must equal the declared unit."
+        }
+      },
+      "required": [
+        "column",
+        "declaration"
+      ],
+      "type": "object"
+    },
+    "SeriesDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared event series. This is the event-series substrate for time-varying per-subject\nvalues (issue #52): occasion rules consume series, and — for a genuinely time-invariant value\n— see [`CovariateDeclaration`] instead. A series backing a `covariate` expression read is\nresolved between its own declared occurrences per whatever imputation method the *model*\ndeclares (`mantra_model::ScientificModel::covariates`, issue #60, Stage 2/3) — never a property\nof this declaration: how to interpolate a time-varying value is a modeling assumption, not a\nfact about what was measured, so it lives with the model, not the data (see\n`docs/model-ir.md`'s covariate section).",
+      "properties": {
+        "id": {
+          "description": "The series' id, nonempty and unique among the document's series; an occasion rule, a\nclock anchor or a model's covariate read names the series by it.",
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "SourceDescription": {
+      "additionalProperties": false,
+      "description": "The source dataset and the metadata documents the request was written from.",
+      "properties": {
+        "dataset": {
+          "description": "The dataset's name (`ADPPK`, `ADPPKPOOL`), as the report prints it.",
+          "type": "string"
+        },
+        "digest": {
+          "description": "The SHA-256 of the CSV the request was written for. Where given, another file is refused.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "metadata": {
+          "description": "The documents that say what a CSV cannot: labels, units, code lists. At least one.",
+          "items": {
+            "$ref": "#/$defs/MetadataReference"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "dataset",
+        "metadata"
+      ],
+      "type": "object"
+    },
+    "SourceStandard": {
+      "additionalProperties": false,
+      "description": "The CDISC document the source declares it follows. Conformance to it is not evaluated.",
+      "properties": {
+        "implementation_guide": {
+          "description": "`1.0`, the only implementation guide version read.",
+          "type": "string"
+        },
+        "name": {
+          "description": "`ADPPK`, the only structure read.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "implementation_guide"
+      ],
+      "type": "object"
+    },
+    "StateStartRule": {
+      "description": "Where a subject's state begins when the source has no state-start row (issue #428).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "At the subject's earliest dose, observation or measurement where that is before time zero;\na subject with none before zero begins at zero, as without the rule.",
+          "properties": {
+            "rule": {
+              "const": "earliest_record",
+              "type": "string"
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "At one time for every subject, in `units.time`'s source unit.",
+          "properties": {
+            "rule": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "time": {
+              "description": "The time. It may be negative only under a declared `timeline`, and may not follow any\ndose or observation of any subject.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "rule",
+            "time"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SubjectKey": {
+      "description": "The identity of a bound subject.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The subject identifier alone. One identifier under two studies is a collision and is\nrefused, unless it is declared to be one person.",
+          "properties": {
+            "rule": {
+              "const": "subject",
+              "type": "string"
+            },
+            "shared_across_studies": {
+              "description": "The identifiers that are one person in several studies, whose rows are one subject.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The study identifier, the separator and the subject identifier, for sources whose subject\nidentifiers repeat between studies.",
+          "properties": {
+            "rule": {
+              "const": "study_and_subject",
+              "type": "string"
+            },
+            "separator": {
+              "description": "Nonempty text between the two. Two pairs that join to one text are refused.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "rule",
+            "separator"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TieRule": {
+      "oneOf": [
+        {
+          "const": "refuse",
+          "description": "They are ambiguous and refused.",
+          "type": "string"
+        },
+        {
+          "const": "record_sequence",
+          "description": "They are kept, in the order of the record sequence column.",
+          "type": "string"
+        }
+      ]
+    },
+    "TimeDeclaration": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A numeric elapsed time from first exposure (`AFRLT`). A time since the previous dose\n(`APRLT`, `NPRLT`) is refused by name: it is not cumulative.",
+          "properties": {
+            "column": {
+              "description": "The elapsed-time column.",
+              "type": "string"
+            },
+            "from": {
+              "const": "elapsed",
+              "type": "string"
+            },
+            "nominal": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NominalTime"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The nominal time in the same frame (`NFRLT`)."
+            },
+            "origin": {
+              "$ref": "#/$defs/TimelineOrigin",
+              "description": "What time zero is (`first_exposure`), written into the bound document's timeline."
+            }
+          },
+          "required": [
+            "from",
+            "column",
+            "origin"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A complete local timestamp (`ADTM` as text), made elapsed time from each subject's origin\nreading by the generic calendar binding.",
+          "properties": {
+            "calendar": {
+              "$ref": "#/$defs/CalendarBinding",
+              "description": "The format, zone, fold rule and origin column."
+            },
+            "column": {
+              "description": "The timestamp column. A partial date is refused, never completed.",
+              "type": "string"
+            },
+            "from": {
+              "const": "timestamp",
+              "type": "string"
+            },
+            "origin": {
+              "$ref": "#/$defs/TimelineOrigin",
+              "description": "What the origin reading is."
+            }
+          },
+          "required": [
+            "from",
+            "column",
+            "calendar",
+            "origin"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TimelineOrigin": {
+      "additionalProperties": false,
+      "description": "The named event that event time zero is (`first_dose`, `randomization`, ...).",
+      "properties": {
+        "description": {
+          "description": "A free-text account of the origin. Absent, the name alone states it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "The nonempty name of the event that time zero is (`first_dose`, `randomization`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "UnitDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "conversion": {
+          "$ref": "#/$defs/MultiplicativeUnitConversion"
+        },
+        "stated": {
+          "$ref": "#/$defs/UnitStatement"
+        }
+      },
+      "required": [
+        "conversion",
+        "stated"
+      ],
+      "type": "object"
+    },
+    "UnitDefinitionsReference": {
+      "additionalProperties": false,
+      "description": "A unit-definitions document named by its digest (issue #240).",
+      "properties": {
+        "digest": {
+          "description": "The canonical SHA-256 of the `mantra.unit-definitions/v1alpha1` document.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest"
+      ],
+      "type": "object"
+    },
+    "UnitStatement": {
+      "description": "Where a unit was stated. A CSV carries no labels, so a unit is read from a column of the source\nor from a named metadata document, never assumed.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A unit column (`RLTU`). Every row the quantity is read on must carry one of `codes`.",
+          "properties": {
+            "by": {
+              "const": "column",
+              "type": "string"
+            },
+            "codes": {
+              "description": "The texts that spell `conversion.source_unit`.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "column": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "by",
+            "column",
+            "codes"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A document of `source.metadata`, by id.",
+          "properties": {
+            "by": {
+              "const": "metadata",
+              "type": "string"
+            },
+            "reference": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "by",
+            "reference"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ValueCopy": {
+      "additionalProperties": false,
+      "description": "The second copy of the observed value and what counts as equal.",
+      "properties": {
+        "column": {
+          "description": "The column held to the value column on every row.",
+          "type": "string"
+        },
+        "relative_tolerance": {
+          "description": "The largest relative difference still equal; `0` for the same number.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "column",
+        "relative_tolerance"
+      ],
+      "type": "object"
+    },
+    "ValuePlaceholder": {
+      "description": "What stands for \"not quantified\" in the value column of a flagged row; it is dropped, never\nscored.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "These cell texts.",
+          "properties": {
+            "kind": {
+              "const": "tokens",
+              "type": "string"
+            },
+            "tokens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "tokens"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The row's own limit.",
+          "properties": {
+            "kind": {
+              "const": "limit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.adppk-import/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A declared reading of one CSV table laid out after CDISC ADPPK, expanded once into an ordinary\ndata-binding profile and a normalization plan (`docs/adppk-import.md`, issue #428).",
+  "properties": {
+    "analytes": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AnalyteDeclaration"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The analyte column and the model endpoint each analyte is. Absent, the source must hold\none analyte and the bound records name no endpoint."
+    },
+    "code_pairs": {
+      "description": "Further character/numeric code pairs to hold to one-to-one; the pairs the guide names and\nthis importer reads are held without being listed.",
+      "items": {
+        "$ref": "#/$defs/CodePair"
+      },
+      "type": "array"
+    },
+    "covariates": {
+      "$ref": "#/$defs/AdppkCovariates",
+      "default": {},
+      "description": "Per-subject values, each declared as the generic binding declares it."
+    },
+    "dosing": {
+      "$ref": "#/$defs/DosingDeclaration",
+      "description": "The dose fields and routes."
+    },
+    "event_order": {
+      "$ref": "#/$defs/EventOrder",
+      "description": "How records at one time are ordered."
+    },
+    "events": {
+      "$ref": "#/$defs/EventDeclaration",
+      "description": "The event class of each row."
+    },
+    "id": {
+      "description": "A nonempty name for the request, carried into the resolved binding profile's id.",
+      "type": "string"
+    },
+    "identity": {
+      "$ref": "#/$defs/IdentityDeclaration",
+      "description": "Who each row belongs to."
+    },
+    "imputation_flags": {
+      "description": "Columns that say a value was imputed, listed in the report row by row.",
+      "items": {
+        "$ref": "#/$defs/ImputationFlag"
+      },
+      "type": "array"
+    },
+    "inactive_columns": {
+      "description": "Structural columns the source carries but does not use (`SS`, `RESET`): every cell must\nhold a declared inactive code, and the column is then normalized away and counted.",
+      "items": {
+        "$ref": "#/$defs/InactiveColumn"
+      },
+      "type": "array"
+    },
+    "missing_tokens": {
+      "description": "Cell texts that mean \"no value\" in a value, limit, dose, time or reason column (`\"\"` and\n`\".\"` for a table exported from SAS). A blank that is not listed is refused.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "observations": {
+      "$ref": "#/$defs/ObservationDeclaration",
+      "description": "The observed value, its flags and limits, and the rules that resolve its state."
+    },
+    "profile_revision": {
+      "description": "The revision of MANTRA's own reading of the guide (the state table, the column registry,\nthe refusals); 1 is the only one. It is not a version of the CDISC standard.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "retained_columns": {
+      "description": "Columns kept in the import report beside each row, and read by nothing.",
+      "items": {
+        "$ref": "#/$defs/RetainedColumn"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.adppk-import/v1alpha1"
+    },
+    "source": {
+      "$ref": "#/$defs/SourceDescription",
+      "description": "The dataset and the metadata its units and codes were read from."
+    },
+    "source_standard": {
+      "$ref": "#/$defs/SourceStandard",
+      "description": "The CDISC document the source says it follows."
+    },
+    "state_start": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StateStartRule"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Where each subject's state begins. Required in effect where a record is before the first\ndose: a record before the state start is refused."
+    },
+    "time": {
+      "$ref": "#/$defs/TimeDeclaration",
+      "description": "The event time and its origin."
+    },
+    "unit_definitions": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UnitDefinitionsReference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The unit definitions the conversions are checked against, by digest (issue #240)."
+    },
+    "units": {
+      "$ref": "#/$defs/AdppkUnits",
+      "description": "The unit of every quantity, with where it was stated."
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "profile_revision",
+    "source_standard",
+    "source",
+    "missing_tokens",
+    "identity",
+    "time",
+    "events",
+    "event_order",
+    "observations",
+    "dosing",
+    "units"
+  ],
+  "title": "MANTRA CDISC ADPPK import request",
+  "type": "object"
+}

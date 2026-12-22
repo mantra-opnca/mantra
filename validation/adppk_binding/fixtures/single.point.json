@@ -1,0 +1,21 @@
+{
+  "schema_version": "mantra.evaluation-point/v1alpha1",
+  "parameters": {
+    "KA": 0.9,
+    "CLNR": 1.4,
+    "SLOPE": 0.045,
+    "V": 44.0,
+    "SD": 0.2
+  },
+  "covariance": [
+    [
+      0.12,
+      0.02
+    ],
+    [
+      0.02,
+      0.06
+    ]
+  ],
+  "eta": "mode"
+}

@@ -1,0 +1,313 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "series": [
+    {
+      "id": "CRCL",
+      "value": {
+        "type": "numeric",
+        "unit": "mL/min"
+      },
+      "missingness": {
+        "policy": "forbidden"
+      }
+    }
+  ],
+  "covariates": [
+    {
+      "id": "WTBL",
+      "value": {
+        "type": "numeric",
+        "unit": "kg"
+      },
+      "missingness": {
+        "policy": "forbidden"
+      }
+    },
+    {
+      "id": "SEX",
+      "value": {
+        "type": "categorical",
+        "levels": [
+          "female",
+          "male"
+        ]
+      },
+      "missingness": {
+        "policy": "forbidden"
+      }
+    }
+  ],
+  "timeline": {
+    "origin": {
+      "name": "first_exposure"
+    }
+  },
+  "records": [
+    {
+      "subject": "DEMO-101-001",
+      "time": -0.5,
+      "order": null,
+      "source_row": 0,
+      "kind": "state_start"
+    },
+    {
+      "subject": "DEMO-101-001",
+      "time": -0.5,
+      "order": 0,
+      "source_row": 0,
+      "kind": "series_event",
+      "series": "CRCL",
+      "value": 96.0
+    },
+    {
+      "subject": "DEMO-101-001",
+      "time": -0.5,
+      "order": null,
+      "source_row": 0,
+      "kind": "covariate_value",
+      "covariate": "WTBL",
+      "value": 72.5
+    },
+    {
+      "subject": "DEMO-101-001",
+      "time": -0.5,
+      "order": null,
+      "source_row": 0,
+      "kind": "covariate_value",
+      "covariate": "SEX",
+      "value": "female"
+    },
+    {
+      "subject": "DEMO-101-001",
+      "time": -0.5,
+      "order": 0,
+      "source_row": 0,
+      "nominal_time": 0.0,
+      "kind": "censored_observation",
+      "lloq": 0.05
+    },
+    {
+      "subject": "DEMO-101-001",
+      "time": 0.0,
+      "order": 10000,
+      "source_row": 1,
+      "nominal_time": 0.0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "DEMO-101-001",
+      "time": 1.0,
+      "order": 0,
+      "source_row": 2,
+      "nominal_time": 1.0,
+      "kind": "observation",
+      "value": 1.25
+    },
+    {
+      "subject": "DEMO-101-001",
+      "time": 4.25,
+      "order": 0,
+      "source_row": 3,
+      "nominal_time": 4.0,
+      "kind": "observation",
+      "value": 1.5
+    },
+    {
+      "subject": "DEMO-101-001",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 4,
+      "kind": "series_event",
+      "series": "CRCL",
+      "value": 84.0
+    },
+    {
+      "subject": "DEMO-101-001",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 4,
+      "nominal_time": 12.0,
+      "kind": "observation",
+      "value": 0.625
+    },
+    {
+      "subject": "DEMO-101-001",
+      "time": 24.0,
+      "order": 0,
+      "source_row": 5,
+      "nominal_time": 24.0,
+      "kind": "missing_observation"
+    },
+    {
+      "subject": "DEMO-101-002",
+      "time": -0.25,
+      "order": null,
+      "source_row": 6,
+      "kind": "state_start"
+    },
+    {
+      "subject": "DEMO-101-002",
+      "time": -0.25,
+      "order": 0,
+      "source_row": 6,
+      "kind": "series_event",
+      "series": "CRCL",
+      "value": 110.0
+    },
+    {
+      "subject": "DEMO-101-002",
+      "time": -0.25,
+      "order": null,
+      "source_row": 6,
+      "kind": "covariate_value",
+      "covariate": "WTBL",
+      "value": 88.0
+    },
+    {
+      "subject": "DEMO-101-002",
+      "time": -0.25,
+      "order": null,
+      "source_row": 6,
+      "kind": "covariate_value",
+      "covariate": "SEX",
+      "value": "male"
+    },
+    {
+      "subject": "DEMO-101-002",
+      "time": -0.25,
+      "order": 0,
+      "source_row": 6,
+      "nominal_time": 0.0,
+      "kind": "censored_observation",
+      "lloq": 0.05
+    },
+    {
+      "subject": "DEMO-101-002",
+      "time": 0.0,
+      "order": 10000,
+      "source_row": 7,
+      "nominal_time": 0.0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "DEMO-101-002",
+      "time": 1.5,
+      "order": 0,
+      "source_row": 8,
+      "nominal_time": 1.0,
+      "kind": "censored_observation",
+      "direction": "right",
+      "uloq": 2.0
+    },
+    {
+      "subject": "DEMO-101-002",
+      "time": 4.0,
+      "order": 0,
+      "source_row": 9,
+      "nominal_time": 4.0,
+      "kind": "observation",
+      "value": 1.375
+    },
+    {
+      "subject": "DEMO-101-002",
+      "time": 12.0,
+      "order": 0,
+      "source_row": 10,
+      "nominal_time": 12.0,
+      "kind": "excluded_observation",
+      "value": 0.5,
+      "reason": "Haemolysed sample"
+    },
+    {
+      "subject": "DEMO-101-002",
+      "time": 48.0,
+      "order": 0,
+      "source_row": 11,
+      "nominal_time": 48.0,
+      "kind": "censored_observation",
+      "lloq": 0.05
+    },
+    {
+      "subject": "DEMO-101-003",
+      "time": 0.0,
+      "order": null,
+      "source_row": 12,
+      "kind": "covariate_value",
+      "covariate": "WTBL",
+      "value": 61.0
+    },
+    {
+      "subject": "DEMO-101-003",
+      "time": 0.0,
+      "order": null,
+      "source_row": 12,
+      "kind": "covariate_value",
+      "covariate": "SEX",
+      "value": "female"
+    },
+    {
+      "subject": "DEMO-101-003",
+      "time": 0.0,
+      "order": 10000,
+      "source_row": 12,
+      "kind": "series_event",
+      "series": "CRCL",
+      "value": 75.0
+    },
+    {
+      "subject": "DEMO-101-003",
+      "time": 0.0,
+      "order": 10000,
+      "source_row": 12,
+      "nominal_time": 0.0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "DEMO-101-003",
+      "time": 2.0,
+      "order": 0,
+      "source_row": 13,
+      "nominal_time": 2.0,
+      "kind": "observation",
+      "value": 1.125
+    },
+    {
+      "subject": "DEMO-101-003",
+      "time": 8.0,
+      "order": 0,
+      "source_row": 14,
+      "kind": "series_event",
+      "series": "CRCL",
+      "value": 62.5
+    },
+    {
+      "subject": "DEMO-101-003",
+      "time": 8.0,
+      "order": 0,
+      "source_row": 14,
+      "nominal_time": 8.0,
+      "kind": "observation",
+      "value": 0.875
+    },
+    {
+      "subject": "DEMO-101-003",
+      "time": 24.0,
+      "order": 0,
+      "source_row": 15,
+      "nominal_time": 24.0,
+      "kind": "observation",
+      "value": 0.25
+    }
+  ]
+}

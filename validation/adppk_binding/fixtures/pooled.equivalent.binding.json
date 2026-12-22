@@ -1,0 +1,154 @@
+{
+  "schema_version": "mantra.data-binding/v1alpha2",
+  "id": "adppk-pooled-equivalent",
+  "columns": {
+    "id": "ID",
+    "time": "TIME",
+    "evid": "EVID",
+    "amt": "AMT",
+    "dv": "DV",
+    "mdv": "MDV",
+    "cens": "CENS",
+    "cens_direction": "CDIR",
+    "lloq": "LLOQ",
+    "uloq": "ULOQ",
+    "exclusion_reason": "REASON",
+    "order": "ORDER",
+    "rate": "RATE",
+    "addl": "ADDL",
+    "ii": "II",
+    "route": "RT",
+    "endpoint": "ANALYTE"
+  },
+  "event_codes": {
+    "0": "observation",
+    "1": "dose"
+  },
+  "mdv_mapping": {
+    "true_values": [
+      "1"
+    ],
+    "false_values": [
+      "0"
+    ]
+  },
+  "cens_mapping": {
+    "true_values": [
+      "1"
+    ],
+    "false_values": [
+      "0"
+    ]
+  },
+  "cens_direction_mapping": {
+    "L": "left",
+    "R": "right"
+  },
+  "units": {
+    "time": {
+      "source_unit": "h",
+      "canonical_unit": "h",
+      "factor": 1.0
+    },
+    "amount": {
+      "source_unit": "mg",
+      "canonical_unit": "mg",
+      "factor": 1.0
+    },
+    "concentration": {
+      "source_unit": "mg/L",
+      "canonical_unit": "mg/L",
+      "factor": 1.0
+    },
+    "rate": {
+      "source_unit": "mg/h",
+      "canonical_unit": "mg/h",
+      "factor": 1.0
+    }
+  },
+  "timeline": {
+    "origin": {
+      "name": "first_exposure"
+    }
+  },
+  "route_mappings": {
+    "B": "bolus",
+    "I": "infusion",
+    "X": "extravascular"
+  },
+  "endpoint_mappings": {
+    "PARENT": "PARENT",
+    "METABOLITE": "METABOLITE"
+  },
+  "covariate_columns": [
+    {
+      "column": "WTBL",
+      "declaration": {
+        "id": "WTBL",
+        "value": {
+          "type": "numeric",
+          "unit": "kg"
+        },
+        "missingness": {
+          "policy": "forbidden"
+        }
+      },
+      "unit_conversion": {
+        "source_unit": "kg",
+        "canonical_unit": "kg",
+        "factor": 1.0
+      }
+    },
+    {
+      "column": "STUDY",
+      "declaration": {
+        "id": "STUDY",
+        "value": {
+          "type": "categorical",
+          "levels": [
+            "DEMO-201",
+            "DEMO-202"
+          ]
+        },
+        "missingness": {
+          "policy": "forbidden"
+        }
+      }
+    }
+  ],
+  "series_columns": [
+    {
+      "column": "OCC",
+      "declaration": {
+        "id": "OCC",
+        "value": {
+          "type": "categorical",
+          "levels": [
+            "1",
+            "2",
+            "3"
+          ]
+        },
+        "missingness": {
+          "policy": "forbidden"
+        }
+      }
+    }
+  ],
+  "dose_tag_columns": [
+    {
+      "column": "FORM",
+      "declaration": {
+        "id": "FORM",
+        "levels": [
+          "solution",
+          "tablet",
+          "capsule"
+        ],
+        "missingness": {
+          "policy": "forbidden"
+        }
+      }
+    }
+  ]
+}

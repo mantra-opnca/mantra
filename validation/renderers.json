@@ -14,6 +14,11 @@
   "write": true
  },
  {
+  "script": "render_adppk_binding.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_analytical.py",
   "args": [],
   "write": true

@@ -88,6 +88,19 @@ source-row layout but includes canonical units, multiplicity, event order, route
 and observation states. A fatal binding emits no partial event document and exits nonzero;
 the failure report is still written when requested.
 
+**Observation units per row (issue #428).** `columns.observation_unit` names a unit column and
+`observation_units` gives a conversion for each of its codes, all to one canonical unit. A row's DV
+and its limits are converted by the row's own code, in place of the profile's concentration
+conversion. An unlisted code is fatal, and a blank one is accepted only where the row has no
+value and is not censored. The report counts each conversion as `observation_and_lloq[CODE]`.
+
+**A state start by rule (issue #428).** `state_start: {"rule": "earliest_record"}` or `{"rule":
+"fixed", "time": -1.0}` places each subject's state start with no marker row, for a source whose
+predose samples have negative times. Both fields need `mantra.data-binding/v1alpha2`.
+
+**CDISC ADPPK tables (issue #428).** `mantra bind-data SOURCE.csv --adppk-request REQUEST.json`
+expands a declared request into a profile of this kind and binds through it: `docs/adppk-import.md`.
+
 ## Declared series and dose-tag columns
 
 A v1alpha2 profile may bind source columns to **declared event series** (`series_columns`) and
