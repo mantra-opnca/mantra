@@ -477,7 +477,7 @@ The engine now answers such a probe from the compiled structural pattern
 
 With the fix, sparse BDF is faster than dense at value at every size (at least 2.5x at 256 cells
 and 4x at 512)
-and at first order from 64 cells. Rodas4's sparse path, MANTRA's own stepper, still builds a large
+and at first order from 128 cells (about even at 64). Rodas4's sparse path, MANTRA's own stepper, still builds a large
 factor (447 MB at 128 cells); it was not part of the fix. The explicit stepper exceeds its step
 budget at 128 cells, because the stiffness grows as $N^2$.
 

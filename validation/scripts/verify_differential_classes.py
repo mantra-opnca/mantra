@@ -273,7 +273,7 @@ def check_pde(pde, claim):
     value_pairs = [(median("bdf", "dense", 0, n), median("bdf", "sparse", 0, n)) for n in sorted({r["cells"] for r in cost})]
     claim("sparse is faster than dense under BDF at value at every size", all(s < d for d, s in value_pairs if d and s))
     first_pairs = [(n, median("bdf", "dense", 1, n), median("bdf", "sparse", 1, n)) for n in sorted({r["cells"] for r in cost})]
-    claim("sparse is faster than dense under BDF at first order from 64 cells", all(s < d for n, d, s in first_pairs if d and s and n >= 64))
+    claim("sparse is faster than dense under BDF at first order from 128 cells", all(s < d for n, d, s in first_pairs if d and s and n >= 128))
     sizes = sorted({r["cells"] for r in cost})
     ratio = {n: d / s for n, (d, s) in zip(sizes, value_pairs) if d and s}
     claim("sparse is at least 2.5x faster than dense under BDF at value at 256 cells and 4x at 512", ratio.get(256, 0) >= 2.5 and ratio.get(512, 0) >= 4)
