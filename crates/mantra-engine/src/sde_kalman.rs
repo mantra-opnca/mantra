@@ -1052,7 +1052,7 @@ fn joint_moments(
         match prediction.record_state {
             PredictionRecordState::Observed => {}
             PredictionRecordState::Missing | PredictionRecordState::Excluded => continue,
-            _ => {
+            PredictionRecordState::Censored | PredictionRecordState::Aggregate => {
                 return Err(MantraError::Unsupported(
                     "the joint-covariance information scores observed records only (issue #22)"
                         .into(),
