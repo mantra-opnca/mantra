@@ -20,6 +20,11 @@ the summed divergence of the posteriors from the conditional distributions. It i
 marginal likelihood, and it is not compared with a `LaplaceContinuous` value: score both points
 with one `importance-sampling` evaluation.
 
+Under a population prior ([`population-priors.md`](population-priors.md)) the stage minimizes
+`map(GaussianVariationalBound)`: the prior's negative log density is added once, and
+`population_prior` holds both parts. The closed-form Omega and mean update does not read the prior,
+so it is kept only where it also lowers the sum.
+
 The divergence is exact. The expectation is taken over reparameterized draws, `w = m + A e`.
 
 ## Five separate choices
@@ -74,7 +79,7 @@ L-BFGS took 903 and `alternating` by gradient alone 1380. All reach the same poi
 
 ## Refused
 
-Population priors, occasion, group and period effects, covariance blocks shared by `same`, FREM,
+Occasion, group and period effects, covariance blocks shared by `same`, FREM,
 model-triggered events, likelihoods that are not continuous, a plan with no random effect, and
 uncertainty options. Each is refused by name.
 

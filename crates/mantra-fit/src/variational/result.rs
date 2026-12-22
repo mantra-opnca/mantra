@@ -46,6 +46,9 @@ pub struct VariationalIteration {
     pub observation: f64,
     /// The summed divergence of the posteriors from the prior.
     pub divergence: f64,
+    /// `-ln pi` of the fit's population prior there; absent without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_prior: Option<f64>,
     pub population_gradient_norm: f64,
     pub posterior_gradient_norm: f64,
     /// Subject gradient evaluations, each over every draw.
@@ -80,14 +83,18 @@ pub struct VariationalFitResult {
     #[schemars(with = "serde_json::Value")]
     pub model: ScientificModel,
     /// The bound at the reported point, estimated on draws no step read: a Monte Carlo estimate of
-    /// a bound on the marginal negative log-likelihood, not that likelihood.
+    /// a bound on the marginal negative log-likelihood, not that likelihood. Under a population
+    /// prior it is `map(GaussianVariationalBound)`, the prior's negative log density added.
     pub objective: f64,
     pub objective_standard_error: f64,
-    /// `objective`'s two parts.
+    /// The bound's two parts.
     pub expected_observation: f64,
     pub divergence: f64,
     /// The bound at the reported point on the run's own draws.
     pub training_objective: f64,
+    /// The population prior and its parts of `objective` (issue #202).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
     pub converged: bool,
     pub stop: VariationalStop,
     pub finite_accepted_point: bool,

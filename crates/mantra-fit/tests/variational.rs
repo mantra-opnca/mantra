@@ -155,6 +155,70 @@ fn the_structured_bound_is_tight_on_a_linear_gaussian_model() {
     }
 }
 
+/// The structured bound is the exact marginal here, so under a population prior the stage must land
+/// on the maximum a posteriori fit of the marginal objective, exact on this model.
+#[test]
+fn under_a_population_prior_the_tight_bound_gives_the_marginal_map_estimate() {
+    let (_, population) = lmm_data(20);
+    let start = plan(LMM_MODEL);
+    let ids = start.free_fixed_parameter_ids();
+    let chart = start
+        .model
+        .parameters
+        .iter()
+        .find(|p| p.id == ids[0])
+        .unwrap()
+        .domain
+        .chart_name();
+    // Two prior standard deviations of 0.05 away from the start: strong enough to move the fit.
+    let mean = start.free_fixed_coordinates()[0] + 0.1;
+    let prior: mantra_fit::population_prior::PopulationPriorDocument =
+        serde_json::from_value(serde_json::json!({
+            "schema_version": "mantra.population-prior/v1alpha1",
+            "factors": [{"kind": "scalar", "parameter": ids[0], "measure": "chart",
+                         "chart": chart,
+                         "family": {"kind": "normal", "mean": mean, "dispersion": {"sd": 0.05}}}]
+        }))
+        .unwrap();
+    let marginal = mantra_fit::fit_with_optimizer(
+        mantra_fit::OptimizerKind::Lbfgs,
+        &start,
+        &population,
+        &RuntimePolicy::default(),
+        &FitConfig {
+            max_iterations: 500,
+            gradient_tolerance: 1e-7,
+            objective_tolerance: 1e-15,
+            population_prior: Some(Box::new(prior.clone())),
+            ..FitConfig::default()
+        },
+    )
+    .unwrap();
+    let result = fit_variational(
+        &start,
+        &population,
+        &RuntimePolicy::default(),
+        &FitConfig {
+            population_prior: Some(Box::new(prior)),
+            ..config(tight())
+        },
+    )
+    .unwrap();
+    assert_eq!(result.stop, VariationalStop::Stationary);
+    let expected = point_of(&serde_json::to_value(&marginal.model).unwrap());
+    let difference = worst(&fitted(&result), &expected);
+    assert!(difference < 1e-5, "{difference:e}");
+    // The prior moved the estimate, so an ignored prior would fail above.
+    assert!(worst(&fitted(&fit(tight(), &population)), &expected) > 1e-2);
+    assert!((result.training_objective - marginal.objective).abs() < 1e-6);
+    let record = result.population_prior.unwrap();
+    assert_eq!(record.objective, "map(GaussianVariationalBound)");
+    assert_eq!(
+        record.components.total.to_bits(),
+        result.objective.to_bits()
+    );
+}
+
 /// Every schedule and optimizer descends one objective, so each ends at the same point.
 #[test]
 fn every_schedule_reaches_the_same_point() {

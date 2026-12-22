@@ -170,7 +170,8 @@ schedule, optimizer and gradient route are five separate declarations; the route
 only) is runtime policy and is reported. Only `stationary` on fixed, moment-matched draws is
 converged; a trial point where any draw fails is refused and counted, never averaged without it. The
 natural gradient is the exact Fisher step in the posterior's own chart, so its zeros are the ordinary
-gradient's. The bound is never ranked against a Laplace value: one importance evaluation scores both.
+gradient's. The bound is never ranked against a Laplace value: one importance evaluation scores both. A
+population prior is added once, to `map(GaussianVariationalBound)`.
 Alternating updates of network weights and the other coordinates (issue #177,
 `FitConfig::block_schedule`, `--block-schedule`, `mantra-fit`'s `block_schedule.rs`) are a declared
 schedule of `bfgs`/`lbfgs` on the unchanged marginal objective, converged on the joint gradient;

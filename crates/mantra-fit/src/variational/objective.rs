@@ -71,13 +71,17 @@ impl SubjectTerm {
 pub struct BoundValue {
     pub observation: f64,
     pub divergence: f64,
+    /// `-ln pi` of the fit's population prior, once per population; zero without one.
+    pub population_prior: f64,
+    /// Of the three parts together.
     pub population_gradient: Vec<f64>,
     pub subjects: Vec<SubjectTerm>,
 }
 
 impl BoundValue {
+    /// What the stage minimizes: the bound, and the population prior where one is declared.
     pub fn value(&self) -> f64 {
-        self.observation + self.divergence
+        self.observation + self.divergence + self.population_prior
     }
 }
 
@@ -253,6 +257,7 @@ impl<'a> VariationalObjective<'a> {
         BoundValue {
             observation: observation.finish(),
             divergence: divergence.finish(),
+            population_prior: 0.0,
             population_gradient: gradient.finish(),
             subjects,
         }

@@ -20,6 +20,7 @@ use crate::expectation_maximization::{
     SufficientStatistics,
 };
 use crate::geometric_uncertainty::{apply_coordinates_of, coordinates_of};
+use crate::population_prior::{BoundPopulationPrior, VectorOrder};
 use crate::{FitConfig, OptimizerKind};
 use mantra_data::SegmentedPopulation;
 use mantra_engine::conditional_sampler::subject_whitening;
@@ -90,8 +91,22 @@ struct Point {
     value: BoundValue,
 }
 
+/// `value`, a population prior's term at `coordinates` added once.
+fn with_prior(
+    mut value: BoundValue,
+    prior: Option<&BoundPopulationPrior>,
+    coordinates: &[f64],
+) -> Result<BoundValue> {
+    if let Some(prior) = prior {
+        value.population_prior = prior.value(coordinates)?;
+        prior.add_gradient(coordinates, &mut value.population_gradient)?;
+    }
+    Ok(value)
+}
+
 struct Driver<'a> {
     objective: VariationalObjective<'a>,
+    prior: Option<BoundPopulationPrior>,
     rules: &'a VariationalPolicy,
     /// The bound plan every coordinate vector is applied to.
     base: ExecutableModelPlan,
@@ -174,7 +189,11 @@ impl Driver<'_> {
     fn evaluate(&mut self, coordinates: Vec<f64>, posteriors: Vec<Vec<f64>>) -> Result<Point> {
         self.subject_evaluations += self.subjects();
         let plan = self.plan_at(&coordinates)?;
-        let value = self.objective.evaluate(&plan, &posteriors)?;
+        let value = with_prior(
+            self.objective.evaluate(&plan, &posteriors)?,
+            self.prior.as_ref(),
+            &coordinates,
+        )?;
         Ok(Point {
             coordinates,
             plan,
@@ -212,7 +231,11 @@ impl Driver<'_> {
             posteriors.push(subject.parameters);
             terms.push(subject.term);
         }
-        let value = self.objective.total(terms);
+        let value = with_prior(
+            self.objective.total(terms),
+            self.prior.as_ref(),
+            &coordinates,
+        )?;
         Ok(Point {
             coordinates,
             plan,
@@ -726,11 +749,22 @@ fn fit_in_region(
     )?;
     let gradient_route = objective.point(initial)?.route();
     let coordinates = coordinates_of(initial)?;
-    let value = objective.evaluate(initial, &posteriors)?;
+    let prior = crate::population_prior::bound_for(
+        config,
+        initial,
+        crate::read_coordinates(initial)?.layout(),
+        VectorOrder::Theta,
+    )?;
+    let value = with_prior(
+        objective.evaluate(initial, &posteriors)?,
+        prior.as_ref(),
+        &coordinates,
+    )?;
     let shared = coordinates.len();
     let total = shared + population.subjects.len() * rules.family.parameters(k);
     let mut driver = Driver {
         objective,
+        prior,
         rules: &rules,
         base: initial.clone(),
         floor,
@@ -769,6 +803,7 @@ fn fit_in_region(
         )?;
     }
     let fixed = rules.draw_rule == DrawRule::Fixed;
+    let prior_declared = driver.prior.is_some();
     let mut trace: Vec<VariationalIteration> = Vec::new();
     let mut stop = VariationalStop::Budget;
     let (mut evaluations, mut failed) = (0, 0);
@@ -779,6 +814,7 @@ fn fit_in_region(
             iteration,
             observation: driver.point.value.observation,
             divergence: driver.point.value.divergence,
+            population_prior: prior_declared.then_some(driver.point.value.population_prior),
             population_gradient_norm,
             posterior_gradient_norm,
             subject_evaluations: driver.subject_evaluations - evaluations,
@@ -811,11 +847,20 @@ fn fit_in_region(
 
     let Driver {
         objective,
+        prior,
         point,
         subject_evaluations,
         ..
     } = driver;
     let closing = objective.estimate(&point.plan, &point.posteriors, rules.evaluation_draws)?;
+    let bound_value = closing.observation + closing.divergence;
+    let population_prior = prior
+        .map(|prior| {
+            prior
+                .record(&point.coordinates, GAUSSIAN_VARIATIONAL_BOUND, bound_value)
+                .map(Box::new)
+        })
+        .transpose()?;
     let mut boundary_diagnostics = vec![format!(
         "{GAUSSIAN_VARIATIONAL_BOUND} is the negative evidence lower bound under a {} posterior \
          per subject, estimated on {} draws no step read: never a marginal likelihood, and \
@@ -864,11 +909,14 @@ fn fit_in_region(
             _ => "none".into(),
         },
         gradient_route,
-        objective: closing.observation + closing.divergence,
+        objective: population_prior
+            .as_ref()
+            .map_or(bound_value, |record| record.components.total),
         objective_standard_error: closing.standard_error,
         expected_observation: closing.observation,
         divergence: closing.divergence,
         training_objective: point.value.value(),
+        population_prior,
         converged: stop.converged(),
         stop,
         finite_accepted_point: true,

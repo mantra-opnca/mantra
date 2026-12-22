@@ -22453,7 +22453,7 @@
           ]
         },
         "expected_observation": {
-          "description": "`objective`'s two parts.",
+          "description": "The bound's two parts.",
           "format": "double",
           "type": "number"
         },
@@ -22495,7 +22495,7 @@
         },
         "model": true,
         "objective": {
-          "description": "The bound at the reported point, estimated on draws no step read: a Monte Carlo estimate of\na bound on the marginal negative log-likelihood, not that likelihood.",
+          "description": "The bound at the reported point, estimated on draws no step read: a Monte Carlo estimate of\na bound on the marginal negative log-likelihood, not that likelihood. Under a population\nprior it is `map(GaussianVariationalBound)`, the prior's negative log density added.",
           "format": "double",
           "type": "number"
         },
@@ -22515,6 +22515,17 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "population_prior": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PopulationPriorRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The population prior and its parts of `objective` (issue #202)."
         },
         "posteriors": {
           "items": {
@@ -22605,6 +22616,14 @@
         "population_gradient_norm": {
           "format": "double",
           "type": "number"
+        },
+        "population_prior": {
+          "description": "`-ln pi` of the fit's population prior there; absent without one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "posterior_gradient_norm": {
           "format": "double",

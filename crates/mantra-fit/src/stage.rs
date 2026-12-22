@@ -926,7 +926,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
             let (active, held) = identities(&fit.model, fit.held.as_ref());
             StageHeader {
                 stage_id: stage_id.into(),
-                objective_name: fit.objective_name.clone(),
+                objective_name: map_name(fit.population_prior.as_deref(), &fit.objective_name),
                 population_objective: PopulationObjective::GaussianVariationalBound,
                 optimizer: fit.optimizer.clone(),
                 metric: fit.metric.clone(),
