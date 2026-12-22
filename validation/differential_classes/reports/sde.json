@@ -864,13 +864,13 @@
           0.7181930586594594,
           0.815522882269263
         ],
-        "seconds_gradient_pass": 0.000447208,
-        "seconds_hessian_pass": 0.000442667,
+        "seconds_gradient_pass": 0.000483333,
+        "seconds_hessian_pass": 0.000461166,
         "third_order": {
           "carrier": "HigherOrderDual (dense, through order 4 as the literal default)",
           "gradient_max_scaled_difference_vs_first_order_pass": 6.553393908536625e-16,
           "hessian_max_scaled_difference_vs_second_order_pass": 8.457066388576997e-16,
-          "seconds": 0.002578125,
+          "seconds": 0.003365209,
           "third_derivative_max_scaled_difference_vs_central_differences_of_hessian": 5.80768322356482e-10,
           "third_derivatives": 20,
           "value_relative_difference_vs_first_order_pass": 0.0
@@ -963,13 +963,13 @@
           0.8735708149630184,
           1.3125653366143077
         ],
-        "seconds_gradient_pass": 0.00016125,
-        "seconds_hessian_pass": 0.000383166,
+        "seconds_gradient_pass": 0.0001595,
+        "seconds_hessian_pass": 0.000384166,
         "third_order": {
           "carrier": "HigherOrderDual (dense, through order 4 as the literal default)",
           "gradient_max_scaled_difference_vs_first_order_pass": 1.0163631487378636e-15,
           "hessian_max_scaled_difference_vs_second_order_pass": 2.850406556252254e-16,
-          "seconds": 0.002102959,
+          "seconds": 0.00212075,
           "third_derivative_max_scaled_difference_vs_central_differences_of_hessian": 2.394810257949526e-10,
           "third_derivatives": 20,
           "value_relative_difference_vs_first_order_pass": 0.0
@@ -1135,13 +1135,13 @@
           1.2582885778872723,
           -0.22346691390986706
         ],
-        "seconds_gradient_pass": 0.000256875,
-        "seconds_hessian_pass": 0.000614084,
+        "seconds_gradient_pass": 0.00024975,
+        "seconds_hessian_pass": 0.000618459,
         "third_order": {
           "carrier": "HigherOrderDual (dense, through order 4 as the literal default)",
           "gradient_max_scaled_difference_vs_first_order_pass": 1.1219943791857016e-15,
           "hessian_max_scaled_difference_vs_second_order_pass": 3.3399694074114765e-16,
-          "seconds": 0.003905916,
+          "seconds": 0.003878709,
           "third_derivative_max_scaled_difference_vs_central_differences_of_hessian": 2.253683749027421e-9,
           "third_derivatives": 20,
           "value_relative_difference_vs_first_order_pass": 0.0
@@ -1201,13 +1201,13 @@
           0.06312513804599396,
           0.21368946497140315
         ],
-        "seconds_gradient_pass": 0.000103583,
-        "seconds_hessian_pass": 0.0002445,
+        "seconds_gradient_pass": 0.000112333,
+        "seconds_hessian_pass": 0.000251459,
         "third_order": {
           "carrier": "HigherOrderDual (dense, through order 4 as the literal default)",
           "gradient_max_scaled_difference_vs_first_order_pass": 1.6167247429941347e-15,
           "hessian_max_scaled_difference_vs_second_order_pass": 4.170092005251532e-16,
-          "seconds": 0.001618792,
+          "seconds": 0.001644167,
           "third_derivative_max_scaled_difference_vs_central_differences_of_hessian": 2.574705046206764e-10,
           "third_derivatives": 20,
           "value_relative_difference_vs_first_order_pass": 0.0
@@ -1754,15 +1754,15 @@
         "replicates_differing_1_vs_8_threads": 0,
         "timings": [
           {
-            "seconds": 0.967856375,
+            "seconds": 1.0027625,
             "threads": 1
           },
           {
-            "seconds": 0.495006125,
+            "seconds": 0.500929167,
             "threads": 2
           },
           {
-            "seconds": 0.144441,
+            "seconds": 0.141812666,
             "threads": 8
           }
         ]
@@ -1894,7 +1894,7 @@
             "ou_weak_error_second_moment": 0.00024310522982329275
           }
         ],
-        "seconds": 0.037902542
+        "seconds": 0.037824291
       }
     },
     "scheme": "Euler-Maruyama on a declared solver grid (a fixed base grid refined dyadically); observations are off-grid branch steps that never feed back",
@@ -1974,5 +1974,5 @@
       ]
     }
   },
-  "total_seconds": 4.594324167
+  "total_seconds": 4.675028541
 }

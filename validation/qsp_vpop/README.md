@@ -72,7 +72,7 @@ depends. Which feature of that law the added target moved has not been examined.
 a held-out target is there to show. It is not a defect of the solve, which meets its targets.
 
 <!-- generated:qsp-vpop:begin -->
-Recorded at `de174fbf9b`, MANTRA under `--generic-ode-rtol 1e-11 --generic-ode-atol 1e-14`. The cohort: accepted 185, implausible 231, impossible_bounds 84. The true population kept 138306 of 200000 draws; the targets' standard errors stand for a clinical cohort of 120.
+Recorded at `c49803a965`, MANTRA under `--generic-ode-rtol 1e-11 --generic-ode-atol 1e-14`. The cohort: accepted 185, implausible 231, impossible_bounds 84. The true population kept 138306 of 200000 draws; the targets' standard errors stand for a clinical cohort of 120.
 
 | case | quantity | largest deviation or outcome | tolerance | holds |
 |---|---|---:|---:|---|

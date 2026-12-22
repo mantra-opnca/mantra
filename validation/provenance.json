@@ -750,6 +750,36 @@
    "recipe": "design-simest",
    "working_tree_dirty": false
   },
+  "validation/differential_classes/reports/dae.json": {
+   "finished": "2026-12-21T23:23:32Z",
+   "head": "c49803a96519c8ba835bf7c278ba356801f7bb0c",
+   "recipe": "differential-classes-spike",
+   "working_tree_dirty": false
+  },
+  "validation/differential_classes/reports/dae_sbml_algebraic.json": {
+   "finished": "2026-12-21T23:23:32Z",
+   "head": "c49803a96519c8ba835bf7c278ba356801f7bb0c",
+   "recipe": "differential-classes-spike",
+   "working_tree_dirty": false
+  },
+  "validation/differential_classes/reports/dde.json": {
+   "finished": "2026-12-21T23:23:32Z",
+   "head": "c49803a96519c8ba835bf7c278ba356801f7bb0c",
+   "recipe": "differential-classes-spike",
+   "working_tree_dirty": false
+  },
+  "validation/differential_classes/reports/pde.json": {
+   "finished": "2026-12-21T23:23:32Z",
+   "head": "c49803a96519c8ba835bf7c278ba356801f7bb0c",
+   "recipe": "differential-classes-spike",
+   "working_tree_dirty": false
+  },
+  "validation/differential_classes/reports/sde.json": {
+   "finished": "2026-12-21T23:23:32Z",
+   "head": "c49803a96519c8ba835bf7c278ba356801f7bb0c",
+   "recipe": "differential-classes-spike",
+   "working_tree_dirty": false
+  },
   "validation/directional_sensitivity_spike/reports/directional_sensitivity_batched_k_benchmark.json": {
    "finished": "2026-10-17T08:11:34Z",
    "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
@@ -2008,6 +2038,18 @@
    "finished": "2026-10-29T18:03:30Z",
    "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",
    "recipe": "validation-kappa-transforms",
+   "working_tree_dirty": false
+  },
+  "validation/saem/reports/evidence.json": {
+   "finished": "2026-12-21T23:45:39Z",
+   "head": "c49803a96519c8ba835bf7c278ba356801f7bb0c",
+   "recipe": "saem",
+   "working_tree_dirty": false
+  },
+  "validation/saem/reports/records.json": {
+   "finished": "2026-12-21T23:45:39Z",
+   "head": "c49803a96519c8ba835bf7c278ba356801f7bb0c",
+   "recipe": "saem",
    "working_tree_dirty": false
   },
   "validation/segmented_iov/reports/calibration.json": {

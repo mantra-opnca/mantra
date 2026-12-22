@@ -73,30 +73,30 @@ step-size test. Second-order rows use the central-difference Newton matrix.
 <!-- dae-accuracy:start -->
 | problem | route | method | order | value error | gradient error | Hessian error | steps | Newton iterations per step | wall |
 |---|---|---|---|---|---|---|---|---|---|
-| linear | a | bdf | o1 | 4.0e-9 | 2.7e-8 |  | 187 | 6.4 | 2.3 ms |
-| linear | a | esdirk34 | o1 | 1.9e-8 | 1.2e-7 |  | 248 | 23.8 | 9.96 ms |
-| linear | a | tsit45 | o1 | 4.2e-10 | 2.2e-9 |  | 53 | 0.0 | 3.56 ms |
+| linear | a | bdf | o1 | 4.0e-9 | 2.7e-8 |  | 187 | 6.4 | 2.28 ms |
+| linear | a | esdirk34 | o1 | 1.9e-8 | 1.2e-7 |  | 248 | 23.8 | 9.61 ms |
+| linear | a | tsit45 | o1 | 4.2e-10 | 2.2e-9 |  | 53 | 0.0 | 3.43 ms |
 | linear | a | bdf | o2 | 4.7e-9 | 2.1e-8 | 5.7e-8 | 223 | 1.1 | 1.21 ms |
-| linear | b | bdf | o1 | 2.5e-9 | 1.5e-8 |  | 227 | 6.8 | 0.728 ms |
-| linear | b | esdirk34 | o1 | 1.8e-8 | 1.4e-7 |  | 275 | 25.3 | 2.85 ms |
+| linear | b | bdf | o1 | 2.5e-9 | 1.5e-8 |  | 227 | 6.8 | 0.759 ms |
+| linear | b | esdirk34 | o1 | 1.8e-8 | 1.4e-7 |  | 275 | 25.3 | 2.76 ms |
 | linear | b | tsit45 | any | failed: Mass matrix not supported for this solver |  |  |  |  |  |
-| linear | b | bdf | o2 | 2.8e-9 | 2.0e-8 | 6.3e-8 | 228 | 1.2 | 0.847 ms |
-| Robertson | a | bdf | o1 | 2.7e-8 | 2.3e-8 |  | 1987 | 6.2 | 20.8 ms |
+| linear | b | bdf | o2 | 2.8e-9 | 2.0e-8 | 6.3e-8 | 228 | 1.2 | 0.865 ms |
+| Robertson | a | bdf | o1 | 2.7e-8 | 2.3e-8 |  | 1987 | 6.2 | 21.7 ms |
 | Robertson | a | esdirk34 | o1 | failed: nonlinear-solver failures at t = 3.25 |  |  |  |  |  |
 | Robertson | a | tsit45 | o1 | failed: step budget of 200000 spent at t = 177 |  |  |  |  |  |
-| Robertson | a | bdf | o2 | 3.3e-8 | 2.5e-8 | 4.9e-7 | 1043 | 1.9 | 6.17 ms |
-| Robertson | b | bdf | o1 | 6.2e-8 | 6.0e-8 |  | 1945 | 6.3 | 6.4 ms |
-| Robertson | b | esdirk34 | o1 | 3.0e-9 | 1.7e-9 |  | 45306 | 20.5 | 405 ms |
+| Robertson | a | bdf | o2 | 3.3e-8 | 2.5e-8 | 4.9e-7 | 1043 | 1.9 | 6.5 ms |
+| Robertson | b | bdf | o1 | 6.2e-8 | 6.0e-8 |  | 1945 | 6.3 | 6.47 ms |
+| Robertson | b | esdirk34 | o1 | 3.0e-9 | 1.7e-9 |  | 45306 | 20.5 | 402 ms |
 | Robertson | b | tsit45 | any | failed: Mass matrix not supported for this solver |  |  |  |  |  |
-| Robertson | b | bdf | o2 | 6.9e-8 | 7.1e-8 | 5.0e-7 | 1022 | 2.0 | 3.37 ms |
-| TMDD | a | bdf | o1 | 8.1e-8 | 1.4e-8 |  | 575 | 4.3 | 5.26 ms |
-| TMDD | a | esdirk34 | o1 | 3.5e-7 | 3.9e-8 |  | 1021 | 23.9 | 40.2 ms |
-| TMDD | a | tsit45 | o1 | 1.8e-9 | 4.1e-9 |  | 201 | 0.0 | 9.49 ms |
-| TMDD | a | bdf | o2 | 8.3e-8 | 4.7e-9 | 9.1e-7 | 617 | 1.1 | 2.99 ms |
-| TMDD | b | bdf | o1 | 3.3e-8 | 1.7e-8 |  | 1077 | 6.2 | 3.76 ms |
-| TMDD | b | esdirk34 | o1 | 1.4e-9 | 3.9e-9 |  | 99093 | 16.7 | 826 ms |
+| Robertson | b | bdf | o2 | 6.9e-8 | 7.1e-8 | 5.0e-7 | 1022 | 2.0 | 3.48 ms |
+| TMDD | a | bdf | o1 | 8.1e-8 | 1.4e-8 |  | 575 | 4.3 | 5.07 ms |
+| TMDD | a | esdirk34 | o1 | 3.5e-7 | 3.9e-8 |  | 1021 | 23.9 | 37.8 ms |
+| TMDD | a | tsit45 | o1 | 1.8e-9 | 4.1e-9 |  | 201 | 0.0 | 9.39 ms |
+| TMDD | a | bdf | o2 | 8.3e-8 | 4.7e-9 | 9.1e-7 | 617 | 1.1 | 2.87 ms |
+| TMDD | b | bdf | o1 | 3.3e-8 | 1.7e-8 |  | 1077 | 6.2 | 3.73 ms |
+| TMDD | b | esdirk34 | o1 | 1.4e-9 | 3.9e-9 |  | 99093 | 16.7 | 818 ms |
 | TMDD | b | tsit45 | any | failed: Mass matrix not supported for this solver |  |  |  |  |  |
-| TMDD | b | bdf | o2 | 1.8e-8 | 3.4e-9 | 9.1e-7 | 829 | 1.6 | 2.58 ms |
+| TMDD | b | bdf | o2 | 1.8e-8 | 3.4e-9 | 9.1e-7 | 829 | 1.6 | 2.53 ms |
 <!-- dae-accuracy:end -->
 
 The Hessian errors on Robertson and TMDD lie below the reference Hessian resolution (1.4e-6 and
@@ -428,16 +428,16 @@ zero-flux Michaelis-Menten (the exponential rows: the same mesh with linear deca
 
 | solve | N = 16 | N = 32 | N = 64 | N = 128 | N = 256 | N = 512 |
 |---|---|---|---|---|---|---|
-| BDF dense, value | 0.634 ms | 1.54 ms | 4.56 ms | 14.8 ms | 62.7 ms | 315 ms |
-| BDF sparse, value | 0.616 ms | 1.28 ms | 3.01 ms | 7.39 ms | 20.6 ms | 65.5 ms |
-| BDF dense, first order | 2.33 ms | 5.62 ms | 19.1 ms | 67.8 ms | 321 ms | 1.4 s |
-| BDF sparse, first order | 2.47 ms | 5.73 ms | 18.2 ms | 60 ms | 233 ms | 1.03 s |
-| Rodas4 dense, first order | 45.6 ms | 193 ms | 891 ms | 4.36 s | not run | not run |
-| Rodas4 sparse, first order | 76.2 ms | 234 ms | 1.05 s | 4.42 s | not run | not run |
-| Tsit45, value | 1.99 ms | 15.5 ms | 126 ms | fails: StepBudgetExceeded | not run | not run |
-| Tsit45, first order | 7.79 ms | 65.8 ms | 703 ms | fails: StepBudgetExceeded | not run | not run |
-| matrix exponential (linear decay), value | 0.0542 ms | 0.378 ms | 3.14 ms | 28.6 ms | 239 ms | not run |
-| matrix exponential (linear decay), first order | 1.06 ms | 8.53 ms | 69 ms | 609 ms | 5.12 s | not run |
+| BDF dense, value | 0.648 ms | 1.55 ms | 4.62 ms | 15.1 ms | 63.7 ms | 317 ms |
+| BDF sparse, value | 0.617 ms | 1.29 ms | 3.09 ms | 7.54 ms | 21.2 ms | 66.5 ms |
+| BDF dense, first order | 2.38 ms | 5.68 ms | 19.2 ms | 68.6 ms | 326 ms | 1.42 s |
+| BDF sparse, first order | 2.51 ms | 5.83 ms | 18.4 ms | 60.7 ms | 238 ms | 1.05 s |
+| Rodas4 dense, first order | 45.6 ms | 192 ms | 896 ms | 4.4 s | not run | not run |
+| Rodas4 sparse, first order | 75.8 ms | 240 ms | 1.08 s | 4.41 s | not run | not run |
+| Tsit45, value | 2 ms | 15.4 ms | 125 ms | fails: StepBudgetExceeded | not run | not run |
+| Tsit45, first order | 7.84 ms | 66.4 ms | 701 ms | fails: StepBudgetExceeded | not run | not run |
+| matrix exponential (linear decay), value | 0.0543 ms | 0.376 ms | 3.13 ms | 28.6 ms | 239 ms | not run |
+| matrix exponential (linear decay), first order | 1.09 ms | 8.31 ms | 68.7 ms | 590 ms | 5.1 s | not run |
 <!-- pde-cost:end -->
 
 <!-- pde-memory:start -->
@@ -445,16 +445,16 @@ Peak resident set of the whole child process, in MB (/usr/bin/time -l (macOS), p
 
 | solve | N = 64 | N = 128 | N = 256 | N = 512 |
 |---|---|---|---|---|
-| BDF dense, value | 18 | 26 | 43 | 94 |
-| BDF sparse, value | 18 | 26 | 42 | 72 |
-| BDF dense, first order | 19 | 29 | 57 | 145 |
-| BDF sparse, first order | 19 | 30 | 55 | 122 |
+| BDF dense, value | 17 | 26 | 43 | 92 |
+| BDF sparse, value | 18 | 26 | 41 | 72 |
+| BDF dense, first order | 18 | 29 | 59 | 145 |
+| BDF sparse, first order | 19 | 30 | 55 | 123 |
 | Rodas4 dense, first order | 24 | 39 | not run | not run |
 | Rodas4 sparse, first order | 41 | 447 | not run | not run |
-| Tsit45, value | 17 | 24 | not run | not run |
-| Tsit45, first order | 18 | 28 | not run | not run |
-| matrix exponential (linear decay), value | 19 | 30 | 55 | not run |
-| matrix exponential (linear decay), first order | 22 | 43 | 107 | not run |
+| Tsit45, value | 17 | 25 | not run | not run |
+| Tsit45, first order | 17 | 28 | not run | not run |
+| matrix exponential (linear decay), value | 18 | 28 | 55 | not run |
+| matrix exponential (linear decay), first order | 21 | 43 | 107 | not run |
 <!-- pde-memory:end -->
 
 **The defect, fixed in this batch.** The spike's first run found the sparse linear solver keeping
@@ -467,11 +467,11 @@ The engine now answers such a probe from the compiled structural pattern
 <!-- pde-retention:start -->
 | solve | N | peak MB by number of solves in one process | kept per additional solve |
 |---|---|---|---|
-| BDF dense, value | 128 | 26 after 1, 25 after 11 | -0.0 MB (-0.00 x N^3 doubles) |
-| BDF dense, value | 256 | 42 after 1, 42 after 5, 46 after 20 | 0.2 MB (0.00 x N^3 doubles) |
+| BDF dense, value | 128 | 26 after 1, 26 after 11 | -0.0 MB (-0.00 x N^3 doubles) |
+| BDF dense, value | 256 | 43 after 1, 45 after 5, 43 after 20 | 0.0 MB (0.00 x N^3 doubles) |
 | BDF dense, value | 512 | 81 after 1 |  |
 | BDF sparse, value | 128 | 26 after 1, 26 after 11 | 0.0 MB (0.00 x N^3 doubles) |
-| BDF sparse, value | 256 | 42 after 1, 41 after 5, 42 after 20 | 0.0 MB (0.00 x N^3 doubles) |
+| BDF sparse, value | 256 | 40 after 1, 42 after 5, 42 after 20 | 0.1 MB (0.00 x N^3 doubles) |
 | BDF sparse, value | 512 | 72 after 1 |  |
 <!-- pde-retention:end -->
 
@@ -576,32 +576,32 @@ tolerance to 1.7e-13.
 <!-- dde-restart:start -->
 | stepper | tolerance | first step after a restart | restart at every stop | max error | steps | restarts | wall (us) |
 |---|---|---|---|---|---|---|---|
-| tsit45 | 1e-08 | diffsol estimate | no | 2.6e-9 | 96 | 4 | 86 |
-| tsit45 | 1e-08 | diffsol estimate | yes | 1.6e-9 | 147 | 23 | 140 |
-| tsit45 | 1e-08 | carried | no | 2.7e-9 | 62 | 4 | 59 |
+| tsit45 | 1e-08 | diffsol estimate | no | 2.6e-9 | 96 | 4 | 88 |
+| tsit45 | 1e-08 | diffsol estimate | yes | 1.6e-9 | 147 | 23 | 139 |
+| tsit45 | 1e-08 | carried | no | 2.7e-9 | 62 | 4 | 64 |
 | tsit45 | 1e-08 | carried | yes | 2.7e-9 | 52 | 23 | 62 |
-| tsit45 | 1e-08 | floored (default) | no | 2.6e-9 | 98 | 4 | 88 |
-| tsit45 | 1e-08 | floored (default) | yes | 1.6e-9 | 147 | 23 | 139 |
-| tsit45 | 1e-12 | diffsol estimate | no | 1.7e-13 | 261 | 4 | 220 |
-| tsit45 | 1e-12 | diffsol estimate | yes | 1.6e-13 | 331 | 23 | 292 |
-| tsit45 | 1e-12 | carried | no | 1.7e-13 | 207 | 4 | 179 |
-| tsit45 | 1e-12 | carried | yes | 1.9e-13 | 192 | 23 | 181 |
-| tsit45 | 1e-12 | floored (default) | no | 1.7e-13 | 229 | 4 | 196 |
-| tsit45 | 1e-12 | floored (default) | yes | 1.6e-13 | 294 | 23 | 260 |
-| bdf | 1e-08 | diffsol estimate | no | 8.5e-8 | 454 | 4 | 216 |
-| bdf | 1e-08 | diffsol estimate | yes | 6.2e-8 | 1130 | 23 | 530 |
+| tsit45 | 1e-08 | floored (default) | no | 2.6e-9 | 98 | 4 | 92 |
+| tsit45 | 1e-08 | floored (default) | yes | 1.6e-9 | 147 | 23 | 142 |
+| tsit45 | 1e-12 | diffsol estimate | no | 1.7e-13 | 261 | 4 | 222 |
+| tsit45 | 1e-12 | diffsol estimate | yes | 1.6e-13 | 331 | 23 | 305 |
+| tsit45 | 1e-12 | carried | no | 1.7e-13 | 207 | 4 | 184 |
+| tsit45 | 1e-12 | carried | yes | 1.9e-13 | 192 | 23 | 183 |
+| tsit45 | 1e-12 | floored (default) | no | 1.7e-13 | 229 | 4 | 199 |
+| tsit45 | 1e-12 | floored (default) | yes | 1.6e-13 | 294 | 23 | 268 |
+| bdf | 1e-08 | diffsol estimate | no | 8.5e-8 | 454 | 4 | 213 |
+| bdf | 1e-08 | diffsol estimate | yes | 6.2e-8 | 1130 | 23 | 520 |
 | bdf | 1e-08 | carried | no | 1.3e-7 | 420 | 4 | 213 |
-| bdf | 1e-08 | carried | yes | 1.2e-7 | 779 | 23 | 475 |
+| bdf | 1e-08 | carried | yes | 1.2e-7 | 779 | 23 | 469 |
 | bdf | 1e-08 | floored (default) | no | 1.0e-7 | 485 | 4 | 225 |
-| bdf | 1e-08 | floored (default) | yes | 8.1e-8 | 1026 | 23 | 490 |
+| bdf | 1e-08 | floored (default) | yes | 8.1e-8 | 1026 | 23 | 486 |
 | bdf | 1e-12 | diffsol estimate | no | fails: step too small at t = 1 |  |  |  |
 | bdf | 1e-12 | diffsol estimate | yes | fails: step too small at t = 1 |  |  |  |
-| bdf | 1e-12 | carried | no | 8.4e-11 | 830 | 4 | 409 |
-| bdf | 1e-12 | carried | yes | 3.8e-11 | 1660 | 23 | 932 |
-| bdf | 1e-12 | floored (default) | no | 4.9e-11 | 901 | 4 | 441 |
-| bdf | 1e-12 | floored (default) | yes | 3.9e-11 | 1707 | 23 | 870 |
+| bdf | 1e-12 | carried | no | 8.4e-11 | 830 | 4 | 413 |
+| bdf | 1e-12 | carried | yes | 3.8e-11 | 1660 | 23 | 834 |
+| bdf | 1e-12 | floored (default) | no | 4.9e-11 | 901 | 4 | 395 |
+| bdf | 1e-12 | floored (default) | yes | 3.9e-11 | 1707 | 23 | 775 |
 
-Constructing a solver from the built problem: tsit45 378 ns, bdf 527 ns.
+Constructing a solver from the built problem: tsit45 397 ns, bdf 498 ns.
 <!-- dde-restart:end -->
 
 Restarts are cheap to construct; their cost is the warm-up. Forcing 19 extra restarts costs
@@ -708,18 +708,18 @@ Oracle: fixed-step RK4, Richardson estimate 8.7e-12, 3843 steps; finite-differen
 
 | stepper | jump correction | tolerance | value | k | r | K | tau | steps | wall (us) |
 |---|---|---|---|---|---|---|---|---|---|
-| tsit45 | yes | 1e-06 | 5.3e-8 | 3.9e-7 | 8.2e-8 | 2.2e-7 | 7.7e-7 | 138 | 422 |
-| tsit45 | yes | 1e-08 | 8.1e-10 | 6.1e-9 | 1.5e-9 | 1.3e-9 | 5.8e-9 | 265 | 724 |
-| tsit45 | yes | 1e-10 | 1.8e-11 | 8.6e-11 | 4.1e-11 | 3.8e-11 | 6.9e-10 | 601 | 1537 |
-| tsit45 | no | 1e-06 | 5.9e-8 | 4.2e-7 | 8.2e-8 | 2.8e-7 | 1.0e0 | 137 | 376 |
-| tsit45 | no | 1e-08 | 9.4e-10 | 6.2e-9 | 1.5e-9 | 1.3e-9 | 1.0e0 | 267 | 711 |
-| tsit45 | no | 1e-10 | 2.1e-11 | 8.9e-11 | 4.1e-11 | 3.8e-11 | 1.0e0 | 585 | 1520 |
-| bdf | yes | 1e-06 | 1.7e-6 | 1.5e-5 | 3.9e-6 | 7.6e-6 | 2.4e-5 | 880 | 1105 |
-| bdf | yes | 1e-08 | 2.4e-8 | 3.1e-7 | 6.6e-8 | 6.5e-8 | 3.6e-7 | 1464 | 1828 |
-| bdf | yes | 1e-10 | 7.5e-10 | 1.1e-8 | 1.5e-9 | 2.4e-9 | 9.1e-9 | 2556 | 3259 |
-| bdf | no | 1e-06 | 1.5e-6 | 1.2e-5 | 4.5e-6 | 7.2e-6 | 1.0e0 | 790 | 1029 |
+| tsit45 | yes | 1e-06 | 5.3e-8 | 3.9e-7 | 8.2e-8 | 2.2e-7 | 7.7e-7 | 138 | 390 |
+| tsit45 | yes | 1e-08 | 8.1e-10 | 6.1e-9 | 1.5e-9 | 1.3e-9 | 5.8e-9 | 265 | 722 |
+| tsit45 | yes | 1e-10 | 1.8e-11 | 8.6e-11 | 4.1e-11 | 3.8e-11 | 6.9e-10 | 601 | 1564 |
+| tsit45 | no | 1e-06 | 5.9e-8 | 4.2e-7 | 8.2e-8 | 2.8e-7 | 1.0e0 | 137 | 379 |
+| tsit45 | no | 1e-08 | 9.4e-10 | 6.2e-9 | 1.5e-9 | 1.3e-9 | 1.0e0 | 267 | 683 |
+| tsit45 | no | 1e-10 | 2.1e-11 | 8.9e-11 | 4.1e-11 | 3.8e-11 | 1.0e0 | 585 | 1462 |
+| bdf | yes | 1e-06 | 1.7e-6 | 1.5e-5 | 3.9e-6 | 7.6e-6 | 2.4e-5 | 880 | 1111 |
+| bdf | yes | 1e-08 | 2.4e-8 | 3.1e-7 | 6.6e-8 | 6.5e-8 | 3.6e-7 | 1464 | 1819 |
+| bdf | yes | 1e-10 | 7.5e-10 | 1.1e-8 | 1.5e-9 | 2.4e-9 | 9.1e-9 | 2556 | 3234 |
+| bdf | no | 1e-06 | 1.5e-6 | 1.2e-5 | 4.5e-6 | 7.2e-6 | 1.0e0 | 790 | 997 |
 | bdf | no | 1e-08 | 2.4e-8 | 4.2e-7 | 6.6e-8 | 1.9e-7 | 1.0e0 | 1453 | 1830 |
-| bdf | no | 1e-10 | 8.7e-10 | 1.1e-8 | 1.7e-9 | 4.1e-9 | 1.0e0 | 2506 | 3031 |
+| bdf | no | 1e-10 | 8.7e-10 | 1.1e-8 | 1.7e-9 | 4.1e-9 | 1.0e0 | 2506 | 3157 |
 <!-- dde-feedback:end -->
 
 The two-lag problem is $x' = -0.2x - 0.6\,x(t-1) - 0.3\,x(t-1.7)$, with both lags as parameters:
@@ -917,10 +917,10 @@ scaled as $|a - b| / (1 + |b|)$.
 <!-- sde-kalman:start -->
 | design | records | value against the oracle | gradient against the oracle score | gradient against differences | Hessian against the oracle observed information | Hessian against differences of the gradient | third derivatives against differences of the Hessian | gradient pass | Hessian pass | third-order pass |
 |---|---|---|---|---|---|---|---|---|---|---|
-| OU, gap 0.25 | 24 | 4.8e-16 | 1.6e-14 | 1.2e-10 | 1.9e-14 | 1.9e-10 | 5.8e-10 (20) | 0.447 ms | 0.443 ms | 2.58 ms |
-| OU, gap 2 | 24 | 1.3e-15 | 1.5e-14 | 4.2e-10 | 5.1e-15 | 7.4e-11 | 2.4e-10 (20) | 0.161 ms | 0.383 ms | 2.1 ms |
-| PK, rich, 11 records | 11 | 7.3e-13 | 1.1e-12 | 4.6e-9 | 5.9e-13 | 2.0e-9 | 2.3e-9 (20) | 0.257 ms | 0.614 ms | 3.91 ms |
-| PK, sparse to 48 h | 4 | 1.4e-13 | 1.2e-13 | 1.1e-9 | 1.7e-13 | 1.3e-9 | 2.6e-10 (20) | 0.104 ms | 0.244 ms | 1.62 ms |
+| OU, gap 0.25 | 24 | 4.8e-16 | 1.6e-14 | 1.2e-10 | 1.9e-14 | 1.9e-10 | 5.8e-10 (20) | 0.483 ms | 0.461 ms | 3.37 ms |
+| OU, gap 2 | 24 | 1.3e-15 | 1.5e-14 | 4.2e-10 | 5.1e-15 | 7.4e-11 | 2.4e-10 (20) | 0.16 ms | 0.384 ms | 2.12 ms |
+| PK, rich, 11 records | 11 | 7.3e-13 | 1.1e-12 | 4.6e-9 | 5.9e-13 | 2.0e-9 | 2.3e-9 (20) | 0.25 ms | 0.618 ms | 3.88 ms |
+| PK, sparse to 48 h | 4 | 1.4e-13 | 1.2e-13 | 1.1e-9 | 1.7e-13 | 1.3e-9 | 2.6e-10 (20) | 0.112 ms | 0.251 ms | 1.64 ms |
 
 The third-order pass reproduces the first- and second-order passes' gradient and Hessian to 1.6e-15. With the diffusion at zero (pk rich 11 records, sigma_w = exp(-800) = 0) the Kalman law and the independent `additive_normal` records agree to 2.3e-14 relative.
 <!-- sde-kalman:end -->

@@ -14,8 +14,9 @@
  "criterion": "every value: |simulated - expected| <= absolute + relative * |expected| (each case's settings)",
  "counts": {
   "not_a_time_course": 34,
-  "passed": 583,
-  "refused": 1206
+  "passed": 639,
+  "refused": 1148,
+  "simulation_failed": 2
  },
  "cases": [
   {
@@ -1050,9 +1051,17 @@
     "Amount"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0005281794802326797,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpybldxghc/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00040",
@@ -1068,9 +1077,17 @@
     "Amount"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0005281794802326797,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpcgu0p8g7/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00041",
@@ -4732,9 +4749,17 @@
     "NonConstantParameter"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 8.680495811030003e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpwzmxpn8n/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00183",
@@ -4777,9 +4802,17 @@
     "NonConstantParameter"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.408930087664393e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpoebszo86/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00185",
@@ -12972,9 +13005,17 @@
     "Amount"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.306807260203421e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpewp5fo4a/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00532",
@@ -12990,9 +13031,17 @@
     "Amount"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.43000192405586e-06,
+   "lossy_entries": 1,
+   "absolute": 0.01,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpg_gvw3rn/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00533",
@@ -13009,9 +13058,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00039496630844227954,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp_gl6cwhn/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00534",
@@ -13028,9 +13085,8 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "simulation_failed",
+   "reason": "Error: ode solver failure (NonlinearSolverDiverged): generic_ode solve failed: ODE solver error: Exceeded maximum number of nonlinear solver failures (5001) at time = 0 (the algebraic variables: the algebraic variables' consistent start was refused: Newton from the declared guesses, the states held, found no root of the constraints (numerical failure: no damped Newton step lowers the constraints' residual from 5.551115123125783e-17))"
   },
   {
    "case": "00535",
@@ -13046,9 +13102,17 @@
     "Amount"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0014820293732817193,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp3_jonlmr/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00536",
@@ -13065,9 +13129,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.898311187428717e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpr6z1lpl7/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00537",
@@ -13084,9 +13156,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.296158995779977e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpktc9zsbc/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00538",
@@ -13103,9 +13183,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.002878994445516632,
+   "lossy_entries": 1,
+   "absolute": 1e-07,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpmjekvrpw/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00539",
@@ -13123,8 +13211,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "compartment `C` changes size: a varying compartment is not read",
+   "construct": "varying compartment"
   },
   {
    "case": "00540",
@@ -13142,8 +13230,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "compartment `C` changes size: a varying compartment is not read",
+   "construct": "varying compartment"
   },
   {
    "case": "00541",
@@ -13161,8 +13249,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "compartment `C` changes size: a varying compartment is not read",
+   "construct": "varying compartment"
   },
   {
    "case": "00542",
@@ -13180,8 +13268,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "compartment `C` changes size: a varying compartment is not read",
+   "construct": "varying compartment"
   },
   {
    "case": "00543",
@@ -13199,8 +13287,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "compartment `C` has no size",
+   "construct": "compartment without a size"
   },
   {
    "case": "00544",
@@ -13218,8 +13306,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "compartment `C` changes size: a varying compartment is not read",
+   "construct": "varying compartment"
   },
   {
    "case": "00545",
@@ -13237,8 +13325,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "compartment `C` changes size: a varying compartment is not read",
+   "construct": "varying compartment"
   },
   {
    "case": "00546",
@@ -13256,8 +13344,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "compartment `C` has no size",
+   "construct": "compartment without a size"
   },
   {
    "case": "00547",
@@ -13276,8 +13364,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "compartment `C` changes size: a varying compartment is not read",
+   "construct": "varying compartment"
   },
   {
    "case": "00548",
@@ -13296,8 +13384,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "compartment `C` changes size: a varying compartment is not read",
+   "construct": "varying compartment"
   },
   {
    "case": "00549",
@@ -13314,9 +13402,17 @@
     "BoundaryCondition"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.864059520821532e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp1hgt__ml/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00550",
@@ -13333,9 +13429,17 @@
     "BoundaryCondition"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.582804780777189e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp88_sbyhj/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00551",
@@ -13352,9 +13456,17 @@
     "BoundaryCondition"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.3471122471255176e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp9ddd6wbb/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00552",
@@ -13371,9 +13483,17 @@
     "BoundaryCondition"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.01149496451924892,
+   "lossy_entries": 1,
+   "absolute": 1e-06,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmptfjuy8vr/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00553",
@@ -13390,9 +13510,17 @@
     "BoundaryCondition"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0922052144389885,
+   "lossy_entries": 1,
+   "absolute": 1e-07,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp3vf9earv/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00554",
@@ -13409,9 +13537,17 @@
     "BoundaryCondition"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 8.772064243734175e-05,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp00i8ucy6/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00555",
@@ -13428,9 +13564,17 @@
     "ConstantSpecies"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 255,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.3914671330798032e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpptrvvrnp/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00556",
@@ -13447,9 +13591,17 @@
     "ConstantSpecies"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 255,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.016425546367097033,
+   "lossy_entries": 1,
+   "absolute": 1e-06,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp2qcdtx9_/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00557",
@@ -13466,9 +13618,17 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.634082244526257e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpbvspi_gj/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00558",
@@ -13485,9 +13645,17 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 3.4987793753677074e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpdw45h611/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00559",
@@ -13504,9 +13672,17 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0014723478469476354,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpnmsjv8xk/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00560",
@@ -13523,9 +13699,17 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.11480585278713061,
+   "lossy_entries": 1,
+   "absolute": 1e-07,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpl7cfja5a/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00561",
@@ -13547,8 +13731,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "reaction `reaction1`: a variable stoichiometry of `T` is not read",
+   "construct": "variable stoichiometry"
   },
   {
    "case": "00562",
@@ -13570,8 +13754,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "reaction `reaction1`: a variable stoichiometry of `X0` is not read",
+   "construct": "variable stoichiometry"
   },
   {
    "case": "00563",
@@ -13592,8 +13776,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
+   "construct": "variable stoichiometry"
   },
   {
    "case": "00564",
@@ -13614,8 +13798,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "reaction `reaction2`: a variable stoichiometry of `S3` is not read",
+   "construct": "variable stoichiometry"
   },
   {
    "case": "00565",
@@ -13633,9 +13817,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.306807260203421e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpbni3nkjv/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00566",
@@ -13651,9 +13843,17 @@
     "LocalParameters"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0014820293732817193,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpb3g2ywf6/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00567",
@@ -13670,9 +13870,17 @@
     "Amount"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.391474632677155e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmplu7h3_st/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00568",
@@ -13689,9 +13897,17 @@
     "Amount"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.43000192405586e-06,
+   "lossy_entries": 1,
+   "absolute": 0.01,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpu1cskk4a/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00569",
@@ -13709,9 +13925,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0002484596219540954,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpjm1ohxhm/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00570",
@@ -13729,9 +13953,8 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "simulation_failed",
+   "reason": "Error: ode solver failure (NonlinearSolverDiverged): generic_ode solve failed: ODE solver error: Exceeded maximum number of nonlinear solver failures (5001) at time = 0 (the algebraic variables: the algebraic variables' consistent start was refused: Newton from the declared guesses, the states held, found no root of the constraints (numerical failure: no damped Newton step lowers the constraints' residual from 5.551115123125783e-17))"
   },
   {
    "case": "00571",
@@ -13748,9 +13971,17 @@
     "Amount"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.391970402655191e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpnhf00wa9/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00572",
@@ -13767,9 +13998,17 @@
     "Amount"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.43000192405586e-06,
+   "lossy_entries": 1,
+   "absolute": 0.01,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp_4q02gww/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00573",
@@ -13783,9 +14022,17 @@
     "NonConstantParameter"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.3471122471255176e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp8yzmh1mx/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00574",
@@ -13799,9 +14046,17 @@
     "NonConstantParameter"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.43000192405586e-06,
+   "lossy_entries": 1,
+   "absolute": 0.01,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpruct_ys3/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00575",
@@ -13816,9 +14071,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.16232256264329886,
+   "lossy_entries": 1,
+   "absolute": 1e-07,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpcs3jsm0_/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00576",
@@ -13832,9 +14095,17 @@
     "NonConstantParameter"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.01664459567953505,
+   "lossy_entries": 1,
+   "absolute": 1e-06,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp4n9ctoje/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00577",
@@ -14851,9 +15122,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.3471122471255176e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpk9j6xgih/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00614",
@@ -14871,9 +15150,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.391474632677155e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp5ntw_89e/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00615",
@@ -14891,9 +15178,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.391970402655191e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpq16lcudl/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00616",
@@ -15212,9 +15507,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.3471122471255176e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpo8i80gue/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00629",
@@ -15233,9 +15536,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.391474632677155e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp90myv2g8/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00630",
@@ -15254,9 +15565,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.391970402655191e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp3a3oz_4o/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00631",
@@ -15912,9 +16231,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.491724664455333e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpmbq12oz7/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00659",
@@ -15932,9 +16259,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.503995944124736e-06,
+   "lossy_entries": 1,
+   "absolute": 0.01,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpie15jpfg/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00660",
@@ -15952,9 +16287,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.3952178559653514e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpdldhrtj2/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00661",
@@ -16275,9 +16618,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.241517774389395e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpv2a4vi1r/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00674",
@@ -16296,9 +16647,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.390080841736129e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp420k_okt/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00675",
@@ -16317,9 +16676,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.363038427719196e-06,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpa_8d2feq/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00676",
@@ -16617,9 +16984,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.3471289778174413e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp2yf8q39s/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00688",
@@ -16835,9 +17210,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.3471122471255176e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp5_3vj73h/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00696",
@@ -16856,9 +17239,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.864059520821532e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp045963_w/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00697",
@@ -17085,9 +17476,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.391970402655191e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp34esw_c7/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00706",
@@ -20519,9 +20918,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00012044661945481017,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpv2xnlve7/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00845",
@@ -21312,9 +21719,17 @@
     "ReversibleReaction"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0939839910352163,
+   "lossy_entries": 1,
+   "absolute": 1e-07,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp93w4soj8/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "00877",
@@ -23416,8 +23831,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "--observe y: the delay symbol (a delay differential equation) is not held",
+   "construct": "delay"
   },
   {
    "case": "00984",
@@ -23635,8 +24050,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
+   "construct": "variable stoichiometry"
   },
   {
    "case": "00994",
@@ -25062,9 +25477,17 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00012044661945481017,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp3oe2rxha/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "01045",
@@ -25252,9 +25675,17 @@
     "Amount"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0939839910352163,
+   "lossy_entries": 1,
+   "absolute": 1e-07,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpdnewspvz/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "01055",
@@ -25948,8 +26379,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "reaction `reaction1`: a variable stoichiometry of `T` is not read",
+   "construct": "variable stoichiometry"
   },
   {
    "case": "01084",
@@ -25970,8 +26401,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "reaction `reaction1`: a variable stoichiometry of `X0` is not read",
+   "construct": "variable stoichiometry"
   },
   {
    "case": "01085",
@@ -25992,8 +26423,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
+   "construct": "variable stoichiometry"
   },
   {
    "case": "01086",
@@ -26014,8 +26445,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "reaction `reaction2`: a variable stoichiometry of `S3` is not read",
+   "construct": "variable stoichiometry"
   },
   {
    "case": "01087",
@@ -26506,8 +26937,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
+   "construct": "variable stoichiometry"
   },
   {
    "case": "01109",
@@ -29286,7 +29717,7 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
+   "reason": "an algebraic rule has no math",
    "construct": "algebraic rule"
   },
   {
@@ -30158,8 +30589,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "the model has no species or rate-rule variable to hold as a state",
+   "construct": "no state (only rules or constants)"
   },
   {
    "case": "01293",
@@ -34158,8 +34589,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "the model has no species or rate-rule variable to hold as a state",
+   "construct": "no state (only rules or constants)"
   },
   {
    "case": "01480",
@@ -34218,7 +34649,7 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
+   "reason": "the algebraic rule determining `P1`: the rateOf symbol is not held",
    "construct": "algebraic rule"
   },
   {
@@ -34239,7 +34670,7 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
+   "reason": "the algebraic rule determining `P1`: the rateOf symbol is not held",
    "construct": "algebraic rule"
   },
   {
@@ -34260,8 +34691,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "species `S1` declares a conversion factor, which is not read",
+   "construct": "conversion factor"
   },
   {
    "case": "01485",
@@ -34561,8 +34992,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "species `S1` declares a conversion factor, which is not read",
+   "construct": "conversion factor"
   },
   {
    "case": "01501",
@@ -34598,8 +35029,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "the model has no species or rate-rule variable to hold as a state",
+   "construct": "no state (only rules or constants)"
   },
   {
    "case": "01503",
@@ -34614,8 +35045,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "the model has no species or rate-rule variable to hold as a state",
+   "construct": "no state (only rules or constants)"
   },
   {
    "case": "01504",
@@ -35969,8 +36400,8 @@
    ],
    "level": "l3v1",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "reaction `J0` is fast (an algebraic equilibrium), which is not read",
+   "construct": "fast reaction"
   },
   {
    "case": "01568",
@@ -40646,8 +41077,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "compartment `C1` changes size: a varying compartment is not read",
+   "construct": "varying compartment"
   },
   {
    "case": "01786",
@@ -40664,8 +41095,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "compartment `C2` changes size: a varying compartment is not read",
+   "construct": "varying compartment"
   },
   {
    "case": "01787",
@@ -40682,9 +41113,17 @@
     "InitialValueReassigned"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 33,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpwyx56qug/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "01788",
@@ -40701,9 +41140,17 @@
     "InitialValueReassigned"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "outcome": "passed",
+   "points": 33,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "export_refused",
+    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpxdg78dl6/model.json: the component declares `algebraic`, which SBML export does not write"
+   }
   },
   {
    "case": "01789",
@@ -40718,8 +41165,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "the model has no species or rate-rule variable to hold as a state",
+   "construct": "no state (only rules or constants)"
   },
   {
    "case": "01790",
@@ -40734,8 +41181,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "the model has no species or rate-rule variable to hold as a state",
+   "construct": "no state (only rules or constants)"
   },
   {
    "case": "01791",
@@ -40752,8 +41199,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "compartment `C1` changes size: a varying compartment is not read",
+   "construct": "varying compartment"
   },
   {
    "case": "01792",
@@ -40770,8 +41217,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "the model has no species or rate-rule variable to hold as a state",
+   "construct": "no state (only rules or constants)"
   },
   {
    "case": "01793",
@@ -40789,8 +41236,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "the model has no species or rate-rule variable to hold as a state",
+   "construct": "no state (only rules or constants)"
   },
   {
    "case": "01794",
@@ -40809,8 +41256,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "an algebraic rule (a differential-algebraic system) is not read",
-   "construct": "algebraic rule"
+   "reason": "the model has no species or rate-rule variable to hold as a state",
+   "construct": "no state (only rules or constants)"
   },
   {
    "case": "01795",
@@ -42702,6 +43149,6 @@
    }
   }
  ],
- "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+ "head": "c49803a96519c8ba835bf7c278ba356801f7bb0c",
  "working_tree_dirty": false
 }
