@@ -514,4 +514,80 @@ mod tests {
             assert!((value[0] - exact).abs() < 1e-10, "{} vs {exact}", value[0]);
         }
     }
+
+    #[test]
+    fn the_oracles_refuse_what_they_do_not_define() {
+        // The closed form: a lag that is not positive, a negative horizon, a time past it.
+        assert!(LinearDelayClosedForm::new(-1.0, 0.0, 0.0, 1.0, 1.0, 5.0)
+            .unwrap_err()
+            .contains("lag must be positive"));
+        assert!(LinearDelayClosedForm::new(-1.0, 0.0, 1.0, 1.0, 1.0, -1.0)
+            .unwrap_err()
+            .contains("t_end must be non-negative"));
+        let form = LinearDelayClosedForm::new(-1.0, 0.0, 1.0, 1.0, 1.0, 2.0).unwrap();
+        assert!(form
+            .value(50.0)
+            .unwrap_err()
+            .contains("past the closed form's horizon"));
+        // Before zero the history is constant, so its slope is zero.
+        assert_eq!(form.derivative(-0.5).unwrap(), 0.0);
+        // A bolus at or before zero is the initial value, not a bolus.
+        let problem = LinearDelayProblem {
+            a: -0.4,
+            b: -0.5,
+            tau: 1.0,
+            history: 1.0,
+            initial: 1.0,
+            boluses: vec![(0.0, 2.0)],
+        };
+        assert!(problem
+            .values(&[1.0])
+            .unwrap_err()
+            .contains("a bolus must come after zero"));
+
+        // The RK4 method of steps: a lag that is not positive, a step longer than the lag, step
+        // counts that do not match the grid, and a tolerance it cannot reach.
+        let history = |_t: f64| vec![1.0];
+        let rhs = |_t: f64, _x: &[f64], d: &[Vec<f64>]| vec![-d[0][0]];
+        let system = |lag: f64| DelaySystem {
+            dimension: 1,
+            lags: vec![lag],
+            t0: 0.0,
+            initial: vec![1.0],
+            history: &history,
+            rhs: &rhs,
+            jumps: vec![],
+        };
+        let error = |r: Result<Rk4Solution, String>| r.expect_err("refused");
+        assert!(
+            error(rk4_method_of_steps(&system(0.0), 2.0, &[1.0], 0.1, None))
+                .contains("every lag must be positive")
+        );
+        assert!(
+            error(rk4_method_of_steps(&system(1.0), 2.0, &[1.0], 1.5, None))
+                .contains("no longer than the shortest lag")
+        );
+        assert!(error(rk4_method_of_steps(
+            &system(1.0),
+            2.0,
+            &[1.0],
+            0.5,
+            Some(&[4])
+        ))
+        .contains("step counts for a grid of"));
+        // (RK4 is exact on this problem's polynomial pieces, so only a negative tolerance is
+        // out of reach.)
+        assert!(rk4_converged(&system(1.0), 2.0, &[1.5], -1.0, 1)
+            .expect_err("unreached")
+            .contains("did not reach"));
+        // Declared step counts are taken as given: y' = -y(t - 1), y = 1 before 0, is 1 - t on
+        // [0, 1], which RK4 integrates exactly at any count.
+        let coarse = rk4_method_of_steps(&system(1.0), 1.0, &[0.5, 1.0], 1.0, None).unwrap();
+        let counts = vec![3; coarse.step_counts.len()];
+        let declared =
+            rk4_method_of_steps(&system(1.0), 1.0, &[0.5, 1.0], 1.0, Some(&counts)).unwrap();
+        assert_eq!(declared.step_counts, counts);
+        assert!((declared.value(0.5)[0] - 0.5).abs() < 1e-14);
+        assert!(declared.value(1.0)[0].abs() < 1e-14);
+    }
 }

@@ -2,8 +2,11 @@
 //! by name, and the scoring refusals it records for the Kalman innovation law.
 
 use mantra_model::process_noise::{KalmanInformationRoute, SdeGrid, StochasticInterpretation};
-use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_model::{
+    DualNumber as _, ExecutableModelPlan, ForwardValue, ModelPackage, RuntimePolicy, SemanticId,
+};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 
 fn parameter(id: &str, value: f64, role: &str) -> Value {
     json!({"id": id, "value": value, "unit": {"symbol": "1"}, "domain": "positive", "role": role})
@@ -269,4 +272,168 @@ fn the_runtime_policy_carries_the_grid_and_the_information_route() {
     assert_eq!(back, declared);
     assert_eq!(back.sde_grid.unwrap().solver_step(), 0.25 / 8.0);
     assert!("kalman".parse::<KalmanInformationRoute>().is_err());
+}
+
+fn values(pairs: &[(&str, f64)]) -> BTreeMap<SemanticId, ForwardValue> {
+    pairs
+        .iter()
+        .map(|(id, value)| (SemanticId((*id).into()), ForwardValue::constant(*value, 0)))
+        .collect()
+}
+
+#[test]
+fn the_diffusion_and_observation_matrices_are_the_declared_entries() {
+    let plan = compile(&package(
+        linear_drift(),
+        noise(individual("SW_i")),
+        additive(),
+    ))
+    .unwrap();
+    let compiled = plan.process_noise().unwrap();
+    let fixed = values(&[("K", 0.5), ("SW", 0.6), ("SE", 0.3)]);
+    let random = values(&[("ETA", 0.0)]);
+    // G is states by drivers: X driven by w at SW, Y by nothing (an exact zero).
+    let g = compiled
+        .diffusion_forward(&fixed, &random, &BTreeMap::new(), &mut Vec::new())
+        .unwrap();
+    let g: Vec<Vec<f64>> = g
+        .iter()
+        .map(|row| row.iter().map(|v| v.value).collect())
+        .collect();
+    assert_eq!(g, vec![vec![0.6], vec![0.0]]);
+    // The one endpoint observes X: h = (1, 0).
+    let h = compiled
+        .observation_forward(&fixed, &random, &mut Vec::new())
+        .unwrap();
+    assert_eq!(h.len(), 1);
+    assert_eq!(
+        h[0].iter().map(|v| v.value).collect::<Vec<_>>(),
+        vec![1.0, 0.0]
+    );
+    assert!(compiled.scoring.form().is_some());
+    assert!(compiled.scoring.refusals().is_empty());
+    let summary = compiled.summary(&[SemanticId("X".into()), SemanticId("Y".into())]);
+    assert_eq!(summary["drivers"], json!(["w"]));
+    assert_eq!(summary["entries"], json!([{"state": "X", "driver": "w"}]));
+    assert_eq!(summary["constant_in_state"], json!(true));
+    assert_eq!(summary["reads_time"], json!(false));
+    assert_eq!(summary["scoring"], json!({"law": "kalman_innovation"}));
+    // The measurement residual is the declared additive one at the values given.
+    let residual = compiled
+        .measurement_residual(0, |id| (id.0 == "SE").then_some(0.3))
+        .unwrap();
+    assert_eq!(format!("{residual:?}"), "Additive { sigma_add: 0.3 }");
+    // An endpoint the plan does not have, and a residual parameter with no value, are named.
+    let error = compiled
+        .measurement_residual(1, |_| Some(0.3))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("endpoint 1 has no measurement residual"),
+        "{error}"
+    );
+    let error = compiled
+        .measurement_residual(0, |_| None)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("unknown residual parameter SE"), "{error}");
+}
+
+#[test]
+fn a_refused_plan_keeps_each_declared_measurement_residual_and_names_its_codes() {
+    // Each normal-family kind is kept as declared, with its parameters at the values given,
+    // although only `additive_normal` is scored by the exact law.
+    let cases = [
+        (
+            json!({"kind": "proportional_normal", "sigma_prop": "SE"}),
+            "Proportional { sigma_prop: 0.3 }",
+        ),
+        (
+            json!({"kind": "combined_normal", "sigma_add": "SE", "sigma_prop": "SP"}),
+            "Combined { sigma_add: 0.3, sigma_prop: 0.2 }",
+        ),
+        (
+            json!({"kind": "power_normal", "sigma_prop": "SP", "power": "PW"}),
+            "Power { sigma_prop: 0.2, power: 0.7 }",
+        ),
+        (
+            json!({"kind": "combined_sd_normal", "sigma_add": "SE", "sigma_prop": "SP"}),
+            "CombinedSd { sigma_add: 0.3, sigma_prop: 0.2 }",
+        ),
+        (
+            json!({"kind": "log_normal", "sigma_log": "SE"}),
+            "LogNormal { sigma_log: 0.3 }",
+        ),
+    ];
+    for (likelihood, expected) in cases {
+        let mut source = package(linear_drift(), noise(individual("SW_i")), likelihood);
+        source["scientific_model"]["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .extend([
+                parameter("SP", 0.2, "residual"),
+                parameter("PW", 0.7, "residual"),
+            ]);
+        let plan = compile(&source).unwrap();
+        let compiled = plan.process_noise().unwrap();
+        assert!(compiled.scoring.form().is_none());
+        assert_eq!(compiled.scoring.refusals()[0].code, "endpoint_likelihood");
+        let residual = compiled
+            .measurement_residual(0, |id| match id.0.as_str() {
+                "SE" => Some(0.3),
+                "SP" => Some(0.2),
+                "PW" => Some(0.7),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(format!("{residual:?}"), expected);
+        // The refused plan has no observation coefficients, and says why.
+        let error = compiled
+            .observation_forward(&values(&[]), &values(&[]), &mut Vec::new())
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("endpoint_likelihood"), "{error}");
+        let summary = compiled.summary(&[SemanticId("X".into()), SemanticId("Y".into())]);
+        assert_eq!(
+            summary["scoring"]["refused"][0]["code"],
+            json!("endpoint_likelihood")
+        );
+    }
+}
+
+#[test]
+fn an_output_not_linear_in_the_state_is_refused_for_scoring_by_its_code() {
+    let mut source = package(linear_drift(), noise(individual("SW_i")), additive());
+    let model = &mut source["scientific_model"];
+    model["interface"] =
+        json!({"outputs": [{"id": "SQ", "expression": times(state("X"), state("X"))}]});
+    model["endpoints"][0]["prediction"] = json!({"output": {"id": "SQ"}});
+    scoring_refused(&source, "endpoint_readout");
+    // A linear output is read through its coefficients: 2 X.
+    let mut source = package(linear_drift(), noise(individual("SW_i")), additive());
+    let model = &mut source["scientific_model"];
+    model["interface"] = json!({"outputs": [{"id": "TWICE", "expression": times(json!({"op": "constant", "value": 2.0}), state("X"))}]});
+    model["endpoints"][0]["prediction"] = json!({"output": {"id": "TWICE"}});
+    let plan = compile(&source).unwrap();
+    let h = plan
+        .process_noise()
+        .unwrap()
+        .observation_forward(&values(&[]), &values(&[]), &mut Vec::new())
+        .unwrap();
+    assert_eq!(
+        h[0].iter().map(|v| v.value).collect::<Vec<_>>(),
+        vec![2.0, 0.0]
+    );
+}
+
+#[test]
+fn a_noise_with_no_entry_is_refused_by_name() {
+    refused(
+        &package(
+            linear_drift(),
+            json!({"drivers": ["w"], "diffusion": {}}),
+            additive(),
+        ),
+        "declares no diffusion entry",
+    );
 }

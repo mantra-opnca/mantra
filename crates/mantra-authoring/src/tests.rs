@@ -2560,3 +2560,131 @@ fn every_declaration_with_a_leaf_prints_in_its_form_and_reads_back() {
         );
     }
 }
+
+/// A field declaration `id` with one sensor on output `output`.
+fn spatial_field(id: &str, output: &str) -> Value {
+    json!({
+        "id": id, "unit": {"symbol": "mg/L"},
+        "domain": {"dimension": 1, "geometry": "planar",
+                   "extent": {"kind": "fixed", "length": 1.0}, "unit": {"symbol": "cm"}},
+        "mesh": {"kind": "uniform_cell_centred", "cells": 4},
+        "diffusivity": {"op": "fixed", "id": "D"},
+        "initial": {"kind": "uniform", "value": 1.0},
+        "boundaries": {"left": {"kind": "zero_flux"}, "right": {"kind": "zero_flux"}},
+        "sensors": {"output": output, "sensors": [
+            {"id": "S", "code": 1, "location": {"kind": "point", "x": 0.5}}]}
+    })
+}
+
+fn spatial_operation(value: Value) -> TransformOperation {
+    serde_json::from_value(value).unwrap()
+}
+
+#[test]
+fn a_spatial_field_is_added_and_removed_only_as_the_model_s_one_component() {
+    // A model whose one component is a field, observed by one endpoint.
+    let field_model = json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "capability_requirements": [], "data_bindings": [], "extensions": {},
+        "scientific_model": {
+            "id": "field",
+            "parameters": [
+                {"id": "D", "role": "structural", "domain": "positive",
+                 "unit": {"symbol": "cm2/h"}, "value": 0.05},
+                {"id": "SD", "role": "residual", "domain": "positive",
+                 "unit": {"symbol": "mg/L"}, "value": 0.05}
+            ],
+            "random_effects": [], "individual_parameters": [], "components": [],
+            "endpoints": [{"id": "C", "component": "F", "unit": {"symbol": "mg/L"},
+                "prediction": {"output": {"id": "C_F"}},
+                "likelihood": {"kind": "additive_normal", "sigma_add": "SD"}}],
+            "spatial_fields": [spatial_field("F", "C_F")]
+        }
+    });
+    let source = serde_json::to_vec(&field_model).unwrap();
+    let apply = |source: &[u8], op: Value| {
+        crate::apply_operations(source, &[spatial_operation(op)], Gate::Load)
+    };
+    // A second field: slice 1 lowers one.
+    let error = apply(
+        &source,
+        json!({"kind": "add_spatial_field", "field": spatial_field("G", "C_G")}),
+    )
+    .unwrap_err();
+    assert!(
+        error
+            .message
+            .contains("already declares the spatial field `F`"),
+        "{error}"
+    );
+    // A field an endpoint observes is not removed from under it.
+    let error = apply(&source, json!({"kind": "remove_spatial_field", "id": "F"})).unwrap_err();
+    assert!(
+        error
+            .message
+            .contains("endpoints C observe the spatial field `F`"),
+        "{error}"
+    );
+    // A field the model does not declare.
+    let error = apply(
+        &source,
+        json!({"kind": "remove_spatial_field", "id": "NOPE"}),
+    )
+    .unwrap_err();
+    assert!(
+        error.message.contains("declares no spatial field `NOPE`"),
+        "{error}"
+    );
+    // A field beside a compartmental component.
+    let error = apply(
+        &oral(),
+        json!({"kind": "add_spatial_field", "field": spatial_field("F", "C_F")}),
+    )
+    .unwrap_err();
+    assert!(error.message.contains("declares the component"), "{error}");
+    // An invalid field is refused by the field's own validation.
+    let mut outside = spatial_field("F", "C_F");
+    outside["sensors"]["sensors"][0]["location"]["x"] = json!(5.0);
+    let mut empty = field_model.clone();
+    empty["scientific_model"]["spatial_fields"] = json!([]);
+    empty["scientific_model"]["endpoints"] = json!([]);
+    let error = apply(
+        &serde_json::to_vec(&empty).unwrap(),
+        json!({"kind": "add_spatial_field", "field": outside}),
+    )
+    .unwrap_err();
+    assert!(error.message.contains("outside the domain"), "{error}");
+}
+
+#[test]
+fn an_undeclared_input_and_derivatives_with_no_reactions_are_refused_by_name() {
+    let error = crate::apply_operations(
+        &oral(),
+        &[spatial_operation(
+            json!({"kind": "remove_input", "id": "WT_IN"}),
+        )],
+        Gate::Load,
+    )
+    .unwrap_err();
+    assert!(
+        error.message.contains("declares no input `WT_IN`"),
+        "{error}"
+    );
+    let ode = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/generic_ode_multi_route.model.json"
+    ))
+    .unwrap();
+    let error = crate::apply_operations(
+        &ode,
+        &[spatial_operation(json!({"kind": "derive_derivatives"}))],
+        Gate::Load,
+    )
+    .unwrap_err();
+    assert!(
+        error
+            .message
+            .contains("declares no reactions to derive its derivatives from"),
+        "{error}"
+    );
+}

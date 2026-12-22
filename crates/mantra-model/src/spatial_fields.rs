@@ -1322,4 +1322,135 @@ mod tests {
             "{error}"
         );
     }
+
+    fn compile(value: &Value) -> Result<crate::ExecutableModelPlan> {
+        load_model_package(&serde_json::to_vec(value).unwrap())?
+            .package
+            .compile()
+    }
+
+    /// `package(8)` with `edit` applied to its field, refused naming `needle`.
+    fn refused(edit: impl FnOnce(&mut Value), needle: &str) {
+        let mut document = package(8);
+        edit(&mut document["scientific_model"]["spatial_fields"][0]);
+        let error = compile(&document).expect_err(needle).to_string();
+        assert!(error.contains(needle), "expected `{needle}` in: {error}");
+    }
+
+    #[test]
+    fn what_a_field_cannot_declare_is_refused_by_name() {
+        refused(
+            |f| f["domain"]["extent"]["length"] = json!(0.0),
+            "the domain length must be a positive finite number",
+        );
+        refused(
+            |f| f["diffusivity"] = json!({"op": "state", "id": "FIELD"}),
+            "reads the state `FIELD`",
+        );
+        refused(
+            |f| {
+                f["reaction"] = json!({"op": "negate", "arg": {"op": "state", "id": "OTHER"}});
+            },
+            "a reaction reads only its own field's local value",
+        );
+        refused(
+            |f| f["initial"] = json!({"kind": "polynomial", "coefficients": []}),
+            "at least one coefficient",
+        );
+        refused(
+            |f| f["initial"] = json!({"kind": "polynomial", "coefficients": [-1.0]}),
+            "a field starts non-negative",
+        );
+        refused(
+            |f| f["sensors"]["sensors"] = json!([]),
+            "declares no sensor",
+        );
+        refused(
+            |f| {
+                f["sensors"].as_object_mut().unwrap().remove("selector");
+            },
+            "needs a `selector` record value",
+        );
+        refused(
+            |f| f["sensors"]["sensors"][1]["id"] = json!("MID"),
+            "sensor `MID` is declared twice",
+        );
+        refused(
+            |f| f["sensors"]["sensors"][1]["code"] = json!(1),
+            "sensor code 1 is declared twice",
+        );
+        refused(
+            |f| f["sensors"]["sensors"][0]["location"]["x"] = json!(2.5),
+            "outside the domain [0, 2] cm",
+        );
+        refused(
+            |f| f["sensors"]["sensors"][1]["location"]["to"] = json!(3.0),
+            "outside the domain",
+        );
+        refused(
+            |f| {
+                f["sensors"]["sensors"][1]["location"] =
+                    json!({"kind": "region", "from": 0.5, "to": 0.2});
+            },
+            "which is empty",
+        );
+    }
+
+    #[test]
+    fn a_field_is_the_model_s_one_component_and_owns_its_ports() {
+        // Beside another structural component.
+        let mut beside = package(8);
+        beside["scientific_model"]["components"] = json!([{
+            "kind": "generic_ode", "id": "PK", "compartments": ["A"],
+            "derivatives": [{"op": "negate", "arg": {"op": "state", "id": "A"}}],
+            "dosing": {"mode": "direct", "dose_compartment": "A"}
+        }]);
+        let error = compile(&beside).unwrap_err().to_string();
+        assert!(error.contains("cannot be declared beside"), "{error}");
+        // Two fields.
+        let mut two = package(8);
+        let field = two["scientific_model"]["spatial_fields"][0].clone();
+        two["scientific_model"]["spatial_fields"]
+            .as_array_mut()
+            .unwrap()
+            .push(field);
+        let error = compile(&two).unwrap_err().to_string();
+        assert!(error.contains("declares 2 spatial fields"), "{error}");
+        // A sensor table's output that an interface port already names.
+        let mut shared = package(8);
+        shared["scientific_model"]["interface"] = json!({"outputs": [
+            {"id": "C_FIELD", "expression": {"op": "fixed", "id": "K"}}
+        ]});
+        let error = compile(&shared).unwrap_err().to_string();
+        assert!(
+            error.contains("is also an interface output port"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_reader_with_no_record_is_refused_and_a_wall_side_sensor_reads_its_cell() {
+        let plan = compile(&package(8)).unwrap();
+        let error = plan
+            .spatial_sensor_refusal(0, "the population prediction")
+            .expect("the sensor endpoint")
+            .to_string();
+        assert!(
+            error.contains("which the population prediction does not read"),
+            "{error}"
+        );
+        assert!(crate::spatial_fields::is_synthetic(&SemanticId(
+            "__field::FIELD::0000".into()
+        )));
+        // Between the wall and the first centre (0.125 cm) a zero-flux wall's face value is the
+        // cell's own: the read is cell 0 alone, at weight one.
+        let mut wall = package(8);
+        wall["scientific_model"]["spatial_fields"][0]["sensors"]["sensors"][0]["location"]["x"] =
+            json!(0.05);
+        let plan = compile(&wall).unwrap();
+        let weights = &plan.spatial_fields[0].sensors[0].weights;
+        assert!(weights.iter().all(|(cell, _)| *cell == 0), "{weights:?}");
+        let total: f64 = weights.iter().map(|(_, w)| w).sum();
+        assert!((total - 1.0).abs() < 1e-15, "{weights:?}");
+    }
 }

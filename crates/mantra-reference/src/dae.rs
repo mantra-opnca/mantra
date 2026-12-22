@@ -522,5 +522,48 @@ mod tests {
         let coarse = solve_fixed(&LinearDae, &P, &[1.0], &z0, &[3.0], 0.0, 1).unwrap();
         let (x, _) = linear_closed_form(&P, 1.0, 3.0);
         assert!((coarse[0].0[0] - x.value).abs() > 1e-6);
+        // A target the mesh cannot reach within the step budget is named with what it reached.
+        let error = solve(&LinearDae, &P, &[1.0], &z0, &[3.0], 0.0, 1, 0.0, 2).unwrap_err();
+        assert!(
+            error.contains("steps per interval at an estimated"),
+            "{error}"
+        );
+    }
+
+    /// `x' = 0`, with a constraint `g(z)` chosen per case.
+    struct Constraint(fn(f64) -> f64);
+
+    impl SemiExplicitDae for Constraint {
+        fn nx(&self) -> usize {
+            1
+        }
+        fn nz(&self) -> usize {
+            1
+        }
+        fn f(&self, _p: &[f64], _t: f64, _x: &[f64], _z: &[f64], out: &mut [f64]) {
+            out[0] = 0.0;
+        }
+        fn g(&self, _p: &[f64], _t: f64, _x: &[f64], z: &[f64], out: &mut [f64]) {
+            out[0] = (self.0)(z[0]);
+        }
+        fn scale(&self) -> Vec<f64> {
+            vec![1.0, 1.0]
+        }
+    }
+
+    #[test]
+    fn the_oracle_s_newton_names_each_way_it_fails() {
+        let start = |g: fn(f64) -> f64, guess: f64| {
+            consistent_start(&Constraint(g), &[], 0.0, &[1.0], &[guess]).unwrap_err()
+        };
+        // No real root: z^2 + 1 = 0 never converges.
+        assert!(start(|z| z * z + 1.0, 0.5).contains("did not converge in 60 steps"));
+        // A residual that is not finite at the guess.
+        assert!(start(|z| 1.0 / z, 0.0).contains("residual is not finite"));
+        // A constant residual has a singular Newton matrix.
+        assert!(start(|_| 1.0, 0.5).contains("Newton matrix is singular"));
+        // And a constraint with a root is solved.
+        let root = consistent_start(&Constraint(|z| z - 0.25), &[], 0.0, &[1.0], &[0.0]).unwrap();
+        assert!((root[0] - 0.25).abs() < 1e-15);
     }
 }

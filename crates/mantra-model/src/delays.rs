@@ -1080,4 +1080,297 @@ mod tests {
             "delay differential-algebraic system is not supported",
         );
     }
+
+    fn values(pairs: &[(&str, f64)]) -> BTreeMap<crate::SemanticId, crate::ForwardValue> {
+        pairs
+            .iter()
+            .map(|(id, value)| {
+                (
+                    crate::SemanticId((*id).into()),
+                    crate::ForwardValue::constant(*value, 1),
+                )
+            })
+            .collect()
+    }
+
+    use std::collections::BTreeMap;
+
+    /// The history `H(t) = B + C t` as an individual parameter that reads `time`.
+    fn time_reading_history(d: &mut Value) {
+        let model = &mut d["scientific_model"];
+        model["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .extend([
+                json!({"id": "B", "value": 2.0, "unit": {"symbol": "mg"}, "domain": "real", "role": "structural"}),
+                json!({"id": "C", "value": 0.5, "unit": {"symbol": "mg/h"}, "domain": "real", "role": "structural"}),
+            ]);
+        model["individual_parameters"] = json!([{
+            "id": "H", "unit": {"symbol": "mg"},
+            "expression": {"op": "add", "args": [
+                {"op": "fixed", "id": "B"},
+                {"op": "multiply", "args": [{"op": "fixed", "id": "C"}, {"op": "time", "unit": {"symbol": "h"}}]}
+            ]}
+        }]);
+        model["components"][0]["history"] =
+            json!({"Y": {"kind": "value", "value": {"source": "individual", "id": "H"}}});
+    }
+
+    #[test]
+    fn a_history_that_reads_time_carries_its_value_and_slope() {
+        let plan = compile(
+            fixed_lag(),
+            zero_history(),
+            "positive",
+            time_reading_history,
+        )
+        .unwrap();
+        assert!(plan.delay_history_varies(0));
+        assert!(plan.delay_history_knots(0, 0.0).is_empty());
+        let fixed = values(&[("K", 0.3), ("A", 0.2), ("TAU", 2.0), ("B", 2.0), ("C", 0.5)]);
+        let random = BTreeMap::new();
+        // H(-1.5) = 2 - 0.75, with dH/dt = C.
+        let point = plan
+            .delay_history(0, -1.5, 0.0, &fixed, &random, 1)
+            .unwrap();
+        assert_eq!(point.value.value, 1.25);
+        assert_eq!(point.slope, 0.5);
+        // Read at a moving instant -1.5 + s, s carrying a unit tangent: the value moves by C.
+        let shift = crate::ForwardValue {
+            value: 0.0,
+            derivatives: vec![1.0],
+        };
+        let moved = plan
+            .delay_history_shifted(0, -1.5, &shift, 0.0, &fixed, &random, 1)
+            .unwrap();
+        assert_eq!(moved.value, 1.25);
+        assert_eq!(moved.derivatives, vec![0.5]);
+        // A non-finite history is a numerical failure, never a value.
+        let infinite = values(&[
+            ("K", 0.3),
+            ("A", 0.2),
+            ("TAU", 2.0),
+            ("B", f64::INFINITY),
+            ("C", 0.5),
+        ]);
+        for error in [
+            plan.delay_history(0, -1.5, 0.0, &infinite, &random, 1)
+                .unwrap_err()
+                .to_string(),
+            plan.delay_history_shifted(0, -1.5, &shift, 0.0, &infinite, &random, 1)
+                .unwrap_err()
+                .to_string(),
+        ] {
+            assert!(error.contains("finite"), "{error}");
+        }
+        // A compartment with no history is named.
+        let error = plan
+            .delay_history(1, -1.0, 0.0, &fixed, &random, 1)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("no declared history"), "{error}");
+        let error = plan
+            .delay_history_shifted(1, -1.0, &shift, 0.0, &fixed, &random, 1)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("no declared history"), "{error}");
+    }
+
+    #[test]
+    fn a_literal_history_is_constant_over_the_past_at_every_read() {
+        let plan = compile(
+            json!({"source": "literal", "value": 1.5}),
+            json!({"Y": {"kind": "value", "value": {"source": "literal", "value": 3.0}}}),
+            "positive",
+            |_| {},
+        )
+        .unwrap();
+        assert!(!plan.delay_history_varies(0));
+        let delays = plan.delays().unwrap();
+        assert!(!delays.lags[0].is_parameter());
+        assert_eq!(
+            delays.lags[0]
+                .forward::<crate::ForwardValue>(&BTreeMap::new(), 1)
+                .unwrap()
+                .value,
+            1.5
+        );
+        let summary = delays.summary(&[crate::SemanticId("Y".into())]);
+        assert_eq!(summary["reads"][0]["lag"]["literal"], 1.5);
+        let fixed = values(&[("K", 0.3), ("A", 0.2)]);
+        let shift = crate::ForwardValue {
+            value: 0.0,
+            derivatives: vec![1.0],
+        };
+        let moved = plan
+            .delay_history_shifted(0, -1.0, &shift, 0.0, &fixed, &BTreeMap::new(), 1)
+            .unwrap();
+        assert_eq!((moved.value, moved.derivatives), (3.0, vec![0.0]));
+    }
+
+    #[test]
+    fn a_parameter_lag_is_resolved_from_the_fixed_values_or_named() {
+        let plan = compile(fixed_lag(), zero_history(), "positive", |_| {}).unwrap();
+        let lag = &plan.delays().unwrap().lags[0];
+        assert!(lag.is_parameter());
+        assert_eq!(lag.forward(&values(&[("TAU", 2.0)]), 1).unwrap().value, 2.0);
+        let error = lag
+            .forward::<crate::ForwardValue>(&BTreeMap::new(), 1)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("unresolved delay lag parameter TAU"),
+            "{error}"
+        );
+    }
+
+    fn series(interpolation: &str, offsets: Value, values: Value) -> Value {
+        json!({"Y": {"kind": "series", "unit": {"symbol": "h"}, "offsets": offsets,
+                     "values": values, "interpolation": interpolation}})
+    }
+
+    #[test]
+    fn a_history_series_interpolates_and_names_its_knots() {
+        let fixed = values(&[("K", 0.3), ("A", 0.2), ("TAU", 2.0)]);
+        let random = BTreeMap::new();
+        // Linear through (-3, 0), (-2, 2), (-1, 3), (0, 4): slopes 2, then 1, then 1.
+        let plan = compile(
+            fixed_lag(),
+            series(
+                "linear",
+                json!([-3.0, -2.0, -1.0, 0.0]),
+                json!([0.0, 2.0, 3.0, 4.0]),
+            ),
+            "positive",
+            |_| {},
+        )
+        .unwrap();
+        assert!(plan.delay_history_varies(0));
+        let point = plan
+            .delay_history(0, 7.5, 10.0, &fixed, &random, 1)
+            .unwrap();
+        assert_eq!((point.value.value, point.slope), (1.0, 2.0));
+        // At the last knot the series holds its last value with no slope.
+        let point = plan
+            .delay_history(0, 10.0, 10.0, &fixed, &random, 1)
+            .unwrap();
+        assert_eq!((point.value.value, point.slope), (4.0, 0.0));
+        // The slope changes at -2 only: a first-order kink there, none at -1.
+        assert_eq!(plan.delay_history_knots(0, 10.0), vec![(8.0, 1)]);
+        // A moving read on a linear piece moves by the piece's slope.
+        let shift = crate::ForwardValue {
+            value: 0.0,
+            derivatives: vec![1.0],
+        };
+        let moved = plan
+            .delay_history_shifted(0, 7.5, &shift, 10.0, &fixed, &random, 1)
+            .unwrap();
+        assert_eq!((moved.value, moved.derivatives), (1.0, vec![2.0]));
+        // Reaching before the first offset is refused, never extrapolated.
+        let error = plan
+            .delay_history(0, 6.0, 10.0, &fixed, &random, 1)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("past the first offset"), "{error}");
+
+        // A step series jumps at each knot where its value changes, right-continuous.
+        let plan = compile(
+            fixed_lag(),
+            series("step", json!([-2.0, -1.0, 0.0]), json!([1.0, 1.0, 5.0])),
+            "positive",
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(plan.delay_history_knots(0, 0.0), vec![(0.0, 0)]);
+        let point = plan
+            .delay_history(0, -0.5, 0.0, &fixed, &random, 1)
+            .unwrap();
+        assert_eq!((point.value.value, point.slope), (1.0, 0.0));
+        let moved = plan
+            .delay_history_shifted(0, -0.5, &shift, 0.0, &fixed, &random, 1)
+            .unwrap();
+        assert_eq!((moved.value, moved.derivatives), (1.0, vec![0.0]));
+    }
+
+    #[test]
+    fn a_history_that_cannot_hold_is_refused_by_name() {
+        refused(
+            compile(
+                fixed_lag(),
+                series("step", json!([-1.0, 0.0]), json!([1.0])),
+                "positive",
+                |_| {},
+            ),
+            "one value per offset",
+        );
+        refused(
+            compile(
+                fixed_lag(),
+                json!({"Y": {"kind": "series", "unit": {"symbol": " "}, "offsets": [0.0],
+                             "values": [1.0], "interpolation": "step"}}),
+                "positive",
+                |_| {},
+            ),
+            "declares an empty unit",
+        );
+        refused(
+            compile(
+                fixed_lag(),
+                json!({"Y": {"kind": "value", "value": {"source": "individual", "id": "NOPE"}}}),
+                "positive",
+                |_| {},
+            ),
+            "names individual parameter NOPE",
+        );
+        // A history that reads the state through the definitions it names.
+        refused(
+            compile(fixed_lag(), zero_history(), "positive", |d| {
+                time_reading_history(d);
+                d["scientific_model"]["individual_parameters"] = json!([
+                    {"id": "H", "unit": {"symbol": "mg"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "C"}, {"op": "individual", "id": "G"}]}},
+                    {"id": "G", "unit": {"symbol": "h"}, "expression": {"op": "time_since",
+                        "anchor": {"kind": "marker", "series": "BIRTH"}, "select": "first",
+                        "side": "after", "unit": {"symbol": "h"}}}
+                ]);
+            }),
+            "through individual parameter G",
+        );
+        // A history for a state outside the component, and one beside a state no leaf reads.
+        refused(
+            compile(fixed_lag(), zero_history(), "positive", |d| {
+                d["scientific_model"]["components"][0]["history"]["Q"] =
+                    json!({"kind": "value", "value": {"source": "literal", "value": 0.0}});
+            }),
+            "not one of its compartments",
+        );
+        refused(
+            compile(fixed_lag(), zero_history(), "positive", |d| {
+                let component = &mut d["scientific_model"]["components"][0];
+                component["compartments"] = json!(["Y", "W"]);
+                component["derivatives"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(json!({"op": "negate", "arg": {"op": "state", "id": "W"}}));
+                component["history"]["W"] =
+                    json!({"kind": "value", "value": {"source": "literal", "value": 0.0}});
+            }),
+            "which no delayed leaf reads",
+        );
+        // A lag parameter in another unit than the read's.
+        refused(
+            compile(fixed_lag(), zero_history(), "positive", |d| {
+                d["scientific_model"]["parameters"][2]["unit"] = json!({"symbol": "min"});
+            }),
+            "declare them alike",
+        );
+        // An empty unit on the read itself.
+        refused(
+            compile(fixed_lag(), zero_history(), "positive", |d| {
+                d["scientific_model"]["components"][0]["derivatives"][0]["args"][1]["args"][1]
+                    ["unit"] = json!({"symbol": ""});
+            }),
+            "a lag's unit is mandatory",
+        );
+    }
 }
