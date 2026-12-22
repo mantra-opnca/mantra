@@ -358,6 +358,31 @@ impl<T: DualNumber> JetRhsLeaves<T> {
         random: &BTreeMap<SemanticId, T>,
         continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     ) -> Option<Self> {
+        let dimension = fixed
+            .values()
+            .chain(random.values())
+            .next()
+            .map_or(0, DualNumber::dimension);
+        Self::resolve_from(
+            plan,
+            compartments,
+            |id| fixed.get(id).cloned(),
+            |id| random.get(id).cloned(),
+            continuous,
+            dimension,
+        )
+    }
+
+    /// [`Self::resolve`] from the values themselves, for a caller that would build the maps for
+    /// these leaves alone (issue #448).
+    pub(crate) fn resolve_from(
+        plan: &ExecutableModelPlan,
+        compartments: &[SemanticId],
+        fixed: impl Fn(&SemanticId) -> Option<T>,
+        random: impl Fn(&SemanticId) -> Option<T>,
+        continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+        dimension: usize,
+    ) -> Option<Self> {
         let (fixed_ids, random_ids, state_ids) = plan.ode_tape_leaf_ids()?;
         let continuous = fixed_ids
             .iter()
@@ -368,15 +393,10 @@ impl<T: DualNumber> JetRhsLeaves<T> {
                     .map(|interpolator| (slot, interpolator.clone()))
             })
             .collect();
-        let dimension = fixed
-            .values()
-            .chain(random.values())
-            .next()
-            .map_or(0, DualNumber::dimension);
-        let slice = |map: &BTreeMap<SemanticId, T>, ids: &[SemanticId]| {
+        let slice = |value: &dyn Fn(&SemanticId) -> Option<T>, ids: &[SemanticId]| {
             ids.iter()
                 .map(|id| {
-                    map.get(id).cloned().or_else(|| {
+                    value(id).or_else(|| {
                         // An unset dose-input slot is no input (issue #197).
                         mantra_model::is_dose_input_slot(id).then(|| T::constant(0.0, dimension))
                     })
@@ -395,9 +415,9 @@ impl<T: DualNumber> JetRhsLeaves<T> {
             && state_compartment.iter().copied().eq(0..compartments.len());
         Some(Self {
             program: None,
-            fixed: slice(fixed, fixed_ids)?,
+            fixed: slice(&fixed, fixed_ids)?,
             continuous,
-            random: slice(random, random_ids)?,
+            random: slice(&random, random_ids)?,
             fusion: std::cell::RefCell::new(mantra_model::NetworkFusion::new()),
             state_compartment: if in_order {
                 Vec::new()

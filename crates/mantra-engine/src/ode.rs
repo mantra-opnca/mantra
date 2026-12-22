@@ -5172,18 +5172,13 @@ fn tsit45_jet_value_run(
     tolerances: Integration,
     watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<Vec<f64>>> {
-    let values = |map: &BTreeMap<SemanticId, ForwardValue>| -> BTreeMap<SemanticId, ForwardValue> {
-        map.iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 0)))
-            .collect()
-    };
-    let raw = crate::tsit45_jet::drive_first_order(
+    let raw = crate::tsit45_jet::drive_values(
         crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
         tolerances.affine_split,
         plan,
         &ode.compartments,
-        &values(fixed),
-        &values(random),
+        fixed,
+        random,
         smooth,
         infusion_rates,
         compartments
@@ -5194,7 +5189,6 @@ fn tsit45_jet_value_run(
         targets,
         tolerances.rtol,
         &tolerances.atol_for_states(&ode.compartments)?,
-        telemetry::SolveOrder::Value,
         tolerances.step_budget,
         watch,
     )?;
@@ -6208,6 +6202,40 @@ fn fixed_at_record<'a, T: DualNumber>(
     std::borrow::Cow::Owned(map)
 }
 
+/// [`fixed_at_record`]'s map, made in `fixed` itself for the length of `read` and undone after: a
+/// record sets a few slots, and a copy of the map for each costs as much as a segment's solve in a
+/// model with many parameters (issue #448).
+#[allow(clippy::too_many_arguments)]
+fn with_fixed_at_record<R>(
+    fixed: &mut BTreeMap<SemanticId, ForwardValue>,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    clocks: &BTreeMap<SemanticId, f64>,
+    reads_time: bool,
+    t: f64,
+    dimension: usize,
+    read: impl FnOnce(&BTreeMap<SemanticId, ForwardValue>) -> R,
+) -> R {
+    // The order of `fixed_at_record`: a later slot of one id replaces an earlier one.
+    let slots = smooth
+        .iter()
+        .map(|(id, interpolator)| (id.clone(), interpolator.value_at(t)))
+        .chain(reads_time.then(|| (mantra_model::time_leaf_synthetic_id(), t)))
+        .chain(clocks.iter().map(|(id, value)| (id.clone(), *value)));
+    let mut before = Vec::new();
+    for (id, value) in slots {
+        let previous = fixed.insert(id.clone(), ForwardValue::constant(value, dimension));
+        before.push((id, previous));
+    }
+    let result = read(fixed);
+    for (id, previous) in before.into_iter().rev() {
+        match previous {
+            Some(value) => fixed.insert(id, value),
+            None => fixed.remove(&id),
+        };
+    }
+    result
+}
+
 /// One value-only segment; when `integral` is `Some` and the segment lies inside its window, the
 /// segment is solved with diffsol's output integration and its integral added to `integral.value`.
 #[allow(clippy::too_many_arguments)]
@@ -6650,22 +6678,25 @@ fn simulate_subject_ode_forward_integrating_with(
                 )?;
                 for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                     state = run_state;
-                    push_value_prediction_or_probe(
-                        &mut predictions,
-                        probes.as_deref_mut(),
-                        subject,
-                        record,
-                        &state,
-                        model,
-                        &fixed_at_record(
-                            &fixed,
-                            &smooth,
-                            &subject_clocks.at(subject, record.time, Some(record.source_row)),
-                            model.reads_time,
-                            record.time,
-                            dimension,
-                        ),
-                        random,
+                    with_fixed_at_record(
+                        &mut fixed,
+                        &smooth,
+                        &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                        model.reads_time,
+                        record.time,
+                        dimension,
+                        |fixed| {
+                            push_value_prediction_or_probe(
+                                &mut predictions,
+                                probes.as_deref_mut(),
+                                subject,
+                                record,
+                                &state,
+                                model,
+                                fixed,
+                                random,
+                            )
+                        },
                     )?;
                 }
                 continue;
@@ -6768,22 +6799,25 @@ fn simulate_subject_ode_forward_integrating_with(
             if !is_observation_like(&record.event) && processed.wants(record.time) {
                 processed.on_action(record.time, &processed_snapshot!(state, fixed));
             }
-            push_value_prediction_or_probe(
-                &mut predictions,
-                probes.as_deref_mut(),
-                subject,
-                record,
-                &state,
-                model,
-                &fixed_at_record(
-                    &fixed,
-                    &smooth,
-                    &subject_clocks.at(subject, record.time, Some(record.source_row)),
-                    model.reads_time,
-                    record.time,
-                    dimension,
-                ),
-                random,
+            with_fixed_at_record(
+                &mut fixed,
+                &smooth,
+                &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                model.reads_time,
+                record.time,
+                dimension,
+                |fixed| {
+                    push_value_prediction_or_probe(
+                        &mut predictions,
+                        probes.as_deref_mut(),
+                        subject,
+                        record,
+                        &state,
+                        model,
+                        fixed,
+                        random,
+                    )
+                },
             )?;
             i += 1;
         }
@@ -6848,22 +6882,25 @@ fn simulate_subject_ode_forward_integrating_with(
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
-                push_value_prediction_or_probe(
-                    &mut predictions,
-                    probes.as_deref_mut(),
-                    subject,
-                    record,
-                    &state,
-                    model,
-                    &fixed_at_record(
-                        &fixed,
-                        &smooth,
-                        &subject_clocks.at(subject, record.time, Some(record.source_row)),
-                        model.reads_time,
-                        record.time,
-                        dimension,
-                    ),
-                    random,
+                with_fixed_at_record(
+                    &mut fixed,
+                    &smooth,
+                    &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                    model.reads_time,
+                    record.time,
+                    dimension,
+                    |fixed| {
+                        push_value_prediction_or_probe(
+                            &mut predictions,
+                            probes.as_deref_mut(),
+                            subject,
+                            record,
+                            &state,
+                            model,
+                            fixed,
+                            random,
+                        )
+                    },
                 )?;
             }
             continue;
@@ -6969,22 +7006,25 @@ fn simulate_subject_ode_forward_integrating_with(
         // siblings do; it never did, so every observation silently vanished from the returned
         // list rather than erroring, surfacing downstream as a missing-prediction/empty-
         // sensitivities failure far from this cause.
-        push_value_prediction_or_probe(
-            &mut predictions,
-            probes.as_deref_mut(),
-            subject,
-            record,
-            &state,
-            model,
-            &fixed_at_record(
-                &fixed,
-                &smooth,
-                &subject_clocks.at(subject, record.time, Some(record.source_row)),
-                model.reads_time,
-                record.time,
-                dimension,
-            ),
-            random,
+        with_fixed_at_record(
+            &mut fixed,
+            &smooth,
+            &subject_clocks.at(subject, record.time, Some(record.source_row)),
+            model.reads_time,
+            record.time,
+            dimension,
+            |fixed| {
+                push_value_prediction_or_probe(
+                    &mut predictions,
+                    probes.as_deref_mut(),
+                    subject,
+                    record,
+                    &state,
+                    model,
+                    fixed,
+                    random,
+                )
+            },
         )?;
         i += 1;
     }

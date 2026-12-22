@@ -612,10 +612,92 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
     result
 }
 
-/// [`drive_with_program`], over the state's entries where the right-hand side's recorded program
+/// Whether the component's doses enter by a transit input, which no jet right-hand side carries.
+fn has_transit(plan: &ExecutableModelPlan) -> bool {
+    matches!(
+        &plan.kernel,
+        mantra_model::CompiledComponent::GenericOde(ode)
+            if matches!(ode.dosing, mantra_model::CompiledGenericOdeDosing::Transit { .. })
+    )
+}
+
+/// The Tsitouras drive over the state's entries, where the right-hand side's recorded program
 /// is in force and takes the leaves that vary in time (`crate::explicit_flat`, issue #437): the same steps
 /// and the same bits, with every stage combination a loop over contiguous entries. Where a
 /// derivative takes another layout than the state's, the carrier drive solves from the start.
+/// Reads its leaves by `fixed` and `random`, so that a caller on another carrier converts what the
+/// tape reads and not two whole maps per segment (issue #448). `Err` holds the program, for the
+/// caller's own drive, where this one does not apply.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn drive_entries<T: FlatJet>(
+    plan: &ExecutableModelPlan,
+    compartments: &[SemanticId],
+    fixed: impl Fn(&SemanticId) -> Option<T>,
+    random: impl Fn(&SemanticId) -> Option<T>,
+    continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    infusion_rates: &[f64],
+    y0: &[T],
+    base_time: f64,
+    targets: &[f64],
+    rtol: f64,
+    atol: &[f64],
+    solve_order: telemetry::SolveOrder,
+    budget: usize,
+    dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
+    program: Option<Box<dyn RhsProgram<T>>>,
+) -> std::result::Result<Result<Vec<Vec<T>>>, Option<Box<dyn RhsProgram<T>>>> {
+    let Some(dimension) = y0.first().map(DualNumber::dimension) else {
+        return Err(program);
+    };
+    if program.is_none() || targets.is_empty() || has_transit(plan) {
+        return Err(program);
+    }
+    // A leaf that varies in time takes its value at the solve's start, as the carrier drive has
+    // it; the leaves read it at each stage's time.
+    let fixed = |id: &SemanticId| match continuous.get(id) {
+        Some(interpolator) => Some(T::constant(interpolator.value_at(base_time), dimension)),
+        None => fixed(id),
+    };
+    let Some(leaves) =
+        JetRhsLeaves::resolve_from(plan, compartments, fixed, random, continuous, dimension)
+    else {
+        return Err(program);
+    };
+    let leaves = leaves.with_program(program);
+    if leaves.takes_entries() {
+        // The drive reads its leaves, and the maps nowhere, where they take entries.
+        let unread = BTreeMap::new();
+        let problem = FlatRhs {
+            plan,
+            compartments,
+            fixed: &unread,
+            random: &unread,
+            continuous,
+            leaves: Some(&leaves),
+            infusion_rates,
+            dimension,
+            split: None,
+        };
+        if let FlatOutcome::Solved(result) = crate::explicit_flat::drive(
+            &TSIT5_FLAT,
+            &problem,
+            y0,
+            base_time,
+            targets,
+            rtol,
+            atol,
+            solve_order,
+            budget,
+            dense,
+        ) {
+            return Ok(result);
+        }
+    }
+    Err(leaves.into_program())
+}
+
+/// [`drive_entries`] where it applies, and otherwise [`drive_on_maps`], for jets already on the
+/// carrier the drive runs on.
 #[allow(clippy::too_many_arguments)]
 fn drive_flat_first<T: FlatJet>(
     pair: ExplicitPair,
@@ -636,11 +718,72 @@ fn drive_flat_first<T: FlatJet>(
     mut dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
     mut program: Option<Box<dyn RhsProgram<T>>>,
 ) -> Result<Vec<Vec<T>>> {
-    let transit = matches!(
-        &plan.kernel,
-        mantra_model::CompiledComponent::GenericOde(ode)
-            if matches!(ode.dosing, mantra_model::CompiledGenericOdeDosing::Transit { .. })
-    );
+    if pair == ExplicitPair::Tsit5 && !split {
+        match drive_entries(
+            plan,
+            compartments,
+            |id| fixed.get(id).cloned(),
+            |id| random.get(id).cloned(),
+            continuous,
+            infusion_rates,
+            &y0,
+            base_time,
+            targets,
+            rtol,
+            atol,
+            solve_order,
+            budget,
+            crate::model_events_detect::again(&mut dense),
+            program,
+        ) {
+            Ok(result) => return result,
+            Err(unused) => program = unused,
+        }
+    }
+    drive_on_maps(
+        pair,
+        split,
+        plan,
+        compartments,
+        fixed,
+        random,
+        continuous,
+        infusion_rates,
+        y0,
+        base_time,
+        targets,
+        rtol,
+        atol,
+        solve_order,
+        budget,
+        dense,
+        program,
+    )
+}
+
+/// The drives over whole maps: [`drive_flat_only`] for `Vern7Jet` and the affine split, and
+/// otherwise [`drive_with_program`] on the carriers, for a solve [`drive_entries`] does not take.
+#[allow(clippy::too_many_arguments)]
+fn drive_on_maps<T: FlatJet>(
+    pair: ExplicitPair,
+    split: bool,
+    plan: &ExecutableModelPlan,
+    compartments: &[SemanticId],
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    infusion_rates: &[f64],
+    y0: Vec<T>,
+    base_time: f64,
+    targets: &[f64],
+    rtol: f64,
+    atol: &[f64],
+    solve_order: telemetry::SolveOrder,
+    budget: usize,
+    dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
+    program: Option<Box<dyn RhsProgram<T>>>,
+) -> Result<Vec<Vec<T>>> {
+    let transit = has_transit(plan);
     if pair == ExplicitPair::Vern7 || split {
         return drive_flat_only(
             pair,
@@ -662,51 +805,6 @@ fn drive_flat_first<T: FlatJet>(
             transit,
             program,
         );
-    }
-    if program.is_some() && !targets.is_empty() && !transit {
-        let dimension = crate::rodas4_jet::jet_dimension(&y0, fixed, random);
-        // A leaf that varies in time enters the maps at the solve's start, as the carrier drive
-        // has it; the leaves read it at each stage's time.
-        let mut fixed_at_start = std::borrow::Cow::Borrowed(fixed);
-        for (id, interpolator) in continuous {
-            fixed_at_start.to_mut().insert(
-                id.clone(),
-                T::constant(interpolator.value_at(base_time), dimension),
-            );
-        }
-        let fixed = fixed_at_start.as_ref();
-        if let Some(leaves) = JetRhsLeaves::resolve(plan, compartments, fixed, random, continuous) {
-            let leaves = leaves.with_program(program.take());
-            if leaves.takes_entries() {
-                let problem = FlatRhs {
-                    plan,
-                    compartments,
-                    fixed,
-                    random,
-                    continuous,
-                    leaves: Some(&leaves),
-                    infusion_rates,
-                    dimension,
-                    split: None,
-                };
-                match crate::explicit_flat::drive(
-                    &TSIT5_FLAT,
-                    &problem,
-                    &y0,
-                    base_time,
-                    targets,
-                    rtol,
-                    atol,
-                    solve_order,
-                    budget,
-                    dense.as_mut().map(|watch| &mut **watch as _),
-                ) {
-                    FlatOutcome::Solved(result) => return result,
-                    FlatOutcome::OtherShape => {}
-                }
-            }
-            program = leaves.into_program();
-        }
     }
     drive_with_program(
         plan,
@@ -930,14 +1028,9 @@ fn drive_converted<T: DualNumber, F: FlatJet + FlatCarrier<f64> + 'static>(
     atol: &[f64],
     solve_order: telemetry::SolveOrder,
     budget: usize,
-    dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
+    mut dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<Vec<T>>> {
-    let convert = |map: &BTreeMap<SemanticId, T>| -> BTreeMap<SemanticId, F> {
-        map.iter()
-            .map(|(id, value)| (id.clone(), to(value)))
-            .collect()
-    };
-    let program = program.map(|program| -> Box<dyn RhsProgram<F>> {
+    let mut program = program.map(|program| -> Box<dyn RhsProgram<F>> {
         Box::new(LeafProgram {
             program,
             push: <F as FlatCarrier<f64>>::push_entries,
@@ -945,7 +1038,40 @@ fn drive_converted<T: DualNumber, F: FlatJet + FlatCarrier<f64> + 'static>(
             head: None,
         })
     });
-    let raw = drive_flat_first(
+    let start: Vec<F> = y0.iter().map(&to).collect();
+    let finish = |raw: Vec<Vec<F>>| -> Vec<Vec<T>> {
+        raw.iter()
+            .map(|state| state.iter().map(&back).collect())
+            .collect()
+    };
+    if pair == ExplicitPair::Tsit5 && !split {
+        match drive_entries(
+            plan,
+            compartments,
+            |id| fixed.get(id).map(&to),
+            |id| random.get(id).map(&to),
+            continuous,
+            infusion_rates,
+            &start,
+            base_time,
+            targets,
+            rtol,
+            atol,
+            solve_order,
+            budget,
+            crate::model_events_detect::again(&mut dense),
+            program,
+        ) {
+            Ok(result) => return result.map(finish),
+            Err(unused) => program = unused,
+        }
+    }
+    let convert = |map: &BTreeMap<SemanticId, T>| -> BTreeMap<SemanticId, F> {
+        map.iter()
+            .map(|(id, value)| (id.clone(), to(value)))
+            .collect()
+    };
+    let raw = drive_on_maps(
         pair,
         split,
         plan,
@@ -954,7 +1080,7 @@ fn drive_converted<T: DualNumber, F: FlatJet + FlatCarrier<f64> + 'static>(
         &convert(random),
         continuous,
         infusion_rates,
-        y0.iter().map(&to).collect(),
+        start,
         base_time,
         targets,
         rtol,
@@ -964,10 +1090,53 @@ fn drive_converted<T: DualNumber, F: FlatJet + FlatCarrier<f64> + 'static>(
         dense,
         program,
     )?;
-    Ok(raw
-        .iter()
-        .map(|state| state.iter().map(&back).collect())
-        .collect())
+    Ok(finish(raw))
+}
+
+/// The value drive on a heap carrier's values alone: [`drive_first_order`] at width 0, whatever
+/// derivatives `fixed`, `random` and `y0` carry, which it does not read or copy.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn drive_values(
+    pair: ExplicitPair,
+    split: bool,
+    plan: &ExecutableModelPlan,
+    compartments: &[SemanticId],
+    fixed: &BTreeMap<SemanticId, mantra_model::ForwardValue>,
+    random: &BTreeMap<SemanticId, mantra_model::ForwardValue>,
+    continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    infusion_rates: &[f64],
+    y0: Vec<mantra_model::ForwardValue>,
+    base_time: f64,
+    targets: &[f64],
+    rtol: f64,
+    atol: &[f64],
+    budget: usize,
+    dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
+) -> Result<Vec<Vec<mantra_model::ForwardValue>>> {
+    drive_converted::<mantra_model::ForwardValue, FirstOrderFixed<0>>(
+        pair,
+        split,
+        |jet| FirstOrderFixed {
+            value: jet.value,
+            derivatives: [],
+        },
+        FirstOrderFixed::<0>::to_forward,
+        TapeProgram::for_plan(plan, 0),
+        plan,
+        compartments,
+        fixed,
+        random,
+        continuous,
+        infusion_rates,
+        y0,
+        base_time,
+        targets,
+        rtol,
+        atol,
+        telemetry::SolveOrder::Value,
+        budget,
+        dense,
+    )
 }
 
 /// The width every jet of a drive carries, if they share one.
