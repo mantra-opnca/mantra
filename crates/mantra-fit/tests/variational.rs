@@ -293,6 +293,85 @@ fn the_mean_field_gap_is_its_closed_form() {
     );
 }
 
+/// On a nonlinear model with a network the bound lies above the exact marginal value (a converged
+/// quadrature grid), the richer family is closer to it, and the Monte Carlo error of the closing
+/// estimate is apart from that family error. One iteration at a negligible rate leaves the point.
+#[test]
+fn on_a_nonlinear_model_each_family_s_gap_is_ordered_and_above_the_marginal() {
+    let start = plan("fixtures/neural_covariate.model.json");
+    let population = population("fixtures/neural_covariate.events.json");
+    let marginal = |nodes: usize| {
+        mantra_engine::evaluate_population_with_approximation(
+            &start,
+            &population,
+            &RuntimePolicy::default(),
+            mantra_model::MarginalApproximation::AdaptiveGaussHermiteContinuous {
+                nodes_per_dimension: nodes.try_into().unwrap(),
+                grid_factor: Default::default(),
+                anchor: Default::default(),
+            },
+            None,
+            None,
+        )
+        .unwrap()
+        .objective_value()
+        .unwrap()
+    };
+    let (coarse, exact) = (marginal(23), marginal(31));
+    eprintln!("exact {exact} {coarse} {}", marginal(11));
+    assert!((exact - coarse).abs() < 1e-3, "the grid has not converged");
+    let bound = |family, posterior_optimizer| {
+        let result = fit_variational(
+            &start,
+            &population,
+            &RuntimePolicy::default(),
+            &config(VariationalPolicy {
+                family,
+                posterior_optimizer,
+                draws: 256,
+                schedule: VariationalSchedule::Alternating {
+                    posterior_steps: 200,
+                    population_steps: 1,
+                    population_optimizer: PopulationOptimizer::Adam,
+                    closed_form: false,
+                },
+                adam: AdamSettings {
+                    learning_rate: 1e-14,
+                    final_learning_rate: 1e-14,
+                },
+                iterations: 1,
+                evaluation_draws: 4000,
+                ..VariationalPolicy::default()
+            }),
+        )
+        .unwrap();
+        (result.objective - exact, result.objective_standard_error)
+    };
+    let structured = bound(
+        PosteriorFamily::Structured,
+        PosteriorOptimizer::NaturalGradient,
+    );
+    let low_rank = bound(
+        PosteriorFamily::LowRank { rank: 1 },
+        PosteriorOptimizer::Lbfgs,
+    );
+    let mean_field = bound(
+        PosteriorFamily::MeanField,
+        PosteriorOptimizer::NaturalGradient,
+    );
+    eprintln!("gaps {structured:?} {low_rank:?} {mean_field:?}");
+    let error = 4.0 * structured.1.max(mean_field.1).max(low_rank.1);
+    assert!(
+        structured.0 > -error,
+        "a bound cannot lie below: {structured:?}"
+    );
+    assert!(structured.0 < low_rank.0 + error && low_rank.0 < mean_field.0 + error);
+    assert!(
+        mean_field.0 > structured.0 + error,
+        "the families must differ here"
+    );
+}
+
 /// The same bits at one, two and eight threads, for fixed and fresh draws.
 #[test]
 fn a_run_is_bitwise_the_same_at_any_thread_count() {
