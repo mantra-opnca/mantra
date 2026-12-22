@@ -1140,10 +1140,19 @@ enum Command {
     /// observation, covariate and reset records, the events written to `--output` (or stdout)
     /// and the binding report, every row's disposition and diagnostics, to `--report-output`.
     /// A binding that fails writes its report and no events.
+    ///
+    /// `--adppk-request` binds a CSV laid out after CDISC ADPPK instead (issue #428,
+    /// `docs/adppk-import.md`): the request declares every reading, expands to an ordinary profile
+    /// and a normalized table, and every source row's state, rule and records are written to
+    /// `--provenance-output`. ADaM conformance is not evaluated.
     BindData {
         source: PathBuf,
-        #[arg(long)]
-        binding: PathBuf,
+        /// The data-binding profile; required unless `--adppk-request` is given.
+        #[arg(long, required_unless_present = "adppk_request")]
+        binding: Option<PathBuf>,
+        /// The `mantra.adppk-import/v1alpha1` request to bind the source by, in place of a profile.
+        #[arg(long, conflicts_with = "binding")]
+        adppk_request: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -1153,6 +1162,15 @@ enum Command {
         /// it, and the bound events carry it.
         #[arg(long)]
         unit_definitions: Option<PathBuf>,
+        /// Where the ADPPK import report is written, for a refused import too.
+        #[arg(long, requires = "adppk_request")]
+        provenance_output: Option<PathBuf>,
+        /// Where the ordinary binding profile the ADPPK request resolved to is written.
+        #[arg(long, requires = "adppk_request")]
+        resolved_binding_output: Option<PathBuf>,
+        /// Where the normalized CSV that profile binds is written; its row k is the source's row k.
+        #[arg(long, requires = "adppk_request")]
+        normalized_output: Option<PathBuf>,
     },
     /// Validates a canonical event document and prints it compiled: the population per subject,
     /// every record in its total order with its state (dose, observed, censored, missing,
@@ -3256,6 +3274,74 @@ fn write_json_file<T: Serialize>(value: &T, path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Where an ADPPK import writes.
+struct AdppkOutputs<'a> {
+    events: Option<&'a Path>,
+    report: Option<&'a Path>,
+    provenance: Option<&'a Path>,
+    resolved_binding: Option<&'a Path>,
+    normalized: Option<&'a Path>,
+}
+
+/// `bind-data --adppk-request` (issue #428). The two reports are written whatever the outcome; the
+/// events, the resolved profile and the normalized table only for an import that succeeded.
+fn bind_adppk(
+    ctx: &Ctx<'_>,
+    source: &[u8],
+    request: &Path,
+    unit_definitions: Option<&Path>,
+    outputs: AdppkOutputs<'_>,
+) -> Result<()> {
+    let request = fs::read(request).with_context(|| format!("read {}", request.display()))?;
+    let definitions = unit_definitions
+        .map(read_json::<types::unit_definitions::UnitDefinitions>)
+        .transpose()?;
+    let outcome = data::adppk::import_request_bytes(&request, source, definitions.as_ref());
+    if let Some(path) = outputs.report {
+        ctx.write_json(&outcome.binding_report, Some(path))?;
+    }
+    if let Some(path) = outputs.provenance {
+        ctx.write_json(&outcome.report, Some(path))?;
+    }
+    let (Some(document), Some(profile), Some(normalized)) = (
+        &outcome.document,
+        &outcome.resolved_profile,
+        &outcome.normalized,
+    ) else {
+        let refusals = &outcome.report.refusals;
+        let lines: Vec<String> = refusals
+            .iter()
+            .take(10)
+            .map(|refusal| {
+                let row = refusal
+                    .row
+                    .map_or(String::new(), |row| format!("data row {row}: "));
+                format!("  {row}{} [{}]", refusal.message, refusal.rule.id())
+            })
+            .collect();
+        let more = match refusals.len().saturating_sub(lines.len()) {
+            0 => String::new(),
+            more => format!("\n  and {more} more, in --provenance-output"),
+        };
+        anyhow::bail!(
+            "ADPPK import refused ({}):\n{}{more}",
+            refusals.len(),
+            lines.join("\n")
+        );
+    };
+    if let Some(path) = outputs.resolved_binding {
+        ctx.write_json(profile, Some(path))?;
+    }
+    if let Some(path) = outputs.normalized {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(path, normalized).with_context(|| format!("write {}", path.display()))?;
+        ctx.progress.artifact(path);
+    }
+    ctx.write_json(document, outputs.events)
+}
+
 fn load_events(path: &Path) -> Result<data::EventLoadResult> {
     let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
     data::load_event_document(&bytes).map_err(anyhow::Error::msg)
@@ -3607,7 +3693,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 133] = [
+        let cases: [(&str, &[&str]); 135] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3640,6 +3726,17 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "data-binding-report.schema.json",
                 &["validation/events/oral.binding-report.json"],
+            ),
+            (
+                "adppk-import.schema.json",
+                &[
+                    "validation/adppk_binding/fixtures/single.request.json",
+                    "validation/adppk_binding/fixtures/pooled.request.json",
+                ],
+            ),
+            (
+                "adppk-import-report.schema.json",
+                &["validation/adppk_binding/reports/pooled.import-report.json"],
             ),
             (
                 "geometry-request.schema.json",
@@ -5161,12 +5258,33 @@ fn run(
         Command::BindData {
             source,
             binding,
+            adppk_request,
             output,
             report_output,
             unit_definitions,
+            provenance_output,
+            resolved_binding_output,
+            normalized_output,
         } => {
             let source_bytes =
                 fs::read(&source).with_context(|| format!("read {}", source.display()))?;
+            if let Some(request) = adppk_request {
+                bind_adppk(
+                    ctx,
+                    &source_bytes,
+                    &request,
+                    unit_definitions.as_deref(),
+                    AdppkOutputs {
+                        events: output.as_deref(),
+                        report: report_output.as_deref(),
+                        provenance: provenance_output.as_deref(),
+                        resolved_binding: resolved_binding_output.as_deref(),
+                        normalized: normalized_output.as_deref(),
+                    },
+                )?;
+                return Ok(Exit::Success);
+            }
+            let binding = binding.context("bind-data needs --binding or --adppk-request")?;
             let binding_bytes =
                 fs::read(&binding).with_context(|| format!("read {}", binding.display()))?;
             let definitions = unit_definitions

@@ -61,6 +61,7 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         "data-binding",
         &[("bind-data", "binding"), ("project add-data", "binding")],
     ),
+    ("adppk-import", &[("bind-data", "adppk_request")]),
     ("unit-definitions", &[("*", "unit_definitions")]),
     ("held-parameter-request", &[("*", "held_request")]),
     (
@@ -357,6 +358,9 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     // Written, never read.
     ("*", "output", "output"),
     ("*", "report_output", "output"),
+    ("bind-data", "provenance_output", "output"),
+    ("bind-data", "resolved_binding_output", "output"),
+    ("bind-data", "normalized_output", "output"),
     ("*", "out_dir", "directory"),
     ("*", "output_dir", "directory"),
     ("*", "export_dir", "directory"),
@@ -496,6 +500,7 @@ pub(crate) fn attach(entry: &mut Entry) {
         "model-package" => model_package(entry),
         "events" => events(entry),
         "data-binding" => data_binding(entry),
+        "adppk-import" => adppk_import(entry),
         "vpc-request" => vpc_family(entry, |v| {
             Ok(DesignOwned::Continuous(serde_json::from_value(v.clone())?))
         }),
@@ -685,6 +690,86 @@ fn events(entry: &mut Entry) {
                 &e.to_string(),
             )],
         }
+    }));
+}
+
+/// The definitions document supplied as context, or the diagnostic of one that does not read.
+type SuppliedDefinitions =
+    std::result::Result<Option<types::unit_definitions::UnitDefinitions>, Box<Diagnostic>>;
+
+fn adppk_import(entry: &mut Entry) {
+    entry.context = vec![
+        ContextRole::new(
+            "data",
+            "the ADPPK-shaped CSV the request imports: imported in memory, nothing written \
+             (columns, codes, every row's state and every refusal)",
+        ),
+        ContextRole::new(
+            "unit_definitions",
+            "the mantra.unit-definitions document the request names by digest",
+        ),
+    ];
+    entry.owner.standalone = Some(Box::new(|value| {
+        let Ok(request) = serde_json::from_value::<data::adppk::AdppkImportRequest>(value.clone())
+        else {
+            return Vec::new();
+        };
+        if let Some(named) = &request.unit_definitions {
+            return vec![Diagnostic::notice(
+                "needs_context",
+                Layer::Standalone,
+                "/unit_definitions",
+                format!(
+                    "the request names unit definitions {}; its rules are checked with \
+                     --context unit_definitions=PATH",
+                    named.digest
+                ),
+            )];
+        }
+        match request.validate(None) {
+            Ok(()) => Vec::new(),
+            Err(e) => vec![owner_message(
+                "adppk_request_invalid",
+                Layer::Standalone,
+                &e,
+            )],
+        }
+    }));
+    entry.owner.context = Some(Box::new(|value, context| {
+        let request = serde_json::from_value::<data::adppk::AdppkImportRequest>(value.clone())
+            .map_err(|e| e.to_string())?;
+        let definitions: SuppliedDefinitions = match supplied(context, "unit_definitions") {
+            None => Ok(None),
+            Some(path) => serde_json::from_slice(&read_supplied(path)?)
+                .map(Some)
+                .map_err(|e| Box::new(unreadable("unit_definitions", e))),
+        };
+        let definitions = match definitions {
+            Ok(definitions) => definitions,
+            Err(diagnostic) => return Ok(vec![*diagnostic]),
+        };
+        let Some(path) = supplied(context, "data") else {
+            return Ok(match request.validate(definitions.as_ref()) {
+                Ok(()) => Vec::new(),
+                Err(e) => vec![owner_message("adppk_request_invalid", Layer::Context, &e)],
+            });
+        };
+        let outcome = data::adppk::import(&request, &read_supplied(path)?, definitions.as_ref());
+        Ok(outcome
+            .report
+            .refusals
+            .iter()
+            .map(|refusal| {
+                let row = refusal
+                    .row
+                    .map_or(String::new(), |row| format!("data row {row}: "));
+                owner_message(
+                    refusal.rule.id(),
+                    Layer::Context,
+                    &format!("{row}{}", refusal.message),
+                )
+            })
+            .collect())
     }));
 }
 

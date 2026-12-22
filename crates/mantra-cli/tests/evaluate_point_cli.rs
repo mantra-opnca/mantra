@@ -466,3 +466,32 @@ fn a_malformed_point_is_refused_by_name() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A `generic_ode` model reading a baseline covariate is evaluated with each subject's own value:
+/// at the conditional mode the eta score vanishes (it was refused as unbound, issue #428).
+#[test]
+fn a_generic_ode_with_a_baseline_covariate_is_evaluated_bound() {
+    let dir = scratch("covariate");
+    let fixture = |name: &str| format!("validation/adppk_binding/fixtures/pooled.{name}.json");
+    let point: Value =
+        serde_json::from_slice(&std::fs::read(root().join(fixture("point"))).unwrap()).unwrap();
+    let output = evaluate_with(
+        &dir,
+        &fixture("model"),
+        &fixture("expected-events"),
+        &point,
+        "natural",
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let subjects = report["subjects"].as_array().unwrap();
+    assert_eq!(subjects.len(), 4);
+    for subject in subjects {
+        let score = numbers(&subject["eta_score"]);
+        assert!(score.iter().all(|s| s.abs() < 1e-4), "{subject}");
+    }
+}

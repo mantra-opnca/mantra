@@ -99,6 +99,18 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             data::DATA_BINDING_REPORT_SCHEMA,
             "MANTRA CSV data-binding report",
         ),
+        reg::<data::adppk::AdppkImportRequest>(
+            Role::Input,
+            "adppk-import",
+            data::adppk::ADPPK_IMPORT_SCHEMA,
+            "MANTRA CDISC ADPPK import request",
+        ),
+        reg::<data::adppk::AdppkImportReport>(
+            Role::Output,
+            "adppk-import-report",
+            data::adppk::ADPPK_IMPORT_REPORT_SCHEMA,
+            "MANTRA CDISC ADPPK import report",
+        ),
         reg::<identifiability::IdentifiabilityRequest>(
             Role::Input,
             "identifiability-request",

@@ -243,3 +243,153 @@ fn a_fit_reads_the_standard_deviations_a_csv_column_declares() {
     let (wider, _) = fit("wider", &bind("wider", &plain, &csv(Some(2.0))));
     assert!((wider - objective).abs() > 1.0, "{wider} {objective}");
 }
+
+const ADPPK: &str = "../../validation/adppk_binding/fixtures";
+
+fn mantra(args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .args(args)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .unwrap()
+}
+
+fn json_at(path: &std::path::Path) -> Value {
+    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+}
+
+/// Issue #428: every artifact of an import is written, linked by digest, and the resolved profile
+/// binds the normalized table to the same bytes with the ordinary command.
+#[test]
+fn an_adppk_import_writes_its_artifacts_and_replays_through_the_ordinary_binding() {
+    let directory = temporary_directory("adppk-success");
+    let path = |name: &str| directory.join(name).to_str().unwrap().to_owned();
+    let (source, request) = (
+        format!("{ADPPK}/pooled.adppk.csv"),
+        format!("{ADPPK}/pooled.request.json"),
+    );
+    let imported = mantra(&[
+        "bind-data",
+        &source,
+        "--adppk-request",
+        &request,
+        "--output",
+        &path("events.json"),
+        "--report-output",
+        &path("binding-report.json"),
+        "--provenance-output",
+        &path("import-report.json"),
+        "--resolved-binding-output",
+        &path("binding.json"),
+        "--normalized-output",
+        &path("normalized.csv"),
+    ]);
+    assert!(
+        imported.status.success(),
+        "{}",
+        String::from_utf8_lossy(&imported.stderr)
+    );
+    let report = json_at(&directory.join("import-report.json"));
+    let binding = json_at(&directory.join("binding-report.json"));
+    assert_eq!(
+        report["schema_version"],
+        "mantra.adppk-import-report/v1alpha1"
+    );
+    assert_eq!(report["assessment"]["adam_conformance"], "not_evaluated");
+    assert_eq!(
+        report["digests"]["resolved_profile"],
+        binding["profile_hash"]
+    );
+    assert_eq!(
+        report["digests"]["normalized_table"],
+        binding["source_hash"]
+    );
+    assert_eq!(
+        report["digests"]["semantic_event_fingerprint"],
+        binding["semantic_event_fingerprint"]
+    );
+    let replayed = mantra(&[
+        "bind-data",
+        &path("normalized.csv"),
+        "--binding",
+        &path("binding.json"),
+        "--output",
+        &path("replayed.json"),
+    ]);
+    assert!(replayed.status.success());
+    assert_eq!(
+        fs::read(path("replayed.json")).unwrap(),
+        fs::read(path("events.json")).unwrap()
+    );
+}
+
+#[test]
+fn a_refused_adppk_import_writes_its_reports_and_nothing_bound() {
+    let directory = temporary_directory("adppk-refused");
+    let path = |name: &str| directory.join(name).to_str().unwrap().to_owned();
+    // The first row's below-limit flag says yes and its numeric partner no.
+    let source = fs::read_to_string(format!("{ADPPK}/single.adppk.csv"))
+        .unwrap()
+        .replacen(",Y,1,", ",Y,0,", 1);
+    fs::write(path("source.csv"), source).unwrap();
+    let refused = mantra(&[
+        "bind-data",
+        &path("source.csv"),
+        "--adppk-request",
+        &format!("{ADPPK}/single.request.json"),
+        "--output",
+        &path("events.json"),
+        "--report-output",
+        &path("binding-report.json"),
+        "--provenance-output",
+        &path("import-report.json"),
+        "--resolved-binding-output",
+        &path("binding.json"),
+        "--normalized-output",
+        &path("normalized.csv"),
+    ]);
+    assert!(!refused.status.success());
+    let message = String::from_utf8_lossy(&refused.stderr).into_owned();
+    assert!(
+        message.contains("data row 0") && message.contains("[paired_flags_disagree]"),
+        "{message}"
+    );
+    for absent in ["events.json", "binding.json", "normalized.csv"] {
+        assert!(!directory.join(absent).exists(), "{absent}");
+    }
+    assert_eq!(
+        json_at(&directory.join("binding-report.json"))["status"],
+        "failed"
+    );
+    let report = json_at(&directory.join("import-report.json"));
+    assert_eq!(
+        report["refusals"][0]["cells"],
+        json!({"BLQFL": "Y", "BLQFN": "0"})
+    );
+}
+
+#[test]
+fn a_source_is_bound_by_a_profile_or_an_adppk_request_and_not_both() {
+    let source = format!("{ADPPK}/single.adppk.csv");
+    let request = format!("{ADPPK}/single.request.json");
+    let neither = mantra(&["bind-data", &source]);
+    assert!(!neither.status.success());
+    let both = mantra(&[
+        "bind-data",
+        &source,
+        "--binding",
+        &request,
+        "--adppk-request",
+        &request,
+    ]);
+    assert!(!both.status.success());
+    let stray = mantra(&[
+        "bind-data",
+        &source,
+        "--binding",
+        &request,
+        "--normalized-output",
+        "x.csv",
+    ]);
+    assert!(!stray.status.success());
+}

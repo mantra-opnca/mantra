@@ -299,8 +299,11 @@ fn subject_points(
                     .with_context(|| format!("subject `{id}` has no conditional mode"))?,
                 EtaPoint::Given(given) => given[id].clone(),
             };
+            // The subject's own covariates: a model reading one is otherwise evaluated unbound.
+            let bound = engine::covariates::bind_subject_covariates(plan, subject)
+                .map_err(anyhow::Error::msg)?;
             let (q, score, hessian) = engine::conditional_nll_gradient_hessian(
-                plan,
+                bound.as_ref().unwrap_or(plan),
                 subject,
                 &at,
                 policy.generic_ode_solver,
