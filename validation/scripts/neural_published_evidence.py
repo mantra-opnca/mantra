@@ -385,13 +385,20 @@ def fit_reduced(mantra, pooled, training, iterations, timeout, threads=4):
                        *held(mantra, keep)], timeout, True, threads)
 
 
+# Where every fit with effects starts its residual SDs, in both tools. The pooled fit's own are not
+# handed on: it ends with a proportional SD near 1e-6, and a fit that steps in its logarithm has
+# almost no gradient there and stays, while one that steps in the SD itself leaves.
+RESIDUAL_START = {"sigma_add": 0.5, "sigma_prop": 0.1}
+
+
 def all_effects_package(pooled, activation):
-    """The model with an additive effect on every weight, at the pooled estimates."""
+    """The model with an additive effect on every weight, at the pooled estimates of the weights and
+    `RESIDUAL_START`."""
     package = models.scalar_package([pooled[n] for n in reference.NAMES], activation, SCALE,
                                     random=reference.NAMES)
     for parameter in package["scientific_model"]["parameters"]:
         if parameter["id"] in ("SIGMA_ADD", "SIGMA_PROP"):
-            parameter["value"] = pooled[parameter["id"]]
+            parameter["value"] = RESIDUAL_START[parameter["id"].lower()]
     return package
 
 
@@ -414,7 +421,7 @@ def fit_all_effects(mantra, pooled, training, iterations, seed, timeout, threads
 
 
 def fit_saem(mantra, pooled, training, schedule, seed, timeout, threads=4, activation="relu"):
-    """MANTRA's SAEM on nlmixr2's settings: three chains, two proposals of each of three kernels, a
+    """MANTRA's SAEM on nlmixr2's settings: its relative solver tolerance (1e-6), three chains, two proposals of each of three kernels, a
     burn-in at step one, then steps 1/k, and its annealing of the variances (0.95 an iteration,
     over the first three quarters of the burn-in). No marginal objective is evaluated: ten subjects cannot support 62 variances'."""
     package = all_effects_package(pooled, activation)
@@ -428,7 +435,8 @@ def fit_saem(mantra, pooled, training, schedule, seed, timeout, threads=4, activ
     if round(0.75 * burn_in):
         rules["annealing"] = {"iterations": round(0.75 * burn_in), "factor": 0.95}
     return mantra.fit("mantra_saem", package, training,
-                      ["--generic-ode-solver-value-only", "tsit45_jet", "--optimizer", "saem",
+                      ["--generic-ode-solver-value-only", "tsit45_jet",
+                       "--generic-ode-rtol", "1e-6", "--optimizer", "saem",
                        "--population-objective", "stochastic-approximation-em",
                        "--saem-request", mantra.write("saem_request.json", rules)],
                       timeout, True, threads)
@@ -558,8 +566,7 @@ def one(task):
     if pooled:
         start = [pooled[n] for n in reference.NAMES]
         fits["nlmixr2_saem"] = nlmixr2(folder, "saem", start, reference.NAMES, training,
-                                       saem | {"sigma_add": pooled["SIGMA_ADD"],
-                                               "sigma_prop": pooled["SIGMA_PROP"]}, limit)
+                                       saem | RESIDUAL_START, limit)
         fits["all_effects"] = fit_all_effects(mantra, pooled, training, budget["variational"], seed,
                                               limit, threads, "relu")
         fits["mantra_saem"] = fit_saem(mantra, pooled, training, budget["saem"], seed, limit, threads)

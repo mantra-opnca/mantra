@@ -95,9 +95,9 @@
   "fits": {
    "mechanistic": "two compartments, first-order absorption, log-normal effects on Ka, CL, V1, Q and V2 with a diagonal covariance, combined error; LaplaceContinuous, bfgs; one start",
    "population": "the 62-weight exact ReLU network with no random effect (the article's 'fit without IIV'); FixedEffectsLikelihood, lbfgs, checkpointed adjoint. It gives the start of every fit with effects",
-   "mantra_saem": "an additive normal effect on each of the 62 weights, 62 free variances, from the pooled fit's weights and residual SDs; StochasticApproximationEm on nlmixr2's schedule: three chains, two proposals of each of three kernels, a burn-in at step one, then steps 1/k, and its annealing: in the first three quarters of the burn-in no variance falls below 0.95 of its value in one iteration. nlmixr2 fits the residual SDs to each iteration's draws and averages their squares, where MANTRA fits them to the retained draws by their averaging weights, so the two are the same algorithm and not the same program",
+   "mantra_saem": "an additive normal effect on each of the 62 weights, 62 free variances, from the pooled fit's weights, its residual SDs from 0.5 and 0.1 (the pooled fit ends with a proportional SD near zero); StochasticApproximationEm on nlmixr2's schedule and at its relative solver tolerance (1e-6): three chains, two proposals of each of three kernels, a burn-in at step one, then steps 1/k, and its annealing: in the first three quarters of the burn-in no variance falls below 0.95 of its value in one iteration. nlmixr2 fits the residual SDs to each iteration's draws and averages their squares, where MANTRA fits them to the retained draws by their averaging weights, so the two are the same algorithm and not the same program",
    "all_effects": "the same model from the same start; GaussianVariationalBound, mean-field, Adam on fresh draws: a bound, never a marginal likelihood, and never reported as converged",
-   "nlmixr2_saem": "the same network, effects and combined error (combined2) in nlmixr2's SAEM, from the same pooled fit",
+   "nlmixr2_saem": "the same network, effects and combined error (combined2) in nlmixr2's SAEM, from the same weights and residual SDs",
    "nlmixr2_saem_raw_start": "the same from the raw starting weights, shown beside it with no rule"
   },
   "metrics": {
