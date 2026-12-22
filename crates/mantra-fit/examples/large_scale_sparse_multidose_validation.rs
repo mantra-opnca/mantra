@@ -846,7 +846,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     policy,
                     row_config,
                 )
-                .map(|stage| stage.header.standing.objective)
+                .map(|stage| stage.header.standing.objective.unwrap_or(f64::NAN))
             }
         };
         let start = Instant::now();

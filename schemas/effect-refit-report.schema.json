@@ -6356,7 +6356,7 @@
         },
         {
           "const": "positive",
-          "description": "`log1p(exp(h))`, positive for every finite `h` it does not overflow on. With\n`offset >= 0` and `scale > 0` (both required) the output is positive.",
+          "description": "`ln(1 + exp(h))` in the form that does not overflow, positive for every `h` above about\n`-745`, where it is below `f64`'s range. With\n`offset >= 0` and `scale > 0` (both required) the output is positive.",
           "type": "string"
         }
       ]

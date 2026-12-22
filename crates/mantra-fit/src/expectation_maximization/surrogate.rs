@@ -11,15 +11,22 @@
 //! gradient and its exact Hessian come from one Hessian-graded fourth-order joint pass per point
 //! (`conditional_nll_joint_higher_order_derivatives`): no derivative is written here. `Q` is a
 //! surrogate, never a marginal likelihood, and is never traced in one sequence with one.
+//!
+//! Where every coordinate the surrogate moves is a residual parameter, a draw's predictions do
+//! not move: they are taken once, by the value pass, and each evaluation differentiates the
+//! records alone ([`mantra_engine::residual_term`], issue #448). It is the residual block of the
+//! joint pass, which costs a second-order solve over every fixed and random effect.
 
 #![allow(clippy::needless_range_loop)]
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::conditional_nll_joint_higher_order_derivatives;
+use mantra_engine::residual_term::ResidualTerm;
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
 use mantra_model::{ExecutableModelPlan, GradingPolicy, RuntimePolicy, SemanticId};
 use mantra_types::{MantraError, Result};
+use std::sync::Arc;
 
 use crate::rtr_core::{ManifoldObjective, ObjectiveEvaluation};
 
@@ -33,6 +40,14 @@ pub struct SurrogatePoint {
     pub weight: f64,
     /// `C` in latent units, or none for a draw.
     pub covariance: Option<Vec<Vec<f64>>>,
+    /// Every record's prediction at the individual parameters of a draw, where its maker has
+    /// them already. The surrogate reads them only where no coordinate it moves changes them.
+    pub predictions: Option<Arc<[f64]>>,
+}
+
+/// Whether every coordinate the surrogate moves is a residual parameter.
+pub(crate) fn moves_residuals_alone(coordinates: &[SurrogateCoordinate]) -> bool {
+    !coordinates.is_empty() && coordinates.iter().all(|c| c.residual)
 }
 
 /// A coordinate the surrogate moves: a free fixed effect on its domain chart or a free residual
@@ -55,6 +70,10 @@ pub struct ConditionalSurrogate<'a> {
     /// Per subject, in the population's order.
     points: Vec<Vec<SurrogatePoint>>,
     coordinates: Vec<SurrogateCoordinate>,
+    /// Per subject, its rows where the surrogate moves residual parameters alone and the
+    /// observation term reads nothing else but the predictions; such a subject's draws carry
+    /// theirs.
+    residual_terms: Vec<Option<ResidualTerm>>,
     pub evaluations: usize,
     /// A fit's population prior (issue #202), in the chart order of the plan: `Q` gains its value,
     /// gradient and Hessian over the surrogate's coordinates, every other coordinate held.
@@ -76,7 +95,7 @@ impl<'a> ConditionalSurrogate<'a> {
         base: ExecutableModelPlan,
         population: &'a SegmentedPopulation,
         policy: &'a RuntimePolicy,
-        points: Vec<Vec<SurrogatePoint>>,
+        mut points: Vec<Vec<SurrogatePoint>>,
         coordinates: Vec<SurrogateCoordinate>,
     ) -> Result<Self> {
         if points.len() != population.subjects.len() {
@@ -84,15 +103,68 @@ impl<'a> ConditionalSurrogate<'a> {
                 "surrogate points for another population".into(),
             ));
         }
+        let mut residual_terms = vec![None; points.len()];
+        if moves_residuals_alone(&coordinates) {
+            let indices: Vec<usize> = (0..points.len()).collect();
+            let prepared = mantra_exec::try_map(Axis::Subject, &indices, |&i| {
+                Self::prepare_subject(&base, population, policy, i, &points[i])
+            })?;
+            for (i, found) in prepared.into_iter().enumerate() {
+                let Some((term, predictions)) = found else {
+                    continue;
+                };
+                residual_terms[i] = Some(term);
+                for (point, predictions) in points[i].iter_mut().zip(predictions) {
+                    point.predictions = predictions;
+                }
+            }
+        }
         Ok(Self {
             base,
             population,
             policy,
             points,
             coordinates,
+            residual_terms,
             evaluations: 0,
             prior: None,
         })
+    }
+
+    /// A subject's rows and each of its draws' predictions, computed where the draw came without
+    /// them. A draw whose value pass fails keeps none, and the joint pass names the failure.
+    #[allow(clippy::type_complexity)]
+    fn prepare_subject(
+        base: &ExecutableModelPlan,
+        population: &SegmentedPopulation,
+        policy: &RuntimePolicy,
+        index: usize,
+        points: &[SurrogatePoint],
+    ) -> Result<Option<(ResidualTerm, Vec<Option<Arc<[f64]>>>)>> {
+        let Some(first) = points.iter().find(|point| point.covariance.is_none()) else {
+            return Ok(None);
+        };
+        let subject = &population.subjects[index];
+        let bound = mantra_engine::covariates::bind_subject_covariates(base, subject)?;
+        let plan = bound.as_ref().unwrap_or(base);
+        let solver = policy.generic_ode_solver;
+        let Some(term) = ResidualTerm::of_bound_plan(plan, subject, &first.eta, solver) else {
+            return Ok(None);
+        };
+        let predictions = points
+            .iter()
+            .map(|point| {
+                if point.covariance.is_some() {
+                    return None;
+                }
+                point.predictions.clone().or_else(|| {
+                    ResidualTerm::predictions_at(plan, subject, &point.eta, solver)
+                        .ok()
+                        .map(Arc::from)
+                })
+            })
+            .collect();
+        Ok(Some((term, predictions)))
     }
 
     /// This surrogate with a fit's population prior added to `Q` (issue #202).
@@ -200,7 +272,26 @@ impl<'a> ConditionalSurrogate<'a> {
                 let mut value = 0.0;
                 let mut gradient = vec![0.0; k];
                 let mut hessian = vec![vec![0.0; k]; k];
+                let mut residual_term = self.residual_terms[i].clone();
                 for point in &self.points[i] {
+                    if let (Some(term), Some(predictions)) =
+                        (&mut residual_term, &point.predictions)
+                    {
+                        // A record its double-precision derivatives cannot score is taken by the
+                        // joint pass below, whose log-space rerun can.
+                        if let Ok((found, by_residual, curvature)) =
+                            term.evaluate(plan, predictions)
+                        {
+                            value += point.weight * found;
+                            for (ai, &a) in joint.iter().enumerate() {
+                                gradient[ai] += point.weight * by_residual[a - p];
+                                for (bi, &b) in joint.iter().enumerate() {
+                                    hessian[ai][bi] += point.weight * curvature[a - p][b - p];
+                                }
+                            }
+                            continue;
+                        }
+                    }
                     let eta_at = |j: usize| p + r + j;
                     let Some(c) = &point.covariance else {
                         // A draw: the observation term's value, gradient and Hessian are all of

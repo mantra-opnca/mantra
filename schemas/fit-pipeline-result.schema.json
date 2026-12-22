@@ -14036,7 +14036,7 @@
         },
         {
           "const": "positive",
-          "description": "`log1p(exp(h))`, positive for every finite `h` it does not overflow on. With\n`offset >= 0` and `scale > 0` (both required) the output is positive.",
+          "description": "`ln(1 + exp(h))` in the form that does not overflow, positive for every `h` above about\n`-745`, where it is below `f64`'s range. With\n`offset >= 0` and `scale > 0` (both required) the output is positive.",
           "type": "string"
         }
       ]
@@ -18095,6 +18095,28 @@
         }
       ]
     },
+    "SaemAnnealing": {
+      "additionalProperties": false,
+      "description": "Simulated annealing of the variances, as nlmixr2's SAEM runs it on a diagonal Omega: while it\nlasts, an M-step may not take a variance below `factor` times its present value, so the chains\nkeep exploring widely while the population parameters settle. Residual parameters are free. A block's correlations are the\nM-step's own; its rows are scaled to the raised variances. A held cell is refused.",
+      "properties": {
+        "factor": {
+          "description": "The least share of its value a variance keeps from one iterate to the next, strictly\nbetween 0 and 1. nlmixr2 takes 0.95, over the first three quarters of its burn-in.",
+          "format": "double",
+          "type": "number"
+        },
+        "iterations": {
+          "description": "The first iterations it acts in, within the burn-in: an averaging phase that still\nannealed would average iterates of another recursion.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "iterations",
+        "factor"
+      ],
+      "type": "object"
+    },
     "SaemChainSummary": {
       "additionalProperties": false,
       "description": "The chains over the whole run.",
@@ -18184,7 +18206,7 @@
           "type": "boolean"
         },
         "evaluator": {
-          "description": "The evaluator whose value `objective` reports at the final iterate.",
+          "description": "The evaluator whose value `objective` reports at the final iterate, or `none`.",
           "type": "string"
         },
         "execution": {
@@ -18205,7 +18227,7 @@
           "type": "array"
         },
         "finite_accepted_point": {
-          "description": "The reported point is a complete finite evaluation, every subject included.",
+          "description": "The reported point is a complete finite evaluation, every subject included; without an\nevaluation, one at which every chain has a density.",
           "type": "boolean"
         },
         "held": {
@@ -18251,9 +18273,12 @@
           "description": "Which population parameters the closed form moved and why the others were not."
         },
         "objective": {
-          "description": "The evaluator's value at the reported point: one evaluation, made after the schedule. The\nstage itself computes no marginal likelihood.",
+          "description": "The evaluator's value at the reported point: one evaluation, made after the schedule. The\nstage itself computes no marginal likelihood. Absent where the rules asked for no\nevaluation (`marginal_evaluation: false`).",
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "objective_decomposition": {
           "anyOf": [
@@ -18349,7 +18374,6 @@
         "metric",
         "rules",
         "model",
-        "objective",
         "converged",
         "stop",
         "finite_accepted_point",
@@ -18374,6 +18398,15 @@
         "adapting": {
           "description": "Whether the random-walk scales adapted in this iteration.",
           "type": "boolean"
+        },
+        "annealed_variances": {
+          "description": "The variances the declared annealing kept from falling faster than its rate.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "chart_change": {
           "description": "The largest change from the iterate to the next, in chart units.",
@@ -18511,6 +18544,17 @@
           "minimum": 0,
           "type": "integer"
         },
+        "annealing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SaemAnnealing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Simulated annealing of the random effects' variances in the burn-in; none by default."
+        },
         "burn_in_iterations": {
           "description": "Iterations with step size one: each M-step reads its own iteration's states alone.",
           "format": "uint",
@@ -18535,6 +18579,10 @@
           "minimum": 0,
           "type": "integer"
         },
+        "marginal_evaluation": {
+          "description": "Whether the stage evaluates the marginal objective at its start, whose conditional modes\nstart the chains, and at its last iterate, which it reports. Off, every chain starts at the\nprior mean and the stage reports no objective: for a plan with more effects than the\nevaluator can afford or than its population can support (issue #448), to be scored by an\n`importance-sampling` stage.",
+          "type": "boolean"
+        },
         "prior_independence_proposals": {
           "description": "Proposals of the prior-independence kernel per sweep.",
           "format": "uint",
@@ -18548,7 +18596,7 @@
           "type": "integer"
         },
         "retained_iterations": {
-          "description": "The most recent iterations whose states the surrogate averages over. The default keeps the\nwhole averaging phase, which is the stochastic-approximation average exactly; a smaller\nnumber bounds the cost of each M-step (one second-order pass per retained state per\nsurrogate evaluation) at the price of a noise floor: the surrogate's parameters are then a\nmoving average over that many iterations, the weight dropped at the cap is reported, and\nthe rest renormalized.",
+          "description": "The most recent iterations whose states the surrogate averages over. The default keeps the\nwhole averaging phase, which is the stochastic-approximation average exactly; a smaller\nnumber bounds the cost of each M-step (one second-order pass per retained state per\nsurrogate evaluation) at the price of a noise floor: the surrogate's parameters are then a\nmoving average over that many iterations, the weight dropped at the cap is reported, and\nthe rest renormalized. Where only residual parameters are left to the surrogate, a retained\nstate is held as its predictions and costs no solve.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
@@ -20545,9 +20593,12 @@
           ]
         },
         "objective": {
-          "description": "The stage's objective at its reported point, under that objective only: never compared\nwith another stage's.",
+          "description": "The stage's objective at its reported point, under that objective only: never compared\nwith another stage's. Absent where the stage was asked to evaluate none.",
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "total_subjects": {
           "format": "uint",
@@ -20556,7 +20607,6 @@
         }
       },
       "required": [
-        "objective",
         "total_subjects",
         "failed_subjects"
       ],

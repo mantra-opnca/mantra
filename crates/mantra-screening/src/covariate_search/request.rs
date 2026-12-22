@@ -26,6 +26,8 @@ pub const COVARIATE_SEARCH_REQUEST_SCHEMA: &str = "mantra.covariate-search-reque
 /// How each structure is fitted and its objective evaluated.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "estimator", rename_all = "snake_case", deny_unknown_fields)]
+// One per request, so the difference between the variants' sizes costs nothing.
+#[allow(clippy::large_enum_variant)]
 pub enum SearchBackend {
     /// A `LaplaceContinuous` refit by the default optimizer under the base fit's held
     /// parameters.

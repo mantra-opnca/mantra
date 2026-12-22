@@ -374,9 +374,12 @@ A `generic_ode` tape is that case, and it is recorded the same way:
 - **The tape's program** (`ExecutableModelPlan::ode_tape_record`): the tape's own walk run over
   recorded numbers at a carrier width, so every operation and derivative rule is the walk's. A
   function with no instruction of its own is a call of the engine's function (`ScalarOp::Host`),
-  and every decision the walk takes on a value (a `select`, a `min` or `max`, a power's case, a
-  binary scale, a domain) is a guard, a host test where the walk's test is one
-  (`ScalarOp::HostTest`). A program is one path through the tape, never another path's numbers.
+  and every decision the walk takes on a value (a `select`, a power's case, a binary scale, a
+  domain) is a guard, a host test where the walk's test is one (`ScalarOp::HostTest`). A `min`, `max`
+  or `relu` is not a guard, and neither is a `select` whose arms are arithmetic with a finite value
+  where it is recorded: both arms are computed and one selected (issue #448: a network of
+  rectifiers has a pattern of active units per region of its inputs, and a guard on each made each
+  pattern a program). A program is one path through the tape, never another path's numbers.
 - **Inside a solve** (`kernel_program::tape_program::TapePrograms`): work run in one takes each
   tape evaluation of its solves from a program recorded at the first point met, up to eight
   paths per tape and width, and from the walk wherever no program's guards hold. It is task

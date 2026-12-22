@@ -7356,6 +7356,27 @@
           "url": "https://arxiv.org/abs/1412.6980v9"
         }
       }
+    },
+    {
+      "key": "nlmixr2est_saem",
+      "type": "software",
+      "authors": [
+        {
+          "family": "nlmixr2est (R package)"
+        }
+      ],
+      "title": "nlmixr2est 7.0.2: src/saem.cpp",
+      "container": "GitHub: nlmixr2/nlmixr2est",
+      "url": "https://github.com/nlmixr2/nlmixr2est",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-22",
+        "text_read": {
+          "kind": "software_source (version 7.0.2)",
+          "url": "https://github.com/nlmixr2/nlmixr2est"
+        }
+      }
     }
   ]
 }

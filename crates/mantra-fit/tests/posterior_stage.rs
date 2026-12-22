@@ -106,7 +106,7 @@ fn both_samplers_run_as_stages_and_record_their_draws_under_a_digest() {
             names,
             ["likelihood", "latent", "prior", "jacobian", "total"]
         );
-        assert_eq!(standing, sample.posterior_mean_observation_term);
+        assert_eq!(standing, Some(sample.posterior_mean_observation_term));
         let record = sample.draws_artifact.clone();
         assert_eq!(record.rows, 40);
         let text = sample.take_draws_ndjson().unwrap().unwrap();

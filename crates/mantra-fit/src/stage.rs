@@ -31,8 +31,9 @@ pub const STAGE_RESULT_SCHEMA: &str = "mantra.stage-result/v1alpha1";
 #[serde(deny_unknown_fields)]
 pub struct StageStanding {
     /// The stage's objective at its reported point, under that objective only: never compared
-    /// with another stage's.
-    pub objective: f64,
+    /// with another stage's. Absent where the stage was asked to evaluate none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<f64>,
     pub total_subjects: usize,
     pub failed_subjects: usize,
     /// The groups (a group chain's root units) a group-level fit's objective is summed over
@@ -706,7 +707,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 .into(),
                 finite_accepted_point: fit.objective.is_finite(),
                 standing: StageStanding {
-                    objective: fit.objective,
+                    objective: Some(fit.objective),
                     total_subjects: evaluation.total_subjects,
                     failed_subjects: evaluation.failed_subjects,
                     groups: None,
@@ -753,7 +754,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 terminal_reason: fit.stop.name().into(),
                 finite_accepted_point: fit.finite_accepted_point,
                 standing: StageStanding {
-                    objective: fit.objective,
+                    objective: Some(fit.objective),
                     total_subjects: fit.evaluation.total_subjects,
                     failed_subjects: fit.evaluation.failures.len(),
                     groups: None,
@@ -788,7 +789,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 finite_accepted_point: fit.finite_accepted_point,
                 // The stage's iterates are scored by its evaluator, `LaplaceContinuous`.
                 standing: StageStanding {
-                    objective: fit.objective,
+                    objective: Some(fit.objective),
                     total_subjects: fit.total_subjects,
                     failed_subjects: fit.failures.len(),
                     groups: None,
@@ -866,7 +867,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 terminal_reason: fit.stop.clone(),
                 finite_accepted_point: fit.finite_accepted_point,
                 standing: StageStanding {
-                    objective: fit.objective,
+                    objective: Some(fit.objective),
                     total_subjects: fit.total_subjects,
                     failed_subjects: fit.failures.len(),
                     groups: None,
@@ -901,7 +902,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 finite_accepted_point: fit.finite_accepted_point,
                 // The stage's last iterate is scored by the evaluation-only importance estimate.
                 standing: StageStanding {
-                    objective: fit.objective,
+                    objective: Some(fit.objective),
                     total_subjects: fit.total_subjects,
                     failed_subjects: fit.failures.len(),
                     groups: None,
@@ -940,7 +941,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 terminal_reason: fit.stop.name().into(),
                 finite_accepted_point: fit.finite_accepted_point,
                 standing: StageStanding {
-                    objective: fit.objective,
+                    objective: Some(fit.objective),
                     total_subjects: fit.total_subjects,
                     failed_subjects: 0,
                     groups: None,
@@ -993,7 +994,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 .into(),
                 finite_accepted_point: true,
                 standing: StageStanding {
-                    objective: sample.posterior_mean_observation_term,
+                    objective: Some(sample.posterior_mean_observation_term),
                     total_subjects: sample.total_subjects,
                     failed_subjects: 0,
                     groups: None,
@@ -1043,7 +1044,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 ),
                 finite_accepted_point: fit.log_likelihood.is_finite(),
                 standing: StageStanding {
-                    objective: -fit.log_likelihood,
+                    objective: Some(-fit.log_likelihood),
                     total_subjects: fit.total_subjects,
                     failed_subjects: 0,
                     groups: None,
@@ -1146,7 +1147,7 @@ fn structured_header(stage_id: &str, fit: &AnyFitResult, wall_seconds: f64) -> S
         .into(),
         finite_accepted_point: fit.objective().is_finite(),
         standing: StageStanding {
-            objective: fit.objective(),
+            objective: Some(fit.objective()),
             total_subjects,
             failed_subjects,
             groups,

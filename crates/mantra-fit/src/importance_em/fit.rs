@@ -433,6 +433,7 @@ impl Driver<'_> {
                                 eta: whitening.latent(&shifted),
                                 weight: point.weight,
                                 covariance: None,
+                                predictions: None,
                             }
                         })
                         .collect()

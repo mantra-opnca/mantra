@@ -256,6 +256,7 @@ impl Driver<'_> {
                             eta,
                             weight: point.weight,
                             covariance: point.covariance.as_ref().map(|c| congruence(&lower, c)),
+                            predictions: None,
                         }
                     })
                     .collect(),

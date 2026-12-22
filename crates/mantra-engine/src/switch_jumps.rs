@@ -269,9 +269,18 @@ pub(crate) struct Jumps<T> {
     frame: Frame<T>,
     /// The (occasion, period) pair of the dose an occasion-aware loop is deferring (issue #197).
     pending_pair: Option<(usize, usize)>,
+    /// Whether the solve keeps the state's values alone ([`Self::keep_values`]).
+    values_only: bool,
 }
 
 impl<T: DualNumber> Jumps<T> {
+    /// These jumps in a solve that reads no derivative of the state (`value_only`): the state's
+    /// values cross each instant as they do at any order, without the flows that carry its
+    /// derivatives there (issue #448: a network of rectifiers over time switches once per unit).
+    pub(crate) fn keep_values(&mut self, value_only: bool) {
+        self.values_only = value_only;
+    }
+
     /// This subject's moving switch instants inside its span (after its state start, before its
     /// last record), from the seeded maps, each added as a stop to `breakpoints`. A moving
     /// instant at a dose or reset time, or two at one time, is refused by name: the derivative
@@ -328,6 +337,7 @@ impl<T: DualNumber> Jumps<T> {
             capture_roots: false,
             frame: Frame(None),
             pending_pair: None,
+            values_only: false,
         };
         let dimension = fixed
             .values()
@@ -458,6 +468,7 @@ impl<T: DualNumber> Jumps<T> {
             capture_roots: false,
             frame: Frame(None),
             pending_pair: None,
+            values_only: false,
         };
         if let Some(schedule) = schedule {
             jumps.admit_generated(model, subject, schedule, fixed, random, breakpoints)?;
@@ -1286,6 +1297,7 @@ at {at}, together with {other}; its derivative there is one-sided (issue #303)",
                 infusion_rates,
                 fixed,
                 random,
+                values_only: self.values_only,
             };
             for breakpoint in breakpoints.iter().take_while(|bp| bp.time <= at_time) {
                 let index = breakpoint.value as usize;
@@ -1562,6 +1574,7 @@ struct Sides<'a, T> {
     infusion_rates: &'a [f64],
     fixed: &'a BTreeMap<SemanticId, T>,
     random: &'a BTreeMap<SemanticId, T>,
+    values_only: bool,
 }
 
 impl<T: DualNumber> Sides<'_, T> {
@@ -1714,7 +1727,10 @@ impl<T: DualNumber> Sides<'_, T> {
         sides: [Side<'_, T>; 2],
         jump: impl Fn(&[T]) -> Vec<T>,
     ) -> Result<Vec<T>> {
-        if !tau.has_derivatives() {
+        // A flow for a time of value zero moves derivatives alone (`x + 0 * integral`, the bits of
+        // `x` but for a negative zero): a value-only solve reads none of them.
+        let negative_zero = |v: &T| v.value() == 0.0 && v.value().is_sign_negative();
+        if !tau.has_derivatives() || (self.values_only && !x.iter().any(negative_zero)) {
             return Ok(jump(x));
         }
         let order = tau.derivative_order();

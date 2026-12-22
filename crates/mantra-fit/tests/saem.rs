@@ -8,8 +8,8 @@ use linear_gaussian::{lmm_data, plan, point_of, LMM_MODEL};
 
 use mantra_fit::expectation_maximization::{LatentPoint, SubjectLatentSet, SufficientStatistics};
 use mantra_fit::{
-    fit_saem, FitConfig, OptimizerKind, PopulationObjective, SaemFitResult, SaemPhase, SaemPolicy,
-    SaemStop,
+    fit_saem, FitConfig, OptimizerKind, PopulationObjective, SaemAnnealing, SaemFitResult,
+    SaemPhase, SaemPolicy, SaemStop,
 };
 use mantra_model::RuntimePolicy;
 use mantra_reference::em::{
@@ -129,9 +129,9 @@ fn on_a_linear_gaussian_model_the_stage_reaches_the_exact_maximum_likelihood_est
     // The reported value is the evaluator's at the reported point; Laplace is exact here.
     assert_eq!(result.evaluator, "LaplaceContinuous");
     assert!(
-        (result.objective + loglik).abs() < 1e-8 * loglik.abs(),
+        (result.objective.unwrap() + loglik).abs() < 1e-8 * loglik.abs(),
         "{} vs {}",
-        result.objective,
+        result.objective.unwrap(),
         -loglik
     );
     assert!(result.finite_accepted_point && result.latent_seed.is_some());
@@ -701,6 +701,7 @@ fn the_surrogate_of_draws_is_the_weighted_observation_term() {
                     eta: eta.to_vec(),
                     weight,
                     covariance: None,
+                    predictions: None,
                 })
                 .collect()
         })
@@ -861,4 +862,220 @@ fn an_uncertainty_report_on_the_louis_information_is_named_and_never_qualified()
         ..ParameterUncertaintyRequest::default()
     });
     assert!(message.contains("louis.chains"), "{message}");
+}
+
+/// Issue #448. Where the surrogate moves residual parameters alone it reads each draw's
+/// predictions and no sensitivity. The value, gradient and curvature are the residual block of the
+/// joint pass, which the same surrogate takes once a fixed effect moves too. Fails for a chart
+/// factor or the chart's own second derivative left out of the residual block, and for
+/// predictions taken at another draw.
+#[test]
+fn moving_residuals_alone_is_the_residual_block_of_the_joint_pass() {
+    use mantra_fit::expectation_maximization::{
+        ConditionalSurrogate, SurrogateCoordinate, SurrogatePoint,
+    };
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(5);
+    let policy = RuntimePolicy::default();
+    let points: Vec<Vec<SurrogatePoint>> = (0..5)
+        .map(|i| {
+            [([0.3, -0.05], 0.25), ([-0.4, 0.1 * f64::from(i)], 0.75)]
+                .into_iter()
+                .map(|(eta, weight)| SurrogatePoint {
+                    eta: eta.to_vec(),
+                    weight,
+                    covariance: None,
+                    predictions: None,
+                })
+                .collect()
+        })
+        .collect();
+    let p = plan.fixed_parameter_ids.len();
+    let residual = SurrogateCoordinate {
+        id: plan.residual_parameter_ids()[0].clone(),
+        residual: true,
+        free_position: 0,
+        joint: p,
+    };
+    let fixed = SurrogateCoordinate {
+        id: plan.fixed_parameter_ids[0].clone(),
+        residual: false,
+        free_position: 0,
+        joint: 0,
+    };
+    let of = |coordinates| {
+        ConditionalSurrogate::new(
+            plan.clone(),
+            &population,
+            &policy,
+            points.clone(),
+            coordinates,
+        )
+        .unwrap()
+    };
+    let mut alone = of(vec![residual.clone()]);
+    let mut both = of(vec![fixed, residual]);
+    let at = both.start();
+    // Away from the base plan: the predictions are the base's, the residual parameter is not.
+    for step in [0.0, 0.7] {
+        let short = alone.evaluate_at(&[at[1] + step]).unwrap();
+        let full = both.evaluate_at(&[at[0], at[1] + step]).unwrap();
+        for (a, b) in [
+            (short.value, full.value),
+            (short.gradient[0], full.gradient[1]),
+            (short.hessian[0][0], full.hessian[1][1]),
+        ] {
+            assert!((a - b).abs() <= 1e-12 * b.abs().max(1.0), "{a} against {b}");
+        }
+    }
+}
+
+/// Issue #448. Without the marginal evaluation the stage runs its schedule from the prior mean,
+/// reports no objective, and reaches the same estimate. Fails for an objective reported as a
+/// number nobody computed, and for a stage that silently evaluates anyway.
+#[test]
+fn without_the_marginal_evaluation_the_stage_reports_none_and_reaches_the_estimate() {
+    let (reference, population) = lmm_data(40);
+    let plan = plan(LMM_MODEL);
+    let start = point_of(&serde_json::to_value(&plan.model).unwrap());
+    let rules = SaemPolicy {
+        adaptation_iterations: 40,
+        burn_in_iterations: 60,
+        accumulation_iterations: 150,
+        retained_iterations: 150,
+        step_exponent: 1.0,
+        conditional_maximization_steps: 10,
+        marginal_evaluation: false,
+        ..SaemPolicy::default()
+    };
+    let result = fit_saem(&plan, &population, &threads(4), &config(rules.clone())).unwrap();
+    assert_eq!(
+        (result.objective, result.evaluator.as_str()),
+        (None, "none")
+    );
+    assert_eq!(result.laplace_evaluations, 0);
+    assert!(result.finite_accepted_point && result.latent_seed.is_none());
+    assert!(result.conditional_hessian_audit.is_none());
+    let exact = exact_mle(&reference, &start);
+    let distance = worst_difference(&fitted(&result), &exact);
+    assert!(distance < 0.02, "{distance}");
+    // The switch is written only where it is off.
+    let written = serde_json::to_value(&rules).unwrap();
+    assert_eq!(written["marginal_evaluation"], false);
+    let default = serde_json::to_value(SaemPolicy::default()).unwrap();
+    assert!(default.get("marginal_evaluation").is_none());
+    // A population prior is recorded beside an objective, so the two together are refused.
+    let mut with_prior = config(rules);
+    with_prior.population_prior = Some(
+        serde_json::from_value(serde_json::json!({
+            "schema_version": "mantra.population-prior/v1alpha1",
+            "factors": []
+        }))
+        .unwrap(),
+    );
+    let refusal = fit_saem(&plan, &population, &threads(1), &with_prior)
+        .unwrap_err()
+        .to_string();
+    assert!(refusal.contains("marginal_evaluation"), "{refusal}");
+}
+
+/// The declared annealing holds each variance above its share of the last iterate's in its own
+/// iterations and nowhere else, and the stage still reaches the exact estimate. Fails for a floor
+/// under the standard deviation in place of the variance, one that outlasts its iterations, and one
+/// that moves a correlation.
+#[test]
+fn annealing_bounds_how_fast_a_variance_falls_and_leaves_the_estimate() {
+    let (reference, population) = lmm_data(40);
+    // A start whose variances are far too large, so that the M-step would drop them at once.
+    let mut document: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(linear_gaussian::root().join(LMM_MODEL)).unwrap())
+            .unwrap();
+    for block in document["scientific_model"]["random_effects"]
+        .as_array_mut()
+        .unwrap()
+    {
+        for row in block["covariance"].as_array_mut().unwrap() {
+            for cell in row.as_array_mut().unwrap() {
+                *cell = (cell.as_f64().unwrap() * 50.0).into();
+            }
+        }
+    }
+    let plan = mantra_model::load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let start = point_of(&serde_json::to_value(&plan.model).unwrap());
+    let annealing = SaemAnnealing {
+        iterations: 30,
+        factor: 0.9,
+    };
+    let rules = |annealing| SaemPolicy {
+        adaptation_iterations: 40,
+        burn_in_iterations: 60,
+        accumulation_iterations: 150,
+        retained_iterations: 150,
+        step_exponent: 1.0,
+        conditional_maximization_steps: 10,
+        annealing,
+        ..SaemPolicy::default()
+    };
+    let run =
+        |annealing| fit_saem(&plan, &population, &threads(4), &config(rules(annealing))).unwrap();
+    let (annealed, free) = (run(Some(annealing)), run(None));
+    // The variance of each effect at each iterate, from the log-Cholesky coordinates.
+    let variances = |result: &SaemFitResult| -> Vec<[f64; 2]> {
+        let at = result.parameters.len() - 3;
+        result
+            .iterations
+            .iter()
+            .map(|i| {
+                let c = &i.coordinates[at..];
+                let (l11, l21, l22) = (math::exp(c[0]), c[1], math::exp(c[2]));
+                [l11 * l11, l21 * l21 + l22 * l22]
+            })
+            .collect()
+    };
+    let path = variances(&annealed);
+    for k in 0..30 {
+        for effect in 0..2 {
+            let ratio = path[k + 1][effect] / path[k][effect];
+            assert!(
+                ratio >= 0.9 - 1e-12,
+                "iteration {k}, effect {effect}: {ratio}"
+            );
+        }
+    }
+    assert_eq!(annealed.iterations[0].annealed_variances, Some(2));
+    assert!(annealed.iterations[29].annealed_variances.is_some());
+    assert!(annealed.iterations[30].annealed_variances.is_none());
+    assert!((path[1][0] / path[0][0] - 0.9).abs() < 1e-12);
+    // Without it the first M-step drops them at once, so the floor is what held them.
+    let unheld = variances(&free);
+    assert!(unheld[1][0] / unheld[0][0] < 0.2);
+    let exact = exact_mle(&reference, &start);
+    let distance = worst_difference(&fitted(&annealed), &exact);
+    assert!(distance < 0.02, "{distance}");
+    for refused in [
+        SaemAnnealing {
+            iterations: 61,
+            factor: 0.9,
+        },
+        SaemAnnealing {
+            iterations: 0,
+            factor: 0.9,
+        },
+        SaemAnnealing {
+            iterations: 30,
+            factor: 1.0,
+        },
+    ] {
+        assert!(fit_saem(
+            &plan,
+            &population,
+            &threads(1),
+            &config(rules(Some(refused)))
+        )
+        .is_err());
+    }
 }

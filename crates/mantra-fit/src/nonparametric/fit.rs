@@ -246,6 +246,7 @@ fn fit_in_region(
                         eta: point.eta.clone(),
                         weight: *w,
                         covariance: None,
+                        predictions: None,
                     })
                     .collect()
             })

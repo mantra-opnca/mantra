@@ -9,6 +9,7 @@ use mantra_engine::conditional_sampler::{
     subject_whitening, ConditionalChain, KernelCounts, SweepKey,
 };
 use mantra_engine::prior_whitening::PriorWhitening;
+use mantra_engine::residual_term::ResidualTerm;
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
 use mantra_information::block_evaluations::{of_population_evaluation, BlockEvaluations};
@@ -17,11 +18,13 @@ use mantra_information::{
 };
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
+use std::sync::Arc;
 
 use super::result::{
     SaemChainSummary, SaemFitResult, SaemIteration, SaemPhase, SaemStationarity, SaemStop,
 };
 use super::{SaemPolicy, SAEM_OBJECTIVE};
+use crate::expectation_maximization::surrogate;
 use crate::expectation_maximization::{
     LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SufficientStatistics,
     SurrogatePoint, CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
@@ -64,6 +67,10 @@ struct Retained {
     weight: f64,
     /// Per subject, per chain.
     eta: Vec<Vec<Vec<f64>>>,
+    /// Per subject, per chain: every record's prediction at the state, held where the surrogate
+    /// moved residual parameters alone in the state's own iteration (issue #448). The closed form
+    /// keeps each individual parameter where its chain found it, so the predictions stay.
+    predictions: Vec<Vec<Option<Arc<[f64]>>>>,
 }
 
 struct Driver<'a> {
@@ -265,6 +272,7 @@ impl Driver<'_> {
             surrogate_after: None,
             surrogate_iterations: 0,
             surrogate_stop: None,
+            annealed_variances: None,
             chart_change: None,
             accepted: false,
             refusal: None,
@@ -323,22 +331,33 @@ impl Driver<'_> {
             }
             _ => fresh,
         };
-        let closed = match crate::expectation_maximization::m_step::closed_form_m_step_with_prior(
-            &model,
-            &statistics,
-            &self.design,
-            order,
-            self.prior.as_ref(),
-        ) {
-            Ok(closed) => closed,
-            Err(error) => {
-                record.refusal = Some(crate::result::rejection_detail(&error));
-                self.statistics = Some(statistics);
-                self.trace.push(record);
-                return Ok(Some(SaemStop::MStepFailed));
-            }
-        };
+        let mut closed =
+            match crate::expectation_maximization::m_step::closed_form_m_step_with_prior(
+                &model,
+                &statistics,
+                &self.design,
+                order,
+                self.prior.as_ref(),
+            ) {
+                Ok(closed) => closed,
+                Err(error) => {
+                    record.refusal = Some(crate::result::rejection_detail(&error));
+                    self.statistics = Some(statistics);
+                    self.trace.push(record);
+                    return Ok(Some(SaemStop::MStepFailed));
+                }
+            };
         record.population_moves = closed.moves.clone();
+        if let Some(annealing) = &self.rules.annealing {
+            if iteration < annealing.iterations {
+                record.annealed_variances = Some(super::annealing::raise_variances(
+                    annealing,
+                    &model,
+                    &lower,
+                    &mut closed.free_factor,
+                ));
+            }
+        }
 
         // The same step on the surrogate: every retained iteration's weight shrinks by
         // `1 - gamma`, this iteration's states enter with `gamma`, and an iteration past the cap
@@ -349,21 +368,24 @@ impl Driver<'_> {
                 retained.push(Retained {
                     weight: (1.0 - gamma) * kept.weight,
                     eta: kept.eta.clone(),
+                    predictions: kept.predictions.clone(),
                 });
             }
         }
+        let states: Vec<Vec<Vec<f64>>> = sweeps
+            .iter()
+            .map(|sweep| {
+                sweep
+                    .chains
+                    .iter()
+                    .map(|chain| latent(&lower, &chain.z))
+                    .collect()
+            })
+            .collect();
         retained.push(Retained {
             weight: gamma,
-            eta: sweeps
-                .iter()
-                .map(|sweep| {
-                    sweep
-                        .chains
-                        .iter()
-                        .map(|chain| latent(&lower, &chain.z))
-                        .collect()
-                })
-                .collect(),
+            predictions: self.predictions(&model, &closed.values, &states)?,
+            eta: states,
         });
         while retained.len() > self.rules.retained_iterations {
             record.dropped_weight += retained.remove(0).weight;
@@ -390,11 +412,15 @@ impl Driver<'_> {
                 retained
                     .iter()
                     .flat_map(|kept| {
-                        kept.eta[i].iter().map(|eta| SurrogatePoint {
-                            eta: eta.clone(),
-                            weight: kept.weight * share,
-                            covariance: None,
-                        })
+                        kept.eta[i]
+                            .iter()
+                            .zip(&kept.predictions[i])
+                            .map(|(eta, predictions)| SurrogatePoint {
+                                eta: eta.clone(),
+                                weight: kept.weight * share,
+                                covariance: None,
+                                predictions: predictions.clone(),
+                            })
                     })
                     .collect()
             })
@@ -415,7 +441,7 @@ impl Driver<'_> {
                 return Ok(Some(SaemStop::MStepFailed));
             }
         };
-        let maximized = match crate::expectation_maximization::surrogate::conditional_maximization(
+        let maximized = match surrogate::conditional_maximization(
             base,
             self.population,
             self.policy,
@@ -525,6 +551,37 @@ impl Driver<'_> {
         Ok(None)
     }
 
+    /// Every record's prediction at `states`, per subject and chain, where the surrogate has
+    /// residual parameters alone to move after a closed form that moved `moved`; none elsewhere,
+    /// and none at a state whose pass fails, which the surrogate's own pass names.
+    #[allow(clippy::type_complexity)]
+    fn predictions(
+        &self,
+        model: &ExecutableModelPlan,
+        moved: &[(mantra_model::SemanticId, f64)],
+        states: &[Vec<Vec<f64>>],
+    ) -> Result<Vec<Vec<Option<Arc<[f64]>>>>> {
+        let coordinates = surrogate::coordinates_after(model, moved);
+        if !surrogate::moves_residuals_alone(&coordinates) {
+            return Ok(states.iter().map(|s| vec![None; s.len()]).collect());
+        }
+        let solver = self.policy.generic_ode_solver;
+        let indices: Vec<usize> = (0..states.len()).collect();
+        mantra_exec::try_map(Axis::Subject, &indices, |&i| {
+            let subject = &self.population.subjects[i];
+            let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)?;
+            let plan = bound.as_ref().unwrap_or(model);
+            Ok(states[i]
+                .iter()
+                .map(|eta| {
+                    ResidualTerm::predictions_at(plan, subject, eta, solver)
+                        .ok()
+                        .map(Arc::from)
+                })
+                .collect())
+        })
+    }
+
     fn stationarity(&self) -> Result<Option<SaemStationarity>> {
         if !self.rules.stationarity_test {
             return Ok(None);
@@ -599,6 +656,128 @@ impl Driver<'_> {
     }
 }
 
+/// What the stage reports of its last iterate.
+struct Close {
+    model: ExecutableModelPlan,
+    evaluator: String,
+    objective: Option<f64>,
+    finite_accepted_point: bool,
+    failures: Vec<SubjectUpdateFailure>,
+    boundary_diagnostics: Vec<String>,
+    conditional_hessian_audit: Option<crate::ConditionalHessianAudit>,
+    block_evaluations: Option<crate::BlockEvaluationReport>,
+    latent_seed: Option<crate::iterative_two_stage::IterativeTwoStageLatentSeed>,
+    population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
+    objective_decomposition: Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
+    evaluations: usize,
+}
+
+/// The final likelihood evaluation: the declared evaluator at the last iterate.
+fn close_with_evaluation(
+    mut run: FitRunContext<'_>,
+    driver: &Driver<'_>,
+    mut blocks: BlockEvaluations,
+) -> Result<Close> {
+    let mut evaluations = 1;
+    if driver.trace.iter().any(|iteration| iteration.accepted) {
+        evaluations += 1;
+        let trial = run.try_plan(driver.model.clone(), None)?;
+        run.adopt(trial);
+        run.decompositions.label_last(driver.trace.len());
+        blocks.record(of_population_evaluation(&run.evaluation));
+    }
+    let model = run.model.clone();
+    let evaluation = run.evaluation.clone();
+    let mut failures = Vec::new();
+    let mut seed_subjects = Vec::new();
+    for subject in &driver.population.subjects {
+        match evaluation
+            .subjects
+            .iter()
+            .find(|s| s.subject == subject.subject)
+            .and_then(|s| s.eta_whitened.clone())
+        {
+            Some(z) => seed_subjects.push((subject.subject.clone(), z)),
+            None => failures.push(
+                match evaluation
+                    .failures
+                    .iter()
+                    .find(|f| f.subject == subject.subject)
+                {
+                    Some(failure) => SubjectUpdateFailure {
+                        subject: subject.subject.clone(),
+                        stage: format!("{:?}", failure.stage).to_lowercase(),
+                        message: failure.message.clone(),
+                    },
+                    None => SubjectUpdateFailure {
+                        subject: subject.subject.clone(),
+                        stage: "conditional_mode".into(),
+                        message: "the evaluation kept no whitened mode".into(),
+                    },
+                },
+            ),
+        }
+    }
+    let objective = run.objective;
+    let finite_accepted_point = objective.is_finite() && failures.is_empty();
+    let (population_prior, objective_decomposition) = run.expectation_maximization_close()?;
+    let mut boundary_diagnostics = vec![format!(
+        "the SAEM reference stage applied no stationarity test to {}: its value here is one \
+         evaluation at the stage's last iterate, and the stage's own test reads a stochastic \
+         estimate of the marginal score",
+        evaluation.objective_name
+    )];
+    let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
+        crate::conditional_hessian_audit::audit_blocks(
+            &mantra_engine::prior_whitened_curvature::single_level_block_curvatures(
+                &model,
+                driver.population,
+                driver.policy,
+                &evaluation,
+            ),
+            &crate::conditional_hessian_audit::AuditContext::single_level(
+                &model,
+                driver.policy,
+                driver.config.marginal_approximation,
+                &evaluation.objective_name,
+                evaluation.failures.len(),
+            ),
+            driver.config.conditional_hessian_flag_below()?,
+        ),
+        &mut boundary_diagnostics,
+    );
+    let block_evaluations = crate::block_evaluations::report(
+        &blocks,
+        crate::conditional_hessian_audit::BlockKind::Subject,
+        driver.population.subjects.len(),
+        &of_population_evaluation(&evaluation),
+        &mut boundary_diagnostics,
+    );
+    let latent_seed =
+        finite_accepted_point.then(|| crate::iterative_two_stage::IterativeTwoStageLatentSeed {
+            effects: model.eta_ids.iter().map(|id| id.0.clone()).collect(),
+            covariance_factor: model
+                .omega_lower()
+                .map(<[Vec<f64>]>::to_vec)
+                .unwrap_or_default(),
+            subjects: seed_subjects,
+        });
+    Ok(Close {
+        model,
+        evaluator: evaluation.objective_name.clone(),
+        objective: Some(objective),
+        finite_accepted_point,
+        failures,
+        boundary_diagnostics,
+        conditional_hessian_audit,
+        block_evaluations,
+        latent_seed,
+        population_prior,
+        objective_decomposition,
+        evaluations,
+    })
+}
+
 /// Runs the SAEM reference stage from `initial` (see the module doc). `config` must declare the
 /// `StochasticApproximationEm` objective; the schedule is `config.saem`'s. A plan or population
 /// the shared M-step is not derived for is refused by name.
@@ -640,6 +819,12 @@ fn fit_in_region(
     )?;
     let rules = config.saem.clone().unwrap_or_default();
     rules.validate()?;
+    if rules.annealing.is_some() && !initial.omega_held_cells.is_empty() {
+        return Err(MantraError::Unsupported(format!(
+            "{WHAT}: annealing scales the variances beside a held covariance cell, which would \
+             move the cell"
+        )));
+    }
     let floor = config.covariance_pivot_floor()?;
     // The evaluations at the start and at the final iterate name every failed subject rather
     // than failing as a whole.
@@ -654,12 +839,23 @@ fn fit_in_region(
             .map(mantra_engine::covariates::resolve_subject_covariates)
             .collect(),
     );
-    let mut run = FitRunContext::start(initial, population, &stage_policy, config)?;
     let mut blocks = BlockEvaluations::default();
-    blocks.record(of_population_evaluation(&run.evaluation));
+    let run = if rules.marginal_evaluation {
+        let run = FitRunContext::start(initial, population, &stage_policy, config)?;
+        blocks.record(of_population_evaluation(&run.evaluation));
+        Some(run)
+    } else {
+        if config.population_prior.is_some() {
+            return Err(MantraError::Unsupported(format!(
+                "{WHAT}: a population prior is recorded beside the marginal objective it is added \
+                 to, and `marginal_evaluation: false` evaluates none"
+            )));
+        }
+        None
+    };
 
     // Every chain starts at its subject's conditional mode at the start, or at the prior mean
-    // where the start's evaluation has none.
+    // where there is none: the start's evaluation has none for the subject, or was not made.
     let whitening = subject_whitening(initial)?;
     let q = whitening.dimension();
     let solver = stage_policy.generic_ode_solver;
@@ -667,10 +863,13 @@ fn fit_in_region(
     let started = mantra_exec::map(Axis::Subject, &indices, |&i| {
         let subject = &population.subjects[i];
         let mode = run
-            .evaluation
-            .subjects
-            .iter()
-            .find(|s| s.subject == subject.subject)
+            .as_ref()
+            .and_then(|run| {
+                run.evaluation
+                    .subjects
+                    .iter()
+                    .find(|s| s.subject == subject.subject)
+            })
             .and_then(|s| s.eta_whitened.clone())
             .unwrap_or_else(|| vec![0.0; q]);
         let bound = mantra_engine::covariates::bind_subject_covariates(initial, subject)
@@ -698,7 +897,10 @@ fn fit_in_region(
         rules: rules.clone(),
         floor,
         design,
-        prior: run.prior.as_ref().map(|prior| prior.bound.clone()),
+        prior: run
+            .as_ref()
+            .and_then(|run| run.prior.as_ref())
+            .map(|prior| prior.bound.clone()),
         model: initial.clone(),
         chains,
         statistics: None,
@@ -709,7 +911,8 @@ fn fit_in_region(
         surrogate_evaluations: 0,
     };
     let mut stop = None;
-    if !start_failures.is_empty() {
+    let started = start_failures.is_empty();
+    if !started {
         driver.trace.push(SaemIteration {
             iteration: 0,
             phase: if rules.burn_in_iterations > 0 {
@@ -734,6 +937,7 @@ fn fit_in_region(
             surrogate_after: None,
             surrogate_iterations: 0,
             surrogate_stop: None,
+            annealed_variances: None,
             chart_change: None,
             accepted: false,
         });
@@ -758,91 +962,29 @@ fn fit_in_region(
         SaemStop::ScheduleComplete
     });
 
-    // The final likelihood evaluation: the declared evaluator at the last iterate.
-    let mut laplace_evaluations = 1;
-    if driver.trace.iter().any(|iteration| iteration.accepted) {
-        laplace_evaluations += 1;
-        let trial = run.try_plan(driver.model.clone(), None)?;
-        run.adopt(trial);
-        run.decompositions.label_last(driver.trace.len());
-        blocks.record(of_population_evaluation(&run.evaluation));
-    }
-    let model = run.model.clone();
-    let evaluation = run.evaluation.clone();
-    let mut failures = Vec::new();
-    let mut seed_subjects = Vec::new();
-    for subject in &population.subjects {
-        match evaluation
-            .subjects
-            .iter()
-            .find(|s| s.subject == subject.subject)
-            .and_then(|s| s.eta_whitened.clone())
-        {
-            Some(z) => seed_subjects.push((subject.subject.clone(), z)),
-            None => failures.push(
-                match evaluation
-                    .failures
-                    .iter()
-                    .find(|f| f.subject == subject.subject)
-                {
-                    Some(failure) => SubjectUpdateFailure {
-                        subject: subject.subject.clone(),
-                        stage: format!("{:?}", failure.stage).to_lowercase(),
-                        message: failure.message.clone(),
-                    },
-                    None => SubjectUpdateFailure {
-                        subject: subject.subject.clone(),
-                        stage: "conditional_mode".into(),
-                        message: "the evaluation kept no whitened mode".into(),
-                    },
-                },
-            ),
-        }
-    }
-    let objective = run.objective;
-    let finite_accepted_point = objective.is_finite() && failures.is_empty();
-    let (population_prior, objective_decomposition) = run.expectation_maximization_close()?;
-    let mut boundary_diagnostics = vec![format!(
-        "the SAEM reference stage applied no stationarity test to {}: its value here is one \
-         evaluation at the stage's last iterate, and the stage's own test reads a stochastic \
-         estimate of the marginal score",
-        evaluation.objective_name
-    )];
-    let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
-        crate::conditional_hessian_audit::audit_blocks(
-            &mantra_engine::prior_whitened_curvature::single_level_block_curvatures(
-                &model,
-                population,
-                &stage_policy,
-                &evaluation,
-            ),
-            &crate::conditional_hessian_audit::AuditContext::single_level(
-                &model,
-                &stage_policy,
-                config.marginal_approximation,
-                &evaluation.objective_name,
-                evaluation.failures.len(),
-            ),
-            config.conditional_hessian_flag_below()?,
-        ),
-        &mut boundary_diagnostics,
-    );
-    let block_evaluations = crate::block_evaluations::report(
-        &blocks,
-        crate::conditional_hessian_audit::BlockKind::Subject,
-        population.subjects.len(),
-        &of_population_evaluation(&evaluation),
-        &mut boundary_diagnostics,
-    );
-    let latent_seed =
-        finite_accepted_point.then(|| crate::iterative_two_stage::IterativeTwoStageLatentSeed {
-            effects: model.eta_ids.iter().map(|id| id.0.clone()).collect(),
-            covariance_factor: model
-                .omega_lower()
-                .map(<[Vec<f64>]>::to_vec)
-                .unwrap_or_default(),
-            subjects: seed_subjects,
-        });
+    let close = match run {
+        Some(run) => close_with_evaluation(run, &driver, blocks)?,
+        None => Close {
+            model: driver.model.clone(),
+            evaluator: "none".into(),
+            objective: None,
+            // The last iterate is one every chain was re-evaluated at.
+            finite_accepted_point: started,
+            failures: Vec::new(),
+            boundary_diagnostics: vec![
+                "the SAEM reference stage was asked for no marginal evaluation \
+                 (`marginal_evaluation: false`): it reports no objective, and its last iterate \
+                 has no conditional-Hessian audit; an `importance-sampling` stage scores it"
+                    .into(),
+            ],
+            conditional_hessian_audit: None,
+            block_evaluations: None,
+            latent_seed: None,
+            population_prior: None,
+            objective_decomposition: None,
+            evaluations: 0,
+        },
+    };
     let mut scales: Vec<f64> = driver
         .chains
         .iter()
@@ -870,10 +1012,11 @@ fn fit_in_region(
                 .map(|message| (subject.subject.clone(), message))
         })
         .collect();
+    let model = close.model;
     Ok(SaemFitResult {
-        objective_decomposition,
+        objective_decomposition: close.objective_decomposition,
         objective_name: SAEM_OBJECTIVE.into(),
-        evaluator: evaluation.objective_name.clone(),
+        evaluator: close.evaluator,
         surrogate: CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE.into(),
         optimizer: OptimizerKind::Saem.name().into(),
         metric: "none: stochastic-approximation averages of the chains' moments, a moment update \
@@ -882,12 +1025,12 @@ fn fit_in_region(
             .into(),
         rules,
         model: model.model.clone(),
-        objective,
+        objective: close.objective,
         converged: stop.converged(),
         stop,
-        finite_accepted_point,
+        finite_accepted_point: close.finite_accepted_point,
         total_subjects: population.subjects.len(),
-        failures,
+        failures: close.failures,
         parameters: theta_parameter_names(&model),
         iterations: driver.trace,
         chains: SaemChainSummary {
@@ -910,14 +1053,14 @@ fn fit_in_region(
             .iter()
             .map(|(c, why)| (c.0.clone(), why.clone()))
             .collect(),
-        conditional_hessian_audit,
-        block_evaluations,
-        boundary_diagnostics,
-        laplace_evaluations,
+        conditional_hessian_audit: close.conditional_hessian_audit,
+        block_evaluations: close.block_evaluations,
+        boundary_diagnostics: close.boundary_diagnostics,
+        laplace_evaluations: close.evaluations,
         surrogate_evaluations: driver.surrogate_evaluations,
-        latent_seed,
+        latent_seed: close.latent_seed,
         held: model.held_parameter_request(),
         execution: (!policy.execution.is_default()).then(|| policy.execution.provenance()),
-        population_prior,
+        population_prior: close.population_prior,
     })
 }

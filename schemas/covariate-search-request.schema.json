@@ -518,6 +518,28 @@
       ],
       "description": "The samples per subject of a conventional method: a number, or a named rule."
     },
+    "SaemAnnealing": {
+      "additionalProperties": false,
+      "description": "Simulated annealing of the variances, as nlmixr2's SAEM runs it on a diagonal Omega: while it\nlasts, an M-step may not take a variance below `factor` times its present value, so the chains\nkeep exploring widely while the population parameters settle. Residual parameters are free. A block's correlations are the\nM-step's own; its rows are scaled to the raised variances. A held cell is refused.",
+      "properties": {
+        "factor": {
+          "description": "The least share of its value a variance keeps from one iterate to the next, strictly\nbetween 0 and 1. nlmixr2 takes 0.95, over the first three quarters of its burn-in.",
+          "format": "double",
+          "type": "number"
+        },
+        "iterations": {
+          "description": "The first iterations it acts in, within the burn-in: an averaging phase that still\nannealed would average iterates of another recursion.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "iterations",
+        "factor"
+      ],
+      "type": "object"
+    },
     "SaemPolicy": {
       "additionalProperties": false,
       "description": "The declared rules of the stage. Its two phase lengths are its whole iteration budget:\n`FitConfig::max_iterations` is not read.",
@@ -538,6 +560,17 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "annealing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SaemAnnealing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Simulated annealing of the random effects' variances in the burn-in; none by default."
         },
         "burn_in_iterations": {
           "description": "Iterations with step size one: each M-step reads its own iteration's states alone.",
@@ -563,6 +596,10 @@
           "minimum": 0,
           "type": "integer"
         },
+        "marginal_evaluation": {
+          "description": "Whether the stage evaluates the marginal objective at its start, whose conditional modes\nstart the chains, and at its last iterate, which it reports. Off, every chain starts at the\nprior mean and the stage reports no objective: for a plan with more effects than the\nevaluator can afford or than its population can support (issue #448), to be scored by an\n`importance-sampling` stage.",
+          "type": "boolean"
+        },
         "prior_independence_proposals": {
           "description": "Proposals of the prior-independence kernel per sweep.",
           "format": "uint",
@@ -576,7 +613,7 @@
           "type": "integer"
         },
         "retained_iterations": {
-          "description": "The most recent iterations whose states the surrogate averages over. The default keeps the\nwhole averaging phase, which is the stochastic-approximation average exactly; a smaller\nnumber bounds the cost of each M-step (one second-order pass per retained state per\nsurrogate evaluation) at the price of a noise floor: the surrogate's parameters are then a\nmoving average over that many iterations, the weight dropped at the cap is reported, and\nthe rest renormalized.",
+          "description": "The most recent iterations whose states the surrogate averages over. The default keeps the\nwhole averaging phase, which is the stochastic-approximation average exactly; a smaller\nnumber bounds the cost of each M-step (one second-order pass per retained state per\nsurrogate evaluation) at the price of a noise floor: the surrogate's parameters are then a\nmoving average over that many iterations, the weight dropped at the cap is reported, and\nthe rest renormalized. Where only residual parameters are left to the surrogate, a retained\nstate is held as its predictions and costs no solve.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"

@@ -81,6 +81,9 @@ pub struct SaemIteration {
     pub surrogate_iterations: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surrogate_stop: Option<String>,
+    /// The variances the declared annealing kept from falling faster than its rate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub annealed_variances: Option<usize>,
     /// The largest change from the iterate to the next, in chart units.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chart_change: Option<f64>,
@@ -134,7 +137,7 @@ pub struct SaemStationarity {
 #[serde(deny_unknown_fields)]
 pub struct SaemFitResult {
     pub objective_name: String,
-    /// The evaluator whose value `objective` reports at the final iterate.
+    /// The evaluator whose value `objective` reports at the final iterate, or `none`.
     pub evaluator: String,
     pub surrogate: String,
     pub optimizer: String,
@@ -144,11 +147,14 @@ pub struct SaemFitResult {
     #[schemars(with = "serde_json::Value")]
     pub model: ScientificModel,
     /// The evaluator's value at the reported point: one evaluation, made after the schedule. The
-    /// stage itself computes no marginal likelihood.
-    pub objective: f64,
+    /// stage itself computes no marginal likelihood. Absent where the rules asked for no
+    /// evaluation (`marginal_evaluation: false`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<f64>,
     pub converged: bool,
     pub stop: SaemStop,
-    /// The reported point is a complete finite evaluation, every subject included.
+    /// The reported point is a complete finite evaluation, every subject included; without an
+    /// evaluation, one at which every chain has a density.
     pub finite_accepted_point: bool,
     pub total_subjects: usize,
     /// The subjects the final evaluation has no mode for.

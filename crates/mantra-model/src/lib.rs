@@ -9897,23 +9897,21 @@ changes within the subject, so the instant would move with it (issue #303)",
             if !switch.moving {
                 continue;
             }
-            for coefficient in [&switch.slope, &switch.offset] {
-                if let Some(id) = expression_leaf_ids(coefficient, "covariate")
-                    .into_iter()
-                    .find(|id| self.series_backed_covariates.contains_key(id))
-                {
-                    return Err(MantraError::Unsupported(format!(
-                        "a generic_ode `{}` switches at an instant that reads covariate {}, which \
+            if let Some(id) = switch
+                .covariates
+                .iter()
+                .find(|id| self.series_backed_covariates.contains_key(id))
+            {
+                return Err(MantraError::Unsupported(format!(
+                    "a generic_ode `{}` switches at an instant that reads covariate {}, which \
 changes within the subject, so the instant would move with it (issue #303)",
-                        switch.operation, id.0
-                    )));
-                }
+                    switch.operation, id.0
+                )));
             }
-            let reads_clock = [&switch.slope, &switch.offset].iter().any(|coefficient| {
-                expression_leaf_ids(coefficient, "covariate")
-                    .iter()
-                    .any(|id| id.0.starts_with("__clock::"))
-            });
+            let reads_clock = switch
+                .covariates
+                .iter()
+                .any(|id| id.0.starts_with("__clock::"));
             let whole = [clocks::ClockPiece {
                 start: f64::NEG_INFINITY,
                 end: f64::INFINITY,
@@ -9925,13 +9923,15 @@ changes within the subject, so the instant would move with it (issue #303)",
                 &whole[..]
             };
             for piece in spans {
-                let mut data = fixed.clone();
-                data.extend(
-                    piece
-                        .slots
-                        .iter()
-                        .map(|(id, value)| (id.clone(), T::constant(*value, dimension))),
-                );
+                let mut data = std::borrow::Cow::Borrowed(fixed);
+                if !piece.slots.is_empty() {
+                    data.to_mut().extend(
+                        piece
+                            .slots
+                            .iter()
+                            .map(|(id, value)| (id.clone(), T::constant(*value, dimension))),
+                    );
+                }
                 let evaluate = |expression: &Expression| {
                     evaluate_expression_forward(
                         expression,
@@ -13857,6 +13857,28 @@ pub trait DualNumber: Clone {
         comparison.holds(lhs.value(), rhs.value())
     }
 
+    /// Whether the tape walk evaluates both arms of a `select` whose arms are arithmetic and takes
+    /// one by [`Self::select_arm`]. A recording does (issue #448), so that the program holds on
+    /// both sides; every other carrier evaluates the arm its condition names.
+    fn selects_arms() -> bool {
+        false
+    }
+
+    /// `then` where the condition holds, `otherwise` where it does not.
+    fn select_arm(
+        comparison: SelectComparison,
+        lhs: &Self,
+        rhs: &Self,
+        then: &Self,
+        otherwise: &Self,
+    ) -> Self {
+        if Self::comparison_holds(comparison, lhs, rhs) {
+            then.clone()
+        } else {
+            otherwise.clone()
+        }
+    }
+
     /// Whether the value's magnitude is at least `bound`: the switch between a direct formula
     /// and a series. A carrier that records its operations decides it as one of them.
     fn magnitude_at_least(&self, bound: f64) -> bool {
@@ -17377,6 +17399,37 @@ fn execute_tape_ops_in_range<T: DualNumber>(
             else {
                 unreachable!("select_branch_starts only ever maps to a Select op's own slot")
             };
+            let arms = [then_range, otherwise_range];
+            if T::selects_arms()
+                && arms
+                    .iter()
+                    .all(|arm| ops[(*arm).clone()].iter().all(tape_op_is_arithmetic))
+                // An arm with no finite value here (`a / x` in the `select` that guards it) is
+                // left to the condition below, as every other carrier leaves it.
+                && arms.iter().all(|arm| {
+                    execute_tape_ops_in_range(
+                        ops,
+                        select_branch_starts,
+                        (*arm).clone(),
+                        Some(select_slot),
+                        dimension,
+                        leaves,
+                        scratch,
+                        before,
+                    )
+                    .is_ok()
+                })
+            {
+                scratch[select_slot] = T::select_arm(
+                    *cmp,
+                    &scratch[*lhs],
+                    &scratch[*rhs],
+                    &scratch[*then_value_slot],
+                    &scratch[*otherwise_value_slot],
+                );
+                slot = select_slot + 1;
+                continue;
+            }
             let holds = T::comparison_holds(*cmp, &scratch[*lhs], &scratch[*rhs]);
             let (chosen_range, value_slot) = if holds {
                 (then_range.clone(), *then_value_slot)
@@ -17405,6 +17458,27 @@ fn execute_tape_ops_in_range<T: DualNumber>(
         }
     }
     Ok(())
+}
+
+/// Whether an operation is arithmetic, which fails only where its value is not finite and takes no
+/// decision that a recording guards but that one: an arm of these alone may be evaluated though its
+/// `select` does not take it.
+fn tape_op_is_arithmetic(op: &TapeOp) -> bool {
+    matches!(
+        op,
+        TapeOp::Constant(_)
+            | TapeOp::Fixed(..)
+            | TapeOp::RandomEffect(..)
+            | TapeOp::State(..)
+            | TapeOp::Add(_)
+            | TapeOp::Subtract(..)
+            | TapeOp::Multiply(_)
+            | TapeOp::Divide(..)
+            | TapeOp::Negate(_)
+            | TapeOp::Min(..)
+            | TapeOp::Max(..)
+            | TapeOp::Relu(_)
+    )
 }
 
 /// The `before` of every walk that runs each op (see [`execute_tape_ops_in_range`]).

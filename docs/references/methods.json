@@ -510,7 +510,7 @@
         }
       ],
       "doc": "docs/saem.md",
-      "variant": "A reference stage, never the production estimator: each iteration sweeps per-subject Metropolis-Hastings chains (prior-independence, random-walk and coordinate-walk kernels in whitened coordinates) at the current model, blends the states' sufficient statistics by S_k = (1 - gamma_k) S_{k-1} + gamma_k S(states_k), and takes the shared closed-form/surrogate M-step of the iterative two-stage stage. Step size is 1 during burn-in and j^-0.7 by default during averaging (not the textbook 1/k), the stage computes no marginal likelihood of its own (a following importance-sampling stage does), and a completed schedule is reported as a budget, not convergence.",
+      "variant": "A reference stage, never the production estimator: each iteration sweeps per-subject Metropolis-Hastings chains (prior-independence, random-walk and coordinate-walk kernels in whitened coordinates) at the current model, blends the states' sufficient statistics by S_k = (1 - gamma_k) S_{k-1} + gamma_k S(states_k), and takes the shared closed-form/surrogate M-step of the iterative two-stage stage. Step size is 1 during burn-in and j^-0.7 by default during averaging (not the textbook 1/k), the stage computes no marginal likelihood of its own (a following importance-sampling stage does), and a completed schedule is reported as a budget, not convergence. Annealing of the variances is a declared option, off by default: a floor under each free variance in the first burn-in iterations, with the M-step's correlations kept.",
       "credits": [
         {
           "key": "delyon1999",
@@ -534,6 +534,14 @@
           "claim": "Applied the SAEM-MCMC algorithm to maximum likelihood estimation in nonlinear mixed effects models.",
           "status": "pending",
           "pending_reason": "paywalled: Elsevier (Computational Statistics & Data Analysis), no OA copy found on Semantic Scholar, Europe PMC or HAL; need PDF"
+        },
+        {
+          "key": "nlmixr2est_saem",
+          "role": "software_precedent",
+          "claim": "nlmixr2's SAEM anneals the random-effect variances: for its first nb_sa iterations each variance is the larger of its M-step value and coef_sa times its present value, the rule MANTRA's declared annealing applies.",
+          "locator": "src/saem.cpp, the update of Gamma2_phi1 for kiter <= nb_sa",
+          "quote": "Gamma2_phi1=max(Gamma2_phi1*coef_sa, diagmat(G1));",
+          "status": "verified"
         }
       ]
     },

@@ -68,6 +68,8 @@ crates/
                        installs a back end; the `mantra` binary installs both; a tape with network
                        calls as loops over the weights, `mantra-model`'s `tape_loops` recording and
                        `lanes::looped` fold);
+                       `residual_term` (#448): a subject's records differentiated in the residual
+                       parameters alone at held predictions, the M-step's where nothing else moves;
                        `factored_joint` (#434): the declared factored joint pass, its refusals by
                        name (`refusal`) and its composition through the individual values;
                        `tsit45_jet` (#434): the declared explicit Tsitouras 5(4) stepper over the

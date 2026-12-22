@@ -22,3 +22,8 @@ fn a_right_hand_side_that_reads_no_state_runs_its_program_at_its_own_width() {
         tape_program_sweep::STATELESS_EVENTS,
     );
 }
+
+#[test]
+fn an_explicit_solve_through_programs_over_entries_is_the_solve_through_the_tape_walk() {
+    tape_program_sweep::sweep_explicit(Arc::new(Interpreter));
+}

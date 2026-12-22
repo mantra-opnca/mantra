@@ -94,7 +94,7 @@ fails by name. Its value, first- and second-order drives run on the stack carrie
 `SecondOrderFixed<N>`, up to eight coordinates) and every order's right-hand side takes the tape's recorded program
 where one is in force (issue #425: the `mantra` binary), each the heap walk's bits
 (`the_stack_drive_is_the_heap_drive_to_the_bit`, `tests/higher_order_tapes.rs`). The directional (matrix-free) solves, an output integral and transit dosing refuse it by name.
-Where a recorded program is in force and no leaf varies in time, the drive holds the state's jets as one flat array of
+Where a recorded program is in force (one that takes the leaves that vary in time, where there are any: the first- and second-order programs do), the drive holds the state's jets as one flat array of
 their entries (`mantra-engine`'s `explicit_flat.rs`, issue #437): the carriers' sums and scalings act entry by entry,
 so a stage combination is a loop over contiguous numbers doing each carrier's operations in the same order, and the
 program reads its state and writes its derivatives as those entries, with no jet built or copied per stage. It is the

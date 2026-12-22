@@ -36,6 +36,9 @@ pub struct ClockSwitch {
     /// Whether the instant reads a fixed parameter or a random effect (Stage 5): it is then
     /// computed per evaluation, with its derivatives, rather than once from the data.
     pub moving: bool,
+    /// The covariates (and clock slots) the two coefficients read, found once here: a schedule is
+    /// laid out per evaluation (issue #448).
+    pub covariates: BTreeSet<SemanticId>,
 }
 
 /// One instant of a moving switch for one subject (Stage 5): which switch, its time with the
@@ -305,12 +308,17 @@ a marker, whose instant the solver would have to search for"
             }
         }
     }
+    let covariates = [&slope, &offset]
+        .into_iter()
+        .flat_map(|coefficient| crate::expression_leaf_ids(coefficient, "covariate"))
+        .collect();
     out.push(ClockSwitch {
         slope,
         offset,
         operation,
         node: node.clone(),
         moving,
+        covariates,
     });
     Ok(())
 }

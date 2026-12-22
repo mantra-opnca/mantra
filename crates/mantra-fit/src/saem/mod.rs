@@ -6,6 +6,7 @@
 //! a comparator for a marginal-integral stage. No compatibility with another tool's SAEM is
 //! claimed.
 
+mod annealing;
 mod fit;
 mod result;
 
@@ -59,7 +60,8 @@ pub struct SaemPolicy {
     /// number bounds the cost of each M-step (one second-order pass per retained state per
     /// surrogate evaluation) at the price of a noise floor: the surrogate's parameters are then a
     /// moving average over that many iterations, the weight dropped at the cap is reported, and
-    /// the rest renormalized.
+    /// the rest renormalized. Where only residual parameters are left to the surrogate, a retained
+    /// state is held as its predictions and costs no solve.
     pub retained_iterations: usize,
     /// Trust-region iterations of the surrogate's conditional maximization per M-step.
     pub conditional_maximization_steps: usize,
@@ -69,6 +71,40 @@ pub struct SaemPolicy {
     /// The test's bound on the Newton decrement of the averaged score in the averaged
     /// information, in units of the negative log-likelihood.
     pub stationarity_tolerance: f64,
+    /// Whether the stage evaluates the marginal objective at its start, whose conditional modes
+    /// start the chains, and at its last iterate, which it reports. Off, every chain starts at the
+    /// prior mean and the stage reports no objective: for a plan with more effects than the
+    /// evaluator can afford or than its population can support (issue #448), to be scored by an
+    /// `importance-sampling` stage.
+    #[serde(default = "on", skip_serializing_if = "is_on")]
+    pub marginal_evaluation: bool,
+    /// Simulated annealing of the random effects' variances in the burn-in; none by default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub annealing: Option<SaemAnnealing>,
+}
+
+/// Simulated annealing of the variances, as nlmixr2's SAEM runs it on a diagonal Omega: while it
+/// lasts, an M-step may not take a variance below `factor` times its present value, so the chains
+/// keep exploring widely while the population parameters settle. Residual parameters are free. A block's correlations are the
+/// M-step's own; its rows are scaled to the raised variances. A held cell is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SaemAnnealing {
+    /// The first iterations it acts in, within the burn-in: an averaging phase that still
+    /// annealed would average iterates of another recursion.
+    pub iterations: usize,
+    /// The least share of its value a variance keeps from one iterate to the next, strictly
+    /// between 0 and 1. nlmixr2 takes 0.95, over the first three quarters of its burn-in.
+    pub factor: f64,
+}
+
+fn on() -> bool {
+    true
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_on(value: &bool) -> bool {
+    *value
 }
 
 impl Default for SaemPolicy {
@@ -90,6 +126,8 @@ impl Default for SaemPolicy {
             conditional_maximization_steps: 3,
             stationarity_test: true,
             stationarity_tolerance: 1e-2,
+            marginal_evaluation: true,
+            annealing: None,
         }
     }
 }
@@ -140,6 +178,21 @@ impl SaemPolicy {
                  infinity and their squares to a finite number",
                 self.step_exponent
             ));
+        }
+        if let Some(annealing) = &self.annealing {
+            if annealing.iterations == 0 || annealing.iterations > self.burn_in_iterations {
+                return refuse(format!(
+                    "saem.annealing.iterations must lie between 1 and the {} burn-in iterations, \
+                     got {}",
+                    self.burn_in_iterations, annealing.iterations
+                ));
+            }
+            if !(annealing.factor > 0.0 && annealing.factor < 1.0) {
+                return refuse(format!(
+                    "saem.annealing.factor must lie strictly between 0 and 1, got {}",
+                    annealing.factor
+                ));
+            }
         }
         if self.retained_iterations == 0 {
             return refuse("saem.retained_iterations must be at least one".into());

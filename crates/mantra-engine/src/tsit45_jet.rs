@@ -613,7 +613,7 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
 }
 
 /// [`drive_with_program`], over the state's entries where the right-hand side's recorded program
-/// is in force and no leaf varies in time (`crate::explicit_flat`, issue #437): the same steps
+/// is in force and takes the leaves that vary in time (`crate::explicit_flat`, issue #437): the same steps
 /// and the same bits, with every stage combination a loop over contiguous entries. Where a
 /// derivative takes another layout than the state's, the carrier drive solves from the start.
 #[allow(clippy::too_many_arguments)]
@@ -663,8 +663,18 @@ fn drive_flat_first<T: FlatJet>(
             program,
         );
     }
-    if program.is_some() && continuous.is_empty() && !targets.is_empty() && !transit {
+    if program.is_some() && !targets.is_empty() && !transit {
         let dimension = crate::rodas4_jet::jet_dimension(&y0, fixed, random);
+        // A leaf that varies in time enters the maps at the solve's start, as the carrier drive
+        // has it; the leaves read it at each stage's time.
+        let mut fixed_at_start = std::borrow::Cow::Borrowed(fixed);
+        for (id, interpolator) in continuous {
+            fixed_at_start.to_mut().insert(
+                id.clone(),
+                T::constant(interpolator.value_at(base_time), dimension),
+            );
+        }
+        let fixed = fixed_at_start.as_ref();
         if let Some(leaves) = JetRhsLeaves::resolve(plan, compartments, fixed, random, continuous) {
             let leaves = leaves.with_program(program.take());
             if leaves.takes_entries() {

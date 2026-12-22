@@ -94,7 +94,8 @@ pub(crate) trait RhsProgram<T> {
     /// [`Self::run`] at a state given as entries (issue #437): `state` holds every state leaf's
     /// entries, in the tape's state-leaf order, each leaf of the carrier `shape` names. What the
     /// program wrote, each compartment's derivative entries in compartment order, or why the
-    /// caller must walk the tape.
+    /// caller must walk the tape. `fixed` and `random` are the last call's, but for the fixed
+    /// leaves `varying` names by position, each a constant of the value given.
     fn run_entries(
         &mut self,
         plan: &ExecutableModelPlan,
@@ -102,10 +103,13 @@ pub(crate) trait RhsProgram<T> {
         random: &[T],
         state: &[f64],
         shape: &<T as crate::explicit_flat::FlatJet>::Shape,
-        held: bool,
+        varying: &[(usize, f64)],
     ) -> EntriesRun<'_>
     where
         T: crate::explicit_flat::FlatJet;
+
+    /// Whether [`Self::run_entries`] takes fixed leaves that vary in time.
+    fn takes_varying_leaves(&self) -> bool;
 }
 
 /// What [`RhsProgram::run_entries`] gives (issue #437).
@@ -185,7 +189,7 @@ impl<T: DualNumber> RhsProgram<T> for LeafProgram<T> {
         random: &[T],
         state: &[f64],
         _shape: &<T as crate::explicit_flat::FlatJet>::Shape,
-        held: bool,
+        varying: &[(usize, f64)],
     ) -> EntriesRun<'_>
     where
         T: crate::explicit_flat::FlatJet,
@@ -197,7 +201,7 @@ impl<T: DualNumber> RhsProgram<T> for LeafProgram<T> {
             ..
         } = self;
         match *head {
-            Some(head) if held => program.inputs.truncate(head),
+            Some(head) => program.inputs.truncate(head),
             _ => {
                 program.inputs.clear();
                 for leaf in fixed.iter().chain(random) {
@@ -206,11 +210,24 @@ impl<T: DualNumber> RhsProgram<T> for LeafProgram<T> {
                 *head = Some(program.inputs.len());
             }
         }
+        if !varying.is_empty() {
+            // Every leaf is as many entries as every other on a fixed-width carrier.
+            let entries = program.inputs.len() / (fixed.len() + random.len());
+            for &(slot, value) in varying {
+                let leaf = &mut program.inputs[slot * entries..(slot + 1) * entries];
+                leaf.fill(0.0);
+                leaf[0] = value;
+            }
+        }
         program.inputs.extend_from_slice(state);
         if !program.run(plan) {
             return EntriesRun::Walk;
         }
         EntriesRun::Entries(&program.outputs)
+    }
+
+    fn takes_varying_leaves(&self) -> bool {
+        true
     }
 }
 
@@ -290,7 +307,7 @@ impl RhsProgram<mantra_model::HigherOrderDual> for HigherOrderProgram {
         _random: &[mantra_model::HigherOrderDual],
         state: &[f64],
         shape: &mantra_model::HigherOrderShape,
-        _held: bool,
+        _varying: &[(usize, f64)],
     ) -> EntriesRun<'_> {
         match self.tape.run_entries(plan, state, *shape) {
             None => EntriesRun::Walk,
@@ -299,6 +316,11 @@ impl RhsProgram<mantra_model::HigherOrderDual> for HigherOrderProgram {
             }
             Some((entries, _)) => EntriesRun::Entries(entries),
         }
+    }
+
+    /// It holds every leaf at the value it was made with ([`Self::for_plan`]).
+    fn takes_varying_leaves(&self) -> bool {
+        false
     }
 }
 
@@ -513,20 +535,24 @@ pub(crate) enum EntriesForward {
 
 impl<T: crate::explicit_flat::FlatJet> JetRhsLeaves<T> {
     /// Whether the drive over entries (`crate::explicit_flat`) can take its right-hand side from
-    /// these leaves: a recorded program is in force and no leaf varies in time.
+    /// these leaves: a recorded program is in force, and takes the leaves that vary in time.
     pub(crate) fn takes_entries(&self) -> bool {
-        self.program.is_some() && self.continuous.is_empty()
+        self.program.as_ref().is_some_and(|program| {
+            self.continuous.is_empty() || program.borrow().takes_varying_leaves()
+        })
     }
 
-    /// The tape at the state whose compartments' entries are `y` (compartment order, `entries`
+    /// The tape at time `t` and the state whose compartments' entries are `y` (compartment order, `entries`
     /// per compartment, every one of carrier shape `shape`) by its recorded program, each
     /// compartment's derivative entries written into `out` in compartment order: the entries of
     /// what [`Self::forward`] writes where its program answers. `permuted` is a buffer for the
     /// state in the tape's leaf order where it is not the compartments'.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn forward_entries(
         &self,
         plan: &ExecutableModelPlan,
         y: &[f64],
+        t: f64,
         entries: usize,
         shape: &T::Shape,
         permuted: &mut Vec<f64>,
@@ -545,7 +571,21 @@ impl<T: crate::explicit_flat::FlatJet> JetRhsLeaves<T> {
             permuted.as_slice()
         };
         let mut program = program.borrow_mut();
-        match program.run_entries(plan, &self.fixed, &self.random, state, shape, true) {
+        let mut varying = [(0, 0.0); 4];
+        let many: Vec<(usize, f64)>;
+        let at = |(slot, input): &(usize, crate::covariates::SeriesInterpolator)| {
+            (*slot, input.value_at(t))
+        };
+        let varying = if self.continuous.len() <= varying.len() {
+            for (held, leaf) in varying.iter_mut().zip(&self.continuous) {
+                *held = at(leaf);
+            }
+            &varying[..self.continuous.len()]
+        } else {
+            many = self.continuous.iter().map(at).collect();
+            &many
+        };
+        match program.run_entries(plan, &self.fixed, &self.random, state, shape, varying) {
             EntriesRun::Walk => EntriesForward::Walk,
             EntriesRun::OtherShape => EntriesForward::OtherShape,
             EntriesRun::Entries(written) => {

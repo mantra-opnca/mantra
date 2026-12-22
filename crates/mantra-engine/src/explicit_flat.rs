@@ -569,7 +569,7 @@ impl<'p, 'a, T: FlatJet> FlatEval<'p, 'a, T> {
         self.evaluations += 1;
         let answered = match leaves {
             Some(leaves) if self.takes_entries => {
-                leaves.forward_entries(plan, state, entries, &shape, &mut self.permuted, out)
+                leaves.forward_entries(plan, state, t, entries, &shape, &mut self.permuted, out)
             }
             _ => EntriesForward::Walk,
         };

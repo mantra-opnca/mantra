@@ -100,7 +100,7 @@ fn the_draw_m_step_takes_a_hidden_chain_and_the_two_stage_stage_refuses_it() {
         ..FitConfig::default()
     };
     let fit = fit_saem(&truth, &population, &policy, &saem).unwrap();
-    assert!(fit.objective.is_finite());
+    assert!(fit.objective.unwrap().is_finite());
     let importance = FitConfig {
         population_objective: PopulationObjective::ImportanceSamplingEm,
         importance_em: Some(ImportanceEmPolicy {

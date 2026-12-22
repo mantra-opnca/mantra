@@ -168,7 +168,7 @@ pub use rtr::fit_rtr;
 #[doc(hidden)]
 pub use rtr::fit_rtr_block_diagonal_masked_experimental;
 pub use saem::{
-    fit_saem, SaemChainSummary, SaemFitResult, SaemIteration, SaemPhase, SaemPolicy,
+    fit_saem, SaemAnnealing, SaemChainSummary, SaemFitResult, SaemIteration, SaemPhase, SaemPolicy,
     SaemStationarity, SaemStop, SAEM_OBJECTIVE,
 };
 pub use simulate_occasion_uncertainty::{

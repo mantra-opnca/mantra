@@ -342,7 +342,8 @@ fn a_pipeline_evaluates_the_marginal_likelihood_at_the_saem_stage_estimates() {
     );
     assert!(evaluation.qualified);
     // And the same number as the SAEM stage's own one Laplace evaluation, exact on this model.
-    assert!((evaluation.laplace_objective - saem.objective).abs() < 1e-9 * saem.objective.abs());
+    let at_the_iterate = saem.objective.unwrap();
+    assert!((evaluation.laplace_objective - at_the_iterate).abs() < 1e-9 * at_the_iterate.abs());
 }
 
 /// Issue #304: the diagnostics an effective sample size cannot give are off unless asked for,

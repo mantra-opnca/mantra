@@ -120,6 +120,28 @@ fn the_value_stops_at_the_moving_instant() {
     }
 }
 
+/// The value-only solve leaves out the flows that carry derivatives across the moving instant
+/// (issue #448) and gives the first-order solve's values to the bit, `tsit45_jet` taking one
+/// sequence of steps at every order.
+#[test]
+fn the_value_only_solve_crosses_the_instant_to_the_first_order_solves_bits() {
+    let plan = compile(MODEL).unwrap();
+    let subject = subject();
+    let solver = policy(GenericOdeSolverMethod::Tsit45Jet);
+    let values = simulate_subject(&plan, &subject, &ETA, solver).unwrap();
+    let rows = simulate_subject_with_sensitivities(&plan, &subject, &ETA, solver).unwrap();
+    assert!(rows.iter().any(|row| row.eta_derivatives[1] != 0.0));
+    assert_eq!(values.len(), rows.len());
+    for (value, row) in values.iter().zip(&rows) {
+        assert_eq!(
+            value.prediction.to_bits(),
+            row.prediction.prediction.to_bits(),
+            "A({})",
+            value.time
+        );
+    }
+}
+
 #[test]
 fn first_order_sensitivities_jump_at_the_moving_instant() {
     let plan = compile(MODEL).unwrap();

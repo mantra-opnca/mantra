@@ -493,7 +493,7 @@ fn saem_nonlinear(label: &str, config: Config) -> Value {
                 "newton_decrement": saem.stationarity.as_ref().and_then(|t| t.newton_decrement),
                 "rms_from_agq_in_standard_errors": rms,
                 "worst_from_agq_in_standard_errors": worst,
-                "laplace_objective_above_laplace_fit": saem.objective - laplace.objective,
+                "laplace_objective_above_laplace_fit": saem.objective.expect("evaluated") - laplace.objective,
                 "acceptance": saem.chains.proposals.iter().map(|p| p.acceptance()).collect::<Vec<_>>(),
                 "failed_proposal_subjects": saem.chains.failed_proposals.len(),
             }));
@@ -1131,7 +1131,7 @@ fn schedules(config: Config) -> Value {
                 runs.push(json!({
                     "seed": seed,
                     "rms_from_agq_in_standard_errors": distance(&result),
-                    "laplace_objective_above_laplace_fit": result.objective - laplace.objective,
+                    "laplace_objective_above_laplace_fit": result.objective.expect("evaluated") - laplace.objective,
                     "newton_decrement": result.stationarity.as_ref().and_then(|t| t.newton_decrement),
                     "stop": result.stop.name(),
                 }));

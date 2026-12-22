@@ -81,7 +81,20 @@ evaluation) at the price of a noise floor: the surrogate's parameters are then a
 over that many iterations. The weight dropped at the cap is in the trace (`dropped_weight`) and the
 rest is renormalized.
 
-For draws the surrogate reads the observation term's second-order pass alone
+Where every parameter left to the surrogate is a residual one, the predictions do not move with it.
+Each draw's are then taken once, by the value pass, and held with its retained state; an evaluation
+of the surrogate differentiates the records alone (`mantra_engine::residual_term`, issue #448) and
+solves nothing. This is the usual case of a fully mu-referenced model, and the only affordable one
+with many random effects: the second-order pass takes every pair of fixed and random effects.
+A plan whose likelihood reads more than the prediction (a state, a clock, a hidden chain, process
+noise, a residual scale with its own effect) and any parameter the closed form does not move take
+the pass below. The importance-sampling EM and nonparametric stages share both. On an integrated
+model the held predictions are the value solve's and not the second-order solve's, so an estimate
+moves within the solver's tolerance against the pass below; on a closed form it moves by rounding.
+A structural parameter with no random effect is what keeps a model on the pass below, and there the
+M-step can be most of the stage's time.
+
+For other draws the surrogate reads the observation term's second-order pass alone
 (`observation_nll_joint_gradient_hessian`): the fourth-order pass the iterative two-stage stage
 needs for its spread term is not taken, which is most of the stage's cost saved (a factor of six
 on the linear-Gaussian study).
@@ -105,6 +118,17 @@ exponent of 0.7, not the textbook 1. `validation/saem/README.md` ("Schedules") i
 - The stage's own test is strict: it almost never reports `stationary` at these budgets, and it
   is right not to.
 
+**Annealing** (`annealing: {"iterations": 225, "factor": 0.95}`, none by default) holds a floor
+under the variances early in the burn-in. In its first `iterations` iterations an M-step may not
+take a free variance below `factor` times its present value; the row of the Omega factor is scaled
+up to the floor, so every correlation stays the M-step's own. A variance that starts too small for
+the data, or falls while the population parameters are still far off, otherwise shrinks the
+proposals with it and the chains stop exploring. It acts within the burn-in only, so the averaging
+phase averages iterates of plain SAEM, and each iteration records how many variances it raised
+(`annealed_variances`). The rule and the factor are those of nlmixr2's SAEM on a diagonal Omega;
+nlmixr2 also holds correlations at zero for the period, which this does not. A held covariance cell
+beside it is refused by name.
+
 The stage does not read `FitConfig::max_iterations`: its two phase lengths are its budget. A
 burn-in and an averaging phase also run as two `fit-pipeline` stages (the first with
 `accumulation_iterations: 0`, the second with `burn_in_iterations: 0`), the second starting from
@@ -122,6 +146,12 @@ the first's model and latent seed.
   its conditional-Hessian audit, block evaluations and objective decomposition. The stage computes
   no marginal likelihood of its own; the importance-sampling evaluation of section 3 does, as
   the next stage of a pipeline.
+  `marginal_evaluation: false` asks for neither this evaluation nor the one at the start, whose
+  conditional modes start the chains: the chains then start at the prior mean, `objective` is
+  absent, `evaluator` is `none`, and there is no audit, decomposition or `latent_seed`. It is for a
+  plan with more variances than subjects, which the marginal evaluation refuses, or with more
+  effects than it can afford; an `importance-sampling` stage scores the estimate. It refuses a
+  population prior, whose record stands beside an objective.
 - `latent_seed`: that evaluation's conditional modes, which a following stage starts its searches
   from.
 - `stationarity`: the stage's own stop statistic (below).

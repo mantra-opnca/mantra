@@ -109,7 +109,11 @@ M-step is the shared one unchanged: `SufficientStatistics::blend` for the stocha
 average and `shifted` to re-centre it after each M-step, and the surrogate over the retained
 iterations' states with their averaging weights (`retained_iterations`; `surrogate::
 conditional_maximization` is the step both EM drivers take, and a draw costs it one second-order
-pass). Its two phase lengths are its budget (`FitConfig::max_iterations` is not read); a completed
+pass, or, where residual parameters alone are left to it, one value pass for the whole M-step:
+`mantra_engine::residual_term`, issue #448). `marginal_evaluation: false` skips the marginal
+evaluations at the start and the last iterate, so the stage reports no objective. A declared
+`annealing` (none by default, `saem/annealing.rs`) keeps a free variance from falling below a share
+of its value per iteration in the first iterations of the burn-in. Its two phase lengths are its budget (`FitConfig::max_iterations` is not read); a completed
 schedule is never convergence, only `stationary` is (the Newton decrement of the averaged
 complete-data score in the averaged information within `stationarity_tolerance`); it evaluates the
 declared evaluator once, at its last iterate, and is never authoritative in a pipeline. The default
@@ -256,7 +260,8 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   measurement that it is not slower for the operation.
 - Issue #425, `generic_ode`: every tape records as a scalar program from its own walk
   (`ExecutableModelPlan::ode_tape_record`; functions with no instruction as host calls, every
-  decision a guard), and work run in a `kernel_program::tape_program::TapePrograms` takes its
+  decision a guard but a `min`, `max`, `relu` or a `select` of arithmetic arms, which records both
+  arms, #448), and work run in a `kernel_program::tape_program::TapePrograms` takes its
   solves' tape evaluations from a program, or from the walk where no guard holds: same bits on
   every package, on one worker and four. Compiled tapes are faster in every solve that
   evaluates one; the interpreted program is slower at first order. A `TapePrograms` is task

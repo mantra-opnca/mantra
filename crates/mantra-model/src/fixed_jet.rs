@@ -1009,6 +1009,33 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
     }
 }
 
+/// The recorded carriers' `min` and `max`: `a` where `takes_a`, `b` where `takes_b`, and the
+/// average the scalar carriers take at a tie (or a NaN) otherwise, selected and not guarded. A
+/// network of `k` rectifiers has up to `2^k` patterns of active units, and a guard on each would
+/// make every pattern a program of its own (issue #448); the arms cost less than a guard does.
+fn recorded_extremum<T: crate::lanes::JetAlgebra>(
+    takes_a: crate::lanes::MaskOf<T>,
+    takes_b: crate::lanes::MaskOf<T>,
+    a: &T,
+    b: &T,
+    tie: &T,
+) -> T {
+    T::select(takes_a, a, &T::select(takes_b, b, tie))
+}
+
+/// A `select`'s condition between two recorded values.
+fn recorded_comparison(
+    comparison: crate::SelectComparison,
+    lhs: Recorded,
+    rhs: Recorded,
+) -> <Recorded as LaneScalar>::Mask {
+    match comparison {
+        crate::SelectComparison::Eq => lhs.equals(rhs),
+        crate::SelectComparison::Gt => rhs.less_than(lhs),
+        crate::SelectComparison::Ge => rhs.at_most(lhs),
+    }
+}
+
 /// The tape's number over a recording (issue #425): the first-order carrier's own operations,
 /// recorded.
 ///
@@ -1181,23 +1208,23 @@ impl<const N: usize> DualNumber for RecordedTapeJet<N> {
     }
 
     fn min(&self, other: &Self) -> Self {
-        if self.0.value.less_than(other.0.value).all() {
-            *self
-        } else if other.0.value.less_than(self.0.value).all() {
-            *other
-        } else {
-            self.add(other).scale(0.5)
-        }
+        Self(recorded_extremum(
+            self.0.value.less_than(other.0.value),
+            other.0.value.less_than(self.0.value),
+            &self.0,
+            &other.0,
+            &self.add(other).scale(0.5).0,
+        ))
     }
 
     fn max(&self, other: &Self) -> Self {
-        if other.0.value.less_than(self.0.value).all() {
-            *self
-        } else if self.0.value.less_than(other.0.value).all() {
-            *other
-        } else {
-            self.add(other).scale(0.5)
-        }
+        Self(recorded_extremum(
+            other.0.value.less_than(self.0.value),
+            self.0.value.less_than(other.0.value),
+            &self.0,
+            &other.0,
+            &self.add(other).scale(0.5).0,
+        ))
     }
 
     fn magnitude_exceeds(&self, other: &Self) -> bool {
@@ -1269,12 +1296,26 @@ impl<const N: usize> DualNumber for RecordedTapeJet<N> {
     }
 
     fn comparison_holds(comparison: crate::SelectComparison, lhs: &Self, rhs: &Self) -> bool {
-        match comparison {
-            crate::SelectComparison::Eq => lhs.0.value.equals(rhs.0.value),
-            crate::SelectComparison::Gt => rhs.0.value.less_than(lhs.0.value),
-            crate::SelectComparison::Ge => rhs.0.value.at_most(lhs.0.value),
-        }
-        .all()
+        recorded_comparison(comparison, lhs.0.value, rhs.0.value).all()
+    }
+
+    fn selects_arms() -> bool {
+        true
+    }
+
+    fn select_arm(
+        comparison: crate::SelectComparison,
+        lhs: &Self,
+        rhs: &Self,
+        then: &Self,
+        otherwise: &Self,
+    ) -> Self {
+        let holds = recorded_comparison(comparison, lhs.0.value, rhs.0.value);
+        Self(crate::lanes::JetAlgebra::select(
+            holds,
+            &then.0,
+            &otherwise.0,
+        ))
     }
 
     fn magnitude_at_least(&self, bound: f64) -> bool {
@@ -1468,23 +1509,23 @@ impl<const N: usize> DualNumber for RecordedSecondOrderTapeJet<N> {
     }
 
     fn min(&self, other: &Self) -> Self {
-        if self.0.value.less_than(other.0.value).all() {
-            *self
-        } else if other.0.value.less_than(self.0.value).all() {
-            *other
-        } else {
-            self.add(other).scale(0.5)
-        }
+        Self(recorded_extremum(
+            self.0.value.less_than(other.0.value),
+            other.0.value.less_than(self.0.value),
+            &self.0,
+            &other.0,
+            &self.add(other).scale(0.5).0,
+        ))
     }
 
     fn max(&self, other: &Self) -> Self {
-        if other.0.value.less_than(self.0.value).all() {
-            *self
-        } else if self.0.value.less_than(other.0.value).all() {
-            *other
-        } else {
-            self.add(other).scale(0.5)
-        }
+        Self(recorded_extremum(
+            other.0.value.less_than(self.0.value),
+            self.0.value.less_than(other.0.value),
+            &self.0,
+            &other.0,
+            &self.add(other).scale(0.5).0,
+        ))
     }
 
     fn magnitude_exceeds(&self, other: &Self) -> bool {
@@ -1560,12 +1601,26 @@ impl<const N: usize> DualNumber for RecordedSecondOrderTapeJet<N> {
     }
 
     fn comparison_holds(comparison: crate::SelectComparison, lhs: &Self, rhs: &Self) -> bool {
-        match comparison {
-            crate::SelectComparison::Eq => lhs.0.value.equals(rhs.0.value),
-            crate::SelectComparison::Gt => rhs.0.value.less_than(lhs.0.value),
-            crate::SelectComparison::Ge => rhs.0.value.at_most(lhs.0.value),
-        }
-        .all()
+        recorded_comparison(comparison, lhs.0.value, rhs.0.value).all()
+    }
+
+    fn selects_arms() -> bool {
+        true
+    }
+
+    fn select_arm(
+        comparison: crate::SelectComparison,
+        lhs: &Self,
+        rhs: &Self,
+        then: &Self,
+        otherwise: &Self,
+    ) -> Self {
+        let holds = recorded_comparison(comparison, lhs.0.value, rhs.0.value);
+        Self(crate::lanes::JetAlgebra::select(
+            holds,
+            &then.0,
+            &otherwise.0,
+        ))
     }
 
     fn magnitude_at_least(&self, bound: f64) -> bool {

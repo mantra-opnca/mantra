@@ -85,6 +85,7 @@ pub mod prior_whitened_curvature;
 pub mod prior_whitening;
 mod record_data;
 pub mod record_values;
+pub mod residual_term;
 pub mod rng;
 mod rodas4;
 mod rodas4_jet;
@@ -6967,17 +6968,16 @@ impl SecondOrderScore<'_, '_> {
                 hessian[coords[i]][p + a] += cross;
                 hessian[p + a][coords[i]] += cross;
             }
-            for lb in 0..r_local {
-                let b = residual_start + lb;
-                let value = if la == lb {
-                    local_hessian[1 + la][1 + la] * mult[la] * mult[la] * chart[a].0 * chart[a].0
-                        + local_gradient[1 + la] * mult[la] * chart[a].1
-                } else {
-                    local_hessian[1 + la][1 + lb] * mult[la] * mult[lb] * chart[a].0 * chart[b].0
-                };
-                hessian[p + a][p + b] += value;
-            }
         }
+        residual_term::add_residual_curvature(
+            hessian,
+            p,
+            residual_start,
+            &local_gradient,
+            &local_hessian,
+            mult,
+            chart,
+        );
         // Issue #81 axis 3 phase 4a: each Subject-level binding's own bound `eta` coordinate is a
         // further, direct argument of `sigma_eff = sigma_base * exp(effect)`, independent of the
         // `pred`/`sigma_base` chain above.
@@ -7810,17 +7810,16 @@ group-aware yet"
                 hessian[struct_index(i)][p + a] += cross;
                 hessian[p + a][struct_index(i)] += cross;
             }
-            for lb in 0..r_local {
-                let b = residual_start + lb;
-                let value = if la == lb {
-                    local_hessian[1 + la][1 + la] * mult[la] * mult[la] * chart[a].0 * chart[a].0
-                        + local_gradient[1 + la] * mult[la] * chart[a].1
-                } else {
-                    local_hessian[1 + la][1 + lb] * mult[la] * mult[lb] * chart[a].0 * chart[b].0
-                };
-                hessian[p + a][p + b] += value;
-            }
         }
+        residual_term::add_residual_curvature(
+            &mut hessian,
+            p,
+            residual_start,
+            &local_gradient,
+            &local_hessian,
+            &mult,
+            &chart,
+        );
         // Issue #81 axis 3 phase 9: each binding's own bound coordinate is a further, direct
         // argument of `sigma_eff = sigma_base * exp(effect)` — mirrors
         // `conditional_nll_joint_gradient_hessian`'s identical block.

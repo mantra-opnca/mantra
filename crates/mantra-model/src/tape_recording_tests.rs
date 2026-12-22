@@ -573,3 +573,76 @@ fn every_tape_operation_recorded_is_the_walk_to_the_bit() {
         }
     }
 }
+
+/// A rectifier, a maximum and a minimum recorded on one side of their kink run on the other and at
+/// the kink itself, to the walk's bits (issue #448): the recording holds one guard, on the result
+/// being finite. Fails where the arm taken is guarded, or where the tie takes either arm's value.
+#[test]
+fn a_recorded_extremum_holds_on_both_sides_of_its_kink() {
+    for (name, op) in [
+        ("relu", TapeOp::Relu(0)),
+        ("max", TapeOp::Max(0, 1)),
+        ("min", TapeOp::Min(0, 1)),
+    ] {
+        let tape = tape_of(2, op);
+        let point = |x: f64| vec![x, 1.0, 0.25, 0.0, 0.5, -3.0];
+        let (program, _) = record_tape(&tape, 1, 2, &[], &[], &point(1.5)).unwrap();
+        let (at_kink, _) = record_tape(&tape, 1, 2, &[], &[], &point(0.0)).unwrap();
+        assert_eq!(program.ops, at_kink.ops, "{name}");
+        let mut outputs = vec![0.0; program.outputs.len()];
+        for x in [1.5, -1.5, 0.0, -0.0] {
+            assert!(
+                program.evaluate(&point(x), &mut outputs, &mut ScalarScratch::default()),
+                "{name} at {x}"
+            );
+            let walk = walked::<2>(&tape, &point(x)).unwrap();
+            assert_eq!(bits(&outputs), bits(&walk), "{name} at {x}");
+        }
+        let above = {
+            assert!(program.evaluate(&point(1.5), &mut outputs, &mut ScalarScratch::default()));
+            outputs.clone()
+        };
+        assert!(program.evaluate(&point(-1.5), &mut outputs, &mut ScalarScratch::default()));
+        assert_ne!(above, outputs, "{name}: the two sides differ");
+    }
+}
+
+/// A `select` of arithmetic arms, recorded on one side of its condition, runs on the other and
+/// at the tie (issue #448: a rectifier of the time reads its side of a moving switch so). One with
+/// a logarithm in an arm is still a guard, and one whose untaken arm divides by zero records the
+/// arm it takes.
+#[test]
+fn a_recorded_select_holds_on_both_sides_where_both_arms_have_a_value() {
+    let point = |x: f64| vec![x, 1.0, 0.25, 0.5, 0.0, 1.0, 2.0, -3.0, 0.5];
+    let mut outputs = vec![0.0; 3];
+    for cmp in [
+        SelectComparison::Eq,
+        SelectComparison::Gt,
+        SelectComparison::Ge,
+    ] {
+        let tape = select_tape(cmp);
+        let (program, _) = record_tape(&tape, 1, 2, &[], &[], &point(1.5)).unwrap();
+        for x in [1.5, -1.5, 0.5] {
+            assert!(
+                program.evaluate(&point(x), &mut outputs, &mut ScalarScratch::default()),
+                "{cmp:?} at {x}"
+            );
+            let walk = walked::<2>(&tape, &point(x)).unwrap();
+            assert_eq!(bits(&outputs), bits(&walk), "{cmp:?} at {x}");
+        }
+    }
+    let mut guarded = select_tape(SelectComparison::Gt);
+    guarded.ops[3] = TapeOp::Log(0);
+    let (program, _) = record_tape(&guarded, 1, 2, &[], &[], &point(1.5)).unwrap();
+    assert!(!program.evaluate(&point(-1.5), &mut outputs, &mut ScalarScratch::default()));
+    // `select(s0 > s1, s2 / s0, s1 + s2)` with `s0 = 0`: `s2 / 0` is not taken and not an error.
+    guarded.ops[3] = TapeOp::Divide(2, 0);
+    let (at_zero, returned) = record_tape(&guarded, 1, 2, &[], &[], &point(0.0)).unwrap();
+    let walk = walked::<2>(&guarded, &point(0.0)).unwrap();
+    assert_eq!(bits(&returned), bits(&walk));
+    assert!(at_zero.evaluate(&point(0.0), &mut outputs, &mut ScalarScratch::default()));
+    assert_eq!(bits(&outputs), bits(&walk));
+    let (beside, _) = record_tape(&guarded, 1, 2, &[], &[], &point(1.5)).unwrap();
+    assert!(beside.evaluate(&point(-1.5), &mut outputs, &mut ScalarScratch::default()));
+    assert!(!beside.evaluate(&point(0.0), &mut outputs, &mut ScalarScratch::default()));
+}

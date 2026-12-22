@@ -4315,6 +4315,39 @@ where
         let values: Vec<f64> = state.compartments.iter().map(|c| c.value).collect();
         watch.begin(state.time, &values);
     }
+    let dimension = fixed
+        .values()
+        .next()
+        .map_or(0, |value| value.derivatives.len());
+    // The jet steppers read the tape themselves: none of the implicit system below is theirs.
+    if crate::tsit45_jet::ExplicitPair::of(method).is_some() {
+        let compartments = tsit45_jet_value_run(
+            method,
+            ode,
+            plan,
+            &state.compartments,
+            &state.infusion_rates,
+            fixed,
+            random,
+            smooth,
+            state.time,
+            &[target],
+            tolerances,
+            crate::model_events_detect::again(&mut watch),
+        )?
+        .into_iter()
+        .next()
+        .expect("single target produces one result")
+        .into_iter()
+        .map(|value| ForwardValue::constant(value, dimension))
+        .collect();
+        return Ok(OdeState {
+            compartments,
+            infusion_rates: state.infusion_rates.clone(),
+            transit_history: state.transit_history.clone(),
+            time: target,
+        });
+    }
     let (rhs, jac, y0) = value_only_segment_system::<A>(
         ode,
         plan,
@@ -4335,10 +4368,6 @@ where
     // Same tolerance choice as `solve_ode_segment`.
     let rtol = tolerances.rtol;
 
-    let dimension = fixed
-        .values()
-        .next()
-        .map_or(0, |value| value.derivatives.len());
     let extract = |y: &A::V| -> Vec<ForwardValue> {
         (0..n)
             .map(|i| ForwardValue::constant(y[i], dimension))
@@ -4455,26 +4484,7 @@ where
         }
         GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
         GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
-            tsit45_jet_value_run(
-                method,
-                ode,
-                plan,
-                &state.compartments,
-                &state.infusion_rates,
-                fixed,
-                random,
-                smooth,
-                state.time,
-                &[target],
-                tolerances,
-                crate::model_events_detect::again(&mut watch),
-            )?
-            .into_iter()
-            .next()
-            .expect("single target produces one result")
-            .into_iter()
-            .map(|value| ForwardValue::constant(value, dimension))
-            .collect()
+            unreachable!("a jet stepper returned before the implicit system was built")
         }
     };
 
@@ -6512,6 +6522,7 @@ fn simulate_subject_ode_forward_integrating_with(
         &mut breakpoints,
         solver,
     )?;
+    jumps.keep_values(value_only);
     // Issue #317: a reference value is this solve, at this order, of its own model.
     let mut reference = |plan: &ExecutableModelPlan,
                          events: &SubjectEvents,

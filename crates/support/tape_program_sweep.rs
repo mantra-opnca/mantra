@@ -131,7 +131,14 @@ fn jobs() -> Vec<Job> {
 /// The value, the predictions, the first-order gradient and the gradient and Hessian of each
 /// job, on `threads` workers of the execution layer.
 fn points(jobs: &[Job], threads: usize) -> Vec<Point> {
-    let solver = RuntimePolicy::default().generic_ode_solver;
+    points_under(jobs, threads, RuntimePolicy::default().generic_ode_solver)
+}
+
+fn points_under(
+    jobs: &[Job],
+    threads: usize,
+    solver: mantra_model::GenericOdeSolverPolicy,
+) -> Vec<Point> {
     let text = |error: mantra_types::MantraError| error.to_string();
     mantra_exec::scope(Some(threads), || {
         mantra_exec::map(mantra_exec::Axis::Subject, jobs, |job| {
@@ -329,4 +336,41 @@ evaluations in a program ({} second order), {} walked",
     let idle = TapePrograms::new(backend);
     let _ = points(&jobs[..jobs.len().min(8)], 1);
     assert_eq!(idle.statistics(), Default::default());
+}
+
+/// [`sweep`] under the explicit jet stepper at every order, whose programs run over flat entries
+/// (issue #437), those of a right-hand side that reads time included (issue #448): one worker, and
+/// the packages that read time counted apart, since a stepper that declined them all would still
+/// pass the comparison.
+pub fn sweep_explicit(backend: Arc<dyn ProgramBackend>) {
+    use mantra_model::GenericOdeSolverMethod::Tsit45Jet;
+    let solver = mantra_model::GenericOdeSolverPolicy {
+        value_only: Tsit45Jet,
+        first_order: Tsit45Jet,
+        second_order: Tsit45Jet,
+        higher_order: Tsit45Jet,
+        ..RuntimePolicy::default().generic_ode_solver
+    };
+    let time = mantra_model::time_leaf_synthetic_id();
+    let (timed, autonomous): (Vec<Job>, Vec<Job>) = jobs().into_iter().partition(|job| {
+        job.plan
+            .ode_tape_leaf_ids()
+            .is_some_and(|(fixed, _, _)| fixed.contains(&time))
+    });
+    for (name, jobs, fewest) in [("timed", timed, 10), ("autonomous", autonomous, 100)] {
+        let walked = points_under(&jobs, 1, solver);
+        let scored = walked.iter().filter(|p| p.first_order.is_ok()).count();
+        assert!(scored >= fewest, "{name}: {scored} points with a gradient");
+        let programs = TapePrograms::new(backend.clone());
+        let programmed = programs.run(|| points_under(&jobs, 1, solver));
+        for (walked, programmed) in walked.iter().zip(&programmed) {
+            assert_eq!(walked, programmed, "{name}: {}", walked.model);
+        }
+        let statistics = programs.statistics();
+        eprintln!("{name}: {scored} points with a gradient, {statistics:?}");
+        assert!(
+            statistics.in_program > statistics.walked,
+            "{name}: {statistics:?}"
+        );
+    }
 }
