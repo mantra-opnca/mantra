@@ -1,7 +1,7 @@
 {
  "schema": "mantra.neural-published-predeclaration/v1",
  "issue": 448,
- "status": "draft",
+ "status": "frozen",
  "status_rule": "`draft` until the review of the margins and the failure limits (gate 2). The full mode of neural_published_evidence.py refuses to start until this field says `frozen`.",
  "question": "Does the low-dimensional neural ODE predict held-out theophylline subjects as well as a mechanistic model of the same data, in MANTRA and in a SAEM tool; and does the EB-VAE's own code reproduce its article's theophylline result?",
  "not_claimed": [
@@ -108,12 +108,12 @@
    "zero_observations": "a relative error of a zero observation is refused (there is none after time zero)"
   },
   "seen_before_the_plan": {
-   "what": "No fit made here was scored on real held-out subjects. Timing fits used subjects 1, 2, 3, 4, 6, 7, 9 and 12, some of them held out in these splits, and the published NONMEM estimates were simulated against all 12 subjects to read their equations. On 2026-12-22 the full-length fits ran on split 0's training subjects to set the budget; only training errors were read.",
+   "what": "No fit made here was scored on real held-out subjects. Timing fits used subjects 1, 2, 3, 4, 6, 7, 9 and 12, some of them held out in these splits, and the published NONMEM estimates were simulated against all 12 subjects to read their equations. On 2026-12-22 the full-length fits ran on split 0's training subjects to set the budget, and were repeated after two changes: every fit with effects starts its residual SDs at 0.5 and 0.1, because the pooled fit ended with a proportional SD near zero, and MANTRA's SAEM takes nlmixr2's relative solver tolerance. The variational steps were doubled to 600 because the bound had not clearly settled at 300. Only training errors were read.",
    "consequence": "the choice of routes, budgets and softplus scale rests on cost and on the equations, not on a held-out error"
   },
   "budget": {
    "population": 300,
-   "variational": 300,
+   "variational": 600,
    "saem": [
     300,
     200
@@ -686,7 +686,8 @@
   "taken": [
    "ten splits, one start each",
    "MANTRA must hold up against nlmixr2's fit of the same network and against the two-compartment model",
-   "MANTRA's own SAEM is added, so that SAEM is compared with SAEM; the variational fit stays"
+   "MANTRA's own SAEM is added, so that SAEM is compared with SAEM; the variational fit stays",
+   "MANTRA's SAEM taking 1.6 times nlmixr2's time in the full-length run on split 0 is accepted; time is not part of the rule"
   ],
   "changed_from_the_draft": [
    "the exact ReLU network replaces the smoothed one: MANTRA's scalar relu operator fits it, so no smoothing scale is needed",
