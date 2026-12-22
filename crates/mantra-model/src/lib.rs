@@ -14238,6 +14238,17 @@ fn softplus_dual<T: DualNumber>(x: T) -> Result<T> {
     }
 }
 
+/// `log1p(exp(x))`, the form a declared network's softplus takes: it keeps the digits and the sign
+/// of a value below `eps`, where [`softplus_dual`]'s `ln(1 + e^x)` is zero. The composition is kept
+/// wherever it is finite; where `e^x` or its derivatives overflow, it is [`SpecialUnary::Softplus`],
+/// the same function (issue #448).
+fn log1p_exp_dual<T: DualNumber>(x: T) -> Result<T> {
+    match x.exp().special_unary_owned(SpecialUnary::Log1p) {
+        Ok(composed) if composed.is_finite() => Ok(composed),
+        _ => x.special_unary_owned(SpecialUnary::Softplus),
+    }
+}
+
 /// First-order forward-mode dual number: `value` plus its exact gradient with respect to a
 /// declared coordinate vector (the joint `fixed_log_coordinates() ⊕ eta_ids` order for
 /// individual-parameter expressions; the eta-only order for the closed-form kernel's own use).
@@ -15936,6 +15947,8 @@ pub(crate) enum TapeOp {
     Abs(usize),
     Negate(usize),
     Softplus(usize),
+    /// `log1p(exp(x))` as one op, so that [`log1p_exp_dual`] can see `x` where `exp(x)` overflows.
+    Log1pExp(usize),
     Relu(usize),
     Pow(usize, usize),
     Min(usize, usize),
@@ -16876,8 +16889,13 @@ fn lower_tape_expression(
             push!(TapeOp::Special(arg, SpecialUnary::Trigamma))
         }
         Expression::Log1p { arg } => {
-            let arg = lower!(arg);
-            push!(TapeOp::Special(arg, SpecialUnary::Log1p))
+            if let Expression::Exp { arg } = &**arg {
+                let arg = lower!(arg);
+                push!(TapeOp::Log1pExp(arg))
+            } else {
+                let arg = lower!(arg);
+                push!(TapeOp::Special(arg, SpecialUnary::Log1p))
+            }
         }
         Expression::Expm1 { arg } => {
             let arg = lower!(arg);
@@ -17217,6 +17235,7 @@ fn execute_tape_op<T: DualNumber>(
             base.pow_owned(dup(&scratch[*exponent]))?
         }
         TapeOp::Softplus(a) => softplus_dual(dup(&scratch[*a]))?,
+        TapeOp::Log1pExp(a) => log1p_exp_dual(dup(&scratch[*a]))?,
         // `Relu`'s `max` against a literal 0 isn't an add/subtract, so `add_scalar_owned` doesn't
         // apply; left as a genuine dense-vs-graded `max_owned` (issue #123 didn't add a
         // `max_scalar_owned` sibling since no exercised model currently uses `Relu`/`Min`/`Max`).
@@ -17757,9 +17776,10 @@ fn evaluate_expression_forward<T: DualNumber>(
         Expression::Trigamma { arg } => {
             evaluate(arg, cache, visiting)?.special_unary_owned(SpecialUnary::Trigamma)?
         }
-        Expression::Log1p { arg } => {
-            evaluate(arg, cache, visiting)?.special_unary_owned(SpecialUnary::Log1p)?
-        }
+        Expression::Log1p { arg } => match &**arg {
+            Expression::Exp { arg } => log1p_exp_dual(evaluate(arg, cache, visiting)?)?,
+            _ => evaluate(arg, cache, visiting)?.special_unary_owned(SpecialUnary::Log1p)?,
+        },
         Expression::Expm1 { arg } => {
             evaluate(arg, cache, visiting)?.special_unary_owned(SpecialUnary::Expm1)?
         }
@@ -18292,9 +18312,18 @@ fn evaluate_expression(
         Expression::Trigamma { arg } => {
             special_unary_value(SpecialUnary::Trigamma, eval(arg, cache, visiting)?)?
         }
-        Expression::Log1p { arg } => {
-            special_unary_value(SpecialUnary::Log1p, eval(arg, cache, visiting)?)?
-        }
+        Expression::Log1p { arg } => match &**arg {
+            Expression::Exp { arg } => {
+                let v = eval(arg, cache, visiting)?;
+                let composed = math::ln_1p(math::exp(v));
+                if composed.is_finite() {
+                    composed
+                } else {
+                    special_unary_value(SpecialUnary::Softplus, v)?
+                }
+            }
+            _ => special_unary_value(SpecialUnary::Log1p, eval(arg, cache, visiting)?)?,
+        },
         Expression::Expm1 { arg } => {
             special_unary_value(SpecialUnary::Expm1, eval(arg, cache, visiting)?)?
         }

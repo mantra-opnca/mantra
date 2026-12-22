@@ -109,13 +109,14 @@ written in the authoring text form as `CL * network(EFF, [WT, AGE], EFFECT) * ex
   identity skip, `skip_from: s`, adds the value `s` (0 the input coordinates, `l` the output of
   layer `l`, of equal width) after the activation. One layer is a linear map; any finite number of
   layers of any widths is accepted.
-- **Activations**: `identity`, `tanh`, `expit`, `softplus` (written as `log1p(exp(z))`, so it
-  keeps its digits and its sign where `ln(1 + e^z)` rounds to zero). `relu` is refused
+- **Activations**: `identity`, `tanh`, `expit`, `softplus` (`log1p(exp(z))`, so it
+  keeps its digits and its sign where `ln(1 + e^z)` rounds to zero, and `max(z, 0) + log1p(exp(-|z|))`
+  where `e^z` overflows). `relu` is refused
   everywhere, simulation included, because no derivative path declares a convention for its kink.
   `dropout` and `batch_norm` are refused by name: they are stochastic or stateful and have no
   meaning in a deterministic likelihood or ODE right-hand side.
 - **Outputs**: one per unit of the last layer, each `offset + scale * transform(h)` in its
-  declared unit. `positive` is `log1p(exp(h))` and requires `offset >= 0` and `scale > 0`, so a
+  declared unit. `positive` is the softplus of `h` and requires `offset >= 0` and `scale > 0`, so a
   rate or scale term is positive by construction. A scalar slot reads one named output; a vector
   output is read output by output.
 - **Weight slots** are `{"parameter": id}` or `{"constant": value}`. A parameter weight must be

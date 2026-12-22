@@ -126,7 +126,8 @@ pub enum WeightSlot {
 #[serde(rename_all = "snake_case")]
 pub enum OutputTransform {
     Identity,
-    /// `log1p(exp(h))`, positive for every finite `h` it does not overflow on. With
+    /// `ln(1 + exp(h))` in the form that does not overflow, positive for every `h` above about
+    /// `-745`, where it is below `f64`'s range. With
     /// `offset >= 0` and `scale > 0` (both required) the output is positive.
     Positive,
 }
@@ -1055,7 +1056,7 @@ fn forward_sweep<T: crate::DualNumber, W: SweepWeight<T>>(
                 }
                 Activation::Softplus => {
                     let d = crate::expit_dual(z.clone())?;
-                    (z.exp().special_unary_owned(crate::SpecialUnary::Log1p)?, d)
+                    (crate::log1p_exp_dual(z)?, d)
                 }
                 Activation::Relu => unreachable!("relu is refused by validation"),
             };
@@ -1079,7 +1080,7 @@ fn transformed<T: crate::DualNumber>(declared: &NetworkOutput, raw: &T, one: &T)
     Ok(match declared.transform {
         OutputTransform::Identity => (raw.clone(), one.clone()),
         OutputTransform::Positive => (
-            raw.exp().special_unary_owned(crate::SpecialUnary::Log1p)?,
+            crate::log1p_exp_dual(raw.clone())?,
             crate::expit_dual(raw.clone())?,
         ),
     })
@@ -1665,7 +1666,7 @@ mod tests {
                     Activation::Identity => z,
                     Activation::Tanh => math::tanh(z),
                     Activation::Expit => 1.0 / (1.0 + math::exp(-z)),
-                    Activation::Softplus => math::ln_1p(math::exp(z)),
+                    Activation::Softplus => z.max(0.0) + math::ln_1p(math::exp(-z.abs())),
                     Activation::Relu => unreachable!(),
                 };
                 if let Some(from) = layer.skip_from {
@@ -1679,7 +1680,7 @@ mod tests {
         let raw = layer_values.last().unwrap()[0];
         let transformed = match output.transform {
             OutputTransform::Identity => raw,
-            OutputTransform::Positive => math::ln_1p(math::exp(raw)),
+            OutputTransform::Positive => raw.max(0.0) + math::ln_1p(math::exp(-raw.abs())),
         };
         output.offset + output.scale * transformed
     }
@@ -1711,6 +1712,64 @@ mod tests {
         let package = load(&package(|_| {})).unwrap();
         for eta in [-0.7, 0.0, 0.4] {
             check_against_hand(&package, eta);
+        }
+    }
+
+    /// Past `ln(f64::MAX)`, where `e^z` overflows, a softplus unit and a positive output are `z`
+    /// with slope one, and far below zero they keep their sign and digits: by the lowered
+    /// definitions and by the fused sweep alike.
+    #[test]
+    fn a_softplus_unit_neither_overflows_nor_rounds_to_zero() {
+        for z in [720.0_f64, 5.0e4, 700.0, -40.0, -600.0] {
+            let expected = z.max(0.0) + math::ln_1p(math::exp(-z.abs()));
+            let slope = 1.0 / (1.0 + math::exp(-z));
+            for (activation, transform) in [("softplus", "identity"), ("identity", "positive")] {
+                let package = load(&package(|package| {
+                    let network = &mut package["scientific_model"]["networks"][0];
+                    network["layers"] = json!([{"kind": "dense", "width": 1,
+                        "activation": activation,
+                        "weights": [{"constant": 0.0}, {"constant": 1.0}],
+                        "bias": [{"constant": z}]}]);
+                    network["outputs"][0]["transform"] = json!(transform);
+                }))
+                .unwrap();
+                let (cl, by_eta) = clearance(&package, &[0.0, 0.0, 0.0]);
+                let model = &package.scientific_model;
+                let cl_population = model
+                    .parameters
+                    .iter()
+                    .find(|p| p.id.0 == "CL")
+                    .unwrap()
+                    .value;
+                assert!(
+                    (cl / cl_population - expected).abs() <= 1e-14 * expected && cl > 0.0,
+                    "{activation}/{transform} at {z}: {cl}"
+                );
+                // `CL * f(z + eta) * exp(eta)`: its slope in `eta` is `CL * (f' + f)`.
+                let plan = model.compile().unwrap();
+                let eta_at = plan.fixed_parameter_ids.len();
+                let want = cl_population * (slope + expected);
+                assert!(
+                    (by_eta[eta_at] - want).abs() <= 1e-13 * want,
+                    "{activation}/{transform} at {z}: slope {} vs {want}",
+                    by_eta[eta_at]
+                );
+                let weights = [0.0, 1.0, z];
+                let mut coordinate =
+                    <crate::SecondOrderDual as crate::DualNumber>::constant(0.0, 1);
+                coordinate.gradient[0] = 1.0;
+                let swept = network_outputs(
+                    &model.networks[0],
+                    |slot| weights[slot],
+                    &[
+                        <crate::SecondOrderDual as crate::DualNumber>::constant(0.0, 1),
+                        coordinate,
+                    ],
+                )
+                .unwrap();
+                assert!((swept[0].value - expected).abs() <= 1e-14 * expected);
+                assert!((swept[0].gradient[0] - slope).abs() <= 1e-14 * slope);
+            }
         }
     }
 

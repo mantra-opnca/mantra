@@ -27,6 +27,15 @@ fn read(slot: &WeightSlot, parameters: &BTreeMap<SemanticId, f64>) -> f64 {
     }
 }
 
+/// `ln(1 + e^z)`: above zero as `z + ln(1 + e^-z)`, which has no `e^z` to overflow.
+fn softplus(z: f64) -> f64 {
+    if z > 0.0 {
+        z + math::ln_1p(math::exp(-z))
+    } else {
+        math::ln_1p(math::exp(z))
+    }
+}
+
 /// `phi(z)` and `phi'(z)`.
 fn activation(kind: Activation, z: f64) -> (f64, f64) {
     match kind {
@@ -39,7 +48,7 @@ fn activation(kind: Activation, z: f64) -> (f64, f64) {
             let s = 1.0 / (1.0 + math::exp(-z));
             (s, s * (1.0 - s))
         }
-        Activation::Softplus => (math::ln_1p(math::exp(z)), 1.0 / (1.0 + math::exp(-z))),
+        Activation::Softplus => (softplus(z), 1.0 / (1.0 + math::exp(-z))),
         Activation::Relu => panic!("relu is refused by the grammar"),
     }
 }
@@ -87,7 +96,7 @@ pub fn network_gradient(
     let raw = values.last().unwrap()[output];
     let (transformed, transform_slope) = match declared.transform {
         OutputTransform::Identity => (raw, 1.0),
-        OutputTransform::Positive => (math::ln_1p(math::exp(raw)), 1.0 / (1.0 + math::exp(-raw))),
+        OutputTransform::Positive => (softplus(raw), 1.0 / (1.0 + math::exp(-raw))),
     };
     let value = declared.offset + declared.scale * transformed;
     // The adjoint of every layer output; the last layer's is one-hot on the output read.
@@ -144,7 +153,7 @@ fn activation_second(kind: Activation, z: f64) -> (f64, f64, f64) {
         }
         Activation::Softplus => {
             let s = 1.0 / (1.0 + math::exp(-z));
-            (math::ln_1p(math::exp(z)), s, s * (1.0 - s))
+            (softplus(z), s, s * (1.0 - s))
         }
         Activation::Relu => panic!("relu is refused by the grammar"),
     }

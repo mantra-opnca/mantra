@@ -494,6 +494,7 @@ fn every_tape_operation_recorded_is_the_walk_to_the_bit() {
         ("abs", TapeOp::Abs(0)),
         ("negate", TapeOp::Negate(0)),
         ("softplus", TapeOp::Softplus(0)),
+        ("log1p_exp", TapeOp::Log1pExp(0)),
         ("relu", TapeOp::Relu(0)),
     ];
     let binary: Vec<(&str, TapeOp)> = vec![

@@ -99,6 +99,7 @@ pub(crate) fn operands(op: &TapeOp) -> Vec<usize> {
         | TapeOp::Abs(a)
         | TapeOp::Negate(a)
         | TapeOp::Softplus(a)
+        | TapeOp::Log1pExp(a)
         | TapeOp::Relu(a) => vec![*a],
         TapeOp::Select {
             lhs,

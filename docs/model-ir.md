@@ -190,9 +190,10 @@ documented subgradient convention rather than an approximation: at `abs`'s kink
 (`x = 0`) the derivative — and, unlike away from the kink, every higher-order
 derivative too — is `0`; at an exact tie in `min`/`max` (equal values, not merely
 close), the result's derivative at every order is the elementwise average of both
-operands'. `softplus` is the literal `ln(1 + exp(x))`, not a numerically-stabilized
-form, so it overflows for large `x` sooner than the true function value would — a
-narrower-but-exact implementation, not an approximation.
+operands'. `softplus` is `ln(1 + exp(x))`, and
+`max(x, 0) + log1p(exp(-|x|))`, the same function, where `exp(x)` overflows; `log1p(exp(x))` takes
+the same second form there, and keeps the digits of a value below `1e-16` that `softplus` rounds to
+zero.
 
 `select` — `{"op": "select", "cmp": "eq"|"gt"|"ge", "lhs", "rhs", "then", "otherwise"}` — picks
 `then` when `lhs <cmp> rhs` holds and `otherwise` otherwise, and evaluates **only** the chosen
