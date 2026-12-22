@@ -1700,18 +1700,19 @@
     {
       "analysis": "metric_spectrum",
       "command": "mantra plot spectrum validation/plotting/fixtures/golden_bundle",
-      "figure_digest": "sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f",
+      "figure_digest": "sha256:723aa620fd2b66b47dc75dbea62a70806f6599f27d6572423ad98a6e4d306d51",
       "layers": 2,
       "name": "spectrum",
       "notes": [
+        "full observed Laplace Hessian \u00b7 declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
         "null cutoff 1e-10 of the largest eigenvalue",
-        "run-20261101170310: 0 of 11 at or below the cutoff 9.145e-8; positive definite"
+        "run-20261101170310: 0 of 11 directions null at the cutoff 9.145e-8; positive definite"
       ],
       "renders": [
         {
-          "byte_digest": "sha256:25d120b28241697adc984da270126184ea22fe9bd5a7c433b990f5e6da60579b",
-          "bytes": 7768,
-          "figure_digest": "sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f",
+          "byte_digest": "sha256:374f455a411831ceb8b35a7cbc8787641a094fd98c37c2a9f6e6ae0c63a2f81f",
+          "bytes": 7513,
+          "figure_digest": "sha256:723aa620fd2b66b47dc75dbea62a70806f6599f27d6572423ad98a6e4d306d51",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1720,9 +1721,9 @@
           "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
         },
         {
-          "byte_digest": "sha256:7ecb84ec62629fa6467b90a4ec0845cbec46a97ed4174faef190044f26a41043",
-          "bytes": 63802,
-          "figure_digest": "sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f",
+          "byte_digest": "sha256:cc8a20cfb5aa0a4f8050a809fd202ae84c6078b7b732ba5dd1b2b362b2fef3ce",
+          "bytes": 53780,
+          "figure_digest": "sha256:723aa620fd2b66b47dc75dbea62a70806f6599f27d6572423ad98a6e4d306d51",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1731,9 +1732,9 @@
           "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
         },
         {
-          "byte_digest": "sha256:ae0fad5eac843708838b0126621181fc64dbaa457cd9518c731a440c75aad5de",
-          "bytes": 7766,
-          "figure_digest": "sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f",
+          "byte_digest": "sha256:526afe206c8d8852ee083d4ddb154e11ed19b77d699ff069166d7e221183b3d8",
+          "bytes": 7511,
+          "figure_digest": "sha256:723aa620fd2b66b47dc75dbea62a70806f6599f27d6572423ad98a6e4d306d51",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1742,9 +1743,9 @@
           "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
         },
         {
-          "byte_digest": "sha256:bcf4d3acdcb124f86350219ce0d3fbb6e2be7a969f06e659bae257a714f0415f",
-          "bytes": 70976,
-          "figure_digest": "sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f",
+          "byte_digest": "sha256:d43545b083b891b869c82601043acfa8c0f55915b7871dfc5d0dba43090f9847",
+          "bytes": 59842,
+          "figure_digest": "sha256:723aa620fd2b66b47dc75dbea62a70806f6599f27d6572423ad98a6e4d306d51",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1753,9 +1754,9 @@
           "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
         },
         {
-          "byte_digest": "sha256:784325910549612c9cc0d5cbe6731407d6d85bdfe7b00a65f2c054c4a5071c92",
-          "bytes": 7768,
-          "figure_digest": "sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f",
+          "byte_digest": "sha256:3a87f949fc1f059e94cc818bdafb8dd8592172f089f9ce5264f4d113d69a4217",
+          "bytes": 7513,
+          "figure_digest": "sha256:723aa620fd2b66b47dc75dbea62a70806f6599f27d6572423ad98a6e4d306d51",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1764,9 +1765,9 @@
           "theme_digest": "sha256:457ee0c3901cd74d4b584ab15eaa84cfd0774a6ec7ab5eb72bab3110a08af182"
         },
         {
-          "byte_digest": "sha256:5e2cbe446a5354293e76af715652ad7daec03f1c37953084c5ae2be7ab183a2d",
-          "bytes": 63452,
-          "figure_digest": "sha256:c03ac1338c85c6d12cea242cd56659f7e42351c749bc40168f56c0183102fc0f",
+          "byte_digest": "sha256:889b00797e6f943d5db0eededbc0c5da1a3bb02094854fe93e818c85b3d79511",
+          "bytes": 53394,
+          "figure_digest": "sha256:723aa620fd2b66b47dc75dbea62a70806f6599f27d6572423ad98a6e4d306d51",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -1784,7 +1785,7 @@
         }
       ],
       "tables": 2,
-      "title": "full observed Laplace Hessian \u00b7 declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+      "title": "Metric spectrum",
       "valid": true
     },
     {
@@ -3592,19 +3593,20 @@
     {
       "analysis": "geometry_spectrum",
       "command": "mantra plot spectrum <scratch>/geometry.json",
-      "figure_digest": "sha256:9468be686f868655ab59d40dbc3e646d02961a36e307d682b751cbf0d7dd7d8b",
+      "figure_digest": "sha256:c58441c98c698ea113faf6576964e50ad57b0a76773796bacb1e3887006f5825",
       "layers": 2,
       "name": "geometry_spectrum",
       "notes": [
+        "population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) \u00b7 log-positive (fixed effects, residual parameters); log-cholesky (Omega)",
         "null cutoff 1e-10 of the largest eigenvalue",
-        "geometry: 0 of 11 at or below the cutoff 9.146e-8; numerical rank 11 of 11",
+        "geometry: 0 of 11 directions null at the cutoff 9.146e-8; numerical rank 11 of 11",
         "condition number over the resolved directions 8.818e1"
       ],
       "renders": [
         {
-          "byte_digest": "sha256:e03be59bc198a87694316a132fd8f3a6cac69a0e93b460cf28307d3fbb9e1c05",
-          "bytes": 11210,
-          "figure_digest": "sha256:9468be686f868655ab59d40dbc3e646d02961a36e307d682b751cbf0d7dd7d8b",
+          "byte_digest": "sha256:3688ee90349df4e3cd90862a32ac5d482722260f4731c170abaa32fd89188e43",
+          "bytes": 9441,
+          "figure_digest": "sha256:c58441c98c698ea113faf6576964e50ad57b0a76773796bacb1e3887006f5825",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3613,9 +3615,9 @@
           "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
         },
         {
-          "byte_digest": "sha256:ebe64ba7df1a4c0a6a45ab63c72a6880ee8fe2883eaba5b508a11931e841438f",
-          "bytes": 152028,
-          "figure_digest": "sha256:9468be686f868655ab59d40dbc3e646d02961a36e307d682b751cbf0d7dd7d8b",
+          "byte_digest": "sha256:1991f750b0f1ee40aca6b8dafcede012619c2f3d44362289567c823c54ae65c4",
+          "bytes": 90559,
+          "figure_digest": "sha256:c58441c98c698ea113faf6576964e50ad57b0a76773796bacb1e3887006f5825",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3624,9 +3626,9 @@
           "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
         },
         {
-          "byte_digest": "sha256:26ea9a4721be9b35e3d47852ae0d393ef0ba86dfb27d0a7728dfce509a0ac538",
-          "bytes": 11208,
-          "figure_digest": "sha256:9468be686f868655ab59d40dbc3e646d02961a36e307d682b751cbf0d7dd7d8b",
+          "byte_digest": "sha256:66213a6fb6eba2f7208cf4143773f9213f79dcca243970b15f5b13d8950734bd",
+          "bytes": 9439,
+          "figure_digest": "sha256:c58441c98c698ea113faf6576964e50ad57b0a76773796bacb1e3887006f5825",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3635,9 +3637,9 @@
           "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
         },
         {
-          "byte_digest": "sha256:591b82fa0a80a44fe5623bc8bb395083dd8e0071829733bf64cbf8846ca186ed",
-          "bytes": 170422,
-          "figure_digest": "sha256:9468be686f868655ab59d40dbc3e646d02961a36e307d682b751cbf0d7dd7d8b",
+          "byte_digest": "sha256:7911e1feea0f5767b5461dbd8e072d55c9e52865cfc1d46c79689ab78b549296",
+          "bytes": 102311,
+          "figure_digest": "sha256:c58441c98c698ea113faf6576964e50ad57b0a76773796bacb1e3887006f5825",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3646,9 +3648,9 @@
           "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
         },
         {
-          "byte_digest": "sha256:d73a1810834891e6506c5b2960b62ee26e946399285d22b7daf30751a27f7fad",
-          "bytes": 11210,
-          "figure_digest": "sha256:9468be686f868655ab59d40dbc3e646d02961a36e307d682b751cbf0d7dd7d8b",
+          "byte_digest": "sha256:7b8cbca768e2e52d12ad4336d1632693979dfc249e5907f9c44827ed576f224f",
+          "bytes": 9441,
+          "figure_digest": "sha256:c58441c98c698ea113faf6576964e50ad57b0a76773796bacb1e3887006f5825",
           "format": "svg",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3657,9 +3659,9 @@
           "theme_digest": "sha256:457ee0c3901cd74d4b584ab15eaa84cfd0774a6ec7ab5eb72bab3110a08af182"
         },
         {
-          "byte_digest": "sha256:7cf3a3a422455e9df121350dc29228a4c074a8df32c948344cc2a8da1b1785f4",
-          "bytes": 151610,
-          "figure_digest": "sha256:9468be686f868655ab59d40dbc3e646d02961a36e307d682b751cbf0d7dd7d8b",
+          "byte_digest": "sha256:f993fc89aff136fb4edd9930b9a5ff692cd0193dc712ffda755ecc1a971bd8ad",
+          "bytes": 90202,
+          "figure_digest": "sha256:c58441c98c698ea113faf6576964e50ad57b0a76773796bacb1e3887006f5825",
           "format": "png",
           "identical_on_rerun": true,
           "record_digest_matches": true,
@@ -3676,7 +3678,7 @@
         }
       ],
       "tables": 2,
-      "title": "population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) \u00b7 log-positive (fixed effects, residual parameters); log-cholesky (Omega)",
+      "title": "Metric spectrum",
       "valid": true
     },
     {
@@ -3955,7 +3957,7 @@
       "valid": true
     }
   ],
-  "head": "22dfbfe98683bedbef526e74878b5f8069421306",
+  "head": "c17c5a82b3b940d8e177e6991a93699f22312ce3",
   "migration": {
     "layers": 3,
     "migrated": true,
@@ -4298,5 +4300,5 @@
     "dark",
     "print"
   ],
-  "working_tree_dirty": false
+  "working_tree_dirty": true
 }

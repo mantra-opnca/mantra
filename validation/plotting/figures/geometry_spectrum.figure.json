@@ -1,6 +1,6 @@
 {
   "schema_version": "mantra.plot-spec/v1alpha2",
-  "title": "population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) · log-positive (fixed effects, residual parameters); log-cholesky (Omega)",
+  "title": "Metric spectrum",
   "analysis": "geometry_spectrum",
   "tables": [
     {
@@ -131,8 +131,9 @@
     "transform": "log10"
   },
   "notes": [
+    "population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) · log-positive (fixed effects, residual parameters); log-cholesky (Omega)",
     "null cutoff 1e-10 of the largest eigenvalue",
-    "geometry: 0 of 11 at or below the cutoff 9.146e-8; numerical rank 11 of 11",
+    "geometry: 0 of 11 directions null at the cutoff 9.146e-8; numerical rank 11 of 11",
     "condition number over the resolved directions 8.818e1"
   ],
   "provenance": {

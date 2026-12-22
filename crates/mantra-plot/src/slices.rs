@@ -14,6 +14,7 @@ use crate::{
     Layer, Mapping, PaletteKind, ReferenceLine, Scale, SeriesRole,
 };
 use mantra_explore::{ExplorationReport, PointRecord, PointStatus, SummaryResult};
+use mantra_fit::metric_spectrum::EigenvalueSign;
 use mantra_geometry::profile_probes::ProfileProbePointStatus;
 use mantra_geometry::GeometryReport;
 
@@ -652,6 +653,22 @@ pub fn geometry_spectrum(run: &str, report: &GeometryReport) -> Figure {
             operator,
             chart: information.chart.clone(),
             eigenvalues: s.eigenvalues.clone(),
+            // The report's own rule: this information has no reference, so each eigenvalue is
+            // classed by itself.
+            signs: s
+                .eigenvalues
+                .iter()
+                .map(|v| {
+                    if *v > s.absolute_eigenvalue_tolerance {
+                        EigenvalueSign::Positive
+                    } else if *v < -s.absolute_eigenvalue_tolerance {
+                        EigenvalueSign::Negative
+                    } else {
+                        EigenvalueSign::NumericallyZero
+                    }
+                })
+                .collect(),
+            numerical_rank: s.numerical_rank,
             rank_tolerance: s.absolute_eigenvalue_tolerance,
             outcome: format!(
                 "numerical rank {} of {}",

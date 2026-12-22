@@ -472,12 +472,12 @@ fn a_geometry_report_s_spectrum_names_its_information_and_its_probes_are_panels(
     assert_eq!(figure.analysis.as_deref(), Some("geometry_spectrum"));
     let information = &report.information;
     assert!(
-        figure.title.contains(&format!(
+        figure.notes[0].contains(&format!(
             "({}; {})",
             information.expectation, information.random_effect_treatment
         )),
-        "{}",
-        figure.title
+        "{:?}",
+        figure.notes
     );
     let mut expected = report.spectrum.eigenvalues.clone();
     expected.sort_by(|a, b| b.total_cmp(a));
