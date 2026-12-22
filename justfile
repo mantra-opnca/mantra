@@ -3836,6 +3836,14 @@ neural-prediction-joint-stops:
     python3 validation/scripts/neural_prediction_evidence.py --joint-stops
     python3 validation/scripts/render_neural_prediction.py .
 
+# Issue #448: the published neural ODE benchmark's equation checks and short fits (about 15 minutes; needs R with
+# nlmixr2). It reads no held-out observation; the study itself waits for its plan's review (predeclared.json). Arm B's pilot
+# section needs `--baaz-work DIR --baaz-run DIR`, from neural_published_baaz.py.
+neural-published-smoke *args:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_published_evidence.py --mode smoke {{args}}
+    python3 validation/scripts/render_neural_published.py .
+
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
 # `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is
 # the on-demand full study, run manually when the benchmark or its underlying optimizers change.

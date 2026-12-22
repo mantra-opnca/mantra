@@ -99,7 +99,7 @@ def prepare(work, theoph_csv):
     # what the later commit uses when the column is absent.
     target = work / "repo/lib/data/theophylline_data_formatted.csv"
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("\n".join([made[0] + ";COV_IND"] + [r + ";0" for r in made[1:]]) + "\n")
+    target.write_bytes(("\n".join([made[0] + ";COV_IND"] + [r + ";0" for r in made[1:]]) + "\n").encode())
 
 
 def pilot(work, run_dir, splits, workers):

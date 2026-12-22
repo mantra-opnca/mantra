@@ -1,0 +1,698 @@
+{
+ "schema": "mantra.neural-published-predeclaration/v1",
+ "issue": 448,
+ "status": "draft",
+ "status_rule": "`draft` until the review of the margins and the failure limits (gate 2). The full mode of neural_published_evidence.py refuses to start until this field says `frozen`.",
+ "question": "Does the low-dimensional neural ODE predict held-out theophylline subjects as well as a mechanistic model of the same data, in MANTRA and in a SAEM tool; and does the EB-VAE's own code reproduce its article's theophylline result?",
+ "not_claimed": [
+  "a reproduction of the article's numbers: its held-out subjects, seed and random-effect specification are not published",
+  "a result of Monolix: nlmixr2 stands in for it and is a different tool",
+  "a comparison of arm A with arm B: they hide different records from different numbers of subjects"
+ ],
+ "arm_a": {
+  "data": "R's datasets::Theoph, 12 subjects, the 120 observations after time zero",
+  "splits": {
+   "rule": "subjects ordered by SHA-256 of 'neural_published:SPLIT:SUBJECT'; the first 8 train, the last 4 are held out (70% of 12 is 8.4)",
+   "held_out": {
+    "0": [
+     2,
+     4,
+     11,
+     12
+    ],
+    "1": [
+     1,
+     6,
+     7,
+     9
+    ],
+    "2": [
+     4,
+     5,
+     9,
+     12
+    ],
+    "3": [
+     5,
+     8,
+     10,
+     11
+    ],
+    "4": [
+     1,
+     5,
+     8,
+     12
+    ],
+    "5": [
+     5,
+     6,
+     7,
+     9
+    ],
+    "6": [
+     1,
+     2,
+     3,
+     10
+    ],
+    "7": [
+     1,
+     3,
+     4,
+     6
+    ],
+    "8": [
+     5,
+     7,
+     8,
+     9
+    ],
+    "9": [
+     1,
+     3,
+     7,
+     9
+    ]
+   }
+  },
+  "seeds": {
+   "values": [
+    1,
+    2,
+    3
+   ],
+   "use": "starting weights by the article's text (equations 6 to 8, Table S1), with the bias sign its model needs; also the seed of the variational and SAEM draws"
+  },
+  "fits": {
+   "mechanistic": "two compartments, first-order absorption, log-normal effects on Ka, CL, V1, Q and V2 with a diagonal covariance, combined error; LaplaceContinuous, bfgs; one start",
+   "population": "the 62-weight smooth form with no random effect (the article's 'fit without IIV'); FixedEffectsLikelihood, lbfgs, checkpointed adjoint",
+   "all_effects": "an additive normal effect on each of the 62 weights, 62 free variances, from the pooled fit; GaussianVariationalBound, mean-field, Adam on fresh draws: a bound, never a marginal likelihood, and never reported as converged",
+   "reduced": "effects on 8 weights, the other 54 held at the pooled fit's values; LaplaceContinuous, lbfgs. A sensitivity analysis: the source's model has 62 effects",
+   "nlmixr2_saem": "the exact ReLU form, 62 additive effects, combined error (combined2), nlmixr2's SAEM from the starting weights with no separate pooled stage"
+  },
+  "smooth_form": {
+   "unit": "s softplus(z / s) for ReLU",
+   "scale": 0.01,
+   "sensitivity": {
+    "scales": [
+     0.003,
+     0.03
+    ],
+    "splits": [
+     0,
+     1,
+     2
+    ],
+    "fits": [
+     "population",
+     "all_effects"
+    ]
+   },
+   "why": "the starts' time units have activations of 0.005 to 1.8, which a larger scale buries"
+  },
+  "metrics": {
+   "primary": "MSE and median absolute relative error of the typical prediction over every held-out observation",
+   "secondary": "for m = 1 to n - 1: each held-out subject's conditional mode from its first m observations, its later observations predicted; errors pooled at each m; the median over m",
+   "scorer": "one Python program, independent of every fitting tool, at each tool's estimates",
+   "per_run": "each split and seed separately; a split's value is the median over its seeds",
+   "zero_observations": "a relative error of a zero observation is refused (there is none after time zero)"
+  },
+  "budget": {
+   "population": 300,
+   "reduced": 40,
+   "variational": 300,
+   "saem": [
+    300,
+    200
+   ],
+   "seconds": 14400
+  },
+  "proposed_margins": {
+   "status": "proposed, for review",
+   "comparable": "over the 10 splits, the median ratio of the neural model's MSE to the mechanistic model's is at most 1.25 in both evaluations, for all_effects",
+   "better_or_worse": "stated only when the sign holds in at least 9 of 10 splits (two-sided sign test, p = 0.02)",
+   "smoothing": "the median secondary MSE changes by at most 5% between scale 0.01 and 0.003, or the smooth form is not called a stand-in for the ReLU form",
+   "published": "the article's four numbers per model are shown beside the results with no margin: its split is unknown"
+  },
+  "failures": {
+   "failed": "a fit with no estimates, a held-out subject with no prediction, or a run past its time limit",
+   "limit": "an arm with more than 6 of 30 failed runs (3 of 10 for the mechanistic model) is reported as not usable and gets no comparison",
+   "kept": "every failed or budget-stopped run is counted and named; a split with a failed seed keeps its other seeds and says so; no run is restarted from another seed",
+   "conditional_modes": "a search that misses its gradient test is counted and its forecast kept"
+  }
+ },
+ "arm_b": {
+  "code": "the authors' repository at the later commit b4cad610bcdcd1026b58ef40d2a92150ea82411f, unmodified: the paper tag runs one split and stops before its metric",
+  "splits": {
+   "rule": "the authors' own: torch.randperm from seed 1 + split; 9 train, 3 held out with their last 3 observations hidden",
+   "held_out": [
+    [
+     10,
+     11,
+     8
+    ],
+    [
+     2,
+     5,
+     12
+    ],
+    [
+     1,
+     9,
+     6
+    ],
+    [
+     10,
+     8,
+     7
+    ],
+    [
+     8,
+     2,
+     3
+    ],
+    [
+     2,
+     5,
+     11
+    ],
+    [
+     2,
+     11,
+     3
+    ],
+    [
+     3,
+     6,
+     12
+    ],
+    [
+     12,
+     3,
+     6
+    ],
+    [
+     9,
+     11,
+     7
+    ],
+    [
+     7,
+     11,
+     2
+    ],
+    [
+     1,
+     8,
+     12
+    ],
+    [
+     10,
+     8,
+     5
+    ],
+    [
+     11,
+     10,
+     6
+    ],
+    [
+     8,
+     10,
+     7
+    ],
+    [
+     11,
+     7,
+     3
+    ],
+    [
+     10,
+     9,
+     6
+    ],
+    [
+     10,
+     9,
+     2
+    ],
+    [
+     7,
+     3,
+     10
+    ],
+    [
+     3,
+     2,
+     11
+    ],
+    [
+     8,
+     1,
+     11
+    ],
+    [
+     1,
+     12,
+     11
+    ],
+    [
+     2,
+     10,
+     1
+    ],
+    [
+     10,
+     11,
+     1
+    ],
+    [
+     8,
+     7,
+     6
+    ],
+    [
+     10,
+     9,
+     3
+    ],
+    [
+     9,
+     6,
+     1
+    ],
+    [
+     4,
+     7,
+     8
+    ],
+    [
+     2,
+     1,
+     4
+    ],
+    [
+     2,
+     6,
+     11
+    ],
+    [
+     5,
+     8,
+     2
+    ],
+    [
+     3,
+     11,
+     12
+    ],
+    [
+     6,
+     2,
+     9
+    ],
+    [
+     3,
+     4,
+     8
+    ],
+    [
+     3,
+     5,
+     8
+    ],
+    [
+     8,
+     12,
+     2
+    ],
+    [
+     10,
+     6,
+     5
+    ],
+    [
+     1,
+     7,
+     4
+    ],
+    [
+     3,
+     10,
+     4
+    ],
+    [
+     3,
+     4,
+     12
+    ],
+    [
+     9,
+     2,
+     10
+    ],
+    [
+     4,
+     6,
+     10
+    ],
+    [
+     11,
+     12,
+     4
+    ],
+    [
+     1,
+     11,
+     3
+    ],
+    [
+     2,
+     9,
+     10
+    ],
+    [
+     2,
+     12,
+     11
+    ],
+    [
+     10,
+     1,
+     11
+    ],
+    [
+     4,
+     1,
+     10
+    ],
+    [
+     7,
+     8,
+     12
+    ],
+    [
+     7,
+     9,
+     2
+    ],
+    [
+     5,
+     8,
+     10
+    ],
+    [
+     1,
+     11,
+     3
+    ],
+    [
+     1,
+     3,
+     4
+    ],
+    [
+     4,
+     10,
+     7
+    ],
+    [
+     11,
+     4,
+     3
+    ],
+    [
+     4,
+     6,
+     5
+    ],
+    [
+     4,
+     1,
+     7
+    ],
+    [
+     9,
+     6,
+     12
+    ],
+    [
+     12,
+     10,
+     11
+    ],
+    [
+     5,
+     9,
+     4
+    ],
+    [
+     10,
+     5,
+     2
+    ],
+    [
+     5,
+     4,
+     3
+    ],
+    [
+     6,
+     9,
+     4
+    ],
+    [
+     12,
+     4,
+     6
+    ],
+    [
+     9,
+     12,
+     4
+    ],
+    [
+     11,
+     2,
+     12
+    ],
+    [
+     10,
+     9,
+     2
+    ],
+    [
+     2,
+     5,
+     3
+    ],
+    [
+     2,
+     6,
+     3
+    ],
+    [
+     4,
+     6,
+     5
+    ],
+    [
+     8,
+     6,
+     1
+    ],
+    [
+     2,
+     8,
+     4
+    ],
+    [
+     6,
+     4,
+     9
+    ],
+    [
+     7,
+     12,
+     9
+    ],
+    [
+     10,
+     1,
+     12
+    ],
+    [
+     4,
+     9,
+     10
+    ],
+    [
+     2,
+     6,
+     3
+    ],
+    [
+     1,
+     10,
+     4
+    ],
+    [
+     11,
+     8,
+     3
+    ],
+    [
+     9,
+     6,
+     11
+    ],
+    [
+     12,
+     11,
+     6
+    ],
+    [
+     12,
+     3,
+     5
+    ],
+    [
+     4,
+     8,
+     6
+    ],
+    [
+     7,
+     3,
+     2
+    ],
+    [
+     5,
+     1,
+     6
+    ],
+    [
+     9,
+     4,
+     6
+    ],
+    [
+     11,
+     4,
+     2
+    ],
+    [
+     1,
+     6,
+     11
+    ],
+    [
+     5,
+     1,
+     12
+    ],
+    [
+     9,
+     5,
+     12
+    ],
+    [
+     5,
+     4,
+     7
+    ],
+    [
+     7,
+     10,
+     2
+    ],
+    [
+     11,
+     9,
+     4
+    ],
+    [
+     1,
+     7,
+     11
+    ],
+    [
+     7,
+     10,
+     5
+    ],
+    [
+     8,
+     6,
+     10
+    ],
+    [
+     11,
+     7,
+     1
+    ],
+    [
+     11,
+     1,
+     10
+    ],
+    [
+     7,
+     3,
+     8
+    ],
+    [
+     1,
+     9,
+     6
+    ]
+   ]
+  },
+  "seen_in_the_pilot": {
+   "splits": [
+    0,
+    1
+   ],
+   "consequence": "their held-out scores were read before this plan was reviewed; results are reported over all 100 splits and over the 98 others"
+  },
+  "metrics": "the authors' pooled median absolute error, trimmed (5%) MSE and trimmed R squared, recomputed here from raw predictions; an interval by resampling whole splits",
+  "proposed_margins": {
+   "status": "proposed, for review",
+   "agreement": "the published value lies in the 95% split-resampling interval, or within 15% of the recomputed value: median absolute error 0.42, trimmed MSE 0.40, trimmed R squared 0.88 (within 0.03)"
+  },
+  "failures": {
+   "failed": "a split with no complete result",
+   "limit": "more than 5 of 100 failed splits: no comparison with the article",
+   "kept": "counted, named, never replaced by another split"
+  }
+ },
+ "commands": {
+  "note": "Not run. Durations are estimates from the short fits and the pilot on a shared Mac, 4 threads in all; expect a factor of about 1.5 either way.",
+  "arm_a": {
+   "command": "python3 validation/scripts/neural_published_evidence.py --mode full --splits 0-9 --seeds 1-3 --workers 4",
+   "hours": 27,
+   "basis": "about 2.5 h for each of 30 runs on one thread (pooled 12 min, 8 effects 50 min, 62 effects 45 min, SAEM 10 min, scoring 30 min) and 1.5 h for each of 18 smoothing runs, over 4 workers; without the 8-effect fits about 20 h. A finished run is kept and not repeated"
+  },
+  "arm_b_prepare": {
+   "command": "python3 validation/scripts/neural_published_baaz.py prepare --work DIR --theoph Theoph.csv",
+   "hours": 0.1
+  },
+  "arm_b": {
+   "command": "python3 validation/scripts/neural_published_baaz.py pilot --work DIR --theoph Theoph.csv --run-dir RUN --splits 100 --workers 4",
+   "hours": 4,
+   "basis": "8.8 min per split of 300 epochs on one thread with two at a time; a Linux box with 20 cores was slower for each split (4.2 s per epoch with 4 at a time, 14.4 s with 16), and torch 2.16.0 crashed there on its first CUDA call"
+  },
+  "arm_b_recompute": {
+   "command": "python3 validation/scripts/neural_published_baaz.py recompute --work DIR --theoph Theoph.csv --run-dir RUN --splits 100",
+   "hours": 0.01
+  }
+ },
+ "open_decisions": [
+  "The neural model's random effects: all 62 by the variational bound (the source's model, another objective), 8 by LaplaceContinuous (another model), or both as drafted.",
+  "The activation: softplus at 0.01, or MANTRA's scalar relu, which simulates the exact form and declares a subgradient at the kink.",
+  "The split: 8 and 4 subjects as drafted, or 9 and 3.",
+  "The starting bias: the article's sign as drafted, or the R script's, which switches both time networks off.",
+  "The margins and failure limits above."
+ ]
+}

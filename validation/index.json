@@ -834,6 +834,12 @@
     "runs": "`just on-demand neural-prediction` (about two hours)"
   },
   {
+    "dir": "neural_published",
+    "evidence": "Two published theophylline neural ODEs (issue #448), prepared and not yet run as a study: the low-dimensional neural ODE's equations in MANTRA and nlmixr2 against an exact piecewise solution with wrong-equation controls, short fits, the cost of its random effects, a rehearsal of the scoring on simulated subjects, and a two-split pilot of the EB-VAE authors' own code with its metrics recomputed; the source ledger and a draft plan (predeclared.json).",
+    "tier": "on demand",
+    "runs": "`just neural-published-smoke` (about 15 minutes; needs R with nlmixr2)"
+  },
+  {
     "dir": "neural_roughness",
     "evidence": "Stage B of the roughness-penalty question (issue #103): the learned typical clearance's bias and spread over 20 data sets under the network_roughness population-prior factor, by tau and hidden width, beside the mechanistic model and the weight penalty, under predeclared gates (predeclared.json).",
     "tier": "on demand",

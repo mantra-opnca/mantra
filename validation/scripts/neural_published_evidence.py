@@ -74,7 +74,7 @@ class Mantra:
 
     def write(self, name, document):
         path = self.folder / name
-        path.write_text(json.dumps(document))
+        path.write_bytes(json.dumps(document).encode())
         return str(path)
 
     def call(self, argv, timeout):
@@ -108,7 +108,7 @@ class Mantra:
                  "subjects": len(subjects)}
         if error:
             return entry | {"status": "failed", "reason": error}
-        (self.folder / f"{name}.fit.json").write_text(json.dumps(document))
+        (self.folder / f"{name}.fit.json").write_bytes(json.dumps(document).encode())
         return entry | summary(document)
 
 
@@ -144,7 +144,7 @@ def nlmixr2(folder, name, values, random, subjects, settings, timeout):
                "omega_sd": 0.1, "sigma_add": 0.5, "sigma_prop": 0.1, "cores": 4, "seed": 1,
                "simulate_only": False} | settings
     source, target = Path(folder) / f"{name}.request.json", Path(folder) / f"{name}.result.json"
-    source.write_text(json.dumps(request))
+    source.write_bytes(json.dumps(request).encode())
     target.unlink(missing_ok=True)
     start = time.monotonic()
     try:
@@ -496,9 +496,12 @@ def curves(fits, training):
 
 
 def one(task):
-    """One split and seed: every arm fitted on the training subjects and scored on the others."""
-    binary, number, seed, budget = task
-    folder = WORK / f"full/split_{number:02d}_seed_{seed:02d}"
+    """One split, seed and softplus scale: every arm fitted on the training subjects and scored on the
+    others. A run at another scale than the declared one fits the pooled and 62-effect forms alone."""
+    global SCALE
+    binary, number, seed, scale, budget = task
+    main_scale, SCALE = scale == budget["scale"], scale
+    folder = WORK / f"full/split_{number:02d}_seed_{seed:02d}_scale_{scale}"
     done = folder / "result.json"
     if done.exists():
         return json.loads(done.read_text())
@@ -507,7 +510,7 @@ def one(task):
     training, testing = ([subjects[i] for i in group] for group in (train, held))
     mantra, values = Mantra(binary, folder), reference.initial_values(seed)
     fits = {}
-    if seed == budget["seeds"][0]:  # the mechanistic model has one start
+    if main_scale and seed == budget["seeds"][0]:  # the mechanistic model has one start
         fits["mechanistic"] = mantra.fit("mechanistic", models.mechanistic_package(), training,
                                          ["--optimizer", "bfgs", "--max-iterations", "500"],
                                          budget["seconds"], False, 1)
@@ -515,22 +518,23 @@ def one(task):
                                     [*ADJOINT, "--max-iterations", str(budget["population"])],
                                     budget["seconds"], True, 1)
     pooled = fits["population"].get("estimates", {}).get("parameters")
-    fits["reduced"] = (fit_reduced(mantra, pooled, training, budget["reduced"], budget["seconds"], 1)
-                       if pooled else NO_START)
+    if main_scale:
+        fits["reduced"] = (fit_reduced(mantra, pooled, training, budget["reduced"], budget["seconds"],
+                                       1) if pooled else NO_START)
+        fits["nlmixr2_saem"] = nlmixr2(folder, "saem", values, reference.NAMES, training,
+                                       {"nBurn": budget["saem"][0], "nEm": budget["saem"][1],
+                                        "seed": seed, "cores": 1}, budget["seconds"])
     fits["all_effects"] = (fit_all_effects(mantra, pooled, training, budget["variational"], seed,
                                            budget["seconds"], 1) if pooled else NO_START)
-    fits["nlmixr2_saem"] = nlmixr2(folder, "saem", values, reference.NAMES, training,
-                                   {"nBurn": budget["saem"][0], "nEm": budget["saem"][1], "seed": seed,
-                                    "cores": 1}, budget["seconds"])
     scores = {}
     for name, scorer in scorers(fits).items():
         try:
             scores[name] = score(scorer, testing)
         except (ArithmeticError, ValueError) as error:
             scores[name] = {"status": "failed", "reason": str(error)}
-    result = {"split": number, "seed": seed, "train": train, "held_out": held, "fits": fits,
+    result = {"split": number, "seed": seed, "scale": scale, "train": train, "held_out": held, "fits": fits,
               "scores": scores}
-    done.write_text(json.dumps(result))
+    done.write_bytes(json.dumps(result).encode())
     return result
 
 
@@ -544,8 +548,12 @@ def full(args, _mantra, _folder):
     if declared["status"] != "frozen":
         raise SystemExit("predeclared.json is a draft: its margins and failure limits are not "
                          "reviewed, so no held-out subject may be scored")
-    budget = declared["arm_a"]["budget"] | {"seeds": numbers(args.seeds)}
-    tasks = [(args.mantra, n, s, budget) for n in numbers(args.splits) for s in numbers(args.seeds)]
+    form = declared["arm_a"]["smooth_form"]
+    budget = declared["arm_a"]["budget"] | {"seeds": numbers(args.seeds), "scale": form["scale"]}
+    seeds, sensitivity = numbers(args.seeds), form["sensitivity"]
+    tasks = [(args.mantra, n, s, form["scale"], budget) for n in numbers(args.splits) for s in seeds]
+    tasks += [(args.mantra, n, s, scale, budget) for scale in sensitivity["scales"]
+              for n in sensitivity["splits"] for s in seeds]
     with concurrent.futures.ProcessPoolExecutor(args.workers) as pool:
         return {"runs": list(pool.map(one, tasks))}
 
@@ -573,7 +581,7 @@ def main():
     report |= body | {"seconds": time.monotonic() - start}
     path = report_path(STUDY / "reports", "neural_published", args.mode)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=1) + "\n")
+    path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(path)
 
 

@@ -16,7 +16,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evidence_provenance import describe  # noqa: E402
 from evidence_tier import STAMP, asset_name, asset_path, readme_path, report_path  # noqa: E402
-from readme_blocks import table  # noqa: E402
+from readme_blocks import table as aligned_table  # noqa: E402
 
 MODE = "smoke"
 LABELS = {"mechanistic": "Two-compartment model (MANTRA)",
@@ -28,6 +28,11 @@ LABELS = {"mechanistic": "Two-compartment model (MANTRA)",
 
 def number(value, digits=3):
     return "none" if value is None else f"{value:.{digits}g}"
+
+
+def table(headers, rows):
+    """The first column to the left, the others to the right."""
+    return aligned_table(headers, ["---"] + ["---:"] * (len(headers) - 1), rows)
 
 
 def outcome(fit):
@@ -190,7 +195,7 @@ def main():
             raise SystemExit(f"{target} is out of date; run render_neural_published.py")
         return
     figures(report, layer / "assets")
-    target.write_text(text)
+    target.write_bytes(text.encode())
 
 
 if __name__ == "__main__":
