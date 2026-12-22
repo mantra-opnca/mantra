@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub mod adppk;
 pub mod calendar;
 pub mod declared_values;
 pub mod replication;
