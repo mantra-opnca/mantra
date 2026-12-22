@@ -681,6 +681,259 @@
       ]
     },
     {
+      "path": "validation/differential_classes/fixtures/dde/delayed_inhibition.model.json",
+      "model": "dde-delayed-inhibition",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "R",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "delayed"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/differential_classes/fixtures/pde/dirichlet_linear_16.model.json",
+      "model": "pde-1d-16-cells",
+      "compartments": 16,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 46,
+      "constant_terms": 2
+    },
+    {
+      "path": "validation/differential_classes/fixtures/pde/robin_zero_flux_michaelis_menten_16.model.json",
+      "model": "pde-1d-16-cells",
+      "compartments": 16,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "u0000",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0001",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0002",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0003",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0004",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0005",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0006",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0007",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0008",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0009",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0010",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0011",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0012",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0013",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0014",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "u0015",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/differential_classes/fixtures/pde/zero_flux_linear_16.model.json",
+      "model": "pde-1d-16-cells",
+      "compartments": 16,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 46,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/differential_classes/fixtures/pde/zero_flux_michaelis_menten_manufactured_16.model.json",
+      "model": "pde-1d-16-cells",
+      "compartments": 16,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "u0000",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0001",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0002",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0003",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0004",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0005",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0006",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0007",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0008",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0009",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0010",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0011",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0012",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0013",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0014",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "u0015",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/differential_classes/slices/sde/oral_process_noise.model.json",
+      "model": "oral-process-noise",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 3,
+      "constant_terms": 0
+    },
+    {
       "path": "validation/execution/fixtures/stiff_binding.model.json",
       "model": "stiff-binding",
       "compartments": 3,

@@ -55,22 +55,22 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 <!-- generated:affine-survey-summary:begin -->
 | verdict | packages |
 |:--|--:|
-| affine | 32 |
-| affine, with constant input | 42 |
-| not affine | 87 |
+| affine | 34 |
+| affine, with constant input | 43 |
+| not affine | 90 |
 | does not compile | 3 |
-| **total** | 164 |
+| **total** | 170 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
 | reason (a package may have several) | packages |
 |:--|--:|
 | product of state-reading factors | 12 |
-| state in a denominator | 34 |
-| nonlinear operation on the state | 5 |
+| state in a denominator | 35 |
+| nonlinear operation on the state | 6 |
 | coefficient reads a smooth covariate | 10 |
 | transit input | 9 |
-| term reads the event time | 20 |
+| term reads the event time | 21 |
 <!-- generated:affine-survey-reasons:end -->
 
 ![Survey of checked-in generic_ode packages](assets/affine_survey.svg)
@@ -131,6 +131,12 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/derived_metrics/fixtures/indirect_response.model.json` | 2 | not affine | state in a denominator in dResponse/dt |
 | `validation/design_information/fixtures/lmm.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
 | `validation/design_simest/fixtures/pkpd.model.json` | 2 | not affine | state in a denominator in dResponse/dt |
+| `validation/differential_classes/fixtures/dde/delayed_inhibition.model.json` | 2 | not affine | `delayed` of the state in dR/dt |
+| `validation/differential_classes/fixtures/pde/dirichlet_linear_16.model.json` | 16 | affine, with constant input | 46 rates, 2 constant terms |
+| `validation/differential_classes/fixtures/pde/robin_zero_flux_michaelis_menten_16.model.json` | 16 | not affine | state in a denominator in du0000/dt; state in a denominator in du0001/dt; state in a denominator in du0002/dt; state in a denominator in du0003/dt; state in a denominator in du0004/dt; state in a denominator in du0005/dt; state in a denominator in du0006/dt; state in a denominator in du0007/dt; state in a denominator in du0008/dt; state in a denominator in du0009/dt; state in a denominator in du0010/dt; state in a denominator in du0011/dt; state in a denominator in du0012/dt; state in a denominator in du0013/dt; state in a denominator in du0014/dt; state in a denominator in du0015/dt |
+| `validation/differential_classes/fixtures/pde/zero_flux_linear_16.model.json` | 16 | affine | 46 rates, 0 constant terms |
+| `validation/differential_classes/fixtures/pde/zero_flux_michaelis_menten_manufactured_16.model.json` | 16 | not affine | term reads the event time in du0000/dt; term reads the event time in du0001/dt; term reads the event time in du0002/dt; term reads the event time in du0003/dt; term reads the event time in du0004/dt; term reads the event time in du0005/dt; term reads the event time in du0006/dt; term reads the event time in du0007/dt; term reads the event time in du0008/dt; term reads the event time in du0009/dt; term reads the event time in du0010/dt; term reads the event time in du0011/dt; term reads the event time in du0012/dt; term reads the event time in du0013/dt; term reads the event time in du0014/dt; term reads the event time in du0015/dt |
+| `validation/differential_classes/slices/sde/oral_process_noise.model.json` | 2 | affine | 3 rates, 0 constant terms |
 | `validation/execution/fixtures/stiff_binding.model.json` | 3 | not affine | product of state-reading factors in dLigand/dt; product of state-reading factors in dReceptor/dt; product of state-reading factors in dComplex/dt |
 | `validation/execution/fixtures/stiff_binding_64x.model.json` | 3 | not affine | product of state-reading factors in dLigand/dt; product of state-reading factors in dReceptor/dt; product of state-reading factors in dComplex/dt |
 | `validation/execution/fixtures/stiff_binding_64x_start.model.json` | 3 | not affine | product of state-reading factors in dLigand/dt; product of state-reading factors in dReceptor/dt; product of state-reading factors in dComplex/dt |

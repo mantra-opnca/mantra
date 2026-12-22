@@ -24,7 +24,7 @@ to a first production slice. NONMEM comparators were not run, by owner decision.
 | SDE (affine, constant diffusion) | Euler-Maruyama on a keyed Brownian tree; exact Kalman law | strong order 1.01 on OU; Kalman against the joint Gaussian within 1.1e-12 |
 <!-- headline:end -->
 
-**Run.** `just on-demand differential-classes-spike` (class `record`). The recipe does four things
+**Run.** `just on-demand differential-classes-spike` (class `record`). The recipe does five things
 in order:
 
 1. It runs the four examples in release (`crates/mantra-engine/examples/differential_{dae,pde,dde,sde}_spike.rs`).
@@ -32,12 +32,11 @@ in order:
 2. It classifies the SBML Test Suite's algebraic rules
    (`scripts/classify_sbml_algebraic.py`). This step fetches the pinned 3.5.0 archive over the
    network, checks its sha256 and keeps nothing.
-3. It renders the tables on this page (`validation/scripts/render_differential_classes.py`).
-4. It asserts every number the prose states (`validation/scripts/verify_differential_classes.py`).
+3. It draws one figure per class from the reports (`validation/scripts/plot_differential_classes.py`).
+4. It renders the tables on this page (`validation/scripts/render_differential_classes.py`).
+5. It asserts every number the prose states (`validation/scripts/verify_differential_classes.py`).
 
-The reports under `reports/` were written by the spike runs before the recipe existed. They have
-no entry in `validation/provenance.json` until the recipe is next run through `just on-demand`,
-which records the revision that computed them.
+`validation/provenance.json` records the revision each report was computed at.
 
 Each track's long notes, with the derivations, the diffsol 0.16.2 source citations and the
 proposed slice, are under [`notes/`](notes/).
