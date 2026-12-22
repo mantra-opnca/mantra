@@ -1553,12 +1553,16 @@ a declared `timeline` saying what time zero is (issue #303)",
                 slice.iter().any(|e| e.event.is_series_event()),
             ];
             let mixed = classes.iter().filter(|present| **present).count() > 1;
-            // A covariate value carries no "in force" semantics, so its own missing order never
-            // makes an otherwise-unambiguous timestamp ambiguous (issue #60, Stage 1); a state
+            // A covariate value or a calendar origin (which a binding places at every subject's time
+            // zero) carries no "in force" semantics, so its own missing order never makes an
+            // otherwise-unambiguous timestamp ambiguous (issues #60, #428); a state
             // start sorts ahead of everything at its time by kind (issue #303).
             if mixed
                 && slice.iter().any(|e| {
-                    e.order.is_none() && !e.event.is_covariate_value() && !e.event.is_state_start()
+                    e.order.is_none()
+                        && !e.event.is_covariate_value()
+                        && !e.event.is_calendar_origin()
+                        && !e.event.is_state_start()
                 })
             {
                 let message = if classes[2] {
@@ -1833,6 +1837,11 @@ pub struct BindingColumns {
     /// beside `addl`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ii: Option<String>,
+    /// The column stating the unit of a row's observed value and censoring limits (`AVALU`-style,
+    /// issue #428); requires `observation_units`. Without it every row is in
+    /// `units.concentration`'s source unit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observation_unit: Option<String>,
 }
 
 impl BindingColumns {
@@ -1857,6 +1866,7 @@ impl BindingColumns {
                 &self.nominal_time,
                 &self.addl,
                 &self.ii,
+                &self.observation_unit,
             ]
             .into_iter()
             .filter_map(|name| name.as_deref()),
@@ -2811,6 +2821,32 @@ pub struct DataBindingProfile {
     /// bind-data --unit-definitions`) and written into the bound events.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit_definitions: Option<UnitDefinitionsReference>,
+    /// Source unit code of `columns.observation_unit` -> the conversion of that row's DV, LLOQ and
+    /// ULOQ (issue #428), each into `units.concentration`'s canonical unit. Every observation row
+    /// that carries a value or a limit must carry a mapped code; `units.concentration` then converts no
+    /// value.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub observation_units: BTreeMap<String, MultiplicativeUnitConversion>,
+    /// Where each subject's state begins when no row marks it (issue #428): a declared rule in
+    /// place of a `state_start` EVID row. Absent, a subject's state begins at its state-start row,
+    /// or at zero.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state_start: Option<StateStartRule>,
+}
+
+/// Where a subject's state begins when the source has no state-start row (issue #428).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "rule", rename_all = "snake_case", deny_unknown_fields)]
+pub enum StateStartRule {
+    /// At the subject's earliest dose, observation or measurement where that is before time zero;
+    /// a subject with none before zero begins at zero, as without the rule.
+    EarliestRecord,
+    /// At one time for every subject, in `units.time`'s source unit.
+    Fixed {
+        /// The time. It may be negative only under a declared `timeline`, and may not follow any
+        /// dose or observation of any subject.
+        time: f64,
+    },
 }
 
 /// A unit-definitions document named by its digest (issue #240).
@@ -2998,6 +3034,16 @@ bound together or not at all (issue #318)"
                     return Err(MantraError::Validation(
                         "series, dose-tag, covariate, measurement and record-value column bindings \
 and unit definitions require mantra.data-binding/v1alpha2"
+                            .into(),
+                    ));
+                }
+                if self.columns.observation_unit.is_some()
+                    || !self.observation_units.is_empty()
+                    || self.state_start.is_some()
+                {
+                    return Err(MantraError::Validation(
+                        "observation units and a state-start rule require \
+mantra.data-binding/v1alpha2"
                             .into(),
                     ));
                 }
@@ -3211,6 +3257,66 @@ and unit definitions require mantra.data-binding/v1alpha2"
             return Err(MantraError::Validation(
                 "endpoint_mappings cannot map to an empty endpoint id".into(),
             ));
+        }
+        match (
+            &self.columns.observation_unit,
+            self.observation_units.is_empty(),
+        ) {
+            (Some(_), true) => {
+                return Err(MantraError::Validation(
+                    "observation-unit column requires nonempty observation_units".into(),
+                ))
+            }
+            (None, false) => {
+                return Err(MantraError::Validation(
+                    "observation_units require an observation-unit column".into(),
+                ))
+            }
+            _ => {}
+        }
+        for (code, conversion) in &self.observation_units {
+            if code.trim().is_empty() {
+                return Err(MantraError::Validation(
+                    "observation_units cannot contain an empty code".into(),
+                ));
+            }
+            conversion.validate(&format!("observation unit '{code}'"), definitions)?;
+            if conversion.canonical_unit != self.units.concentration.canonical_unit {
+                return Err(MantraError::Validation(format!(
+                    "observation unit '{code}' converts to `{}`, not to the canonical \
+concentration unit `{}`: a document has one",
+                    conversion.canonical_unit, self.units.concentration.canonical_unit
+                )));
+            }
+        }
+        if let Some(rule) = &self.state_start {
+            if self
+                .event_codes
+                .values()
+                .any(|class| *class == BindingRowClass::StateStart)
+            {
+                return Err(MantraError::Validation(
+                    "a state-start rule and a state_start EVID class both say where a subject's \
+state begins; declare one"
+                        .into(),
+                ));
+            }
+            match rule {
+                StateStartRule::EarliestRecord => {}
+                StateStartRule::Fixed { time } if !time.is_finite() => {
+                    return Err(MantraError::Validation(
+                        "a fixed state-start time must be finite".into(),
+                    ))
+                }
+                StateStartRule::Fixed { time } if *time < 0.0 && self.timeline.is_none() => {
+                    return Err(MantraError::Validation(
+                        "a negative state-start time needs a declared timeline saying what TIME \
+zero is (issue #303)"
+                            .into(),
+                    ))
+                }
+                StateStartRule::Fixed { .. } => {}
+            }
         }
         if self
             .event_codes
@@ -3725,6 +3831,8 @@ pub fn bind_csv_with_definitions(
     let mut anchor_cells: BTreeMap<(SubjectId, usize), (f64, usize)> = BTreeMap::new();
     let mut source_count = 0usize;
     let mut conversion_counts = [0usize; 4];
+    // Values converted under each declared observation unit (issue #428).
+    let mut observation_unit_counts: BTreeMap<&str, usize> = BTreeMap::new();
     for (source_row, result) in reader.records().enumerate() {
         source_count = source_row + 1;
         let record = match result {
@@ -3960,11 +4068,39 @@ are not declared, and a nominal time is never synthesized (issues #303, #318)"
                             "MDV marks a missing observation but DV is present".into(),
                         ));
                     }
+                    // The row's own unit where a unit column states it (issue #428).
+                    let row_unit = match &profile.columns.observation_unit {
+                        Some(column) => {
+                            let code = value_at(&record, &indices, column)?.trim();
+                            if code.is_empty() && !cens && dv.is_none() {
+                                None
+                            } else {
+                                Some(profile.observation_units.get_key_value(code).ok_or_else(
+                                    || {
+                                        MantraError::Validation(format!(
+                                            "unsupported observation unit code '{code}'"
+                                        ))
+                                    },
+                                )?)
+                            }
+                        }
+                        None => None,
+                    };
+                    let concentration =
+                        row_unit.map_or(&profile.units.concentration, |(_, conversion)| conversion);
+                    let mut count_converted = || match row_unit {
+                        Some((code, _)) => {
+                            *observation_unit_counts.entry(code.as_str()).or_insert(0) += 1
+                        }
+                        None => conversion_counts[2] += 1,
+                    };
                     let event = if !reason.is_empty() {
                         let value = dv
-                            .map(|value| profile.units.concentration.apply(value, "DV"))
+                            .map(|value| concentration.apply(value, "DV"))
                             .transpose()?;
-                        conversion_counts[2] += usize::from(value.is_some());
+                        if value.is_some() {
+                            count_converted();
+                        }
                         EventKind::ExcludedObservation {
                             value,
                             reason: reason.into(),
@@ -3988,8 +4124,8 @@ are not declared, and a nominal time is never synthesized (issues #303, #318)"
                                 true,
                             )?
                             .expect("required value");
-                            conversion_counts[2] += 1;
-                            profile.units.concentration.apply(value, label)
+                            count_converted();
+                            concentration.apply(value, label)
                         };
                         let lloq = match direction {
                             CensoringDirection::Left | CensoringDirection::Interval => {
@@ -4012,8 +4148,8 @@ are not declared, and a nominal time is never synthesized (issues #303, #318)"
                         EventKind::MissingObservation
                     } else {
                         let value = dv.ok_or_else(|| MantraError::Validation("observation row has no DV and is not marked missing, censored, or excluded".into()))?;
-                        let value = profile.units.concentration.apply(value, "DV")?;
-                        conversion_counts[2] += 1;
+                        let value = concentration.apply(value, "DV")?;
+                        count_converted();
                         EventKind::Observation { value }
                     };
                     let order = order.or_else(|| profile.event_priorities.for_event(&event));
@@ -4396,6 +4532,57 @@ dose records"
         });
     }
 
+    // A declared state start (issue #428): one record per subject the rule places, on the row the
+    // rule reads.
+    if let Some(rule) = &profile.state_start {
+        let mut earliest: BTreeMap<&SubjectId, &EventRecord> = BTreeMap::new();
+        for record in &records {
+            if matches!(record.event, EventKind::Dose { .. })
+                || record.event.is_observation()
+                || matches!(record.event, EventKind::CovariateMeasurement { .. })
+            {
+                earliest
+                    .entry(&record.subject)
+                    .and_modify(|first| {
+                        if record.time < first.time {
+                            *first = record;
+                        }
+                    })
+                    .or_insert(record);
+            }
+        }
+        let mut starts = Vec::new();
+        for (subject, first) in earliest {
+            let time = match rule {
+                StateStartRule::EarliestRecord if first.time < 0.0 => first.time,
+                StateStartRule::EarliestRecord => continue,
+                StateStartRule::Fixed { time } => {
+                    match profile.units.time.apply(*time, "state-start time") {
+                        Ok(time) => time,
+                        Err(error) => {
+                            return failed_outcome(profile_hash, source_hash, source_count, error)
+                        }
+                    }
+                }
+            };
+            derivations
+                .entry(first.source_row)
+                .or_default()
+                .push(format!("state start at {time} placed by the declared rule"));
+            starts.push(EventRecord {
+                record_values: Default::default(),
+                nominal_time: None,
+                endpoint: None,
+                subject: subject.clone(),
+                time,
+                order: None,
+                source_row: first.source_row,
+                event: EventKind::StateStart { equilibrate: None },
+            });
+        }
+        records.extend(starts);
+    }
+
     // Lower each series column to events at a subject's first row and each value change, in
     // time then source-row order. Rows repeating the in-force value emit nothing but are counted.
     series_cells.sort_by(|left, right| {
@@ -4660,9 +4847,20 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
         ("rate", &profile.units.rate, conversion_counts[3]),
     ]
     .into_iter()
+    .map(|(quantity, conversion, count)| (quantity.to_owned(), conversion, count))
+    .chain(profile.observation_units.iter().map(|(code, conversion)| {
+        (
+            format!("observation_and_lloq[{code}]"),
+            conversion,
+            observation_unit_counts
+                .get(code.as_str())
+                .copied()
+                .unwrap_or(0),
+        )
+    }))
     .map(
         |(quantity, conversion, values_converted)| ConversionSummary {
-            quantity: quantity.into(),
+            quantity,
             source_unit: conversion.source_unit.clone(),
             canonical_unit: conversion.canonical_unit.clone(),
             factor: conversion.factor,
@@ -7001,6 +7199,168 @@ s1,1,0,,,0,1,,,1,R\n";
             bind_csv(&direction_profile(), missing).report.status,
             BindingReportStatus::Failed
         );
+    }
+
+    /// The oral profile with a unit column of two codes (issue #428).
+    fn observation_unit_profile() -> DataBindingProfile {
+        let mut profile = oral_profile();
+        profile.columns.observation_unit = Some("DVU".into());
+        profile.observation_units = BTreeMap::from([
+            ("ng/mL".to_owned(), conversion("ng/mL", "mg/L", 0.001)),
+            ("ug/mL".to_owned(), conversion("ug/mL", "mg/L", 1.0)),
+        ]);
+        profile
+    }
+
+    #[test]
+    fn a_row_converts_its_value_and_limit_by_its_own_unit() {
+        let profile = observation_unit_profile();
+        let head = "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER,DVU";
+        let source = format!(
+            "{head}\ns1,0,1,100,,0,0,,0,\ns1,1,0,,500,0,0,,,ng/mL\ns1,2,0,,0.5,0,0,,,ug/mL\n\
+s1,3,0,,,0,1,50,,ng/mL\ns1,4,0,,,1,0,,,\n"
+        );
+        let outcome = bind_csv(&profile, source.as_bytes());
+        let events: Vec<_> = outcome
+            .document
+            .unwrap_or_else(|| panic!("{:?}", outcome.report.diagnostics))
+            .records
+            .into_iter()
+            .skip(1)
+            .map(|record| record.event)
+            .collect();
+        assert_eq!(
+            events,
+            [
+                EventKind::Observation { value: 0.5 },
+                EventKind::Observation { value: 0.5 },
+                EventKind::left_censored(0.05),
+                EventKind::MissingObservation,
+            ]
+        );
+        let converted: BTreeMap<_, _> = outcome
+            .report
+            .conversions
+            .iter()
+            .map(|c| (c.quantity.as_str(), c.values_converted))
+            .collect();
+        assert_eq!(converted["observation_and_lloq"], 0);
+        assert_eq!(converted["observation_and_lloq[ng/mL]"], 2);
+        assert_eq!(converted["observation_and_lloq[ug/mL]"], 1);
+        // A value with no unit, or one the profile does not convert, is refused.
+        for code in ["", "nmol/L"] {
+            let source = format!("{head}\ns1,1,0,,500,0,0,,,{code}\n");
+            let refused = bind_csv(&profile, source.as_bytes());
+            assert!(refused.document.is_none());
+            assert!(refused.report.diagnostics[0]
+                .message
+                .contains("unsupported observation unit code"));
+        }
+    }
+
+    #[test]
+    fn observation_units_are_declared_with_their_column_and_share_one_canonical_unit() {
+        let mut no_column = observation_unit_profile();
+        no_column.columns.observation_unit = None;
+        assert!(message(no_column.validate()).contains("require an observation-unit column"));
+        let mut no_units = observation_unit_profile();
+        no_units.observation_units.clear();
+        assert!(message(no_units.validate()).contains("requires nonempty observation_units"));
+        let mut other = observation_unit_profile();
+        other
+            .observation_units
+            .insert("ng/mL".into(), conversion("ng/mL", "ug/L", 1.0));
+        assert!(message(other.validate()).contains("a document has one"));
+        let mut wrong = observation_unit_profile();
+        wrong
+            .observation_units
+            .insert("ng/mL".into(), conversion("ng/mL", "mg/L", 1.0));
+        assert!(message(wrong.validate()).contains("the units imply"));
+    }
+
+    fn state_starts(profile: &DataBindingProfile, source: &str) -> Vec<(String, f64)> {
+        let outcome = bind_csv(profile, source.as_bytes());
+        outcome
+            .document
+            .unwrap_or_else(|| panic!("{:?}", outcome.report.diagnostics))
+            .records
+            .iter()
+            .filter(|record| record.event.is_state_start())
+            .map(|record| (record.subject.0.clone(), record.time))
+            .collect()
+    }
+
+    #[test]
+    fn a_state_start_rule_places_one_start_per_subject_that_needs_it() {
+        let mut profile = oral_profile();
+        profile.timeline = Some(Timeline {
+            origin: TimelineOrigin {
+                name: "first_dose".into(),
+                description: None,
+            },
+        });
+        // s1's predose sample is before its dose; s2 starts at its dose, at zero.
+        let source = "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER\ns1,0,1,100,,0,0,,0\n\
+s1,-0.5,0,,,0,1,0.1,\ns2,0,1,100,,0,0,,0\n";
+        assert!(bind_csv(&profile, source.as_bytes()).document.is_none());
+        profile.state_start = Some(StateStartRule::EarliestRecord);
+        assert_eq!(state_starts(&profile, source), [("s1".to_owned(), -0.5)]);
+        profile.state_start = Some(StateStartRule::Fixed { time: -2.0 });
+        assert_eq!(
+            state_starts(&profile, source),
+            [("s1".to_owned(), -2.0), ("s2".to_owned(), -2.0)]
+        );
+        // A start after a record would leave it with no state.
+        profile.state_start = Some(StateStartRule::Fixed { time: 0.0 });
+        assert!(bind_csv(&profile, source.as_bytes()).document.is_none());
+
+        profile.timeline = None;
+        profile.state_start = Some(StateStartRule::Fixed { time: -2.0 });
+        assert!(message(profile.validate()).contains("needs a declared timeline"));
+        profile.state_start = Some(StateStartRule::Fixed { time: f64::NAN });
+        assert!(message(profile.validate()).contains("must be finite"));
+        profile.state_start = Some(StateStartRule::EarliestRecord);
+        profile
+            .event_codes
+            .insert("9".into(), BindingRowClass::StateStart);
+        assert!(message(profile.validate()).contains("declare one"));
+    }
+
+    /// A calendar binding places an origin at time zero, where a dose and a series value ordered
+    /// by their row stay unambiguous.
+    #[test]
+    fn a_calendar_origin_beside_an_ordered_dose_and_series_value_is_not_ambiguous() {
+        let mut profile: DataBindingProfile =
+            serde_json::from_slice(&occasion_profile("{}")).unwrap();
+        profile.columns.time = "WHEN".into();
+        profile.calendar = Some(CalendarBinding {
+            format: "%Y-%m-%d %H:%M".into(),
+            time_zone: "UTC".into(),
+            ambiguous: calendar::AmbiguousLocalTime::Reject,
+            origin_column: "FIRST".into(),
+        });
+        let source = "ID,WHEN,FIRST,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER,OCC,FORM\n\
+s1,2021-01-01 08:00,2021-01-01 08:00,1,100,,0,0,,1,1,T\n\
+s1,2021-01-01 09:00,2021-01-01 08:00,0,,1,0,0,,1,1,T\n";
+        let outcome = bind_csv(&profile, source.as_bytes());
+        assert!(
+            outcome.document.is_some(),
+            "{:?}",
+            outcome.report.diagnostics
+        );
+    }
+
+    /// The additions leave a profile that does not use them as it was, hash included.
+    #[test]
+    fn a_profile_without_observation_units_or_a_state_start_rule_keeps_its_bytes() {
+        let value = serde_json::to_value(oral_profile()).unwrap();
+        for field in ["observation_units", "state_start"] {
+            assert!(value.get(field).is_none(), "{field}");
+        }
+        assert!(value["columns"].get("observation_unit").is_none());
+        let mut previous = observation_unit_profile();
+        previous.schema_version = PREVIOUS_DATA_BINDING_SCHEMA.into();
+        assert!(message(previous.validate()).contains("require mantra.data-binding/v1alpha2"));
     }
 
     #[test]
