@@ -386,6 +386,10 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
             typed::add_assignment(document, assignment)
         }
         TransformOperation::RemoveAssignment { id } => typed::remove_assignment(document, id),
+        TransformOperation::AddProcessNoise { process_noise } => {
+            typed::add_process_noise(document, process_noise)
+        }
+        TransformOperation::RemoveProcessNoise => typed::remove_process_noise(document),
         TransformOperation::RemoveReaction { id, declare_only } => {
             typed::remove_reaction(document, id, *declare_only)
         }

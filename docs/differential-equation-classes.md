@@ -533,10 +533,10 @@ and a breakpoint-aligned RK4 with Richardson control.
   reach the same optimum to 2e-7 in the estimates). `inspect-model` shows the drivers, the
   diffusion entries, what they read and the scoring law or its refusal codes
   (`crates/mantra-cli/tests/process_noise_inspect_cli.rs`); `rename` classifies the drivers and the
-  diffusion's state-keyed rows.
-- **Not built.** Exact transition sampling (deferred by the owner); `mantra model` operations that
-  write or remove `process_noise` (it is edited as JSON, and `show` prints it as JSON); the
-  uncertainty's cross blocks (the reduced block-diagonal information carries no correlation between
+  diffusion's state-keyed rows. Authoring has `add_process_noise` and `remove_process_noise`
+  (through `mantra model apply`; `show` prints the declaration as JSON).
+- **Not built** (#457). Exact transition sampling (deferred by the owner); the uncertainty's cross
+  blocks (the reduced block-diagonal information carries no correlation between
   process noise and measurement noise; the confounding report states that correlation).
 - **Decided without the owner.** Zero diffusion at a subject's parameters is simulated as the
   deterministic prediction and named in the provenance. Measurement draws are keyed per record, so

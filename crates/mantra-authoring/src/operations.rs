@@ -385,6 +385,14 @@ pub enum TransformOperation {
     },
     /// Removes a declared state assignment.
     RemoveAssignment { id: String },
+    /// Declares process noise on the model's `generic_ode` component (issue #22, the SDE slice;
+    /// `docs/differential-sde.md`): its Wiener drivers and diffusion matrix. A component that
+    /// already declares process noise is refused: remove it first.
+    AddProcessNoise {
+        process_noise: mantra_model::process_noise::ProcessNoise,
+    },
+    /// Removes the `generic_ode` component's process noise, leaving its drift as an ODE.
+    RemoveProcessNoise,
     /// Renames an id of one class everywhere the package reads it; see `rename.rs`.
     Rename {
         class: IdClass,
@@ -573,6 +581,8 @@ impl TransformOperation {
             Self::DeriveDerivatives => "derive_derivatives",
             Self::AddAssignment { .. } => "add_assignment",
             Self::RemoveAssignment { .. } => "remove_assignment",
+            Self::AddProcessNoise { .. } => "add_process_noise",
+            Self::RemoveProcessNoise => "remove_process_noise",
         }
     }
 }

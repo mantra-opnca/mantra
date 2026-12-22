@@ -494,6 +494,9 @@ fn every_operation_word_is_its_serde_tag() {
         json!({"kind": "add_assignment", "assignment": {"id": "wash",
                "values": {"A": {"source": "literal", "value": 0.0}}}}),
         json!({"kind": "remove_assignment", "id": "wash"}),
+        json!({"kind": "add_process_noise", "process_noise": {"drivers": ["W"],
+               "diffusion": {"A": {"W": {"op": "constant", "value": 0.1}}}}}),
+        json!({"kind": "remove_process_noise"}),
         json!({"kind": "set_covariate_imputation", "covariate": "WT",
                "imputation": {"smooth": {"curve": "log"}}}),
         json!({"kind": "set_block_level", "block": "IIV",
@@ -2685,6 +2688,84 @@ fn an_undeclared_input_and_derivatives_with_no_reactions_are_refused_by_name() {
         error
             .message
             .contains("declares no reactions to derive its derivatives from"),
+        "{error}"
+    );
+}
+
+#[test]
+fn process_noise_is_removed_and_declared_back_to_the_same_package() {
+    let sde = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../validation/differential_classes/slices/sde/oral_process_noise.model.json"
+    ))
+    .unwrap();
+    let declared: Value = serde_json::from_slice(&sde).unwrap();
+    let noise = declared["scientific_model"]["components"][0]["process_noise"].clone();
+    let original = apply_operations(
+        &sde,
+        &[spatial_operation(
+            json!({"kind": "set_initial", "parameter": "KA", "value": 1.25}),
+        )],
+    )
+    .unwrap();
+    // Removed, the drift compiles as an ODE.
+    let removed = apply_operations(
+        &original.bytes,
+        &[spatial_operation(json!({"kind": "remove_process_noise"}))],
+    )
+    .unwrap();
+    assert!(removed.compiles, "{:?}", removed.compile_error);
+    let without: Value = serde_json::from_slice(&removed.bytes).unwrap();
+    assert!(without["scientific_model"]["components"][0]
+        .get("process_noise")
+        .is_none());
+    assert_ne!(removed.semantic_hash, original.semantic_hash);
+    // Declared back, it is the model it was (the edit refreshes `capability_requirements`, which
+    // the fixture leaves empty, so the bytes are not compared).
+    let back = apply_operations(
+        &removed.bytes,
+        &[spatial_operation(
+            json!({"kind": "add_process_noise", "process_noise": noise.clone()}),
+        )],
+    )
+    .unwrap();
+    assert_eq!(back.semantic_hash, original.semantic_hash);
+    let back: Value = serde_json::from_slice(&back.bytes).unwrap();
+    assert_eq!(
+        back["scientific_model"]["components"][0]["process_noise"],
+        declared["scientific_model"]["components"][0]["process_noise"]
+    );
+    // A second declaration, a removal with none declared and a model with no generic_ode are
+    // refused by name.
+    let error = apply_operations(
+        &original.bytes,
+        &[spatial_operation(
+            json!({"kind": "add_process_noise", "process_noise": noise.clone()}),
+        )],
+    )
+    .unwrap_err();
+    assert!(
+        error.message.contains("already declares process noise"),
+        "{error}"
+    );
+    let error = apply_operations(
+        &removed.bytes,
+        &[spatial_operation(json!({"kind": "remove_process_noise"}))],
+    )
+    .unwrap_err();
+    assert!(
+        error.message.contains("declares no process noise"),
+        "{error}"
+    );
+    let error = apply_operations(
+        &oral(),
+        &[spatial_operation(
+            json!({"kind": "add_process_noise", "process_noise": noise}),
+        )],
+    )
+    .unwrap_err();
+    assert!(
+        error.message.contains("one component is a generic_ode"),
         "{error}"
     );
 }

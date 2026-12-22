@@ -30,6 +30,10 @@ it left to the owner, is `validation/differential_classes/slices/sde_handoff.md`
   the two are the same process. Otherwise it is refused by name.
 - Refused beside processed values and on a composition child.
 
+The typed operations `add_process_noise` (the whole declaration; one already declared is refused)
+and `remove_process_noise` write it (`mantra model apply --op`). Removing it leaves the drift as an
+ordinary `generic_ode`.
+
 Every endpoint of such a plan compiles to the subject-level `kalman_innovation` family: no path
 scores its records one by one.
 

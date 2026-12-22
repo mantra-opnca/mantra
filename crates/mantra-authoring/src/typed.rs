@@ -1154,3 +1154,45 @@ pub(crate) fn derive_derivatives(document: &mut Value) -> Step<()> {
         Ok(())
     })
 }
+
+/// The model's one `generic_ode` component's process noise (issue #22).
+fn process_noise_slot(
+    package: &mut ModelPackage,
+) -> Step<&mut Option<mantra_model::process_noise::ProcessNoise>> {
+    match package.scientific_model.components.as_mut_slice() {
+        [mantra_model::StructuralComponent::GenericOde { process_noise, .. }] => Ok(process_noise),
+        _ => Err(
+            "process noise is declared on a model whose one component is a generic_ode \
+             (issue #22)"
+                .into(),
+        ),
+    }
+}
+
+/// Declares the `generic_ode` component's process noise (issue #22, the SDE slice).
+pub(crate) fn add_process_noise(
+    document: &mut Value,
+    noise: &mantra_model::process_noise::ProcessNoise,
+) -> Step<()> {
+    with_package(document, |package| {
+        let slot = process_noise_slot(package)?;
+        if slot.is_some() {
+            return Err(
+                "the component already declares process noise; remove it first (issue #22)".into(),
+            );
+        }
+        *slot = Some(noise.clone());
+        Ok(())
+    })
+}
+
+/// Removes the `generic_ode` component's process noise.
+pub(crate) fn remove_process_noise(document: &mut Value) -> Step<()> {
+    with_package(document, |package| {
+        let slot = process_noise_slot(package)?;
+        if slot.take().is_none() {
+            return Err("the component declares no process noise".into());
+        }
+        Ok(())
+    })
+}
