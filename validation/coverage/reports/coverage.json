@@ -3,19 +3,19 @@
  "scope": "the tests `just check` runs; not the heavy or on-demand tests",
  "workspace": {
   "lines": {
-   "covered": 512331,
-   "total": 545646,
-   "percent": 93.89
+   "covered": 525708,
+   "total": 559662,
+   "percent": 93.93
   },
   "functions": {
-   "covered": 44609,
-   "total": 48123,
-   "percent": 92.7
+   "covered": 45869,
+   "total": 49449,
+   "percent": 92.76
   },
   "regions": {
-   "covered": 792712,
-   "total": 843882,
-   "percent": 93.94
+   "covered": 814955,
+   "total": 866727,
+   "percent": 94.03
   }
  },
  "crates": {
@@ -38,19 +38,19 @@
   },
   "mantra-authoring": {
    "lines": {
-    "covered": 19019,
-    "total": 19393,
-    "percent": 98.07
+    "covered": 19435,
+    "total": 19824,
+    "percent": 98.04
    },
    "functions": {
-    "covered": 1779,
-    "total": 1875,
-    "percent": 94.88
+    "covered": 1816,
+    "total": 1912,
+    "percent": 94.98
    },
    "regions": {
-    "covered": 30951,
-    "total": 31771,
-    "percent": 97.42
+    "covered": 31667,
+    "total": 32521,
+    "percent": 97.37
    }
   },
   "mantra-benchmark": {
@@ -89,53 +89,53 @@
   },
   "mantra-cli": {
    "lines": {
-    "covered": 26018,
-    "total": 28290,
-    "percent": 91.97
+    "covered": 26485,
+    "total": 28428,
+    "percent": 93.17
    },
    "functions": {
-    "covered": 1675,
-    "total": 2079,
-    "percent": 80.57
+    "covered": 1685,
+    "total": 2085,
+    "percent": 80.82
    },
    "regions": {
-    "covered": 41118,
-    "total": 46897,
-    "percent": 87.68
+    "covered": 41938,
+    "total": 47111,
+    "percent": 89.02
    }
   },
   "mantra-data": {
    "lines": {
-    "covered": 7566,
+    "covered": 7576,
     "total": 7626,
-    "percent": 99.21
+    "percent": 99.34
    },
    "functions": {
-    "covered": 561,
+    "covered": 567,
     "total": 579,
-    "percent": 96.89
+    "percent": 97.93
    },
    "regions": {
-    "covered": 10493,
+    "covered": 10506,
     "total": 10673,
-    "percent": 98.31
+    "percent": 98.44
    }
   },
   "mantra-design": {
    "lines": {
-    "covered": 13524,
-    "total": 14189,
-    "percent": 95.31
+    "covered": 14015,
+    "total": 14728,
+    "percent": 95.16
    },
    "functions": {
-    "covered": 1216,
-    "total": 1283,
-    "percent": 94.78
+    "covered": 1258,
+    "total": 1328,
+    "percent": 94.73
    },
    "regions": {
-    "covered": 20272,
-    "total": 21228,
-    "percent": 95.5
+    "covered": 20989,
+    "total": 22006,
+    "percent": 95.38
    }
   },
   "mantra-discrimination": {
@@ -191,19 +191,19 @@
   },
   "mantra-engine": {
    "lines": {
-    "covered": 115243,
-    "total": 125336,
-    "percent": 91.95
+    "covered": 121300,
+    "total": 132060,
+    "percent": 91.85
    },
    "functions": {
-    "covered": 9072,
-    "total": 9726,
-    "percent": 93.28
+    "covered": 9633,
+    "total": 10341,
+    "percent": 93.15
    },
    "regions": {
-    "covered": 173735,
-    "total": 187696,
-    "percent": 92.56
+    "covered": 184046,
+    "total": 198910,
+    "percent": 92.53
    }
   },
   "mantra-evidence": {
@@ -225,19 +225,19 @@
   },
   "mantra-exchange": {
    "lines": {
-    "covered": 5167,
-    "total": 5356,
-    "percent": 96.47
+    "covered": 5337,
+    "total": 5531,
+    "percent": 96.49
    },
    "functions": {
-    "covered": 407,
-    "total": 467,
-    "percent": 87.15
+    "covered": 422,
+    "total": 485,
+    "percent": 87.01
    },
    "regions": {
-    "covered": 8738,
-    "total": 9244,
-    "percent": 94.53
+    "covered": 9034,
+    "total": 9555,
+    "percent": 94.55
    }
   },
   "mantra-exec": {
@@ -276,19 +276,19 @@
   },
   "mantra-fit": {
    "lines": {
-    "covered": 67531,
-    "total": 74409,
-    "percent": 90.76
+    "covered": 67957,
+    "total": 74846,
+    "percent": 90.8
    },
    "functions": {
-    "covered": 5780,
-    "total": 6257,
-    "percent": 92.38
+    "covered": 5816,
+    "total": 6292,
+    "percent": 92.43
    },
    "regions": {
-    "covered": 99988,
-    "total": 109309,
-    "percent": 91.47
+    "covered": 100788,
+    "total": 110118,
+    "percent": 91.53
    }
   },
   "mantra-frem": {
@@ -328,8 +328,8 @@
   "mantra-identifiability": {
    "lines": {
     "covered": 4323,
-    "total": 4531,
-    "percent": 95.41
+    "total": 4532,
+    "percent": 95.39
    },
    "functions": {
     "covered": 398,
@@ -338,25 +338,25 @@
    },
    "regions": {
     "covered": 6276,
-    "total": 6535,
-    "percent": 96.04
+    "total": 6537,
+    "percent": 96.01
    }
   },
   "mantra-information": {
    "lines": {
-    "covered": 38003,
-    "total": 39462,
-    "percent": 96.3
+    "covered": 38252,
+    "total": 39662,
+    "percent": 96.44
    },
    "functions": {
-    "covered": 2765,
-    "total": 2854,
-    "percent": 96.88
+    "covered": 2781,
+    "total": 2872,
+    "percent": 96.83
    },
    "regions": {
-    "covered": 57254,
-    "total": 59263,
-    "percent": 96.61
+    "covered": 57574,
+    "total": 59580,
+    "percent": 96.63
    }
   },
   "mantra-interop": {
@@ -412,9 +412,9 @@
   },
   "mantra-manifolds": {
    "lines": {
-    "covered": 3324,
+    "covered": 3374,
     "total": 3422,
-    "percent": 97.14
+    "percent": 98.6
    },
    "functions": {
     "covered": 314,
@@ -422,26 +422,26 @@
     "percent": 99.37
    },
    "regions": {
-    "covered": 5834,
+    "covered": 5892,
     "total": 6029,
-    "percent": 96.77
+    "percent": 97.73
    }
   },
   "mantra-model": {
    "lines": {
-    "covered": 66810,
-    "total": 72459,
-    "percent": 92.2
+    "covered": 70324,
+    "total": 76311,
+    "percent": 92.15
    },
    "functions": {
-    "covered": 6523,
-    "total": 7052,
-    "percent": 92.5
+    "covered": 6863,
+    "total": 7409,
+    "percent": 92.63
    },
    "regions": {
-    "covered": 104825,
-    "total": 112610,
-    "percent": 93.09
+    "covered": 110047,
+    "total": 118118,
+    "percent": 93.17
    }
   },
   "mantra-plot": {
@@ -515,8 +515,8 @@
   "mantra-predictive-check": {
    "lines": {
     "covered": 8721,
-    "total": 8868,
-    "percent": 98.34
+    "total": 8872,
+    "percent": 98.3
    },
    "functions": {
     "covered": 808,
@@ -525,8 +525,8 @@
    },
    "regions": {
     "covered": 13350,
-    "total": 13631,
-    "percent": 97.94
+    "total": 13632,
+    "percent": 97.93
    }
   },
   "mantra-project": {
@@ -541,43 +541,43 @@
     "percent": 75.18
    },
    "regions": {
-    "covered": 12250,
+    "covered": 12252,
     "total": 13820,
-    "percent": 88.64
+    "percent": 88.65
    }
   },
   "mantra-qsp": {
    "lines": {
-    "covered": 7131,
-    "total": 7681,
-    "percent": 92.84
+    "covered": 7150,
+    "total": 7696,
+    "percent": 92.91
    },
    "functions": {
-    "covered": 657,
-    "total": 709,
-    "percent": 92.67
+    "covered": 660,
+    "total": 711,
+    "percent": 92.83
    },
    "regions": {
-    "covered": 9808,
-    "total": 10487,
-    "percent": 93.53
+    "covered": 9833,
+    "total": 10504,
+    "percent": 93.61
    }
   },
   "mantra-reference": {
    "lines": {
-    "covered": 13418,
-    "total": 13589,
-    "percent": 98.74
+    "covered": 14904,
+    "total": 15089,
+    "percent": 98.77
    },
    "functions": {
-    "covered": 1561,
-    "total": 1566,
-    "percent": 99.68
+    "covered": 1751,
+    "total": 1759,
+    "percent": 99.55
    },
    "regions": {
-    "covered": 25779,
-    "total": 26183,
-    "percent": 98.46
+    "covered": 28669,
+    "total": 29107,
+    "percent": 98.5
    }
   },
   "mantra-screening": {
@@ -616,19 +616,19 @@
   },
   "mantra-tui": {
    "lines": {
-    "covered": 11266,
+    "covered": 11273,
     "total": 11488,
-    "percent": 98.07
+    "percent": 98.13
    },
    "functions": {
-    "covered": 1045,
+    "covered": 1047,
     "total": 1166,
-    "percent": 89.62
+    "percent": 89.79
    },
    "regions": {
-    "covered": 19403,
+    "covered": 19441,
     "total": 19976,
-    "percent": 97.13
+    "percent": 97.32
    }
   },
   "mantra-tuning": {
@@ -650,19 +650,19 @@
   },
   "mantra-types": {
    "lines": {
-    "covered": 1639,
+    "covered": 1654,
     "total": 1738,
-    "percent": 94.3
+    "percent": 95.17
    },
    "functions": {
-    "covered": 208,
+    "covered": 210,
     "total": 260,
-    "percent": 80.0
+    "percent": 80.77
    },
    "regions": {
-    "covered": 2771,
+    "covered": 2786,
     "total": 2945,
-    "percent": 94.09
+    "percent": 94.6
    }
   }
  },
@@ -857,8 +857,8 @@
   "crates/mantra-authoring/src/apply.rs": {
    "lines": {
     "covered": 897,
-    "total": 928,
-    "percent": 96.66
+    "total": 930,
+    "percent": 96.45
    },
    "functions": {
     "covered": 84,
@@ -867,8 +867,8 @@
    },
    "regions": {
     "covered": 1362,
-    "total": 1448,
-    "percent": 94.06
+    "total": 1456,
+    "percent": 93.54
    }
   },
   "crates/mantra-authoring/src/capabilities.rs": {
@@ -924,8 +924,8 @@
   },
   "crates/mantra-authoring/src/explain.rs": {
    "lines": {
-    "covered": 680,
-    "total": 714,
+    "covered": 681,
+    "total": 715,
     "percent": 95.24
    },
    "functions": {
@@ -934,43 +934,43 @@
     "percent": 96.43
    },
    "regions": {
-    "covered": 1090,
-    "total": 1135,
+    "covered": 1091,
+    "total": 1136,
     "percent": 96.04
    }
   },
   "crates/mantra-authoring/src/explain/tests.rs": {
    "lines": {
-    "covered": 287,
-    "total": 291,
-    "percent": 98.63
+    "covered": 349,
+    "total": 353,
+    "percent": 98.87
    },
    "functions": {
-    "covered": 20,
-    "total": 24,
-    "percent": 83.33
+    "covered": 24,
+    "total": 28,
+    "percent": 85.71
    },
    "regions": {
-    "covered": 550,
-    "total": 556,
-    "percent": 98.92
+    "covered": 690,
+    "total": 696,
+    "percent": 99.14
    }
   },
   "crates/mantra-authoring/src/expression_text.rs": {
    "lines": {
-    "covered": 1353,
-    "total": 1380,
-    "percent": 98.04
+    "covered": 1371,
+    "total": 1406,
+    "percent": 97.51
    },
    "functions": {
-    "covered": 123,
-    "total": 127,
-    "percent": 96.85
+    "covered": 125,
+    "total": 129,
+    "percent": 96.9
    },
    "regions": {
-    "covered": 2663,
-    "total": 2733,
-    "percent": 97.44
+    "covered": 2702,
+    "total": 2789,
+    "percent": 96.88
    }
   },
   "crates/mantra-authoring/src/grammar_text.rs": {
@@ -1043,36 +1043,36 @@
   },
   "crates/mantra-authoring/src/model_map.rs": {
    "lines": {
-    "covered": 1248,
-    "total": 1263,
-    "percent": 98.81
+    "covered": 1291,
+    "total": 1307,
+    "percent": 98.78
    },
    "functions": {
-    "covered": 112,
-    "total": 115,
-    "percent": 97.39
+    "covered": 116,
+    "total": 119,
+    "percent": 97.48
    },
    "regions": {
-    "covered": 1832,
-    "total": 1861,
-    "percent": 98.44
+    "covered": 1908,
+    "total": 1940,
+    "percent": 98.35
    }
   },
   "crates/mantra-authoring/src/model_map/dependency.rs": {
    "lines": {
-    "covered": 367,
-    "total": 375,
-    "percent": 97.87
+    "covered": 377,
+    "total": 386,
+    "percent": 97.67
    },
    "functions": {
-    "covered": 47,
-    "total": 48,
-    "percent": 97.92
+    "covered": 49,
+    "total": 50,
+    "percent": 98.0
    },
    "regions": {
-    "covered": 565,
-    "total": 595,
-    "percent": 94.96
+    "covered": 586,
+    "total": 618,
+    "percent": 94.82
    }
   },
   "crates/mantra-authoring/src/model_map/modifiers.rs": {
@@ -1111,19 +1111,19 @@
   },
   "crates/mantra-authoring/src/model_map/tests.rs": {
    "lines": {
-    "covered": 1676,
-    "total": 1712,
-    "percent": 97.9
+    "covered": 1731,
+    "total": 1767,
+    "percent": 97.96
    },
    "functions": {
-    "covered": 182,
-    "total": 191,
-    "percent": 95.29
+    "covered": 191,
+    "total": 200,
+    "percent": 95.5
    },
    "regions": {
-    "covered": 3057,
-    "total": 3135,
-    "percent": 97.51
+    "covered": 3116,
+    "total": 3194,
+    "percent": 97.56
    }
   },
   "crates/mantra-authoring/src/model_map/text.rs": {
@@ -1179,8 +1179,8 @@
   },
   "crates/mantra-authoring/src/operations.rs": {
    "lines": {
-    "covered": 59,
-    "total": 59,
+    "covered": 61,
+    "total": 61,
     "percent": 100.0
    },
    "functions": {
@@ -1189,8 +1189,8 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 67,
-    "total": 67,
+    "covered": 69,
+    "total": 69,
     "percent": 100.0
    }
   },
@@ -1213,19 +1213,19 @@
   },
   "crates/mantra-authoring/src/rename.rs": {
    "lines": {
-    "covered": 405,
-    "total": 417,
-    "percent": 97.12
+    "covered": 442,
+    "total": 458,
+    "percent": 96.51
    },
    "functions": {
-    "covered": 34,
-    "total": 34,
+    "covered": 36,
+    "total": 36,
     "percent": 100.0
    },
    "regions": {
-    "covered": 813,
-    "total": 838,
-    "percent": 97.02
+    "covered": 874,
+    "total": 906,
+    "percent": 96.47
    }
   },
   "crates/mantra-authoring/src/render.rs": {
@@ -1247,19 +1247,19 @@
   },
   "crates/mantra-authoring/src/review.rs": {
    "lines": {
-    "covered": 1066,
-    "total": 1080,
-    "percent": 98.7
+    "covered": 1082,
+    "total": 1096,
+    "percent": 98.72
    },
    "functions": {
-    "covered": 91,
-    "total": 94,
-    "percent": 96.81
+    "covered": 92,
+    "total": 95,
+    "percent": 96.84
    },
    "regions": {
-    "covered": 1447,
-    "total": 1486,
-    "percent": 97.38
+    "covered": 1465,
+    "total": 1503,
+    "percent": 97.47
    }
   },
   "crates/mantra-authoring/src/review/law.rs": {
@@ -1298,9 +1298,9 @@
   },
   "crates/mantra-authoring/src/review/references.rs": {
    "lines": {
-    "covered": 564,
-    "total": 575,
-    "percent": 98.09
+    "covered": 571,
+    "total": 581,
+    "percent": 98.28
    },
    "functions": {
     "covered": 46,
@@ -1308,9 +1308,9 @@
     "percent": 90.2
    },
    "regions": {
-    "covered": 907,
-    "total": 928,
-    "percent": 97.74
+    "covered": 923,
+    "total": 942,
+    "percent": 97.98
    }
   },
   "crates/mantra-authoring/src/review/tests.rs": {
@@ -1349,9 +1349,9 @@
   },
   "crates/mantra-authoring/src/status.rs": {
    "lines": {
-    "covered": 323,
-    "total": 330,
-    "percent": 97.88
+    "covered": 328,
+    "total": 333,
+    "percent": 98.5
    },
    "functions": {
     "covered": 34,
@@ -1359,9 +1359,9 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 546,
-    "total": 560,
-    "percent": 97.5
+    "covered": 552,
+    "total": 564,
+    "percent": 97.87
    }
   },
   "crates/mantra-authoring/src/status/tests.rs": {
@@ -1417,19 +1417,19 @@
   },
   "crates/mantra-authoring/src/tests.rs": {
    "lines": {
-    "covered": 2136,
-    "total": 2168,
-    "percent": 98.52
+    "covered": 2244,
+    "total": 2276,
+    "percent": 98.59
    },
    "functions": {
-    "covered": 98,
-    "total": 103,
-    "percent": 95.15
+    "covered": 103,
+    "total": 108,
+    "percent": 95.37
    },
    "regions": {
-    "covered": 3281,
-    "total": 3325,
-    "percent": 98.68
+    "covered": 3497,
+    "total": 3541,
+    "percent": 98.76
    }
   },
   "crates/mantra-authoring/src/trajectory.rs": {
@@ -1451,19 +1451,19 @@
   },
   "crates/mantra-authoring/src/typed.rs": {
    "lines": {
-    "covered": 1035,
-    "total": 1053,
-    "percent": 98.29
+    "covered": 1087,
+    "total": 1107,
+    "percent": 98.19
    },
    "functions": {
-    "covered": 143,
-    "total": 150,
-    "percent": 95.33
+    "covered": 151,
+    "total": 158,
+    "percent": 95.57
    },
    "regions": {
-    "covered": 1291,
-    "total": 1330,
-    "percent": 97.07
+    "covered": 1352,
+    "total": 1393,
+    "percent": 97.06
    }
   },
   "crates/mantra-benchmark/src/preflight.rs": {
@@ -1818,9 +1818,9 @@
     "percent": 95.37
    },
    "regions": {
-    "covered": 1260,
+    "covered": 1262,
     "total": 1350,
-    "percent": 93.33
+    "percent": 93.48
    }
   },
   "crates/mantra-cli/src/benchmark_fit_cli.rs": {
@@ -2012,19 +2012,19 @@
   },
   "crates/mantra-cli/src/exchange_cli.rs": {
    "lines": {
-    "covered": 75,
+    "covered": 179,
     "total": 191,
-    "percent": 39.27
+    "percent": 93.72
    },
    "functions": {
-    "covered": 4,
+    "covered": 7,
     "total": 18,
-    "percent": 22.22
+    "percent": 38.89
    },
    "regions": {
-    "covered": 107,
+    "covered": 297,
     "total": 359,
-    "percent": 29.81
+    "percent": 82.73
    }
   },
   "crates/mantra-cli/src/figure_cli.rs": {
@@ -2097,19 +2097,19 @@
   },
   "crates/mantra-cli/src/lib.rs": {
    "lines": {
-    "covered": 6680,
-    "total": 7070,
-    "percent": 94.48
+    "covered": 6775,
+    "total": 7208,
+    "percent": 93.99
    },
    "functions": {
     "covered": 307,
-    "total": 378,
-    "percent": 81.22
+    "total": 384,
+    "percent": 79.95
    },
    "regions": {
-    "covered": 10075,
-    "total": 11351,
-    "percent": 88.76
+    "covered": 10237,
+    "total": 11565,
+    "percent": 88.52
    }
   },
   "crates/mantra-cli/src/main.rs": {
@@ -2335,9 +2335,9 @@
   },
   "crates/mantra-cli/src/progress/reporter.rs": {
    "lines": {
-    "covered": 847,
+    "covered": 846,
     "total": 898,
-    "percent": 94.32
+    "percent": 94.21
    },
    "functions": {
     "covered": 74,
@@ -2345,9 +2345,9 @@
     "percent": 97.37
    },
    "regions": {
-    "covered": 1261,
+    "covered": 1260,
     "total": 1337,
-    "percent": 94.32
+    "percent": 94.24
    }
   },
   "crates/mantra-cli/src/progress/resolve.rs": {
@@ -2369,26 +2369,26 @@
   },
   "crates/mantra-cli/src/progress/snapshot.rs": {
    "lines": {
-    "covered": 217,
+    "covered": 220,
     "total": 227,
-    "percent": 95.59
+    "percent": 96.92
    },
    "functions": {
-    "covered": 30,
+    "covered": 31,
     "total": 31,
-    "percent": 96.77
+    "percent": 100.0
    },
    "regions": {
-    "covered": 315,
+    "covered": 322,
     "total": 339,
-    "percent": 92.92
+    "percent": 94.99
    }
   },
   "crates/mantra-cli/src/project_cli.rs": {
    "lines": {
-    "covered": 1670,
+    "covered": 1674,
     "total": 1807,
-    "percent": 92.42
+    "percent": 92.64
    },
    "functions": {
     "covered": 71,
@@ -2396,26 +2396,26 @@
     "percent": 68.27
    },
    "regions": {
-    "covered": 2718,
+    "covered": 2729,
     "total": 3204,
-    "percent": 84.83
+    "percent": 85.17
    }
   },
   "crates/mantra-cli/src/qsp_cli.rs": {
    "lines": {
-    "covered": 278,
+    "covered": 533,
     "total": 592,
-    "percent": 46.96
+    "percent": 90.03
    },
    "functions": {
-    "covered": 15,
+    "covered": 20,
     "total": 28,
-    "percent": 53.57
+    "percent": 71.43
    },
    "regions": {
-    "covered": 493,
+    "covered": 923,
     "total": 1072,
-    "percent": 45.99
+    "percent": 86.1
    }
   },
   "crates/mantra-cli/src/reduce_cli.rs": {
@@ -2471,19 +2471,19 @@
   },
   "crates/mantra-cli/src/tuning_cli.rs": {
    "lines": {
-    "covered": 660,
+    "covered": 667,
     "total": 886,
-    "percent": 74.49
+    "percent": 75.28
    },
    "functions": {
-    "covered": 56,
+    "covered": 57,
     "total": 80,
-    "percent": 70.0
+    "percent": 71.25
    },
    "regions": {
-    "covered": 966,
+    "covered": 985,
     "total": 1384,
-    "percent": 69.8
+    "percent": 71.17
    }
   },
   "crates/mantra-cli/src/ui_contract.rs": {
@@ -2522,19 +2522,19 @@
   },
   "crates/mantra-data/src/calendar.rs": {
    "lines": {
-    "covered": 237,
+    "covered": 240,
     "total": 240,
-    "percent": 98.75
+    "percent": 100.0
    },
    "functions": {
-    "covered": 22,
+    "covered": 25,
     "total": 25,
-    "percent": 88.0
+    "percent": 100.0
    },
    "regions": {
-    "covered": 398,
+    "covered": 404,
     "total": 408,
-    "percent": 97.55
+    "percent": 99.02
    }
   },
   "crates/mantra-data/src/declared_values.rs": {
@@ -2556,19 +2556,19 @@
   },
   "crates/mantra-data/src/lib.rs": {
    "lines": {
-    "covered": 5821,
+    "covered": 5828,
     "total": 5871,
-    "percent": 99.15
+    "percent": 99.27
    },
    "functions": {
-    "covered": 409,
+    "covered": 412,
     "total": 424,
-    "percent": 96.46
+    "percent": 97.17
    },
    "regions": {
-    "covered": 8066,
+    "covered": 8073,
     "total": 8218,
-    "percent": 98.15
+    "percent": 98.24
    }
   },
   "crates/mantra-data/src/replication.rs": {
@@ -2624,19 +2624,19 @@
   },
   "crates/mantra-design/src/evaluate.rs": {
    "lines": {
-    "covered": 1432,
-    "total": 1508,
-    "percent": 94.96
+    "covered": 1683,
+    "total": 1766,
+    "percent": 95.3
    },
    "functions": {
-    "covered": 114,
-    "total": 123,
-    "percent": 92.68
+    "covered": 139,
+    "total": 149,
+    "percent": 93.29
    },
    "regions": {
-    "covered": 1959,
-    "total": 2087,
-    "percent": 93.87
+    "covered": 2362,
+    "total": 2516,
+    "percent": 93.88
    }
   },
   "crates/mantra-design/src/factor.rs": {
@@ -2658,19 +2658,19 @@
   },
   "crates/mantra-design/src/lib.rs": {
    "lines": {
-    "covered": 201,
-    "total": 201,
-    "percent": 100.0
+    "covered": 243,
+    "total": 245,
+    "percent": 99.18
    },
    "functions": {
-    "covered": 16,
-    "total": 16,
+    "covered": 20,
+    "total": 20,
     "percent": 100.0
    },
    "regions": {
-    "covered": 269,
-    "total": 273,
-    "percent": 98.53
+    "covered": 328,
+    "total": 336,
+    "percent": 97.62
    }
   },
   "crates/mantra-design/src/mie_be/evaluate.rs": {
@@ -2760,9 +2760,9 @@
   },
   "crates/mantra-design/src/optimize.rs": {
    "lines": {
-    "covered": 1007,
-    "total": 1063,
-    "percent": 94.73
+    "covered": 1008,
+    "total": 1064,
+    "percent": 94.74
    },
    "functions": {
     "covered": 78,
@@ -2770,16 +2770,16 @@
     "percent": 98.73
    },
    "regions": {
-    "covered": 1552,
-    "total": 1617,
-    "percent": 95.98
+    "covered": 1561,
+    "total": 1626,
+    "percent": 96.0
    }
   },
   "crates/mantra-design/src/reoptimize.rs": {
    "lines": {
-    "covered": 197,
-    "total": 222,
-    "percent": 88.74
+    "covered": 198,
+    "total": 223,
+    "percent": 88.79
    },
    "functions": {
     "covered": 26,
@@ -2787,9 +2787,9 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 313,
-    "total": 340,
-    "percent": 92.06
+    "covered": 315,
+    "total": 342,
+    "percent": 92.11
    }
   },
   "crates/mantra-design/src/report.rs": {
@@ -2811,19 +2811,19 @@
   },
   "crates/mantra-design/src/request.rs": {
    "lines": {
-    "covered": 183,
+    "covered": 190,
     "total": 195,
-    "percent": 93.85
+    "percent": 97.44
    },
    "functions": {
-    "covered": 27,
+    "covered": 28,
     "total": 28,
-    "percent": 96.43
+    "percent": 100.0
    },
    "regions": {
-    "covered": 268,
+    "covered": 279,
     "total": 285,
-    "percent": 94.04
+    "percent": 97.89
    }
   },
   "crates/mantra-design/src/sampling/allocation.rs": {
@@ -3066,19 +3066,19 @@
   },
   "crates/mantra-design/src/sensitivity.rs": {
    "lines": {
-    "covered": 536,
-    "total": 569,
-    "percent": 94.2
+    "covered": 546,
+    "total": 603,
+    "percent": 90.55
    },
    "functions": {
-    "covered": 41,
-    "total": 47,
-    "percent": 87.23
+    "covered": 43,
+    "total": 51,
+    "percent": 84.31
    },
    "regions": {
-    "covered": 894,
-    "total": 935,
-    "percent": 95.61
+    "covered": 936,
+    "total": 1008,
+    "percent": 92.86
    }
   },
   "crates/mantra-design/src/units.rs": {
@@ -3098,11 +3098,28 @@
     "percent": 85.04
    }
   },
+  "crates/mantra-design/src/virtual_population.rs": {
+   "lines": {
+    "covered": 178,
+    "total": 199,
+    "percent": 89.45
+   },
+   "functions": {
+    "covered": 10,
+    "total": 11,
+    "percent": 90.91
+   },
+   "regions": {
+    "covered": 191,
+    "total": 202,
+    "percent": 94.55
+   }
+  },
   "crates/mantra-design/src/worlds.rs": {
    "lines": {
-    "covered": 265,
-    "total": 281,
-    "percent": 94.31
+    "covered": 266,
+    "total": 283,
+    "percent": 93.99
    },
    "functions": {
     "covered": 20,
@@ -3678,19 +3695,19 @@
   },
   "crates/mantra-engine/src/carrier.rs": {
    "lines": {
-    "covered": 176,
-    "total": 203,
-    "percent": 86.7
+    "covered": 180,
+    "total": 204,
+    "percent": 88.24
    },
    "functions": {
-    "covered": 41,
+    "covered": 42,
     "total": 48,
-    "percent": 85.42
+    "percent": 87.5
    },
    "regions": {
-    "covered": 223,
-    "total": 267,
-    "percent": 83.52
+    "covered": 231,
+    "total": 271,
+    "percent": 85.24
    }
   },
   "crates/mantra-engine/src/chain_diagnostics.rs": {
@@ -3780,8 +3797,8 @@
   },
   "crates/mantra-engine/src/covariates.rs": {
    "lines": {
-    "covered": 1836,
-    "total": 1911,
+    "covered": 1837,
+    "total": 1912,
     "percent": 96.08
    },
    "functions": {
@@ -3790,8 +3807,8 @@
     "percent": 97.5
    },
    "regions": {
-    "covered": 2212,
-    "total": 2293,
+    "covered": 2213,
+    "total": 2294,
     "percent": 96.47
    }
   },
@@ -4154,9 +4171,9 @@
   },
   "crates/mantra-engine/src/diagnostics.rs": {
    "lines": {
-    "covered": 2164,
-    "total": 2325,
-    "percent": 93.08
+    "covered": 2170,
+    "total": 2331,
+    "percent": 93.09
    },
    "functions": {
     "covered": 131,
@@ -4164,9 +4181,9 @@
     "percent": 94.24
    },
    "regions": {
-    "covered": 3181,
-    "total": 3394,
-    "percent": 93.72
+    "covered": 3186,
+    "total": 3399,
+    "percent": 93.73
    }
   },
   "crates/mantra-engine/src/distribution_sampler.rs": {
@@ -4188,19 +4205,19 @@
   },
   "crates/mantra-engine/src/dose_events.rs": {
    "lines": {
-    "covered": 1110,
-    "total": 1198,
-    "percent": 92.65
+    "covered": 1130,
+    "total": 1218,
+    "percent": 92.78
    },
    "functions": {
-    "covered": 117,
-    "total": 122,
-    "percent": 95.9
+    "covered": 119,
+    "total": 124,
+    "percent": 95.97
    },
    "regions": {
-    "covered": 1581,
-    "total": 1697,
-    "percent": 93.16
+    "covered": 1601,
+    "total": 1717,
+    "percent": 93.24
    }
   },
   "crates/mantra-engine/src/dose_route.rs": {
@@ -4256,9 +4273,9 @@
   },
   "crates/mantra-engine/src/explicit_flat.rs": {
    "lines": {
-    "covered": 1159,
-    "total": 1296,
-    "percent": 89.43
+    "covered": 1171,
+    "total": 1299,
+    "percent": 90.15
    },
    "functions": {
     "covered": 95,
@@ -4266,26 +4283,26 @@
     "percent": 93.14
    },
    "regions": {
-    "covered": 1708,
-    "total": 1864,
-    "percent": 91.63
+    "covered": 1713,
+    "total": 1867,
+    "percent": 91.75
    }
   },
   "crates/mantra-engine/src/factored_joint.rs": {
    "lines": {
-    "covered": 712,
-    "total": 803,
-    "percent": 88.67
+    "covered": 725,
+    "total": 844,
+    "percent": 85.9
    },
    "functions": {
-    "covered": 47,
-    "total": 51,
-    "percent": 92.16
+    "covered": 48,
+    "total": 55,
+    "percent": 87.27
    },
    "regions": {
-    "covered": 925,
-    "total": 1051,
-    "percent": 88.01
+    "covered": 943,
+    "total": 1112,
+    "percent": 84.8
    }
   },
   "crates/mantra-engine/src/first_order_lanes.rs": {
@@ -4307,8 +4324,8 @@
   },
   "crates/mantra-engine/src/frem.rs": {
    "lines": {
-    "covered": 709,
-    "total": 713,
+    "covered": 710,
+    "total": 714,
     "percent": 99.44
    },
    "functions": {
@@ -4317,16 +4334,16 @@
     "percent": 96.77
    },
    "regions": {
-    "covered": 944,
-    "total": 971,
+    "covered": 945,
+    "total": 972,
     "percent": 97.22
    }
   },
   "crates/mantra-engine/src/generic_ode_exponential.rs": {
    "lines": {
-    "covered": 420,
-    "total": 440,
-    "percent": 95.45
+    "covered": 422,
+    "total": 442,
+    "percent": 95.48
    },
    "functions": {
     "covered": 39,
@@ -4334,9 +4351,9 @@
     "percent": 95.12
    },
    "regions": {
-    "covered": 568,
-    "total": 607,
-    "percent": 93.57
+    "covered": 572,
+    "total": 611,
+    "percent": 93.62
    }
   },
   "crates/mantra-engine/src/group_chain_execution.rs": {
@@ -4392,8 +4409,8 @@
   },
   "crates/mantra-engine/src/group_membership.rs": {
    "lines": {
-    "covered": 496,
-    "total": 505,
+    "covered": 497,
+    "total": 506,
     "percent": 98.22
    },
    "functions": {
@@ -4402,9 +4419,9 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 702,
-    "total": 705,
-    "percent": 99.57
+    "covered": 703,
+    "total": 706,
+    "percent": 99.58
    }
   },
   "crates/mantra-engine/src/group_occasion_execution.rs": {
@@ -4579,8 +4596,8 @@
   },
   "crates/mantra-engine/src/iov_lumped.rs": {
    "lines": {
-    "covered": 2076,
-    "total": 2183,
+    "covered": 2077,
+    "total": 2184,
     "percent": 95.1
    },
    "functions": {
@@ -4589,8 +4606,8 @@
     "percent": 95.97
    },
    "regions": {
-    "covered": 3134,
-    "total": 3328,
+    "covered": 3135,
+    "total": 3329,
     "percent": 94.17
    }
   },
@@ -4800,8 +4817,8 @@
   },
   "crates/mantra-engine/src/kernel_steps/michaelis_menten.rs": {
    "lines": {
-    "covered": 53,
-    "total": 53,
+    "covered": 54,
+    "total": 54,
     "percent": 100.0
    },
    "functions": {
@@ -4810,8 +4827,8 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 141,
-    "total": 141,
+    "covered": 142,
+    "total": 142,
     "percent": 100.0
    }
   },
@@ -4868,19 +4885,19 @@
   },
   "crates/mantra-engine/src/lane_passes.rs": {
    "lines": {
-    "covered": 1782,
-    "total": 1815,
-    "percent": 98.18
+    "covered": 1800,
+    "total": 1850,
+    "percent": 97.3
    },
    "functions": {
-    "covered": 177,
-    "total": 181,
-    "percent": 97.79
+    "covered": 180,
+    "total": 188,
+    "percent": 95.74
    },
    "regions": {
-    "covered": 2642,
-    "total": 2703,
-    "percent": 97.74
+    "covered": 2663,
+    "total": 2744,
+    "percent": 97.05
    }
   },
   "crates/mantra-engine/src/lane_seats.rs": {
@@ -4919,19 +4936,19 @@
   },
   "crates/mantra-engine/src/lib.rs": {
    "lines": {
-    "covered": 12628,
-    "total": 13472,
-    "percent": 93.74
+    "covered": 12826,
+    "total": 13684,
+    "percent": 93.73
    },
    "functions": {
-    "covered": 853,
-    "total": 902,
-    "percent": 94.57
+    "covered": 866,
+    "total": 917,
+    "percent": 94.44
    },
    "regions": {
-    "covered": 18928,
-    "total": 20222,
-    "percent": 93.6
+    "covered": 19140,
+    "total": 20468,
+    "percent": 93.51
    }
   },
   "crates/mantra-engine/src/likelihood_derivatives.rs": {
@@ -4970,19 +4987,19 @@
   },
   "crates/mantra-engine/src/log_space.rs": {
    "lines": {
-    "covered": 288,
-    "total": 325,
-    "percent": 88.62
+    "covered": 520,
+    "total": 589,
+    "percent": 88.29
    },
    "functions": {
-    "covered": 20,
-    "total": 21,
-    "percent": 95.24
+    "covered": 36,
+    "total": 39,
+    "percent": 92.31
    },
    "regions": {
-    "covered": 420,
-    "total": 487,
-    "percent": 86.24
+    "covered": 832,
+    "total": 955,
+    "percent": 87.12
    }
   },
   "crates/mantra-engine/src/mammillary.rs": {
@@ -5038,9 +5055,9 @@
   },
   "crates/mantra-engine/src/matrix_exponential.rs": {
    "lines": {
-    "covered": 784,
-    "total": 849,
-    "percent": 92.34
+    "covered": 771,
+    "total": 834,
+    "percent": 92.45
    },
    "functions": {
     "covered": 55,
@@ -5208,43 +5225,43 @@
   },
   "crates/mantra-engine/src/occasion_execution.rs": {
    "lines": {
-    "covered": 6133,
-    "total": 6565,
-    "percent": 93.42
+    "covered": 6282,
+    "total": 6715,
+    "percent": 93.55
    },
    "functions": {
-    "covered": 325,
-    "total": 343,
-    "percent": 94.75
+    "covered": 341,
+    "total": 359,
+    "percent": 94.99
    },
    "regions": {
-    "covered": 9124,
-    "total": 9732,
-    "percent": 93.75
+    "covered": 9254,
+    "total": 9860,
+    "percent": 93.85
    }
   },
   "crates/mantra-engine/src/occasion_higher_order.rs": {
    "lines": {
-    "covered": 388,
-    "total": 442,
-    "percent": 87.78
+    "covered": 390,
+    "total": 458,
+    "percent": 85.15
    },
    "functions": {
-    "covered": 32,
-    "total": 37,
-    "percent": 86.49
+    "covered": 33,
+    "total": 40,
+    "percent": 82.5
    },
    "regions": {
-    "covered": 542,
-    "total": 618,
-    "percent": 87.7
+    "covered": 543,
+    "total": 632,
+    "percent": 85.92
    }
   },
   "crates/mantra-engine/src/occasion_kernel_loops.rs": {
    "lines": {
-    "covered": 412,
-    "total": 443,
-    "percent": 93.0
+    "covered": 413,
+    "total": 444,
+    "percent": 93.02
    },
    "functions": {
     "covered": 50,
@@ -5252,9 +5269,9 @@
     "percent": 94.34
    },
    "regions": {
-    "covered": 592,
-    "total": 639,
-    "percent": 92.64
+    "covered": 593,
+    "total": 640,
+    "percent": 92.66
    }
   },
   "crates/mantra-engine/src/occasion_population.rs": {
@@ -5293,19 +5310,87 @@
   },
   "crates/mantra-engine/src/ode.rs": {
    "lines": {
-    "covered": 16617,
-    "total": 18410,
-    "percent": 90.26
+    "covered": 17356,
+    "total": 19145,
+    "percent": 90.66
    },
    "functions": {
-    "covered": 1120,
-    "total": 1264,
-    "percent": 88.61
+    "covered": 1177,
+    "total": 1327,
+    "percent": 88.7
    },
    "regions": {
-    "covered": 25477,
-    "total": 28112,
-    "percent": 90.63
+    "covered": 26660,
+    "total": 29312,
+    "percent": 90.95
+   }
+  },
+  "crates/mantra-engine/src/ode/delay_driver.rs": {
+   "lines": {
+    "covered": 997,
+    "total": 1117,
+    "percent": 89.26
+   },
+   "functions": {
+    "covered": 87,
+    "total": 94,
+    "percent": 92.55
+   },
+   "regions": {
+    "covered": 1847,
+    "total": 2012,
+    "percent": 91.8
+   }
+  },
+  "crates/mantra-engine/src/ode/delay_driver/carried.rs": {
+   "lines": {
+    "covered": 1041,
+    "total": 1233,
+    "percent": 84.43
+   },
+   "functions": {
+    "covered": 98,
+    "total": 106,
+    "percent": 92.45
+   },
+   "regions": {
+    "covered": 1841,
+    "total": 2099,
+    "percent": 87.71
+   }
+  },
+  "crates/mantra-engine/src/ode/delay_driver/carried/tests.rs": {
+   "lines": {
+    "covered": 500,
+    "total": 500,
+    "percent": 100.0
+   },
+   "functions": {
+    "covered": 46,
+    "total": 46,
+    "percent": 100.0
+   },
+   "regions": {
+    "covered": 888,
+    "total": 888,
+    "percent": 100.0
+   }
+  },
+  "crates/mantra-engine/src/ode/delay_driver/tests.rs": {
+   "lines": {
+    "covered": 558,
+    "total": 560,
+    "percent": 99.64
+   },
+   "functions": {
+    "covered": 48,
+    "total": 48,
+    "percent": 100.0
+   },
+   "regions": {
+    "covered": 924,
+    "total": 926,
+    "percent": 99.78
    }
   },
   "crates/mantra-engine/src/one_compartment_lanes.rs": {
@@ -5548,9 +5633,9 @@
   },
   "crates/mantra-engine/src/rodas4.rs": {
    "lines": {
-    "covered": 533,
-    "total": 564,
-    "percent": 94.5
+    "covered": 536,
+    "total": 567,
+    "percent": 94.53
    },
    "functions": {
     "covered": 39,
@@ -5558,16 +5643,16 @@
     "percent": 97.5
    },
    "regions": {
-    "covered": 841,
-    "total": 870,
-    "percent": 96.67
+    "covered": 844,
+    "total": 873,
+    "percent": 96.68
    }
   },
   "crates/mantra-engine/src/rodas4_jet.rs": {
    "lines": {
     "covered": 981,
-    "total": 1128,
-    "percent": 86.97
+    "total": 1131,
+    "percent": 86.74
    },
    "functions": {
     "covered": 74,
@@ -5576,8 +5661,8 @@
    },
    "regions": {
     "covered": 1675,
-    "total": 1864,
-    "percent": 89.86
+    "total": 1867,
+    "percent": 89.72
    }
   },
   "crates/mantra-engine/src/rodas4_jet_primal.rs": {
@@ -5595,6 +5680,40 @@
     "covered": 453,
     "total": 484,
     "percent": 93.6
+   }
+  },
+  "crates/mantra-engine/src/sde_kalman.rs": {
+   "lines": {
+    "covered": 861,
+    "total": 978,
+    "percent": 88.04
+   },
+   "functions": {
+    "covered": 109,
+    "total": 122,
+    "percent": 89.34
+   },
+   "regions": {
+    "covered": 1673,
+    "total": 1810,
+    "percent": 92.43
+   }
+  },
+  "crates/mantra-engine/src/sde_simulation.rs": {
+   "lines": {
+    "covered": 496,
+    "total": 610,
+    "percent": 81.31
+   },
+   "functions": {
+    "covered": 40,
+    "total": 47,
+    "percent": 85.11
+   },
+   "regions": {
+    "covered": 806,
+    "total": 939,
+    "percent": 85.84
    }
   },
   "crates/mantra-engine/src/second_order_pass.rs": {
@@ -5684,9 +5803,9 @@
   },
   "crates/mantra-engine/src/simulate.rs": {
    "lines": {
-    "covered": 2890,
-    "total": 3084,
-    "percent": 93.71
+    "covered": 2902,
+    "total": 3101,
+    "percent": 93.58
    },
    "functions": {
     "covered": 154,
@@ -5694,9 +5813,9 @@
     "percent": 92.77
    },
    "regions": {
-    "covered": 3813,
-    "total": 4067,
-    "percent": 93.75
+    "covered": 3821,
+    "total": 4076,
+    "percent": 93.74
    }
   },
   "crates/mantra-engine/src/simulation_draws.rs": {
@@ -5731,6 +5850,23 @@
     "covered": 303,
     "total": 306,
     "percent": 99.02
+   }
+  },
+  "crates/mantra-engine/src/spatial_refinement.rs": {
+   "lines": {
+    "covered": 102,
+    "total": 124,
+    "percent": 82.26
+   },
+   "functions": {
+    "covered": 10,
+    "total": 11,
+    "percent": 90.91
+   },
+   "regions": {
+    "covered": 177,
+    "total": 192,
+    "percent": 92.19
    }
   },
   "crates/mantra-engine/src/staged_absorption.rs": {
@@ -5854,19 +5990,19 @@
   },
   "crates/mantra-engine/src/switch_jumps.rs": {
    "lines": {
-    "covered": 1214,
-    "total": 1352,
-    "percent": 89.79
+    "covered": 1299,
+    "total": 1443,
+    "percent": 90.02
    },
    "functions": {
-    "covered": 126,
-    "total": 143,
-    "percent": 88.11
+    "covered": 139,
+    "total": 156,
+    "percent": 89.1
    },
    "regions": {
-    "covered": 1792,
-    "total": 1971,
-    "percent": 90.92
+    "covered": 1899,
+    "total": 2081,
+    "percent": 91.25
    }
   },
   "crates/mantra-engine/src/telemetry.rs": {
@@ -5922,9 +6058,9 @@
   },
   "crates/mantra-engine/src/transit_absorption.rs": {
    "lines": {
-    "covered": 1469,
-    "total": 1686,
-    "percent": 87.13
+    "covered": 1470,
+    "total": 1688,
+    "percent": 87.09
    },
    "functions": {
     "covered": 60,
@@ -5932,16 +6068,16 @@
     "percent": 90.91
    },
    "regions": {
-    "covered": 2284,
-    "total": 2568,
-    "percent": 88.94
+    "covered": 2286,
+    "total": 2571,
+    "percent": 88.91
    }
   },
   "crates/mantra-engine/src/tsit45_jet.rs": {
    "lines": {
-    "covered": 1013,
-    "total": 1088,
-    "percent": 93.11
+    "covered": 1023,
+    "total": 1091,
+    "percent": 93.77
    },
    "functions": {
     "covered": 69,
@@ -5949,16 +6085,16 @@
     "percent": 94.52
    },
    "regions": {
-    "covered": 1230,
-    "total": 1331,
-    "percent": 92.41
+    "covered": 1234,
+    "total": 1334,
+    "percent": 92.5
    }
   },
   "crates/mantra-engine/src/unit_boundary.rs": {
    "lines": {
-    "covered": 569,
-    "total": 646,
-    "percent": 88.08
+    "covered": 572,
+    "total": 653,
+    "percent": 87.6
    },
    "functions": {
     "covered": 57,
@@ -5966,9 +6102,9 @@
     "percent": 83.82
    },
    "regions": {
-    "covered": 876,
-    "total": 980,
-    "percent": 89.39
+    "covered": 882,
+    "total": 997,
+    "percent": 88.47
    }
   },
   "crates/mantra-engine/src/variability.rs": {
@@ -6194,36 +6330,36 @@
   },
   "crates/mantra-exchange/src/sbml.rs": {
    "lines": {
-    "covered": 854,
-    "total": 915,
-    "percent": 93.33
+    "covered": 951,
+    "total": 1015,
+    "percent": 93.69
    },
    "functions": {
-    "covered": 61,
-    "total": 78,
-    "percent": 78.21
+    "covered": 69,
+    "total": 87,
+    "percent": 79.31
    },
    "regions": {
-    "covered": 1663,
-    "total": 1816,
-    "percent": 91.57
+    "covered": 1848,
+    "total": 2010,
+    "percent": 91.94
    }
   },
   "crates/mantra-exchange/src/sbml_export.rs": {
    "lines": {
-    "covered": 790,
-    "total": 818,
-    "percent": 96.58
+    "covered": 863,
+    "total": 893,
+    "percent": 96.64
    },
    "functions": {
-    "covered": 61,
-    "total": 70,
-    "percent": 87.14
+    "covered": 68,
+    "total": 79,
+    "percent": 86.08
    },
    "regions": {
-    "covered": 1224,
-    "total": 1316,
-    "percent": 93.01
+    "covered": 1335,
+    "total": 1433,
+    "percent": 93.16
    }
   },
   "crates/mantra-exec/src/backend.rs": {
@@ -6892,8 +7028,8 @@
   "crates/mantra-fit/src/expectation_maximization/mod.rs": {
    "lines": {
     "covered": 96,
-    "total": 129,
-    "percent": 74.42
+    "total": 133,
+    "percent": 72.18
    },
    "functions": {
     "covered": 5,
@@ -6902,8 +7038,8 @@
    },
    "regions": {
     "covered": 112,
-    "total": 147,
-    "percent": 76.19
+    "total": 148,
+    "percent": 75.68
    }
   },
   "crates/mantra-fit/src/expectation_maximization/statistics.rs": {
@@ -6942,26 +7078,26 @@
   },
   "crates/mantra-fit/src/finalize.rs": {
    "lines": {
-    "covered": 793,
-    "total": 846,
-    "percent": 93.74
+    "covered": 822,
+    "total": 875,
+    "percent": 93.94
    },
    "functions": {
-    "covered": 42,
-    "total": 47,
-    "percent": 89.36
+    "covered": 44,
+    "total": 49,
+    "percent": 89.8
    },
    "regions": {
-    "covered": 1015,
-    "total": 1094,
+    "covered": 1054,
+    "total": 1136,
     "percent": 92.78
    }
   },
   "crates/mantra-fit/src/first_order/fit.rs": {
    "lines": {
-    "covered": 696,
-    "total": 804,
-    "percent": 86.57
+    "covered": 697,
+    "total": 805,
+    "percent": 86.58
    },
    "functions": {
     "covered": 42,
@@ -6969,16 +7105,16 @@
     "percent": 91.3
    },
    "regions": {
-    "covered": 1028,
-    "total": 1149,
-    "percent": 89.47
+    "covered": 1033,
+    "total": 1154,
+    "percent": 89.51
    }
   },
   "crates/mantra-fit/src/first_order/objective.rs": {
    "lines": {
-    "covered": 488,
+    "covered": 489,
     "total": 588,
-    "percent": 82.99
+    "percent": 83.16
    },
    "functions": {
     "covered": 28,
@@ -6986,9 +7122,9 @@
     "percent": 93.33
    },
    "regions": {
-    "covered": 526,
+    "covered": 528,
     "total": 618,
-    "percent": 85.11
+    "percent": 85.44
    }
   },
   "crates/mantra-fit/src/first_order/result.rs": {
@@ -7078,9 +7214,9 @@
   },
   "crates/mantra-fit/src/geometric_uncertainty.rs": {
    "lines": {
-    "covered": 2835,
-    "total": 3029,
-    "percent": 93.6
+    "covered": 2858,
+    "total": 3053,
+    "percent": 93.61
    },
    "functions": {
     "covered": 206,
@@ -7088,16 +7224,16 @@
     "percent": 93.64
    },
    "regions": {
-    "covered": 4189,
-    "total": 4476,
-    "percent": 93.59
+    "covered": 4223,
+    "total": 4511,
+    "percent": 93.62
    }
   },
   "crates/mantra-fit/src/geometric_uncertainty_group.rs": {
    "lines": {
-    "covered": 822,
-    "total": 924,
-    "percent": 88.96
+    "covered": 823,
+    "total": 925,
+    "percent": 88.97
    },
    "functions": {
     "covered": 34,
@@ -7105,9 +7241,9 @@
     "percent": 87.18
    },
    "regions": {
-    "covered": 938,
-    "total": 1069,
-    "percent": 87.75
+    "covered": 939,
+    "total": 1070,
+    "percent": 87.76
    }
   },
   "crates/mantra-fit/src/geometric_uncertainty_group_chain.rs": {
@@ -7571,9 +7707,9 @@
   },
   "crates/mantra-fit/src/group_uncertainty.rs": {
    "lines": {
-    "covered": 625,
-    "total": 743,
-    "percent": 84.12
+    "covered": 626,
+    "total": 744,
+    "percent": 84.14
    },
    "functions": {
     "covered": 33,
@@ -7581,9 +7717,9 @@
     "percent": 84.62
    },
    "regions": {
-    "covered": 774,
-    "total": 913,
-    "percent": 84.78
+    "covered": 775,
+    "total": 914,
+    "percent": 84.79
    }
   },
   "crates/mantra-fit/src/importance/mod.rs": {
@@ -7792,9 +7928,9 @@
   },
   "crates/mantra-fit/src/metric_blocks.rs": {
    "lines": {
-    "covered": 832,
-    "total": 921,
-    "percent": 90.34
+    "covered": 849,
+    "total": 946,
+    "percent": 89.75
    },
    "functions": {
     "covered": 130,
@@ -7802,9 +7938,9 @@
     "percent": 94.2
    },
    "regions": {
-    "covered": 1162,
-    "total": 1279,
-    "percent": 90.85
+    "covered": 1196,
+    "total": 1321,
+    "percent": 90.54
    }
   },
   "crates/mantra-fit/src/metric_spectrum.rs": {
@@ -7962,19 +8098,19 @@
   },
   "crates/mantra-fit/src/objective_line_search.rs": {
    "lines": {
-    "covered": 156,
+    "covered": 157,
     "total": 188,
-    "percent": 82.98
+    "percent": 83.51
    },
    "functions": {
-    "covered": 22,
+    "covered": 23,
     "total": 28,
-    "percent": 78.57
+    "percent": 82.14
    },
    "regions": {
-    "covered": 212,
+    "covered": 214,
     "total": 245,
-    "percent": 86.53
+    "percent": 87.35
    }
   },
   "crates/mantra-fit/src/objective_trace.rs": {
@@ -9135,9 +9271,9 @@
   },
   "crates/mantra-fit/src/tests/metric.rs": {
    "lines": {
-    "covered": 472,
-    "total": 512,
-    "percent": 92.19
+    "covered": 473,
+    "total": 513,
+    "percent": 92.2
    },
    "functions": {
     "covered": 33,
@@ -9145,9 +9281,9 @@
     "percent": 86.84
    },
    "regions": {
-    "covered": 652,
-    "total": 705,
-    "percent": 92.48
+    "covered": 653,
+    "total": 706,
+    "percent": 92.49
    }
   },
   "crates/mantra-fit/src/tests/omega_conditioning.rs": {
@@ -9269,6 +9405,23 @@
     "percent": 97.87
    }
   },
+  "crates/mantra-fit/src/tests/sde_metric.rs": {
+   "lines": {
+    "covered": 338,
+    "total": 338,
+    "percent": 100.0
+   },
+   "functions": {
+    "covered": 33,
+    "total": 33,
+    "percent": 100.0
+   },
+   "regions": {
+    "covered": 668,
+    "total": 668,
+    "percent": 100.0
+   }
+  },
   "crates/mantra-fit/src/tests/stopping.rs": {
    "lines": {
     "covered": 109,
@@ -9339,8 +9492,8 @@
   },
   "crates/mantra-fit/src/tests/support.rs": {
    "lines": {
-    "covered": 597,
-    "total": 598,
+    "covered": 605,
+    "total": 606,
     "percent": 99.83
    },
    "functions": {
@@ -9349,8 +9502,8 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 585,
-    "total": 586,
+    "covered": 593,
+    "total": 594,
     "percent": 99.83
    }
   },
@@ -9475,9 +9628,9 @@
   },
   "crates/mantra-fit/src/uncertainty.rs": {
    "lines": {
-    "covered": 1560,
-    "total": 1602,
-    "percent": 97.38
+    "covered": 1565,
+    "total": 1607,
+    "percent": 97.39
    },
    "functions": {
     "covered": 110,
@@ -9485,9 +9638,9 @@
     "percent": 96.49
    },
    "regions": {
-    "covered": 1924,
-    "total": 1983,
-    "percent": 97.02
+    "covered": 1929,
+    "total": 1988,
+    "percent": 97.03
    }
   },
   "crates/mantra-fit/src/uncertainty_ensemble.rs": {
@@ -9714,8 +9867,8 @@
   "crates/mantra-identifiability/src/assess.rs": {
    "lines": {
     "covered": 1070,
-    "total": 1165,
-    "percent": 91.85
+    "total": 1166,
+    "percent": 91.77
    },
    "functions": {
     "covered": 89,
@@ -9724,8 +9877,8 @@
    },
    "regions": {
     "covered": 1333,
-    "total": 1429,
-    "percent": 93.28
+    "total": 1431,
+    "percent": 93.15
    }
   },
   "crates/mantra-identifiability/src/classify.rs": {
@@ -9917,9 +10070,9 @@
   },
   "crates/mantra-information/src/checkpointed_adjoint.rs": {
    "lines": {
-    "covered": 54,
+    "covered": 62,
     "total": 62,
-    "percent": 87.1
+    "percent": 100.0
    },
    "functions": {
     "covered": 6,
@@ -9927,16 +10080,16 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 83,
+    "covered": 86,
     "total": 89,
-    "percent": 93.26
+    "percent": 96.63
    }
   },
   "crates/mantra-information/src/efficient_information.rs": {
    "lines": {
-    "covered": 134,
+    "covered": 140,
     "total": 140,
-    "percent": 95.71
+    "percent": 100.0
    },
    "functions": {
     "covered": 21,
@@ -9944,9 +10097,9 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 244,
+    "covered": 246,
     "total": 247,
-    "percent": 98.79
+    "percent": 99.6
    }
   },
   "crates/mantra-information/src/expected_curvature_closure.rs": {
@@ -10012,9 +10165,9 @@
     "percent": 95.86
    },
    "regions": {
-    "covered": 1996,
+    "covered": 1997,
     "total": 2129,
-    "percent": 93.75
+    "percent": 93.8
    }
   },
   "crates/mantra-information/src/frem_term.rs": {
@@ -10036,8 +10189,8 @@
   },
   "crates/mantra-information/src/group_chain_information.rs": {
    "lines": {
-    "covered": 1312,
-    "total": 1335,
+    "covered": 1315,
+    "total": 1338,
     "percent": 98.28
    },
    "functions": {
@@ -10046,16 +10199,16 @@
     "percent": 97.92
    },
    "regions": {
-    "covered": 1718,
-    "total": 1756,
+    "covered": 1721,
+    "total": 1759,
     "percent": 97.84
    }
   },
   "crates/mantra-information/src/group_chain_population_closure.rs": {
    "lines": {
-    "covered": 1015,
-    "total": 1033,
-    "percent": 98.26
+    "covered": 1026,
+    "total": 1034,
+    "percent": 99.23
    },
    "functions": {
     "covered": 63,
@@ -10063,15 +10216,15 @@
     "percent": 98.44
    },
    "regions": {
-    "covered": 1388,
-    "total": 1424,
-    "percent": 97.47
+    "covered": 1393,
+    "total": 1425,
+    "percent": 97.75
    }
   },
   "crates/mantra-information/src/group_information.rs": {
    "lines": {
-    "covered": 1065,
-    "total": 1087,
+    "covered": 1067,
+    "total": 1089,
     "percent": 97.98
    },
    "functions": {
@@ -10080,8 +10233,8 @@
     "percent": 97.73
    },
    "regions": {
-    "covered": 1435,
-    "total": 1472,
+    "covered": 1437,
+    "total": 1474,
     "percent": 97.49
    }
   },
@@ -10104,9 +10257,9 @@
   },
   "crates/mantra-information/src/group_occasion_population_closure.rs": {
    "lines": {
-    "covered": 1016,
+    "covered": 1035,
     "total": 1069,
-    "percent": 95.04
+    "percent": 96.82
    },
    "functions": {
     "covered": 69,
@@ -10114,16 +10267,16 @@
     "percent": 92.0
    },
    "regions": {
-    "covered": 1588,
+    "covered": 1596,
     "total": 1679,
-    "percent": 94.58
+    "percent": 95.06
    }
   },
   "crates/mantra-information/src/group_population_closure.rs": {
    "lines": {
-    "covered": 996,
-    "total": 1014,
-    "percent": 98.22
+    "covered": 1008,
+    "total": 1015,
+    "percent": 99.31
    },
    "functions": {
     "covered": 61,
@@ -10131,9 +10284,26 @@
     "percent": 98.39
    },
    "regions": {
-    "covered": 1450,
-    "total": 1488,
-    "percent": 97.45
+    "covered": 1457,
+    "total": 1489,
+    "percent": 97.85
+   }
+  },
+  "crates/mantra-information/src/kalman_information.rs": {
+   "lines": {
+    "covered": 164,
+    "total": 182,
+    "percent": 90.11
+   },
+   "functions": {
+    "covered": 16,
+    "total": 18,
+    "percent": 88.89
+   },
+   "regions": {
+    "covered": 272,
+    "total": 299,
+    "percent": 90.97
    }
   },
   "crates/mantra-information/src/laplace_block_curvature.rs": {
@@ -10172,9 +10342,9 @@
   },
   "crates/mantra-information/src/laplace_hessian_vector.rs": {
    "lines": {
-    "covered": 1979,
-    "total": 2033,
-    "percent": 97.34
+    "covered": 1983,
+    "total": 2037,
+    "percent": 97.35
    },
    "functions": {
     "covered": 189,
@@ -10182,8 +10352,8 @@
     "percent": 97.93
    },
    "regions": {
-    "covered": 3244,
-    "total": 3341,
+    "covered": 3248,
+    "total": 3345,
     "percent": 97.1
    }
   },
@@ -10206,9 +10376,9 @@
   },
   "crates/mantra-information/src/lib.rs": {
    "lines": {
-    "covered": 5403,
-    "total": 5544,
-    "percent": 97.46
+    "covered": 5407,
+    "total": 5546,
+    "percent": 97.49
    },
    "functions": {
     "covered": 329,
@@ -10216,9 +10386,9 @@
     "percent": 97.63
    },
    "regions": {
-    "covered": 8014,
-    "total": 8212,
-    "percent": 97.59
+    "covered": 8019,
+    "total": 8214,
+    "percent": 97.63
    }
   },
   "crates/mantra-information/src/linearization.rs": {
@@ -10257,9 +10427,9 @@
   },
   "crates/mantra-information/src/louis.rs": {
    "lines": {
-    "covered": 485,
+    "covered": 488,
     "total": 506,
-    "percent": 95.85
+    "percent": 96.44
    },
    "functions": {
     "covered": 41,
@@ -10267,9 +10437,9 @@
     "percent": 93.18
    },
    "regions": {
-    "covered": 873,
+    "covered": 874,
     "total": 913,
-    "percent": 95.62
+    "percent": 95.73
    }
   },
   "crates/mantra-information/src/matrix_free.rs": {
@@ -10325,8 +10495,8 @@
   },
   "crates/mantra-information/src/monte_carlo.rs": {
    "lines": {
-    "covered": 1807,
-    "total": 1893,
+    "covered": 1810,
+    "total": 1896,
     "percent": 95.46
    },
    "functions": {
@@ -10335,16 +10505,16 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 1938,
-    "total": 2003,
-    "percent": 96.75
+    "covered": 1941,
+    "total": 2006,
+    "percent": 96.76
    }
   },
   "crates/mantra-information/src/moving_basis.rs": {
    "lines": {
-    "covered": 1232,
+    "covered": 1235,
     "total": 1319,
-    "percent": 93.4
+    "percent": 93.63
    },
    "functions": {
     "covered": 114,
@@ -10352,9 +10522,9 @@
     "percent": 98.28
    },
    "regions": {
-    "covered": 2307,
+    "covered": 2308,
     "total": 2392,
-    "percent": 96.45
+    "percent": 96.49
    }
   },
   "crates/mantra-information/src/occasion_exact_closure.rs": {
@@ -10461,9 +10631,9 @@
   },
   "crates/mantra-information/src/population_conditional_nll_closure.rs": {
    "lines": {
-    "covered": 4435,
-    "total": 4529,
-    "percent": 97.92
+    "covered": 4437,
+    "total": 4531,
+    "percent": 97.93
    },
    "functions": {
     "covered": 358,
@@ -10471,8 +10641,8 @@
     "percent": 98.35
    },
    "regions": {
-    "covered": 6637,
-    "total": 6869,
+    "covered": 6639,
+    "total": 6871,
     "percent": 96.62
    }
   },
@@ -10512,9 +10682,9 @@
   },
   "crates/mantra-information/src/score_shapes.rs": {
    "lines": {
-    "covered": 618,
+    "covered": 623,
     "total": 691,
-    "percent": 89.44
+    "percent": 90.16
    },
    "functions": {
     "covered": 37,
@@ -10522,9 +10692,9 @@
     "percent": 82.22
    },
    "regions": {
-    "covered": 794,
+    "covered": 795,
     "total": 874,
-    "percent": 90.85
+    "percent": 90.96
    }
   },
   "crates/mantra-information/src/score_test.rs": {
@@ -10920,9 +11090,9 @@
   },
   "crates/mantra-manifolds/src/connection.rs": {
    "lines": {
-    "covered": 359,
+    "covered": 362,
     "total": 365,
-    "percent": 98.36
+    "percent": 99.18
    },
    "functions": {
     "covered": 41,
@@ -10930,9 +11100,9 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 569,
+    "covered": 572,
     "total": 579,
-    "percent": 98.27
+    "percent": 98.79
    }
   },
   "crates/mantra-manifolds/src/covariance_chart.rs": {
@@ -10954,9 +11124,9 @@
   },
   "crates/mantra-manifolds/src/curvature.rs": {
    "lines": {
-    "covered": 294,
+    "covered": 306,
     "total": 306,
-    "percent": 96.08
+    "percent": 100.0
    },
    "functions": {
     "covered": 34,
@@ -10964,16 +11134,16 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 565,
+    "covered": 576,
     "total": 590,
-    "percent": 95.76
+    "percent": 97.63
    }
   },
   "crates/mantra-manifolds/src/factor_jets.rs": {
    "lines": {
-    "covered": 188,
+    "covered": 191,
     "total": 191,
-    "percent": 98.43
+    "percent": 100.0
    },
    "functions": {
     "covered": 15,
@@ -10981,9 +11151,9 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 366,
+    "covered": 367,
     "total": 367,
-    "percent": 99.73
+    "percent": 100.0
    }
   },
   "crates/mantra-manifolds/src/lib.rs": {
@@ -11073,9 +11243,9 @@
   },
   "crates/mantra-manifolds/src/second_order_path.rs": {
    "lines": {
-    "covered": 141,
+    "covered": 173,
     "total": 174,
-    "percent": 81.03
+    "percent": 99.43
    },
    "functions": {
     "covered": 12,
@@ -11083,9 +11253,9 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 221,
+    "covered": 264,
     "total": 265,
-    "percent": 83.4
+    "percent": 99.62
    }
   },
   "crates/mantra-manifolds/src/transport.rs": {
@@ -11124,19 +11294,19 @@
   },
   "crates/mantra-model/src/affine_state.rs": {
    "lines": {
-    "covered": 920,
-    "total": 976,
-    "percent": 94.26
+    "covered": 980,
+    "total": 1040,
+    "percent": 94.23
    },
    "functions": {
-    "covered": 92,
-    "total": 96,
-    "percent": 95.83
+    "covered": 96,
+    "total": 101,
+    "percent": 95.05
    },
    "regions": {
-    "covered": 1574,
-    "total": 1648,
-    "percent": 95.51
+    "covered": 1652,
+    "total": 1727,
+    "percent": 95.66
    }
   },
   "crates/mantra-model/src/aggregate.rs": {
@@ -11154,6 +11324,23 @@
     "covered": 1198,
     "total": 1209,
     "percent": 99.09
+   }
+  },
+  "crates/mantra-model/src/algebraic.rs": {
+   "lines": {
+    "covered": 787,
+    "total": 855,
+    "percent": 92.05
+   },
+   "functions": {
+    "covered": 89,
+    "total": 94,
+    "percent": 94.68
+   },
+   "regions": {
+    "covered": 1217,
+    "total": 1261,
+    "percent": 96.51
    }
   },
   "crates/mantra-model/src/binary_scale.rs": {
@@ -11243,9 +11430,9 @@
   },
   "crates/mantra-model/src/composition/flatten.rs": {
    "lines": {
-    "covered": 1232,
-    "total": 1384,
-    "percent": 89.02
+    "covered": 1246,
+    "total": 1412,
+    "percent": 88.24
    },
    "functions": {
     "covered": 110,
@@ -11253,16 +11440,16 @@
     "percent": 82.09
    },
    "regions": {
-    "covered": 1803,
-    "total": 2079,
-    "percent": 86.72
+    "covered": 1819,
+    "total": 2100,
+    "percent": 86.62
    }
   },
   "crates/mantra-model/src/composition/lower.rs": {
    "lines": {
-    "covered": 534,
-    "total": 595,
-    "percent": 89.75
+    "covered": 538,
+    "total": 599,
+    "percent": 89.82
    },
    "functions": {
     "covered": 49,
@@ -11270,9 +11457,9 @@
     "percent": 94.23
    },
    "regions": {
-    "covered": 742,
-    "total": 808,
-    "percent": 91.83
+    "covered": 745,
+    "total": 811,
+    "percent": 91.86
    }
   },
   "crates/mantra-model/src/composition/rename.rs": {
@@ -11290,6 +11477,23 @@
     "covered": 794,
     "total": 848,
     "percent": 93.63
+   }
+  },
+  "crates/mantra-model/src/delays.rs": {
+   "lines": {
+    "covered": 961,
+    "total": 1020,
+    "percent": 94.22
+   },
+   "functions": {
+    "covered": 83,
+    "total": 86,
+    "percent": 96.51
+   },
+   "regions": {
+    "covered": 1389,
+    "total": 1433,
+    "percent": 96.93
    }
   },
   "crates/mantra-model/src/distributions.rs": {
@@ -11413,9 +11617,9 @@
   },
   "crates/mantra-model/src/factored_dynamics.rs": {
    "lines": {
-    "covered": 122,
-    "total": 139,
-    "percent": 87.77
+    "covered": 124,
+    "total": 142,
+    "percent": 87.32
    },
    "functions": {
     "covered": 11,
@@ -11423,9 +11627,9 @@
     "percent": 84.62
    },
    "regions": {
-    "covered": 183,
-    "total": 200,
-    "percent": 91.5
+    "covered": 185,
+    "total": 203,
+    "percent": 91.13
    }
   },
   "crates/mantra-model/src/fixed_jet.rs": {
@@ -11549,8 +11753,8 @@
   },
   "crates/mantra-model/src/held.rs": {
    "lines": {
-    "covered": 2274,
-    "total": 2476,
+    "covered": 2275,
+    "total": 2477,
     "percent": 91.84
    },
    "functions": {
@@ -11559,16 +11763,16 @@
     "percent": 93.62
    },
    "regions": {
-    "covered": 3429,
-    "total": 3609,
+    "covered": 3430,
+    "total": 3610,
     "percent": 95.01
    }
   },
   "crates/mantra-model/src/higher_order_dual.rs": {
    "lines": {
-    "covered": 2685,
+    "covered": 2686,
     "total": 2750,
-    "percent": 97.64
+    "percent": 97.67
    },
    "functions": {
     "covered": 308,
@@ -11617,19 +11821,19 @@
   },
   "crates/mantra-model/src/lanes.rs": {
    "lines": {
-    "covered": 279,
-    "total": 294,
-    "percent": 94.9
+    "covered": 285,
+    "total": 300,
+    "percent": 95.0
    },
    "functions": {
-    "covered": 95,
-    "total": 99,
-    "percent": 95.96
+    "covered": 97,
+    "total": 101,
+    "percent": 96.04
    },
    "regions": {
-    "covered": 358,
-    "total": 376,
-    "percent": 95.21
+    "covered": 366,
+    "total": 384,
+    "percent": 95.31
    }
   },
   "crates/mantra-model/src/lanes/recorded.rs": {
@@ -11702,19 +11906,19 @@
   },
   "crates/mantra-model/src/lib.rs": {
    "lines": {
-    "covered": 28036,
-    "total": 30826,
-    "percent": 90.95
+    "covered": 28284,
+    "total": 31129,
+    "percent": 90.86
    },
    "functions": {
-    "covered": 2138,
-    "total": 2335,
-    "percent": 91.56
+    "covered": 2151,
+    "total": 2351,
+    "percent": 91.49
    },
    "regions": {
-    "covered": 41287,
-    "total": 44756,
-    "percent": 92.25
+    "covered": 41628,
+    "total": 45141,
+    "percent": 92.22
    }
   },
   "crates/mantra-model/src/linalg.rs": {
@@ -11921,11 +12125,28 @@
     "percent": 94.85
    }
   },
+  "crates/mantra-model/src/process_noise.rs": {
+   "lines": {
+    "covered": 488,
+    "total": 544,
+    "percent": 89.71
+   },
+   "functions": {
+    "covered": 48,
+    "total": 48,
+    "percent": 100.0
+   },
+   "regions": {
+    "covered": 614,
+    "total": 670,
+    "percent": 91.64
+   }
+  },
   "crates/mantra-model/src/processed_values.rs": {
    "lines": {
-    "covered": 853,
-    "total": 1098,
-    "percent": 77.69
+    "covered": 856,
+    "total": 1101,
+    "percent": 77.75
    },
    "functions": {
     "covered": 77,
@@ -11933,9 +12154,9 @@
     "percent": 77.78
    },
    "regions": {
-    "covered": 1108,
-    "total": 1376,
-    "percent": 80.52
+    "covered": 1111,
+    "total": 1379,
+    "percent": 80.57
    }
   },
   "crates/mantra-model/src/quadrature.rs": {
@@ -12008,19 +12229,19 @@
   },
   "crates/mantra-model/src/scaled.rs": {
    "lines": {
-    "covered": 224,
-    "total": 296,
-    "percent": 75.68
+    "covered": 242,
+    "total": 314,
+    "percent": 77.07
    },
    "functions": {
-    "covered": 39,
-    "total": 58,
-    "percent": 67.24
+    "covered": 42,
+    "total": 61,
+    "percent": 68.85
    },
    "regions": {
-    "covered": 448,
-    "total": 579,
-    "percent": 77.37
+    "covered": 484,
+    "total": 615,
+    "percent": 78.7
    }
   },
   "crates/mantra-model/src/score_definition.rs": {
@@ -12072,6 +12293,23 @@
     "covered": 324,
     "total": 337,
     "percent": 96.14
+   }
+  },
+  "crates/mantra-model/src/spatial_fields.rs": {
+   "lines": {
+    "covered": 892,
+    "total": 973,
+    "percent": 91.68
+   },
+   "functions": {
+    "covered": 97,
+    "total": 101,
+    "percent": 96.04
+   },
+   "regions": {
+    "covered": 1480,
+    "total": 1567,
+    "percent": 94.45
    }
   },
   "crates/mantra-model/src/special_functions.rs": {
@@ -12144,19 +12382,19 @@
   },
   "crates/mantra-model/src/unit_check.rs": {
    "lines": {
-    "covered": 796,
-    "total": 866,
-    "percent": 91.92
+    "covered": 825,
+    "total": 896,
+    "percent": 92.08
    },
    "functions": {
-    "covered": 43,
-    "total": 54,
-    "percent": 79.63
+    "covered": 44,
+    "total": 56,
+    "percent": 78.57
    },
    "regions": {
-    "covered": 1465,
-    "total": 1620,
-    "percent": 90.43
+    "covered": 1499,
+    "total": 1658,
+    "percent": 90.41
    }
   },
   "crates/mantra-model/src/unit_check_tests.rs": {
@@ -13590,8 +13828,8 @@
   "crates/mantra-predictive-check/src/lib.rs": {
    "lines": {
     "covered": 1548,
-    "total": 1571,
-    "percent": 98.54
+    "total": 1575,
+    "percent": 98.29
    },
    "functions": {
     "covered": 100,
@@ -13600,8 +13838,8 @@
    },
    "regions": {
     "covered": 2134,
-    "total": 2192,
-    "percent": 97.35
+    "total": 2193,
+    "percent": 97.31
    }
   },
   "crates/mantra-predictive-check/src/multinomial_spline.rs": {
@@ -14092,9 +14330,9 @@
     "percent": 77.4
    },
    "regions": {
-    "covered": 1960,
+    "covered": 1962,
     "total": 2224,
-    "percent": 88.13
+    "percent": 88.22
    }
   },
   "crates/mantra-project/src/transfer.rs": {
@@ -14177,9 +14415,9 @@
     "percent": 95.83
    },
    "regions": {
-    "covered": 784,
+    "covered": 785,
     "total": 802,
-    "percent": 97.76
+    "percent": 97.88
    }
   },
   "crates/mantra-qsp/src/cohort.rs": {
@@ -14201,19 +14439,19 @@
   },
   "crates/mantra-qsp/src/compile.rs": {
    "lines": {
-    "covered": 566,
+    "covered": 567,
     "total": 585,
-    "percent": 96.75
+    "percent": 96.92
    },
    "functions": {
-    "covered": 59,
+    "covered": 60,
     "total": 64,
-    "percent": 92.19
+    "percent": 93.75
    },
    "regions": {
-    "covered": 780,
+    "covered": 781,
     "total": 826,
-    "percent": 94.43
+    "percent": 94.55
    }
   },
   "crates/mantra-qsp/src/equilibrium.rs": {
@@ -14456,9 +14694,9 @@
   },
   "crates/mantra-qsp/src/vp.rs": {
    "lines": {
-    "covered": 229,
+    "covered": 233,
     "total": 252,
-    "percent": 90.87
+    "percent": 92.46
    },
    "functions": {
     "covered": 33,
@@ -14466,9 +14704,9 @@
     "percent": 97.06
    },
    "regions": {
-    "covered": 272,
+    "covered": 276,
     "total": 298,
-    "percent": 91.28
+    "percent": 92.62
    }
   },
   "crates/mantra-qsp/src/vpop.rs": {
@@ -14490,19 +14728,19 @@
   },
   "crates/mantra-qsp/src/vpop_simulation.rs": {
    "lines": {
-    "covered": 297,
-    "total": 313,
-    "percent": 94.89
+    "covered": 311,
+    "total": 328,
+    "percent": 94.82
    },
    "functions": {
-    "covered": 33,
-    "total": 35,
-    "percent": 94.29
+    "covered": 35,
+    "total": 37,
+    "percent": 94.59
    },
    "regions": {
-    "covered": 440,
-    "total": 464,
-    "percent": 94.83
+    "covered": 459,
+    "total": 481,
+    "percent": 95.43
    }
   },
   "crates/mantra-qsp/src/wrc.rs": {
@@ -14622,6 +14860,40 @@
     "covered": 280,
     "total": 288,
     "percent": 97.22
+   }
+  },
+  "crates/mantra-reference/src/dae.rs": {
+   "lines": {
+    "covered": 423,
+    "total": 427,
+    "percent": 99.06
+   },
+   "functions": {
+    "covered": 61,
+    "total": 63,
+    "percent": 96.83
+   },
+   "regions": {
+    "covered": 831,
+    "total": 840,
+    "percent": 98.93
+   }
+  },
+  "crates/mantra-reference/src/dde.rs": {
+   "lines": {
+    "covered": 436,
+    "total": 438,
+    "percent": 99.54
+   },
+   "functions": {
+    "covered": 42,
+    "total": 42,
+    "percent": 100.0
+   },
+   "regions": {
+    "covered": 726,
+    "total": 737,
+    "percent": 98.51
    }
   },
   "crates/mantra-reference/src/derived_events.rs": {
@@ -15083,6 +15355,23 @@
     "percent": 100.0
    }
   },
+  "crates/mantra-reference/src/pde.rs": {
+   "lines": {
+    "covered": 209,
+    "total": 213,
+    "percent": 98.12
+   },
+   "functions": {
+    "covered": 31,
+    "total": 32,
+    "percent": 96.88
+   },
+   "regions": {
+    "covered": 426,
+    "total": 434,
+    "percent": 98.16
+   }
+  },
   "crates/mantra-reference/src/population_prior.rs": {
    "lines": {
     "covered": 244,
@@ -15166,6 +15455,23 @@
     "covered": 363,
     "total": 368,
     "percent": 98.64
+   }
+  },
+  "crates/mantra-reference/src/sde.rs": {
+   "lines": {
+    "covered": 418,
+    "total": 422,
+    "percent": 99.05
+   },
+   "functions": {
+    "covered": 56,
+    "total": 56,
+    "percent": 100.0
+   },
+   "regions": {
+    "covered": 907,
+    "total": 913,
+    "percent": 99.34
    }
   },
   "crates/mantra-reference/src/transit_absorption.rs": {
@@ -15935,9 +16241,9 @@
   },
   "crates/mantra-tui/src/agent.rs": {
    "lines": {
-    "covered": 235,
+    "covered": 237,
     "total": 247,
-    "percent": 95.14
+    "percent": 95.95
    },
    "functions": {
     "covered": 20,
@@ -15945,26 +16251,26 @@
     "percent": 83.33
    },
    "regions": {
-    "covered": 346,
+    "covered": 363,
     "total": 383,
-    "percent": 90.34
+    "percent": 94.78
    }
   },
   "crates/mantra-tui/src/app.rs": {
    "lines": {
-    "covered": 4524,
+    "covered": 4529,
     "total": 4636,
-    "percent": 97.58
+    "percent": 97.69
    },
    "functions": {
-    "covered": 406,
+    "covered": 408,
     "total": 470,
-    "percent": 86.38
+    "percent": 86.81
    },
    "regions": {
-    "covered": 7600,
+    "covered": 7621,
     "total": 7869,
-    "percent": 96.58
+    "percent": 96.85
    }
   },
   "crates/mantra-tui/src/command.rs": {
@@ -16462,9 +16768,9 @@
   },
   "crates/mantra-types/src/equilibration.rs": {
    "lines": {
-    "covered": 24,
+    "covered": 33,
     "total": 33,
-    "percent": 72.73
+    "percent": 100.0
    },
    "functions": {
     "covered": 4,
@@ -16472,16 +16778,16 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 29,
+    "covered": 35,
     "total": 35,
-    "percent": 82.86
+    "percent": 100.0
    }
   },
   "crates/mantra-types/src/lib.rs": {
    "lines": {
-    "covered": 112,
+    "covered": 114,
     "total": 114,
-    "percent": 98.25
+    "percent": 100.0
    },
    "functions": {
     "covered": 19,
@@ -16489,26 +16795,26 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 134,
+    "covered": 137,
     "total": 137,
-    "percent": 97.81
+    "percent": 100.0
    }
   },
   "crates/mantra-types/src/math.rs": {
    "lines": {
-    "covered": 112,
+    "covered": 115,
     "total": 115,
-    "percent": 97.39
+    "percent": 100.0
    },
    "functions": {
-    "covered": 30,
+    "covered": 31,
     "total": 31,
-    "percent": 96.77
+    "percent": 100.0
    },
    "regions": {
-    "covered": 188,
+    "covered": 192,
     "total": 192,
-    "percent": 97.92
+    "percent": 100.0
    }
   },
   "crates/mantra-types/src/quantile.rs": {
@@ -16530,19 +16836,19 @@
   },
   "crates/mantra-types/src/unit_definitions.rs": {
    "lines": {
-    "covered": 441,
+    "covered": 442,
     "total": 476,
-    "percent": 92.65
+    "percent": 92.86
    },
    "functions": {
-    "covered": 40,
+    "covered": 41,
     "total": 55,
-    "percent": 72.73
+    "percent": 74.55
    },
    "regions": {
-    "covered": 636,
+    "covered": 638,
     "total": 705,
-    "percent": 90.21
+    "percent": 90.5
    }
   },
   "crates/mantra-types/src/unit_definitions_tests.rs": {
@@ -16582,377 +16888,402 @@
  },
  "run": {
   "jobs": 7,
-  "wall_seconds": 1839.1
+  "wall_seconds": 2017.0
  },
  "binaries": [
   {
    "name": "mantra-postre::library_search",
-   "seconds": 1835.1,
+   "seconds": 1851.7,
    "status": 0
   },
   {
    "name": "mantra-engine::kernel_program",
-   "seconds": 803.8,
+   "seconds": 941.6,
    "status": 0
   },
   {
    "name": "mantra-postre::projpred",
-   "seconds": 682.5,
+   "seconds": 681.2,
    "status": 0
   },
   {
    "name": "mantra-information::network_forward_gradient",
-   "seconds": 601.6,
+   "seconds": 590.3,
    "status": 0
   },
   {
    "name": "mantra-kernel-jit::passes",
-   "seconds": 511.2,
+   "seconds": 521.0,
    "status": 0
   },
   {
    "name": "mantra-postre::search",
-   "seconds": 384.9,
+   "seconds": 440.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::sde_kalman_fit",
+   "seconds": 391.6,
    "status": 0
   },
   {
    "name": "mantra-screening::invariance",
-   "seconds": 356.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::mammillary_matrix_exponential_backend",
-   "seconds": 314.5,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::tape_program",
-   "seconds": 269.5,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::tsit45_jet",
-   "seconds": 268.1,
+   "seconds": 385.4,
    "status": 0
   },
   {
    "name": "mantra-screening::screen",
-   "seconds": 263.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::likelihood_library_recovery",
-   "seconds": 235.0,
+   "seconds": 354.5,
    "status": 0
   },
   {
    "name": "mantra-engine::lib",
-   "seconds": 224.7,
+   "seconds": 335.3,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::mammillary_matrix_exponential_backend",
+   "seconds": 327.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::tape_program",
+   "seconds": 288.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::tsit45_jet",
+   "seconds": 283.3,
    "status": 0
   },
   {
    "name": "mantra-cli::postre_cli",
-   "seconds": 220.6,
+   "seconds": 281.2,
    "status": 0
   },
   {
-   "name": "mantra-qsp::fit",
-   "seconds": 206.8,
+   "name": "mantra-fit::likelihood_library_recovery",
+   "seconds": 258.5,
    "status": 0
   },
   {
    "name": "mantra-information::network_reverse_gradient",
-   "seconds": 177.9,
+   "seconds": 212.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-qsp::fit",
+   "seconds": 185.9,
    "status": 0
   },
   {
    "name": "mantra-fit::lib",
-   "seconds": 163.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::generic_ode_exponential_backend",
-   "seconds": 124.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::inferred_backend_cli",
-   "seconds": 122.8,
-   "status": 0
-  },
-  {
-   "name": "mantra-qsp::wrc",
-   "seconds": 118.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::agq_grid_factor_fit",
-   "seconds": 112.0,
+   "seconds": 161.6,
    "status": 0
   },
   {
    "name": "mantra-authoring::lib",
-   "seconds": 110.9,
+   "seconds": 128.7,
    "status": 0
   },
   {
-   "name": "mantra-fit::iterative_two_stage",
-   "seconds": 96.6,
+   "name": "mantra-engine::generic_ode_exponential_backend",
+   "seconds": 123.3,
    "status": 0
   },
   {
-   "name": "mantra-fit::importance_em",
-   "seconds": 96.5,
+   "name": "mantra-fit::agq_grid_factor_fit",
+   "seconds": 116.3,
    "status": 0
   },
   {
-   "name": "mantra-discrimination::study",
-   "seconds": 91.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::network_parallel_invariance",
-   "seconds": 86.9,
+   "name": "mantra-qsp::wrc",
+   "seconds": 114.6,
    "status": 0
   },
   {
    "name": "mantra-information::closure_in_lanes",
-   "seconds": 86.5,
+   "seconds": 108.4,
    "status": 0
   },
   {
-   "name": "mantra-postre::conventional_search",
-   "seconds": 80.1,
+   "name": "mantra-discrimination::study",
+   "seconds": 107.7,
    "status": 0
   },
   {
-   "name": "mantra-fit::sir_provider",
-   "seconds": 78.5,
+   "name": "mantra-cli::inferred_backend_cli",
+   "seconds": 104.9,
    "status": 0
   },
   {
-   "name": "mantra-fit::optimizer_conformance",
-   "seconds": 77.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::frem_categorical_fit",
-   "seconds": 68.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-qsp::search",
-   "seconds": 65.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-qsp::profile",
-   "seconds": 63.6,
+   "name": "mantra-fit::importance_em",
+   "seconds": 96.7,
    "status": 0
   },
   {
    "name": "mantra-fit::saem",
-   "seconds": 63.3,
+   "seconds": 92.1,
    "status": 0
   },
   {
-   "name": "mantra-information::agq_prior_floored",
-   "seconds": 59.7,
+   "name": "mantra-fit::iterative_two_stage",
+   "seconds": 91.9,
    "status": 0
   },
   {
-   "name": "mantra-qsp::view",
-   "seconds": 55.8,
+   "name": "mantra-fit::sir_provider",
+   "seconds": 88.4,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::network_parallel_invariance",
+   "seconds": 82.3,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::optimizer_conformance",
+   "seconds": 80.0,
    "status": 0
   },
   {
    "name": "mantra-cli::discriminate_cli",
-   "seconds": 55.6,
+   "seconds": 79.1,
    "status": 0
   },
   {
-   "name": "mantra-postre::selection",
-   "seconds": 54.4,
+   "name": "mantra-qsp::profile",
+   "seconds": 77.4,
    "status": 0
   },
   {
-   "name": "mantra-cli::screening_cli",
-   "seconds": 52.6,
+   "name": "mantra-postre::conventional_search",
+   "seconds": 76.2,
    "status": 0
   },
   {
-   "name": "mantra-fit::tte_validation",
-   "seconds": 51.4,
+   "name": "mantra-qsp::search",
+   "seconds": 72.8,
    "status": 0
   },
   {
-   "name": "mantra-fit::objective_decomposition_trace",
-   "seconds": 51.1,
+   "name": "mantra-fit::frem_categorical_fit",
+   "seconds": 70.8,
    "status": 0
   },
   {
-   "name": "mantra-information::frem_trajectory_curve_closure",
-   "seconds": 50.5,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::observation_law",
-   "seconds": 49.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::posterior_stage",
-   "seconds": 45.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::multi_route_recovery",
-   "seconds": 44.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-design::analysis_prior",
-   "seconds": 44.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::hidden_markov_likelihood_cli",
-   "seconds": 43.6,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::covariate_plotset_cli",
-   "seconds": 42.9,
+   "name": "mantra-information::agq_prior_floored",
+   "seconds": 69.5,
    "status": 0
   },
   {
    "name": "mantra-fit::global_search_multistart",
-   "seconds": 41.8,
+   "seconds": 63.9,
    "status": 0
   },
   {
-   "name": "mantra-effect-discovery::engine",
-   "seconds": 41.4,
+   "name": "mantra-information::frem_trajectory_curve_closure",
+   "seconds": 60.3,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::hidden_markov_likelihood_cli",
+   "seconds": 59.4,
+   "status": 0
+  },
+  {
+   "name": "mantra-postre::selection",
+   "seconds": 55.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-qsp::view",
+   "seconds": 55.4,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::objective_decomposition_trace",
+   "seconds": 55.3,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::screening_cli",
+   "seconds": 51.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::posterior_stage",
+   "seconds": 48.4,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::tte_validation",
+   "seconds": 46.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::multi_route_recovery",
+   "seconds": 45.3,
    "status": 0
   },
   {
    "name": "mantra-cli::predictive_checks_cli",
-   "seconds": 37.3,
+   "seconds": 44.5,
    "status": 0
   },
   {
-   "name": "mantra-design::sampling_operators",
-   "seconds": 35.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::agq_first_order_nodes",
-   "seconds": 34.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::population_mixture_held_cell",
-   "seconds": 32.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::sparse_linear_solver",
-   "seconds": 32.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-identifiability::flip_flop",
-   "seconds": 31.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-evidence::mie_be",
-   "seconds": 30.8,
-   "status": 0
-  },
-  {
-   "name": "mantra-postre::methods",
-   "seconds": 30.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::derived_events",
-   "seconds": 29.5,
-   "status": 0
-  },
-  {
-   "name": "mantra-design::sampling_design",
-   "seconds": 28.2,
+   "name": "mantra-design::analysis_prior",
+   "seconds": 43.8,
    "status": 0
   },
   {
    "name": "mantra-cli::attribution",
-   "seconds": 28.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::frem_louis",
-   "seconds": 28.0,
+   "seconds": 43.5,
    "status": 0
   },
   {
    "name": "mantra-fit::population_prior",
-   "seconds": 27.4,
+   "seconds": 42.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::covariate_plotset_cli",
+   "seconds": 41.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-design::sampling_operators",
+   "seconds": 41.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-effect-discovery::engine",
+   "seconds": 40.3,
+   "status": 0
+  },
+  {
+   "name": "mantra-design::sampling_design",
+   "seconds": 39.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-postre::methods",
+   "seconds": 39.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::observation_law",
+   "seconds": 38.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-information::agq_first_order_nodes",
+   "seconds": 33.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::population_mixture_held_cell",
+   "seconds": 33.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::sparse_linear_solver",
+   "seconds": 30.2,
    "status": 0
   },
   {
    "name": "mantra-fit::saddle_reset",
-   "seconds": 26.8,
+   "seconds": 30.2,
    "status": 0
   },
   {
-   "name": "mantra-effect-discovery::workflow",
-   "seconds": 26.6,
+   "name": "mantra-fit::delay_differential_fit",
+   "seconds": 29.8,
    "status": 0
   },
   {
-   "name": "mantra-fit::stochastic_parallel_invariance",
-   "seconds": 25.5,
+   "name": "mantra-identifiability::flip_flop",
+   "seconds": 29.8,
    "status": 0
   },
   {
-   "name": "mantra-cli::tuning",
-   "seconds": 25.3,
+   "name": "mantra-evidence::mie_be",
+   "seconds": 28.4,
    "status": 0
   },
   {
-   "name": "mantra-fit::agq_mixture_fit",
-   "seconds": 25.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::stiff_solve_retries",
-   "seconds": 24.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::population_mixture_rbfgs",
-   "seconds": 24.3,
+   "name": "mantra-information::frem_louis",
+   "seconds": 27.6,
    "status": 0
   },
   {
    "name": "mantra-qsp::record_values",
-   "seconds": 24.2,
+   "seconds": 27.6,
    "status": 0
   },
   {
    "name": "mantra-reference::lib",
-   "seconds": 24.2,
+   "seconds": 27.4,
    "status": 0
   },
   {
-   "name": "mantra-engine::composite_derived_metrics",
-   "seconds": 23.2,
+   "name": "mantra-effect-discovery::workflow",
+   "seconds": 27.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::tuning",
+   "seconds": 26.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::stochastic_parallel_invariance",
+   "seconds": 26.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::agq_mixture_fit",
+   "seconds": 26.4,
+   "status": 0
+  },
+  {
+   "name": "mantra-design::mie_be_design",
+   "seconds": 26.2,
    "status": 0
   },
   {
    "name": "mantra-engine::likelihood_library",
-   "seconds": 22.2,
+   "seconds": 25.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-kernel-jit::tape_solves",
+   "seconds": 25.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::global_search_structured",
+   "seconds": 24.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::stiff_solve_retries",
+   "seconds": 24.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::hidden_markov_fit",
+   "seconds": 24.4,
+   "status": 0
+  },
+  {
+   "name": "mantra-postre::missing",
+   "seconds": 23.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::structured_optimizers",
+   "seconds": 22.5,
    "status": 0
   },
   {
@@ -16961,268 +17292,233 @@
    "status": 0
   },
   {
-   "name": "mantra-cli::status_snapshot_cli",
-   "seconds": 21.6,
+   "name": "mantra-engine::hidden_markov_cold_starts",
+   "seconds": 21.5,
    "status": 0
   },
   {
-   "name": "mantra-cli::progress_cli",
-   "seconds": 20.5,
-   "status": 0
-  },
-  {
-   "name": "mantra-kernel-jit::tape_solves",
-   "seconds": 20.4,
+   "name": "mantra-fit::population_mixture_rbfgs",
+   "seconds": 21.4,
    "status": 0
   },
   {
    "name": "mantra-information::lib",
-   "seconds": 20.3,
+   "seconds": 20.8,
    "status": 0
   },
   {
-   "name": "mantra-fit::global_search_structured",
-   "seconds": 20.1,
+   "name": "mantra-cli::status_snapshot_cli",
+   "seconds": 20.6,
    "status": 0
   },
   {
-   "name": "mantra-design::mie_be_design",
-   "seconds": 19.9,
+   "name": "mantra-cli::progress_cli",
+   "seconds": 20.2,
    "status": 0
   },
   {
    "name": "mantra-discrimination::accelerators",
-   "seconds": 19.9,
+   "seconds": 19.6,
    "status": 0
   },
   {
-   "name": "mantra-postre::missing",
-   "seconds": 19.5,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::hidden_markov_fit",
-   "seconds": 18.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::hidden_markov_cold_starts",
-   "seconds": 18.5,
+   "name": "mantra-engine::composite_derived_metrics",
+   "seconds": 19.3,
    "status": 0
   },
   {
    "name": "mantra-engine::ode_lanes",
-   "seconds": 17.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::affine_split",
-   "seconds": 17.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-design::composite_criteria",
-   "seconds": 16.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::saem_records",
-   "seconds": 16.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-postre::frem_bank",
-   "seconds": 16.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::structured_optimizers",
-   "seconds": 16.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::fit_lowers_once",
-   "seconds": 15.9,
+   "seconds": 19.3,
    "status": 0
   },
   {
    "name": "mantra-postre::reference",
-   "seconds": 14.3,
+   "seconds": 18.6,
    "status": 0
   },
   {
-   "name": "mantra-fit::fit_reads_numbers",
-   "seconds": 14.2,
+   "name": "mantra-design::virtual_population",
+   "seconds": 18.5,
    "status": 0
   },
   {
-   "name": "mantra-postre::refit_branches",
-   "seconds": 13.3,
+   "name": "mantra-fit::saem_records",
+   "seconds": 17.6,
    "status": 0
   },
   {
    "name": "mantra-aggregation::fit",
-   "seconds": 13.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-explore::block_evaluations",
-   "seconds": 13.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::uncertainty_ensemble",
-   "seconds": 13.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-benchmark::actual_data",
-   "seconds": 12.8,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::effect_discovery_cli",
-   "seconds": 12.6,
-   "status": 0
-  },
-  {
-   "name": "mantra-postre::augment",
-   "seconds": 12.5,
-   "status": 0
-  },
-  {
-   "name": "mantra-identifiability::post_fit",
-   "seconds": 12.4,
+   "seconds": 17.4,
    "status": 0
   },
   {
    "name": "mantra-exchange::petab_import",
+   "seconds": 17.3,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::fit_lowers_once",
+   "seconds": 15.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-benchmark::actual_data",
+   "seconds": 14.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::fit_reads_numbers",
+   "seconds": 14.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-identifiability::post_fit",
+   "seconds": 14.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-postre::frem_bank",
+   "seconds": 14.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-screening::catalog_v2",
+   "seconds": 14.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-design::composite_criteria",
+   "seconds": 14.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-postre::refit_branches",
+   "seconds": 13.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::uncertainty_ensemble",
+   "seconds": 12.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-explore::block_evaluations",
    "seconds": 12.2,
    "status": 0
   },
   {
    "name": "mantra-qsp::reduction",
-   "seconds": 11.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-screening::catalog_v2",
-   "seconds": 11.8,
-   "status": 0
-  },
-  {
-   "name": "mantra-postre::shared_axes",
-   "seconds": 11.6,
-   "status": 0
-  },
-  {
-   "name": "mantra-model::lib",
-   "seconds": 10.6,
+   "seconds": 12.1,
    "status": 0
   },
   {
    "name": "mantra-fit::posterior_predictive",
-   "seconds": 9.9,
+   "seconds": 11.6,
    "status": 0
   },
   {
-   "name": "mantra-fit::residual_effect_binding_fit",
-   "seconds": 9.7,
+   "name": "mantra-engine::affine_split",
+   "seconds": 11.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::derived_events",
+   "seconds": 11.4,
+   "status": 0
+  },
+  {
+   "name": "mantra-postre::augment",
+   "seconds": 11.1,
    "status": 0
   },
   {
    "name": "mantra-fit::execution_layer",
-   "seconds": 9.5,
+   "seconds": 11.0,
    "status": 0
   },
   {
-   "name": "mantra-causal-er::end_to_end",
-   "seconds": 9.4,
+   "name": "mantra-postre::shared_axes",
+   "seconds": 11.0,
    "status": 0
   },
   {
-   "name": "mantra-cli::design_cli",
-   "seconds": 9.4,
+   "name": "mantra-cli::objective_decomposition_cli",
+   "seconds": 10.4,
    "status": 0
   },
   {
-   "name": "mantra-plot::catalog",
-   "seconds": 9.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::conventional_trust_region_fit",
-   "seconds": 9.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-predictive-check::state_occupancy_check",
-   "seconds": 9.0,
+   "name": "mantra-model::lib",
+   "seconds": 10.2,
    "status": 0
   },
   {
    "name": "mantra-fit::frem_ordinal_fit",
+   "seconds": 10.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-screening::stage_branches",
+   "seconds": 9.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::effect_discovery_cli",
+   "seconds": 9.4,
+   "status": 0
+  },
+  {
+   "name": "mantra-plot::lib",
+   "seconds": 9.4,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::omega_sigma_recovery",
+   "seconds": 8.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-plot::catalog",
    "seconds": 8.9,
    "status": 0
   },
   {
    "name": "mantra-cli::design_mie_be_cli",
-   "seconds": 8.8,
+   "seconds": 8.6,
    "status": 0
   },
   {
-   "name": "mantra-engine::decision_sensitivity_fd",
-   "seconds": 8.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::design_sampling_cli",
-   "seconds": 8.5,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::agq_grid_factor",
-   "seconds": 8.5,
+   "name": "mantra-postre::selection_branches",
+   "seconds": 8.6,
    "status": 0
   },
   {
    "name": "mantra-cli::covariate_search_cli",
-   "seconds": 8.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::objective_decomposition_cli",
-   "seconds": 8.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-screening::covariate_score",
    "seconds": 8.3,
    "status": 0
   },
   {
-   "name": "mantra-cli::project_stage2",
-   "seconds": 8.2,
+   "name": "mantra-cli::design_sampling_cli",
+   "seconds": 8.1,
    "status": 0
   },
   {
-   "name": "mantra-tui::endpoints",
+   "name": "mantra-information::agq_grid_factor",
+   "seconds": 8.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::residual_effect_binding_fit",
    "seconds": 7.9,
    "status": 0
   },
   {
-   "name": "mantra-cli::project_cli",
-   "seconds": 7.8,
+   "name": "mantra-screening::covariate_score",
+   "seconds": 7.9,
    "status": 0
   },
   {
-   "name": "mantra-cli::project_stage3",
-   "seconds": 7.8,
-   "status": 0
-  },
-  {
-   "name": "mantra-screening::stage_branches",
-   "seconds": 7.8,
+   "name": "mantra-screening::failed_fit",
+   "seconds": 7.9,
    "status": 0
   },
   {
@@ -17231,8 +17527,28 @@
    "status": 0
   },
   {
-   "name": "mantra-fit::omega_sigma_recovery",
+   "name": "mantra-causal-er::end_to_end",
    "seconds": 7.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::relaxed_reductions",
+   "seconds": 7.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::series_covariate_binding",
+   "seconds": 7.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::design_cli",
+   "seconds": 7.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::decision_sensitivity_fd",
+   "seconds": 7.5,
    "status": 0
   },
   {
@@ -17241,103 +17557,83 @@
    "status": 0
   },
   {
-   "name": "mantra-postre::refit",
-   "seconds": 7.5,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::nested_group_hub_profiled_spike",
+   "name": "mantra-cli::model_authoring_ux",
    "seconds": 7.4,
    "status": 0
   },
   {
-   "name": "mantra-fit::series_covariate_binding",
-   "seconds": 7.4,
+   "name": "mantra-cli::remote_jobs",
+   "seconds": 7.3,
    "status": 0
   },
   {
-   "name": "mantra-screening::covariate_score_branches",
+   "name": "mantra-fit::conventional_trust_region_fit",
    "seconds": 7.3,
    "status": 0
   },
   {
    "name": "mantra-engine::factored_joint_sweep",
-   "seconds": 7.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::agq_scope_lifts",
-   "seconds": 7.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-postre::selection_branches",
-   "seconds": 7.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-geometry::lib",
-   "seconds": 7.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-tui::coverage_requests",
-   "seconds": 7.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::remote_jobs",
-   "seconds": 6.8,
+   "seconds": 7.0,
    "status": 0
   },
   {
    "name": "mantra-postre::methods_branches",
-   "seconds": 6.8,
-   "status": 0
-  },
-  {
-   "name": "mantra-screening::occasion",
-   "seconds": 6.8,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::relaxed_reductions",
-   "seconds": 6.7,
+   "seconds": 7.0,
    "status": 0
   },
   {
    "name": "mantra-engine::higher_order_tapes",
-   "seconds": 6.6,
+   "seconds": 6.9,
    "status": 0
   },
   {
-   "name": "mantra-fit::bounded_variability_recovery",
-   "seconds": 6.6,
+   "name": "mantra-fit::nested_group_hub_profiled_spike",
+   "seconds": 6.9,
    "status": 0
   },
   {
-   "name": "mantra-cli::model_authoring_ux",
+   "name": "mantra-screening::occasion",
+   "seconds": 6.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::project_cli",
+   "seconds": 6.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-information::agq_scope_lifts",
+   "seconds": 6.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-predictive-check::state_occupancy_check",
+   "seconds": 6.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-frem::lib",
+   "seconds": 6.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::coverage_requests",
+   "seconds": 6.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-screening::covariate_score_branches",
    "seconds": 6.5,
    "status": 0
   },
   {
-   "name": "mantra-engine::telemetry_isolation",
-   "seconds": 6.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::geometry_cli",
-   "seconds": 6.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-screening::failed_fit",
+   "name": "mantra-cli::model_events_cli",
    "seconds": 6.2,
    "status": 0
   },
   {
-   "name": "mantra-cli::figures_cli",
-   "seconds": 6.1,
+   "name": "mantra-geometry::lib",
+   "seconds": 6.2,
    "status": 0
   },
   {
@@ -17346,138 +17642,173 @@
    "status": 0
   },
   {
-   "name": "mantra-cli::observed_lag_likelihood_cli",
-   "seconds": 5.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::residual_effect_binding_recovery",
-   "seconds": 5.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::model_events_cli",
-   "seconds": 5.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::qsp_cli",
-   "seconds": 5.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::block_evaluation_readers",
-   "seconds": 5.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::fit_pipeline",
-   "seconds": 5.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-frem::lib",
-   "seconds": 5.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-design::sampling_constraints",
-   "seconds": 5.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::frem_fit",
-   "seconds": 5.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::fit_structured_cli",
-   "seconds": 5.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-plot::lib",
-   "seconds": 5.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-screening::covariate_search_conditional",
-   "seconds": 4.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::agq_gradient",
-   "seconds": 4.8,
-   "status": 0
-  },
-  {
-   "name": "mantra-project::archive",
-   "seconds": 4.8,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::aggregate_cli",
-   "seconds": 4.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::unit_scaling",
-   "seconds": 4.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-tui::workflow",
-   "seconds": 4.6,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::group_chain_fit",
-   "seconds": 4.5,
+   "name": "mantra-fit::bounded_variability_recovery",
+   "seconds": 6.1,
    "status": 0
   },
   {
    "name": "mantra-fit::group_chain_uncertainty",
-   "seconds": 4.5,
+   "seconds": 6.1,
    "status": 0
   },
   {
-   "name": "mantra-model::population_values",
-   "seconds": 4.4,
+   "name": "mantra-cli::observed_lag_likelihood_cli",
+   "seconds": 6.0,
    "status": 0
   },
   {
-   "name": "mantra-cli::document_cli_leaves",
-   "seconds": 4.2,
+   "name": "mantra-cli::project_views",
+   "seconds": 5.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::residual_effect_binding_recovery",
+   "seconds": 5.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-information::agq_gradient",
+   "seconds": 5.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::endpoints",
+   "seconds": 5.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::block_evaluation_readers",
+   "seconds": 5.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::geometry_cli",
+   "seconds": 5.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::fit_pipeline",
+   "seconds": 5.4,
+   "status": 0
+  },
+  {
+   "name": "mantra-project::archive",
+   "seconds": 5.3,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::frem_fit",
+   "seconds": 5.2,
    "status": 0
   },
   {
    "name": "mantra-fit::multi_endpoint",
-   "seconds": 4.1,
+   "seconds": 5.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::figures_cli",
+   "seconds": 5.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::spatial_fields",
+   "seconds": 4.9,
    "status": 0
   },
   {
    "name": "mantra-screening::project_branches",
+   "seconds": 4.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::qsp_cli",
+   "seconds": 4.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-postre::refit",
+   "seconds": 4.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::exchange_cli",
+   "seconds": 4.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::fit_structured_cli",
+   "seconds": 4.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::omega_sigma_leaf_cli",
+   "seconds": 4.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::telemetry_isolation",
+   "seconds": 4.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::unit_scaling",
+   "seconds": 4.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::sde_kalman",
+   "seconds": 4.4,
+   "status": 0
+  },
+  {
+   "name": "mantra-project::contract",
+   "seconds": 4.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-screening::covariate_search_conditional",
+   "seconds": 4.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::aggregate_cli",
    "seconds": 4.1,
    "status": 0
   },
   {
-   "name": "mantra-tuning::library",
-   "seconds": 4.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::frem_categorical_closure",
+   "name": "mantra-cli::optimizer_catalog_cli",
    "seconds": 4.0,
    "status": 0
   },
   {
-   "name": "mantra-cli::reduce_cli",
-   "seconds": 3.9,
+   "name": "mantra-fit::group_chain_fit",
+   "seconds": 4.0,
    "status": 0
   },
   {
    "name": "mantra-postre::individual",
-   "seconds": 3.9,
+   "seconds": 4.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-design::sampling_constraints",
+   "seconds": 3.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-information::frem_categorical_closure",
+   "seconds": 3.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-project::gc",
+   "seconds": 3.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::reduce_cli",
+   "seconds": 3.7,
    "status": 0
   },
   {
@@ -17486,32 +17817,22 @@
    "status": 0
   },
   {
+   "name": "mantra-cli::frem_cli",
+   "seconds": 3.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::dae_index1",
+   "seconds": 3.4,
+   "status": 0
+  },
+  {
    "name": "mantra-fit::network_uncertainty",
-   "seconds": 3.7,
+   "seconds": 3.4,
    "status": 0
   },
   {
-   "name": "mantra-information::score_test",
-   "seconds": 3.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::document_cli",
-   "seconds": 3.6,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::model_cli",
-   "seconds": 3.5,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::omega_sigma_leaf_cli",
-   "seconds": 3.5,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::explore_cli",
+   "name": "mantra-screening::unavailable_comparisons",
    "seconds": 3.4,
    "status": 0
   },
@@ -17526,53 +17847,83 @@
    "status": 0
   },
   {
-   "name": "mantra-project::store",
-   "seconds": 3.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::hidden_markov_gap",
-   "seconds": 3.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::segmented_fit",
-   "seconds": 3.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::group_occasion_fit",
-   "seconds": 2.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-model::tape_program",
-   "seconds": 2.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-project::gc",
-   "seconds": 2.8,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::project_views",
-   "seconds": 2.7,
+   "name": "mantra-cli::project_stage2",
+   "seconds": 3.3,
    "status": 0
   },
   {
    "name": "mantra-design::optimize",
-   "seconds": 2.7,
+   "seconds": 3.3,
    "status": 0
   },
   {
-   "name": "mantra-postre::follow_branches",
-   "seconds": 2.7,
+   "name": "mantra-tui::workflow",
+   "seconds": 3.3,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::document_cli_leaves",
+   "seconds": 3.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::occasion_dose_paths_golden",
+   "seconds": 3.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-information::score_test",
+   "seconds": 3.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-model::population_values",
+   "seconds": 3.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::importance_sampling",
+   "seconds": 3.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::request",
+   "seconds": 3.0,
    "status": 0
   },
   {
    "name": "mantra-cli::artifact_lineage_cli",
-   "seconds": 2.6,
+   "seconds": 2.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::document_cli",
+   "seconds": 2.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::explore_cli",
+   "seconds": 2.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::posterior_sampling_cli",
+   "seconds": 2.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::hidden_markov_gap",
+   "seconds": 2.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::group_occasion_fit",
+   "seconds": 2.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::document_cli_surface",
+   "seconds": 2.7,
    "status": 0
   },
   {
@@ -17581,17 +17932,22 @@
    "status": 0
   },
   {
-   "name": "mantra-cli::posterior_sampling_cli",
+   "name": "mantra-cli::plot_kinds_cli",
    "seconds": 2.6,
    "status": 0
   },
   {
-   "name": "mantra-engine::occasion_dose_paths_golden",
+   "name": "mantra-fit::agq_fit",
    "seconds": 2.6,
    "status": 0
   },
   {
-   "name": "mantra-fit::importance_sampling",
+   "name": "mantra-cli::project_stage3",
+   "seconds": 2.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::simulate_cli",
    "seconds": 2.5,
    "status": 0
   },
@@ -17601,7 +17957,7 @@
    "status": 0
   },
   {
-   "name": "mantra-cli::benchmark_fit_cli",
+   "name": "mantra-cli::jobs_cli",
    "seconds": 2.4,
    "status": 0
   },
@@ -17611,23 +17967,13 @@
    "status": 0
   },
   {
-   "name": "mantra-cli::simulate_cli",
+   "name": "mantra-cli::model_cli",
    "seconds": 2.4,
    "status": 0
   },
   {
-   "name": "mantra-project::comparison",
+   "name": "mantra-tui::usability",
    "seconds": 2.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-screening::unavailable_comparisons",
-   "seconds": 2.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::checkpointed_adjoint_fit",
-   "seconds": 2.3,
    "status": 0
   },
   {
@@ -17636,92 +17982,92 @@
    "status": 0
   },
   {
-   "name": "mantra-tui::remote",
+   "name": "mantra-model::tape_program",
    "seconds": 2.3,
    "status": 0
   },
   {
-   "name": "mantra-cli::agq_cli",
+   "name": "mantra-postre::follow_branches",
+   "seconds": 2.3,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::checkpointed_adjoint_fit",
    "seconds": 2.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::document_cli_surface",
-   "seconds": 2.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-sites::edges",
-   "seconds": 2.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::frem_cli",
-   "seconds": 2.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::optimizer_catalog_cli",
-   "seconds": 2.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::state_dependent_dosing_absorption",
-   "seconds": 2.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::agq_fit",
-   "seconds": 2.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::plan_binding",
-   "seconds": 2.1,
    "status": 0
   },
   {
    "name": "mantra-benchmark::synthetic",
-   "seconds": 2.0,
+   "seconds": 2.1,
    "status": 0
   },
   {
    "name": "mantra-cli::bind_data_cli",
-   "seconds": 2.0,
+   "seconds": 2.1,
    "status": 0
   },
   {
-   "name": "mantra-fit::conditional_hessian_audit_structured",
-   "seconds": 2.0,
+   "name": "mantra-design::uncertainty",
+   "seconds": 2.1,
    "status": 0
   },
   {
    "name": "mantra-fit::factored_joint_pass",
+   "seconds": 2.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::agq_cli",
    "seconds": 2.0,
    "status": 0
   },
   {
-   "name": "mantra-project::stage2_edges",
+   "name": "mantra-cli::benchmark_fit_cli",
    "seconds": 2.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-project::store",
+   "seconds": 2.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::coverage_dispatch",
+   "seconds": 2.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::frem_value",
+   "seconds": 1.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::group_occasion_recovery",
+   "seconds": 1.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-plot-render::surface",
+   "seconds": 1.9,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::compare_edges",
+   "seconds": 1.9,
    "status": 0
   },
   {
    "name": "mantra-cli::bundle_status_and_flags_cli",
-   "seconds": 1.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::jobs_cli",
-   "seconds": 1.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-project::errors",
-   "seconds": 1.9,
+   "seconds": 1.8,
    "status": 0
   },
   {
    "name": "mantra-cli::covariate_screening_cli",
+   "seconds": 1.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::global_search_cli",
    "seconds": 1.8,
    "status": 0
   },
@@ -17731,28 +18077,43 @@
    "status": 0
   },
   {
-   "name": "mantra-engine::frem_value",
-   "seconds": 1.8,
-   "status": 0
-  },
-  {
    "name": "mantra-engine::hidden_markov_expression_logits",
    "seconds": 1.8,
    "status": 0
   },
   {
-   "name": "mantra-engine::hidden_markov_simulation",
+   "name": "mantra-engine::state_dependent_dosing_absorption",
    "seconds": 1.8,
    "status": 0
   },
   {
-   "name": "mantra-plot::surface",
+   "name": "mantra-fit::global_search_ess",
    "seconds": 1.8,
    "status": 0
   },
   {
-   "name": "mantra-screening::covariate_score_shapes",
+   "name": "mantra-fit::segmented_fit",
    "seconds": 1.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-project::comparison",
+   "seconds": 1.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-project::errors",
+   "seconds": 1.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::saem_cli",
+   "seconds": 1.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-design::sampling_paths",
+   "seconds": 1.7,
    "status": 0
   },
   {
@@ -17761,52 +18122,97 @@
    "status": 0
   },
   {
-   "name": "mantra-engine::hidden_markov_censoring",
+   "name": "mantra-engine::hidden_markov_simulation",
    "seconds": 1.7,
    "status": 0
   },
   {
-   "name": "mantra-fit::fit_in_lanes",
+   "name": "mantra-fit::plan_binding",
    "seconds": 1.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-plot-render::surface",
-   "seconds": 1.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::bundle_cli",
-   "seconds": 1.6,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::saem_cli",
-   "seconds": 1.6,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::global_search_ess",
-   "seconds": 1.6,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::group_occasion_recovery",
-   "seconds": 1.6,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::ordered_time",
-   "seconds": 1.6,
    "status": 0
   },
   {
    "name": "mantra-qsp::abc",
+   "seconds": 1.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-screening::covariate_score_group_confirm",
+   "seconds": 1.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-screening::covariate_score_shapes",
+   "seconds": 1.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::compare",
+   "seconds": 1.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-aggregation::hierarchy",
    "seconds": 1.6,
    "status": 0
   },
   {
-   "name": "mantra-fit::group_held",
+   "name": "mantra-cli::iterative_two_stage_cli",
+   "seconds": 1.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::plot_analysis_cli",
+   "seconds": 1.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::derived_metrics",
+   "seconds": 1.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::hidden_markov_censoring",
+   "seconds": 1.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::conditional_hessian_audit_structured",
+   "seconds": 1.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::fit_in_lanes",
+   "seconds": 1.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::figures",
+   "seconds": 1.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::remote",
+   "seconds": 1.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-tuning::library",
+   "seconds": 1.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::conditional_hessian_audit_cli",
+   "seconds": 1.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::evaluate_point_cli",
+   "seconds": 1.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::model_events_execution",
    "seconds": 1.5,
    "status": 0
   },
@@ -17821,22 +18227,12 @@
    "status": 0
   },
   {
-   "name": "mantra-qsp::reduction_refusals",
-   "seconds": 1.5,
-   "status": 0
-  },
-  {
-   "name": "mantra-tui::request",
-   "seconds": 1.5,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::global_search_cli",
+   "name": "mantra-cli::bundle_cli",
    "seconds": 1.4,
    "status": 0
   },
   {
-   "name": "mantra-cli::plot_analysis_cli",
+   "name": "mantra-cli::mie_be_cli",
    "seconds": 1.4,
    "status": 0
   },
@@ -17846,52 +18242,42 @@
    "status": 0
   },
   {
-   "name": "mantra-fit::global_search_fit",
-   "seconds": 1.4,
-   "status": 0
-  },
-  {
    "name": "mantra-information::frem_ordinal_closure",
    "seconds": 1.4,
    "status": 0
   },
   {
-   "name": "mantra-screening::covariate_score_group_confirm",
+   "name": "mantra-information::ordered_time",
    "seconds": 1.4,
    "status": 0
   },
   {
-   "name": "mantra-tui::compare_edges",
+   "name": "mantra-project::stage2_edges",
    "seconds": 1.4,
    "status": 0
   },
   {
-   "name": "mantra-tui::observation_profiles",
+   "name": "mantra-sites::edges",
    "seconds": 1.4,
    "status": 0
   },
   {
-   "name": "mantra-aggregation::hierarchy",
+   "name": "mantra-cli::inspect_segmentation_cli",
    "seconds": 1.3,
    "status": 0
   },
   {
-   "name": "mantra-cli::latent_coordinates_cli",
+   "name": "mantra-design::multi_objective",
    "seconds": 1.3,
    "status": 0
   },
   {
-   "name": "mantra-cli::mie_be_cli",
+   "name": "mantra-engine::hidden_markov_derivatives",
    "seconds": 1.3,
    "status": 0
   },
   {
-   "name": "mantra-design::uncertainty",
-   "seconds": 1.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::model_events_execution",
+   "name": "mantra-fit::global_search_fit",
    "seconds": 1.3,
    "status": 0
   },
@@ -17906,11 +18292,6 @@
    "status": 0
   },
   {
-   "name": "mantra-tui::consistency",
-   "seconds": 1.3,
-   "status": 0
-  },
-  {
    "name": "mantra-benchmark::structured",
    "seconds": 1.2,
    "status": 0
@@ -17921,52 +18302,12 @@
    "status": 0
   },
   {
-   "name": "mantra-cli::iterative_two_stage_cli",
+   "name": "mantra-cli::document_adapters_cli",
    "seconds": 1.2,
    "status": 0
   },
   {
-   "name": "mantra-cli::mixed_likelihood_cli",
-   "seconds": 1.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::objective_decomposition_inputs_cli",
-   "seconds": 1.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::derived_metrics",
-   "seconds": 1.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::explicit_pair_limits",
-   "seconds": 1.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::hidden_markov_derivatives",
-   "seconds": 1.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::global_search_scale_profile",
-   "seconds": 1.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::agq_mixture",
-   "seconds": 1.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::held_covariance_cell_gradient",
-   "seconds": 1.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-model::semantic_hash_golden",
+   "name": "mantra-cli::stopping_policy_cli",
    "seconds": 1.2,
    "status": 0
   },
@@ -17976,93 +18317,83 @@
    "status": 0
   },
   {
-   "name": "mantra-project::authoring",
+   "name": "mantra-tui::binary",
    "seconds": 1.2,
    "status": 0
   },
   {
-   "name": "mantra-project::workflows",
-   "seconds": 1.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-tui::coverage_dispatch",
-   "seconds": 1.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::document_adapters_cli",
+   "name": "mantra-cli::fit_group_occasion_cli",
    "seconds": 1.1,
    "status": 0
   },
   {
-   "name": "mantra-cli::plot_kinds_cli",
+   "name": "mantra-cli::latent_coordinates_cli",
    "seconds": 1.1,
    "status": 0
   },
   {
-   "name": "mantra-cli::schema_cli",
+   "name": "mantra-cli::mixed_likelihood_cli",
    "seconds": 1.1,
    "status": 0
   },
   {
-   "name": "mantra-cli::stopping_policy_cli",
+   "name": "mantra-engine::adjoint_qsp_paths",
    "seconds": 1.1,
    "status": 0
   },
   {
-   "name": "mantra-cli::uncertainty_and_group_bundles_cli",
+   "name": "mantra-engine::explicit_pair_limits",
    "seconds": 1.1,
    "status": 0
   },
   {
-   "name": "mantra-design::multi_objective",
+   "name": "mantra-fit::global_search_scale_profile",
    "seconds": 1.1,
    "status": 0
   },
   {
-   "name": "mantra-engine::multi_route_generic_ode",
+   "name": "mantra-fit::group_fit",
    "seconds": 1.1,
    "status": 0
   },
   {
-   "name": "mantra-project::comparison_branches",
+   "name": "mantra-fit::group_held",
    "seconds": 1.1,
    "status": 0
   },
   {
-   "name": "mantra-project::contract",
+   "name": "mantra-fit::nuts_kernel",
    "seconds": 1.1,
    "status": 0
   },
   {
-   "name": "mantra-tui::compare",
+   "name": "mantra-information::agq_mixture",
    "seconds": 1.1,
    "status": 0
   },
   {
-   "name": "mantra-tui::usability",
+   "name": "mantra-plot::surface",
    "seconds": 1.1,
    "status": 0
   },
   {
-   "name": "mantra-cli::conventional_trust_region_cli",
-   "seconds": 1.0,
+   "name": "mantra-postre::export",
+   "seconds": 1.1,
    "status": 0
   },
   {
-   "name": "mantra-cli::identifiability_cli",
-   "seconds": 1.0,
+   "name": "mantra-predictive-check::vpc_sources",
+   "seconds": 1.1,
    "status": 0
   },
   {
-   "name": "mantra-cli::inspect_segmentation_cli",
-   "seconds": 1.0,
+   "name": "mantra-project::views",
+   "seconds": 1.1,
    "status": 0
   },
   {
-   "name": "mantra-cli::plot_flags_cli",
-   "seconds": 1.0,
+   "name": "mantra-qsp::reduction_refusals",
+   "seconds": 1.1,
    "status": 0
   },
   {
@@ -18071,17 +18402,12 @@
    "status": 0
   },
   {
-   "name": "mantra-design::sampling_paths",
+   "name": "mantra-cli::saddle_audit_cli",
    "seconds": 1.0,
    "status": 0
   },
   {
-   "name": "mantra-engine::hidden_markov_shared_chain",
-   "seconds": 1.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::group_fit",
+   "name": "mantra-engine::multi_route_generic_ode",
    "seconds": 1.0,
    "status": 0
   },
@@ -18101,22 +18427,32 @@
    "status": 0
   },
   {
+   "name": "mantra-information::held_covariance_cell_gradient",
+   "seconds": 1.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-model::semantic_hash_golden",
+   "seconds": 1.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-postre::bank",
+   "seconds": 1.0,
+   "status": 0
+  },
+  {
    "name": "mantra-postre::fixed_axis",
    "seconds": 1.0,
    "status": 0
   },
   {
-   "name": "mantra-predictive-check::opnca_adapter",
+   "name": "mantra-tui::comparison_roles",
    "seconds": 1.0,
    "status": 0
   },
   {
-   "name": "mantra-predictive-check::vpc_sources",
-   "seconds": 1.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-project::views",
+   "name": "mantra-tui::coverage_gaps",
    "seconds": 1.0,
    "status": 0
   },
@@ -18126,12 +18462,12 @@
    "status": 0
   },
   {
-   "name": "mantra-cli::first_order_cli",
+   "name": "mantra-cli::goodness_of_fit_epred",
    "seconds": 0.9,
    "status": 0
   },
   {
-   "name": "mantra-cli::observation_profiles_cli",
+   "name": "mantra-cli::objective_decomposition_inputs_cli",
    "seconds": 0.9,
    "status": 0
   },
@@ -18141,32 +18477,7 @@
    "status": 0
   },
   {
-   "name": "mantra-cli::project_gc",
-   "seconds": 0.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::saddle_audit_cli",
-   "seconds": 0.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-design::units",
-   "seconds": 0.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::agq_reference",
-   "seconds": 0.9,
-   "status": 0
-  },
-  {
    "name": "mantra-engine::conditional_sampler",
-   "seconds": 0.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::frem_trajectory_curve",
    "seconds": 0.9,
    "status": 0
   },
@@ -18176,32 +18487,12 @@
    "status": 0
   },
   {
-   "name": "mantra-engine::occasion_series_covariates",
+   "name": "mantra-fit::nonparametric_stage",
    "seconds": 0.9,
    "status": 0
   },
   {
-   "name": "mantra-fit::nuts_kernel",
-   "seconds": 0.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::frem_closure",
-   "seconds": 0.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-postre::bank",
-   "seconds": 0.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-postre::export",
-   "seconds": 0.9,
-   "status": 0
-  },
-  {
-   "name": "mantra-postre::individual_branches",
+   "name": "mantra-project::authoring",
    "seconds": 0.9,
    "status": 0
   },
@@ -18211,27 +18502,52 @@
    "status": 0
   },
   {
-   "name": "mantra-tui::data_preview",
+   "name": "mantra-tui::authoring",
    "seconds": 0.9,
    "status": 0
   },
   {
-   "name": "mantra-cli::evaluate_point_cli",
+   "name": "mantra-aggregation::reports",
    "seconds": 0.8,
    "status": 0
   },
   {
-   "name": "mantra-cli::fit_group_occasion_cli",
+   "name": "mantra-api::profile_probes",
    "seconds": 0.8,
    "status": 0
   },
   {
-   "name": "mantra-cli::held_parameter_cli",
+   "name": "mantra-cli::causal_er_cli",
    "seconds": 0.8,
    "status": 0
   },
   {
-   "name": "mantra-cli::outputs_cli",
+   "name": "mantra-cli::checkpoint_resume_cli",
+   "seconds": 0.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::conventional_trust_region_cli",
+   "seconds": 0.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::first_order_cli",
+   "seconds": 0.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::model_migration",
+   "seconds": 0.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::multi_endpoint_cli",
+   "seconds": 0.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::uncertainty_and_group_bundles_cli",
    "seconds": 0.8,
    "status": 0
   },
@@ -18241,22 +18557,22 @@
    "status": 0
   },
   {
-   "name": "mantra-design::sampling_criteria",
+   "name": "mantra-engine::adjoint_events_clocks",
    "seconds": 0.8,
    "status": 0
   },
   {
-   "name": "mantra-design::sampling_worlds",
+   "name": "mantra-engine::agq_reference",
    "seconds": 0.8,
    "status": 0
   },
   {
-   "name": "mantra-engine::adjoint_qsp_paths",
+   "name": "mantra-engine::frem_ordinal_value",
    "seconds": 0.8,
    "status": 0
   },
   {
-   "name": "mantra-engine::occasion_kernel_derivatives",
+   "name": "mantra-engine::frem_trajectory_curve",
    "seconds": 0.8,
    "status": 0
   },
@@ -18276,47 +18592,42 @@
    "status": 0
   },
   {
-   "name": "mantra-fit::nonparametric_stage",
+   "name": "mantra-information::frem_closure",
    "seconds": 0.8,
    "status": 0
   },
   {
-   "name": "mantra-geometry::block_evaluations",
+   "name": "mantra-information::parameter_relations",
    "seconds": 0.8,
    "status": 0
   },
   {
-   "name": "mantra-tui::binary",
+   "name": "mantra-predictive-check::opnca_adapter",
    "seconds": 0.8,
    "status": 0
   },
   {
-   "name": "mantra-cli::checkpoint_resume_cli",
+   "name": "mantra-tui::consistency",
+   "seconds": 0.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::observation_profiles",
+   "seconds": 0.8,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::catalog_cli",
    "seconds": 0.7,
    "status": 0
   },
   {
-   "name": "mantra-cli::conditional_hessian_audit_cli",
+   "name": "mantra-cli::design_vpop_cli",
    "seconds": 0.7,
    "status": 0
   },
   {
-   "name": "mantra-cli::covariate_plot_cli",
-   "seconds": 0.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::fixed_effect_geometry_cli",
-   "seconds": 0.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::goodness_of_fit_epred",
-   "seconds": 0.7,
-   "status": 0
-  },
-  {
-   "name": "mantra-cli::plot_grouping_cli",
+   "name": "mantra-cli::schema_cli",
    "seconds": 0.7,
    "status": 0
   },
@@ -18326,12 +18637,22 @@
    "status": 0
   },
   {
-   "name": "mantra-engine::mixed_likelihood_library",
+   "name": "mantra-engine::hidden_markov_shared_chain",
    "seconds": 0.7,
    "status": 0
   },
   {
-   "name": "mantra-engine::model_events_guards",
+   "name": "mantra-engine::higher_order_tapes_refused",
+   "seconds": 0.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::occasion_kernel_derivatives",
+   "seconds": 0.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::occasion_series_covariates",
    "seconds": 0.7,
    "status": 0
   },
@@ -18341,12 +18662,17 @@
    "status": 0
   },
   {
-   "name": "mantra-fit::covariate_first_grading",
+   "name": "mantra-fit::omega_structure_fit",
    "seconds": 0.7,
    "status": 0
   },
   {
    "name": "mantra-fit::population_mixture_metric_field",
+   "seconds": 0.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-plot-render::render",
    "seconds": 0.7,
    "status": 0
   },
@@ -18361,27 +18687,67 @@
    "status": 0
   },
   {
+   "name": "mantra-project::workflows",
+   "seconds": 0.7,
+   "status": 0
+  },
+  {
    "name": "mantra-qsp::surrogate",
    "seconds": 0.7,
    "status": 0
   },
   {
-   "name": "mantra-aggregation::reports",
+   "name": "mantra-tui::data_preview",
+   "seconds": 0.7,
+   "status": 0
+  },
+  {
+   "name": "mantra-benchmark::coverage_gaps",
    "seconds": 0.6,
    "status": 0
   },
   {
-   "name": "mantra-cli::composition_cli",
+   "name": "mantra-cli::fixed_effect_geometry_cli",
    "seconds": 0.6,
    "status": 0
   },
   {
-   "name": "mantra-cli::uncertainty_unavailable_cli",
+   "name": "mantra-cli::frem_cli_branches",
    "seconds": 0.6,
    "status": 0
   },
   {
-   "name": "mantra-cli::zero_variance_cli",
+   "name": "mantra-cli::held_parameter_cli",
+   "seconds": 0.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::identifiability_cli",
+   "seconds": 0.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::observation_profiles_cli",
+   "seconds": 0.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::project_theme_cli",
+   "seconds": 0.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-design::sampling_criteria",
+   "seconds": 0.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-design::sampling_worlds",
+   "seconds": 0.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-design::units",
    "seconds": 0.6,
    "status": 0
   },
@@ -18391,57 +18757,32 @@
    "status": 0
   },
   {
-   "name": "mantra-engine::frem_ordinal_value",
+   "name": "mantra-engine::absorption_history_golden",
    "seconds": 0.6,
    "status": 0
   },
   {
-   "name": "mantra-engine::higher_order_tapes_refused",
+   "name": "mantra-engine::initial_state_error_table",
    "seconds": 0.6,
    "status": 0
   },
   {
-   "name": "mantra-engine::initial_state",
+   "name": "mantra-engine::mixed_likelihood_library",
    "seconds": 0.6,
    "status": 0
   },
   {
-   "name": "mantra-engine::likelihood_state_reads",
+   "name": "mantra-engine::model_events_guards",
    "seconds": 0.6,
    "status": 0
   },
   {
-   "name": "mantra-engine::mbma_order_statistic_summary",
+   "name": "mantra-fit::covariate_first_grading",
    "seconds": 0.6,
    "status": 0
   },
   {
-   "name": "mantra-fit::conditional_hessian_audit",
-   "seconds": 0.6,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::population_mixture_gradient_backends",
-   "seconds": 0.6,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::prior_from_fit",
-   "seconds": 0.6,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::monte_carlo_block_evaluations",
-   "seconds": 0.6,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::parameter_relations",
-   "seconds": 0.6,
-   "status": 0
-  },
-  {
-   "name": "mantra-plot-render::render",
+   "name": "mantra-postre::individual_branches",
    "seconds": 0.6,
    "status": 0
   },
@@ -18451,12 +18792,17 @@
    "status": 0
   },
   {
-   "name": "mantra-cli::causal_er_cli",
+   "name": "mantra-tui::coverage_views",
+   "seconds": 0.6,
+   "status": 0
+  },
+  {
+   "name": "mantra-benchmark::lib",
    "seconds": 0.5,
    "status": 0
   },
   {
-   "name": "mantra-cli::multi_endpoint_cli",
+   "name": "mantra-cli::information_closure",
    "seconds": 0.5,
    "status": 0
   },
@@ -18466,42 +18812,47 @@
    "status": 0
   },
   {
-   "name": "mantra-cli::occasion_diagnostics_cli",
+   "name": "mantra-cli::plot_flags_cli",
    "seconds": 0.5,
    "status": 0
   },
   {
-   "name": "mantra-cli::omega_residual_geometry_cli",
+   "name": "mantra-cli::project_gc",
    "seconds": 0.5,
    "status": 0
   },
   {
-   "name": "mantra-cli::project_theme_cli",
+   "name": "mantra-cli::qsp_vpop_cli",
    "seconds": 0.5,
    "status": 0
   },
   {
-   "name": "mantra-cli::theta_geometry_cli",
+   "name": "mantra-cli::request_preview",
    "seconds": 0.5,
    "status": 0
   },
   {
-   "name": "mantra-cli::units_and_model_edits_cli",
+   "name": "mantra-cli::score_cli",
    "seconds": 0.5,
    "status": 0
   },
   {
-   "name": "mantra-design::criteria_semantics",
+   "name": "mantra-cli::uncertainty_unavailable_cli",
    "seconds": 0.5,
    "status": 0
   },
   {
-   "name": "mantra-engine::absorption_history_golden",
+   "name": "mantra-cli::zero_variance_cli",
    "seconds": 0.5,
    "status": 0
   },
   {
-   "name": "mantra-engine::clocks_anchored",
+   "name": "mantra-design::sampling_charts",
+   "seconds": 0.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-design::sampling_space",
    "seconds": 0.5,
    "status": 0
   },
@@ -18511,7 +18862,12 @@
    "status": 0
   },
   {
-   "name": "mantra-engine::initial_state_error_table",
+   "name": "mantra-engine::likelihood_state_reads",
+   "seconds": 0.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::mbma_order_statistic_summary",
    "seconds": 0.5,
    "status": 0
   },
@@ -18531,17 +18887,12 @@
    "status": 0
   },
   {
-   "name": "mantra-engine::state_dependent_dosing_occasion_timing",
+   "name": "mantra-engine::state_dependent_dosing_period",
    "seconds": 0.5,
    "status": 0
   },
   {
    "name": "mantra-fit::composition_stage",
-   "seconds": 0.5,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::frem_pathway_overlap",
    "seconds": 0.5,
    "status": 0
   },
@@ -18556,42 +18907,47 @@
    "status": 0
   },
   {
-   "name": "mantra-fit::no_estimated_coordinate",
-   "seconds": 0.5,
-   "status": 0
-  },
-  {
    "name": "mantra-fit::nonparametric_grid",
    "seconds": 0.5,
    "status": 0
   },
   {
-   "name": "mantra-fit::omega_structure_fit",
+   "name": "mantra-fit::population_mixture_gradient_backends",
    "seconds": 0.5,
    "status": 0
   },
   {
-   "name": "mantra-interop::lib",
+   "name": "mantra-fit::prior_from_fit",
    "seconds": 0.5,
    "status": 0
   },
   {
-   "name": "mantra-tui::authoring",
+   "name": "mantra-geometry::block_evaluations",
    "seconds": 0.5,
    "status": 0
   },
   {
-   "name": "mantra-tui::diagnostic",
+   "name": "mantra-information::block_regularization",
    "seconds": 0.5,
    "status": 0
   },
   {
-   "name": "mantra-tui::explorer_edges",
+   "name": "mantra-information::checkpointed_adjoint_events",
    "seconds": 0.5,
    "status": 0
   },
   {
-   "name": "mantra-tui::figures",
+   "name": "mantra-kernel-jit::programs",
+   "seconds": 0.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-project::comparison_branches",
+   "seconds": 0.5,
+   "status": 0
+  },
+  {
+   "name": "mantra-qsp::sensitivity",
    "seconds": 0.5,
    "status": 0
   },
@@ -18601,47 +18957,52 @@
    "status": 0
   },
   {
-   "name": "mantra-cli::exchange_cli",
+   "name": "mantra-cli::outputs_cli",
    "seconds": 0.4,
    "status": 0
   },
   {
-   "name": "mantra-cli::information_closure",
+   "name": "mantra-cli::units_and_model_edits_cli",
    "seconds": 0.4,
    "status": 0
   },
   {
-   "name": "mantra-cli::model_migration",
+   "name": "mantra-design::criteria_semantics",
    "seconds": 0.4,
    "status": 0
   },
   {
-   "name": "mantra-cli::request_preview",
+   "name": "mantra-design::optimize_penalties",
    "seconds": 0.4,
    "status": 0
   },
   {
-   "name": "mantra-cli::score_cli",
+   "name": "mantra-engine::clocks_anchored",
    "seconds": 0.4,
    "status": 0
   },
   {
-   "name": "mantra-design::declared_grid",
+   "name": "mantra-engine::hidden_markov_spike",
    "seconds": 0.4,
    "status": 0
   },
   {
-   "name": "mantra-design::metric_units",
+   "name": "mantra-engine::model_events_dose_values",
    "seconds": 0.4,
    "status": 0
   },
   {
-   "name": "mantra-engine::state_dependent_dosing_period",
+   "name": "mantra-engine::observed_lag_likelihood",
    "seconds": 0.4,
    "status": 0
   },
   {
    "name": "mantra-explore::agq_surfaces",
+   "seconds": 0.4,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::conditional_hessian_audit",
    "seconds": 0.4,
    "status": 0
   },
@@ -18656,22 +19017,22 @@
    "status": 0
   },
   {
+   "name": "mantra-fit::frem_pathway_overlap",
+   "seconds": 0.4,
+   "status": 0
+  },
+  {
    "name": "mantra-fit::nested_group_hub_spike",
    "seconds": 0.4,
    "status": 0
   },
   {
-   "name": "mantra-identifiability::laplace_expected_score",
+   "name": "mantra-fit::no_estimated_coordinate",
    "seconds": 0.4,
    "status": 0
   },
   {
-   "name": "mantra-identifiability::lib",
-   "seconds": 0.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::block_regularization",
+   "name": "mantra-information::expected_curvature_closure",
    "seconds": 0.4,
    "status": 0
   },
@@ -18686,12 +19047,7 @@
    "status": 0
   },
   {
-   "name": "mantra-information::group_chain_population_closure",
-   "seconds": 0.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-kernel-jit::programs",
+   "name": "mantra-information::monte_carlo_block_evaluations",
    "seconds": 0.4,
    "status": 0
   },
@@ -18711,32 +19067,12 @@
    "status": 0
   },
   {
-   "name": "mantra-qsp::sensitivity",
+   "name": "mantra-tui::coverage",
    "seconds": 0.4,
    "status": 0
   },
   {
-   "name": "mantra-qsp::trajectories",
-   "seconds": 0.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-tui::comparison_roles",
-   "seconds": 0.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-tui::model_view",
-   "seconds": 0.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-tui::refusals_and_records",
-   "seconds": 0.4,
-   "status": 0
-  },
-  {
-   "name": "mantra-api::profile_probes",
+   "name": "mantra-aggregation::simulate",
    "seconds": 0.3,
    "status": 0
   },
@@ -18746,12 +19082,17 @@
    "status": 0
   },
   {
-   "name": "mantra-cli::frem_cli_branches",
+   "name": "mantra-cli::fit_occasion_cli",
    "seconds": 0.3,
    "status": 0
   },
   {
-   "name": "mantra-cli::kernel_jit_cli",
+   "name": "mantra-cli::occasion_diagnostics_cli",
+   "seconds": 0.3,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::plot_grouping_cli",
    "seconds": 0.3,
    "status": 0
   },
@@ -18761,7 +19102,17 @@
    "status": 0
   },
   {
+   "name": "mantra-design::declared_grid",
+   "seconds": 0.3,
+   "status": 0
+  },
+  {
    "name": "mantra-design::derived_event_criteria",
+   "seconds": 0.3,
+   "status": 0
+  },
+  {
+   "name": "mantra-design::metric_units",
    "seconds": 0.3,
    "status": 0
   },
@@ -18771,17 +19122,22 @@
    "status": 0
   },
   {
-   "name": "mantra-design::sampling_charts",
+   "name": "mantra-engine::additional_doses",
    "seconds": 0.3,
    "status": 0
   },
   {
-   "name": "mantra-design::sampling_space",
+   "name": "mantra-engine::clocks_first_step",
    "seconds": 0.3,
    "status": 0
   },
   {
-   "name": "mantra-design::sensitivity",
+   "name": "mantra-engine::conditional_covariance_retention",
+   "seconds": 0.3,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::derived_events_sensitivity",
    "seconds": 0.3,
    "status": 0
   },
@@ -18801,22 +19157,7 @@
    "status": 0
   },
   {
-   "name": "mantra-engine::hidden_markov_spike",
-   "seconds": 0.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::mammillary_complex",
-   "seconds": 0.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::model_events_dose_values",
-   "seconds": 0.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::observed_lag_likelihood",
+   "name": "mantra-engine::initial_state",
    "seconds": 0.3,
    "status": 0
   },
@@ -18826,7 +19167,7 @@
    "status": 0
   },
   {
-   "name": "mantra-fit::fixed_effects_model",
+   "name": "mantra-engine::state_dependent_dosing_occasion_timing",
    "seconds": 0.3,
    "status": 0
   },
@@ -18842,11 +19183,6 @@
   },
   {
    "name": "mantra-fit::hidden_markov_wide_cold_starts",
-   "seconds": 0.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-fit::joint_simultaneous_schur_metric",
    "seconds": 0.3,
    "status": 0
   },
@@ -18881,12 +19217,17 @@
    "status": 0
   },
   {
-   "name": "mantra-geometry::weak_direction_quadratic",
+   "name": "mantra-identifiability::agq_post_fit",
    "seconds": 0.3,
    "status": 0
   },
   {
-   "name": "mantra-identifiability::agq_post_fit",
+   "name": "mantra-identifiability::laplace_expected_score",
+   "seconds": 0.3,
+   "status": 0
+  },
+  {
+   "name": "mantra-identifiability::lib",
    "seconds": 0.3,
    "status": 0
   },
@@ -18896,12 +19237,12 @@
    "status": 0
   },
   {
-   "name": "mantra-information::expected_curvature_closure",
+   "name": "mantra-information::first_order_gaussian_refusals",
    "seconds": 0.3,
    "status": 0
   },
   {
-   "name": "mantra-information::group_occasion_covariates",
+   "name": "mantra-information::group_chain_population_closure",
    "seconds": 0.3,
    "status": 0
   },
@@ -18916,63 +19257,33 @@
    "status": 0
   },
   {
+   "name": "mantra-interop::lib",
+   "seconds": 0.3,
+   "status": 0
+  },
+  {
    "name": "mantra-plot::vpc_derived",
    "seconds": 0.3,
    "status": 0
   },
   {
-   "name": "mantra-predictive-check::composite_vpc",
+   "name": "mantra-qsp::request_refusals",
    "seconds": 0.3,
    "status": 0
   },
   {
-   "name": "mantra-predictive-check::reference_predictions",
+   "name": "mantra-qsp::traces",
    "seconds": 0.3,
    "status": 0
   },
   {
-   "name": "mantra-tui::coverage",
+   "name": "mantra-qsp::trajectories",
    "seconds": 0.3,
    "status": 0
   },
   {
-   "name": "mantra-tui::coverage_gaps",
+   "name": "mantra-tui::explorer_edges",
    "seconds": 0.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-tui::coverage_views",
-   "seconds": 0.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-tui::explorer",
-   "seconds": 0.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-tui::interaction",
-   "seconds": 0.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-tui::intuitive",
-   "seconds": 0.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-tui::labels",
-   "seconds": 0.3,
-   "status": 0
-  },
-  {
-   "name": "mantra-aggregation::laws",
-   "seconds": 0.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-aggregation::simulate",
-   "seconds": 0.2,
    "status": 0
   },
   {
@@ -18981,32 +19292,32 @@
    "status": 0
   },
   {
-   "name": "mantra-benchmark::coverage_gaps",
+   "name": "mantra-authoring::coverage_trajectory",
    "seconds": 0.2,
    "status": 0
   },
   {
-   "name": "mantra-benchmark::lib",
+   "name": "mantra-cli::covariate_plot_cli",
    "seconds": 0.2,
    "status": 0
   },
   {
-   "name": "mantra-cli::clocks_inspect_cli",
+   "name": "mantra-cli::fixed_effect_metric_cli",
    "seconds": 0.2,
    "status": 0
   },
   {
-   "name": "mantra-cli::fit_occasion_cli",
+   "name": "mantra-cli::inspect_occasions_cli",
    "seconds": 0.2,
    "status": 0
   },
   {
-   "name": "mantra-cli::fixed_effect_and_variance_component_information_cli",
+   "name": "mantra-cli::kernel_jit_cli",
    "seconds": 0.2,
    "status": 0
   },
   {
-   "name": "mantra-design::optimize_penalties",
+   "name": "mantra-design::lib",
    "seconds": 0.2,
    "status": 0
   },
@@ -19026,12 +19337,27 @@
    "status": 0
   },
   {
+   "name": "mantra-design::sensitivity",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
    "name": "mantra-design::sensitivity_refusals",
    "seconds": 0.2,
    "status": 0
   },
   {
    "name": "mantra-design::sensitivity_statistics",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::aggregate_likelihood",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::aggregate_records",
    "seconds": 0.2,
    "status": 0
   },
@@ -19046,6 +19372,16 @@
    "status": 0
   },
   {
+   "name": "mantra-engine::bounded_variability",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::categorical_individual_in_ode",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
    "name": "mantra-engine::censoring_direction",
    "seconds": 0.2,
    "status": 0
@@ -19056,12 +19392,12 @@
    "status": 0
   },
   {
-   "name": "mantra-engine::clocks_first_step",
+   "name": "mantra-engine::clocks_literal_time",
    "seconds": 0.2,
    "status": 0
   },
   {
-   "name": "mantra-engine::clocks_literal_time",
+   "name": "mantra-engine::clocks_trajectory_reads",
    "seconds": 0.2,
    "status": 0
   },
@@ -19076,7 +19412,22 @@
    "status": 0
   },
   {
+   "name": "mantra-engine::convolution_cancellation_band",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
    "name": "mantra-engine::custom_likelihood_individual_reads",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::diagnostics_cpred",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::execution_telemetry",
    "seconds": 0.2,
    "status": 0
   },
@@ -19111,7 +19462,17 @@
    "status": 0
   },
   {
+   "name": "mantra-engine::laplace_term_refusal",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
    "name": "mantra-engine::literal_prediction_rows",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::mammillary_complex",
    "seconds": 0.2,
    "status": 0
   },
@@ -19141,6 +19502,11 @@
    "status": 0
   },
   {
+   "name": "mantra-engine::observed_lag_paths",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
    "name": "mantra-engine::route_acceptance_matrix",
    "seconds": 0.2,
    "status": 0
@@ -19151,22 +19517,17 @@
    "status": 0
   },
   {
-   "name": "mantra-engine::sigma_leaf_derivatives",
-   "seconds": 0.2,
-   "status": 0
-  },
-  {
    "name": "mantra-engine::smooth_covariate_output",
    "seconds": 0.2,
    "status": 0
   },
   {
-   "name": "mantra-engine::state_assignment",
+   "name": "mantra-engine::start_equilibrium",
    "seconds": 0.2,
    "status": 0
   },
   {
-   "name": "mantra-engine::state_atol",
+   "name": "mantra-engine::state_assignment",
    "seconds": 0.2,
    "status": 0
   },
@@ -19181,7 +19542,17 @@
    "status": 0
   },
   {
+   "name": "mantra-engine::state_dependent_dosing_kernels",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
    "name": "mantra-engine::state_dependent_dosing_occasion",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::step_trace",
    "seconds": 0.2,
    "status": 0
   },
@@ -19211,6 +19582,11 @@
    "status": 0
   },
   {
+   "name": "mantra-fit::fixed_effects_model",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
    "name": "mantra-fit::global_search",
    "seconds": 0.2,
    "status": 0
@@ -19221,7 +19597,7 @@
    "status": 0
   },
   {
-   "name": "mantra-fit::linear_algebra_recovery",
+   "name": "mantra-fit::joint_simultaneous_schur_metric",
    "seconds": 0.2,
    "status": 0
   },
@@ -19236,11 +19612,6 @@
    "status": 0
   },
   {
-   "name": "mantra-fit::uncertainty_report_consumers",
-   "seconds": 0.2,
-   "status": 0
-  },
-  {
    "name": "mantra-frem::uncertainty_draws",
    "seconds": 0.2,
    "status": 0
@@ -19251,12 +19622,12 @@
    "status": 0
   },
   {
-   "name": "mantra-identifiability::design_ablations",
+   "name": "mantra-geometry::weak_direction_quadratic",
    "seconds": 0.2,
    "status": 0
   },
   {
-   "name": "mantra-identifiability::event_states",
+   "name": "mantra-identifiability::design_ablations",
    "seconds": 0.2,
    "status": 0
   },
@@ -19286,6 +19657,11 @@
    "status": 0
   },
   {
+   "name": "mantra-identifiability::scope_refusals",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
    "name": "mantra-information::dispatch_and_refusals",
    "seconds": 0.2,
    "status": 0
@@ -19306,52 +19682,17 @@
    "status": 0
   },
   {
-   "name": "mantra-information::first_order_gaussian_refusals",
-   "seconds": 0.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::first_order_occasion",
-   "seconds": 0.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::first_order_record_states",
-   "seconds": 0.2,
-   "status": 0
-  },
-  {
    "name": "mantra-information::fixed_effect_screens",
    "seconds": 0.2,
    "status": 0
   },
   {
-   "name": "mantra-information::lower_laplace_reference",
-   "seconds": 0.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::matrix_free_operators",
+   "name": "mantra-information::group_occasion_covariates",
    "seconds": 0.2,
    "status": 0
   },
   {
    "name": "mantra-information::mixture_scope_refusals",
-   "seconds": 0.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::moving_joint_gradient",
-   "seconds": 0.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::multi_endpoint",
-   "seconds": 0.2,
-   "status": 0
-  },
-  {
-   "name": "mantra-information::observed_lag_refit",
    "seconds": 0.2,
    "status": 0
   },
@@ -19366,7 +19707,27 @@
    "status": 0
   },
   {
-   "name": "mantra-information::zero_residual_variance",
+   "name": "mantra-information::structured_closure_refusals",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-information::structured_information_scope",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-interop::bundle_failures",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-jobs::lib",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-manifolds::held_covariance_cell_plan",
    "seconds": 0.2,
    "status": 0
   },
@@ -19376,7 +19737,17 @@
    "status": 0
   },
   {
-   "name": "mantra-plot::extension",
+   "name": "mantra-predictive-check::composite_vpc",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-predictive-check::reference_predictions",
+   "seconds": 0.2,
+   "status": 0
+  },
+  {
+   "name": "mantra-qsp::assignment",
    "seconds": 0.2,
    "status": 0
   },
@@ -19386,27 +19757,22 @@
    "status": 0
   },
   {
-   "name": "mantra-screening::catalog_and_candidates",
-   "seconds": 0.2,
-   "status": 0
-  },
-  {
    "name": "mantra-screening::coverage_gaps",
    "seconds": 0.2,
    "status": 0
   },
   {
-   "name": "mantra-tui::jobs",
+   "name": "mantra-tui::diagnostic",
    "seconds": 0.2,
    "status": 0
   },
   {
-   "name": "mantra-aggregation::refusals",
+   "name": "mantra-aggregation::laws",
    "seconds": 0.1,
    "status": 0
   },
   {
-   "name": "mantra-authoring::chain_rule_register_operations",
+   "name": "mantra-aggregation::refusals",
    "seconds": 0.1,
    "status": 0
   },
@@ -19426,17 +19792,22 @@
    "status": 0
   },
   {
-   "name": "mantra-authoring::coverage_trajectory",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
    "name": "mantra-authoring::reaction_operations",
    "seconds": 0.1,
    "status": 0
   },
   {
    "name": "mantra-cli::affine_generic_ode_cli",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::clocks_inspect_cli",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::composition_cli",
    "seconds": 0.1,
    "status": 0
   },
@@ -19456,7 +19827,7 @@
    "status": 0
   },
   {
-   "name": "mantra-cli::fixed_effect_metric_cli",
+   "name": "mantra-cli::fixed_effect_and_variance_component_information_cli",
    "seconds": 0.1,
    "status": 0
   },
@@ -19466,7 +19837,17 @@
    "status": 0
   },
   {
-   "name": "mantra-cli::inspect_occasions_cli",
+   "name": "mantra-cli::omega_residual_geometry_cli",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::process_noise_inspect_cli",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-cli::theta_geometry_cli",
    "seconds": 0.1,
    "status": 0
   },
@@ -19476,12 +19857,7 @@
    "status": 0
   },
   {
-   "name": "mantra-data::csv_row_refusals",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-design::lib",
+   "name": "mantra-data::binding_record_values",
    "seconds": 0.1,
    "status": 0
   },
@@ -19501,47 +19877,7 @@
    "status": 0
   },
   {
-   "name": "mantra-engine::additional_doses",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::aggregate_likelihood",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::aggregate_records",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::bounded_variability",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::categorical_individual_in_ode",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
    "name": "mantra-engine::clocks_signed_timeline",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::clocks_trajectory_reads",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::conditional_covariance_retention",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::convolution_cancellation_band",
    "seconds": 0.1,
    "status": 0
   },
@@ -19556,22 +19892,7 @@
    "status": 0
   },
   {
-   "name": "mantra-engine::derived_events_sensitivity",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::diagnostics_cpred",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
    "name": "mantra-engine::distribution_equivalence",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::execution_telemetry",
    "seconds": 0.1,
    "status": 0
   },
@@ -19611,7 +19932,12 @@
    "status": 0
   },
   {
-   "name": "mantra-engine::laplace_term_refusal",
+   "name": "mantra-engine::log_space_kernels_and_passes",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-engine::log_space_structured_loops",
    "seconds": 0.1,
    "status": 0
   },
@@ -19637,11 +19963,6 @@
   },
   {
    "name": "mantra-engine::observed_lag",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::observed_lag_paths",
    "seconds": 0.1,
    "status": 0
   },
@@ -19681,6 +20002,11 @@
    "status": 0
   },
   {
+   "name": "mantra-engine::qsp_start_paths",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
    "name": "mantra-engine::record_terms_in_binary_units",
    "seconds": 0.1,
    "status": 0
@@ -19701,27 +20027,22 @@
    "status": 0
   },
   {
+   "name": "mantra-engine::sigma_leaf_derivatives",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
    "name": "mantra-engine::simulation_paths",
    "seconds": 0.1,
    "status": 0
   },
   {
-   "name": "mantra-engine::start_equilibrium",
+   "name": "mantra-engine::state_atol",
    "seconds": 0.1,
    "status": 0
   },
   {
    "name": "mantra-engine::state_dependent_dosing",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::state_dependent_dosing_kernels",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-engine::step_trace",
    "seconds": 0.1,
    "status": 0
   },
@@ -19766,11 +20087,6 @@
    "status": 0
   },
   {
-   "name": "mantra-exchange::petab_math_coverage",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
    "name": "mantra-exchange::sbml_export",
    "seconds": 0.1,
    "status": 0
@@ -19797,6 +20113,11 @@
   },
   {
    "name": "mantra-fit::hidden_markov_shared_chain_recovery",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-fit::linear_algebra_recovery",
    "seconds": 0.1,
    "status": 0
   },
@@ -19876,6 +20197,11 @@
    "status": 0
   },
   {
+   "name": "mantra-fit::uncertainty_report_consumers",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
    "name": "mantra-frem::construction_requests",
    "seconds": 0.1,
    "status": 0
@@ -19886,7 +20212,17 @@
    "status": 0
   },
   {
-   "name": "mantra-identifiability::scope_refusals",
+   "name": "mantra-identifiability::event_states",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-identifiability::structural",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-identifiability::structural_coverage",
    "seconds": 0.1,
    "status": 0
   },
@@ -19901,7 +20237,42 @@
    "status": 0
   },
   {
+   "name": "mantra-information::first_order_occasion",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-information::first_order_record_states",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-information::lower_laplace_reference",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-information::matrix_free_operators",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
    "name": "mantra-information::monte_carlo_replicates",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-information::moving_joint_gradient",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-information::multi_endpoint",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-information::observed_lag_refit",
    "seconds": 0.1,
    "status": 0
   },
@@ -19911,17 +20282,7 @@
    "status": 0
   },
   {
-   "name": "mantra-information::structured_information_scope",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-interop::bundle_failures",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-jobs::lib",
+   "name": "mantra-information::zero_residual_variance",
    "seconds": 0.1,
    "status": 0
   },
@@ -19931,17 +20292,12 @@
    "status": 0
   },
   {
-   "name": "mantra-kernel-jit::higher_order_steps",
+   "name": "mantra-manifolds::covariance_chart_tiers",
    "seconds": 0.1,
    "status": 0
   },
   {
    "name": "mantra-manifolds::covariance_structure",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-manifolds::held_covariance_cell_plan",
    "seconds": 0.1,
    "status": 0
   },
@@ -19962,6 +20318,11 @@
   },
   {
    "name": "mantra-model::composition_refusals",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-model::equilibrium_paths",
    "seconds": 0.1,
    "status": 0
   },
@@ -19991,6 +20352,11 @@
    "status": 0
   },
   {
+   "name": "mantra-model::interface_ports",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
    "name": "mantra-model::lowering",
    "seconds": 0.1,
    "status": 0
@@ -20006,6 +20372,11 @@
    "status": 0
   },
   {
+   "name": "mantra-model::process_noise",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
    "name": "mantra-model::score_definition",
    "seconds": 0.1,
    "status": 0
@@ -20016,7 +20387,17 @@
    "status": 0
   },
   {
+   "name": "mantra-model::structured_occasion",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
    "name": "mantra-plot-render::html",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-plot-render::layout",
    "seconds": 0.1,
    "status": 0
   },
@@ -20027,6 +20408,16 @@
   },
   {
    "name": "mantra-plot::contour",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-plot::extension",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-plot::grouping_coverage",
    "seconds": 0.1,
    "status": 0
   },
@@ -20047,6 +20438,11 @@
   },
   {
    "name": "mantra-plot::vpc_discrete",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-postre::request_branches",
    "seconds": 0.1,
    "status": 0
   },
@@ -20081,11 +20477,6 @@
    "status": 0
   },
   {
-   "name": "mantra-qsp::assignment",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
    "name": "mantra-qsp::compile",
    "seconds": 0.1,
    "status": 0
@@ -20096,22 +20487,17 @@
    "status": 0
   },
   {
-   "name": "mantra-qsp::request_refusals",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
-   "name": "mantra-qsp::traces",
-   "seconds": 0.1,
-   "status": 0
-  },
-  {
    "name": "mantra-reference::linear_algebra",
    "seconds": 0.1,
    "status": 0
   },
   {
    "name": "mantra-reference::network_oracle",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-screening::catalog_and_candidates",
    "seconds": 0.1,
    "status": 0
   },
@@ -20161,12 +20547,52 @@
    "status": 0
   },
   {
+   "name": "mantra-tui::explorer",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::interaction",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::intuitive",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::jobs",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::labels",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::model_view",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
+   "name": "mantra-tui::refusals_and_records",
+   "seconds": 0.1,
+   "status": 0
+  },
+  {
    "name": "mantra-aggregation::lib",
    "seconds": 0.0,
    "status": 0
   },
   {
    "name": "mantra-api::lib",
+   "seconds": 0.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-authoring::chain_rule_register_operations",
    "seconds": 0.0,
    "status": 0
   },
@@ -20211,12 +20637,12 @@
    "status": 0
   },
   {
-   "name": "mantra-data::binding_record_values",
+   "name": "mantra-data::calendar_binding",
    "seconds": 0.0,
    "status": 0
   },
   {
-   "name": "mantra-data::calendar_binding",
+   "name": "mantra-data::csv_row_refusals",
    "seconds": 0.0,
    "status": 0
   },
@@ -20237,6 +20663,11 @@
   },
   {
    "name": "mantra-data::record_lowering",
+   "seconds": 0.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-data::record_shape_refusals",
    "seconds": 0.0,
    "status": 0
   },
@@ -20276,11 +20707,6 @@
    "status": 0
   },
   {
-   "name": "mantra-engine::qsp_start_paths",
-   "seconds": 0.0,
-   "status": 0
-  },
-  {
    "name": "mantra-evidence::lib",
    "seconds": 0.0,
    "status": 0
@@ -20292,6 +20718,11 @@
   },
   {
    "name": "mantra-exchange::lib",
+   "seconds": 0.0,
+   "status": 0
+  },
+  {
+   "name": "mantra-exchange::petab_math_coverage",
    "seconds": 0.0,
    "status": 0
   },
@@ -20401,16 +20832,6 @@
    "status": 0
   },
   {
-   "name": "mantra-identifiability::structural",
-   "seconds": 0.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-identifiability::structural_coverage",
-   "seconds": 0.0,
-   "status": 0
-  },
-  {
    "name": "mantra-identifiability::support",
    "seconds": 0.0,
    "status": 0
@@ -20431,6 +20852,11 @@
    "status": 0
   },
   {
+   "name": "mantra-kernel-jit::higher_order_steps",
+   "seconds": 0.0,
+   "status": 0
+  },
+  {
    "name": "mantra-kernel-jit::higher_order_tapes",
    "seconds": 0.0,
    "status": 0
@@ -20441,7 +20867,7 @@
    "status": 0
   },
   {
-   "name": "mantra-manifolds::covariance_chart_tiers",
+   "name": "mantra-manifolds::boxed_fields",
    "seconds": 0.0,
    "status": 0
   },
@@ -20481,17 +20907,12 @@
    "status": 0
   },
   {
+   "name": "mantra-model::algebraic_compile",
+   "seconds": 0.0,
+   "status": 0
+  },
+  {
    "name": "mantra-model::composition_document",
-   "seconds": 0.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-model::equilibrium_paths",
-   "seconds": 0.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-model::interface_ports",
    "seconds": 0.0,
    "status": 0
   },
@@ -20511,17 +20932,7 @@
    "status": 0
   },
   {
-   "name": "mantra-model::structured_occasion",
-   "seconds": 0.0,
-   "status": 0
-  },
-  {
    "name": "mantra-plot-render::fills",
-   "seconds": 0.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-plot-render::layout",
    "seconds": 0.0,
    "status": 0
   },
@@ -20606,11 +21017,6 @@
    "status": 0
   },
   {
-   "name": "mantra-plot::grouping_coverage",
-   "seconds": 0.0,
-   "status": 0
-  },
-  {
    "name": "mantra-plot::measurements_and_non_finite",
    "seconds": 0.0,
    "status": 0
@@ -20642,11 +21048,6 @@
   },
   {
    "name": "mantra-postre::lib",
-   "seconds": 0.0,
-   "status": 0
-  },
-  {
-   "name": "mantra-postre::request_branches",
    "seconds": 0.0,
    "status": 0
   },
@@ -20756,6 +21157,11 @@
    "status": 0
   },
   {
+   "name": "mantra-tui::empty_session_refusals",
+   "seconds": 0.0,
+   "status": 0
+  },
+  {
    "name": "mantra-tui::keys",
    "seconds": 0.0,
    "status": 0
@@ -20781,6 +21187,11 @@
    "status": 0
   },
   {
+   "name": "mantra-types::declared_settings",
+   "seconds": 0.0,
+   "status": 0
+  },
+  {
    "name": "mantra-types::lib",
    "seconds": 0.0,
    "status": 0
@@ -20791,6 +21202,6 @@
    "status": 0
   }
  ],
- "head": "e67b4e9867ab6b8b6ee4fc5f54cfc888fa5d7e23",
+ "head": "341d1e4f6fb60edb98a18876946f85c7bf4f233b",
  "working_tree_dirty": false
 }
