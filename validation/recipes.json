@@ -641,7 +641,7 @@
    "seconds": 589.7
   },
   "differential-classes-spike": {
-   "head": "c49803a96519c8ba835bf7c278ba356801f7bb0c",
+   "head": "8eae39b09bff9e0b8b3b458c02afc685b2d3a86f",
    "reports": [
     "validation/differential_classes/reports/dae.json",
     "validation/differential_classes/reports/dae_sbml_algebraic.json",
@@ -649,7 +649,7 @@
     "validation/differential_classes/reports/pde.json",
     "validation/differential_classes/reports/sde.json"
    ],
-   "seconds": 266.5
+   "seconds": 280.3
   },
   "directional-sensitivity-spike": {
    "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",

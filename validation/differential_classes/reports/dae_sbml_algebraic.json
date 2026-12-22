@@ -227,8 +227,8 @@
         "rule1": "S2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = (-1 * k1) + S1 + S2"
       ],
@@ -271,8 +271,8 @@
         "rule2": "S2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule2: 0 = (-1 * k2) + S1 + S2"
       ],
@@ -315,8 +315,8 @@
         "rule1": "S2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = (-1 * k1) + S1 + S2"
       ],
@@ -359,8 +359,8 @@
         "rule1": "S2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = add(S1, add(S2, (-1 * k1)))  [expanded: 0 = S1 + (S2 + (-1 * k1))]"
       ],
@@ -403,8 +403,8 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = ((k3 + 1) * S1) - T"
       ],
@@ -449,8 +449,8 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = (-1 * S1) + T + X0 + X1"
       ],
@@ -491,8 +491,8 @@
         "rule1": "k2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = k2 + -0.9"
       ],
@@ -533,8 +533,8 @@
         "rule1": "k2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = k2 + (-1 * k3) + -0.2"
       ],
@@ -577,8 +577,8 @@
         "rule1": "S4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = S4 + (-1 * S1)"
       ],
@@ -619,8 +619,8 @@
         "rule1": "k1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = k1 + -0.1"
       ],
@@ -661,8 +661,8 @@
         "rule1": "k2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = k2 + -0.2"
       ],
@@ -703,8 +703,8 @@
         "rule1": "k2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = k2 + -0.25"
       ],
@@ -745,7 +745,7 @@
         "rule1": "C"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "varying compartment",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = C + -1"
@@ -787,7 +787,7 @@
         "rule1": "C"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "varying compartment",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = C + -1"
@@ -829,7 +829,7 @@
         "rule1": "C"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "varying compartment",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = C + -1"
@@ -871,7 +871,7 @@
         "rule1": "C"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "varying compartment",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = C + -1"
@@ -915,7 +915,7 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "compartment without a size",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
@@ -957,7 +957,7 @@
         "rule1": "C"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "varying compartment",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = C + -1"
@@ -999,7 +999,7 @@
         "rule1": "C"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "varying compartment",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = C + -1"
@@ -1043,7 +1043,7 @@
         "rule1": "S4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "compartment without a size",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = S4 + (-1 * S1)"
@@ -1085,7 +1085,7 @@
         "rule1": "C"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "varying compartment",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = C + -2.5"
@@ -1127,7 +1127,7 @@
         "rule1": "C"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "varying compartment",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = C + -0.75"
@@ -1171,8 +1171,8 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -1215,8 +1215,8 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -1259,8 +1259,8 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -1303,8 +1303,8 @@
         "rule1": "S4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = S4 + (-1 * S1)"
       ],
@@ -1347,8 +1347,8 @@
         "rule1": "S4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = S4 + (-1 * S1)"
       ],
@@ -1391,8 +1391,8 @@
         "rule1": "S4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = S4 + (-1 * S1)"
       ],
@@ -1435,8 +1435,8 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = ((k3 + 1) * S1) + S2 + (-1 * T)"
       ],
@@ -1479,8 +1479,8 @@
         "rule1": "S4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = (-1 * S1) + S4 + (-1 * S5)"
       ],
@@ -1523,8 +1523,8 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -1567,8 +1567,8 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -1611,8 +1611,8 @@
         "rule1": "S4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = S4 + (-1 * S1)"
       ],
@@ -1655,8 +1655,8 @@
         "rule1": "S4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = S4 + (-1 * S1)"
       ],
@@ -1701,7 +1701,7 @@
       "other_blockers": [
         "StoichiometryMath"
       ],
-      "report_construct": "algebraic rule",
+      "report_construct": "variable stoichiometry",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
@@ -1747,7 +1747,7 @@
       "other_blockers": [
         "StoichiometryMath"
       ],
-      "report_construct": "algebraic rule",
+      "report_construct": "variable stoichiometry",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
@@ -1793,7 +1793,7 @@
       "other_blockers": [
         "StoichiometryMath"
       ],
-      "report_construct": "algebraic rule",
+      "report_construct": "variable stoichiometry",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = S4 + (-1 * S1)"
@@ -1839,7 +1839,7 @@
       "other_blockers": [
         "StoichiometryMath"
       ],
-      "report_construct": "algebraic rule",
+      "report_construct": "variable stoichiometry",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = S4 + (-1 * S1)"
@@ -1883,8 +1883,8 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = ((k + 1) * S1) + (-1 * T)"
       ],
@@ -1927,8 +1927,8 @@
         "rule1": "S4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = S4 + (-1 * S1)"
       ],
@@ -1971,8 +1971,8 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = multiply((k3 + 1), S1) + (-1 * T)  [expanded: 0 = ((k3 + 1) * S1) + (-1 * T)]"
       ],
@@ -2017,8 +2017,8 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = (-1 * S1) + T + add(X0, X1)  [expanded: 0 = (-1 * S1) + T + (X0 + X1)]"
       ],
@@ -2059,8 +2059,8 @@
         "rule1": "k2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = subtract(k2, 0.9)  [expanded: 0 = k2 + (-1 * 0.9)]"
       ],
@@ -2101,8 +2101,8 @@
         "rule1": "k2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = subtract(k2, k3) + -0.2  [expanded: 0 = (k2 + (-1 * k3)) + -0.2]"
       ],
@@ -2145,8 +2145,8 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = subtract(multiply((k3 + 1), S1), T)  [expanded: 0 = ((k3 + 1) * S1) + (-1 * T)]"
       ],
@@ -2191,8 +2191,8 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = add(add(X0, X1), T) + (-1 * S1)  [expanded: 0 = ((X0 + X1) + T) + (-1 * S1)]"
       ],
@@ -2235,8 +2235,8 @@
         "rule1": "p4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = ((k3 + 1) * p4) + (-1 * p3)"
       ],
@@ -2281,8 +2281,8 @@
         "rule1": "p4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = p1 + p2 + p3 + (-1 * p4)"
       ],
@@ -2323,8 +2323,8 @@
         "rule1": "k2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = k2 + -0.9"
       ],
@@ -2367,8 +2367,8 @@
         "rule1": "p4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = p4 + (-1 * p1)"
       ],
@@ -2411,8 +2411,8 @@
         "rule2": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -2455,8 +2455,8 @@
         "rule2": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -2499,8 +2499,8 @@
         "rule2": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -2543,8 +2543,8 @@
         "rule2": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -2587,8 +2587,8 @@
         "rule2": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -2631,8 +2631,8 @@
         "rule2": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -2675,8 +2675,8 @@
         "rule1": "S2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = (-1 * k1) + S1 + S2"
       ],
@@ -2719,8 +2719,8 @@
         "rule1": "S2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = (-1 * k1) + S1 + S2"
       ],
@@ -2763,8 +2763,8 @@
         "rule1": "S2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = (-1 * k1) + S1 + S2"
       ],
@@ -3083,8 +3083,8 @@
         "rule2": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -3127,8 +3127,8 @@
         "rule2": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -3171,8 +3171,8 @@
         "rule2": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -3215,8 +3215,8 @@
         "rule2": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -3259,8 +3259,8 @@
         "rule2": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -3303,8 +3303,8 @@
         "rule2": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -3347,8 +3347,8 @@
         "rule2": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
       ],
@@ -3715,8 +3715,8 @@
         "rule1": "kf"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = kf + -0.75"
       ],
@@ -3759,8 +3759,8 @@
         "rule1": "S4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = S4 + (-1 * S1)"
       ],
@@ -3803,7 +3803,7 @@
       "other_blockers": [
         "CSymbolDelay"
       ],
-      "report_construct": "algebraic rule",
+      "report_construct": "delay",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = (-1 * temp) + (time / 2)"
@@ -3849,7 +3849,7 @@
       "other_blockers": [
         "StoichiometryMath"
       ],
-      "report_construct": "algebraic rule",
+      "report_construct": "variable stoichiometry",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = X - p1"
@@ -3891,8 +3891,8 @@
         "rule1": "kf"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = kf + -0.75"
       ],
@@ -3935,8 +3935,8 @@
         "rule1": "S4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = S4 + (-1 * S1)"
       ],
@@ -3979,7 +3979,7 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "variable stoichiometry",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
@@ -4023,7 +4023,7 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "variable stoichiometry",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
@@ -4067,7 +4067,7 @@
         "rule1": "S4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "variable stoichiometry",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = S4 + (-1 * S1)"
@@ -4111,7 +4111,7 @@
         "rule1": "S4"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "variable stoichiometry",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = S4 + (-1 * S1)"
@@ -4155,7 +4155,7 @@
         "rule1": "p1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "variable stoichiometry",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = X - p1"
@@ -4293,7 +4293,7 @@
         "rule2": "p2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "no state (only rules or constants)",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = p1 - true",
@@ -4499,7 +4499,7 @@
         "rule1": "P1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "no state (only rules or constants)",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = (avogadro / 1e+23) - P1"
@@ -4615,7 +4615,7 @@
       "other_blockers": [
         "ConversionFactors"
       ],
-      "report_construct": "algebraic rule",
+      "report_construct": "conversion factor",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = P1 - S1"
@@ -4707,7 +4707,7 @@
       "other_blockers": [
         "ConversionFactors"
       ],
-      "report_construct": "algebraic rule",
+      "report_construct": "conversion factor",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = P0 - S1"
@@ -6457,7 +6457,7 @@
         "rule9": "P10"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "no state (only rules or constants)",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = P2 - abs(-1)",
@@ -6758,7 +6758,7 @@
         "rule9": "P9"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "no state (only rules or constants)",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = P1 - plus()",
@@ -6820,7 +6820,7 @@
       "other_blockers": [
         "FastReaction"
       ],
-      "report_construct": "algebraic rule",
+      "report_construct": "fast reaction",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = k + 3"
@@ -7137,7 +7137,7 @@
         "rule1": "C1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "varying compartment",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = C2 - C1"
@@ -7179,7 +7179,7 @@
         "rule1": "C2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "varying compartment",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = C2 - C1"
@@ -7221,8 +7221,8 @@
         "rule1": "S1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = S2 - S1"
       ],
@@ -7263,8 +7263,8 @@
         "rule1": "S2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
-      "report_outcome": "refused",
+      "report_construct": null,
+      "report_outcome": "passed",
       "rules": [
         "rule1: 0 = S2 - S1"
       ],
@@ -7305,7 +7305,7 @@
         "rule1": "P1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "no state (only rules or constants)",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = P2 - P1"
@@ -7347,7 +7347,7 @@
         "rule1": "P2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "no state (only rules or constants)",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = P2 - P1"
@@ -7389,7 +7389,7 @@
         "rule1": "C1"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "varying compartment",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = P2 - C1"
@@ -7431,7 +7431,7 @@
         "rule1": "P2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "no state (only rules or constants)",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = P2 - C1"
@@ -7473,7 +7473,7 @@
         "rule1": "S2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "no state (only rules or constants)",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = (1 * C1) - S2"
@@ -7515,7 +7515,7 @@
         "rule1": "S2"
       },
       "other_blockers": [],
-      "report_construct": "algebraic rule",
+      "report_construct": "no state (only rules or constants)",
       "report_outcome": "refused",
       "rules": [
         "rule1: 0 = P1 - S2"
@@ -7542,12 +7542,12 @@
       "other": 21,
       "total": 125
     },
-    "construct_algebraic_rule_97": {
-      "conservation_law": 83,
+    "refused_for_the_rule": {
+      "conservation_law": 0,
       "higher_index": 0,
       "index1_semi_explicit": 0,
-      "other": 14,
-      "total": 97
+      "other": 3,
+      "total": 3
     }
   },
   "definitions": {
@@ -7563,5 +7563,23 @@
   "schema": "mantra.sbml-algebraic-classification/v1alpha1",
   "sha256": "523bed258b384f761da211c233c5b4a7f28cd6cc2197ff709c6e253a6eacea77",
   "source": "https://github.com/sbmlteam/sbml-test-suite/releases/download/3.5.0/semantic_tests_v3.5.0.zip",
+  "suite_outcomes": {
+    "conservation_law": {
+      "passed": 58,
+      "refused": 16
+    },
+    "conservation_law (another blocking tag)": {
+      "passed": 0,
+      "refused": 30
+    },
+    "other": {
+      "passed": 0,
+      "refused": 12
+    },
+    "other (another blocking tag)": {
+      "passed": 0,
+      "refused": 9
+    }
+  },
   "suite_report": "validation/sbml_exchange/reports/test_suite.json"
 }
