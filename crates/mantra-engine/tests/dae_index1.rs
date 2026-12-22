@@ -788,6 +788,48 @@ fn a_near_singular_constraint_is_refused_below_the_declared_floor() {
 }
 
 #[test]
+fn a_root_reached_to_rounding_from_a_zero_guess_is_accepted() {
+    // SBML Test Suite cases 00534 and 00570: 0 = z - k3 - 0.2 with k3 = 0.7 from a guess of 0.
+    // The first Newton step lands within rounding of the root, where no step lowers the residual;
+    // the start was refused when that step was measured against the guess's weight (1e-10)
+    // instead of the iterate's (0.9).
+    let dae = Dae {
+        params: vec![("K3", 0.7)],
+        compartments: vec!["X"],
+        derivatives: vec![neg(mul(vec![state("Z"), state("X")]))],
+        algebraic: vec![(
+            "Z",
+            add(vec![
+                state("Z"),
+                mul(vec![constant(-1.0), individual("K3_i")]),
+                constant(-0.2),
+            ]),
+            0.0,
+        )],
+        initial: vec![("X", 1.0)],
+    };
+    let plan = dae.plan();
+    let subject = observations(&dae.endpoints(), &[0.5, 1.0]);
+    let values = simulate_subject(&plan, &subject, &[0.0], GenericOdeSolverPolicy::default())
+        .expect("a root to rounding is a root");
+    for prediction in &values {
+        // Endpoint 0 is the state X, endpoint 1 the algebraic variable Z.
+        let want = if prediction.endpoint == 1 {
+            0.9
+        } else {
+            mantra_types::math::exp(-0.9 * prediction.time)
+        };
+        assert!(
+            (prediction.prediction - want).abs() < 1e-6 * want,
+            "endpoint {} at {}: {} against {want}",
+            prediction.endpoint,
+            prediction.time,
+            prediction.prediction
+        );
+    }
+}
+
+#[test]
 fn an_inconsistent_start_with_no_root_is_refused_by_name() {
     // 0 = z^2 + 1 has no real root from any guess.
     let dae = Dae {

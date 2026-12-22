@@ -86,6 +86,7 @@ refused by name.
 | derivatives with no reactions | a rate rule per species |
 | fixed parameter | a constant parameter with its value |
 | individual parameter | a constant parameter set by an initial assignment |
+| algebraic variable (#22) | a non-constant parameter with its guess as the value, determined by an `algebraicRule` holding the constraint; the import reads it back as the same variable (exact) |
 | output | a parameter set by an assignment rule, in the unit of the endpoints that observe it where they declare one; where an output shares a state's id (SBML has one namespace), the species is written `<id>_state`, an equivalent rewrite |
 | unit | a unit definition where the UCUM symbol is a product of `s`, `min`, `h`, `d`, `L`, `mol`, `g`, `m` with integer exponents and a decimal prefix (one parenthesized group per `/`) |
 | model id | its `SId`, other characters written `_`, the id kept as the model's name |
@@ -106,8 +107,8 @@ packages with the engine against closed forms: a reversible reaction read in con
 definition, a local parameter, a rate rule on a parameter, an assignment rule and a piecewise
 input over time. It holds every refusal above by name, the lossy refusal and its acceptance, and
 byte determinism. `crates/mantra-exchange/tests/sbml_export.rs` exports the ligand-receptor reaction
-fixture (its covariates replaced by parameters) and the reversible one written as rate rules,
-imports each document back and compares every output's prediction with the package's, and
+fixture (its covariates replaced by parameters), the reversible one written as rate rules and the
+same pair with its back flux held as an algebraic variable, imports each document back and compares every output's prediction with the package's, and
 holds the export's refusals and lossy entries by name.
 
 The external check is the SBML Test Suite's semantic cases (`validation/sbml_exchange/`,

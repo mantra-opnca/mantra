@@ -138,7 +138,12 @@ determine exactly as many symbols as there are rules is refused by name, and so 
 system is not of index one. The certificate records each rule as an `EquivalentRewrite`. Affine
 conservation laws, 104 of the SBML test suite's 125 algebraic-rule cases
 (`validation/differential_classes/reports/dae_sbml_algebraic.json`), are the class this slice
-targets. The suite study is the owner's to run.
+targets; `validation/sbml_exchange/` is the suite study. SBML export writes each algebraic
+variable back as a non-constant parameter with an `algebraicRule` (`docs/exchange.md`).
+
+The consistent start's Newton stops on a step measured against the iterate, not the guess: from a
+guess of zero the guess's weight is the absolute scale `1e-10`, and suite cases 00534 and 00570
+were refused at a root already found to rounding, which no further step could improve.
 
 ## Evidence
 

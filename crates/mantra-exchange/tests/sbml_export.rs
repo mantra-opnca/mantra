@@ -222,6 +222,52 @@ fn derivatives_without_reactions_round_trip_as_rate_rules() {
 }
 
 #[test]
+fn algebraic_variables_round_trip_as_algebraic_rules() {
+    // Issue #22: the reversible pair with its back flux `Z = KR * B` held as an algebraic
+    // variable, so the dynamics read the constraint's root; the guess is off the root.
+    let mut package = fixture("fixtures/reactions/reversible.model.json");
+    let component = &mut package["scientific_model"]["components"][0];
+    component
+        .as_object_mut()
+        .unwrap()
+        .remove("reactions")
+        .unwrap();
+    component["initial_state"] = json!({"A": {"source": "literal", "value": 5.0}});
+    let forward = json!({"op": "multiply", "args": [{"op": "fixed", "id": "KF"},
+                                                    {"op": "state", "id": "A"}]});
+    let z = json!({"op": "state", "id": "Z"});
+    component["derivatives"] = json!([
+        {"op": "subtract", "left": z, "right": forward},
+        {"op": "subtract", "left": forward, "right": z}
+    ]);
+    component["algebraic"] = json!([{
+        "id": "Z",
+        "unit": {"symbol": "mg/h"},
+        "constraint": {"op": "subtract", "left": z,
+                       "right": {"op": "multiply", "args": [{"op": "fixed", "id": "KR"},
+                                                            {"op": "state", "id": "B"}]}},
+        "guess": 0.5
+    }]);
+    let (again, exported) = round_trip(&package);
+    assert_eq!(exported.document.matches("<algebraicRule>").count(), 1);
+    assert!(
+        exported
+            .document
+            .contains(r#"<parameter id="Z" value="0.5" units="#),
+        "{}",
+        exported.document
+    );
+    assert!(exported
+        .certificate
+        .entries
+        .iter()
+        .any(|e| e.construct == "algebraic" && matches!(e.class, TranslationClass::Exact)));
+    let read_back = &again["scientific_model"]["components"][0]["algebraic"];
+    assert_eq!(read_back[0]["id"], "Z", "{read_back:#}");
+    assert_eq!(read_back[0]["guess"], 0.5, "{read_back:#}");
+}
+
+#[test]
 fn what_sbml_export_does_not_write_is_refused_by_name() {
     let reversible = fixture("fixtures/reactions/reversible.model.json");
     let strict = SbmlExportRequest {

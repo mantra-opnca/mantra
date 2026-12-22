@@ -133,7 +133,8 @@ def construct(reason):
 def last_line(stderr):
     lines = [line for line in stderr.strip().splitlines() if not line.startswith("warning:")]
     sentence = lines[-1] if lines else "?"
-    return re.sub(r"^Error: \S+\.xml: ", "", sentence)
+    # The file a refusal names is in a fresh temporary directory: the sentence is kept without it.
+    return re.sub(r"^Error: \S+\.(xml|json): ", "", sentence)
 
 
 def run_case(mantra, case):

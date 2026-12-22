@@ -460,6 +460,7 @@ pub fn export_sbml(package: &Value, request: &SbmlExportRequest) -> Result<SbmlE
             "initial_state",
             "state_units",
             "reactions",
+            "algebraic",
         ]
         .contains(&key.as_str())
             && non_empty(component.get(key))
@@ -534,6 +535,15 @@ pub fn export_sbml(package: &Value, request: &SbmlExportRequest) -> Result<SbmlE
         .collect();
     let mut taken: BTreeSet<String> = states.iter().cloned().collect();
     taken.extend(output_ids.iter().cloned());
+    let algebraic: &[Value] = component
+        .get("algebraic")
+        .and_then(Value::as_array)
+        .map_or(&[], Vec::as_slice);
+    taken.extend(
+        algebraic
+            .iter()
+            .filter_map(|v| v.get("id").and_then(Value::as_str).map(str::to_string)),
+    );
     for collection in ["parameters", "individual_parameters"] {
         taken.extend(
             model
@@ -781,6 +791,46 @@ pub fn export_sbml(package: &Value, request: &SbmlExportRequest) -> Result<SbmlE
             rules,
             "<assignmentRule variable=\"{id}\">{}</assignmentRule>",
             math_element(expression)
+        );
+    }
+
+    // Issue #22: an algebraic variable is a non-constant parameter that only its algebraic rule
+    // determines, the form the import reads back as one; its Newton guess is the value.
+    for variable in algebraic {
+        let id = variable
+            .get("id")
+            .and_then(Value::as_str)
+            .ok_or("an algebraic variable without an id")?;
+        let constraint = writer
+            .math(
+                variable
+                    .get("constraint")
+                    .ok_or_else(|| format!("the algebraic variable `{id}` has no constraint"))?,
+            )
+            .map_err(|e| format!("algebraic variable `{id}`: {e}"))?;
+        let unit = units.attribute(variable.get("unit"), "units");
+        let value = variable
+            .get("guess")
+            .and_then(Value::as_f64)
+            .map_or(String::new(), |guess| format!(" value=\"{guess:?}\""));
+        let _ = write!(
+            parameters,
+            "<parameter id=\"{}\"{value}{unit} constant=\"false\"/>",
+            sid(id)?
+        );
+        let _ = write!(
+            rules,
+            "<algebraicRule>{}</algebraicRule>",
+            math_element(constraint)
+        );
+    }
+    if !algebraic.is_empty() {
+        add(
+            "algebraic",
+            TranslationClass::Exact,
+            "each algebraic variable is a non-constant parameter determined by its algebraic \
+             rule, its guess the parameter's value"
+                .into(),
         );
     }
 

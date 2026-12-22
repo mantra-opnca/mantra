@@ -724,10 +724,15 @@ fn tracked_newton(problem: &mut ValueProblem<'_>, predictor: &[f64]) -> Result<V
 
 /// Damped Newton from the declared guesses, the states held: the consistent start.
 fn consistent_start(problem: &mut ValueProblem<'_>, guess: &[f64]) -> Result<Vec<f64>> {
-    let weights: Vec<f64> = guess
-        .iter()
-        .map(|value| value.abs() + ABSOLUTE_SCALE)
-        .collect();
+    // A step is measured against the iterate it moves, not the guess: from a guess of zero the
+    // guess's weight is `ABSOLUTE_SCALE`, under which a root reached to rounding (a step of 1e-17
+    // at a value of 0.9) still read as far from converged, and the search refused it because no
+    // step could lower a residual already at rounding (SBML Test Suite cases 00534 and 00570).
+    let weights_at = |z: &[f64]| -> Vec<f64> {
+        z.iter()
+            .map(|value| value.abs() + ABSOLUTE_SCALE)
+            .collect()
+    };
     let mut z = guess.to_vec();
     let mut residual = problem.residual(&z)?;
     // Each constraint's residual over its row's scale at the guess, held for the whole search so
@@ -751,7 +756,7 @@ fn consistent_start(problem: &mut ValueProblem<'_>, guess: &[f64]) -> Result<Vec
             MantraError::Numerical("the constraint Jacobian is singular at an iterate".into())
         })?;
         let step = factor.solve(&residual.g);
-        if scaled_norm(&step, &weights) <= NEWTON_TOLERANCE {
+        if scaled_norm(&step, &weights_at(&z)) <= NEWTON_TOLERANCE {
             for (value, delta) in z.iter_mut().zip(&step) {
                 *value -= delta;
             }
