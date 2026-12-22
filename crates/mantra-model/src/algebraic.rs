@@ -202,6 +202,7 @@ pub(crate) fn compile_algebraic(
         .enumerate()
         .map(|(i, variable)| (&variable.id, i))
         .collect();
+    let time_scoped = crate::time_scoped_parameter_ids(definitions);
     let mut incidence = Vec::with_capacity(variables.len());
     for variable in variables {
         crate::visit_expression_references(
@@ -212,7 +213,13 @@ pub(crate) fn compile_algebraic(
             Some(&scope),
             false,
         )?;
-        if !crate::expression_leaf_ids(&variable.constraint, "time").is_empty() {
+        // The time leaf carries no id, so it is found by its operation; a clock and an individual
+        // parameter that reads either are reads of the event time too.
+        if crate::expression_reads_time(&variable.constraint)
+            || crate::expression_leaf_ids(&variable.constraint, "individual")
+                .iter()
+                .any(|id| time_scoped.contains(id))
+        {
             return Err(MantraError::Unsupported(format!(
                 "the constraint of algebraic variable {} reads the event time, which the DAE slice \
                  does not support (issue #22)",

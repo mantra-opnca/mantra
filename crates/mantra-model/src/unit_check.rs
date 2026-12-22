@@ -605,11 +605,24 @@ pub(crate) fn check_model_units(model: &ScientificModel) -> Result<UnitReport> {
     for component in &model.components {
         if let StructuralComponent::GenericOde {
             id,
+            compartments,
             state_units,
             algebraic,
             ..
         } = component
         {
+            // A variable that takes a compartment's id would type that compartment's reads by its
+            // own unit, and refuse the dynamics with a unit message that names neither: refuse it
+            // here by the same name the compiler gives it.
+            if let Some(variable) = algebraic
+                .iter()
+                .find(|variable| compartments.contains(&variable.id))
+            {
+                return Err(MantraError::Validation(format!(
+                    "generic_ode {} algebraic variable {} names a compartment or a parameter",
+                    id.0, variable.id.0
+                )));
+            }
             for (compartment, unit) in state_units {
                 states.insert(
                     compartment,
