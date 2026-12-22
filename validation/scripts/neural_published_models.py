@@ -27,7 +27,8 @@ ONES = {"ONE_H": "h", "ONE_MG_PER_KG": "mg/kg", "ONE_MG_PER_L": "mg/L"}
 
 # CENTRAL_UNIT: a predicted compartment's declared unit must be the event document's amount unit,
 # and here the central state is a concentration, so its unit and the endpoint's are left undeclared
-# (`inspect-model` lists them as unverified) and the right-hand side is checked against an independent solver instead.
+# (`inspect-model` lists them as unverified) and the right-hand side is checked against an
+# independent solver instead.
 
 
 def number(value):

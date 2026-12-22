@@ -18,7 +18,7 @@ import math
 import numpy as np
 from scipy.integrate import solve_ivp
 from scipy.linalg import expm
-from scipy.optimize import brentq
+from scipy.optimize import brentq, minimize
 
 UNITS = 5
 # (network, reads, has output bias), in the order the source model lists its parameters.
@@ -162,6 +162,89 @@ def exact_flow(values, dose, times):
         y = expm(m * h) @ y
         y[2] = end if hit is None else t + h
     raise ArithmeticError("more than 10000 activation changes")
+
+
+def slope_of(activation, scale):
+    """The activation and its derivative. At a ReLU's kink the derivative is taken as zero."""
+    if activation == "relu":
+        return relu, lambda z: (z > 0).astype(float)
+    return scaled_softplus(scale), lambda z: 1 / (1 + np.exp(-np.clip(z / scale, -700, 700)))
+
+
+def predict_with_sensitivities(values, dose, times, activation="relu", scale=None,
+                               rtol=1e-8, atol=1e-10):
+    """The concentration at `times` and its derivative with respect to each of the 62 parameters."""
+    act, slope = slope_of(activation, scale)
+    nets, index = layers(values), {n: i for i, n in enumerate(NAMES)}
+    p = dict(zip(NAMES, values, strict=True))
+    places = {net: (index[f"{net}_W1_1"], index[f"{net}_B1_1"], index[f"{net}_W2_1"],
+                    index.get(f"{net}_B2")) for net, _, _ in NETWORKS}
+    signs = {"AT": (-dose, dose), "AA": (-1.0, 1.0), "CC": (0.0, 1.0), "CT": (0.0, dose)}
+    raw = {net: np.array([p[f"{net}_W1_{i}"] for i in range(1, UNITS + 1)])
+           for net, _, _ in NETWORKS}
+    n = len(NAMES)
+
+    def f(t, flat):
+        y, s = flat[:2], flat[2:].reshape(2, n)
+        dy, ds = np.zeros(2), np.zeros((2, n))
+        for net, reads, _ in NETWORKS:
+            slopes, bias, w2, b2 = nets[net]
+            x = {"time": t, "depot": y[0], "central": y[1]}[reads]
+            z = slopes * x + bias
+            h, d = act(z), slope(z)
+            g = np.zeros(n)
+            a, b, c, e = places[net]
+            g[a:a + UNITS] = w2 * d * (-2 * raw[net] * t if reads == "time" else x)
+            g[b:b + UNITS] = w2 * d
+            g[c:c + UNITS] = h
+            if e is not None:
+                g[e] = 1.0
+            if reads != "time":
+                g += (w2 * d) @ slopes * s[0 if reads == "depot" else 1]
+            out = w2 @ h + b2
+            for k in (0, 1):
+                dy[k] += signs[net][k] * out
+                ds[k] += signs[net][k] * g
+        return np.concatenate([dy, ds.ravel()])
+
+    times = np.asarray(times, float)
+    start = np.concatenate([[dose, 0.0], np.zeros(2 * n)])
+    s = solve_ivp(f, (0, times.max()), start, method="DOP853", rtol=rtol, atol=atol, t_eval=times)
+    if not s.success:
+        raise ArithmeticError(s.message)
+    return s.y[1], s.y[2 + n:].T
+
+
+def conditional_mode(values, sds, sigma_add, sigma_prop, subject, activation="relu", scale=None,
+                     starts=()):
+    """The mode of p(eta | the subject's records) for additive effects `values + eta`, eta_k having
+    SD `sds[name]`, and residual variance `sigma_add^2 + (sigma_prop prediction)^2`. The search runs
+    from zero and from each of `starts`; the lowest value is returned as (eta, value, converged)."""
+    names = list(sds)
+    where, sd = np.array([NAMES.index(n) for n in names]), np.array([sds[n] for n in names])
+    observed = np.asarray(subject["values"], float)
+
+    def objective(x):
+        full = np.array(values, float)
+        full[where] += sd * x
+        try:
+            c, dc = predict_with_sensitivities(full, subject["dose"], subject["times"], activation,
+                                               scale)
+        except ArithmeticError:
+            return 1e10, np.zeros_like(x)
+        v = sigma_add**2 + (sigma_prop * c) ** 2
+        r = c - observed
+        by_c = r / v + sigma_prop**2 * c / v * (1 - r**2 / v)
+        return (0.5 * np.sum(r**2 / v + np.log(2 * np.pi * v)) + 0.5 * x @ x,
+                (by_c @ dc)[where] * sd + x)
+
+    best = None
+    for start in (np.zeros(len(names)), *(np.asarray(s) / sd for s in starts)):
+        found = minimize(objective, start, jac=True, method="L-BFGS-B",
+                         options={"maxiter": 500, "ftol": 1e-10, "gtol": 1e-6})
+        if best is None or found.fun < best.fun:
+            best = found
+    return sd * best.x, float(best.fun), bool(np.abs(best.jac).max() < 1e-3)
 
 
 # The four activation ranges of Table S1, in h, mg/kg, mg/L and h.
