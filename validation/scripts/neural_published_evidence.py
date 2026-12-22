@@ -5,7 +5,7 @@
     python3 validation/scripts/neural_published_evidence.py --mode full --splits 0-9 --seeds 1-3
 
 `smoke` verifies every right-hand side, then runs short fits on split 0's training subjects and
-rehearses the scoring on simulated subjects. It reads no held-out observation. `full` scores held-out
+rehearses the scoring on simulated subjects. It fits and scores no held-out subject. `full` scores held-out
 subjects, so it refuses to start until `predeclared.json` has the status `frozen`.
 """
 
@@ -417,7 +417,7 @@ def smoke(args, mantra, folder):
         for seed in range(1, 11) for name, v in (
             ("paper", reference.initial_values(seed)),
             ("r_script", reference.script_bias_convention(reference.initial_values(seed))))]
-    report["split_0"] = {"train": train, "held_out": held, "held_out_observations_read": 0}
+    report["split_0"] = {"train": train, "held_out": held}
     values = reference.initial_values(1)
     print("fits", flush=True)
     fits = {"mechanistic": mantra.fit("mechanistic", models.mechanistic_package(), training,

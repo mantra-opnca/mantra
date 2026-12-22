@@ -1,7 +1,7 @@
 <!-- evidence-tier: smoke -->
 # Published neural ODE benchmark: smoke slice (issue #448)
 
-> **Smoke slice.** Equation checks, short fits and a rehearsal of the scoring. It holds no result of the study: no held-out observation was read (0 records), and every fit is stopped early. The plan is [`predeclared.json`](predeclared.json), a draft until it is reviewed; see [`README.md`](README.md).
+> **Smoke slice.** Equation checks, short fits and a rehearsal of the scoring. It holds no result of the study: split 0's held-out subjects were neither fitted nor scored, and the fits are short. The plan is [`predeclared.json`](predeclared.json), a draft until it is reviewed; see [`README.md`](README.md).
 
 Computed at `7ca2e08641` in 14.5 minutes.
 

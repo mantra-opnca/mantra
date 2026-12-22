@@ -125,8 +125,8 @@ def page(report):
     parts = [
         STAMP.format(mode=MODE), "# Published neural ODE benchmark: smoke slice (issue #448)\n",
         "> **Smoke slice.** Equation checks, short fits and a rehearsal of the scoring. It holds no "
-        "result of the study: no held-out observation was read "
-        f"({split['held_out_observations_read']} records), and every fit is stopped early. The plan is "
+        "result of the study: split 0's held-out subjects were neither fitted nor scored, and the fits are "
+        "short. The plan is "
         "[`predeclared.json`](predeclared.json), a draft until it is reviewed; see "
         "[`README.md`](README.md).\n",
         f"Computed at {describe(report)} in {report['seconds'] / 60:.1f} minutes.\n",

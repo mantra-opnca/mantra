@@ -118,6 +118,10 @@
    "per_run": "each split and seed separately; a split's value is the median over its seeds",
    "zero_observations": "a relative error of a zero observation is refused (there is none after time zero)"
   },
+  "seen_before_the_plan": {
+   "what": "No fit made here was scored on real held-out subjects. Timing fits used subjects 1, 2, 3, 4, 6, 7, 9 and 12, some of them held out in these splits, and the published NONMEM estimates were simulated against all 12 subjects to read their equations.",
+   "consequence": "the choice of routes, budgets and softplus scale rests on cost and on the equations, not on a held-out error"
+  },
   "budget": {
    "population": 300,
    "reduced": 40,

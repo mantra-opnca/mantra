@@ -3837,7 +3837,7 @@ neural-prediction-joint-stops:
     python3 validation/scripts/render_neural_prediction.py .
 
 # Issue #448: the published neural ODE benchmark's equation checks and short fits (about 15 minutes; needs R with
-# nlmixr2). It reads no held-out observation; the study itself waits for its plan's review (predeclared.json). Arm B's pilot
+# nlmixr2). It scores no held-out subject; the study itself waits for its plan's review (predeclared.json). Arm B's pilot
 # section needs `--baaz-work DIR --baaz-run DIR`, from neural_published_baaz.py.
 neural-published-smoke *args:
     cargo build --release -p mantra-cli
