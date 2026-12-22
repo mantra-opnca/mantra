@@ -22,4 +22,8 @@ cranelift-native = "=0.127.4"
 [dev-dependencies]
 mantra-data = { path = "../mantra-data" }
 mantra-exec = { path = "../mantra-exec" }
+mantra-information = { path = "../mantra-information" }
 serde_json.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2"

@@ -23,6 +23,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use mantra_model::lanes::looped::{LoopedProgram, LoopedScratch};
 use mantra_model::lanes::recorded::{ScalarProgram, ScalarScratch};
 use mantra_model::lanes::JetAlgebra;
 use mantra_model::{FirstOrderFixed, FlatCarrier, SecondOrderFixed};
@@ -49,6 +50,15 @@ pub trait ProgramBackend: Send + Sync {
         &self,
         program: &ScalarProgram,
     ) -> std::result::Result<Box<dyn RunnableProgram>, String>;
+
+    /// [`Self::compile`] of a program with loops ([`LoopedProgram::evaluate`]'s bits). A back end
+    /// that writes no loops refuses.
+    fn compile_loops(
+        &self,
+        _program: &LoopedProgram,
+    ) -> std::result::Result<Box<dyn RunnableProgram>, String> {
+        Err(format!("the {} back end writes no loops", self.name()))
+    }
 }
 
 /// The back end that interprets: [`ScalarProgram::evaluate`]. It holds the driver and the
@@ -68,6 +78,18 @@ impl RunnableProgram for Interpreted {
     }
 }
 
+struct InterpretedLoops(LoopedProgram);
+
+thread_local! {
+    static LOOPED_SCRATCH: RefCell<LoopedScratch> = RefCell::new(LoopedScratch::default());
+}
+
+impl RunnableProgram for InterpretedLoops {
+    fn run(&self, inputs: &[f64], outputs: &mut [f64]) -> bool {
+        LOOPED_SCRATCH.with(|scratch| self.0.evaluate(inputs, outputs, &mut scratch.borrow_mut()))
+    }
+}
+
 impl ProgramBackend for Interpreter {
     fn name(&self) -> &'static str {
         "interpreter"
@@ -78,6 +100,13 @@ impl ProgramBackend for Interpreter {
         program: &ScalarProgram,
     ) -> std::result::Result<Box<dyn RunnableProgram>, String> {
         Ok(Box::new(Interpreted(program.clone())))
+    }
+
+    fn compile_loops(
+        &self,
+        program: &LoopedProgram,
+    ) -> std::result::Result<Box<dyn RunnableProgram>, String> {
+        Ok(Box::new(InterpretedLoops(program.clone())))
     }
 }
 

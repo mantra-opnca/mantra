@@ -235,6 +235,7 @@ impl HigherOrderProgram {
         continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     ) -> Option<Self> {
         if !continuous.is_empty() {
+            crate::kernel_program::higher_order_tapes::decline("a leaf varies within the solve");
             return None;
         }
         let tape = crate::kernel_program::higher_order_tapes::HigherOrderTape::for_plan(
@@ -254,7 +255,7 @@ impl HigherOrderProgram {
 impl RhsProgram<mantra_model::HigherOrderDual> for HigherOrderProgram {
     fn run(
         &mut self,
-        _plan: &ExecutableModelPlan,
+        plan: &ExecutableModelPlan,
         _fixed: &[mantra_model::HigherOrderDual],
         _random: &[mantra_model::HigherOrderDual],
         state: &[mantra_model::HigherOrderDual],
@@ -269,7 +270,7 @@ impl RhsProgram<mantra_model::HigherOrderDual> for HigherOrderProgram {
                 }
             }
         }
-        let Some(derivatives) = self.tape.run(&self.state) else {
+        let Some(derivatives) = self.tape.run(plan, &self.state) else {
             return false;
         };
         if scratch.len() != self.slots {
@@ -284,14 +285,14 @@ impl RhsProgram<mantra_model::HigherOrderDual> for HigherOrderProgram {
 
     fn run_entries(
         &mut self,
-        _plan: &ExecutableModelPlan,
+        plan: &ExecutableModelPlan,
         _fixed: &[mantra_model::HigherOrderDual],
         _random: &[mantra_model::HigherOrderDual],
         state: &[f64],
         shape: &mantra_model::HigherOrderShape,
         _held: bool,
     ) -> EntriesRun<'_> {
-        match self.tape.run_entries(state, *shape) {
+        match self.tape.run_entries(plan, state, *shape) {
             None => EntriesRun::Walk,
             Some((_, returns)) if returns.iter().any(|(returned, _)| returned != shape) => {
                 EntriesRun::OtherShape
@@ -1150,6 +1151,81 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
     solve_order: telemetry::SolveOrder,
     budget: usize,
 ) -> Result<Vec<Vec<T>>> {
+    drive_with_program(
+        plan,
+        compartments,
+        fixed,
+        random,
+        continuous,
+        infusion_rates,
+        y0,
+        base_time,
+        targets,
+        rtol,
+        atol,
+        solve_order,
+        budget,
+        None,
+    )
+}
+
+/// [`drive_rodas4_jet_run`] on the third- or fourth-order carrier, with the right-hand-side tape's
+/// compiled program tried before each walk where one is installed
+/// (`kernel_program::higher_order_tapes`, the `mantra` binary): the walk's bits wherever its
+/// guards hold (issue #425).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn drive_higher_order(
+    plan: &ExecutableModelPlan,
+    compartments: &[SemanticId],
+    fixed: &BTreeMap<SemanticId, HigherOrderDual>,
+    random: &BTreeMap<SemanticId, HigherOrderDual>,
+    continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    infusion_rates: &[f64],
+    y0: Vec<HigherOrderDual>,
+    base_time: f64,
+    targets: &[f64],
+    rtol: f64,
+    atol: &[f64],
+    solve_order: telemetry::SolveOrder,
+    budget: usize,
+) -> Result<Vec<Vec<HigherOrderDual>>> {
+    let program = HigherOrderProgram::for_plan(plan, fixed, random, continuous)
+        .map(|program| -> Box<dyn RhsProgram<_>> { Box::new(program) });
+    drive_with_program(
+        plan,
+        compartments,
+        fixed,
+        random,
+        continuous,
+        infusion_rates,
+        y0,
+        base_time,
+        targets,
+        rtol,
+        atol,
+        solve_order,
+        budget,
+        program,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn drive_with_program<T: DualNumber + StageLinearSolve>(
+    plan: &ExecutableModelPlan,
+    compartments: &[SemanticId],
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    infusion_rates: &[f64],
+    y0: Vec<T>,
+    base_time: f64,
+    targets: &[f64],
+    rtol: f64,
+    atol: &[f64],
+    solve_order: telemetry::SolveOrder,
+    budget: usize,
+    program: Option<Box<dyn RhsProgram<T>>>,
+) -> Result<Vec<Vec<T>>> {
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -1188,7 +1264,8 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
         &fixed_at_start
     };
 
-    let leaves = JetRhsLeaves::resolve(plan, compartments, fixed, random, continuous);
+    let leaves = JetRhsLeaves::resolve(plan, compartments, fixed, random, continuous)
+        .map(|leaves| leaves.with_program(program));
     let mut scratch: Vec<T> = Vec::new();
     let mut rhs_evaluations: u64 = 0;
     let mut rhs = |y: &[T], t: f64| -> Vec<T> {

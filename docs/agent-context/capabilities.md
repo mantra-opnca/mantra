@@ -247,8 +247,13 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   context, never a process-wide switch; the `mantra` binary runs every command in one, the
   supported library never. Second-order solves record on `RecordedSecondOrderTapeJet`; the
   third- and fourth-order closures' tapes are `higher_order_tapes` (`RecordedHigherOrderTapeJet`,
-  compiled on a background thread). A tape with trigonometry is left to the walk by name, and at
-  third and fourth order so is one with network calls. A new tape operation needs its recorded
+  compiled on a background thread, on every stepper that carries them, `rodas4_jet` included). A
+  tape with trigonometry is left to the walk by name. At third and fourth order a tape with
+  network calls is recorded over representative weights and compiled as loops over the others
+  (`tape_loops.rs`, `lanes/looped.rs`); the program follows the walk its solve takes, the fused
+  step on theta-linear carriers and the call's operations elsewhere, and a change to
+  `network_fusion.rs` or `networks.rs` changes both through the one generic source
+  (`a_looped_program_is_the_solves_walk_to_the_bit`). A new tape operation needs its recorded
   rule on each recorded carrier and its case in
   `every_tape_operation_recorded_is_the_walk_to_the_bit`.
 - Issue #425, mode searches and sensitivities: every pass of a conditional-mode search

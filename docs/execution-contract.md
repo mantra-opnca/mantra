@@ -392,9 +392,31 @@ A `generic_ode` tape is that case, and it is recorded the same way:
 - **Third and fourth order** (`kernel_program::higher_order_tapes`): the Laplace closure's joint
   pass records the walk on `RecordedHigherOrderTapeJet` (`ode_tape_record_higher_order`), keyed by
   the tape, its leaves' shapes and the thread's literal shapes, and compiles it on one background
-  thread that a solve never waits for, as the higher-order steps do. A tape with network calls
-  (whose walk is fused) or a trigonometric function is walked, and so is a call under a smooth
-  covariate. A program larger than `MAX_OPERATIONS` closes its key.
+  thread that a solve never waits for, as the higher-order steps do. The widened solvers, the
+  explicit jet steppers and `rodas4_jet` (the stepper of every `network_forward` gradient that
+  names no jet stepper) all ask for it. A tape with a trigonometric function is walked, and so is
+  a solve under a smooth covariate; both are counted by name (`higher_order_tapes::declined`).
+- **Network calls at third and fourth order.** A network's weights are theta-typed coordinates,
+  and one formula per entry would grow with their square. Every carrier operation computes the
+  entries of all such coordinates by one formula, so the walk is recorded over one
+  representative coordinate, or two where the carrier keeps slots of a pair
+  (`ode_tape_record_looped`, `mantra-model`'s `tape_loops.rs`), and folded into straight blocks,
+  a loop over the coordinates and a loop over their pairs (`lanes::looped`). Each entry is still
+  computed by its own operations on its own operands, so the bits are the walk's; the code no
+  longer grows with the weights except in the network's own sweeps. On theta-linear third-order
+  carriers the walk evaluates a call in one fused step (`network_fusion`) and on every other it
+  walks the call's operations: the recording takes the one the solve takes, from the same source,
+  and the program's key holds which (`TapeWalk`). A shared weight's coordinate, which the fused
+  step moves twice, has a loop of its own. What does not fold is refused by name: a decision over
+  every coordinate that is no conjunction, and a dense constant beside graded leaves (a caller
+  that installs no literal shapes).
+- **Sizes.** A program past `MAX_OPERATIONS` (2^18; `MAX_LOOPED_OPERATIONS`, 2^22, for one with
+  loops) closes its key and is walked; `MANTRA_KERNEL_JIT_MAX_OPERATIONS` sets another cap. With
+  two random effects that is about 40,000 weights for a fused gradient and about 4,000 for the
+  fourth-order pass of a fit's default uncertainty, which walks the call with the weights held.
+  A body longer than `BLOCK_OPERATIONS` is compiled in parts, because register allocation takes
+  more than linear time; the parts of one iteration run before the next iteration starts, so what
+  they hand over takes one place for all iterations.
 
 Compiled tapes hold the walk's bits on every `generic_ode` package of the repository and are
 faster in every solve that evaluates one (about 1.7x at the value and 1.25x at the first-order
@@ -410,7 +432,8 @@ the higher-order closed-form steps and the higher-order tapes, and runs every co
 `TapePrograms` for the first- and second-order tapes, so a user runs compiled code wherever it
 holds the engine's bits without asking for it. Which calls ran compiled depends on timing; no
 result does. `MANTRA_KERNEL_JIT=off` runs the engine's own code alone and `MANTRA_KERNEL_JIT=stats`
-prints on stderr at exit what ran compiled. `mantra-api` and the R package never link the code
+prints on stderr at exit what ran compiled, and each higher-order tape that was walked with why.
+`mantra-api` and the R package never link the code
 generator (`check_optional_backends.py`).
 
 ## A `generic_ode` sensitivity solve's leaves (issue #411)

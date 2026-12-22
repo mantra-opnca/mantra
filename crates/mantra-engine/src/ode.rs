@@ -16073,7 +16073,7 @@ fn solve_ode_segment_higher_order(
             };
             let mut tape = rhs_tape.borrow_mut();
             let programmed = match (&fixed_now, tape.as_mut()) {
-                (None, Some(tape)) => tape.run(&state_map),
+                (None, Some(tape)) => tape.run(&rhs_plan, &state_map),
                 _ => None,
             };
             let ok = programmed.is_some()
@@ -16344,7 +16344,7 @@ fn solve_ode_segment_higher_order(
             extract(&results[0])
         }
         GenericOdeSolverMethod::Rodas4Jet => {
-            let results = crate::rodas4_jet::drive_rodas4_jet_run(
+            let results = crate::rodas4_jet::drive_higher_order(
                 plan,
                 &compartment_ids,
                 fixed,
@@ -16474,7 +16474,7 @@ fn solve_ode_run_higher_order(
         let remaining_targets = &targets[at_start..];
         let atol = tolerances.atol_for_states(&ode.compartments)?;
         let raw = if method == GenericOdeSolverMethod::Rodas4Jet {
-            crate::rodas4_jet::drive_rodas4_jet_run(
+            crate::rodas4_jet::drive_higher_order(
                 plan,
                 &ode.compartments,
                 fixed,
@@ -16577,7 +16577,9 @@ fn solve_ode_run_higher_order(
             );
             let mut scratch = rhs_scratch.borrow_mut();
             let mut tape = rhs_tape.borrow_mut();
-            let programmed = tape.as_mut().and_then(|tape| tape.run(&state_map));
+            let programmed = tape
+                .as_mut()
+                .and_then(|tape| tape.run(&rhs_plan, &state_map));
             let ok = programmed.is_some()
                 || tape_forward_fused(
                     &rhs_plan,

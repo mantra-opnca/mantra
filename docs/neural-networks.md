@@ -263,7 +263,10 @@ rounding (`1e-12`), and the full closure's to the solver's tolerance, by exactly
 own gap to it (#333; `crates/mantra-information/tests/network_forward_gradient.rs`). Below about a
 hundred weights the jet stepper costs about three times `bdf`. The fused walk is held to the
 scalar walk on theta-linear jets to `1e-12` (`a_fused_call_is_the_scalar_walk_on_theta_linear_
-jets`, with two hidden layers, a skip, a frozen weight and a `positive` second output). The tested
+jets`, with two hidden layers, a skip, a frozen weight and a `positive` second output). In the
+`mantra` binary the right-hand side, fused step included, runs as compiled code once a background
+thread has compiled it, with the walk's bits (issue #425, `docs/execution-contract.md`);
+`MANTRA_KERNEL_JIT=stats` says what ran. The tested
 envelope (network sizes, subjects, resources) is the evidence #103 records; no arbitrary-size
 fitting is claimed.
 
