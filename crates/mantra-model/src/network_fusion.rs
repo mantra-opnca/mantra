@@ -27,7 +27,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_types::{MantraError, Result, SemanticId};
 
-use crate::networks::{self, NetworkDeclaration, WeightSlot};
+use crate::fixed_jet::RecordedSecondOrderTapeJet;
+use crate::higher_order_dual::RecordedHigherOrderTapeJet;
+use crate::lanes::recorded::Recorded;
+use crate::lanes::LaneScalar;
+use crate::networks::{self, NetworkDeclaration, SweepWeight, WeightSlot};
 use crate::{DualNumber, Grading, HigherOrderDual, SecondOrderDual, TapeOp};
 
 /// Where one weight slot of a fused call is read from.
@@ -408,7 +412,7 @@ impl NetworkFusion {
 }
 
 /// The eta-jet of `x` (order 3) over the eta-typed coordinates past `theta`.
-fn eta_jet(x: &HigherOrderDual, theta: usize) -> HigherOrderDual {
+fn eta_jet<S: LaneScalar>(x: &HigherOrderDual<S>, theta: usize) -> HigherOrderDual<S> {
     let n = x.dimension();
     let q = n - theta;
     let mut jet = HigherOrderDual::dimension_zeros_graded(q, 3, Grading::dense(), Grading::dense());
@@ -438,15 +442,35 @@ fn eta_jet2(x: &HigherOrderDual, theta: usize) -> SecondOrderDual {
     jet
 }
 
-/// The outputs of `network` at `coordinates` (theta-linear third-order jets over `theta`
-/// theta-typed coordinates and the random effects), each a theta-linear jet of the same shape:
-/// see the module documentation.
-fn fused_outputs(
+/// An order-2 eta-jet as the assembly of a fused call's outputs reads it: the walk's
+/// [`SecondOrderDual`], or the recording's numbers (issue #425).
+pub(crate) trait EtaJet2<S> {
+    fn value(&self) -> S;
+    fn gradient(&self, a: usize) -> S;
+    fn hessian(&self, a: usize, b: usize) -> S;
+}
+
+impl EtaJet2<f64> for SecondOrderDual {
+    fn value(&self) -> f64 {
+        self.value
+    }
+
+    fn gradient(&self, a: usize) -> f64 {
+        self.gradient[a]
+    }
+
+    fn hessian(&self, a: usize, b: usize) -> f64 {
+        self.hessian[a][b]
+    }
+}
+
+/// Refuses `coordinates` that are not theta-linear jets over `theta` theta-typed coordinates of
+/// one width, which it returns.
+fn fused_width<S: LaneScalar>(
     network: &NetworkDeclaration,
-    coordinates: &[&HigherOrderDual],
-    weights: &[FusedWeight],
+    coordinates: &[&HigherOrderDual<S>],
     theta: usize,
-) -> Result<Vec<HigherOrderDual>> {
+) -> Result<usize> {
     let n = coordinates
         .first()
         .map(|x| x.dimension())
@@ -460,95 +484,315 @@ fn fused_outputs(
             network.id.0
         )));
     }
-    let q = n - theta;
+    Ok(n)
+}
+
+/// The outputs of `network` at `coordinates` (theta-linear third-order jets over `theta`
+/// theta-typed coordinates and the random effects), each a theta-linear jet of the same shape:
+/// see the module documentation.
+fn fused_outputs(
+    network: &NetworkDeclaration,
+    coordinates: &[&HigherOrderDual],
+    weights: &[FusedWeight],
+    theta: usize,
+) -> Result<Vec<HigherOrderDual>> {
+    fused_width(network, coordinates, theta)?;
     let value_of = |slot: usize| weights[slot].value;
     let base3: Vec<HigherOrderDual> = coordinates.iter().map(|x| eta_jet(x, theta)).collect();
     let outputs3 = networks::network_outputs(network, value_of, &base3)?;
     let base2: Vec<SecondOrderDual> = coordinates.iter().map(|x| eta_jet2(x, theta)).collect();
     let (_, by_weight, by_input) =
         networks::output_and_input_derivatives(network, value_of, &base2)?;
+    Ok(outputs3
+        .into_iter()
+        .enumerate()
+        .map(|(k, base)| {
+            let moved = weights
+                .iter()
+                .zip(&by_weight[k])
+                .flat_map(|(weight, g)| weight.tangents.iter().map(move |&(t, c)| (t, c, g)));
+            fused_output(coordinates, &base, &by_input[k], moved, theta)
+        })
+        .collect())
+}
+
+/// One output of a fused call from its eta-jet `base`, its derivative `by_input` with respect to
+/// each input coordinate, and, for each theta-typed coordinate `t` a weight moves along in the
+/// weights' order, `(t, the weight's derivative along t, the output's derivative with respect to
+/// the weight)`. One source for the walk and for its recording (issue #425).
+fn fused_output<'g, S: LaneScalar, J: EtaJet2<S> + 'g>(
+    coordinates: &[&HigherOrderDual<S>],
+    base: &HigherOrderDual<S>,
+    by_input: &[J],
+    by_weight: impl Iterator<Item = (usize, S, &'g J)>,
+    theta: usize,
+) -> HigherOrderDual<S> {
+    let q = base.dimension();
+    let zero = S::splat(0.0);
+    let mut y = HigherOrderDual::dimension_zeros_shaped(
+        theta + q,
+        3,
+        theta,
+        Grading::gradient(theta),
+        Grading::dense(),
+    );
+    y.value = base.value;
+    for a in 0..q {
+        y.d1[theta + a] = base.d1[a];
+        for b in a..q {
+            y.d2.set_symmetric(theta + a, theta + b, base.d2.get(a, b));
+            for c in b..q {
+                y.d3[[theta + a, theta + b, theta + c]] = base.d3[[a, b, c]];
+            }
+        }
+    }
     // An input's derivative along theta-typed coordinate `t`, an order-2 eta-jet, written into
     // reused buffers.
-    let mut u1 = vec![0.0; q];
-    let mut u2 = vec![0.0; q * q];
-    let mut out = Vec::with_capacity(outputs3.len());
-    for (k, base) in outputs3.into_iter().enumerate() {
-        let mut y = HigherOrderDual::dimension_zeros_shaped(
-            n,
-            3,
-            theta,
-            Grading::gradient(theta),
-            Grading::dense(),
-        );
-        y.value = base.value;
-        for a in 0..q {
-            y.d1[theta + a] = base.d1[a];
-            for b in a..q {
-                y.d2.set_symmetric(theta + a, theta + b, base.d2.get(a, b));
-                for c in b..q {
-                    y.d3[[theta + a, theta + b, theta + c]] = base.d3[[a, b, c]];
-                }
-            }
-        }
-        // `tau_t(y)` accumulated per theta-typed coordinate: value, gradient, hessian.
-        let mut value = vec![0.0; theta];
-        let mut gradient = vec![0.0; theta * q];
-        let mut hessian = vec![0.0; theta * q * q];
-        for (x, jacobian) in coordinates.iter().zip(&by_input[k]) {
-            let (j0, j1, j2) = (jacobian.value, &jacobian.gradient, &jacobian.hessian);
-            for t in 0..theta {
-                let u0 = x.d1[t];
-                for a in 0..q {
-                    u1[a] = x.d2.get(t, theta + a);
-                    for b in a..q {
-                        let v = x.d3[[t, theta + a, theta + b]];
-                        u2[a * q + b] = v;
-                        u2[b * q + a] = v;
-                    }
-                }
-                value[t] += j0 * u0;
-                for a in 0..q {
-                    gradient[t * q + a] += j0 * u1[a] + j1[a] * u0;
-                    for b in 0..q {
-                        hessian[(t * q + a) * q + b] +=
-                            j0 * u2[a * q + b] + j1[a] * u1[b] + j1[b] * u1[a] + j2[a][b] * u0;
-                    }
-                }
-            }
-        }
-        for (s, weight) in weights.iter().enumerate() {
-            let g = &by_weight[k][s];
-            for &(t, c) in &weight.tangents {
-                value[t] += g.value * c;
-                for a in 0..q {
-                    gradient[t * q + a] += g.gradient[a] * c;
-                    for b in 0..q {
-                        hessian[(t * q + a) * q + b] += g.hessian[a][b] * c;
-                    }
-                }
-            }
-        }
+    let mut u1 = vec![zero; q];
+    let mut u2 = vec![zero; q * q];
+    // `tau_t(y)` accumulated per theta-typed coordinate: value, gradient, hessian.
+    let mut value = vec![zero; theta];
+    let mut gradient = vec![zero; theta * q];
+    let mut hessian = vec![zero; theta * q * q];
+    for (x, jacobian) in coordinates.iter().zip(by_input) {
+        let j0 = jacobian.value();
         for t in 0..theta {
-            y.d1[t] = value[t];
+            let u0 = x.d1[t];
             for a in 0..q {
-                y.d2.set_symmetric(t, theta + a, gradient[t * q + a]);
+                u1[a] = x.d2.get(t, theta + a);
                 for b in a..q {
-                    y.d3[[t, theta + a, theta + b]] = hessian[(t * q + a) * q + b];
+                    let v = x.d3[[t, theta + a, theta + b]];
+                    u2[a * q + b] = v;
+                    u2[b * q + a] = v;
+                }
+            }
+            value[t] += j0 * u0;
+            for a in 0..q {
+                gradient[t * q + a] += j0 * u1[a] + jacobian.gradient(a) * u0;
+                for b in 0..q {
+                    hessian[(t * q + a) * q + b] += j0 * u2[a * q + b]
+                        + jacobian.gradient(a) * u1[b]
+                        + jacobian.gradient(b) * u1[a]
+                        + jacobian.hessian(a, b) * u0;
                 }
             }
         }
-        out.push(y);
     }
-    Ok(out)
+    for (t, c, g) in by_weight {
+        value[t] += g.value() * c;
+        for a in 0..q {
+            gradient[t * q + a] += g.gradient(a) * c;
+            for b in 0..q {
+                hessian[(t * q + a) * q + b] += g.hessian(a, b) * c;
+            }
+        }
+    }
+    for t in 0..theta {
+        y.d1[t] = value[t];
+        for a in 0..q {
+            y.d2.set_symmetric(t, theta + a, gradient[t * q + a]);
+            for b in a..q {
+                y.d3[[t, theta + a, theta + b]] = hessian[(t * q + a) * q + b];
+            }
+        }
+    }
+    y
+}
+
+/// Which weights of a tape's fused calls move along which theta-typed coordinates: with the
+/// tape's identity and its leaves' shapes, what the fused walk computes. Their values are data.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct FusedPattern {
+    /// The theta-typed coordinates of the weights' carriers.
+    pub(crate) theta: usize,
+    /// Per tape call, per weight slot, its coordinates; `None` for a call that is walked.
+    pub(crate) calls: Vec<Option<Vec<Vec<u32>>>>,
+}
+
+impl NetworkFusion {
+    /// What this solve fuses and the numbers its fused weights hold, once decided
+    /// ([`Self::prepare`]): `None` where no call fuses. The numbers are, for each fused call in
+    /// order, every weight slot's value and then every slot's derivatives along its coordinates.
+    pub(crate) fn pattern(&self) -> Option<(FusedPattern, Vec<f64>)> {
+        let prepared = self.prepared.as_ref()?;
+        if prepared.calls.iter().all(Option::is_none) {
+            return None;
+        }
+        let mut numbers = Vec::new();
+        let calls = prepared
+            .calls
+            .iter()
+            .map(|weights| {
+                let weights = weights.as_ref()?;
+                numbers.extend(weights.iter().map(|weight| weight.value));
+                numbers.extend(
+                    weights
+                        .iter()
+                        .flat_map(|weight| weight.tangents.iter().map(|&(_, c)| c)),
+                );
+                Some(
+                    weights
+                        .iter()
+                        .map(|weight| weight.tangents.iter().map(|&(t, _)| t as u32).collect())
+                        .collect(),
+                )
+            })
+            .collect();
+        Some((
+            FusedPattern {
+                theta: prepared.theta,
+                calls,
+            },
+            numbers,
+        ))
+    }
+}
+
+/// A fused weight's value in a recording (issue #425).
+#[derive(Clone, Copy)]
+struct RecordedWeight(Recorded);
+
+impl SweepWeight<RecordedHigherOrderTapeJet> for RecordedWeight {
+    fn times(&self, x: &RecordedHigherOrderTapeJet) -> RecordedHigherOrderTapeJet {
+        x.scaled(self.0)
+    }
+
+    fn lifted(&self, dimension: usize) -> RecordedHigherOrderTapeJet {
+        RecordedHigherOrderTapeJet::lifted(self.0, dimension)
+    }
+}
+
+impl<const N: usize> SweepWeight<RecordedSecondOrderTapeJet<N>> for RecordedWeight {
+    fn times(&self, x: &RecordedSecondOrderTapeJet<N>) -> RecordedSecondOrderTapeJet<N> {
+        x.scaled(self.0)
+    }
+
+    fn lifted(&self, _dimension: usize) -> RecordedSecondOrderTapeJet<N> {
+        RecordedSecondOrderTapeJet::lifted(self.0)
+    }
+}
+
+/// An order-2 eta-jet of a recording: the value, the gradient, then the hessian by rows.
+#[derive(Debug, Clone)]
+pub(crate) struct RecordedJet2 {
+    pub(crate) q: usize,
+    pub(crate) entries: Vec<Recorded>,
+}
+
+impl EtaJet2<Recorded> for RecordedJet2 {
+    fn value(&self) -> Recorded {
+        self.entries[0]
+    }
+
+    fn gradient(&self, a: usize) -> Recorded {
+        self.entries[1 + a]
+    }
+
+    fn hessian(&self, a: usize, b: usize) -> Recorded {
+        self.entries[1 + self.q + a * self.q + b]
+    }
+}
+
+/// `[output][weight slot or input]`, each an order-2 eta-jet.
+type RecordedJacobian = Vec<Vec<RecordedJet2>>;
+
+/// The two sweeps of [`fused_outputs`] over recorded numbers: each output's third-order eta-jet
+/// and its derivatives with respect to each weight and each input.
+pub(crate) fn recorded_sweeps(
+    network: &NetworkDeclaration,
+    coordinates: &[&HigherOrderDual<Recorded>],
+    weights: &[Recorded],
+    theta: usize,
+) -> Result<(
+    Vec<HigherOrderDual<Recorded>>,
+    RecordedJacobian,
+    RecordedJacobian,
+)> {
+    let n = fused_width(network, coordinates, theta)?;
+    let base3: Vec<_> = coordinates
+        .iter()
+        .map(|x| RecordedHigherOrderTapeJet(eta_jet(x, theta)))
+        .collect();
+    let outputs3 = networks::network_outputs(network, |s| RecordedWeight(weights[s]), &base3)?
+        .into_iter()
+        .map(|jet| jet.0)
+        .collect();
+    fn second<const N: usize>(
+        network: &NetworkDeclaration,
+        coordinates: &[&HigherOrderDual<Recorded>],
+        weights: &[Recorded],
+        theta: usize,
+    ) -> Result<(RecordedJacobian, RecordedJacobian)> {
+        let base2: Vec<_> = coordinates
+            .iter()
+            .map(|x| {
+                RecordedSecondOrderTapeJet::<N>(crate::SecondOrderFixed {
+                    value: x.value,
+                    gradient: std::array::from_fn(|a| x.d1[theta + a]),
+                    hessian: std::array::from_fn(|a| {
+                        std::array::from_fn(|b| x.d2.get(theta + a, theta + b))
+                    }),
+                })
+            })
+            .collect();
+        let (_, by_weight, by_input) = networks::output_and_input_derivatives(
+            network,
+            |s| RecordedWeight(weights[s]),
+            &base2,
+        )?;
+        let [by_weight, by_input] = [by_weight, by_input].map(|by| {
+            by.into_iter()
+                .map(|jets| {
+                    jets.into_iter()
+                        .map(|jet| RecordedJet2 {
+                            q: N,
+                            entries: std::iter::once(jet.0.value)
+                                .chain(jet.0.gradient)
+                                .chain(jet.0.hessian.into_iter().flatten())
+                                .collect(),
+                        })
+                        .collect()
+                })
+                .collect()
+        });
+        Ok((by_weight, by_input))
+    }
+    macro_rules! at_width {
+        ($($n:literal)*) => {
+            match n - theta {
+                $($n => second::<$n>(network, coordinates, weights, theta),)*
+                q => Err(MantraError::Numerical(format!(
+                    "a fused call over {q} random effects exceeds the widest recorded carrier"
+                ))),
+            }
+        };
+    }
+    let (by_weight, by_input) = at_width!(0 1 2 3 4 5 6 7 8 9 10 11 12)?;
+    Ok((outputs3, by_weight, by_input))
+}
+
+/// [`fused_output`] over recorded numbers.
+pub(crate) fn recorded_output<'g>(
+    coordinates: &[&HigherOrderDual<Recorded>],
+    base: &HigherOrderDual<Recorded>,
+    by_input: &[RecordedJet2],
+    by_weight: impl Iterator<Item = (usize, Recorded, &'g RecordedJet2)>,
+    theta: usize,
+) -> HigherOrderDual<Recorded> {
+    fused_output(coordinates, base, by_input, by_weight, theta)
 }
 
 #[cfg(test)]
-mod tests {
+#[path = "../../support/varied_network.rs"]
+mod varied_network;
+
+#[cfg(test)]
+pub(crate) mod tests {
     use super::*;
     use crate::{load_model_package, ExecutableModelPlan, GradingPolicy};
-    use serde_json::{json, Value};
+    use serde_json::Value;
 
-    fn hybrid() -> Value {
+    pub(crate) fn hybrid() -> Value {
         let path = format!(
             "{}/../../fixtures/neural_hybrid_ode.model.json",
             env!("CARGO_MANIFEST_DIR")
@@ -556,67 +800,15 @@ mod tests {
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
     }
 
-    /// The hybrid example's network made to exercise every part of the fused evaluation: a second
-    /// hidden layer (softplus, with an identity skip from the first), a frozen weight, and two
-    /// outputs, the second `positive` and read by another compartment.
-    fn varied() -> Value {
-        let mut model = hybrid();
-        let sm = &mut model["scientific_model"];
-        let network = &mut sm["networks"][0];
-        network.as_object_mut().unwrap().remove("initialization");
-        let mut fresh = Vec::new();
-        let slot = |id: String, fresh: &mut Vec<String>| {
-            fresh.push(id.clone());
-            json!({"parameter": id})
-        };
-        let middle_weights: Vec<Value> = (0..3)
-            .flat_map(|j| (0..3).map(move |k| (j, k)))
-            .map(|(j, k)| slot(format!("FLUX_M_W{j}_{k}"), &mut fresh))
-            .collect();
-        let middle_bias: Vec<Value> = (0..3)
-            .map(|j| slot(format!("FLUX_M_B{j}"), &mut fresh))
-            .collect();
-        let mut last_weights: Vec<Value> = (0..2)
-            .flat_map(|j| (0..3).map(move |k| (j, k)))
-            .map(|(j, k)| slot(format!("FLUX_O_W{j}_{k}"), &mut fresh))
-            .collect();
-        last_weights[4] = json!({"constant": 0.3});
-        let last_bias: Vec<Value> = (0..2)
-            .map(|j| slot(format!("FLUX_O_B{j}"), &mut fresh))
-            .collect();
-        let first = network["layers"][0].clone();
-        network["layers"] = json!([
-            first,
-            {"kind": "dense", "width": 3, "activation": "softplus", "weights": middle_weights,
-             "bias": middle_bias, "skip_from": 1},
-            {"kind": "dense", "width": 2, "activation": "identity", "weights": last_weights,
-             "bias": last_bias},
-        ]);
-        let mut second = network["outputs"][0].clone();
-        second["id"] = json!("RATE2");
-        second["transform"] = json!("positive");
-        second["offset"] = json!(0.1);
-        network["outputs"].as_array_mut().unwrap().push(second);
-        for (index, id) in fresh.iter().enumerate() {
-            if id == "FLUX_O_W1_1" {
-                continue;
-            }
-            sm["parameters"].as_array_mut().unwrap().push(json!({
-                "id": id, "domain": "real", "role": "structural", "unit": {"symbol": "1"},
-                "value": 0.37 * crate::math::sin((index as f64) * 1.3),
-            }));
-        }
-        let peripheral = sm["components"][0]["derivatives"][2].clone();
-        sm["components"][0]["derivatives"][2] = json!({"op": "add", "args": [
-            peripheral,
-            {"op": "network", "network": "FLUX", "inputs": [
-                {"op": "state", "id": "Central"}, {"op": "covariate", "id": "RENAL"}],
-             "output": "RATE2"},
-        ]});
-        model
+    pub(crate) fn varied() -> Value {
+        varied_network::varied(hybrid())
     }
 
-    fn plan_of(model: &Value) -> ExecutableModelPlan {
+    pub(crate) fn shared() -> Value {
+        varied_network::shared(hybrid())
+    }
+
+    pub(crate) fn plan_of(model: &Value) -> ExecutableModelPlan {
         load_model_package(&serde_json::to_vec(model).unwrap())
             .unwrap()
             .package

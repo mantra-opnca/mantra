@@ -1247,6 +1247,10 @@
    "class": "record",
    "note": "issue #425: generic_ode tapes as recorded programs against the tape walk, under the frozen protocol (tape_protocol.json)"
   },
+  "network-tape-cost": {
+   "class": "record",
+   "note": "issue #425: gradients and fits whose generic_ode tape calls a network, the tape compiled as loops over the weights against the walk, under the frozen protocol (network_protocol.json)"
+  },
   "accelerator-spike": {
    "class": "record",
    "external": "an NVIDIA device, the CUDA toolkit and its NVRTC library"

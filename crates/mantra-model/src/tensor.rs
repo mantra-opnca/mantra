@@ -313,6 +313,11 @@ impl Grading {
         }
     }
 
+    /// Whether the sorted multi-index `sorted_idx` is stored under this grading.
+    pub(crate) fn retains(&self, sorted_idx: &[usize]) -> bool {
+        self.retains_sorted(sorted_idx)
+    }
+
     fn retains_sorted(&self, sorted_idx: &[usize]) -> bool {
         let g = self.theta_degree(sorted_idx);
         if g > self.max_theta_degree as usize {

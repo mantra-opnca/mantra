@@ -581,6 +581,21 @@ impl Recorded {
     pub fn recorded_value(self) -> f64 {
         self.value
     }
+
+    /// The position of the operation that computes the number.
+    pub(crate) fn position(self) -> u32 {
+        self.at
+    }
+
+    /// This number read as input `index` of the program from here on: the caller of a recording
+    /// over representative coordinates (`lanes::looped`) hands it over by that index.
+    pub(crate) fn read_as_input(self, index: u32) -> Self {
+        Self {
+            at: push(ScalarOp::Input(index)),
+            value: self.value,
+            constant: false,
+        }
+    }
 }
 
 impl PartialEq for Recorded {

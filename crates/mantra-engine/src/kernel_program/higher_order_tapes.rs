@@ -11,30 +11,44 @@
 //! depends on timing and no result does.
 //!
 //! **A process installs a back end once** ([`install`]): the `mantra` binary. A library user,
-//! the R package and every test that installs none walk the tape alone. A tape with network
-//! calls (walked fused) or a trigonometric function (whose pair the walk may take from one
-//! fused call) is never made a program.
+//! the R package and every test that installs none walk the tape alone. A tape with a
+//! trigonometric function (whose pair the walk may take from one fused call) is never made a
+//! program, and neither is a solve whose leaves vary in time; both are counted by name
+//! ([`declined`]).
+//!
+//! **Network calls.** A network's weights are theta-typed coordinates, so one formula per entry
+//! would grow with their square. A tape with network calls is recorded over representative
+//! coordinates and compiled as loops over the others ([`mantra_model::lanes::looped`],
+//! [`ExecutableModelPlan::ode_tape_record_looped`]). On theta-linear third-order carriers the
+//! walk evaluates a call in one fused step and on every other it walks the call's operations; the
+//! program records the one this solve takes ([`mantra_model::TapeWalk`]), and the key tells the
+//! two apart.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
-use mantra_model::lanes::recorded::ScalarProgram;
+use mantra_model::lanes::looped::LoopedProgram;
+use mantra_model::lanes::recorded::{RecordingRefusal, ScalarProgram};
 use mantra_model::{
-    literal_shapes, ExecutableModelPlan, HigherOrderDual, HigherOrderShape, LiteralShapes,
-    TapeIdentity,
+    literal_shapes, ExecutableModelPlan, FusedPattern, HigherOrderDual, HigherOrderShape,
+    LiteralShapes, TapeIdentity,
 };
 use mantra_types::SemanticId;
 
 use super::compiled::{ProgramBackend, RunnableProgram};
 use super::higher_order_steps::{MAX_OPERATIONS, MAX_PATHS};
 
-/// A tape over leaves of given shapes, under given literal shapes: the key of its programs.
+/// A tape over leaves of given shapes, under given literal shapes, on one walk of its network
+/// calls: the key of its programs.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct TapeKey {
     tape: TapeIdentity,
+    /// The weights a fused step reads and the coordinates each moves along; `None` where every
+    /// call is walked operation by operation. A solve on other carriers is another key.
+    fused: Option<Arc<FusedPattern>>,
     shapes: Vec<HigherOrderShape>,
     literals: LiteralShapes,
 }
@@ -43,19 +57,48 @@ struct TapeKey {
 /// after another, and the shape and entry count of each.
 pub(crate) type EntriesAnswer<'a> = (&'a [f64], &'a [(HigherOrderShape, usize)]);
 
+/// What was recorded of a branch: a straight line, or loops over the theta-typed coordinates
+/// (`mantra_model::lanes::looped`) for a tape with network calls.
+#[derive(PartialEq)]
+enum Recording {
+    Straight(ScalarProgram),
+    Looped(LoopedProgram),
+}
+
+impl Recording {
+    /// The operations a compilation pays for.
+    fn operations(&self) -> usize {
+        match self {
+            Self::Straight(program) => program.ops.len(),
+            Self::Looped(program) => program.operations(),
+        }
+    }
+
+    fn compile(&self, backend: &dyn ProgramBackend) -> Result<Box<dyn RunnableProgram>, String> {
+        match self {
+            Self::Straight(program) => backend.compile(program),
+            Self::Looped(program) => backend.compile_loops(program),
+        }
+    }
+}
+
 /// One branch: the recording it was made from, and its program.
 struct Path {
-    recorded: ScalarProgram,
+    recorded: Recording,
     /// The shapes of the compartments' derivatives, and each one's entry count.
     returns: Vec<(HigherOrderShape, usize)>,
     outputs: usize,
     program: Box<dyn RunnableProgram>,
+    /// Seconds spent recording and compiling.
+    seconds: (f64, f64),
 }
 
 #[derive(Default)]
 struct Table {
     paths: HashMap<TapeKey, Vec<Arc<Path>>>,
-    closed: HashMap<TapeKey, &'static str>,
+    closed: HashMap<TapeKey, String>,
+    /// Solves that never asked for a program, by why.
+    declined: BTreeMap<&'static str, u64>,
     pending: HashSet<TapeKey>,
 }
 
@@ -79,6 +122,20 @@ static COMPILE_NANOSECONDS: AtomicU64 = AtomicU64::new(0);
 static IN_PROGRAM: AtomicU64 = AtomicU64::new(0);
 static WALKED: AtomicU64 = AtomicU64::new(0);
 static CLOSED_WALKS: AtomicU64 = AtomicU64::new(0);
+/// The cap a caller set ([`set_max_operations`]); 0 for the constants.
+static MAX_OPERATIONS_SET: AtomicUsize = AtomicUsize::new(0);
+
+/// The largest looped program compiled where no other cap is set: about 40,000 weights of a
+/// network evaluated by its fused step. Its operations are cut into functions of bounded size, so
+/// compilation costs time in proportion to them (about 5 s per million), on the compiling thread.
+pub const MAX_LOOPED_OPERATIONS: usize = 1 << 22;
+
+/// Replaces the caps [`MAX_OPERATIONS`] and [`MAX_LOOPED_OPERATIONS`] by one of the caller's
+/// (`MANTRA_KERNEL_JIT_MAX_OPERATIONS` for the `mantra` binary): the way past them for a tape a
+/// reason of [`closed_keys`] names as too large.
+pub fn set_max_operations(most: usize) {
+    MAX_OPERATIONS_SET.store(most, Ordering::Relaxed);
+}
 
 /// Installs `backend` for every higher-order tape of this process from now on. Only the first
 /// call installs; a later one changes nothing and returns `false`.
@@ -110,6 +167,15 @@ pub fn install(backend: Arc<dyn ProgramBackend>) -> bool {
     });
     IN_FORCE.store(true, Ordering::Release);
     true
+}
+
+/// Holds every solve begun from now on to the walk (`true`), or lets them run programs again:
+/// for a study that times the two in turn in one process. Changes nothing with no back end
+/// installed, and no result ever.
+pub fn walk_only(only: bool) {
+    if INSTALLED.get().is_some() {
+        IN_FORCE.store(!only, Ordering::Release);
+    }
 }
 
 /// What the higher-order tapes of this process have done. Counts of work, never part of a
@@ -167,6 +233,125 @@ pub fn closed_keys() -> Vec<String> {
     closed
 }
 
+/// Solves that never asked for a program, by why: for reports and tests.
+pub fn declined() -> Vec<(&'static str, u64)> {
+    INSTALLED.get().map_or_else(Vec::new, |installed| {
+        let table = installed
+            .table
+            .lock()
+            .expect("no holder of the tape table panics");
+        table.declined.iter().map(|(&why, &n)| (why, n)).collect()
+    })
+}
+
+/// Counts a solve that asks for no program because of `why`.
+pub(crate) fn decline(why: &'static str) {
+    if let Some(installed) = INSTALLED.get().filter(|_| IN_FORCE.load(Ordering::Acquire)) {
+        *installed
+            .table
+            .lock()
+            .expect("no holder of the tape table panics")
+            .declined
+            .entry(why)
+            .or_default() += 1;
+    }
+}
+
+/// One block of a looped program ([`mantra_model::lanes::looped::Block`]). Its iterations read
+/// nothing another writes, so they may run at once; its blocks run in order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HeldBlock {
+    pub iterations: usize,
+    /// Whether it is the next part of the block before it: the iterations are the same ones.
+    pub continues: bool,
+    /// Operations of one iteration, and of those the calls of a function and the divisions.
+    pub operations: usize,
+    pub calls: usize,
+    pub divisions: usize,
+    /// Numbers one iteration loads and stores.
+    pub loads: usize,
+    pub stores: usize,
+}
+
+/// One compiled branch, for reports and studies.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeldProgram {
+    /// The slots of the tape it is of.
+    pub slots: usize,
+    /// The order of the derivatives it carries.
+    pub order: u8,
+    /// Whether it holds a network call's fused step.
+    pub fused: bool,
+    /// Whether its theta-typed coordinates are in loops.
+    pub looped: bool,
+    /// The operations it was compiled from, and those one run performs.
+    pub operations: usize,
+    pub operations_run: usize,
+    pub inputs: usize,
+    pub outputs: usize,
+    /// Empty for a program with no loops.
+    pub blocks: Vec<HeldBlock>,
+    /// Seconds spent recording and compiling it.
+    pub record_seconds: f64,
+    pub compile_seconds: f64,
+}
+
+/// Every branch compiled so far.
+pub fn held_programs() -> Vec<HeldProgram> {
+    let Some(installed) = INSTALLED.get() else {
+        return Vec::new();
+    };
+    let table = installed
+        .table
+        .lock()
+        .expect("no holder of the tape table panics");
+    let mut held: Vec<HeldProgram> = table
+        .paths
+        .iter()
+        .flat_map(|(key, paths)| {
+            paths.iter().map(|path| HeldProgram {
+                slots: key.tape.slots(),
+                order: path.returns.first().map_or(0, |(shape, _)| shape.max_order),
+                fused: key.fused.is_some(),
+                looped: matches!(path.recorded, Recording::Looped(_)),
+                operations: path.recorded.operations(),
+                operations_run: match &path.recorded {
+                    Recording::Straight(program) => program.ops.len(),
+                    Recording::Looped(program) => program.operations_run(),
+                },
+                inputs: match &path.recorded {
+                    Recording::Straight(program) => program.inputs,
+                    Recording::Looped(program) => program.inputs,
+                },
+                outputs: path.outputs,
+                blocks: match &path.recorded {
+                    Recording::Straight(_) => Vec::new(),
+                    Recording::Looped(program) => program
+                        .blocks
+                        .iter()
+                        .map(|block| {
+                            let (calls, divisions) = block.calls_and_divisions();
+                            HeldBlock {
+                                iterations: block.iterations,
+                                continues: block.continues,
+                                operations: block.program.ops.len(),
+                                calls,
+                                divisions,
+                                loads: block.loads.len(),
+                                stores: block.stores.len(),
+                            }
+                        })
+                        .collect(),
+                },
+                record_seconds: path.seconds.0,
+                compile_seconds: path.seconds.1,
+            })
+        })
+        .collect();
+    held.sort_by_key(|held| (held.order, held.fused, held.slots, held.operations));
+    held
+}
+
 /// Waits until every branch handed to the compiling thread so far is done. For tests and
 /// studies; a solve never waits.
 pub fn wait_for_queued() {
@@ -188,11 +373,15 @@ pub fn wait_for_queued() {
 /// that do not change within it.
 pub(crate) struct HigherOrderTape {
     installed: &'static Installed,
-    plan: Arc<ExecutableModelPlan>,
     state_ids: Vec<SemanticId>,
     /// The key, once a call has seen the states' shapes.
     key: Option<TapeKey>,
-    /// The fixed and random leaves' shapes; their entries are the head of every input.
+    /// The walk this solve takes of the tape's network calls.
+    fused: Option<Arc<FusedPattern>>,
+    /// The fused weights' numbers, the tail of every input.
+    numbers: Vec<f64>,
+    /// The shapes of the fixed leaves the walk reads and of the random leaves; their entries are
+    /// the head of every input.
     head_shapes: Vec<HigherOrderShape>,
     head: usize,
     inputs: Vec<f64>,
@@ -211,8 +400,7 @@ pub(crate) struct HigherOrderTape {
 }
 
 impl HigherOrderTape {
-    /// `None` with no back end installed, for a tape with network calls or a trigonometric
-    /// function, and where a leaf the tape reads is not among `fixed` and `random`.
+    /// `None` with no back end installed, for a tape with a trigonometric function, and where a leaf the tape reads is not among `fixed` and `random`.
     pub(crate) fn for_plan(
         plan: &ExecutableModelPlan,
         fixed: &BTreeMap<SemanticId, HigherOrderDual>,
@@ -222,25 +410,37 @@ impl HigherOrderTape {
             return None;
         }
         let installed = INSTALLED.get()?;
-        if plan.ode_tape_has_trigonometry() || plan.ode_tape_has_network_calls() {
+        if plan.ode_tape_has_trigonometry() {
+            decline("the tape has a trigonometric function");
             return None;
         }
         let (fixed_ids, random_ids, state_ids) = plan.ode_tape_leaf_ids()?;
+        let fixed: Vec<_> = fixed_ids
+            .iter()
+            .map(|id| fixed.get(id))
+            .collect::<Option<_>>()?;
+        let random: Vec<_> = random_ids
+            .iter()
+            .map(|id| random.get(id))
+            .collect::<Option<_>>()?;
+        let Some(walk) = plan.ode_tape_walk(&fixed) else {
+            decline("the component has algebraic variables");
+            return None;
+        };
         let mut head_shapes = Vec::new();
         let mut inputs = Vec::new();
-        for (ids, map) in [(fixed_ids, fixed), (random_ids, random)] {
-            for id in ids {
-                let leaf = map.get(id)?;
-                head_shapes.push(leaf.shape());
-                leaf.push_entries(&mut inputs);
-            }
+        let read = fixed.iter().zip(&walk.reads).filter(|(_, read)| **read);
+        for leaf in read.map(|(leaf, _)| *leaf).chain(random) {
+            head_shapes.push(leaf.shape());
+            leaf.push_entries(&mut inputs);
         }
         Some(Self {
             installed,
-            plan: Arc::new(plan.clone()),
             state_ids: state_ids.to_vec(),
             key: None,
             head: inputs.len(),
+            fused: walk.pattern.map(Arc::new),
+            numbers: walk.numbers,
             head_shapes,
             inputs,
             outputs: Vec::new(),
@@ -257,12 +457,14 @@ impl HigherOrderTape {
     /// must answer (and the branch is then handed to the compiling thread).
     pub(crate) fn run(
         &mut self,
+        plan: &ExecutableModelPlan,
         state: &BTreeMap<SemanticId, HigherOrderDual>,
     ) -> Option<&[HigherOrderDual]> {
         self.inputs.truncate(self.head);
         for id in &self.state_ids {
             state.get(id)?.push_entries(&mut self.inputs);
         }
+        self.inputs.extend_from_slice(&self.numbers);
         let mut shapes = std::mem::take(&mut self.state_shapes);
         shapes.clear();
         for id in &self.state_ids {
@@ -274,7 +476,7 @@ impl HigherOrderTape {
                 }
             }
         }
-        let path = self.run_inputs(&shapes);
+        let path = self.run_inputs(plan, &shapes);
         self.state_shapes = shapes;
         let path = path?;
         let fits = self.carriers.len() == path.returns.len()
@@ -309,15 +511,17 @@ impl HigherOrderTape {
     /// where the walk must answer, as [`Self::run`].
     pub(crate) fn run_entries(
         &mut self,
+        plan: &ExecutableModelPlan,
         state: &[f64],
         shape: HigherOrderShape,
     ) -> Option<EntriesAnswer<'_>> {
         self.inputs.truncate(self.head);
         self.inputs.extend_from_slice(state);
+        self.inputs.extend_from_slice(&self.numbers);
         let mut shapes = std::mem::take(&mut self.state_shapes);
         shapes.clear();
         shapes.resize(self.state_ids.len(), shape);
-        let path = self.run_inputs(&shapes);
+        let path = self.run_inputs(plan, &shapes);
         self.state_shapes = shapes;
         let path = path?;
         // The path is held by the table as long as the process; the clone keeps the borrow of
@@ -329,7 +533,11 @@ impl HigherOrderTape {
 
     /// The tape at `self.inputs`, whose state leaves have `state_shapes`, by a program that holds:
     /// the path that answered, its outputs in `self.outputs`.
-    fn run_inputs(&mut self, state_shapes: &[HigherOrderShape]) -> Option<Arc<Path>> {
+    fn run_inputs(
+        &mut self,
+        plan: &ExecutableModelPlan,
+        state_shapes: &[HigherOrderShape],
+    ) -> Option<Arc<Path>> {
         let key_holds = self
             .key
             .as_ref()
@@ -338,7 +546,8 @@ impl HigherOrderTape {
             let mut shapes = self.head_shapes.clone();
             shapes.extend_from_slice(state_shapes);
             self.key = Some(TapeKey {
-                tape: self.plan.ode_tape_identity()?,
+                tape: plan.ode_tape_identity()?,
+                fused: self.fused.clone(),
                 shapes,
                 literals: literal_shapes(),
             });
@@ -386,7 +595,7 @@ impl HigherOrderTape {
                     .queue
                     .lock()
                     .expect("no holder of the compile queue panics")
-                    .send((key.clone(), self.plan.clone(), self.inputs.clone()));
+                    .send((key.clone(), Arc::new(plan.clone()), self.inputs.clone()));
             }
         }
         None
@@ -397,21 +606,34 @@ impl HigherOrderTape {
 /// compiles it and publishes it, unless it is held already, the key is full, or the tape cannot
 /// be made a program (which closes the key).
 fn learn(installed: &Installed, key: &TapeKey, plan: &ExecutableModelPlan, inputs: &[f64]) {
-    let recorded = key
-        .literals
-        .install(|| plan.ode_tape_record_higher_order(&key.shapes, inputs));
+    let begun = Instant::now();
+    let recorded = record(key, plan, inputs);
+    let record_seconds = begun.elapsed().as_secs_f64();
     let (recorded, returns) = match recorded {
         Ok(recorded) => recorded,
-        Err(_) => {
-            close(installed, key, "the tape could not be recorded");
+        Err(reason) => {
+            close(
+                installed,
+                key,
+                format!("the tape could not be recorded: {reason}"),
+            );
             return;
         }
     };
-    if recorded.ops.len() > MAX_OPERATIONS {
+    let most = match (MAX_OPERATIONS_SET.load(Ordering::Relaxed), &recorded) {
+        (0, Recording::Straight(_)) => MAX_OPERATIONS,
+        (0, Recording::Looped(_)) => MAX_LOOPED_OPERATIONS,
+        (most, _) => most,
+    };
+    if recorded.operations() > most {
         close(
             installed,
             key,
-            "the tape's program is larger than MAX_OPERATIONS",
+            format!(
+                "the tape's program of {} operations is larger than the {most} compiled \
+                 (MANTRA_KERNEL_JIT_MAX_OPERATIONS sets another cap)",
+                recorded.operations()
+            ),
         );
         return;
     }
@@ -425,17 +647,25 @@ fn learn(installed: &Installed, key: &TapeKey, plan: &ExecutableModelPlan, input
             return;
         }
     }
+    let begun = Instant::now();
     // A back end that panics on a program refuses it.
     let program = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        installed.backend.compile(&recorded).ok()
+        recorded.compile(installed.backend.as_ref())
     }))
-    .ok()
-    .flatten();
-    let Some(program) = program else {
-        REFUSED.fetch_add(1, Ordering::Relaxed);
-        close(installed, key, "the back end refused the tape's program");
-        return;
+    .unwrap_or_else(|_| Err("it panicked".into()));
+    let program = match program {
+        Ok(program) => program,
+        Err(reason) => {
+            REFUSED.fetch_add(1, Ordering::Relaxed);
+            close(
+                installed,
+                key,
+                format!("the back end refused the tape's program: {reason}"),
+            );
+            return;
+        }
     };
+    let compile_seconds = begun.elapsed().as_secs_f64();
     COMPILED.fetch_add(1, Ordering::Relaxed);
     let returns: Vec<(HigherOrderShape, usize)> = returns
         .into_iter()
@@ -454,11 +684,28 @@ fn learn(installed: &Installed, key: &TapeKey, plan: &ExecutableModelPlan, input
             outputs: returns.iter().map(|(_, entries)| entries).sum(),
             returns,
             program,
+            seconds: (record_seconds, compile_seconds),
         }));
     GENERATION.fetch_add(1, Ordering::Release);
 }
 
-fn close(installed: &Installed, key: &TapeKey, reason: &'static str) {
+/// The branch `inputs` take of the key's walk, with the shapes of the compartments' derivatives.
+fn record(
+    key: &TapeKey,
+    plan: &ExecutableModelPlan,
+    inputs: &[f64],
+) -> Result<(Recording, Vec<HigherOrderShape>), RecordingRefusal> {
+    if plan.ode_tape_has_network_calls() {
+        return plan
+            .ode_tape_record_looped(&key.literals, key.fused.as_deref(), &key.shapes, inputs)
+            .map(|(program, returns)| (Recording::Looped(program), returns));
+    }
+    key.literals
+        .install(|| plan.ode_tape_record_higher_order(&key.shapes, inputs))
+        .map(|(program, returns)| (Recording::Straight(program), returns))
+}
+
+fn close(installed: &Installed, key: &TapeKey, reason: String) {
     installed
         .table
         .lock()

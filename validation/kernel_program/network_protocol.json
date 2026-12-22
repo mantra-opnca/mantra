@@ -1,0 +1,36 @@
+{
+ "issue": 425,
+ "written": "2026-12-22, before the recorded run and after exploratory timings of the same binaries on a development build of an uncommitted tree on a busy machine, which showed that the default stepper asked for no program and led to wiring it; they are not evidence. The rule below is the owner's of 2026-12-16 for generated code.",
+ "question": "Issue #425, question 1 (CPU), for a `generic_ode` whose right-hand side calls a network: does the tape compiled as loops over the weights hold the walk's bits inside third- and fourth-order solves, and what do a whole gradient and a whole short fit gain by weight count and derivative order?",
+ "oracle": "the engine's own tape walk in the same process, a network call evaluated by its fused step on theta-linear third-order carriers and operation by operation on every other",
+ "workload": {
+  "model": "the routed two-compartment `generic_ode` of fixtures/neural_hybrid_ode.model.json with a network written by `mantra model add-network` and read in the central balance, as validation/neural_fit_scaling/predeclared_in_rhs.json declares it (`neural_fit_scaling_evidence.in_rhs_model`)",
+  "events": "that study's design, simulated by `mantra simulate` at each model's initialization",
+  "tiers": ["i33", "i67", "i265", "i981"],
+  "random_effects": [1, 2],
+  "gradients": [
+   {"arm": "network_forward", "stepper": "bdf", "tiers": ["i33", "i67", "i265", "i981"], "subjects": 4, "what": "order three, a call fused; `bdf`, the default, is stepped by `rodas4_jet` here"},
+   {"arm": "network_forward", "stepper": "tsit45_jet", "tiers": ["i33", "i67", "i265", "i981"], "subjects": 4, "what": "order three, a call fused, the declared explicit stepper"},
+   {"arm": "closure_third", "stepper": "bdf", "tiers": ["i33", "i67"], "subjects": 2, "what": "order three with a dense second derivative, a call walked"},
+   {"arm": "closure", "stepper": "bdf", "tiers": ["i33", "i67"], "subjects": 2, "what": "order four, a call walked"}
+  ],
+  "fits": {"tiers": ["i33", "i67", "i265"], "random_effects": 2, "subjects": 8, "threads": [1, 8], "optimizer": "lbfgs", "max_iterations": 5, "prior": "that study's normal prior on every weight"},
+  "repeats": 3,
+  "threads": 1,
+  "statistic": "the least of the repeats for each arm, walked and compiled in turn in one process; a peak resident set is its own process's",
+  "left_out": "the closures at 265 and 981 weights: one walked gradient of two subjects takes tens of minutes, and past FULL_CLOSURE_SUBJECT_BYTES_LIMIT the closure is refused by name",
+  "budget": {"timeout_seconds": 3600, "memory_budget_bytes": 17179869184}
+ },
+ "arms": {
+  "walked": "the engine with the higher-order tapes held to the walk",
+  "compiled": "the tapes compiled by mantra-kernel-jit before the timed gradient; the compile time is reported apart and is inside a fit's time",
+  "fit": "`mantra fit` as it is, with MANTRA_KERNEL_JIT_MAX_OPERATIONS=1 (only the higher-order tapes walked) and with MANTRA_KERNEL_JIT=off"
+ },
+ "gates": {
+  "bits": "every timed gradient is the walk's bit for bit, asserted inside the timed binary; every fit's report is the walked fit's byte for byte, asserted by the driver. Breadth is mantra-model's `a_looped_program_is_the_solves_walk_to_the_bit` and mantra-kernel-jit's `a_gradient_with_compiled_network_tapes_is_the_walks_to_the_bit`.",
+  "ran": "a compiled gradient in which no call was answered by a program is an error, not a timing",
+  "jit_is_kept": "generated code is kept for a carrier and size where it is not slower than the walk; its compile time is reported with the gradients it takes to pay for it. No fixed margin.",
+  "reported_without_a_gate": ["fits, whose compile time is inside", "peak resident sets", "what batches independently"]
+ },
+ "floating_point": "f64, strict mode: no fused multiply-add, no reassociation, elementary functions from mantra_types::math"
+}

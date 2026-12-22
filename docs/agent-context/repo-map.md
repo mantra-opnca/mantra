@@ -65,7 +65,9 @@ crates/
                        a solve, for work run in a `TapePrograms`, at first and second order;
                        `higher_order_steps` and `higher_order_tapes`: the third- and fourth-order
                        closed-form steps and tapes, compiled on a background thread once a process
-                       installs a back end; the `mantra` binary installs both);
+                       installs a back end; the `mantra` binary installs both; a tape with network
+                       calls as loops over the weights, `mantra-model`'s `tape_loops` recording and
+                       `lanes::looped` fold);
                        `factored_joint` (#434): the declared factored joint pass, its refusals by
                        name (`refusal`) and its composition through the individual values;
                        `tsit45_jet` (#434): the declared explicit Tsitouras 5(4) stepper over the
@@ -77,9 +79,10 @@ crates/
                        scalar bits, reached from `ode::simulate_subject_ode_forward_second_order_lanes`
                        and `lane_passes::joint_gradient_hessians_at` under `--lanes`)
   mantra-kernel-jit    optional (#425, research): recorded scalar programs compiled by Cranelift
-                       (`CompiledProgram`, the `Cranelift` back end of the engine's kernel programs),
-                       held to the interpreter's bits. The only crate with a code generator among its
-                       dependencies; nothing `mantra-api`, `mantra-cli`'s library or the R package
+                       (`CompiledProgram`, `loops.rs` for a program with loops, the `Cranelift` back end
+                       of the engine's kernel programs), held to the interpreter's bits. The only crate
+                       with a code generator among its dependencies; nothing `mantra-api`,
+                       `mantra-cli`'s library or the R package
                        reaches depends on it (`check_optional_backends.py`, in `just check`). The
                        `mantra` binary links it (default feature `kernel-jit`) and runs it wherever it
                        holds the engine's bits; `MANTRA_KERNEL_JIT=off|stats`. Its heavy tests hold
@@ -550,7 +553,7 @@ crates/
                        `validation/tui/` holds the walkthroughs, the cold-user defect
                        tables and the terminal matrix (`just tui-terminal`)
   support              shared test source included by tests (`evidence_provenance.rs`,
-                       `indefinite_start.rs`), not a crate
+                       `indefinite_start.rs`, `varied_network.rs`), not a crate
 adapters/pharmpy/    git submodule (private repo mantra-pharmpy) — bounded, certificate-producing
                        PharmPy model-object adapter (`just adapter-check` / `just check-pharmpy`)
 agents/              git submodule (private repo mantra-agents, #335, #311): the workspace agents, their

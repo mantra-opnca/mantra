@@ -1310,6 +1310,16 @@ pub(crate) struct RecordedSecondOrderTapeJet<const N: usize>(
 );
 
 impl<const N: usize> RecordedSecondOrderTapeJet<N> {
+    /// `scale` by a number of the recording (a fused call's weight).
+    pub(crate) fn scaled(&self, factor: Recorded) -> Self {
+        Self(self.0.jet_scale(factor))
+    }
+
+    /// `constant` of a number of the recording.
+    pub(crate) fn lifted(value: Recorded) -> Self {
+        Self(SecondOrderFixed::zero_value(value))
+    }
+
     /// `rule` of `self` by the carrier's chain rule, or the rule's own error where it has no
     /// value at `self`.
     fn outer(self, rule: OuterRule) -> Result<Self> {
