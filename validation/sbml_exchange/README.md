@@ -23,26 +23,25 @@ model, as SBML has no observation model.
 ## Result
 
 <!-- generated:sbml-test-suite:begin -->
-Recorded at `c49803a965` on SBML Test Suite release 3.5.0 (`523bed258b38`, fetched and checked, never committed): 1823 semantic cases, 1789 of them time courses.
+Recorded at `94599c1410` on SBML Test Suite release 3.5.0 (`523bed258b38`, fetched and checked, never committed): 1823 semantic cases, 1789 of them time courses.
 
 | outcome | cases |
 |---|---:|
-| passed (every value within the case's own tolerance) | 639 |
+| passed (every value within the case's own tolerance) | 641 |
 | refused by name at import | 1148 |
-| imported and failed | 2 |
+| imported and failed | 0 |
 | not a time course (flux balance, stochastic) | 34 |
 | no level the importer reads | 0 |
 
-**2 cases imported and failed** (listed in the report): the importer is wrong on them. The largest error of a passing case is 0.408 of its bound. The passing cases were read at L3V2 (623), L3V1 (10), L2V4 (6); 638 of them imported with a lossy entry (units the document does not give).
+No case that imported failed: every construct outside the subset was refused by name. The largest error of a passing case is 0.408 of its bound. The passing cases were read at L3V2 (625), L3V1 (10), L2V4 (6); 640 of them imported with a lossy entry (units the document does not give).
 
 **Round trip.** Each passing case's package was exported (`mantra exchange sbml-export`), imported again observing the same outputs, simulated and held to the same criterion:
 
 | round trip | cases |
 |---|---:|
-| export refused | 56 |
-| passed | 583 |
+| passed | 641 |
 
-The largest error of a passing round trip is 0.408 of its bound. Round trips that did not pass: 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpybldxghc/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpcgu0p8g7/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpwzmxpn8n/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpoebszo86/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpewp5fo4a/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpg_gvw3rn/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp_gl6cwhn/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp3_jonlmr/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpr6z1lpl7/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpktc9zsbc/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpmjekvrpw/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp1hgt__ml/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp88_sbyhj/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp9ddd6wbb/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmptfjuy8vr/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp3vf9earv/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp00i8ucy6/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpptrvvrnp/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp2qcdtx9_/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpbvspi_gj/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpdw45h611/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpnmsjv8xk/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpl7cfja5a/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpbni3nkjv/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpb3g2ywf6/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmplu7h3_st/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpu1cskk4a/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpjm1ohxhm/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpnhf00wa9/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp_4q02gww/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp8yzmh1mx/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpruct_ys3/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpcs3jsm0_/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp4n9ctoje/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpk9j6xgih/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp5ntw_89e/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpq16lcudl/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpo8i80gue/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp90myv2g8/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp3a3oz_4o/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpmbq12oz7/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpie15jpfg/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpdldhrtj2/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpv2a4vi1r/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp420k_okt/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpa_8d2feq/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp2yf8q39s/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp5_3vj73h/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp045963_w/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp34esw_c7/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpv2xnlve7/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp93w4soj8/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp3oe2rxha/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpdnewspvz/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpwyx56qug/model.json: the component declares `algebraic`, which SBML export does not write; 1 x Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpxdg78dl6/model.json: the component declares `algebraic`, which SBML export does not write.
+The largest error of a passing round trip is 0.408 of its bound.
 
 Refusals, by the construct the sentence names:
 
@@ -73,15 +72,15 @@ By the suite's component tags (time courses only; a case counts under each of it
 
 | component tag | cases | passed | refused | failed |
 |---|---:|---:|---:|---:|
-| `Compartment` | 1457 | 613 | 842 | 2 |
-| `Species` | 1420 | 613 | 805 | 2 |
-| `Reaction` | 1342 | 599 | 741 | 2 |
-| `Parameter` | 1597 | 587 | 1008 | 2 |
+| `Compartment` | 1457 | 615 | 842 | 0 |
+| `Species` | 1420 | 615 | 805 | 0 |
+| `Reaction` | 1342 | 601 | 741 | 0 |
+| `Parameter` | 1597 | 589 | 1008 | 0 |
 | `AssignmentRule` | 390 | 127 | 263 | 0 |
 | `RateRule` | 411 | 125 | 286 | 0 |
-| `FunctionDefinition` | 206 | 103 | 102 | 1 |
+| `FunctionDefinition` | 206 | 104 | 102 | 0 |
 | `InitialAssignment` | 316 | 92 | 224 | 0 |
-| `AlgebraicRule` | 125 | 56 | 67 | 2 |
+| `AlgebraicRule` | 125 | 58 | 67 | 0 |
 | `CSymbolTime` | 254 | 30 | 224 | 0 |
 | `CSymbolAvogadro` | 23 | 2 | 21 | 0 |
 | `CSymbolDelay` | 54 | 0 | 54 | 0 |
@@ -103,8 +102,8 @@ By the suite's test tags:
 
 | test tag | cases | passed | refused | failed |
 |---|---:|---:|---:|---:|
-| `Amount` | 1308 | 541 | 765 | 2 |
-| `InitialValueReassigned` | 666 | 181 | 483 | 2 |
+| `Amount` | 1308 | 543 | 765 | 0 |
+| `InitialValueReassigned` | 666 | 183 | 483 | 0 |
 | `NonUnityCompartment` | 298 | 127 | 171 | 0 |
 | `BoundaryCondition` | 213 | 113 | 100 | 0 |
 | `NonUnityStoichiometry` | 308 | 75 | 233 | 0 |

@@ -14,9 +14,8 @@
  "criterion": "every value: |simulated - expected| <= absolute + relative * |expected| (each case's settings)",
  "counts": {
   "not_a_time_course": 34,
-  "passed": 639,
-  "refused": 1148,
-  "simulation_failed": 2
+  "passed": 641,
+  "refused": 1148
  },
  "cases": [
   {
@@ -1059,8 +1058,10 @@
    "absolute": 0.0001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpybldxghc/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0005281794802326797
    }
   },
   {
@@ -1085,8 +1086,10 @@
    "absolute": 0.0001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpcgu0p8g7/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0005281794802326797
    }
   },
   {
@@ -4757,8 +4760,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpwzmxpn8n/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 8.680495811030003e-05
    }
   },
   {
@@ -4810,8 +4815,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpoebszo86/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.408930087664393e-05
    }
   },
   {
@@ -13013,8 +13020,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpewp5fo4a/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.306807260203421e-05
    }
   },
   {
@@ -13039,8 +13048,10 @@
    "absolute": 0.01,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpg_gvw3rn/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.43000192405586e-06
    }
   },
   {
@@ -13066,8 +13077,10 @@
    "absolute": 0.0001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp_gl6cwhn/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00039496630844227954
    }
   },
   {
@@ -13085,8 +13098,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "simulation_failed",
-   "reason": "Error: ode solver failure (NonlinearSolverDiverged): generic_ode solve failed: ODE solver error: Exceeded maximum number of nonlinear solver failures (5001) at time = 0 (the algebraic variables: the algebraic variables' consistent start was refused: Newton from the declared guesses, the states held, found no root of the constraints (numerical failure: no damped Newton step lowers the constraints' residual from 5.551115123125783e-17))"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0014761181741385866,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0014761181741385866
+   }
   },
   {
    "case": "00535",
@@ -13110,8 +13134,10 @@
    "absolute": 1e-05,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp3_jonlmr/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0014820293732817193
    }
   },
   {
@@ -13137,8 +13163,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpr6z1lpl7/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.898311187428717e-05
    }
   },
   {
@@ -13164,8 +13192,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpktc9zsbc/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.296158995779977e-05
    }
   },
   {
@@ -13191,8 +13221,10 @@
    "absolute": 1e-07,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpmjekvrpw/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.002878994445516632
    }
   },
   {
@@ -13410,8 +13442,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp1hgt__ml/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.864059520821532e-05
    }
   },
   {
@@ -13437,8 +13471,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp88_sbyhj/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.582804780777189e-05
    }
   },
   {
@@ -13464,8 +13500,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp9ddd6wbb/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.3471122471255176e-05
    }
   },
   {
@@ -13491,8 +13529,10 @@
    "absolute": 1e-06,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmptfjuy8vr/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.01149496451924892
    }
   },
   {
@@ -13518,8 +13558,10 @@
    "absolute": 1e-07,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp3vf9earv/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0922052144389885
    }
   },
   {
@@ -13545,8 +13587,10 @@
    "absolute": 0.0001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp00i8ucy6/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 8.772064243734175e-05
    }
   },
   {
@@ -13572,8 +13616,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpptrvvrnp/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 255,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.3914671330798032e-05
    }
   },
   {
@@ -13599,8 +13645,10 @@
    "absolute": 1e-06,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp2qcdtx9_/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 255,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.016425546367097033
    }
   },
   {
@@ -13626,8 +13674,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpbvspi_gj/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.634082244526257e-05
    }
   },
   {
@@ -13653,8 +13703,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpdw45h611/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 3.4987793753677074e-05
    }
   },
   {
@@ -13680,8 +13732,10 @@
    "absolute": 1e-05,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpnmsjv8xk/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0014723478469476354
    }
   },
   {
@@ -13707,8 +13761,10 @@
    "absolute": 1e-07,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpl7cfja5a/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.11480585278713061
    }
   },
   {
@@ -13825,8 +13881,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpbni3nkjv/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.306807260203421e-05
    }
   },
   {
@@ -13851,8 +13909,10 @@
    "absolute": 1e-05,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpb3g2ywf6/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0014820293732817193
    }
   },
   {
@@ -13878,8 +13938,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmplu7h3_st/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.391474632677155e-05
    }
   },
   {
@@ -13905,8 +13967,10 @@
    "absolute": 0.01,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpu1cskk4a/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.43000192405586e-06
    }
   },
   {
@@ -13933,8 +13997,10 @@
    "absolute": 0.0001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpjm1ohxhm/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0002484596219540954
    }
   },
   {
@@ -13953,8 +14019,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "simulation_failed",
-   "reason": "Error: ode solver failure (NonlinearSolverDiverged): generic_ode solve failed: ODE solver error: Exceeded maximum number of nonlinear solver failures (5001) at time = 0 (the algebraic variables: the algebraic variables' consistent start was refused: Newton from the declared guesses, the states held, found no root of the constraints (numerical failure: no damped Newton step lowers the constraints' residual from 5.551115123125783e-17))"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0014761181741385866,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0014761181741385866
+   }
   },
   {
    "case": "00571",
@@ -13979,8 +14056,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpnhf00wa9/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.391970402655191e-05
    }
   },
   {
@@ -14006,8 +14085,10 @@
    "absolute": 0.01,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp_4q02gww/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.43000192405586e-06
    }
   },
   {
@@ -14030,8 +14111,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp8yzmh1mx/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.3471122471255176e-05
    }
   },
   {
@@ -14054,8 +14137,10 @@
    "absolute": 0.01,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpruct_ys3/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.43000192405586e-06
    }
   },
   {
@@ -14079,8 +14164,10 @@
    "absolute": 1e-07,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpcs3jsm0_/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.16232256264329886
    }
   },
   {
@@ -14103,8 +14190,10 @@
    "absolute": 1e-06,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp4n9ctoje/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.01664459567953505
    }
   },
   {
@@ -15130,8 +15219,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpk9j6xgih/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.3471122471255176e-05
    }
   },
   {
@@ -15158,8 +15249,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp5ntw_89e/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.391474632677155e-05
    }
   },
   {
@@ -15186,8 +15279,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpq16lcudl/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.391970402655191e-05
    }
   },
   {
@@ -15515,8 +15610,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpo8i80gue/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.3471122471255176e-05
    }
   },
   {
@@ -15544,8 +15641,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp90myv2g8/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.391474632677155e-05
    }
   },
   {
@@ -15573,8 +15672,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp3a3oz_4o/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.391970402655191e-05
    }
   },
   {
@@ -16239,8 +16340,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpmbq12oz7/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.491724664455333e-05
    }
   },
   {
@@ -16267,8 +16370,10 @@
    "absolute": 0.01,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpie15jpfg/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.503995944124736e-06
    }
   },
   {
@@ -16295,8 +16400,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpdldhrtj2/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.3952178559653514e-05
    }
   },
   {
@@ -16626,8 +16733,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpv2a4vi1r/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.241517774389395e-05
    }
   },
   {
@@ -16655,8 +16764,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp420k_okt/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.390080841736129e-05
    }
   },
   {
@@ -16684,8 +16795,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpa_8d2feq/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.363038427719196e-06
    }
   },
   {
@@ -16992,8 +17105,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp2yf8q39s/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.3471289778174413e-05
    }
   },
   {
@@ -17218,8 +17333,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp5_3vj73h/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.3471122471255176e-05
    }
   },
   {
@@ -17247,8 +17364,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp045963_w/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.864059520821532e-05
    }
   },
   {
@@ -17484,8 +17603,10 @@
    "absolute": 0.001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp34esw_c7/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.391970402655191e-05
    }
   },
   {
@@ -20926,8 +21047,10 @@
    "absolute": 1e-05,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpv2xnlve7/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00012044661945481017
    }
   },
   {
@@ -21727,8 +21850,10 @@
    "absolute": 1e-07,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp93w4soj8/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0939839910352163
    }
   },
   {
@@ -25485,8 +25610,10 @@
    "absolute": 1e-05,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmp3oe2rxha/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00012044661945481017
    }
   },
   {
@@ -25683,8 +25810,10 @@
    "absolute": 1e-07,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpdnewspvz/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0939839910352163
    }
   },
   {
@@ -41121,8 +41250,10 @@
    "absolute": 0.0001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpwyx56qug/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 33,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
    }
   },
   {
@@ -41148,8 +41279,10 @@
    "absolute": 0.0001,
    "relative": 0.0001,
    "round_trip": {
-    "outcome": "export_refused",
-    "reason": "Error: /var/folders/sv/4bvqm_v97854tnh2ccfw_cc40000gn/T/tmpxdg78dl6/model.json: the component declares `algebraic`, which SBML export does not write"
+    "outcome": "passed",
+    "points": 33,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
    }
   },
   {
@@ -43149,6 +43282,6 @@
    }
   }
  ],
- "head": "c49803a96519c8ba835bf7c278ba356801f7bb0c",
+ "head": "94599c141025da499d302fee62ffb0a60be4720b",
  "working_tree_dirty": false
 }
