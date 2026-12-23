@@ -338,7 +338,7 @@ class Program:
 
     def file(self, name, document):
         path = self.folder / name
-        path.write_text(json.dumps(document))
+        path.write_bytes(json.dumps(document).encode())
         return str(path)
 
     def run(self, args, limit):
@@ -522,7 +522,7 @@ def hybrid(task):
         row["arms"][name] = found
         print("hybrid", size, number, name, found["status"], round(found["cost"]["seconds"]),
               (found.get("held_out") or {}).get("objective"), flush=True)
-    done.write_text(json.dumps(row))
+    done.write_bytes(json.dumps(row).encode())
     return row
 
 
@@ -630,7 +630,7 @@ def theophylline(task):
     if fitted:
         found |= judged("mechanistic", fitted, False)
     row["arms"]["mechanistic"] = found
-    done.write_text(json.dumps(row))
+    done.write_bytes(json.dumps(row).encode())
     return row
 
 
