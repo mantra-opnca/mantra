@@ -1,0 +1,76 @@
+{
+  "schema": "mantra.contracted-adjoint-protocol/v1",
+  "issue": 455,
+  "declared": "2026-12-22",
+  "scope": "The gradient only of single-level LaplaceContinuous, as one more realization of the implicit-adjoint gradient. No curvature, no observed information, no other approximation. The decision below is go or no-go for this gradient backend.",
+  "question": "For a generic_ode whose right-hand side holds a network with many weights, does one forward solve carrying the first and the contracted second state sensitivities, followed by one backward solve, give the implicit-adjoint LaplaceContinuous gradient at least twice as fast as the best existing route, to the same digits and in no more memory?",
+  "mathematics": {
+    "source": "derived here from the issue's statement of the identities; the preprint (doi 10.64898/2026.12.17.774778) could not be fetched and was not read",
+    "functional": "L(x) = Q(x, w) + 1/2 log det Q_ww(x, w) - lambda' Q_w(x, w), Q = g + w'w/2, Q_ww lambda = d_w (1/2 log det Q_ww); the gradient is the partial in x with w, lambda and H^-1 = Q_ww^-1 held",
+    "contraction": "H^-1 = V V' and D = B V: 1/2 <H^-1, g_ww> = 1/2 sum_j d^2 g[D_j, D_j], so a scalar carries its value, one derivative per direction D_j and the one sum of its second derivatives",
+    "differentiation": "discrete: the backward pass is the transpose of the accepted steps of a declared jet stepper, whose step decisions read the state's value alone"
+  },
+  "envelope": {
+    "covered": [
+      "one Gaussian subject-level random-effect block, diagonal or correlated Omega",
+      "one generic_ode component on the integrator, higher-order method tsit45_jet or vern7_jet",
+      "smooth dynamics and observation maps (no select, abs, min, max or relu on a differentiated path)",
+      "continuous endpoints with a residual law scored record by record, additive or prediction-dependent variance",
+      "fixed observation times; recorded boluses, fixed-rate infusions and resets at fixed times",
+      "step-valued series covariates"
+    ],
+    "refused_by_name": [
+      "occasion, group, period and mixture effects, FREM, lumped IOV, a plan with no random effect",
+      "any approximation or population objective but LaplaceContinuous",
+      "model-triggered events, clocks and time-reading dynamics, moving lags, durations, rates and model-supplied dose values",
+      "transit dosing, the matrix exponential and affine-split backends, processed values, smooth covariates",
+      "declared or parameter-dependent initial states and equilibrated starts",
+      "algebraic variables, delayed states, process noise, spatial fields",
+      "hidden-Markov, state-reading, lagged and time-to-event likelihoods",
+      "omega or sigma leaves in the structural model",
+      "every higher-order method but the two explicit jet steppers"
+    ]
+  },
+  "accuracy": {
+    "A1_same_stepper": "at every cost cell the gradient equals network_forward's on the same stepper and tolerances within 1e-8 of the gradient's largest entry",
+    "A2_tolerance": "on the smallest network the largest entrywise difference from network_forward on rodas4_jet, a different discretization, falls at each of three solver tolerances ten times tighter, and is within 1e-6 of the gradient's largest entry at the tightest",
+    "A3_oracle": "tests hold it to central differences of the objective with every mode solved again from the prior mean, and to an implementation that shares no derivative code",
+    "A4_parts": "tests hold the direct term, the log-determinant term and the mode correction separately to the existing route's",
+    "A5_threads": "the bytes are equal at 1, 2 and 8 threads"
+  },
+  "workload": {
+    "model": "fixtures/neural_hybrid_ode.model.json with FLUX replaced by two tanh hidden layers of the widths below (one for the smallest), seeded Glorot weights",
+    "tiers": {
+      "w41": {"hidden": [10], "weights": 41},
+      "w125": {"hidden": [8, 10], "weights": 125},
+      "w394": {"hidden": [17, 18], "weights": 394}
+    },
+    "random_effects": {
+      "1": ["ETA_CL"],
+      "2": ["ETA_CL", "ETA_KA"],
+      "4": ["ETA_CL", "ETA_KA", "ETA_V1", "ETA_Q"]
+    },
+    "omega": "correlated (0.2 between every pair)",
+    "subjects": 8,
+    "design": "an intravenous bolus at 0 h, an extravascular dose at 12 h, RENAL falling at 12 h, eight observations to 24 h; observations are the model's own prediction at drawn effects with drawn residuals"
+  },
+  "routes": {
+    "contracted": ["tsit45_jet", "vern7_jet"],
+    "network_forward": ["tsit45_jet", "vern7_jet", "rodas4_jet"],
+    "direct": ["tsit45_jet at w41 with 1 and 2 random effects only; its carrier is quadratic in the weights"],
+    "factored": "not a comparator here: --joint-pass factored refuses a plan with a network, and that refusal is recorded; it is compared on the closed-form and Michaelis-Menten tests"
+  },
+  "measurement": {
+    "time": "the whole population gradient call with every mode answered from the cache of a converged search at the same point, which is what a fit's gradient call is; the call from cold modes is reported beside it and decides nothing",
+    "alternation": "every route once per round in one process, the order rotated by one each round, five rounds; the ratio is formed within each round and its median taken",
+    "threads": 4,
+    "memory": "peak resident set of a process that runs one route alone",
+    "counts": "state equations carried forward and backward, right-hand-side walks forward and backward, accepted steps",
+    "tolerances": "the default runtime policy's, equal for every route",
+    "machine": "shared with other long runs; times are read as ratios only"
+  },
+  "decision": {
+    "go": "all of: (time) in every cell with at least 100 weights and at least 2 random effects, the faster contracted stepper takes at most half the time of the fastest existing route, by the median of the within-round ratios; (agreement) A1 and A2 hold; (memory) in those cells the contracted route's peak resident set is no more than that fastest existing route's",
+    "no_go": "anything else; the record is kept and the prototype is kept only if it is small and fenced"
+  }
+}
