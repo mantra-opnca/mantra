@@ -360,7 +360,7 @@ impl App {
                     })
                     .collect();
                 Some(plot::fit::fit_trace(
-                    &format!("Fit trace · {}", fit.objective_name()),
+                    &format!("Fit trace · {}", fit.minimized_name()),
                     &iterations,
                 ))
             }
@@ -380,7 +380,11 @@ impl App {
             )),
             MainView::Shrinkage => Some(plot::diagnostics::eta_shrinkage(entry.diagnostics()?)),
             MainView::Compare(view) => self.comparison_figure(view),
-            MainView::Figure | MainView::Model(_) | MainView::Request | MainView::Agent => None,
+            MainView::Figure
+            | MainView::Model(_)
+            | MainView::Request
+            | MainView::Agent
+            | MainView::Result => None,
         }
     }
 

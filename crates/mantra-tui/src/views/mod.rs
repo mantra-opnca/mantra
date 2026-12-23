@@ -10,6 +10,7 @@ pub mod plot;
 pub mod records;
 pub mod request;
 pub mod runs;
+pub mod stage;
 
 use crate::theme::Theme;
 use ratatui::layout::Rect;

@@ -117,6 +117,13 @@ pub const COMMANDS: &[CommandSpec] = &[
         requires_argument: false,
     },
     CommandSpec {
+        id: "stage",
+        title: "stage",
+        description: "show one stage of a pipeline's result, by its id, under the pipeline's page",
+        argument: Some("NAME|next|prev"),
+        requires_argument: false,
+    },
+    CommandSpec {
         id: "replicate",
         title: "replicate",
         description: "select a simulation replicate by number, or the next or previous one",

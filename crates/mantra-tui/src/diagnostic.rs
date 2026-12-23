@@ -399,7 +399,7 @@ pub fn reported(app: &App) -> Vec<mantra_cli::ui_contract::UiReportedStatus> {
             artifact: index + 1,
             status: entry.status_word(),
             fit: entry.fit().map(|fit| UiReportedFit {
-                objective: fit.objective_name(),
+                objective: fit.minimized_name(),
                 converged: fit.converged,
                 stopped_at_noise_floor: fit.stopped_at_noise_floor,
                 optimizer: fit.optimizer.clone(),

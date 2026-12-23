@@ -113,6 +113,11 @@ impl App {
                 Some(_) => unavailable("the selected artifact carries no model to name its endpoints"),
                 None => unavailable("nothing is opened"),
             },
+            "stage" => match entry {
+                Some(e) if e.pipeline().is_some() => Availability::Available,
+                Some(_) => unavailable("the selected artifact is not a pipeline's result"),
+                None => unavailable("nothing is opened"),
+            },
             "replicate" => match entry {
                 Some(e) if e.simulation().is_some() => Availability::Available,
                 Some(_) => unavailable("the selected artifact is not a simulation report"),
@@ -342,6 +347,7 @@ impl App {
             }
             "subject" => self.cmd_subject(argument),
             "endpoint" => self.cmd_endpoint(argument),
+            "stage" => self.cmd_stage(argument),
             "curves" => self.cmd_curves(argument),
             "labels" => self.cmd_labels(),
             "log" => self.cmd_log(),

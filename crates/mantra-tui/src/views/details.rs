@@ -152,29 +152,20 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
             }
             if let Some(fit) = &b.fit {
                 fit_lines(&mut out, fit, b.uncertainty.as_ref(), app);
+                if let Some(stage) = b
+                    .pipeline
+                    .as_ref()
+                    .and_then(|p| p.authoritative_stage.as_ref())
+                {
+                    out.push(Line::from(Span::styled(
+                        format!("the fit above is the pipeline's authoritative stage, `{stage}`"),
+                        theme.dim(),
+                    )));
+                }
             }
             // A stage result that is not a marginal fit (issue #339): what it estimates and why a
             // fit's views have nothing to read in it.
-            if let Some(stage) = &b.stage {
-                out.push(heading("Stage result", theme));
-                out.push(kv("objective", stage.objective_name.clone(), KEY, theme));
-                let kind = serde_json::to_value(stage.kind)
-                    .ok()
-                    .and_then(|v| v.as_str().map(str::to_string))
-                    .unwrap_or_default();
-                out.push(kv("stage", kind, KEY, theme));
-                out.push(kv(
-                    "converged",
-                    if stage.converged { "yes" } else { "no" }.to_string(),
-                    KEY,
-                    theme,
-                ));
-                out.push(kv("stopped", stage.terminal_reason.clone(), KEY, theme));
-                out.push(Line::from(Span::styled(
-                    format!("  {}", stage.reading),
-                    theme.dim(),
-                )));
-            }
+            super::stage::summary_lines(&mut out, entry, app);
             if let Some(report) = &b.simulation {
                 simulation_lines(&mut out, report, app);
             }
@@ -373,7 +364,13 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
                 ));
             }
         }
-        Opened::FitOutput(f) => fit_lines(&mut out, &f.fit, None, app),
+        Opened::FitOutput(f) => {
+            fit_lines(&mut out, &f.fit, f.uncertainty.as_ref(), app);
+            if let Some(report) = &f.diagnostics {
+                diagnostics_lines(&mut out, report, app);
+            }
+        }
+        Opened::Document(_) => super::stage::summary_lines(&mut out, entry, app),
         Opened::Simulation(s) => {
             simulation_lines(&mut out, &s.report, app);
             out.push(heading("Provenance", theme));
@@ -646,7 +643,29 @@ fn fit_lines(
 ) {
     let theme = &app.theme;
     out.push(heading("Fit", theme));
-    out.push(kv("objective", fit.objective_name(), KEY, theme));
+    // What was minimized, by its own name: a prior or a penalty is part of the name and of
+    // the value, and the likelihood's part is said beside it.
+    let minimized = fit.minimized_name();
+    out.push(kv("objective", minimized.clone(), KEY, theme));
+    if let Some((likelihood, word, other)) = fit.objective_parts() {
+        out.push(kv(
+            "its parts",
+            format!(
+                "{} {}, {word} {}",
+                fit.objective_name(),
+                fmt_num(likelihood),
+                fmt_num(other)
+            ),
+            KEY,
+            theme,
+        ));
+    }
+    if fit.group_lasso.is_some() {
+        out.push(Line::from(Span::styled(
+            "a penalized estimate at one declared penalty: not a maximum-likelihood fit, and no marginal-fit reader takes it",
+            theme.state(StateKind::Warn),
+        )));
+    }
     let word = fit.convergence_word();
     out.push(kv_styled(
         "convergence",
@@ -694,6 +713,7 @@ fn fit_lines(
     if let Some(execution) = &fit.execution {
         out.push(kv("execution", execution.to_string(), KEY, theme));
     }
+    record_lines(out, fit, app);
     out.push(heading("Parameters", theme));
     out.push(Line::from(Span::styled(
         format!("{:<12} {:>12} {:>8}  unit", "name", "estimate", "rse%"),
@@ -734,6 +754,10 @@ fn fit_lines(
         if let Some(metric) = &uncertainty.metric_outcome {
             out.push(kv("metric", metric.clone(), KEY, theme));
         }
+    } else if let Some(reason) = &fit.uncertainty_not_applicable {
+        out.push(heading("Uncertainty", theme));
+        out.push(kv("report", "not applicable".to_string(), KEY, theme));
+        out.push(kv("why", reason.clone(), KEY, theme));
     } else if let Some(reason) = &fit.uncertainty_unavailable {
         // The fit was kept and its uncertainty step ended in a named error (issue #323).
         out.push(heading("Uncertainty", theme));
@@ -780,6 +804,240 @@ fn fit_lines(
                 out.push(Line::from(Span::styled(
                     format!("✕ {subject}: {message}"),
                     theme.state(StateKind::Fail),
+                )));
+            }
+        }
+    }
+}
+
+/// A JSON scalar or a named variant in words: `"relative_objective"`, `{"kind": "x", ...}`.
+fn word_of(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::String(s) => s.replace('_', " "),
+        serde_json::Value::Object(map) => match map.get("kind").and_then(|k| k.as_str()) {
+            Some(kind) => kind.replace('_', " "),
+            None => value.to_string(),
+        },
+        other => other.to_string(),
+    }
+}
+
+/// What the fit recorded beside its estimates, each under its own name: the prior's
+/// factors, the penalty's groups, what was held, the stopping rule, a population search, the
+/// saddle audit and the objective's terms. Read, never derived.
+fn record_lines(out: &mut Vec<Line<'static>>, fit: &crate::open::FitSummary, app: &App) {
+    let theme = &app.theme;
+    let text = |value: &serde_json::Value, key: &str| {
+        value.get(key).and_then(|v| v.as_str()).map(str::to_string)
+    };
+    let number = |value: &serde_json::Value, key: &str| value.get(key).and_then(|v| v.as_f64());
+    if let Some(backend) = &fit.laplace_gradient_backend {
+        out.push(kv("gradient", word_of(backend), KEY, theme));
+    }
+    if let Some(realization) = &fit.gradient_realization {
+        out.push(kv("joint pass", word_of(realization), KEY, theme));
+    }
+    if let Some(policy) = &fit.stopping_policy {
+        out.push(kv("stopping", word_of(policy), KEY, theme));
+    }
+    if let Some(reason) = &fit.diagnostics_unavailable {
+        out.push(kv(
+            "diagnostics",
+            format!("unavailable: {reason}"),
+            KEY,
+            theme,
+        ));
+    }
+    if let Some(prior) = &fit.population_prior {
+        out.push(heading("Population prior", theme));
+        if prior.get("improper").and_then(|i| i.as_bool()) == Some(true) {
+            out.push(Line::from(Span::styled(
+                "improper: a factor is flat, so the posterior may have no normalizing constant",
+                theme.state(StateKind::Warn),
+            )));
+        }
+        for factor in prior
+            .get("factors")
+            .and_then(|f| f.as_array())
+            .into_iter()
+            .flatten()
+        {
+            let Some(label) = text(factor, "label") else {
+                continue;
+            };
+            out.push(Line::from(format!(
+                "{label}  -log pi {}{}",
+                number(factor, "value").map(fmt_num).unwrap_or_default(),
+                if factor.get("normalized").and_then(|n| n.as_bool()) == Some(false) {
+                    " (not normalized)"
+                } else {
+                    ""
+                }
+            )));
+        }
+    }
+    if let Some(lasso) = &fit.group_lasso {
+        out.push(heading("Group LASSO", theme));
+        if let Some(lambda) = number(lasso, "lambda") {
+            out.push(kv("lambda", fmt_num(lambda), KEY, theme));
+        }
+        if let (Some(residual), Some(tolerance)) = (
+            number(lasso, "kkt_residual"),
+            number(lasso, "kkt_tolerance"),
+        ) {
+            out.push(kv(
+                "proximal",
+                format!(
+                    "residual {} against {}",
+                    fmt_num(residual),
+                    fmt_num(tolerance)
+                ),
+                KEY,
+                theme,
+            ));
+        }
+        for group in lasso
+            .get("groups")
+            .and_then(|g| g.as_array())
+            .into_iter()
+            .flatten()
+        {
+            let zeroed = group.get("zeroed").and_then(|z| z.as_bool()) == Some(true);
+            out.push(Line::from(format!(
+                "{:<14} {}",
+                text(group, "id").unwrap_or_default(),
+                if zeroed {
+                    "held out by the penalty (norm 0)".to_string()
+                } else {
+                    format!(
+                        "in: norm {}",
+                        number(group, "norm").map(fmt_num).unwrap_or_default()
+                    )
+                }
+            )));
+        }
+    }
+    if let Some(held) = fit
+        .held
+        .as_ref()
+        .and_then(|h| h.get("held"))
+        .and_then(|h| h.as_array())
+        .filter(|h| !h.is_empty())
+    {
+        out.push(heading(&format!("Held ({})", held.len()), theme));
+        for target in held {
+            let what = text(target, "id")
+                .or_else(|| {
+                    text(target, "block").map(|block| {
+                        let effects = target
+                            .get("effects")
+                            .and_then(|e| e.as_array())
+                            .map(|e| {
+                                e.iter()
+                                    .filter_map(|v| v.as_str())
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            })
+                            .unwrap_or_default();
+                        format!("{block}: {effects}")
+                    })
+                })
+                .unwrap_or_else(|| target.to_string());
+            out.push(Line::from(format!(
+                "{} {what}",
+                text(target, "kind")
+                    .or_else(|| text(target, "target"))
+                    .map(|k| k.replace('_', " "))
+                    .unwrap_or_default()
+            )));
+        }
+    }
+    if let Some(search) = &fit.global_search {
+        out.push(heading("Population search", theme));
+        for key in ["algorithm", "stop", "convergence"] {
+            if let Some(value) = search.get(key).filter(|v| !v.is_null()) {
+                out.push(kv(key, word_of(value), KEY, theme));
+            }
+        }
+        out.push(Line::from(Span::styled(
+            "a search tests no gradient: it is converged only on its declared stop test",
+            theme.dim(),
+        )));
+    }
+    if let Some(audit) = &fit.saddle_audit {
+        out.push(heading("Saddle audit", theme));
+        for (key, label) in [
+            ("outcome", "outcome"),
+            ("first_stop", "first stop"),
+            ("final_stop", "final stop"),
+        ] {
+            if let Some(value) = audit.get(key).filter(|v| !v.is_null()) {
+                out.push(kv(label, word_of(value), KEY, theme));
+            }
+        }
+        if let (Some(attempted), Some(accepted)) = (
+            audit.get("resets_attempted").and_then(|v| v.as_u64()),
+            audit.get("resets_accepted").and_then(|v| v.as_u64()),
+        ) {
+            out.push(kv(
+                "resets",
+                format!("{accepted} accepted of {attempted} attempted"),
+                KEY,
+                theme,
+            ));
+        }
+    }
+    if let Some(decomposition) = &fit.objective_decomposition {
+        out.push(heading("Objective terms", theme));
+        out.push(Line::from(Span::styled(
+            "each term at its own level, never apportioned; an endpoint's is its conditional NLL at the joint mode",
+            theme.dim(),
+        )));
+        if let Some(status) = decomposition.get("status") {
+            out.push(kv("status", word_of(status), KEY, theme));
+        }
+        if let Some(point) = decomposition
+            .get("final_point")
+            .and_then(|p| p.get("population"))
+        {
+            for endpoint in point
+                .get("endpoints")
+                .and_then(|e| e.as_array())
+                .into_iter()
+                .flatten()
+            {
+                out.push(Line::from(format!(
+                    "{:<22} {:>12}",
+                    format!(
+                        "endpoint {}",
+                        text(endpoint, "endpoint").unwrap_or_default()
+                    ),
+                    number(endpoint, "data_nll")
+                        .map(fmt_num)
+                        .unwrap_or_default()
+                )));
+            }
+            for term in point
+                .get("shared")
+                .and_then(|e| e.as_array())
+                .into_iter()
+                .flatten()
+            {
+                out.push(Line::from(format!(
+                    "{:<22} {:>12}",
+                    format!(
+                        "{} ({})",
+                        term.get("term").map(&word_of).unwrap_or_default(),
+                        term.get("level").map(&word_of).unwrap_or_default()
+                    ),
+                    number(term, "nll").map(fmt_num).unwrap_or_default()
+                )));
+            }
+            if let Some(total) = number(point, "total_nll") {
+                out.push(Line::from(format!(
+                    "{:<22} {:>12}",
+                    "total NLL",
+                    fmt_num(total)
                 )));
             }
         }

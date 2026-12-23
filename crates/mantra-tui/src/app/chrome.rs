@@ -91,6 +91,10 @@ impl App {
             views::agent::render(frame, area, self);
             return;
         }
+        if self.view == MainView::Result {
+            views::stage::render(frame, area, self);
+            return;
+        }
         let (plot_area, strip) = layout::main_split(area);
         match self.plot_spec() {
             Some(spec) => views::plot::render(

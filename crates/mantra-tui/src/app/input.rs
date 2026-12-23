@@ -351,7 +351,7 @@ impl App {
     pub(super) fn handle_events(&mut self, action: Action) {
         if matches!(
             self.view,
-            MainView::Model(_) | MainView::Request | MainView::Agent
+            MainView::Model(_) | MainView::Request | MainView::Agent | MainView::Result
         ) {
             self.handle_model(action);
             return;
@@ -430,7 +430,7 @@ impl App {
     pub(super) fn handle_plot(&mut self, action: Action) {
         if matches!(
             self.view,
-            MainView::Model(_) | MainView::Request | MainView::Agent
+            MainView::Model(_) | MainView::Request | MainView::Agent | MainView::Result
         ) {
             self.handle_model(action);
             return;

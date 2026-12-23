@@ -28,7 +28,12 @@ Paths on the command line or `open PATH` in the palette, in any mix, nothing reg
 - a source CSV followed by its binding profile (and, after that, a unit-definitions document
   where the profile names one): the data preview of "Data before a fit" below. A CSV on its own
   is listed invalid with what it needs, and nothing is inferred from its columns;
-- a fit result, a simulation report or a diagnostics report written with `--output`;
+- a fit result, a simulation report or a diagnostics report written with `--output`; a fit
+  result's own uncertainty report and diagnostics are read from it, so its parameter table has
+  its relative standard errors and its residual and shrinkage views open;
+- a stage result (`mantra.stage-result/v1alpha1`, a bundle's `stage-result.json` or a pipeline
+  stage's file) or a pipeline result (`mantra.fit-pipeline-result/v1alpha1`), each on its result
+  page ("Results by their own law" below);
 - a progress stream (`.jsonl`) or a job directory (`request.json`), tailed live;
 - a directory holding bundles or jobs one level down (a jobs root, `--jobs-root`);
 - `--project DIR`, or `open DIR` on a directory holding a `project.json`, opens every run record
@@ -233,6 +238,45 @@ Scientific names stay scientific: the objective by its name (`LaplaceContinuous`
 floor` or `not converged` (never `yes`), an uncertainty report as `qualified` or `not qualified`
 with its metric outcome, warnings as the CLI's own (boundary diagnostics, the conditional-Hessian
 audit, compilation notices), failed subjects in their denominator (`8 evaluated, 0 failed of 8`).
+
+## Results by their own law
+
+The inspector names what a fit minimized by the name its own record gives it, and the value
+beside it is of that function: a fit under a declared prior is `map(<objective>)` (#202) and a
+penalized one `lasso(<objective>)` (#368), each with its two parts (the likelihood's value under
+the likelihood's own name, then the prior's or the penalty's); a segmented fit is
+`SegmentedIovMixtureLaplace`. A result in which no record names an objective reads `objective
+not named by this result`: the workspace never supplies a default. The fit trace's title and the
+agent's record carry the same name. Under the fit the inspector lists what the result recorded
+and the workspace used to drop: the prior's factors with each `-log pi`, the penalty's groups
+(in, or held out by the penalty), held parameters, the stopping rule, the gradient backend and
+joint pass, a population search's stop, the saddle audit's outcome, the objective's terms at
+their own levels, and why an uncertainty report is not applicable or diagnostics are
+unavailable.
+
+A stage result that is not a marginal fit has no fit view (the refusal every marginal-fit reader
+gives is in the inspector) and opens on its **result page** (`plot result`, first in the `v`
+ring), worded by its law:
+
+| Stage | State shown | What the page holds |
+| --- | --- | --- |
+| first-order Gaussian | converged or not | value, iterations, whether its own Fisher uncertainty is in the result |
+| iterative two-stage | converged or not | value, evaluator and surrogate, whether a latent seed is carried; "never a final estimate" |
+| SAEM | stationary or not, never "converged" | the one evaluation at the last iterate (or that none was asked for), the stationarity test; "never the production estimator" |
+| importance evaluation | evaluation qualified or not | value with its standard error and expected bias, draws with failed and zero-weight ones in the denominator, smallest ESS; "it moved no parameter" |
+| importance EM | stationary or not | the same, for its final evaluation |
+| variational | stationary or not | the bound and its standard error (or that a closing draw failed), the divergence; "a bound, never a marginal likelihood, and never ranked against one" |
+| posterior sample | sample qualified or not | chains, divergences and failed transitions, each natural parameter's mean, SD, 5% and 95% quantiles, R-hat and bulk ESS, and every reason it is unqualified; the word "converged" does not appear |
+| support distribution (NPAG) | grid converged or not | log-likelihood, the support points by weight, failed grid points, the certificate on the grid |
+
+A pipeline's result (in a `fit-pipeline` bundle or as a file) lists every declared stage in
+order with its objective and state, or `failed` or `not run` with the reason, the hand-over into
+it, and the authoritative stage, or that there is none. `stage NAME|next|prev` shows one stage's
+own page under the list. A pipeline bundle's fit views read the authoritative stage's fit and no
+other's, and the inspector says so; a pipeline with a failed or unrun stage is `partial`. A
+stage result marked for a comparison is named by its objective and listed indeterminate, never
+ranked. An ended job whose bundle holds a stage result shows that stage's objective and state in
+the monitor.
 
 ## The comparison workspace (Stage 3, issue #290)
 
@@ -578,7 +622,7 @@ touched), `M` the model's listing, then its map (arrows scroll it). The commands
 `request`, `set --FLAG [VALUE...]`, `unset --FLAG`, `submit [again] [--profile PATH]`, `sync`,
 `retrieve`, `project LEAF ARGS...`, `@TEXT` or `ask TEXT`, `accept N`, `reject N|all`, `agent`,
 `runs`, `events`, `plot observations|timeline|fit|
-simulation|residuals|shrinkage|next|prev`, `details`, `monitor`, `subject ID|next|prev|all`,
+simulation|residuals|shrinkage|result|next|prev`, `stage NAME|next|prev`, `details`, `monitor`, `subject ID|next|prev|all`,
 `endpoint NAME|next|prev|all`, `replicate N|next|prev|all`, `residual KIND [time|prediction]`, `curves record|trace`, `log`, `labels`,
 `window FROM TO|all`,
 `jobs [ROOT]`, `result`, `cancel`, `detach`, `mark [clear]`, `compare [with|estimates|spectrum|subjects|

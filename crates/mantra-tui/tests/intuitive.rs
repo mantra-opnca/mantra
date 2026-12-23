@@ -360,8 +360,27 @@ fn the_observations_carry_the_population_prediction_from_the_diagnostics_report(
     assert_eq!(population.points.len(), 8);
     let shown = draw(&mut app, &mut terminal).join("\n");
     assert!(shown.contains("population prediction (8)"), "{shown}");
-    // A fit output alone has none, and says so.
+    // A fit output that carries its own diagnostics has the same series from them.
     let (mut app, _) = harness(vec![golden().join("estimates.json")], Theme::plain());
+    app.run_command("plot", "observations").unwrap();
+    app.run_command("subject", "simple-01").unwrap();
+    assert!(app
+        .plot_spec()
+        .unwrap()
+        .series
+        .iter()
+        .any(|s| s.role == SeriesRole::PopulationPredicted));
+    // A fit output with no diagnostics has none, and says so.
+    let mut bare: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(golden().join("estimates.json")).unwrap()).unwrap();
+    bare.as_object_mut().unwrap().remove("diagnostics");
+    let path = std::env::temp_dir().join(format!(
+        "mantra-tui-intuitive-bare-{}.json",
+        std::process::id()
+    ));
+    std::fs::write(&path, serde_json::to_vec(&bare).unwrap()).unwrap();
+    let (mut app, _) = harness(vec![path.clone()], Theme::plain());
+    let _ = std::fs::remove_file(&path);
     app.run_command("plot", "observations").unwrap();
     app.run_command("subject", "simple-01").unwrap();
     let spec = app.plot_spec().unwrap();

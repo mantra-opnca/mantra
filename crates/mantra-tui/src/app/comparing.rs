@@ -158,10 +158,15 @@ impl App {
         let letter = char::from_u32('A' as u32 + self.marks.len() as u32 - 1).unwrap_or('?');
         // A run that is not a fit can be named in a comparison and is never compared:
         // said at the mark, not found later as a missing series.
-        let not_a_fit = if self.selected_entry().is_some_and(|e| e.fit().is_none()) {
-            "; it is not a fit, so a comparison lists it indeterminate"
-        } else {
-            ""
+        let not_a_fit = match self.selected_entry() {
+            Some(entry) if entry.fit().is_none() => match entry.stage_result() {
+                Some(stage) => format!(
+                    "; its result is of {}, not a marginal fit, so a comparison lists it indeterminate and never ranks it",
+                    stage.header.objective_name
+                ),
+                None => "; it is not a fit, so a comparison lists it indeterminate".to_string(),
+            },
+            _ => String::new(),
         };
         Ok(if self.marks.len() == 1 {
             format!("marked {attempt} as A, the reference{not_a_fit}")

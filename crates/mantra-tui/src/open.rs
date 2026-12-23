@@ -7,7 +7,8 @@ use mantra_api::data::CanonicalEventDocument;
 use mantra_api::engine::diagnostics::{PopulationDiagnostics, DIAGNOSTICS_REPORT_SCHEMA};
 use mantra_api::engine::output_trace::OutputTraceReport;
 use mantra_api::engine::{SimulationReport, SIMULATION_REPORT_SCHEMA};
-use mantra_api::fit::stage::{FitDocument, RefusedDocument};
+use mantra_api::fit::pipeline::{PipelineResult, StageOutcome, FIT_PIPELINE_RESULT_SCHEMA};
+use mantra_api::fit::stage::{FitDocument, RefusedDocument, StageResult, STAGE_RESULT_SCHEMA};
 use mantra_api::jobs::{job_state, JobFiles, JobState, ProgressTail};
 use mantra_api::model::ModelPackage;
 use mantra_api::project::{self as project, PayloadState, Store};
@@ -167,7 +168,46 @@ pub struct FitSummary {
     /// The named error the fit's uncertainty step ended in, where it did (issue #323).
     #[serde(default)]
     pub uncertainty_unavailable: Option<String>,
+    /// Why the fit has no uncertainty step at all, in the fitter's words.
+    #[serde(default)]
+    pub uncertainty_not_applicable: Option<String>,
+    #[serde(default)]
+    pub diagnostics_unavailable: Option<String>,
+    /// The uncertainty report and the diagnostics a `--output` result carries inline.
+    #[serde(default)]
+    uncertainty: Option<serde_json::Value>,
+    #[serde(default)]
+    diagnostics: Option<serde_json::Value>,
+    /// A structured fit's tag (`occasion`, `group`, ...); absent on a single-level fit.
+    #[serde(default)]
+    pub latent_structure: Option<String>,
+    /// The objective a structured fit names at its top level (the segmented one, issue #293).
+    #[serde(default, rename = "objective_name")]
+    top_objective_name: Option<String>,
+    /// The prior a MAP fit minimized under (`map(<objective>)`, issue #202) and the penalty of
+    /// a penalized one (`lasso(<objective>)`, issue #368), each as the fit recorded it.
+    #[serde(default)]
+    pub population_prior: Option<serde_json::Value>,
+    #[serde(default)]
+    pub group_lasso: Option<serde_json::Value>,
+    #[serde(default)]
+    pub held: Option<serde_json::Value>,
+    #[serde(default)]
+    pub stopping_policy: Option<serde_json::Value>,
+    #[serde(default)]
+    pub global_search: Option<serde_json::Value>,
+    #[serde(default)]
+    pub saddle_audit: Option<serde_json::Value>,
+    #[serde(default)]
+    pub objective_decomposition: Option<serde_json::Value>,
+    #[serde(default)]
+    pub laplace_gradient_backend: Option<serde_json::Value>,
+    #[serde(default)]
+    pub gradient_realization: Option<serde_json::Value>,
 }
+
+/// What a result that names no objective is shown as: never a default objective's name.
+pub const OBJECTIVE_NOT_NAMED: &str = "objective not named by this result";
 
 impl FitSummary {
     pub fn parameters(&self) -> &[ParameterSummary] {
@@ -198,10 +238,76 @@ impl FitSummary {
                 .declared_objective_name();
             }
         }
-        self.population_evaluation
+        self.likelihood_name()
+    }
+
+    /// What the fit minimized, by the name its own records give it: a penalized fit's
+    /// `lasso(<objective>)`, a fit under a prior's `map(<objective>)`, else the likelihood's
+    /// objective. The value shown beside it is of this function.
+    pub fn minimized_name(&self) -> String {
+        let recorded = |record: &Option<serde_json::Value>| {
+            record
+                .as_ref()
+                .and_then(|r| r.get("objective"))
+                .and_then(|o| o.as_str())
+                .map(str::to_string)
+        };
+        recorded(&self.group_lasso)
+            .or_else(|| recorded(&self.population_prior))
+            .unwrap_or_else(|| self.objective_name())
+    }
+
+    /// The likelihood's objective where the result names one. A structured fit other than the
+    /// segmented one minimizes `LaplaceContinuous` by its fitter's own rule
+    /// (`AnyFitResult::objective_name`); a result that names nothing is said to name nothing.
+    fn likelihood_name(&self) -> String {
+        if let Some(name) = self
+            .population_evaluation
             .as_ref()
             .and_then(|p| p.objective_name.clone())
-            .unwrap_or_else(|| mantra_api::model::LAPLACE_CONTINUOUS_NAME.to_string())
+            .or_else(|| self.top_objective_name.clone())
+        {
+            return name;
+        }
+        match self.latent_structure.as_deref() {
+            Some("occasion" | "group" | "group_chain" | "group_occasion") => {
+                mantra_api::model::LAPLACE_CONTINUOUS_NAME.to_string()
+            }
+            _ => OBJECTIVE_NOT_NAMED.to_string(),
+        }
+    }
+
+    /// The two parts of a penalized or prior-informed objective, as the record states them:
+    /// the likelihood's value and the prior's or the penalty's, each with its word.
+    pub fn objective_parts(&self) -> Option<(f64, &'static str, f64)> {
+        let parts = |record: &Option<serde_json::Value>, second: &str| {
+            let components = record.as_ref()?.get("components")?;
+            Some((
+                components.get("likelihood")?.as_f64()?,
+                components.get(second)?.as_f64()?,
+            ))
+        };
+        parts(&self.group_lasso, "penalty")
+            .map(|(l, p)| (l, "penalty", p))
+            .or_else(|| {
+                parts(&self.population_prior, "population_prior").map(|(l, p)| (l, "prior", p))
+            })
+    }
+
+    /// The uncertainty report a `--output` result carries inline.
+    pub fn inline_uncertainty(&self) -> Option<UncertaintySummary> {
+        self.uncertainty
+            .as_ref()
+            .filter(|v| !v.is_null())
+            .map(UncertaintySummary::from_value)
+    }
+
+    /// The diagnostics a `--output` result carries inline, where they read.
+    pub fn inline_diagnostics(&self) -> Option<PopulationDiagnostics> {
+        self.diagnostics
+            .as_ref()
+            .filter(|v| !v.is_null())
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
     }
 
     pub fn audit_message(&self) -> Option<String> {
@@ -370,6 +476,8 @@ pub struct StageNote {
     pub terminal_reason: String,
     /// Why a reader of a marginal fit refuses it, in the words every such reader uses.
     pub reading: String,
+    /// The stage's own result, for its page.
+    pub result: Box<StageResult>,
 }
 
 #[derive(Debug)]
@@ -385,6 +493,8 @@ pub struct BundleEntry {
     pub fit: Option<FitSummary>,
     /// A stage result that is not a marginal fit (issue #339): what it is, never a fit.
     pub stage: Option<StageNote>,
+    /// A `fit-pipeline` run's result (issue #315): every stage, ran or not.
+    pub pipeline: Option<Box<PipelineResult>>,
     pub uncertainty: Option<UncertaintySummary>,
     /// A `simulate` bundle's report.
     pub simulation: Option<SimulationReport>,
@@ -422,6 +532,33 @@ pub struct ModelEntry {
 pub struct FitOutputEntry {
     pub path: PathBuf,
     pub fit: FitSummary,
+    /// The result's own uncertainty report and diagnostics, where it carries them.
+    pub uncertainty: Option<UncertaintySummary>,
+    pub diagnostics: Option<PopulationDiagnostics>,
+}
+
+impl FitOutputEntry {
+    fn new(path: &Path, fit: FitSummary) -> Self {
+        Self {
+            path: path.to_path_buf(),
+            uncertainty: fit.inline_uncertainty(),
+            diagnostics: fit.inline_diagnostics(),
+            fit,
+        }
+    }
+}
+
+/// A result document opened on its own: a stage's result or a pipeline's.
+#[derive(Debug)]
+pub struct DocumentEntry {
+    pub path: PathBuf,
+    pub body: DocumentBody,
+}
+
+#[derive(Debug)]
+pub enum DocumentBody {
+    Stage(Box<StageResult>),
+    Pipeline(Box<PipelineResult>),
 }
 
 #[derive(Debug)]
@@ -435,6 +572,8 @@ pub struct ProgressEntry {
     pub registration: Option<Result<String, String>>,
     /// The ended job's result as the monitor reads it (`views::monitor`), read once.
     pub ended_result: std::cell::OnceCell<Option<(serde_json::Value, Option<serde_json::Value>)>>,
+    /// An ended job's stage result, where its bundle holds one in place of a fit's estimates.
+    pub ended_stage: std::cell::OnceCell<Option<Box<StageResult>>>,
 }
 
 /// A simulation report written with `--output` (`mantra.simulation-report/v1alpha1`).
@@ -492,6 +631,7 @@ pub enum Opened {
     Simulation(Box<SimulationEntry>),
     Diagnostics(Box<DiagnosticsEntry>),
     Progress(Box<ProgressEntry>),
+    Document(Box<DocumentEntry>),
     Invalid { path: PathBuf, reason: String },
 }
 
@@ -509,6 +649,7 @@ impl Opened {
             Self::FitOutput(f) => file_name(&f.path),
             Self::Simulation(s) => file_name(&s.path),
             Self::Diagnostics(d) => file_name(&d.path),
+            Self::Document(d) => file_name(&d.path),
             Self::Progress(p) => match &p.job {
                 Some((dir, _)) => file_name(dir),
                 None => file_name(&p.path),
@@ -529,6 +670,10 @@ impl Opened {
             Self::FitOutput(_) => "fit output",
             Self::Simulation(_) => "simulation report",
             Self::Diagnostics(_) => "diagnostics report",
+            Self::Document(d) => match d.body {
+                DocumentBody::Stage(_) => "stage result",
+                DocumentBody::Pipeline(_) => "pipeline result",
+            },
             Self::Progress(p) => {
                 if p.job.is_some() {
                     "job"
@@ -549,6 +694,7 @@ impl Opened {
             Self::FitOutput(f) => &f.path,
             Self::Simulation(s) => &s.path,
             Self::Diagnostics(d) => &d.path,
+            Self::Document(d) => &d.path,
             Self::Progress(p) => &p.path,
             Self::Invalid { path, .. } => path,
         }
@@ -563,6 +709,10 @@ impl Opened {
             Self::FitOutput(f) => f.fit.optimizer.clone().unwrap_or_else(|| "fit".into()),
             Self::Simulation(_) => "simulate".into(),
             Self::Diagnostics(_) => "diagnostics".into(),
+            Self::Document(d) => match &d.body {
+                DocumentBody::Stage(stage) => stage.header.optimizer.clone(),
+                DocumentBody::Pipeline(_) => "fit-pipeline".into(),
+            },
             Self::Progress(p) => p.tail.command.clone().unwrap_or_else(|| "progress".into()),
             Self::Invalid { .. } => String::new(),
         }
@@ -601,6 +751,13 @@ impl Opened {
                     "partial".into()
                 }
             }
+            // A pipeline with a stage that failed or did not run is partial: every stage stays
+            // in its count.
+            Self::Document(d) => match &d.body {
+                DocumentBody::Stage(_) => "completed".into(),
+                DocumentBody::Pipeline(p) if p.failed + p.not_run > 0 => "partial".into(),
+                DocumentBody::Pipeline(_) => "completed".into(),
+            },
             Self::Progress(p) => match &p.job {
                 Some((_, files)) => job_state(files).word().into(),
                 None => match p.tail.status() {
@@ -673,6 +830,30 @@ impl Opened {
         }
     }
 
+    /// A stage result that is not a marginal fit, where the artifact is one or holds one.
+    pub fn stage_result(&self) -> Option<&StageResult> {
+        match self {
+            Self::Bundle(b) => b.stage.as_ref().map(|s| s.result.as_ref()),
+            Self::Document(d) => match &d.body {
+                DocumentBody::Stage(stage) => Some(stage.as_ref()),
+                DocumentBody::Pipeline(_) => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// A pipeline's result, where the artifact is one or holds one.
+    pub fn pipeline(&self) -> Option<&PipelineResult> {
+        match self {
+            Self::Bundle(b) => b.pipeline.as_deref(),
+            Self::Document(d) => match &d.body {
+                DocumentBody::Pipeline(pipeline) => Some(pipeline.as_ref()),
+                DocumentBody::Stage(_) => None,
+            },
+            _ => None,
+        }
+    }
+
     pub fn progress(&self) -> Option<&ProgressEntry> {
         match self {
             Self::Progress(p) => Some(p.as_ref()),
@@ -692,6 +873,7 @@ impl Opened {
         match self {
             Self::Diagnostics(d) => Some(&d.report),
             Self::Bundle(b) => b.diagnostics.as_ref(),
+            Self::FitOutput(f) => f.diagnostics.as_ref(),
             _ => None,
         }
     }
@@ -737,6 +919,7 @@ impl Opened {
             Self::FitOutput(f) => vec![f.path.clone()],
             Self::Simulation(s) => vec![s.path.clone()],
             Self::Diagnostics(d) => vec![d.path.clone()],
+            Self::Document(d) => vec![d.path.clone()],
             Self::Progress(_) | Self::Invalid { .. } => Vec::new(),
         }
     }
@@ -1134,6 +1317,17 @@ fn open_bundle_from(
     // marginal fit shows as one; any other is a stage note under its own objective's name, never
     // a fit with an objective it does not have.
     let mut stage = None;
+    let pipeline = artifact("fit_pipeline_result").and_then(|p| {
+        match read(&p).and_then(|bytes| {
+            serde_json::from_slice::<PipelineResult>(&bytes).map_err(|e| format!("{p}: {e}"))
+        }) {
+            Ok(result) => Some(Box::new(result)),
+            Err(e) => {
+                problems.push(e);
+                None
+            }
+        }
+    });
     let fit_artifacts = manifest
         .artifacts
         .iter()
@@ -1156,21 +1350,23 @@ fn open_bundle_from(
                 .and_then(|bytes| FitDocument::from_json(&bytes).map_err(|e| e.to_string()))
             {
                 Ok(document) => {
-                    let header = document.stage().map(|s| s.header.clone());
+                    let result = document.stage().cloned();
+                    let header = result.as_ref().map(|s| s.header.clone());
                     match document.into_marginal_fit() {
                         Ok(fit) => serde_json::to_value(&fit)
                             .and_then(serde_json::from_value::<FitSummary>)
                             .map_err(|e| problems.push(format!("{}: {e}", entry.path)))
                             .ok(),
                         Err(refused) => {
-                            match (header, refused.kind) {
-                                (Some(header), RefusedDocument::Stage(kind)) => {
+                            match (header, result, refused.kind) {
+                                (Some(header), Some(result), RefusedDocument::Stage(kind)) => {
                                     stage = Some(StageNote {
                                         objective_name: header.objective_name,
                                         kind,
                                         converged: header.converged,
                                         terminal_reason: header.terminal_reason,
                                         reading: refused.describe(&entry.path),
+                                        result: Box::new(result),
                                     });
                                 }
                                 // A QSP calibration result (issue #329) has no stage header: its
@@ -1187,6 +1383,16 @@ fn open_bundle_from(
                 }
             }
         }
+        // Several fit results are a pipeline's stages where its result names them: each is
+        // on the pipeline's page, and none is shown as the run's one fit.
+        // The fit views read the authoritative stage's fit, where the pipeline names one: no
+        // other stage's result is shown as the run's fit.
+        Err(_) if fit_artifacts > 1 && pipeline.is_some() => pipeline
+            .as_deref()
+            .and_then(|p| stage_of(p, p.authoritative_stage.as_deref()?))
+            .and_then(|stage| stage.clone().into_marginal_fit().ok())
+            .and_then(|fit| serde_json::to_value(&fit).ok())
+            .and_then(|value| serde_json::from_value::<FitSummary>(value).ok()),
         Err(why) if fit_artifacts > 1 => {
             problems.push(format!("the bundle holds {why}"));
             None
@@ -1258,6 +1464,7 @@ fn open_bundle_from(
         events,
         fit,
         stage,
+        pipeline,
         uncertainty,
         simulation,
         diagnostics,
@@ -1296,10 +1503,7 @@ fn open_file(path: &Path) -> Opened {
         Ok(value) => {
             if value.get("iterations").is_some() && value.get("objective").is_some() {
                 match serde_json::from_value::<FitSummary>(value) {
-                    Ok(fit) => Opened::FitOutput(Box::new(FitOutputEntry {
-                        path: path.to_path_buf(),
-                        fit,
-                    })),
+                    Ok(fit) => Opened::FitOutput(Box::new(FitOutputEntry::new(path, fit))),
                     Err(e) => Opened::Invalid {
                         path: path.to_path_buf(),
                         reason: format!("fit result: {e}"),
@@ -1341,6 +1545,32 @@ fn open_file(path: &Path) -> Opened {
                 .is_some_and(|s| s.starts_with("mantra.model-package/"))
             {
                 open_model(path)
+            } else if value.get("schema_version").and_then(|s| s.as_str())
+                == Some(STAGE_RESULT_SCHEMA)
+            {
+                match serde_json::from_value::<StageResult>(value) {
+                    Ok(stage) => Opened::Document(Box::new(DocumentEntry {
+                        path: path.to_path_buf(),
+                        body: DocumentBody::Stage(Box::new(stage)),
+                    })),
+                    Err(e) => Opened::Invalid {
+                        path: path.to_path_buf(),
+                        reason: format!("stage result: {e}"),
+                    },
+                }
+            } else if value.get("schema_version").and_then(|s| s.as_str())
+                == Some(FIT_PIPELINE_RESULT_SCHEMA)
+            {
+                match serde_json::from_value::<PipelineResult>(value) {
+                    Ok(pipeline) => Opened::Document(Box::new(DocumentEntry {
+                        path: path.to_path_buf(),
+                        body: DocumentBody::Pipeline(Box::new(pipeline)),
+                    })),
+                    Err(e) => Opened::Invalid {
+                        path: path.to_path_buf(),
+                        reason: format!("pipeline result: {e}"),
+                    },
+                }
             } else {
                 Opened::Invalid {
                     path: path.to_path_buf(),
@@ -1429,6 +1659,7 @@ fn open_progress(path: &Path, job_dir: Option<&Path>) -> Opened {
         job,
         registration: None,
         ended_result: std::cell::OnceCell::new(),
+        ended_stage: std::cell::OnceCell::new(),
     };
     entry.record_attempt();
     Opened::Progress(Box::new(entry))
@@ -1501,7 +1732,30 @@ impl ProgressEntry {
             *files = JobFiles::read(dir);
         }
         self.ended_result = std::cell::OnceCell::new();
+        self.ended_stage = std::cell::OnceCell::new();
         // A later poll sees no change of state: this read is the one that registers.
         self.record_attempt();
     }
+}
+
+/// A model's parameters as the views list them.
+pub fn parameters_of(model: &mantra_api::model::ScientificModel) -> Vec<ParameterSummary> {
+    serde_json::to_value(model)
+        .ok()
+        .and_then(|value| serde_json::from_value::<ModelSummary>(value).ok())
+        .map(|summary| summary.parameters)
+        .unwrap_or_default()
+}
+
+/// A pipeline stage's result, where the stage ran.
+pub fn stage_of<'p>(pipeline: &'p PipelineResult, id: &str) -> Option<&'p StageResult> {
+    pipeline
+        .stages
+        .iter()
+        .find_map(|stage| match &stage.outcome {
+            StageOutcome::Ran { result } if stage.stage_id == id => Some(result.as_ref()),
+            StageOutcome::Ran { .. }
+            | StageOutcome::Failed { .. }
+            | StageOutcome::NotRun { .. } => None,
+        })
 }

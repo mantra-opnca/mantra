@@ -246,7 +246,8 @@ fn a_stage_bundle_shows_its_stage_a_marginal_stage_its_fit_and_a_pipeline_is_nam
     assert_eq!(fit.objective_name(), "LaplaceContinuous");
     assert!(opened.stage.is_none());
 
-    // Two stage results are no one fit: the bundle says so and shows neither.
+    // Two stage results under a pipeline's result: the fit shown is the authoritative
+    // stage's and no other's, and every stage stays on the pipeline's page.
     let pipeline = dir.join("pipeline");
     mantra(&[
         "fit-pipeline",
@@ -257,6 +258,21 @@ fn a_stage_bundle_shows_its_stage_a_marginal_stage_its_fit_and_a_pipeline_is_nam
         &s(&pipeline),
     ]);
     let opened = bundle(&pipeline);
+    let result = opened.pipeline.as_deref().expect("the pipeline's result");
+    assert_eq!(result.authoritative_stage.as_deref(), Some("laplace"));
+    assert_eq!(result.stages.len(), 2);
+    assert_eq!(
+        opened.fit.as_ref().map(|fit| fit.objective_name()),
+        Some("LaplaceContinuous".to_string())
+    );
+    assert!(opened.stage.is_none());
+    assert!(opened.problems.is_empty(), "{:?}", opened.problems);
+    // Without the pipeline's result the two stages are no one fit: the bundle says so and
+    // shows neither.
+    let orphaned = dir.join("orphaned");
+    copy_dir(&pipeline, &orphaned);
+    fs::write(orphaned.join("pipeline-result.json"), b"{}").unwrap();
+    let opened = bundle(&orphaned);
     assert!(opened.fit.is_none() && opened.stage.is_none());
     assert!(
         opened

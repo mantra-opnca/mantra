@@ -371,6 +371,45 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     frame.render_stateful_widget(table, records_area, &mut state);
 }
 
+/// An ended job's stage result (`stage-result.json`), read once: a stage that is not a fit's
+/// estimates ends in the word its own law allows.
+fn ended_stage(
+    progress: &crate::open::ProgressEntry,
+) -> Option<&mantra_api::fit::stage::StageResult> {
+    if !progress.job_state()?.is_terminal() {
+        return None;
+    }
+    progress
+        .ended_stage
+        .get_or_init(|| {
+            let (_, files) = progress.job.as_ref()?;
+            let mantra_api::jobs::JobResult::Bundle { path } = &files.request.as_ref()?.result
+            else {
+                return None;
+            };
+            let bytes = std::fs::read(std::path::Path::new(path).join("stage-result.json")).ok()?;
+            serde_json::from_slice(&bytes).ok().map(Box::new)
+        })
+        .as_deref()
+}
+
+fn stage_outcome(app: &App, progress: &crate::open::ProgressEntry) -> Option<Vec<Line<'static>>> {
+    let theme = &app.theme;
+    let stage = ended_stage(progress)?;
+    let (word, state) = super::stage::state_word(stage);
+    Some(vec![
+        kv("objective", stage.header.objective_name.clone(), KEY, theme),
+        kv(
+            "stage",
+            super::stage::kind_word(stage.payload.kind()).to_string(),
+            KEY,
+            theme,
+        ),
+        kv_styled("state", theme.state_span(state, &word), KEY, theme),
+        Line::from(Span::styled("`result` opens it", theme.dim())),
+    ])
+}
+
 /// An ended job's fit, read from the bundle it wrote: whether it converged, after how many
 /// iterations of its budget, and its objective; a fit stopped by its budget says how to raise
 /// it. `None` while the job runs or where its result is not a fit bundle.
@@ -495,7 +534,7 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
     }
     out.push(heading("Scientific state", theme));
     // An ended fit's result says how it ended: read from the bundle it wrote.
-    if let Some(summary) = fit_outcome(app, progress) {
+    if let Some(summary) = fit_outcome(app, progress).or_else(|| stage_outcome(app, progress)) {
         out.extend(summary);
     } else {
         match tail.iterations.back().and_then(|e| e.metrics.clone()) {

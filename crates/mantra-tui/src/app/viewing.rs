@@ -37,9 +37,10 @@ impl App {
             "simulation" | "sim" | "simulated" => MainView::Simulation,
             "residuals" | "residual" | "res" => MainView::Residuals,
             "shrinkage" | "eta" => MainView::Shrinkage,
+            "result" | "pipeline" => MainView::Result,
             other => {
                 return Err(format!(
-                    "plot: `{other}` is not observations, timeline, fit, simulation, residuals, shrinkage, next or prev"
+                    "plot: `{other}` is not observations, timeline, fit, simulation, residuals, shrinkage, result, next or prev"
                 ))
             }
         };
@@ -307,5 +308,83 @@ impl App {
                 ResidualAxis::Prediction => "prediction",
             }
         ))
+    }
+
+    /// The pipeline stage whose result is shown: the one chosen where the pipeline has it,
+    /// else its authoritative stage, else the last stage that ran.
+    pub fn shown_stage(
+        &self,
+        pipeline: &mantra_api::fit::pipeline::PipelineResult,
+    ) -> Option<String> {
+        let ran = |id: &str| crate::open::stage_of(pipeline, id).is_some();
+        self.stage
+            .clone()
+            .filter(|id| ran(id))
+            .or_else(|| pipeline.authoritative_stage.clone().filter(|id| ran(id)))
+            .or_else(|| {
+                pipeline
+                    .stages
+                    .iter()
+                    .rev()
+                    .map(|stage| stage.stage_id.clone())
+                    .find(|id| ran(id))
+            })
+    }
+
+    /// The `stage` command: a pipeline's stage by id, or the next or previous one that ran.
+    pub(super) fn cmd_stage(&mut self, argument: &str) -> Result<String, String> {
+        let pipeline = self
+            .selected_entry()
+            .and_then(|e| e.pipeline())
+            .ok_or("stage: the selected artifact is not a pipeline's result")?;
+        let ran: Vec<String> = pipeline
+            .stages
+            .iter()
+            .map(|stage| stage.stage_id.clone())
+            .filter(|id| crate::open::stage_of(pipeline, id).is_some())
+            .collect();
+        if ran.is_empty() {
+            return Err("stage: no stage of this pipeline ran, so none has a result".into());
+        }
+        let current = self
+            .shown_stage(pipeline)
+            .and_then(|id| ran.iter().position(|r| *r == id))
+            .unwrap_or(0);
+        let chosen = match argument.trim() {
+            "" | "next" => ran[(current + 1) % ran.len()].clone(),
+            "prev" => ran[(current + ran.len() - 1) % ran.len()].clone(),
+            id => {
+                if let Some(found) = ran.iter().find(|r| r.as_str() == id) {
+                    found.clone()
+                } else if let Some(stage) = pipeline.stages.iter().find(|s| s.stage_id == id) {
+                    return Err(format!(
+                        "stage: `{}` has no result: it {}",
+                        stage.stage_id,
+                        match &stage.outcome {
+                            mantra_api::fit::pipeline::StageOutcome::Failed { message, .. } =>
+                                format!("failed ({message})"),
+                            mantra_api::fit::pipeline::StageOutcome::NotRun { reason } =>
+                                format!("was not run ({reason})"),
+                            mantra_api::fit::pipeline::StageOutcome::Ran { .. } =>
+                                "ran".to_string(),
+                        }
+                    ));
+                } else {
+                    return Err(format!(
+                        "stage: no stage `{id}`; the pipeline's stages that ran: {}",
+                        ran.join(", ")
+                    ));
+                }
+            }
+        };
+        let result = crate::open::stage_of(pipeline, &chosen).expect("it ran");
+        let said = format!(
+            "stage {chosen}: {} ({})",
+            result.header.objective_name,
+            views::stage::state_word(result).0
+        );
+        self.stage = Some(chosen);
+        self.model_scroll = (0, 0);
+        Ok(said)
     }
 }

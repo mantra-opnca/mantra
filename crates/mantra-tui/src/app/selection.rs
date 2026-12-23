@@ -58,6 +58,9 @@ impl App {
             Some(Opened::FitOutput(_)) => MainView::FitTrace,
             Some(Opened::Simulation(_)) => MainView::Simulation,
             Some(Opened::Diagnostics(_)) => MainView::Residuals,
+            Some(Opened::Document(_)) => MainView::Result,
+            Some(e) if e.pipeline().is_some() => MainView::Result,
+            Some(e) if e.fit().is_none() && e.stage_result().is_some() => MainView::Result,
             Some(e) if e.events().is_none() && e.simulation().is_some() => MainView::Simulation,
             Some(e) if e.events().is_none() && e.diagnostics().is_some() => MainView::Residuals,
             _ => MainView::Observations,
@@ -333,6 +336,11 @@ impl App {
                 ),
                 None => "model: nothing is opened; `model new PATH` starts a model".into(),
             }),
+            MainView::Result
+                if entry.is_none_or(|e| e.stage_result().is_none() && e.pipeline().is_none()) =>
+            {
+                Err("plot result: the selected artifact holds no stage or pipeline result".into())
+            }
             MainView::Request if self.request.is_none() => Err(
                 "request: none is being prepared; `fit` on a model and its events starts one"
                     .into(),

@@ -110,6 +110,8 @@ pub enum MainView {
     Request,
     /// The agent's answer under review (issue #189, Stage 6).
     Agent,
+    /// A stage's or a pipeline's result as a page, by its own law.
+    Result,
 }
 
 /// The pages of the model view.
@@ -137,7 +139,8 @@ pub enum CompareView {
 
 impl MainView {
     /// The order `v` (`plot next`) cycles the views in; the unavailable ones are skipped.
-    pub const RING: [MainView; 13] = [
+    pub const RING: [MainView; 14] = [
+        MainView::Result,
         MainView::Observations,
         MainView::Timeline,
         MainView::FitTrace,
@@ -172,6 +175,7 @@ impl MainView {
             MainView::Model(ModelView::Output) => "model output",
             MainView::Request => "request",
             MainView::Agent => "agent",
+            MainView::Result => "result",
         }
     }
 }
@@ -438,6 +442,8 @@ pub struct App {
     pub subject: Option<String>,
     /// The endpoint the workspace follows by its declared id, or every endpoint (issue #423).
     pub endpoint: Option<String>,
+    /// The pipeline stage whose own result the inspector shows, by its id.
+    pub stage: Option<String>,
     /// The simulation replicate shown, or every replicate.
     pub replicate: Option<usize>,
     /// The residual drawn and what it is drawn against.
@@ -546,6 +552,7 @@ impl App {
             view: MainView::Observations,
             subject: None,
             endpoint: None,
+            stage: None,
             replicate: None,
             residual: ResidualKind::Cwres,
             residual_axis: ResidualAxis::Time,
