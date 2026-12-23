@@ -302,6 +302,66 @@ def exceptions(runs):
     return lines
 
 
+def confirmation_block(found, rule):
+    """The residual prior on ten new splits, by arm A's rule."""
+    runs, labels = found["runs"], {"mantra_saem_prior": "Neural ODE, MANTRA SAEM, prior on the residual SDs",
+                                   "mantra_saem": ARMS["mantra_saem"]}
+    said, rows, errors = [], [], []
+    for ours, arm in found["verdict"]["arms"].items():
+        said.append(f"- **{labels[ours]}:** " + (
+            "no verdict, because more splits failed than the plan allows." if not arm["usable"] else
+            "holds up by the declared rule." if arm["holds_up"] else "does not hold up by the declared rule."))
+        for name, c in arm["comparisons"].items():
+            other, evaluation = name.split("/")
+            rows.append([labels[ours], ARMS[other], EVALUATIONS[evaluation], number(c["median"]),
+                         number(strict_median(runs, ours, other, evaluation)),
+                         f"{sum(x < 1 for x in c['ratios'])} of {len(c['ratios'])}", "yes" if c["within"] else "no"])
+    for arm in (*labels, "nlmixr2_saem", "mechanistic"):
+        typical, forecast = (list(scored(runs, arm, e).values()) for e in EVALUATIONS)
+        errors.append([labels.get(arm, ARMS.get(arm, arm)), f"{len(typical)} of {len(runs)}",
+                       number(float(np.median(typical))), number(max(typical)),
+                       number(float(np.median(forecast))), number(max(forecast))])
+    return ["### Arm A again: a weak prior on the residual error, on ten new splits\n",
+            f"Computed at {describe(found)}. Splits {runs[0]['split']} to {runs[-1]['split']}, none scored before.\n",
+            *said, "",
+            table(["Fit", "Against", "Evaluation", "Median error ratio", "Failures as worst", "Fit lower",
+                   f"Within {rule['ratio']}"], rows), "\nErrors over the splits, in (mg/L)².\n",
+            table(["Fit", "Scored", "Typical MSE, median", "Typical MSE, worst", "Forecast MSE, median",
+                   "Forecast MSE, worst"], errors), "\nFailures, early stops and extreme errors:\n",
+            *(exceptions(runs) or ["None."]), ""]
+
+
+def conventional_block(report):
+    """A two-compartment model on arm B's own splits: added after its result was known."""
+    splits = report["conventional"]["splits"]
+    theirs = report["baaz"]["recomputed"]["observed_and_predicted"]
+    done = [s for s in splits if "observed_and_predicted" in s]
+
+    def pairs_of(n):
+        return theirs[str(n)] if isinstance(theirs, dict) else theirs[n]
+
+    def errors(pairs):
+        pairs = np.array(pairs)
+        return pairs[:, 1] - pairs[:, 0]
+
+    rows, middle = [], {}
+    for label, sets in (("Two-compartment model, MANTRA", [s["observed_and_predicted"] for s in done]),
+                        ("EB-VAE, the authors' code", [pairs_of(s["split"]) for s in done])):
+        e = np.concatenate([errors(p) for p in sets])
+        middle[label] = [float(np.median(np.abs(errors(p)))) for p in sets]
+        rows.append([label, f"{np.median(np.abs(e)):.3f}", f"{np.sqrt(np.mean(e ** 2)):.3f}"])
+    ours, other = middle.values()
+    return ["### A conventional model on arm B's splits\n",
+            "**Added after arm B's result was known, with no rule attached.** The article compares its method with "
+            "another neural ODE only. "
+            f"Computed at {describe(report['conventional'])}. {len(splits) - len(done)} of {len(splits)} splits failed.\n",
+            table(["Model", "Median absolute error (mg/L)", "RMSE (mg/L)"], rows),
+            f"\nThe two-compartment model has the lower median error in {sum(a < b for a, b in zip(ours, other))} of "
+            f"{len(done)} splits. The splits share twelve subjects, so they are not independent. The two-compartment "
+            "model reads a held-out subject's earlier observations through its conditional mode, the EB-VAE through its "
+            "encoder.\n"]
+
+
 def full_block(report, plan):
     runs, found, rule = report["runs"], report["verdict"], plan["arm_a"]["rule"]
     middle = lambda values: number(float(np.median(values))) if len(values) else "none"  # noqa: E731
@@ -339,6 +399,8 @@ def full_block(report, plan):
     found_exceptions = exceptions(runs)
     if found_exceptions:
         parts += ["Failures, early stops and extreme errors:\n", *found_exceptions, ""]
+    if "confirmation" in report:
+        parts += confirmation_block(report["confirmation"], rule)
     if "baaz" in report:
         ours = report["baaz"]["recomputed"]
         rows = []
@@ -357,6 +419,8 @@ def full_block(report, plan):
                   "the rerun's (0.03 for R squared). The interval redraws whole splits, so it covers the choice of "
                   "held-out subjects and not a difference between two versions of the code.\n",
                   f"![Arm B, observed against predicted](assets/{asset_name('arm_b_predictions', 'png', 'full')})\n"]
+    if "conventional" in report:
+        parts += conventional_block(report)
     return "\n".join(parts)
 
 

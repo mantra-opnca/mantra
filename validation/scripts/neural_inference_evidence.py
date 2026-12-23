@@ -86,7 +86,7 @@ def true_rate(amount, renal):
     return TRUTH["KLIN"] + TRUTH["VMAX"] * np.sqrt(np.asarray(renal) / 60) / (TRUTH["KM"] + np.asarray(amount))
 
 
-def hybrid_package(kind, seed=1):
+def hybrid_package(kind, seed=1, hidden=(8,)):
     """Absorption and volume are written out; elimination is `k(amount, renal function) exp(eta)`."""
     amount, renal = state("Central"), {"op": "covariate", "id": "RENAL"}
     networks = None
@@ -106,7 +106,7 @@ def hybrid_package(kind, seed=1):
         rate = m.times(m.fixed("K"), {"op": "pow", "base": ratio, "exponent": m.fixed("K_RENAL")})
     else:
         values, variances = dict(TRUTH, V=30.0, KA=0.6, SIGMA_ADD=0.3, SIGMA_PROP=0.2), {"ETA_KE": 0.2, "ETA_V": 0.2}
-        declared, parameters = network("RATE", [("A", "mg", 60, 60), ("RENAL", "mL/min", 60, 30)], [8],
+        declared, parameters = network("RATE", [("A", "mg", 60, 60), ("RENAL", "mL/min", 60, 30)], list(hidden),
                                        [("K", "1/h", "positive", 0.3)], seed, 0.1)
         networks, rate = [declared], call("RATE", "K", amount, renal)
     parameters += [parameter("V", values["V"], "L", "positive"), parameter("KA", values["KA"], "1/h", "positive")]
@@ -459,12 +459,13 @@ def weight_prior(model, sd):
 
 
 def hybrid(task):
-    mantra, number, plan, folder = task
-    done = Path(folder) / f"hybrid_{number}.json"
+    mantra, number, plan, folder, size = task
+    network_plan = plan["networks"][size]
+    done = Path(folder) / f"hybrid_{size}_{number}.json"
     if done.exists():
         return json.loads(done.read_text())
-    program = Program(mantra, Path(folder) / f"hybrid_{number}", plan["threads"])
-    truth, start = hybrid_package("truth"), hybrid_package("network", number)
+    program = Program(mantra, Path(folder) / f"hybrid_{size}_{number}", plan["threads"])
+    truth, start = hybrid_package("truth"), hybrid_package("network", number, network_plan["hidden"])
     truth_file, sets = program.file("truth.json", truth), {}
     for name, subjects, first, seed in (("train", plan["train"], 0, 1000), ("held_out", plan["held_out"], 5000, 2000)):
         design = hybrid_design(subjects, first)
@@ -489,9 +490,13 @@ def hybrid(task):
                 "coverage": coverage(program, name, model, *sets["held_out"], plan["replicates"]),
                 "transfer": transfer(program, name, model, regimen)}
 
-    row = {"number": number, "truth": judged("truth", truth), "arms": {}}
-    reference = {"linear": (["--optimizer", "bfgs", "--max-iterations", "300"], None, None)}
-    for name, arm in (hybrid_arms(plan["budget"], number) | reference).items():
+    row = {"number": number, "size": size, "weights": sum(p["id"].startswith("RATE_") for p in
+                                                          start["scientific_model"]["parameters"]),
+           "truth": judged("truth", truth), "arms": {}}
+    arms = hybrid_arms(plan["budget"], number) | {
+        "linear": (["--optimizer", "bfgs", "--max-iterations", "300"], None, None)}
+    for name in network_plan["arms"]:
+        arm = arms[name]
         conventional = name == "linear"
         found = program.fit(name, hybrid_package("linear") if conventional else start, sets["train"][0], arm, limit,
                             None if conventional else prior)
@@ -501,7 +506,7 @@ def hybrid(task):
             found |= judged(name, fitted) | {"rate": rate_error(fitted, conventional), "omega": covariance_of(fitted),
                                              "values": {k: v for k, v in values_of(fitted).items() if k in TRUTH}}
         row["arms"][name] = found
-        print("hybrid", number, name, found["status"], round(found["cost"]["seconds"]),
+        print("hybrid", size, number, name, found["status"], round(found["cost"]["seconds"]),
               (found.get("held_out") or {}).get("objective"), flush=True)
     done.write_text(json.dumps(row))
     return row
@@ -664,8 +669,9 @@ def main():
                          + Path(__file__).read_bytes()).hexdigest()[:12]
     folder = WORK / tier / key
     folder.mkdir(parents=True, exist_ok=True)
-    tasks = [("hybrid", (args.mantra, n, plan["hybrid"], str(folder)))
-             for n in range(1, plan["hybrid"]["data_sets"] + 1)]
+    tasks = [("hybrid", (args.mantra, n, plan["hybrid"], str(folder), size))
+             for size, network_plan in plan["hybrid"]["networks"].items()
+             for n in range(1, network_plan["data_sets"] + 1)]
     tasks += [("theophylline", (args.mantra, n, plan["theophylline"] | {"held_out": held}, str(folder), subjects))
               for n in plan["theophylline"]["splits"]]
     if args.part:

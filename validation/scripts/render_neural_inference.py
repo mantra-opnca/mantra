@@ -59,14 +59,24 @@ def excess(row, arm, which="held_out"):
     return None if ours is None or truth is None else ours - truth
 
 
-def hybrid_table(report):
+def sizes(report):
+    """{network: its data sets}, in the plan's order."""
+    out = {}
+    for row in report["hybrid"]:
+        out.setdefault(row["size"], []).append(row)
+    return out
+
+
+def hybrid_table(data):
     rows = []
     for arm, label in HYBRID.items():
-        runs = [r["arms"][arm] for r in report["hybrid"]]
+        if arm not in data[0]["arms"]:
+            continue
+        runs = [r["arms"][arm] for r in data]
         done = [a for a in runs if a["status"] == "ok"]
         rows.append([label, f"{len(runs) - len(done)}/{len(runs)}",
-                     fixed(median([excess(r, arm) for r in report["hybrid"] if r["arms"][arm]["status"] == "ok"])),
-                     fixed(median([excess(r, arm, "train") for r in report["hybrid"]
+                     fixed(median([excess(r, arm) for r in data if r["arms"][arm]["status"] == "ok"])),
+                     fixed(median([excess(r, arm, "train") for r in data
                                    if r["arms"][arm]["status"] == "ok"])),
                      number(median([a["rate"]["rmse_log"] for a in done])),
                      fixed(median([100 * a["coverage"]["share"] for a in done if a["coverage"]["status"] == "ok"])),
@@ -74,7 +84,7 @@ def hybrid_table(report):
                      number(median([a["omega"][0][0] for a in done])), number(median([a["omega"][1][1] for a in done])),
                      fixed(median([a["cost"].get("cpu_seconds") for a in done]), 0),
                      fixed(median([a["cost"]["peak_bytes"] / 2 ** 20 for a in done if a["cost"].get("peak_bytes")]), 0)])
-    truth = [r["truth"] for r in report["hybrid"]]
+    truth = [r["truth"] for r in data]
     rows.append(["*The true model*", "", "0.0", "0.0", "0",
                  fixed(median([100 * t["coverage"]["share"] for t in truth if t["coverage"]["status"] == "ok"])),
                  number(median([t["transfer"]["rmse_log"] for t in truth if t["transfer"]["status"] == "ok"])),
@@ -116,6 +126,27 @@ def theoph_table(report):
                   "Forecast RMSE (mg/L), conditional mode", "Forecast RMSE (mg/L), encoder", "CPU seconds"], rows)
 
 
+def cost_panels(axes, data, colour, marks, style):
+    for arm, label in HYBRID.items():
+        done = [r for r in data if arm in r["arms"] and r["arms"][arm]["status"] == "ok"
+                and excess(r, arm) is not None]
+        if not done:
+            continue
+        time = [r["arms"][arm]["cost"]["cpu_seconds"] for r in done]
+        for axis, y in zip(axes, ([excess(r, arm) for r in done], [r["arms"][arm]["rate"]["rmse_log"] for r in done])):
+            axis.plot(time, y, marks[arm], ms=5, alpha=0.35, color=colour[arm])
+            axis.plot(np.median(time), np.median(y), marks[arm], ms=11, mec=style.TEXT_LIGHT, color=colour[arm],
+                      label=label)
+    weights = data[0]["weights"]
+    axes[0].set(xscale="log", yscale="symlog", xlabel="CPU seconds of the fit",
+                ylabel="Held-out -ln L above the true model's",
+                title=f"{weights} weights: prediction of new subjects against cost")
+    axes[1].set(xscale="log", xlabel="CPU seconds of the fit", ylabel="Log-scale RMSE",
+                title=f"{weights} weights: error of the learned elimination rate")
+    for axis in axes:
+        axis.grid(True)
+
+
 def figures(report, assets, mode):
     import dashboard_style as style
     import matplotlib.pyplot as plt
@@ -135,23 +166,13 @@ def figures(report, assets, mode):
                 "linear": style.TEXT_MUTED}
     marks = dict(zip(HYBRID, ("o", "s", "^", "D", "o", "s", "^", "v", "D", "X")))
     colour = {a: next(c for k, c in families.items() if a.startswith(k)) for a in HYBRID}
-    figure, axes = plt.subplots(1, 2, figsize=(13, 5.2))
-    for arm, label in HYBRID.items():
-        done = [r for r in report["hybrid"] if r["arms"][arm]["status"] == "ok" and excess(r, arm) is not None]
-        if not done:
-            continue
-        time = [r["arms"][arm]["cost"]["cpu_seconds"] for r in done]
-        for axis, y in zip(axes, ([excess(r, arm) for r in done], [r["arms"][arm]["rate"]["rmse_log"] for r in done])):
-            axis.plot(time, y, marks[arm], ms=5, alpha=0.35, color=colour[arm])
-            axis.plot(np.median(time), np.median(y), marks[arm], ms=11, mec=style.TEXT_LIGHT, color=colour[arm],
-                      label=label)
-    axes[0].set(xscale="log", xlabel="CPU seconds of the fit", ylabel="Held-out -ln L above the true model's",
-                title="Prediction of new subjects against cost")
-    axes[1].set(xscale="log", xlabel="CPU seconds of the fit", ylabel="Log-scale RMSE",
-                title="Error of the learned elimination rate")
-    for axis in axes:
-        axis.grid(True)
-    figure.legend(*axes[0].get_legend_handles_labels(), loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=3,
+    small, *_ = networks = list(sizes(report).values())
+    figure, grid = plt.subplots(len(networks), 2, figsize=(13, 5.2 * len(networks)), squeeze=False)
+    for axes, data in zip(grid, networks):
+        cost_panels(axes, data, colour, marks, style)
+    handles = {label: h for axes in grid for h, label in zip(*axes[0].get_legend_handles_labels())}
+    figure.tight_layout()
+    figure.legend(handles.values(), handles, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=3,
                   title="Large marks: medians. Small marks: single data sets")
     save(figure, "accuracy_against_cost")
 
@@ -160,7 +181,7 @@ def figures(report, assets, mode):
     for axis, (arm, label) in zip(axes.flat, HYBRID.items()):
         for k, renal in enumerate(RENALS):
             axis.plot(AMOUNTS, true_rate(AMOUNTS, renal), "--", lw=2, color=shades[k])
-            for r in report["hybrid"]:
+            for r in small:
                 if r["arms"][arm]["status"] == "ok":
                     axis.plot(AMOUNTS, r["arms"][arm]["rate"]["curves"][k], lw=1.1, alpha=0.7, color=shades[k])
         axis.set_title(label, fontsize=10)
@@ -229,7 +250,7 @@ def failures(report):
     lines = []
     for part, labels in (("hybrid", HYBRID), ("theophylline", THEOPH)):
         for row in report[part]:
-            lines += [f"- {labels[a]}, {'data set' if part == 'hybrid' else 'split'} {row['number']}: "
+            lines += [f"- {labels[a]}, {f"{row['weights']} weights, data set" if part == 'hybrid' else 'split'} {row['number']}: "
                       f"{' '.join(found['reason'].split())[-220:]}"
                       for a, found in row["arms"].items() if found["status"] != "ok"]
     return "\n".join(lines) or "No arm failed."
@@ -237,7 +258,9 @@ def failures(report):
 
 def tables(report, mode):
     return "\n\n".join([
-        "### A known elimination, learned by a network", hybrid_table(report),
+        "### A known elimination, learned by a network",
+        *(part for data in sizes(report).values()
+          for part in (f"A network of {data[0]['weights']} weights, {len(data)} data sets:", hybrid_table(data))),
         "### Theophylline, by a latent neural ODE", theoph_table(report),
         "### Figures", pictures(mode), "### Arms that failed", failures(report)])
 

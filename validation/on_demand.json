@@ -776,6 +776,12 @@
   "neural-published": {
    "class": "heavy"
   },
+  "neural-published-confirmation": {
+   "class": "heavy"
+  },
+  "neural-published-conventional": {
+   "class": "record"
+  },
   "neural-published-smoke": {
    "class": "record"
   },

@@ -7,7 +7,6 @@
  "status": "draft",
  "smoke": {
   "hybrid": {
-   "data_sets": 1,
    "train": 6,
    "held_out": 8,
    "threads": 3,
@@ -21,7 +20,40 @@
     "stochastic": 8,
     "pretraining": 5
    },
-   "transfer": 3
+   "transfer": 3,
+   "networks": {
+    "small": {
+     "hidden": [
+      8
+     ],
+     "data_sets": 1,
+     "arms": [
+      "laplace_bfgs",
+      "laplace_rbfgs",
+      "laplace_alternating",
+      "importance_em",
+      "bound_mean_field",
+      "bound_low_rank",
+      "bound_structured",
+      "bound_natural_gradient",
+      "amortized",
+      "linear"
+     ]
+    },
+    "large": {
+     "hidden": [
+      16,
+      16
+     ],
+     "data_sets": 1,
+     "arms": [
+      "laplace_bfgs",
+      "laplace_alternating",
+      "bound_structured",
+      "amortized"
+     ]
+    }
+   }
   },
   "theophylline": {
    "splits": [
@@ -51,53 +83,6 @@
    "budget": {
     "stochastic": 8,
     "pretraining": 10
-   }
-  }
- },
- "pilot": {
-  "hybrid": {
-   "data_sets": 1,
-   "train": 30,
-   "held_out": 60,
-   "threads": 3,
-   "weight_sd": 1.0,
-   "replicates": 200,
-   "limit_seconds": 1200,
-   "budget": {
-    "laplace": 100,
-    "em": 15,
-    "variational": 60,
-    "stochastic": 400,
-    "pretraining": 200
-   },
-   "transfer": 30
-  },
-  "theophylline": {
-   "splits": [
-    1
-   ],
-   "threads": 3,
-   "hidden": [
-    16,
-    16
-   ],
-   "replicates": 200,
-   "held_out_draws": 20000,
-   "limit_seconds": 1800,
-   "arms": [
-    "learned_prior",
-    "fixed_prior",
-    "free_posteriors"
-   ],
-   "ablations": [
-    "no_pretraining",
-    "no_warmup",
-    "raw_input"
-   ],
-   "ablation_splits": [],
-   "budget": {
-    "stochastic": 400,
-    "pretraining": 300
    }
   }
  }
