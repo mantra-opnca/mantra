@@ -611,7 +611,7 @@ fn the_gradient_is_bitwise_thread_invariant() {
 }
 
 /// What a subject's mode search or factorization leaves short is named as the forward realization
-/// names it: a search stopped short, a Hessian factored only under damping, a subject that fails.
+/// names it: a search stopped short, a Hessian that is not positive definite, a subject that fails.
 #[test]
 fn failures_are_named_and_counted_as_the_forward_realization_does() {
     let (model, mut events) = saturable();
@@ -642,6 +642,33 @@ fn failures_are_named_and_counted_as_the_forward_realization_does() {
         ..policy.clone()
     };
     assert!(!compare(&clean, &short).unconverged_subjects.is_empty());
+
+    // A search left after one step where the conditional objective is not convex: the subject has
+    // no Laplace term, so it fails by that name and stays in the denominator.
+    let stranded = &clean.subjects[0].subject;
+    let mut cache = mantra_engine::SubjectModeCache::new();
+    cache.record(stranded.clone(), vec![-4.0, 0.0]);
+    let from_there = |policy: &RuntimePolicy| {
+        population_laplace_nll_implicit_adjoint_gradient_contracted(
+            &plan,
+            &clean,
+            policy,
+            Some(&cache),
+        )
+    };
+    let captured = from_there(&short).unwrap().gradient;
+    assert_eq!(captured.failed_subjects, std::slice::from_ref(stranded));
+    assert_eq!(
+        (captured.total_subjects, captured.evaluated_subjects),
+        (3, 2)
+    );
+    let error = from_there(&RuntimePolicy {
+        capture_subject_failures: false,
+        ..short.clone()
+    })
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("positive definite"), "{error}");
 
     // An observation whose square overflows: the subject fails, stays in the denominator, and the
     // others are evaluated.
@@ -738,4 +765,57 @@ fn a_plan_outside_the_envelope_is_refused_by_name() {
         assert!(message.contains(reason), "{reason}: {message}");
         assert!(message.contains("contracted adjoint"), "{message}");
     }
+}
+
+/// Every committed `generic_ode` fixture either has the forward realization's gradient or is
+/// refused by the pass's own name: a feature the envelope forgets would give a third outcome.
+#[test]
+fn every_generic_ode_fixture_agrees_with_the_forward_gradient_or_is_refused_by_name() {
+    let mut agreed = Vec::new();
+    let mut refused = Vec::new();
+    for stem in [
+        "generic_ode_multi_route",
+        "hidden_markov_fev1_emission_treatment",
+        "hidden_markov_shared_chain_bivariate",
+        "neural_hybrid_ode",
+        "one_compartment_iv_bolus_michaelis_menten",
+        "two_compartment_iv_bolus",
+        "frem/linear_ordinal",
+    ] {
+        let mut population = population(&read_json(&format!("fixtures/{stem}.events.json")));
+        population.subjects.truncate(2);
+        let plan = compile(
+            &read_json(&format!("fixtures/{stem}.model.json")),
+            &population,
+        );
+        let policy = policy(GenericOdeSolverMethod::Tsit45Jet);
+        match population_laplace_nll_implicit_adjoint_gradient_contracted(
+            &plan,
+            &population,
+            &policy,
+            None,
+        ) {
+            Ok(result) => {
+                let forward =
+                    population_laplace_nll_implicit_adjoint_gradient(&plan, &population, &policy)
+                        .unwrap();
+                let gap = worst(
+                    &result.gradient.gradient.gradient.values,
+                    &forward.gradient.gradient.values,
+                );
+                assert!(gap < 1e-8, "{stem}: {gap:e}");
+                agreed.push(stem);
+            }
+            Err(error) => {
+                let message = error.to_string();
+                assert!(message.contains("contracted adjoint"), "{stem}: {message}");
+                refused.push(stem);
+            }
+        }
+    }
+    assert_eq!(
+        (agreed.len(), refused.len()),
+        (4, 3),
+        "{agreed:?} {refused:?}"
+    );
 }

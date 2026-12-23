@@ -141,7 +141,7 @@ def cell(tier, hidden, etas, threads, rounds, subjects, routes):
         files = []
         for name, value in (("model", package), ("events", events), ("draws", draws)):
             files.append(Path(folder) / f"{name}.json")
-            files[-1].write_text(json.dumps(value))
+            files[-1].write_bytes(json.dumps(value).encode())
         together = run(files, routes, "--rounds", rounds, threads=threads)
         if "error" in together:
             raise SystemExit(f"{tier}, {len(etas)} effects: {together['error']}")
@@ -209,7 +209,7 @@ def tolerance_ladder(hidden, etas, threads, subjects):
         files = []
         for name, value in (("model", package), ("events", events), ("draws", draws)):
             files.append(Path(folder) / f"{name}.json")
-            files[-1].write_text(json.dumps(value))
+            files[-1].write_bytes(json.dumps(value).encode())
         default = run(files, CONTRACTED[:1], "--rounds", 0, threads=threads)["tolerances"]
         for power in range(4):
             rtol, atol = default["rtol"] / 10 ** power, default["atol"] / 10 ** power
@@ -274,7 +274,7 @@ def main():
     out = (ROOT / "target/contracted_adjoint_preview.json" if args.preview
            else STUDY / "reports/contracted_adjoint.json")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=1) + "\n")
+    out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(json.dumps(report["decision"], indent=1))
 
 
