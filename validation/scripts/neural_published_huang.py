@@ -7,6 +7,7 @@ These are study-level mean curves, never individual records.
 
     neural_published_huang.py digitize --pdf PDF --jpg JPG --out DATA.json
     neural_published_huang.py run --mode smoke|full --data DATA.json [--mantra BINARY]
+    neural_huang_comparison.py --mode smoke|full --mantra BINARY --trainer HUANG_TRAINING
     neural_published_huang.py render [--check]
 
 `digitize` reads the article's PDF (CC BY 4.0) and the publisher's JPG of Fig. 1, refuses files
@@ -327,7 +328,7 @@ def digitize(args):
                    "calibration": rcal},
         "agreement": {"points": rows, "auc": aucs}}
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(data, indent=1) + "\n")
+    Path(args.out).write_bytes((json.dumps(data, indent=1) + "\n").encode())
     print(f"wrote {args.out}: {sum(map(len, vector.values()))} vector and "
           f"{sum(map(len, raster.values()))} raster markers")
 
@@ -395,35 +396,35 @@ def rhs(params, y, act=selu):
     return act(act(y @ w1.T + b1) @ w2.T + b2) @ w3.T + b3
 
 
-def rhs_vjp(params, y, cotangent):
+def rhs_vjp(params, y, cotangent, act=selu, slope=selu_slope):
     """The value of the right-hand side and the pullback of `cotangent` to y and the weights."""
     w1, b1, w2, b2, w3, b3 = params
     z1 = y @ w1.T + b1
-    h1 = selu(z1)
+    h1 = act(z1)
     z2 = h1 @ w2.T + b2
-    h2 = selu(z2)
-    gz2 = (cotangent @ w3) * selu_slope(z2)
-    gz1 = (gz2 @ w2) * selu_slope(z1)
+    h2 = act(z2)
+    gz2 = (cotangent @ w3) * slope(z2)
+    gz1 = (gz2 @ w2) * slope(z1)
     grads = [gz1.T @ y, gz1.sum(0), gz2.T @ h1, gz2.sum(0), cotangent.T @ h2, cotangent.sum(0)]
     return gz1 @ w1, grads
 
 
-def rk4_forward(params, y0, grid):
+def rk4_forward(params, y0, grid, act=selu):
     """Fixed-step RK4 over `grid`; keeps every stage for the reverse pass."""
     ys, stages = [y0], []
     y = y0
     for h in np.diff(grid):
-        k1 = rhs(params, y)
-        k2 = rhs(params, y + h / 2 * k1)
-        k3 = rhs(params, y + h / 2 * k2)
-        k4 = rhs(params, y + h * k3)
+        k1 = rhs(params, y, act)
+        k2 = rhs(params, y + h / 2 * k1, act)
+        k3 = rhs(params, y + h / 2 * k2, act)
+        k4 = rhs(params, y + h * k3, act)
         stages.append((y, k1, k2, k3))
         y = y + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
         ys.append(y)
     return np.array(ys), stages
 
 
-def rk4_backward(params, grid, stages, cot_states):
+def rk4_backward(params, grid, stages, cot_states, act=selu, slope=selu_slope):
     """The reverse pass of `rk4_forward`: `cot_states[i]` is dL/dy at grid point i."""
     grads = [np.zeros_like(p) for p in params]
     lam = cot_states[-1].copy()
@@ -431,19 +432,19 @@ def rk4_backward(params, grid, stages, cot_states):
         h = grid[i + 1] - grid[i]
         y, k1, k2, k3 = stages[i]
         gk4 = lam * h / 6
-        gy, g = rhs_vjp(params, y + h * k3, gk4)
+        gy, g = rhs_vjp(params, y + h * k3, gk4, act, slope)
         acc_y = lam + gy
         gk3 = lam * h / 3 + gy * h
         add(grads, g)
-        gy, g = rhs_vjp(params, y + h / 2 * k2, gk3)
+        gy, g = rhs_vjp(params, y + h / 2 * k2, gk3, act, slope)
         acc_y += gy
         gk2 = lam * h / 3 + gy * h / 2
         add(grads, g)
-        gy, g = rhs_vjp(params, y + h / 2 * k1, gk2)
+        gy, g = rhs_vjp(params, y + h / 2 * k1, gk2, act, slope)
         acc_y += gy
         gk1 = lam * h / 6 + gy * h / 2
         add(grads, g)
-        gy, g = rhs_vjp(params, y, gk1)
+        gy, g = rhs_vjp(params, y, gk1, act, slope)
         acc_y += gy
         add(grads, g)
         lam = acc_y + cot_states[i]
@@ -487,7 +488,8 @@ def time_grid(times, step):
     return np.array(grid)
 
 
-def loss_and_grad(params, arch, sets, step, floor=0.1, lambda_data=10.0, lambda_temporal=1.0):
+def loss_and_grad(params, arch, sets, step, floor=0.1, lambda_data=10.0, lambda_temporal=1.0,
+                  act=selu, slope=selu_slope):
     """Eq. 7 of the article: data and temporal terms weighted 10 and 1, each squared difference
     divided by the prediction, each dose level's terms by `dose x count`. A prediction below
     `floor` x the observation is replaced by that floor in the divisor (declared here; the article
@@ -498,7 +500,7 @@ def loss_and_grad(params, arch, sets, step, floor=0.1, lambda_data=10.0, lambda_
     for st in sets:
         times = np.unique(np.concatenate([c[:, 0] for c in st["curves"].values()]))
         grid = time_grid(times, step)
-        ys, stages = rk4_forward(params, initial_state(arch, st["dose"])[None, :], grid)
+        ys, stages = rk4_forward(params, initial_state(arch, st["dose"])[None, :], grid, act)
         cot = np.zeros_like(ys)
         terms = []
         for s, curve in st["curves"].items():
@@ -527,7 +529,7 @@ def loss_and_grad(params, arch, sets, step, floor=0.1, lambda_data=10.0, lambda_
                 gd = wt * 2 * dr / d0  # d/d(pred[t]) of (dr)^2/div, with dr = dObs - (p[t+1]-p[t])
                 np.add.at(cot[:, 0, index[s]], at[:-1], gd - wt * np.where(live[:-1], dr ** 2 / d0 ** 2, 0.0))
                 np.add.at(cot[:, 0, index[s]], at[1:], -gd)
-        add(grads, rk4_backward(params, grid, stages, cot))
+        add(grads, rk4_backward(params, grid, stages, cot, act, slope))
     return total, grads
 
 
@@ -628,17 +630,8 @@ def folded_rhs(layers, y):
     return softplus(softplus(y @ a1.T + c1) @ a2.T + c2) @ a3.T + c3
 
 
-def mantra_package(params, arch, scale):
-    """A `generic_ode` whose right-hand side is one declared network of every state. The dosed
-    state is held in mg/kg (the event document's amount unit) and enters the network as
-    IC_PER_MG_PER_KG x its value, so the network sees nM as in the article; the other states are
-    plain numbers in nM, their units left undeclared. Time is in days."""
-    spec = ARCHITECTURES[arch]
-    states = spec["states"]
-    if len(spec["dosed"]) != 1:
-        raise SystemExit(f"{arch}: more than one dose-carrying state; not written as a MANTRA package here")
-    dosed = next(iter(spec["dosed"]))
-    names = [f"S_{s}" for s in states]
+def dense_network(params, scale):
+    n = len(params[-1])
     parameters, layers = [], []
     for li, (a, c) in enumerate(folded_layers(params, scale), start=1):
         def slot(name, value):
@@ -650,63 +643,68 @@ def mantra_package(params, arch, scale):
                                    for k in range(a.shape[1])],
                        "bias": [slot(f"N_L{li}_B{j}", c[j]) for j in range(a.shape[0])]})
     network = {"id": "N", "inputs": [{"id": f"X{k}", "unit": {"symbol": "1"}, "center": 0.0, "scale": 1.0}
-                                     for k in range(len(states))],
+                                     for k in range(n)],
                "layers": layers,
                "outputs": [{"id": f"D{k}", "unit": {"symbol": "1"}, "transform": "identity",
-                            "offset": 0.0, "scale": 1.0} for k in range(len(states))]}
-    one = {"op": "individual", "id": "ONE_D"}
+                            "offset": 0.0, "scale": 1.0} for k in range(n)]}
+    return parameters, network
 
-    def value(k, s):
-        x = {"op": "divide", "numerator": {"op": "state", "id": names[k]},
-             "denominator": {"op": "individual", "id": "ONE_MG_PER_KG"}}
-        if s == dosed:
-            return {"op": "multiply", "args": [{"op": "constant", "value": IC_PER_MG_PER_KG}, x]}
-        return {"op": "state", "id": names[k]}
-    inputs = [value(k, s) for k, s in enumerate(states)]
-    derivatives = []
-    for k, s in enumerate(states):
-        out = {"op": "network", "network": "N", "output": f"D{k}", "inputs": inputs}
-        if s == dosed:
-            out = {"op": "multiply", "args": [
-                {"op": "constant", "value": 1.0 / IC_PER_MG_PER_KG}, out,
-                {"op": "divide", "numerator": {"op": "individual", "id": "ONE_MG_PER_KG"}, "denominator": one}]}
-        derivatives.append(out)
-    scored = names[states.index(spec["scored"][0])]
-    model = {"id": f"huang-{arch.replace('/', '-')}-smooth", "parameters": parameters + [
-                 {"id": "SIGMA_ADD", "value": 1.0, "unit": {"symbol": "1"}, "domain": "nonnegative",
-                  "role": "residual"}],
-             "random_effects": [],
-             "individual_parameters": [
-                 {"id": "ONE_D", "unit": {"symbol": "d"}, "expression": {"op": "constant", "value": 1.0}},
-                 {"id": "ONE_MG_PER_KG", "unit": {"symbol": "mg/kg"}, "expression": {"op": "constant", "value": 1.0}}],
-             "networks": [network],
-             "components": [{"kind": "generic_ode", "id": "PK", "compartments": names,
-                             "state_units": {names[states.index(dosed)]: {"symbol": "mg/kg"}},
-                             "derivatives": derivatives,
-                             "dosing": {"mode": "routes", "iv": {
-                                                                          "compartment": names[states.index(dosed)]}}}],
-             "endpoints": [{"id": "DV", "component": "PK", "prediction": {"compartment": {"id": scored}},
-                            "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}]}
+
+def mantra_package(params, arch, scale):
+    """The physical state is its continuous displacement plus a multiple of cumulative dose.
+    Thus a single bolus increments all dose-carrying states, including DAR x dose for acMMAE.
+    """
+    spec = ARCHITECTURES[arch]
+    parameters, network = dense_network(params, scale)
+    states = spec["states"]
+    names = ["S_" + s for s in states]
+    cumulative = {"op": "divide", "numerator": {"op": "state", "id": "DOSE"},
+                  "denominator": {"op": "individual", "id": "ONE_MG_PER_KG"}}
+    inputs = []
+    for name, state in zip(names, states, strict=True):
+        x = {"op": "state", "id": name}
+        if state in spec["dosed"]:
+            gain = spec["dosed"][state] * IC_PER_MG_PER_KG
+            x = {"op": "add", "args": [x, {"op": "multiply", "args": [
+                {"op": "constant", "value": gain}, cumulative]}]}
+        inputs.append(x)
+    derivatives = [{"op": "network", "network": "N", "output": f"D{i}", "inputs": inputs}
+                   for i in range(len(states))]
+    derivatives.append({"op": "constant", "value": 0.0})
+    model = {"id": "huang-" + arch.replace("/", "-"), "parameters": parameters + [
+        {"id": "SIGMA_" + s, "value": 1.0, "unit": {"symbol": "1"}, "domain": "nonnegative",
+         "role": "residual"} for s in spec["scored"]], "random_effects": [], "networks": [network],
+        "individual_parameters": [{"id": "ONE_MG_PER_KG", "unit": {"symbol": "mg/kg"},
+                                   "expression": {"op": "constant", "value": 1.0}}],
+        "components": [{"kind": "generic_ode", "id": "PK", "compartments": names + ["DOSE"],
+                        "state_units": {"DOSE": {"symbol": "mg/kg"}}, "derivatives": derivatives,
+                        "dosing": {"mode": "routes", "iv": {"compartment": "DOSE"}}}],
+        "interface": {"outputs": [{"id": "Y_" + s, "expression": inputs[states.index(s)]}
+                                  for s in spec["scored"]]},
+        "endpoints": [{"id": s, "component": "PK", "prediction": {"output": {"id": "Y_" + s}},
+                       "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_" + s}}
+                      for s in spec["scored"]]}
     return {"schema_version": "mantra.model-package/v1alpha5", "data_bindings": [], "extensions": {},
             "capability_requirements": ["pk.generic_ode", "route.iv_bolus", "model.neural_network"],
             "scientific_model": model}
 
 
-def mantra_events(dose, times):
+def mantra_events(dose, times, arch):
     records = [{"subject": "1", "time": 0.0, "order": 0, "source_row": 0, "kind": "dose",
                 "administration": "iv", "amount": float(dose)}]
-    for i, t in enumerate(times, start=1):
-        records.append({"subject": "1", "time": float(t), "order": None, "source_row": i,
-                        "kind": "observation", "value": 1.0})
+    for t in times:
+        for i, endpoint in enumerate(ARCHITECTURES[arch]["scored"]):
+            records.append({"subject": "1", "time": float(t), "order": i + 1, "source_row": len(records),
+                            "kind": "missing_observation", "endpoint": endpoint})
     return {"schema_version": "mantra.events/v1alpha5",
-            "units": {"time": "d", "amount": "mg/kg", "concentration": "mg/L"}, "records": records}
+            "units": {"time": "d", "amount": "mg/kg", "concentration": "nmol/L"}, "records": records}
 
 
 def mantra_simulate(binary, params, arch, scale, dose, times):
     with tempfile.TemporaryDirectory() as tmp:
         model, events = Path(tmp) / "model.json", Path(tmp) / "events.json"
-        model.write_text(json.dumps(mantra_package(params, arch, scale)))
-        events.write_text(json.dumps(mantra_events(dose, times)))
+        model.write_bytes(json.dumps(mantra_package(params, arch, scale)).encode())
+        events.write_bytes(json.dumps(mantra_events(dose, times, arch)).encode())
         env = dict(os.environ, RAYON_NUM_THREADS="1")
         run = subprocess.run([binary, "simulate", str(model), str(events)], capture_output=True, text=True,
                              env=env)
@@ -780,20 +778,16 @@ def network_checks(params, arch, scale, data, binary):
     at = np.searchsorted(grid, first - 1e-12)
     out["rk4_vs_dop853_relative"] = relative(ys[at, 0][:, scored], exact[(t > 0) & (t < 7.0)][:, scored])
     out["mantra"] = None
-    if binary and len(spec["dosed"]) == 1:
+    if binary:
         sim, err = mantra_simulate(binary, params, arch, scale, dose, first)
         if sim is None:
             out["mantra"] = {"error": err}
         else:
-            pred = np.array([r["prediction"] for r in sim])
-            k = spec["states"].index(spec["scored"][0])
-            if spec["scored"][0] in spec["dosed"]:
-                pred = pred * IC_PER_MG_PER_KG
-            ref = solve(params, arch, dose, first, act=lambda z: smooth_selu(z, scale))[:, k]
-            out["mantra"] = {"records": len(pred), "vs_numpy_smooth_relative": relative(pred, ref),
+            by_row = sorted(sim, key=lambda r: r["source_row"])
+            pred = np.array([r["prediction"] for r in by_row]).reshape(len(first), len(scored))
+            ref = solve(params, arch, dose, first, act=lambda z: smooth_selu(z, scale))[:, scored]
+            out["mantra"] = {"records": len(sim), "vs_numpy_smooth_relative": relative(pred, ref),
                              "max_abs_nM": float(np.max(np.abs(pred - ref)))}
-    elif len(spec["dosed"]) != 1:
-        out["mantra"] = {"not_run": "three dose-carrying states; a MANTRA dose route reaches one compartment"}
     return out
 
 
@@ -856,7 +850,7 @@ def run(args):
         print(f"{arch}: loss {history[0]:.4g} -> {history[-1]:.4g} in {entry['seconds']:.0f} s", flush=True)
     report["summary"] = summarize(report)
     path = report_path(LAYER / "reports", "neural_published_huang", args.mode)
-    path.write_text(json.dumps(report, indent=1, default=float) + "\n")
+    path.write_bytes((json.dumps(report, indent=1, default=float) + "\n").encode())
     figure(data, curves, asset_path(LAYER / "assets", "huang_arm_d_curves", "png", args.mode))
     print(f"wrote {path}")
 
@@ -920,6 +914,43 @@ def figure(data, curves, path):
     plt.close(fig)
 
 
+def render(check):
+    """Render the arm D tables from the full three-way comparison."""
+    from readme_blocks import render as render_blocks
+    report = json.loads((LAYER / "reports/huang_training.json").read_text())
+    if report["mode"] != "full" or report["data_sha256"] != sha256(LAYER / "data/huang_takahashi2020_fig1.json"):
+        raise ValueError("expected full Huang comparison on the recorded data")
+    cli = ["| Network | Means | Iterations | Converged | Initial NLL | NLL at 50 | Final NLL | Failed arms |",
+           "| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |"]
+    training = ["| Network | Epochs | Custom Rust final loss | NumPy final loss |",
+                "| --- | ---: | ---: | ---: |"]
+    held = ["| Network | Analyte | Arm | mantra fit | Custom Rust | NumPy |",
+            "| --- | --- | --- | ---: | ---: | ---: |"]
+    for arch, spec in ARCHITECTURES.items():
+        fit = report["fits"][arch]
+        name = arch.split("/")[-1] if arch != "joint" else "Joint"
+        c, t = fit["cli_fit"], fit["training"]
+        if c["objective_name"] != "FixedEffectsLikelihood":
+            raise ValueError(c["objective_name"])
+        at_50 = f"{c['accepted_nll'][49]:.3f}" if len(c["accepted_nll"]) >= 50 else "—"
+        cli.append(f"| {name} | {c['aggregate_records']} | {c['iterations']} | {'yes' if c['converged'] else 'no'} | "
+                   f"{c['initial_nll']:.3f} | {at_50} | {c['objective']:.3f} | {c['failed_arms']} of {c['arms']} |")
+        training.append(f"| {name} | {t['epochs']:,} | {t['final']:.3f} | {t['numpy_final']:.3f} |")
+        for analyte in spec["scored"]:
+            for arm in ARMS:
+                cells = ["Joint" if arch == "joint" else "Separate", analyte, arm]
+                for method in ("cli", "custom", "numpy"):
+                    row, = [r for r in fit["scores"] if r["window"] == "held_out" and r["arm"] == arm
+                            and r["analyte"] == analyte and r["trainer"] == method]
+                    pe = row["percent_error"]
+                    label = "undefined" if pe is None else f"{pe:+.1f}%"
+                    cells.append(f"{label} ({row['nonpositive']}/{row['records']})")
+                held.append("| " + " | ".join(cells) + " |")
+    blocks = {k: "\n".join(v) for k, v in (("cli", cli), ("training", training), ("held", held))}
+    render_blocks(LAYER / "huang-training.md", blocks, check,
+                  "python3 validation/scripts/neural_published_huang.py render")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -939,7 +970,7 @@ def main():
     elif args.command == "run":
         run(args)
     else:
-        render(args)
+        render(args.check)
 
 
 if __name__ == "__main__":
