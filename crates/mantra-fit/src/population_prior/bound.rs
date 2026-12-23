@@ -188,6 +188,11 @@ impl BoundPopulationPrior {
             .record(objective_name, likelihood, &self.factor_values(x)?))
     }
 
+    /// [`Self::record`] where no objective was evaluated at `x`.
+    pub(crate) fn record_alone(&self, x: &[f64]) -> Result<super::PopulationPriorAlone> {
+        Ok(self.resolved.record_alone(&self.factor_values(x)?))
+    }
+
     /// The vector indices factor `factor` reads, in its own order.
     pub(crate) fn factor_indices(&self, factor: usize) -> &[usize] {
         &self.indices[factor]

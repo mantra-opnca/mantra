@@ -864,13 +864,16 @@ fn fit_in_region(
         blocks.record(of_population_evaluation(&run.evaluation));
         Some(run)
     } else {
-        if config.population_prior.is_some() {
-            return Err(MantraError::Unsupported(format!(
-                "{WHAT}: a population prior is recorded beside the marginal objective it is added \
-                 to, and `marginal_evaluation: false` evaluates none"
-            )));
-        }
         None
+    };
+    let prior = match &run {
+        Some(run) => run.prior.as_ref().map(|prior| prior.bound.clone()),
+        None => crate::population_prior::bound_for(
+            config,
+            initial,
+            read_coordinates(initial)?.layout(),
+            crate::population_prior::VectorOrder::Chart,
+        )?,
     };
 
     // Every chain starts at its subject's conditional mode at the start, or at the prior mean
@@ -916,10 +919,7 @@ fn fit_in_region(
         rules: rules.clone(),
         floor,
         design,
-        prior: run
-            .as_ref()
-            .and_then(|run| run.prior.as_ref())
-            .map(|prior| prior.bound.clone()),
+        prior,
         model: initial.clone(),
         chains,
         statistics: None,
@@ -981,6 +981,12 @@ fn fit_in_region(
         SaemStop::ScheduleComplete
     });
 
+    let population_prior_alone = match (&run, &driver.prior) {
+        (None, Some(prior)) => Some(Box::new(
+            prior.record_alone(&read_coordinates(&driver.model)?.to_vec())?,
+        )),
+        _ => None,
+    };
     let close = match run {
         Some(run) => close_with_evaluation(run, &driver, blocks)?,
         None => Close {
@@ -1081,5 +1087,6 @@ fn fit_in_region(
         held: model.held_parameter_request(),
         execution: (!policy.execution.is_default()).then(|| policy.execution.provenance()),
         population_prior: close.population_prior,
+        population_prior_alone,
     })
 }

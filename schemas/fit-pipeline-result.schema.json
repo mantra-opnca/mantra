@@ -15188,6 +15188,47 @@
       ],
       "type": "object"
     },
+    "PopulationPriorAlone": {
+      "additionalProperties": false,
+      "description": "A declared prior a stage estimated under without evaluating the objective it is added to: the\ndeclaration and the prior's own terms at the reported point, and no likelihood beside them.",
+      "properties": {
+        "declaration": {
+          "$ref": "#/$defs/PopulationPriorDocument"
+        },
+        "digest": {
+          "description": "The canonical SHA-256 of `declaration`.",
+          "type": "string"
+        },
+        "factors": {
+          "items": {
+            "$ref": "#/$defs/PopulationPriorFactorValue"
+          },
+          "type": "array"
+        },
+        "improper": {
+          "description": "True when any factor is `flat`.",
+          "type": "boolean"
+        },
+        "population_prior": {
+          "description": "`-log pi(psi)` at the reported point.",
+          "format": "double",
+          "type": "number"
+        },
+        "schema_version": {
+          "description": "Always `mantra.population-prior/v1alpha1`: the schema of `declaration`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "digest",
+        "declaration",
+        "population_prior",
+        "factors",
+        "improper"
+      ],
+      "type": "object"
+    },
     "PopulationPriorComponents": {
       "additionalProperties": false,
       "description": "The parts of the minimized objective at the reported point.",
@@ -18313,6 +18354,17 @@
             }
           ],
           "description": "The declared population prior the stage maximized the posterior under (issue #202)."
+        },
+        "population_prior_alone": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PopulationPriorAlone"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "That prior where the rules asked for no marginal evaluation: its own terms, with no\nobjective beside them."
         },
         "regressed_coefficients": {
           "items": {

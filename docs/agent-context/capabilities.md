@@ -112,7 +112,9 @@ conditional_maximization` is the step both EM drivers take, and a draw costs it 
 pass, or, where residual parameters alone are left to it, one value pass for the whole M-step:
 `mantra_engine::residual_term`, issue #448). That step first moves a residual scale out of zero where
 the surrogate falls and is concave in its logarithm (`ConditionalSurrogate::leave_zero`, #448): both
-derivatives vanish there with the scale's square, so no gradient test sees it. `marginal_evaluation: false` skips the marginal
+derivatives vanish there with the scale's square, so no gradient test sees it. Without a marginal
+evaluation a population prior still acts and is recorded as `population_prior_alone`.
+`marginal_evaluation: false` skips the marginal
 evaluations at the start and the last iterate, so the stage reports no objective. A declared
 `annealing` (none by default, `saem/annealing.rs`) keeps a free variance from falling below a share
 of its value per iteration in the first iterations of the burn-in, one no chain has moved included

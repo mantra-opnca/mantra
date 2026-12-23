@@ -24,6 +24,23 @@ pub struct PopulationPriorRecord {
     pub improper: bool,
 }
 
+/// A declared prior a stage estimated under without evaluating the objective it is added to: the
+/// declaration and the prior's own terms at the reported point, and no likelihood beside them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PopulationPriorAlone {
+    /// Always `mantra.population-prior/v1alpha1`: the schema of `declaration`.
+    pub schema_version: String,
+    /// The canonical SHA-256 of `declaration`.
+    pub digest: String,
+    pub declaration: PopulationPriorDocument,
+    /// `-log pi(psi)` at the reported point.
+    pub population_prior: f64,
+    pub factors: Vec<PopulationPriorFactorValue>,
+    /// True when any factor is `flat`.
+    pub improper: bool,
+}
+
 /// The parts of the minimized objective at the reported point.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -70,31 +87,46 @@ impl ResolvedPopulationPrior {
                 population_prior,
                 total: likelihood + population_prior,
             },
-            factors: self
-                .factors
-                .iter()
-                .zip(&self.document.factors)
-                .zip(&self.labels)
-                .zip(&self.coordinate_labels)
-                .zip(factor_values)
-                .map(|((((factor, declared), label), coordinates), value)| {
-                    PopulationPriorFactorValue {
-                        label: label.clone(),
-                        kind: declared.kind_label().to_string(),
-                        coordinates: coordinates.clone(),
-                        value: *value,
-                        normalized: !matches!(
-                            factor,
-                            ResolvedFactor::Gaussian {
-                                normalized: false,
-                                ..
-                            } | ResolvedFactor::NetworkRoughness { .. }
-                        ),
-                    }
-                })
-                .collect(),
+            factors: self.factor_records(factor_values),
             improper: self.improper,
         }
+    }
+
+    /// The record of this prior at a point whose stage evaluated no objective to add it to.
+    pub(crate) fn record_alone(&self, factor_values: &[f64]) -> PopulationPriorAlone {
+        PopulationPriorAlone {
+            schema_version: POPULATION_PRIOR_SCHEMA.to_string(),
+            digest: self.digest.clone(),
+            declaration: self.document.clone(),
+            population_prior: factor_values.iter().fold(0.0, |sum, value| sum + value),
+            factors: self.factor_records(factor_values),
+            improper: self.improper,
+        }
+    }
+
+    fn factor_records(&self, factor_values: &[f64]) -> Vec<PopulationPriorFactorValue> {
+        self.factors
+            .iter()
+            .zip(&self.document.factors)
+            .zip(&self.labels)
+            .zip(&self.coordinate_labels)
+            .zip(factor_values)
+            .map(
+                |((((factor, declared), label), coordinates), value)| PopulationPriorFactorValue {
+                    label: label.clone(),
+                    kind: declared.kind_label().to_string(),
+                    coordinates: coordinates.clone(),
+                    value: *value,
+                    normalized: !matches!(
+                        factor,
+                        ResolvedFactor::Gaussian {
+                            normalized: false,
+                            ..
+                        } | ResolvedFactor::NetworkRoughness { .. }
+                    ),
+                },
+            )
+            .collect()
     }
 }
 

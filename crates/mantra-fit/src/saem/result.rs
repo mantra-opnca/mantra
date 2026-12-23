@@ -189,6 +189,10 @@ pub struct SaemFitResult {
     /// The declared population prior the stage maximized the posterior under (issue #202).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
+    /// That prior where the rules asked for no marginal evaluation: its own terms, with no
+    /// objective beside them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_prior_alone: Option<Box<crate::population_prior::PopulationPriorAlone>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub objective_decomposition: Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
 }

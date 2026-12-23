@@ -964,19 +964,79 @@ fn without_the_marginal_evaluation_the_stage_reports_none_and_reaches_the_estima
     assert_eq!(written["marginal_evaluation"], false);
     let default = serde_json::to_value(SaemPolicy::default()).unwrap();
     assert!(default.get("marginal_evaluation").is_none());
-    // A population prior is recorded beside an objective, so the two together are refused.
-    let mut with_prior = config(rules);
-    with_prior.population_prior = Some(
+}
+
+/// Issue #448. A population prior acts without the marginal evaluation as it does with one: the
+/// stage reaches the exact posterior mode, and the prior is recorded alone, by its own value there.
+/// Fails for a prior dropped with the evaluation, on either the closed form or the variances.
+#[test]
+fn without_the_marginal_evaluation_a_population_prior_still_moves_the_estimate() {
+    let (_, population) = lmm_data(20);
+    let start = plan(LMM_MODEL);
+    let id = start.free_fixed_parameter_ids()[0].clone();
+    let parameter = start.model.parameters.iter().find(|p| p.id == id).unwrap();
+    let block = &start.model.random_effects[0];
+    let q = block.effects.len();
+    let spread: Vec<Vec<f64>> = (0..q)
+        .map(|i| (0..q).map(|j| if i == j { 0.5 } else { 0.0 }).collect())
+        .collect();
+    let prior: mantra_fit::population_prior::PopulationPriorDocument =
         serde_json::from_value(serde_json::json!({
             "schema_version": "mantra.population-prior/v1alpha1",
-            "factors": []
+            "factors": [
+                {"kind": "scalar", "parameter": id, "measure": "chart",
+                 "chart": parameter.domain.chart_name(),
+                 "family": {"kind": "normal", "mean": start.free_fixed_coordinates()[0] + 0.1,
+                            "dispersion": {"sd": 0.05}}},
+                {"kind": "inverse_wishart", "block": block.id, "effects": block.effects,
+                 "input": {"convention": "mode", "matrix": spread, "df": 10}}
+            ]
         }))
-        .unwrap(),
+        .unwrap();
+    let marginal = mantra_fit::fit_with_optimizer(
+        mantra_fit::OptimizerKind::Lbfgs,
+        &start,
+        &population,
+        &threads(4),
+        &FitConfig {
+            max_iterations: 500,
+            gradient_tolerance: 1e-7,
+            objective_tolerance: 1e-15,
+            population_prior: Some(Box::new(prior.clone())),
+            ..FitConfig::default()
+        },
+    )
+    .unwrap();
+    let rules = SaemPolicy {
+        adaptation_iterations: 40,
+        burn_in_iterations: 60,
+        accumulation_iterations: 200,
+        conditional_maximization_steps: 10,
+        marginal_evaluation: false,
+        ..SaemPolicy::default()
+    };
+    let run = |prior: Option<_>| {
+        let config = FitConfig {
+            population_prior: prior,
+            ..config(rules.clone())
+        };
+        fit_saem(&start, &population, &threads(4), &config).unwrap()
+    };
+    let (with, without) = (run(Some(Box::new(prior))), run(None));
+    let expected = point_of(&serde_json::to_value(&marginal.model).unwrap());
+    let distance = worst_difference(&fitted(&with), &expected);
+    let ignored = worst_difference(&fitted(&without), &expected);
+    assert!(
+        distance < 0.03 && ignored > 5.0 * distance,
+        "{distance} {ignored}"
     );
-    let refusal = fit_saem(&plan, &population, &threads(1), &with_prior)
-        .unwrap_err()
-        .to_string();
-    assert!(refusal.contains("marginal_evaluation"), "{refusal}");
+    assert!(with.objective.is_none() && with.population_prior.is_none());
+    let alone = with.population_prior_alone.unwrap();
+    let there = marginal.population_prior.unwrap();
+    assert_eq!((alone.digest, alone.factors.len()), (there.digest, 2));
+    let difference = alone.population_prior - there.components.population_prior;
+    assert!(difference.abs() < 0.2, "{difference}");
+    assert!(without.population_prior_alone.is_none());
 }
 
 /// The declared annealing holds each variance above its share of the last iterate's in its own

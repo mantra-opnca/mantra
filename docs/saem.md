@@ -165,8 +165,9 @@ the first's model and latent seed.
   conditional modes start the chains: the chains then start at the prior mean, `objective` is
   absent, `evaluator` is `none`, and there is no audit, decomposition or `latent_seed`. It is for a
   plan with more variances than subjects, which the marginal evaluation refuses, or with more
-  effects than it can afford; an `importance-sampling` stage scores the estimate. It refuses a
-  population prior, whose record stands beside an objective.
+  effects than it can afford; an `importance-sampling` stage scores the estimate. A
+  population prior is read by the M-step as ever, and with no objective to stand beside is recorded
+  as `population_prior_alone`: its declaration and its own terms at the last iterate.
 - `latent_seed`: that evaluation's conditional modes, which a following stage starts its searches
   from.
 - `stationarity`: the stage's own stop statistic (below).

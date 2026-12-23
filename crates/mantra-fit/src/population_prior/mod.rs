@@ -48,9 +48,9 @@ pub use predictive::{
     population_prior_draw, prior_predictive, PriorPredictiveReport, PRIOR_PREDICTIVE_REPORT_SCHEMA,
 };
 pub use record::{
-    PopulationPriorCheck, PopulationPriorComponents, PopulationPriorFactorCheck,
-    PopulationPriorFactorDetails, PopulationPriorFactorValue, PopulationPriorRecord,
-    POPULATION_PRIOR_CHECK_SCHEMA,
+    PopulationPriorAlone, PopulationPriorCheck, PopulationPriorComponents,
+    PopulationPriorFactorCheck, PopulationPriorFactorDetails, PopulationPriorFactorValue,
+    PopulationPriorRecord, POPULATION_PRIOR_CHECK_SCHEMA,
 };
 pub(crate) use resolve::ResolvedPopulationPrior;
 pub use shrinkage::{
