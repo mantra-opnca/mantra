@@ -16,6 +16,7 @@
 pub mod action;
 pub mod agent;
 pub mod app;
+pub mod check;
 pub mod command;
 pub mod diagnostic;
 pub mod draft;

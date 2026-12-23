@@ -34,6 +34,10 @@ Paths on the command line or `open PATH` in the palette, in any mix, nothing reg
 - a stage result (`mantra.stage-result/v1alpha1`, a bundle's `stage-result.json` or a pipeline
   stage's file) or a pipeline result (`mantra.fit-pipeline-result/v1alpha1`), each on its result
   page ("Results by their own law" below);
+- a predictive check's summary (`mantra vpc --output`, `mantra nca-check --output`: the VPC,
+  categorical, state-occupancy, survival and derived-metric VPC summaries and the NCA check's)
+  and a figure file (`mantra.plot-spec/v1alpha2`, what `mantra plot ... --output` wrote), each
+  opened on its figure ("Diagnostic figures, checks and figure files" below);
 - a progress stream (`.jsonl`) or a job directory (`request.json`), tailed live;
 - a directory holding bundles or jobs one level down (a jobs root, `--jobs-root`);
 - `--project DIR`, or `open DIR` on a directory holding a `project.json`, opens every run record
@@ -637,6 +641,41 @@ or `.html` for a figure with a 3-D scene whose plotset records the page), its by
 manifest. The terminal does not draw a 3-D scene: its panel says so, and the export is how to see one. The figure view is on the `v` ring once a figure is
 shown.
 
+## Diagnostic figures, checks and figure files
+
+Where an artifact holds a diagnostics report, five more of `mantra plot`'s figures join the views,
+each built by the command's own builder with its defaults: `plot gof` (observations against a
+prediction, `mantra plot gof`; `plot gof pred|ipred|cpred` picks the prediction, IPRED first, and
+EPRED is refused here because it is read from a simulation of the fitted model), `plot histogram`
+and `plot qq` (`plot residual-histogram`, `plot residual-qq`, of the residual `x` or `residual KIND`
+chose), `plot random-effects` and `plot random-effects-qq` (`mantra plot random-effects`: the
+subject-level estimates over the prior's density, and their quantiles). They sit on the `v` ring
+after the residuals. A view its builder refuses (a discrete endpoint's goodness of fit, a model with
+no random effect) is unavailable with the builder's reason.
+
+A figure of several panels (an effect, a stratum, a metric each) is drawn one panel at a time. The
+title starts with the panel's place (`2/3 · ...`) and names it; `panel next|prev|N`, or `}` and `{`
+from a panel, step through them. Another view or artifact starts at the first panel.
+
+A predictive check's summary opens on the figure its plot command draws by default (`mantra plot
+vpc`, `mantra plot nca-check`), with the main column to itself: it has no records for a strip. Its
+other figures are listed by name on its page and chosen with `check NAME|next|prev`: a VPC's
+`percentiles` and, where it has censored records, `censored-fraction`; a derived-metric VPC's
+views; an NCA check's requested statistics and `percentiles`. A figure the builder does not draw
+for the summary is listed with its reason and refused by `check`. `plot result` is the check's
+page: what the document says of itself (schema, endpoint, replicates, the request's and the
+events' digests), each stratum with its bins, records, censored records and the records with no
+simulated value, the figures, and the document's own notes. These are the document's counts; the
+workspace recomputes none.
+
+A figure file opens as its figure, read by the reader `mantra plot render` uses, so a version or an
+extension the renderer does not know is that reader's refusal and the file is listed invalid.
+
+`export PATH` away from a project figure writes the figure the plot shows, whole (every panel), by
+running `mantra plot render` in process with its defaults: the builder's figure is handed to the
+command and the workspace draws nothing itself. A figure file is rendered from the file. A page
+(model, result, request) shows no figure and says so.
+
 ## Paging, search, the mouse and the palette's line
 
 `PgUp` and `PgDn` move one page of the focused panel, a page being the rows that panel shows less
@@ -683,14 +722,14 @@ supports, `o`/`t`/`f`/`s`/`e` a view by name (observations, timeline, fit, simul
 residuals), `x` the next residual kind and `a` its axis, `l` the log axis (a plot that declares
 one, the spectrum, starts on it), `c` cancels and `d` detaches the selected job, `m` marks the
 selected project run, `C` compares the marked ones and `b` / `B` move the comparison's table to
-the next / previous compared candidate, `/` opens a run search, `r` re-reads,
+the next / previous compared candidate, `}` / `{` the next / previous panel of a figure of several, `/` opens a run search, `r` re-reads,
 `?` help (one entry per line, `↑↓` scroll it), `q` or `Ctrl+C` quit (a running job is not
 touched), `M` the model's listing, then its map (arrows scroll it). The commands are `open`, `refresh`, `bind SOURCE.csv PROFILE [UNIT-DEFINITIONS]|save EVENTS
 [REPORT]`, `select NAME|NUMBER`, `fit|simulate|diagnostics|evaluate-population [--FLAG VALUE...]`,
 `request`, `set --FLAG [VALUE...]`, `unset --FLAG`, `submit [again] [--profile PATH]`, `sync`,
 `retrieve`, `project LEAF ARGS...`, `@TEXT` or `ask TEXT`, `accept N`, `reject N|all`, `agent`,
 `runs`, `events`, `plot observations|timeline|fit|
-simulation|residuals|shrinkage|result|next|prev`, `stage NAME|next|prev`, `mouse [on|off]`, `details`, `monitor`, `subject ID|next|prev|all`,
+simulation|residuals|gof [pred|ipred|cpred]|histogram|qq|shrinkage|random-effects|random-effects-qq|result|document|next|prev`, `panel next|prev|N`, `check NAME|next|prev`, `stage NAME|next|prev`, `mouse [on|off]`, `details`, `monitor`, `subject ID|next|prev|all`,
 `endpoint NAME|next|prev|all`, `replicate N|next|prev|all`, `residual KIND [time|prediction]`, `curves record|trace`, `log`, `labels`,
 `window FROM TO|all`,
 `jobs [ROOT]`, `result`, `cancel`, `detach`, `mark [clear]`, `compare [with|estimates|spectrum|subjects|

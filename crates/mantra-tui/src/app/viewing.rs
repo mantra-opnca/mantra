@@ -7,12 +7,8 @@ impl App {
     pub(super) fn cmd_plot(&mut self, argument: &str) -> Result<String, String> {
         let view = match argument {
             "" => match self.selected_entry() {
-                Some(e) if e.events().is_none() && e.simulation().is_some() => {
-                    MainView::Simulation
-                }
-                Some(e) if e.events().is_none() && e.diagnostics().is_some() => {
-                    MainView::Residuals
-                }
+                Some(e) if e.events().is_none() && e.simulation().is_some() => MainView::Simulation,
+                Some(e) if e.events().is_none() && e.diagnostics().is_some() => MainView::Residuals,
                 _ => MainView::Observations,
             },
             "next" | "prev" | "previous" => {
@@ -38,16 +34,61 @@ impl App {
             "residuals" | "residual" | "res" => MainView::Residuals,
             "shrinkage" | "eta" => MainView::Shrinkage,
             "result" | "pipeline" => MainView::Result,
+            "gof" | "goodness-of-fit" => MainView::Diagnostic(DiagnosticView::GoodnessOfFit),
+            "histogram" | "residual-histogram" => {
+                MainView::Diagnostic(DiagnosticView::ResidualHistogram)
+            }
+            "qq" | "residual-qq" => MainView::Diagnostic(DiagnosticView::ResidualQq),
+            "random-effects" | "effects" => {
+                MainView::Diagnostic(DiagnosticView::EffectDistribution)
+            }
+            "random-effects-qq" | "effects-qq" => MainView::Diagnostic(DiagnosticView::EffectQq),
+            "document" | "check" => MainView::Document,
             other => {
+                // `plot gof pred`: the prediction the observations are set against.
+                if let Some(kind) = other
+                    .strip_prefix("gof ")
+                    .or_else(|| other.strip_prefix("goodness-of-fit "))
+                {
+                    let kind = kind.trim();
+                    let parsed = plot::diagnostics::PredictionKind::parse(kind)
+                        .filter(|k| *k != plot::diagnostics::PredictionKind::Epred)
+                        .ok_or_else(|| {
+                            format!(
+                                "plot gof: `{kind}` is not pred, ipred or cpred (EPRED is read from a simulation of the fitted model: `mantra plot gof --simulation`)"
+                            )
+                        })?;
+                    self.view_available(MainView::Diagnostic(DiagnosticView::GoodnessOfFit))?;
+                    let before = self.gof;
+                    self.gof = parsed;
+                    // A kind the report does not hold is the builder's refusal, and the view
+                    // stays on the kind it had.
+                    if let Some(Err(reason)) = self
+                        .selected_entry()
+                        .map(|e| self.diagnostic_figure(e, DiagnosticView::GoodnessOfFit))
+                    {
+                        self.gof = before;
+                        return Err(format!("plot gof: {reason}"));
+                    }
+                    self.view = MainView::Diagnostic(DiagnosticView::GoodnessOfFit);
+                    self.focus = Focus::Plot;
+                    self.panel = 0;
+                    self.plot_cursor = 0;
+                    self.touch();
+                    return Ok(format!("plot: goodness of fit against {}", parsed.name()));
+                }
                 return Err(format!(
-                    "plot: `{other}` is not observations, timeline, fit, simulation, residuals, shrinkage, result, next or prev"
-                ))
+                    "plot: `{other}` is not observations, timeline, fit, simulation, residuals, gof, histogram, qq, shrinkage, random-effects, random-effects-qq, result, document, next or prev"
+                ));
             }
         };
         self.view_available(view)?;
         // The record under the cursor stays the record under the cursor where the
         // new view has it.
         let record = self.current_record();
+        if self.view != view {
+            self.panel = 0;
+        }
         self.view = view;
         self.focus = Focus::Plot;
         self.seek_record(&record);
@@ -332,6 +373,75 @@ impl App {
     }
 
     /// The `stage` command: a pipeline's stage by id, or the next or previous one that ran.
+    /// The `panel` command: another panel of the figure shown.
+    pub(super) fn cmd_panel(&mut self, argument: &str) -> Result<String, String> {
+        let panels = self.figure_panels();
+        if panels.len() < 2 {
+            return Err("panel: the figure shown has one panel".into());
+        }
+        let current = self.panel.min(panels.len() - 1);
+        let chosen = match argument.trim() {
+            "" | "next" => (current + 1) % panels.len(),
+            "prev" | "previous" => (current + panels.len() - 1) % panels.len(),
+            text => match text.parse::<usize>() {
+                Ok(n) if (1..=panels.len()).contains(&n) => n - 1,
+                _ => {
+                    return Err(format!(
+                        "panel: `{text}` is not next, prev or a number from 1 to {}",
+                        panels.len()
+                    ))
+                }
+            },
+        };
+        self.panel = chosen;
+        self.plot_cursor = 0;
+        self.touch();
+        Ok(format!(
+            "panel {} of {}: {}",
+            chosen + 1,
+            panels.len(),
+            panels[chosen].describe()
+        ))
+    }
+
+    /// The `check` command: another figure of a predictive check's summary.
+    pub(super) fn cmd_check(&mut self, argument: &str) -> Result<String, String> {
+        let check = self
+            .selected_entry()
+            .and_then(|e| e.check())
+            .ok_or("check: the selected artifact is not a predictive check's summary")?;
+        let names: Vec<String> = check.figures.iter().map(|(name, _)| name.clone()).collect();
+        let current = self.shown_check(check);
+        let chosen = match argument.trim() {
+            "" | "next" => (current + 1) % names.len(),
+            "prev" | "previous" => (current + names.len() - 1) % names.len(),
+            name => names.iter().position(|n| n == name).ok_or_else(|| {
+                format!(
+                    "check: this {} has no figure `{name}` (it has {})",
+                    check.kind,
+                    names.join(", ")
+                )
+            })?,
+        };
+        // A figure its builder refused is said so, in the builder's words, and not shown.
+        if let Err(reason) = &check.figures[chosen].1 {
+            return Err(format!("check {}: {reason}", names[chosen]));
+        }
+        let status = format!(
+            "check: {} ({} of {})",
+            names[chosen],
+            chosen + 1,
+            names.len()
+        );
+        self.check_view = Some(chosen);
+        self.panel = 0;
+        self.plot_cursor = 0;
+        self.view = MainView::Document;
+        self.focus = Focus::Plot;
+        self.touch();
+        Ok(status)
+    }
+
     pub(super) fn cmd_stage(&mut self, argument: &str) -> Result<String, String> {
         let pipeline = self
             .selected_entry()

@@ -117,6 +117,26 @@ pub enum MainView {
     Agent,
     /// A stage's or a pipeline's result as a page, by its own law.
     Result,
+    /// A diagnostics report through one more of `mantra plot`'s builders.
+    Diagnostic(DiagnosticView),
+    /// The figure of a document opened on its own: a figure file, or a predictive check's.
+    Document,
+}
+
+/// The diagnostic figures beyond the residuals against an axis and the shrinkage: each the
+/// builder of the `mantra plot` command named beside it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiagnosticView {
+    /// Observations against a prediction (`mantra plot gof`).
+    GoodnessOfFit,
+    /// A residual's histogram and its quantiles against the normal's (`plot residual-histogram`,
+    /// `plot residual-qq`).
+    ResidualHistogram,
+    ResidualQq,
+    /// The subject-level random effects' estimates: their distribution over the prior's
+    /// density, and their quantiles (`mantra plot random-effects`).
+    EffectDistribution,
+    EffectQq,
 }
 
 /// The pages of the model view.
@@ -144,14 +164,20 @@ pub enum CompareView {
 
 impl MainView {
     /// The order `v` (`plot next`) cycles the views in; the unavailable ones are skipped.
-    pub const RING: [MainView; 14] = [
+    pub const RING: [MainView; 20] = [
         MainView::Result,
+        MainView::Document,
         MainView::Observations,
         MainView::Timeline,
         MainView::FitTrace,
         MainView::Simulation,
         MainView::Residuals,
+        MainView::Diagnostic(DiagnosticView::GoodnessOfFit),
+        MainView::Diagnostic(DiagnosticView::ResidualHistogram),
+        MainView::Diagnostic(DiagnosticView::ResidualQq),
         MainView::Shrinkage,
+        MainView::Diagnostic(DiagnosticView::EffectDistribution),
+        MainView::Diagnostic(DiagnosticView::EffectQq),
         MainView::Monitor,
         MainView::Compare(CompareView::Estimates),
         MainView::Compare(CompareView::Spectrum),
@@ -181,6 +207,12 @@ impl MainView {
             MainView::Request => "request",
             MainView::Agent => "agent",
             MainView::Result => "result",
+            MainView::Diagnostic(DiagnosticView::GoodnessOfFit) => "goodness of fit",
+            MainView::Diagnostic(DiagnosticView::ResidualHistogram) => "residual histogram",
+            MainView::Diagnostic(DiagnosticView::ResidualQq) => "residual QQ",
+            MainView::Diagnostic(DiagnosticView::EffectDistribution) => "random effects",
+            MainView::Diagnostic(DiagnosticView::EffectQq) => "random effects QQ",
+            MainView::Document => "document figure",
         }
     }
 }
@@ -455,6 +487,13 @@ pub struct App {
     /// The residual drawn and what it is drawn against.
     pub residual: ResidualKind,
     pub residual_axis: ResidualAxis,
+    /// The prediction a goodness-of-fit view sets the observations against.
+    pub gof: plot::diagnostics::PredictionKind,
+    /// The panel of a figure of several the plot shows (`panel next|prev|N`), from 0.
+    pub panel: usize,
+    /// Which of a predictive check's figures is shown (`check NAME|next|prev`); `None` is the
+    /// one its command draws by default.
+    pub check_view: Option<usize>,
     /// `--jobs-root` and `--project`, for the `jobs` command.
     pub jobs_root: Option<PathBuf>,
     pub project: Option<PathBuf>,
@@ -568,6 +607,9 @@ impl App {
             replicate: None,
             residual: ResidualKind::Cwres,
             residual_axis: ResidualAxis::Time,
+            gof: plot::diagnostics::PredictionKind::Ipred,
+            panel: 0,
+            check_view: None,
             jobs_root: None,
             project: None,
             events_cursor: 0,

@@ -58,6 +58,7 @@ impl App {
             Some(Opened::FitOutput(_)) => MainView::FitTrace,
             Some(Opened::Simulation(_)) => MainView::Simulation,
             Some(Opened::Diagnostics(_)) => MainView::Residuals,
+            Some(e) if e.check().is_some() || e.figure().is_some() => MainView::Document,
             Some(Opened::Document(_)) => MainView::Result,
             Some(e) if e.pipeline().is_some() => MainView::Result,
             Some(e) if e.fit().is_none() && e.stage_result().is_some() => MainView::Result,
@@ -83,6 +84,10 @@ impl App {
         self.subject = None;
         self.replicate = None;
         self.x_window = None;
+        if moved {
+            self.panel = 0;
+            self.check_view = None;
+        }
         self.dirty = true;
         let name = self
             .selected_entry()
@@ -337,10 +342,30 @@ impl App {
                 None => "model: nothing is opened; `model new PATH` starts a model".into(),
             }),
             MainView::Result
-                if entry.is_none_or(|e| e.stage_result().is_none() && e.pipeline().is_none()) =>
+                if entry.is_none_or(|e| {
+                    e.stage_result().is_none() && e.pipeline().is_none() && e.check().is_none()
+                }) =>
             {
-                Err("plot result: the selected artifact holds no stage or pipeline result".into())
+                Err("plot result: the selected artifact holds no stage or pipeline result and is no predictive check".into())
             }
+            MainView::Document
+                if entry.is_none_or(|e| e.check().is_none() && e.figure().is_none()) =>
+            {
+                Err("plot document: the selected artifact is not a figure file or a predictive check's summary".into())
+            }
+            // A diagnostic view is available where its builder draws it: its refusal (a
+            // discrete endpoint's goodness of fit, a report with no random effect) is the
+            // reason shown.
+            MainView::Diagnostic(kind) => match entry {
+                Some(e) if e.diagnostics().is_some() => self
+                    .diagnostic_figure(e, kind)
+                    .map(|_| ())
+                    .map_err(|reason| format!("plot {}: {reason}", view.word())),
+                _ => Err(format!(
+                    "plot {}: the selected artifact has no diagnostics",
+                    view.word()
+                )),
+            },
             MainView::Request if self.request.is_none() => Err(
                 "request: none is being prepared; `fit` on a model and its events starts one"
                     .into(),

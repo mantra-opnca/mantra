@@ -153,8 +153,66 @@ impl App {
         }
     }
 
+    /// `export PATH` away from a project figure: the figure the plot shows, whole (every
+    /// panel), drawn by `mantra plot render` run in process with its defaults. The workspace
+    /// hands the command the builder's figure and draws nothing itself; a figure file is
+    /// rendered from the file it was opened from.
+    fn export_shown(&mut self, argument: &str) -> Result<String, String> {
+        let path = expand_home(argument.trim());
+        let format = match path.extension().and_then(|e| e.to_str()) {
+            Some("svg") => "svg",
+            Some("png") => "png",
+            Some("html") => "html",
+            _ => return Err("export: give a path ending in .svg, .png or .html".into()),
+        };
+        let figure = self.plot_figure().ok_or_else(|| {
+            format!(
+                "export: the {} view shows no figure (a project figure is exported from `figure ID` or `plotset NAME`)",
+                self.view.word()
+            )
+        })?;
+        let opened_from = self
+            .selected_entry()
+            .filter(|e| self.view == MainView::Document && e.figure().is_some())
+            .map(|e| e.path().to_path_buf());
+        let (spec, temporary) = match opened_from {
+            Some(file) => (file, false),
+            None => {
+                let file = std::env::temp_dir().join(format!(
+                    "mantra-ui-export-{}-{}.figure.json",
+                    std::process::id(),
+                    self.epoch()
+                ));
+                std::fs::write(&file, plot::to_json(&figure))
+                    .map_err(|e| format!("export: write {}: {e}", file.display()))?;
+                (file, true)
+            }
+        };
+        let ran = crate::draft::run_cli(&[
+            "plot".to_string(),
+            "render".to_string(),
+            spec.display().to_string(),
+            "--format".to_string(),
+            format.to_string(),
+            "--output".to_string(),
+            path.display().to_string(),
+        ]);
+        if temporary {
+            let _ = std::fs::remove_file(&spec);
+        }
+        ran.map_err(|e| format!("export: {e}"))?;
+        Ok(format!(
+            "exported the {} figure to {} (`mantra plot render`, its defaults)",
+            self.view.word(),
+            path.display()
+        ))
+    }
+
     /// `export PATH`: the shown figure's recorded export in the format the extension names.
     pub(super) fn export_command(&mut self, argument: &str) -> Result<String, String> {
+        if self.view != MainView::Figure {
+            return self.export_shown(argument);
+        }
         let (_, manifest) = self
             .figures
             .as_ref()

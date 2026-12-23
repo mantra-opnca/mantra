@@ -235,7 +235,7 @@ fn escape_leaves_the_subject_and_the_view_keys_work_from_every_panel() {
     // `v` cycles the views the bundle supports and skips the rest.
     app.run_command("plot", "observations").unwrap();
     let mut seen = vec![app.view];
-    for _ in 0..6 {
+    for _ in 0..11 {
         app.focus = Focus::Runs;
         app.handle(Action::Char('v'));
         seen.push(app.view);
@@ -247,7 +247,12 @@ fn escape_leaves_the_subject_and_the_view_keys_work_from_every_panel() {
             MainView::Timeline,
             MainView::FitTrace,
             MainView::Residuals,
+            MainView::Diagnostic(mantra_tui::app::DiagnosticView::GoodnessOfFit),
+            MainView::Diagnostic(mantra_tui::app::DiagnosticView::ResidualHistogram),
+            MainView::Diagnostic(mantra_tui::app::DiagnosticView::ResidualQq),
             MainView::Shrinkage,
+            MainView::Diagnostic(mantra_tui::app::DiagnosticView::EffectDistribution),
+            MainView::Diagnostic(mantra_tui::app::DiagnosticView::EffectQq),
             MainView::Model(mantra_tui::app::ModelView::Listing),
             MainView::Model(mantra_tui::app::ModelView::Map),
         ]

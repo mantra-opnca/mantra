@@ -672,8 +672,145 @@ pub fn pipeline_lines(out: &mut Vec<Line<'static>>, pipeline: &PipelineResult, a
 
 /// The inspector's few lines for an artifact that holds a stage's or a pipeline's result: what
 /// it is and how it ended. The page itself is the main panel's (`plot result`).
+/// A predictive check's summary as a page: what the document says of itself, its strata with
+/// their counts, the figures its command draws and the document's own notes.
+pub fn check_lines(out: &mut Vec<Line<'static>>, check: &crate::check::CheckDocument, app: &App) {
+    let theme = &app.theme;
+    out.push(heading(check.kind, theme));
+    for (key, value) in check.facts() {
+        out.push(kv(&key, value, 22, theme));
+    }
+    let strata = check.strata();
+    if !strata.is_empty() {
+        out.push(heading("Strata", theme));
+        let header = [
+            "stratum",
+            "bins",
+            "records",
+            "censored",
+            "no simulated value",
+        ];
+        let width = |column: usize| {
+            strata
+                .iter()
+                .map(|row| super::display_width(&row[column]))
+                .max()
+                .unwrap_or(0)
+                .max(header[column].len())
+        };
+        let row = |cells: [&str; 5]| {
+            format!(
+                "{:<w0$}  {:>w1$}  {:>w2$}  {:>w3$}  {}",
+                cells[0],
+                cells[1],
+                cells[2],
+                cells[3],
+                cells[4],
+                w0 = width(0),
+                w1 = width(1),
+                w2 = width(2),
+                w3 = width(3),
+            )
+            .trim_end()
+            .to_string()
+        };
+        out.push(Line::from(Span::styled(row(header), theme.dim())));
+        for cells in &strata {
+            out.push(Line::from(row([
+                &cells[0], &cells[1], &cells[2], &cells[3], &cells[4],
+            ])));
+        }
+    }
+    out.push(heading("Figures (`check NAME`, `plot document`)", theme));
+    let shown = app.shown_check(check);
+    for (index, (name, figure)) in check.figures.iter().enumerate() {
+        let mark = if index == shown {
+            theme.glyph("▸ ", "> ")
+        } else {
+            "  "
+        };
+        out.push(match figure {
+            Ok(figure) => Line::from(format!(
+                "{mark}{name}: {} ({} panel{})",
+                figure.title,
+                figure.panels().len(),
+                if figure.panels().len() == 1 { "" } else { "s" }
+            )),
+            // A view the builder does not draw is listed with its reason.
+            Err(reason) => Line::from(Span::styled(
+                format!("{mark}{name}: not drawn: {reason}"),
+                theme.state(StateKind::Warn),
+            )),
+        });
+    }
+    let notes = check.notes();
+    if !notes.is_empty() {
+        out.push(heading("Notes", theme));
+        for note in notes {
+            out.push(Line::from(note));
+        }
+    }
+}
+
+/// What a figure file says of itself.
+pub fn figure_lines(
+    out: &mut Vec<Line<'static>>,
+    figure: &mantra_api::plot::Figure,
+    theme: &crate::theme::Theme,
+) {
+    out.push(heading("Figure", theme));
+    out.push(kv("title", figure.title.clone(), KEY, theme));
+    out.push(kv("schema", figure.schema_version.clone(), KEY, theme));
+    if let Some(analysis) = &figure.analysis {
+        out.push(kv("analysis", analysis.clone(), KEY, theme));
+    }
+    out.push(kv("layers", figure.layers.len().to_string(), KEY, theme));
+    out.push(kv("panels", figure.panels().len().to_string(), KEY, theme));
+    for (key, value) in [
+        ("model", &figure.provenance.model_id),
+        ("model hash", &figure.provenance.model_semantic_hash),
+        ("events", &figure.provenance.events_fingerprint),
+        ("bundle", &figure.provenance.bundle_id),
+    ] {
+        if let Some(value) = value {
+            out.push(kv(key, value.clone(), KEY, theme));
+        }
+    }
+    if !figure.notes.is_empty() {
+        out.push(heading("Notes", theme));
+        for note in &figure.notes {
+            out.push(Line::from(note.clone()));
+        }
+    }
+}
+
 pub fn summary_lines(out: &mut Vec<Line<'static>>, entry: &Opened, app: &App) {
     let theme = &app.theme;
+    if let Some(check) = entry.check() {
+        out.push(heading(check.kind, theme));
+        for (key, value) in check.facts().into_iter().take(12) {
+            out.push(kv(&key, value, KEY, theme));
+        }
+        let shown = app.shown_check(check);
+        out.push(kv(
+            "figure",
+            format!(
+                "{} ({} of {}; `check next`)",
+                check.figures[shown].0,
+                shown + 1,
+                check.figures.len()
+            ),
+            KEY,
+            theme,
+        ));
+        out.push(Line::from(Span::styled(
+            "`plot result` lists its strata, figures and notes",
+            theme.dim(),
+        )));
+    }
+    if let Some(figure) = entry.figure() {
+        figure_lines(out, figure, theme);
+    }
     if let Some(pipeline) = entry.pipeline() {
         out.push(heading("Pipeline", theme));
         out.push(kv(
@@ -740,6 +877,12 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         if let Some(pipeline) = entry.pipeline() {
             context = Some(format!("pipeline, {} stages", pipeline.planned));
             pipeline_lines(&mut lines, pipeline, app);
+        } else if let Some(check) = entry.check() {
+            context = Some(match check.figures.len() {
+                1 => "1 figure".to_string(),
+                n => format!("{n} figures"),
+            });
+            check_lines(&mut lines, check, app);
         } else if let Some(result) = entry.stage_result() {
             context = Some(kind_word(result.payload.kind()).to_string());
             let reading = match entry {

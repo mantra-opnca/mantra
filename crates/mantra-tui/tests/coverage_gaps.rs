@@ -164,7 +164,7 @@ fn every_shortcut_on_an_empty_workspace_is_refused_by_the_commands_own_reason() 
         ),
         ("figure", "prev", "figure next: open a plotset first"),
         ("figure", "", "figure: give a figure ref, id or short id"),
-        ("export", "out.svg", "export: show a project figure first"),
+        ("export", "out.svg", "view shows no figure"),
         ("fly", "", "`fly` is not a command"),
     ] {
         let message = app.run_command(id, argument).unwrap_err();

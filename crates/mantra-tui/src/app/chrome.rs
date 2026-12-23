@@ -195,7 +195,12 @@ impl App {
             views::stage::render(frame, area, self);
             return;
         }
-        let (plot_area, strip) = layout::main_split(area);
+        // A document's figure has no records under it: the plot has the whole column.
+        let (plot_area, strip) = if self.view == MainView::Document {
+            (area, Rect::default())
+        } else {
+            layout::main_split(area)
+        };
         self.regions.plot.set(plot_area);
         self.regions.strip.set(strip);
         // A comparison's estimates are one row per parameter: the rows carry their names.
@@ -263,7 +268,9 @@ impl App {
                 frame.render_widget(Paragraph::new(lines).block(block), plot_area);
             }
         }
-        if self.strip_is_comparison() {
+        if strip.height == 0 {
+            // No strip under a document's figure.
+        } else if self.strip_is_comparison() {
             views::compare::render(frame, strip, self);
         } else if self.strip_is_records() {
             views::records::render(frame, strip, self);
@@ -476,6 +483,7 @@ impl App {
             Line::from(""),
             Line::from(Span::styled("Plot panel", theme.title())),
             key(format!("{} {} [ ] h", g("←", "left"), g("→", "right")), "cursor over the points; the point is highlighted and the strip follows it"),
+            key("} / {".into(), "next / previous panel of a figure of several (any panel; `panel N`)"),
             key("+ / -".into(), "zoom the time window in / out about the cursor"),
             key("< / >".into(), "pan the time window by a quarter"),
             key("0".into(), "the whole time range"),

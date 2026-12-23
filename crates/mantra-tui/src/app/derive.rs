@@ -250,7 +250,12 @@ impl App {
                 self.trace_curves,
                 self.labels,
                 self.theme.glyphs,
-                self.comparison.as_ref().map(|c| c.candidate),
+                (
+                    self.comparison.as_ref().map(|c| c.candidate),
+                    self.panel,
+                    self.check_view,
+                    self.gof,
+                ),
             )
         );
         if let Some((held, spec)) = self.plot_cache.borrow().as_ref() {
@@ -258,9 +263,31 @@ impl App {
                 return spec.clone();
             }
         }
-        let spec = self.plot_figure().map(|f| match self.labeller() {
-            Some(labeller) => plot::flat(&labeller.display(&f).0),
-            None => plot::flat(&f),
+        let spec = self.plot_figure().map(|f| {
+            let f = match self.labeller() {
+                Some(labeller) => labeller.display(&f).0,
+                None => f,
+            };
+            // A figure of several panels is drawn one at a time: the terminal's flat view is
+            // a panel's, and the title says which and of how many.
+            let panels = f.panels();
+            let shown = self.panel.min(panels.len().saturating_sub(1));
+            match panels.get(shown) {
+                Some(key) if panels.len() > 1 => {
+                    let mut spec = f.flatten(key);
+                    // The flat view's title names the panel; its place comes first, where a
+                    // long title cut at the panel's edge still shows it.
+                    spec.title = format!(
+                        "{}/{} {} {}",
+                        shown + 1,
+                        panels.len(),
+                        self.theme.glyph("·", "-"),
+                        spec.title
+                    );
+                    spec
+                }
+                _ => plot::flat(&f),
+            }
         });
         *self.plot_cache.borrow_mut() = Some((key, spec.clone()));
         spec
@@ -284,6 +311,63 @@ impl App {
             Some(labeller) => labeller.show(id).0,
             None => id.to_string(),
         }
+    }
+
+    /// Which of a check's figures is shown: the one chosen, else its command's default.
+    pub fn shown_check(&self, check: &crate::check::CheckDocument) -> usize {
+        self.check_view
+            .unwrap_or(check.default)
+            .min(check.figures.len().saturating_sub(1))
+    }
+
+    /// One of the diagnostic figures, by the builder of its `mantra plot` command with that
+    /// command's defaults, or the builder's refusal in its own words.
+    pub(super) fn diagnostic_figure(
+        &self,
+        entry: &Opened,
+        view: DiagnosticView,
+    ) -> Result<Figure, String> {
+        use plot::random_effects as effects;
+        let report = entry
+            .diagnostics()
+            .ok_or("the selected artifact has no diagnostics")?;
+        let endpoint = self.endpoint_filter();
+        let effect_views = effects::EffectViews {
+            level: effects::Level::Subject,
+            layout: plot::GroupLayout::Panels,
+            max_panels: 12,
+            standardized: false,
+        };
+        match view {
+            DiagnosticView::GoodnessOfFit => plot::diagnostics::goodness_of_fit(
+                report,
+                self.gof,
+                self.endpoint.as_deref().filter(|_| endpoint.is_some()),
+                false,
+                None,
+            ),
+            DiagnosticView::ResidualHistogram => plot::diagnostics::residual_histogram(
+                &self.endpoint_diagnostics(report, endpoint),
+                self.residual,
+                self.subject.as_deref(),
+            )
+            .map_err(|e| e.to_string()),
+            DiagnosticView::ResidualQq => plot::diagnostics::residual_qq(
+                &self.endpoint_diagnostics(report, endpoint),
+                self.residual,
+                self.subject.as_deref(),
+            )
+            .map_err(|e| e.to_string()),
+            DiagnosticView::EffectDistribution => effects::eta_samples(report)
+                .and_then(|samples| effects::distribution_figure(&samples, &effect_views)),
+            DiagnosticView::EffectQq => effects::eta_samples(report)
+                .and_then(|samples| effects::qq_figure(&samples, &effect_views)),
+        }
+    }
+
+    /// The panels of the figure shown, in the figure's own order.
+    pub fn figure_panels(&self) -> Vec<plot::PanelKey> {
+        self.plot_figure().map(|f| f.panels()).unwrap_or_default()
     }
 
     /// The figure the main panel shows now.
@@ -379,6 +463,14 @@ impl App {
                 self.subject.as_deref(),
             )),
             MainView::Shrinkage => Some(plot::diagnostics::eta_shrinkage(entry.diagnostics()?)),
+            MainView::Diagnostic(view) => self.diagnostic_figure(entry, view).ok(),
+            MainView::Document => match entry.check() {
+                Some(check) => check
+                    .figures
+                    .get(self.shown_check(check))
+                    .and_then(|(_, figure)| figure.clone().ok()),
+                None => entry.figure().cloned(),
+            },
             MainView::Compare(view) => self.comparison_figure(view),
             MainView::Figure
             | MainView::Model(_)

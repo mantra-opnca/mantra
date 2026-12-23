@@ -559,6 +559,10 @@ pub struct DocumentEntry {
 pub enum DocumentBody {
     Stage(Box<StageResult>),
     Pipeline(Box<PipelineResult>),
+    /// A `mantra.plot-spec` figure file: what `mantra plot ... --output` wrote.
+    Figure(Box<mantra_api::plot::Figure>),
+    /// A predictive check's summary (`mantra vpc`, `mantra nca-check`).
+    Check(Box<crate::check::CheckDocument>),
 }
 
 #[derive(Debug)]
@@ -670,9 +674,11 @@ impl Opened {
             Self::FitOutput(_) => "fit output",
             Self::Simulation(_) => "simulation report",
             Self::Diagnostics(_) => "diagnostics report",
-            Self::Document(d) => match d.body {
+            Self::Document(d) => match &d.body {
                 DocumentBody::Stage(_) => "stage result",
                 DocumentBody::Pipeline(_) => "pipeline result",
+                DocumentBody::Figure(_) => "figure",
+                DocumentBody::Check(check) => check.kind,
             },
             Self::Progress(p) => {
                 if p.job.is_some() {
@@ -712,6 +718,9 @@ impl Opened {
             Self::Document(d) => match &d.body {
                 DocumentBody::Stage(stage) => stage.header.optimizer.clone(),
                 DocumentBody::Pipeline(_) => "fit-pipeline".into(),
+                DocumentBody::Figure(_) => "plot".into(),
+                DocumentBody::Check(check) if check.kind.starts_with("NCA") => "nca-check".into(),
+                DocumentBody::Check(_) => "vpc".into(),
             },
             Self::Progress(p) => p.tail.command.clone().unwrap_or_else(|| "progress".into()),
             Self::Invalid { .. } => String::new(),
@@ -757,6 +766,8 @@ impl Opened {
                 DocumentBody::Stage(_) => "completed".into(),
                 DocumentBody::Pipeline(p) if p.failed + p.not_run > 0 => "partial".into(),
                 DocumentBody::Pipeline(_) => "completed".into(),
+                // A document read whole says nothing of a run: it is opened, no more.
+                DocumentBody::Figure(_) | DocumentBody::Check(_) => "opened".into(),
             },
             Self::Progress(p) => match &p.job {
                 Some((_, files)) => job_state(files).word().into(),
@@ -836,7 +847,29 @@ impl Opened {
             Self::Bundle(b) => b.stage.as_ref().map(|s| s.result.as_ref()),
             Self::Document(d) => match &d.body {
                 DocumentBody::Stage(stage) => Some(stage.as_ref()),
-                DocumentBody::Pipeline(_) => None,
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// A predictive check's summary, where the artifact is one.
+    pub fn check(&self) -> Option<&crate::check::CheckDocument> {
+        match self {
+            Self::Document(d) => match &d.body {
+                DocumentBody::Check(check) => Some(check.as_ref()),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// A figure file's figure, where the artifact is one.
+    pub fn figure(&self) -> Option<&mantra_api::plot::Figure> {
+        match self {
+            Self::Document(d) => match &d.body {
+                DocumentBody::Figure(figure) => Some(figure.as_ref()),
+                _ => None,
             },
             _ => None,
         }
@@ -848,7 +881,7 @@ impl Opened {
             Self::Bundle(b) => b.pipeline.as_deref(),
             Self::Document(d) => match &d.body {
                 DocumentBody::Pipeline(pipeline) => Some(pipeline.as_ref()),
-                DocumentBody::Stage(_) => None,
+                _ => None,
             },
             _ => None,
         }
@@ -1571,12 +1604,54 @@ fn open_file(path: &Path) -> Opened {
                         reason: format!("pipeline result: {e}"),
                     },
                 }
+            } else if let Some(schema) = value
+                .get("schema_version")
+                .and_then(|s| s.as_str())
+                .filter(|s| crate::check::reads(s))
+                .map(str::to_string)
+            {
+                match crate::check::read(&schema, value) {
+                    Ok(check) => Opened::Document(Box::new(DocumentEntry {
+                        path: path.to_path_buf(),
+                        body: DocumentBody::Check(Box::new(check)),
+                    })),
+                    Err(reason) => Opened::Invalid {
+                        path: path.to_path_buf(),
+                        reason,
+                    },
+                }
+            } else if value
+                .get("schema_version")
+                .and_then(|s| s.as_str())
+                .is_some_and(|s| s.starts_with("mantra.plot-spec/"))
+            {
+                // The figure reader `mantra plot render` uses: a version or an extension it
+                // does not draw is its refusal, by name.
+                let read = std::fs::read(path)
+                    .map_err(|e| format!("read {}: {e}", path.display()))
+                    .and_then(|bytes| {
+                        mantra_api::plot::read_figure(
+                            &bytes,
+                            mantra_api::plot_render::SUPPORTED_CAPABILITIES,
+                        )
+                        .map_err(|e| format!("figure: {e}"))
+                    });
+                match read {
+                    Ok(figure) => Opened::Document(Box::new(DocumentEntry {
+                        path: path.to_path_buf(),
+                        body: DocumentBody::Figure(Box::new(figure)),
+                    })),
+                    Err(reason) => Opened::Invalid {
+                        path: path.to_path_buf(),
+                        reason,
+                    },
+                }
             } else {
                 Opened::Invalid {
                     path: path.to_path_buf(),
                     reason: match value.get("schema_version").and_then(|s| s.as_str()) {
                         Some(schema) => format!("{schema} is not something the workspace opens on its own (a model needs its events file after it)"),
-                        None => "not a fit result, a simulation or diagnostics report, a bundle manifest or a progress stream".into(),
+                        None => "not a fit result, a simulation or diagnostics report, a predictive-check summary, a figure, a bundle manifest or a progress stream".into(),
                     },
                 }
             }

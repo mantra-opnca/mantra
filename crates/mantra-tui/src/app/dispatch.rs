@@ -98,7 +98,12 @@ impl App {
                         || e.fit().is_some()
                         || e.progress().is_some()
                         || e.simulation().is_some()
-                        || e.diagnostics().is_some() =>
+                        || e.diagnostics().is_some()
+                        // A result or a document opened on its own has its page and figure.
+                        || e.stage_result().is_some()
+                        || e.pipeline().is_some()
+                        || e.check().is_some()
+                        || e.figure().is_some() =>
                 {
                     Availability::Available
                 }
@@ -116,6 +121,18 @@ impl App {
             "stage" => match entry {
                 Some(e) if e.pipeline().is_some() => Availability::Available,
                 Some(_) => unavailable("the selected artifact is not a pipeline's result"),
+                None => unavailable("nothing is opened"),
+            },
+            "panel" => {
+                if self.figure_panels().len() > 1 {
+                    Availability::Available
+                } else {
+                    unavailable("the figure shown has one panel")
+                }
+            }
+            "check" => match entry {
+                Some(e) if e.check().is_some() => Availability::Available,
+                Some(_) => unavailable("the selected artifact is not a predictive check's summary"),
                 None => unavailable("nothing is opened"),
             },
             "replicate" => match entry {
@@ -348,6 +365,8 @@ impl App {
             "subject" => self.cmd_subject(argument),
             "endpoint" => self.cmd_endpoint(argument),
             "stage" => self.cmd_stage(argument),
+            "panel" => self.cmd_panel(argument),
+            "check" => self.cmd_check(argument),
             "mouse" => {
                 self.mouse = match argument.trim() {
                     "" => !self.mouse,

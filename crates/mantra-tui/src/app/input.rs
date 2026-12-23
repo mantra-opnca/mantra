@@ -252,6 +252,8 @@ impl App {
                 self.open_search();
                 return true;
             }
+            '}' => ("panel", "next".into()),
+            '{' => ("panel", "prev".into()),
             // The agent's key: the palette with `@` typed, the question to follow. With no
             // agent configured the palette's own refusal says how to start one.
             '@' => {
