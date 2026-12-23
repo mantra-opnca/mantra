@@ -57,7 +57,7 @@ pub fn kv_styled<'a>(key: &str, value: Span<'a>, width: usize, theme: &Theme) ->
 /// A section heading inside the details pane.
 pub fn heading<'a>(text: &str, theme: &Theme) -> Line<'a> {
     Line::from(Span::styled(
-        format!("── {} ", text.to_uppercase()),
+        format!("{} {} ", theme.glyph("──", "--"), text.to_uppercase()),
         theme.accent(),
     ))
 }
@@ -82,21 +82,136 @@ pub fn short_hash(hash: &str) -> String {
     hash.chars().take(12).collect()
 }
 
-/// Fits `text` in `width` columns, cutting with an ellipsis.
+/// The terminal columns `text` takes: a wide character two, a combining mark none.
+pub fn display_width(text: &str) -> usize {
+    Span::raw(text).width()
+}
+
+fn char_width(c: char) -> usize {
+    if c.is_ascii() {
+        1
+    } else {
+        let mut buffer = [0u8; 4];
+        display_width(c.encode_utf8(&mut buffer))
+    }
+}
+
+/// The longest prefix of `text` that fits in `width` columns.
+fn prefix_within(text: &str, width: usize) -> &str {
+    let mut used = 0;
+    for (at, c) in text.char_indices() {
+        used += char_width(c);
+        if used > width {
+            return &text[..at];
+        }
+    }
+    text
+}
+
+/// Fits `text` in `width` columns, cutting with an ellipsis (`...` where glyphs are off:
+/// `clip_plain`). Width is counted in terminal columns, so a wide character keeps the table's
+/// columns.
 pub fn clip(text: &str, width: usize) -> String {
+    clip_with(text, width, "…")
+}
+
+/// `clip` in the theme's charset.
+pub fn clip_themed(text: &str, width: usize, theme: &Theme) -> String {
+    clip_with(text, width, theme.glyph("…", "~"))
+}
+
+fn clip_with(text: &str, width: usize, mark: &str) -> String {
     if width == 0 {
         return String::new();
     }
-    let count = text.chars().count();
-    if count <= width {
+    if display_width(text) <= width {
         text.to_string()
     } else if width <= 1 {
-        "…".into()
+        mark.into()
     } else {
-        let mut out: String = text.chars().take(width - 1).collect();
-        out.push('…');
-        out
+        format!("{}{mark}", prefix_within(text, width - 1))
     }
+}
+
+/// Fits `text` in `width` columns keeping both ends: a run id's distinguishing tail stays.
+pub fn clip_middle(text: &str, width: usize, theme: &Theme) -> String {
+    if display_width(text) <= width {
+        return text.to_string();
+    }
+    if width < 5 {
+        return clip_themed(text, width, theme);
+    }
+    let mark = theme.glyph("…", "~");
+    let tail_room = (width - 1) / 2;
+    let head = prefix_within(text, width - 1 - tail_room);
+    let mut tail_start = text.len();
+    let mut used = 0;
+    for (at, c) in text.char_indices().rev() {
+        used += char_width(c);
+        if used > tail_room {
+            break;
+        }
+        tail_start = at;
+    }
+    format!("{head}{mark}{}", &text[tail_start..])
+}
+
+/// Styled lines wrapped to `width` columns, broken at a space where there is one in the
+/// last two thirds of the row and inside the word otherwise. The result is one line per
+/// row, so a pane that scrolls knows exactly how far.
+pub fn wrap_lines(lines: Vec<Line<'static>>, width: usize) -> Vec<Line<'static>> {
+    let width = width.max(1);
+    let mut out = Vec::with_capacity(lines.len());
+    for line in lines {
+        if line.width() <= width {
+            out.push(line);
+            continue;
+        }
+        let cells: Vec<(char, Style)> = line
+            .spans
+            .iter()
+            .flat_map(|span| span.content.chars().map(move |c| (c, span.style)))
+            .collect();
+        let mut start = 0;
+        while start < cells.len() {
+            let mut used = 0;
+            let mut end = start;
+            while end < cells.len() {
+                let w = char_width(cells[end].0);
+                if used + w > width {
+                    break;
+                }
+                used += w;
+                end += 1;
+            }
+            if end == start {
+                end = start + 1;
+            }
+            let mut next = end;
+            if end < cells.len() {
+                let floor = start + (end - start) / 3;
+                if cells[end].0 == ' ' {
+                    next = end + 1;
+                } else if let Some(space) = (floor..end).rev().find(|&i| cells[i].0 == ' ') {
+                    end = space;
+                    next = space + 1;
+                }
+            }
+            let mut spans: Vec<Span<'static>> = Vec::new();
+            for &(c, style) in &cells[start..end] {
+                match spans.last_mut() {
+                    Some(last) if last.style == style => last.content.to_mut().push(c),
+                    _ => spans.push(Span::styled(c.to_string(), style)),
+                }
+            }
+            let mut wrapped = Line::from(spans);
+            wrapped.style = line.style;
+            wrapped.alignment = line.alignment;
+            out.push(wrapped);
+            start = next;
+        }
+    }
+    out
 }
 
 /// `text` in lines of at most `width` columns, broken after a `/` or at a space where it can be,
@@ -146,6 +261,41 @@ pub fn wrap_at_separators(text: &str, width: usize) -> Vec<String> {
             }
         })
         .collect()
+}
+
+/// Draws a page of text that wraps and scrolls by rows in the main column, and records how
+/// far it can scroll.
+pub fn render_page(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    block: Block,
+    lines: Vec<Line<'static>>,
+    app: &crate::app::App,
+) {
+    let lines = wrap_lines(lines, area.width.saturating_sub(2) as usize);
+    let visible = area.height.saturating_sub(2) as usize;
+    let max_scroll = lines.len().saturating_sub(visible) as u16;
+    app.scroll_max.page_rows.set(max_scroll);
+    app.scroll_max.page_columns.set(0);
+    frame.render_widget(
+        ratatui::widgets::Paragraph::new(lines)
+            .block(block)
+            .scroll((app.model_scroll.0.min(max_scroll), 0)),
+        area,
+    );
+}
+
+/// The rows `start..end` a table of `visible` rows shows of `count`, the cursor kept near the
+/// middle: the one windowing rule of every strip.
+pub fn window_of(cursor: usize, count: usize, visible: usize) -> (usize, usize) {
+    let start = if visible == 0 {
+        cursor
+    } else {
+        cursor
+            .saturating_sub(visible / 2)
+            .min(count.saturating_sub(visible))
+    };
+    (start, (start + visible.max(1)).min(count))
 }
 
 pub fn empty_style() -> Style {

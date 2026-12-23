@@ -191,7 +191,8 @@ fn range(values: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
 
 fn label(value: f64, log_y: bool) -> String {
     if log_y {
-        format!("1e{}", fmt_num(value))
+        // The axis is in decades; the label is the value.
+        fmt_num(math::powf(10.0, value))
     } else {
         fmt_num(value)
     }
@@ -672,8 +673,9 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
         "one lane per record state".to_string()
     } else {
         format!(
-            "{} {} … {}{}",
+            "{}{} {} … {}{}",
             spec.y.label,
+            if options.log_y { " (log)" } else { "" },
             label(y_shared.0, options.log_y),
             label(y_shared.1, options.log_y),
             spec.y

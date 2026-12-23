@@ -7,11 +7,27 @@ use crate::app::{App, Focus, ModelView};
 use mantra_api::authoring::{model_map, render};
 use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Paragraph, Wrap};
+use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
 /// The text of the model view at `width` columns, or why there is none.
 pub fn text(app: &App, view: ModelView, width: usize) -> Result<String, String> {
+    // A map is the compiled plan's projection: built once and kept while nothing moved.
+    let key = format!(
+        "{:?}",
+        (app.epoch(), app.selected, view, width, app.theme.glyphs)
+    );
+    if let Some((held, text)) = app.page_cache.borrow().as_ref() {
+        if *held == key {
+            return text.clone();
+        }
+    }
+    let text = build_text(app, view, width);
+    *app.page_cache.borrow_mut() = Some((key, text.clone()));
+    text
+}
+
+fn build_text(app: &App, view: ModelView, width: usize) -> Result<String, String> {
     if view == ModelView::Draft {
         return Ok(app.draft_text());
     }
@@ -81,12 +97,25 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, view: ModelView) {
         ],
     };
     let visible = area.height.saturating_sub(2) as usize;
+    let wraps = matches!(view, ModelView::Draft | ModelView::Output);
+    let lines = if wraps {
+        super::wrap_lines(lines, width)
+    } else {
+        lines
+    };
     let max_scroll = lines.len().saturating_sub(visible) as u16;
-    let scroll = (app.model_scroll.0.min(max_scroll), app.model_scroll.1);
+    let widest = lines.iter().map(Line::width).max().unwrap_or(0);
+    let max_columns = widest.saturating_sub(width) as u16;
+    app.scroll_max.page_rows.set(max_scroll);
+    app.scroll_max.page_columns.set(max_columns);
+    let scroll = (
+        app.model_scroll.0.min(max_scroll),
+        app.model_scroll.1.min(max_columns),
+    );
     // A page of prose wraps; a listing or a map keeps its columns and scrolls sideways.
     let paragraph = Paragraph::new(lines).block(block);
-    let paragraph = if matches!(view, ModelView::Draft | ModelView::Output) {
-        paragraph.wrap(Wrap { trim: false }).scroll((scroll.0, 0))
+    let paragraph = if wraps {
+        paragraph.scroll((scroll.0, 0))
     } else {
         paragraph.scroll(scroll)
     };

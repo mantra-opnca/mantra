@@ -1159,7 +1159,7 @@ fn an_unbound_key_in_each_panel_changes_nothing_and_a_long_status_keeps_three_li
     assert_eq!((app.selected, app.focus), (0, Focus::Runs));
     app.focus = Focus::Details;
     app.handle(Action::Down);
-    app.handle(Action::End);
+    app.handle(Action::Delete);
     app.handle(Action::Left);
     assert_eq!((app.details_scroll, app.focus), (1, Focus::Details));
     run(&mut app, "model", "", true);

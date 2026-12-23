@@ -433,6 +433,8 @@ pub struct ProgressEntry {
     /// For a project job that has ended: its attempt recorded (its id), or why it was not.
     /// Decided once, on the read that found the exit record (issue #358).
     pub registration: Option<Result<String, String>>,
+    /// The ended job's result as the monitor reads it (`views::monitor`), read once.
+    pub ended_result: std::cell::OnceCell<Option<(serde_json::Value, Option<serde_json::Value>)>>,
 }
 
 /// A simulation report written with `--output` (`mantra.simulation-report/v1alpha1`).
@@ -1426,6 +1428,7 @@ fn open_progress(path: &Path, job_dir: Option<&Path>) -> Opened {
         tail,
         job,
         registration: None,
+        ended_result: std::cell::OnceCell::new(),
     };
     entry.record_attempt();
     Opened::Progress(Box::new(entry))
@@ -1435,7 +1438,10 @@ impl ProgressEntry {
     /// Reads what the feed appended; true when something changed.
     pub fn poll(&mut self) -> bool {
         let consumed = self.tail.read_from(&self.path).unwrap_or(0);
-        if let Some((dir, files)) = &mut self.job {
+        // An ended job's records are final: nothing is read again on a tick (`sync`,
+        // `cancel` and `refresh` re-read on their own).
+        let ended = self.job_state().is_some_and(|state| state.is_terminal());
+        if let Some((dir, files)) = self.job.as_mut().filter(|_| !ended) {
             let fresh = JobFiles::read(dir);
             if job_state(&fresh) != job_state(files) {
                 *files = fresh;
@@ -1494,6 +1500,7 @@ impl ProgressEntry {
         if let Some((dir, files)) = &mut self.job {
             *files = JobFiles::read(dir);
         }
+        self.ended_result = std::cell::OnceCell::new();
         // A later poll sees no change of state: this read is the one that registers.
         self.record_attempt();
     }

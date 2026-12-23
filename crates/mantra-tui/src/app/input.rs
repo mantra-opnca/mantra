@@ -93,9 +93,10 @@ impl App {
                 Action::PageUp => self.help_scroll = self.help_scroll.saturating_sub(page),
                 Action::PageDown => self.help_scroll = self.help_scroll.saturating_add(page),
                 Action::Home => self.help_scroll = 0,
-                Action::End => self.help_scroll = u16::MAX / 2,
+                Action::End => self.help_scroll = u16::MAX,
                 _ => {}
             }
+            self.clamp_scroll();
             return;
         }
         match self.focus {
@@ -105,6 +106,70 @@ impl App {
             Focus::Plot => self.handle_plot(action),
             Focus::Details => self.handle_details(action),
         }
+        self.clamp_scroll();
+    }
+
+    /// Holds every scroll offset to what the last frame could show, so a key past the end
+    /// accumulates nothing and the next key back moves at once.
+    pub(crate) fn clamp_scroll(&mut self) {
+        let max = &self.scroll_max;
+        self.details_scroll = self.details_scroll.min(max.details.get());
+        self.help_scroll = self.help_scroll.min(max.help.get());
+        self.model_scroll.0 = self.model_scroll.0.min(max.page_rows.get());
+        self.model_scroll.1 = self.model_scroll.1.min(max.page_columns.get());
+        if let Some((_, _, scroll)) = &mut self.report {
+            *scroll = (*scroll).min(max.report.get());
+        }
+    }
+
+    /// Says `working: ...` on the status line where `action` is about to run a command that
+    /// reads, binds, compares or submits: the loop draws that frame first, so a slow command
+    /// never leaves the screen looking stuck. True when it said so.
+    pub fn announce(&mut self, action: &Action) -> bool {
+        const SLOW: &[&str] = &[
+            "open",
+            "refresh",
+            "bind",
+            "compare",
+            "decide",
+            "submit",
+            "sync",
+            "retrieve",
+            "plotset",
+            "export",
+            "fit",
+            "simulate",
+            "diagnostics",
+            "evaluate-population",
+            "set",
+            "unset",
+            "project",
+            "model",
+            "jobs",
+            "result",
+        ];
+        if self.help || self.report.is_some() {
+            return false;
+        }
+        let what = match (self.focus, action) {
+            (Focus::Palette, Action::Enter) => {
+                let (word, _) = self.palette.parsed();
+                if !SLOW.contains(&word.as_str()) {
+                    return false;
+                }
+                self.palette.input.trim().to_string()
+            }
+            (Focus::Palette, _) => return false,
+            (_, Action::Char('r')) => "refresh".to_string(),
+            (_, Action::Char('C')) => "compare".to_string(),
+            _ => return false,
+        };
+        self.set_status(
+            format!("working: {what} {}", self.theme.glyph("…", "...")),
+            StateKind::Running,
+        );
+        self.dirty = true;
+        true
     }
 
     /// The diagnostic record's overlay: it scrolls, copies, toggles its full form and closes.
@@ -119,6 +184,7 @@ impl App {
             Action::PageUp => *scroll = scroll.saturating_sub(page),
             Action::PageDown => *scroll = scroll.saturating_add(page),
             Action::Home => *scroll = 0,
+            Action::End => *scroll = u16::MAX,
             Action::Char('y') => {
                 self.clipboard = Some(text.clone());
                 self.set_status(
@@ -133,6 +199,7 @@ impl App {
             Action::Escape | Action::Enter | Action::Char('q') => self.report = None,
             _ => {}
         }
+        self.clamp_scroll();
     }
 
     pub(super) fn shortcut(&mut self, c: char) -> bool {
@@ -317,8 +384,17 @@ impl App {
             Action::Escape => self.escape(),
             Action::Enter => {
                 // Select the row's subject, in the event table and the record strip alike.
-                if let Some(id) = self.strip_subjects().get(self.events_cursor).cloned() {
-                    self.dispatch("subject", &id, "key");
+                // A comparison's estimate or eigenvalue row names no subject: `subject ""`
+                // would step to the next one.
+                match self.strip_subjects().get(self.events_cursor).cloned() {
+                    Some(id) if !id.is_empty() => {
+                        self.dispatch("subject", &id, "key");
+                    }
+                    Some(_) => self.set_status(
+                        "this row names no subject: nothing to select",
+                        StateKind::Neutral,
+                    ),
+                    None => {}
                 }
             }
             Action::Char('j') => self.move_events(1),
@@ -342,6 +418,7 @@ impl App {
             Action::Left | Action::Char('h') => *columns = columns.saturating_sub(8),
             Action::Right => *columns = columns.saturating_add(8),
             Action::Home => self.model_scroll = (0, 0),
+            Action::End => *rows = u16::MAX,
             Action::Escape => self.escape(),
             Action::Char(c) => {
                 self.shortcut(c);
@@ -396,6 +473,7 @@ impl App {
                 self.details_scroll = self.details_scroll.saturating_add(self.page() as u16)
             }
             Action::Home => self.details_scroll = 0,
+            Action::End => self.details_scroll = u16::MAX,
             Action::Escape => self.escape(),
             Action::Char(c) => {
                 self.shortcut(c);

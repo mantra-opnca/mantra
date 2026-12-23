@@ -67,6 +67,7 @@ impl App {
                 self.focus,
             ),
         };
+        self.touch();
         self.comparison = Some(ComparisonState {
             project: project_dir,
             comparison,

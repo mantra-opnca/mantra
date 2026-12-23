@@ -305,7 +305,8 @@ impl App {
             {
                 // A row number with nothing typed picks that suggestion; a digit after a
                 // command word is its argument.
-                let index = (d as usize - '0' as usize).saturating_sub(1);
+                // Rows are numbered from 1: `0` is no row.
+                let index = (d as usize - '0' as usize).wrapping_sub(1);
                 let shown = self.palette.suggestions.len().min(SUGGESTION_ROWS);
                 if index < shown {
                     self.palette.selected = index;

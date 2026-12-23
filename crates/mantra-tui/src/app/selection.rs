@@ -70,6 +70,7 @@ impl App {
     /// false). What could not be kept is returned, each with its reason, for the status line.
     pub(super) fn after_selection(&mut self, kept: Option<Kept>, moved: bool) -> Vec<String> {
         let mut notes = Vec::new();
+        self.touch();
         self.events_cursor = 0;
         self.plot_cursor = 0;
         self.monitor_hold = None;
@@ -159,7 +160,7 @@ impl App {
         let count = if self.strip_is_comparison() {
             views::compare::rows(self).2.len()
         } else if self.strip_is_records() {
-            views::records::rows(self).2.len()
+            views::records::keys(self).len()
         } else {
             self.filtered_records().len()
         };
@@ -186,10 +187,9 @@ impl App {
         if self.strip_is_comparison() {
             Vec::new()
         } else if self.strip_is_records() {
-            views::records::rows(self)
-                .2
+            views::records::keys(self)
                 .into_iter()
-                .map(|r| r.source_row as u64)
+                .map(|(_, row)| row as u64)
                 .collect()
         } else {
             self.filtered_records()

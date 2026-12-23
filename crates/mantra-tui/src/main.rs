@@ -145,6 +145,10 @@ fn main() -> Result<()> {
         None => Vec::new(),
     };
     let frames = args.frames;
+    if args.headless.is_none() && !paths.is_empty() && io::stderr().is_terminal() {
+        // Reading comes before the screen: said on the terminal the screen then covers.
+        eprint!("mantra ui: reading {} path(s) ...\r", paths.len());
+    }
     let mut app = App::open(paths.clone(), theme);
     app.jobs_root = args.jobs_root.clone();
     let agent = args.agent.clone().or_else(|| {
@@ -270,7 +274,25 @@ where
             let Some(action) = action else { continue };
             action_name = format!("{action:?}");
             let was_tick = action == Action::Tick;
+            // A command that reads or submits says so on a frame of its own before it runs.
+            if !headless && app.announce(&action) {
+                terminal.draw(|frame| app.render(frame))?;
+            }
             app.handle(action);
+            // Input that queued while this was handled is taken before the frame is drawn,
+            // so a held key never waits behind frames nobody sees.
+            if !headless {
+                let mut drained = 0;
+                while drained < 64 && !app.quit && event::poll(Duration::ZERO)? {
+                    if let Some(next) = mantra_tui::keys::action_for(event::read()?) {
+                        if app.announce(&next) {
+                            terminal.draw(|frame| app.render(frame))?;
+                        }
+                        app.handle(next);
+                    }
+                    drained += 1;
+                }
+            }
             // The diagnostic record's copy: the terminal's clipboard, where it accepts OSC 52.
             if let Some(text) = app.clipboard.take() {
                 if !headless {

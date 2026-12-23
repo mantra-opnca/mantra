@@ -12,10 +12,9 @@ impl App {
                 .map(|r| r.subject.unwrap_or_default())
                 .collect()
         } else if self.strip_is_records() {
-            views::records::rows(self)
-                .2
+            views::records::keys(self)
                 .into_iter()
-                .map(|r| r.subject)
+                .map(|(subject, _)| subject.to_string())
                 .collect()
         } else {
             self.filtered_records()
@@ -29,11 +28,13 @@ impl App {
         let Some(events) = self.selected_entry().and_then(|e| e.events()) else {
             return Vec::new();
         };
+        let k = self.endpoint_filter();
+        let endpoints = self.endpoints();
         events
             .records
             .iter()
             .filter(|r| self.subject.as_ref().is_none_or(|s| &r.subject.0 == s))
-            .filter(|r| self.record_follows_endpoint(r, self.endpoint_filter()))
+            .filter(|r| follows_endpoint(r, k, &endpoints))
             .collect()
     }
 
@@ -77,28 +78,6 @@ impl App {
             Some(k) => Some(k),
             None if self.endpoints_share_a_unit() => None,
             None => Some(0),
-        }
-    }
-
-    /// Whether a record is shown under the endpoint `k`: a dose, a reset or a covariate always; an
-    /// observation-class record when it is the endpoint's (a record naming none is the only
-    /// endpoint's).
-    pub(super) fn record_follows_endpoint(&self, record: &EventRecord, k: Option<usize>) -> bool {
-        let Some(k) = k else { return true };
-        if !matches!(
-            record.event,
-            mantra_api::data::EventKind::Observation { .. }
-                | mantra_api::data::EventKind::CensoredObservation { .. }
-                | mantra_api::data::EventKind::MissingObservation
-                | mantra_api::data::EventKind::ExcludedObservation { .. }
-                | mantra_api::data::EventKind::AggregateObservation { .. }
-        ) {
-            return true;
-        }
-        let endpoints = self.endpoints();
-        match &record.endpoint {
-            Some(id) => endpoints.get(k).is_some_and(|(n, _)| *n == id.0),
-            None => k == 0 && endpoints.len() == 1,
         }
     }
 
@@ -156,8 +135,9 @@ impl App {
         events: &mantra_api::data::CanonicalEventDocument,
     ) -> mantra_api::data::CanonicalEventDocument {
         let k = self.overlay_endpoint();
+        let endpoints = self.endpoints();
         let mut out = events.clone();
-        out.records.retain(|r| self.record_follows_endpoint(r, k));
+        out.records.retain(|r| follows_endpoint(r, k, &endpoints));
         out
     }
 
@@ -253,11 +233,37 @@ impl App {
     }
 
     /// The plot the main panel shows now, as the terminal draws it: the flat view of the figure.
+    /// Built once for a selection and kept until the selection or what it reads moves: the
+    /// frame, the cursor and the strip all ask for it on one key.
     pub fn plot_spec(&self) -> Option<PlotSpec> {
-        self.plot_figure().map(|f| match self.labeller() {
+        let key = format!(
+            "{:?}",
+            (
+                self.epoch(),
+                self.selected,
+                self.view,
+                &self.subject,
+                self.replicate,
+                &self.endpoint,
+                self.residual,
+                self.residual_axis,
+                self.trace_curves,
+                self.labels,
+                self.theme.glyphs,
+                self.comparison.as_ref().map(|c| c.candidate),
+            )
+        );
+        if let Some((held, spec)) = self.plot_cache.borrow().as_ref() {
+            if *held == key {
+                return spec.clone();
+            }
+        }
+        let spec = self.plot_figure().map(|f| match self.labeller() {
             Some(labeller) => plot::flat(&labeller.display(&f).0),
             None => plot::flat(&f),
-        })
+        });
+        *self.plot_cache.borrow_mut() = Some((key, spec.clone()));
+        spec
     }
 
     /// The display labels in force (`labels`): the `greek` rules, spelled in ASCII where the
@@ -358,9 +364,7 @@ impl App {
                     &iterations,
                 ))
             }
-            MainView::Monitor => entry
-                .progress()
-                .map(|p| views::monitor::trace_spec(&p.tail)),
+            MainView::Monitor => entry.progress().map(views::monitor::monitor_figure),
             MainView::Simulation => plot::simulation::simulated_observations(
                 entry.simulation()?,
                 self.subject.as_deref(),
@@ -467,5 +471,30 @@ impl App {
             return None;
         }
         spec.bounds().map(|(x, _)| x)
+    }
+}
+
+/// Whether a record is shown under the endpoint `k` of `endpoints`: a dose, a reset or a
+/// covariate always; an observation-class record when it is the endpoint's (a record naming
+/// none is the only endpoint's).
+fn follows_endpoint(
+    record: &EventRecord,
+    k: Option<usize>,
+    endpoints: &[(String, Option<String>)],
+) -> bool {
+    let Some(k) = k else { return true };
+    if !matches!(
+        record.event,
+        mantra_api::data::EventKind::Observation { .. }
+            | mantra_api::data::EventKind::CensoredObservation { .. }
+            | mantra_api::data::EventKind::MissingObservation
+            | mantra_api::data::EventKind::ExcludedObservation { .. }
+            | mantra_api::data::EventKind::AggregateObservation { .. }
+    ) {
+        return true;
+    }
+    match &record.endpoint {
+        Some(id) => endpoints.get(k).is_some_and(|(n, _)| *n == id.0),
+        None => k == 0 && endpoints.len() == 1,
     }
 }

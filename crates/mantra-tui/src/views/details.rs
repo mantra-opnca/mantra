@@ -7,7 +7,7 @@ use crate::open::Opened;
 use crate::theme::{kind_of_status, StateKind};
 use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Paragraph, Wrap};
+use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
 const KEY: usize = 14;
@@ -755,7 +755,7 @@ fn fit_lines(
         out.push(heading(&format!("Warnings ({})", warnings.len()), theme));
         for warning in warnings {
             out.push(Line::from(Span::styled(
-                format!("△ {warning}"),
+                format!("{} {warning}", theme.state_glyph(StateKind::Warn)),
                 theme.state(StateKind::Warn),
             )));
         }
@@ -947,8 +947,11 @@ fn diagnostics_lines(
         for unavailable in &report.unavailable_residuals {
             out.push(Line::from(Span::styled(
                 format!(
-                    "△ {} unavailable for {} records: {}",
-                    unavailable.residual, unavailable.affected_records, unavailable.reason
+                    "{} {} unavailable for {} records: {}",
+                    theme.state_glyph(StateKind::Warn),
+                    unavailable.residual,
+                    unavailable.affected_records,
+                    unavailable.reason
                 ),
                 theme.state(StateKind::Warn),
             )));
@@ -970,16 +973,18 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         ),
         None => ("details", app.selected_entry().map(|e| e.name())),
     };
-    let lines = lines(app);
     // A pane with more below than it shows says so, and how to reach it.
     let rows = area.height.saturating_sub(2) as usize;
     let width = area.width.saturating_sub(2).max(1) as usize;
-    let needed: usize = lines.iter().map(|l| l.width().max(1).div_ceil(width)).sum();
-    let more = (needed > rows + app.details_scroll as usize).then(|| {
+    let lines = super::wrap_lines(lines(app), width);
+    let max_scroll = lines.len().saturating_sub(rows);
+    app.scroll_max.details.set(max_scroll as u16);
+    let scroll = (app.details_scroll as usize).min(max_scroll);
+    let more = (max_scroll > scroll).then(|| {
         format!(
             " {} {} more (Tab here, then {}) ",
             app.theme.glyph("↓", "v"),
-            needed - rows - app.details_scroll as usize,
+            max_scroll - scroll,
             app.theme.glyph("↓", "down")
         )
     });
@@ -992,7 +997,6 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     }
     let paragraph = Paragraph::new(lines)
         .block(block)
-        .wrap(Wrap { trim: false })
-        .scroll((app.details_scroll, 0));
+        .scroll((scroll as u16, 0));
     frame.render_widget(paragraph, area);
 }

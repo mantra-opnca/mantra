@@ -55,26 +55,40 @@ pub fn trace_spec(tail: &ProgressTail) -> Figure {
     spec
 }
 
-/// An ended job's fit bundle, read: its estimates and its configuration.
+/// An ended job's fit bundle, its estimates and its configuration: read once, when the job
+/// is first seen ended, and kept on the entry (a re-read of the artifact reads it again).
 fn ended_fit_bundle(
     progress: &crate::open::ProgressEntry,
-) -> Option<(serde_json::Value, Option<serde_json::Value>)> {
+) -> Option<&(serde_json::Value, Option<serde_json::Value>)> {
     let state = progress.job_state()?;
     if !state.is_terminal() {
         return None;
     }
-    let (_, files) = progress.job.as_ref()?;
-    let request = files.request.as_ref()?;
-    let mantra_api::jobs::JobResult::Bundle { path } = &request.result else {
-        return None;
-    };
-    let path = std::path::Path::new(path);
-    let read = |name: &str| -> Option<serde_json::Value> {
-        serde_json::from_slice(&std::fs::read(path.join(name)).ok()?).ok()
-    };
-    let estimates = read("estimates.json")?;
-    estimates.get("converged")?.as_bool()?;
-    Some((estimates, read("configuration.json")))
+    progress
+        .ended_result
+        .get_or_init(|| {
+            let (_, files) = progress.job.as_ref()?;
+            let request = files.request.as_ref()?;
+            let mantra_api::jobs::JobResult::Bundle { path } = &request.result else {
+                return None;
+            };
+            let path = std::path::Path::new(path);
+            let read = |name: &str| -> Option<serde_json::Value> {
+                serde_json::from_slice(&std::fs::read(path.join(name)).ok()?).ok()
+            };
+            let estimates = read("estimates.json")?;
+            estimates.get("converged")?.as_bool()?;
+            Some((estimates, read("configuration.json")))
+        })
+        .as_ref()
+}
+
+/// The monitor's trace: the ended fit's own iterations where its result holds more than the
+/// feed sampled, the feed's otherwise. The figure drawn and the one the cursor walks.
+pub fn monitor_figure(progress: &crate::open::ProgressEntry) -> Figure {
+    ended_fit_bundle(progress)
+        .and_then(|(e, _)| result_trace_spec(e, progress.tail.iterations_seen as usize))
+        .unwrap_or_else(|| trace_spec(&progress.tail))
 }
 
 /// The fit's own trace, from its result: every iteration, where the feed holds a sample.
@@ -281,13 +295,9 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         stepper_area,
     );
     let bundle = ended_fit_bundle(progress);
-    let result_iterations = bundle
-        .as_ref()
-        .and_then(|(e, _)| e.get("iterations").and_then(|i| i.as_array()).map(Vec::len));
-    let figure = bundle
-        .as_ref()
-        .and_then(|(e, _)| result_trace_spec(e, tail.iterations_seen as usize))
-        .unwrap_or_else(|| trace_spec(tail));
+    let result_iterations =
+        bundle.and_then(|(e, _)| e.get("iterations").and_then(|i| i.as_array()).map(Vec::len));
+    let figure = monitor_figure(progress);
     let spec = mantra_api::plot::flat(&figure);
     super::plot::render(
         frame,

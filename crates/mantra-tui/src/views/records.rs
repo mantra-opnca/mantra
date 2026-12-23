@@ -37,8 +37,45 @@ fn opt(value: Option<f64>) -> String {
     value.map(fmt_num).unwrap_or_else(|| "—".into())
 }
 
+/// The subject and source row of every record the strip lists, in its order: what the cursor
+/// and the selection need, with no cell built.
+pub fn keys(app: &App) -> Vec<(&str, usize)> {
+    let Some(entry) = app.selected_entry() else {
+        return Vec::new();
+    };
+    if let Some(report) = entry.simulation() {
+        return report
+            .records
+            .iter()
+            .filter(|r| {
+                app.subject.as_ref().is_none_or(|s| &r.subject.0 == s)
+                    && app.replicate.is_none_or(|k| r.replicate == k)
+            })
+            .map(|r| (r.subject.0.as_str(), r.source_row))
+            .collect();
+    }
+    if let Some(report) = entry.diagnostics() {
+        return report
+            .residuals
+            .iter()
+            .filter(|r| app.subject.as_ref().is_none_or(|s| &r.subject.0 == s))
+            .map(|r| (r.subject.0.as_str(), r.source_row))
+            .collect();
+    }
+    Vec::new()
+}
+
 /// The rows of the selected artifact's records after the subject and replicate filters.
 pub fn rows(app: &App) -> (Vec<&'static str>, Vec<Constraint>, Vec<StripRow>) {
+    rows_in(app, 0..usize::MAX)
+}
+
+/// The rows of `range` among the listed records, built: a frame builds the ones it shows.
+pub fn rows_in(
+    app: &App,
+    range: std::ops::Range<usize>,
+) -> (Vec<&'static str>, Vec<Constraint>, Vec<StripRow>) {
+    let take = range.end.saturating_sub(range.start);
     let theme = &app.theme;
     let Some(entry) = app.selected_entry() else {
         return (Vec::new(), Vec::new(), Vec::new());
@@ -51,6 +88,8 @@ pub fn rows(app: &App) -> (Vec<&'static str>, Vec<Constraint>, Vec<StripRow>) {
                 app.subject.as_ref().is_none_or(|s| &r.subject.0 == s)
                     && app.replicate.is_none_or(|k| r.replicate == k)
             })
+            .skip(range.start)
+            .take(take)
             .map(|r| {
                 let (word, role, kind) = state_of(r.record_state);
                 let glyph = theme.glyph(role.glyph(), role.ascii());
@@ -97,6 +136,8 @@ pub fn rows(app: &App) -> (Vec<&'static str>, Vec<Constraint>, Vec<StripRow>) {
             .residuals
             .iter()
             .filter(|r| app.subject.as_ref().is_none_or(|s| &r.subject.0 == s))
+            .skip(range.start)
+            .take(take)
             .map(|r| {
                 let (word, role, state) = state_of(r.record_state);
                 let glyph = theme.glyph(role.glyph(), role.ascii());
@@ -146,7 +187,7 @@ pub fn rows(app: &App) -> (Vec<&'static str>, Vec<Constraint>, Vec<StripRow>) {
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let theme = &app.theme;
     let focused = app.focus == Focus::Events;
-    let (header, widths, rows) = rows(app);
+    let count = keys(app).len();
     let title = if app.selected_entry().and_then(|e| e.simulation()).is_some() {
         "simulated records"
     } else {
@@ -154,17 +195,16 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     };
     let mut context = match &app.subject {
         Some(subject) => format!(
-            "subject {subject} {} {} records",
+            "subject {subject} {} {count} records",
             theme.glyph("·", "-"),
-            rows.len()
         ),
-        None => format!("{} records", rows.len()),
+        None => format!("{count} records"),
     };
     if let Some(k) = app.replicate {
         context = format!("replicate {k} {} {context}", theme.glyph("·", "-"));
     }
     let block = panel(title, Some(context), focused, theme);
-    if rows.is_empty() {
+    if count == 0 {
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled("no records", theme.dim()))).block(block),
             area,
@@ -172,21 +212,10 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         return;
     }
     let inner_rows = area.height.saturating_sub(3) as usize;
-    let cursor = app.events_cursor.min(rows.len() - 1);
-    let start = if inner_rows == 0 {
-        cursor
-    } else {
-        cursor
-            .saturating_sub(inner_rows / 2)
-            .min(rows.len().saturating_sub(inner_rows))
-    };
-    let end = (start + inner_rows.max(1)).min(rows.len());
-    let table_rows: Vec<Row> = rows
-        .into_iter()
-        .skip(start)
-        .take(end - start)
-        .map(|r| Row::new(r.cells))
-        .collect();
+    let cursor = app.events_cursor.min(count - 1);
+    let (start, end) = super::window_of(cursor, count, inner_rows);
+    let (header, widths, rows) = rows_in(app, start..end);
+    let table_rows: Vec<Row> = rows.into_iter().map(|r| Row::new(r.cells)).collect();
     let table = Table::new(table_rows, widths)
         .header(Row::new(header).style(theme.dim()))
         .block(block)

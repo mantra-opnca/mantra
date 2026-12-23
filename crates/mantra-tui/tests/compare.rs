@@ -259,7 +259,7 @@ fn a_project_opens_its_runs_from_the_store_and_two_marked_runs_compare() {
         shown.contains("null cutoff") && shown.contains("full observed Laplace Hessian"),
         "{shown}"
     );
-    assert!(shown.contains("1e"), "a log axis: {shown}");
+    assert!(shown.contains("(log)"), "a log axis: {shown}");
     assert!(
         shown.contains("METRIC SPECTRA") && shown.contains("A cutoff"),
         "{shown}"

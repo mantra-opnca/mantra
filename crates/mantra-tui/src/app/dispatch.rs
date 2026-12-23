@@ -40,7 +40,9 @@ impl App {
     /// says how it ended, and the journal keeps it. True when it ran.
     pub fn dispatch(&mut self, id: &str, argument: &str, source: &'static str) -> bool {
         self.fell_back = false;
+        self.touch();
         let result = self.run_command(id, argument);
+        self.touch();
         // Whatever the command opened is watched from now.
         self.stamp_files(false);
         let (ok, message) = match result {

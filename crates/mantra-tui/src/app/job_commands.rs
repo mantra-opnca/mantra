@@ -8,7 +8,7 @@ impl App {
         let explicit = if argument.is_empty() {
             self.jobs_root.clone()
         } else {
-            Some(PathBuf::from(argument))
+            Some(expand_home(argument.trim()))
         };
         let root = jobs::jobs_root(
             explicit.as_deref(),
@@ -153,6 +153,10 @@ impl App {
         .flatten()
         .collect();
         self.paths.retain(|p| !opened_as.contains(p));
+        for file in entry.watched_files() {
+            self.stamps.remove(&file);
+            self.changed_on_disk.remove(&file);
+        }
         self.selected = self.selected.min(self.opened.len().saturating_sub(1));
         self.after_selection(None, true);
         Ok(if was_job {

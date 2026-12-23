@@ -37,6 +37,7 @@ impl App {
         let Some(id) = id else {
             state.figure = None;
             self.figures = Some(state);
+            self.touch();
             return Ok(format!(
                 "{label} ({position}) has no figure yet: `plotset render` draws it"
             ));
@@ -55,6 +56,7 @@ impl App {
         );
         state.figure = Some((figure, manifest));
         self.figures = Some(state);
+        self.touch();
         self.view = MainView::Figure;
         self.focus = Focus::Plot;
         self.plot_cursor = 0;
@@ -158,7 +160,7 @@ impl App {
             .as_ref()
             .and_then(|f| f.figure.as_ref())
             .ok_or("export: show a project figure first (`figure ID` or `plotset NAME`)")?;
-        let path = PathBuf::from(argument.trim());
+        let path = expand_home(argument.trim());
         let format = match path.extension().and_then(|e| e.to_str()) {
             Some("svg") => plot::RenderFormat::Svg,
             Some("png") => plot::RenderFormat::Png,

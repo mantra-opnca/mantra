@@ -21,7 +21,7 @@ use mantra_api::project::{
 use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
+use ratatui::widgets::{Block, Clear, Paragraph};
 use ratatui::Frame;
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -312,6 +312,31 @@ impl ComparisonState {
     }
 }
 
+/// The furthest each scrolling page can go: written by the frame that drew it (a view holds
+/// the workspace by shared reference), read by the next key.
+#[derive(Debug)]
+pub(crate) struct ScrollMax {
+    pub details: std::cell::Cell<u16>,
+    pub help: std::cell::Cell<u16>,
+    pub report: std::cell::Cell<u16>,
+    pub page_rows: std::cell::Cell<u16>,
+    pub page_columns: std::cell::Cell<u16>,
+}
+
+impl Default for ScrollMax {
+    /// Before a frame measured anything, nothing is held back.
+    fn default() -> Self {
+        let open = || std::cell::Cell::new(u16::MAX);
+        Self {
+            details: open(),
+            help: open(),
+            report: open(),
+            page_rows: open(),
+            page_columns: open(),
+        }
+    }
+}
+
 /// One command the workspace ran, with where it came from and how it ended: what the status
 /// line said, kept so a confusing sequence can be reported and replayed (`report`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -489,6 +514,11 @@ pub struct App {
     disk_ticks: u32,
     /// Whether the command running now had to fall back on something it could not keep.
     fell_back: bool,
+    /// Counts every change to what the views derive from (the opened artifacts, a comparison,
+    /// a figure, a draft): what is derived is kept until it moves (`touch`).
+    epoch: std::cell::Cell<u64>,
+    plot_cache: std::cell::RefCell<Option<(String, Option<PlotSpec>)>>,
+    pub(crate) page_cache: std::cell::RefCell<Option<(String, Result<String, String>)>>,
     pub status: String,
     pub status_kind: StateKind,
     pub dirty: bool,
@@ -496,6 +526,8 @@ pub struct App {
     pub help: bool,
     pub help_scroll: u16,
     pub details_scroll: u16,
+    /// The furthest each scroll offset can go, as the last frame measured it.
+    pub(crate) scroll_max: ScrollMax,
     pub size: (u16, u16),
     pub version: &'static str,
 }
@@ -553,6 +585,9 @@ impl App {
             changed_on_disk: Default::default(),
             disk_ticks: 0,
             fell_back: false,
+            epoch: std::cell::Cell::new(0),
+            plot_cache: std::cell::RefCell::new(None),
+            page_cache: std::cell::RefCell::new(None),
             status: String::new(),
             status_kind: StateKind::Neutral,
             dirty: true,
@@ -560,6 +595,7 @@ impl App {
             help: false,
             help_scroll: 0,
             details_scroll: 0,
+            scroll_max: ScrollMax::default(),
             size: (0, 0),
             version: env!("CARGO_PKG_VERSION"),
         };
@@ -591,7 +627,18 @@ impl App {
 
     /// Records every watched file as it is now; `again` forgets what was recorded first (a
     /// re-read), otherwise only files not seen before are recorded (an open).
+    /// What the views derived is no longer what they would derive: called wherever an
+    /// artifact, a comparison, a figure or a draft changed.
+    pub(crate) fn touch(&self) {
+        self.epoch.set(self.epoch.get().wrapping_add(1));
+    }
+
+    pub(crate) fn epoch(&self) -> u64 {
+        self.epoch.get()
+    }
+
     fn stamp_files(&mut self, again: bool) {
+        self.touch();
         if again {
             self.stamps.clear();
             self.changed_on_disk.clear();
@@ -803,6 +850,7 @@ impl App {
         }
         if changed {
             self.dirty = true;
+            self.touch();
         }
         // A held record that left the feed's window cannot be held any more.
         if let Some(held) = self.monitor_hold {

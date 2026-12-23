@@ -186,14 +186,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     }
     let inner_rows = area.height.saturating_sub(3) as usize; // borders and header
     let cursor = app.events_cursor.min(records.len() - 1);
-    let start = if inner_rows == 0 {
-        cursor
-    } else {
-        cursor
-            .saturating_sub(inner_rows / 2)
-            .min(records.len().saturating_sub(inner_rows))
-    };
-    let end = (start + inner_rows.max(1)).min(records.len());
+    let (start, end) = super::window_of(cursor, records.len(), inner_rows);
     let rows: Vec<Row> = records[start..end]
         .iter()
         .map(|record| {

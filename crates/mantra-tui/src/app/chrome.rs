@@ -37,10 +37,18 @@ impl App {
                     self.focus == Focus::Details,
                     &self.theme,
                 );
-                let paragraph = Paragraph::new(views::monitor::inspector_lines(self))
+                let lines = views::wrap_lines(
+                    views::monitor::inspector_lines(self),
+                    inspector.width.saturating_sub(2) as usize,
+                );
+                let max_scroll = lines
+                    .len()
+                    .saturating_sub(inspector.height.saturating_sub(2) as usize)
+                    as u16;
+                self.scroll_max.details.set(max_scroll);
+                let paragraph = Paragraph::new(lines)
                     .block(block)
-                    .wrap(Wrap { trim: false })
-                    .scroll((self.details_scroll, 0));
+                    .scroll((self.details_scroll.min(max_scroll), 0));
                 frame.render_widget(paragraph, inspector);
             } else {
                 views::details::render(frame, inspector, self);
@@ -60,7 +68,8 @@ impl App {
                 self.theme.glyph("·", "-"),
             );
             let lines: Vec<Line> = text.lines().map(|l| Line::from(l.to_string())).collect();
-            self.render_overlay(frame, frame_layout.body, &title, lines, *scroll);
+            let max = self.render_overlay(frame, frame_layout.body, &title, lines, *scroll);
+            self.scroll_max.report.set(max);
         }
         self.dirty = false;
     }
@@ -286,7 +295,7 @@ impl App {
             key("Tab / Shift+Tab".into(), "next / previous panel; in the palette, Tab fills the highlighted command"),
             key("Ctrl+P or :".into(), "the palette"),
             key("Enter".into(), "palette: fill the highlighted command, then run it (one that takes an argument waits); runs: details; events: the row's subject"),
-            key("1 … 9".into(), "palette, nothing typed: fill that row's command"),
+            key(format!("1 {} {SUGGESTION_ROWS}", g("…", "to")), "palette, its list shown and nothing typed: fill that row's command"),
             key(format!("{} {} j k", g("↑", "up"), g("↓", "down")), "move in a list, scroll the details or this help"),
             key("Esc".into(), "every subject while one is selected, else the palette (in the palette: clear, then leave)"),
             key("/".into(), "search the runs"),
@@ -434,6 +443,7 @@ impl App {
         let lines = self.help_lines(width.saturating_sub(2) as usize);
         let visible = area.height.saturating_sub(4) as usize;
         let last = lines.len().saturating_sub(visible);
+        self.scroll_max.help.set(last as u16);
         let top = (self.help_scroll as usize).min(last);
         let place = format!(
             "lines {}–{} of {}",
@@ -457,7 +467,7 @@ impl App {
         title: &str,
         lines: Vec<Line>,
         scroll: u16,
-    ) {
+    ) -> u16 {
         let theme = &self.theme;
         // Never larger than the screen, however small the terminal is.
         let width = area.width.saturating_sub(2).clamp(1, 110).min(area.width);
@@ -484,5 +494,6 @@ impl App {
             Paragraph::new(lines).block(block).scroll((scroll, 0)),
             popup,
         );
+        max_scroll
     }
 }
