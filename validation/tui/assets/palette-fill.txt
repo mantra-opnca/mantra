@@ -4,7 +4,8 @@
 │▸ 1 plot       show a plot: observations, timeline, fit (the trace), simulation, residuals or shrinkage (observations|timeline|fit|simul… │
 │  2 plotset    show a project plotset's figures in turn (figure next/prev); `render` draws it first, recording the figures that changed … │
 │  3 evaluate-population prepare a population evaluation of the selected model and events as a request (see `fit`) ([--FLAG VALUE...])     │
-│  4 replicate  unavailable: the selected artifact is not a simulation report                                                              │
+│  4 panel      unavailable: the figure shown has one panel                                                                                │
+│  5 replicate  unavailable: the selected artifact is not a simulation report                                                              │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ┌ RUNS ─── 1 of 1 · as opened ┐┌ OBSERVATIONS · LAPLACECONTINUOUS ──────────────────────────────────┐┌ DETAILS ─── run-20261220073453-9607 ┐
 │▸ 001 run-20261220073453-9607││○ observed (64)                                                     ││── GENERAL                           █
@@ -21,7 +22,7 @@
 │                             ││2 ○                                                                 ││record         simple-01 row 1       █
 │                             ││  ○                    ○                                            ││ipred          0.9231                █
 │                             ││  ○                    ○                                            ││pred           1.2518                █
-│                             ││1 ○                    ○          ○                                 ││command        fit                   █
+│                             ││1 ○                    ○          ○                                 ││command        fit                   │
 │                             ││  ⡇                               ○                                 ││created        2026-12-20T07:34:53Z  │
 │                             ││  ⡇                               ○                                ○││engine         0.1.0                 │
 │                             ││  ⡇                                                                ○││── VERIFICATION                      │
@@ -40,6 +41,5 @@
 │                             ││simple-01    4.0000 ○ observed   2.2819                            5││  of 8                               │
 │                             ││simple-01    8.0000 ○ observed   1.1878                            6││gradient       full implicit closure │
 │                             ││simple-01   12.0000 ○ observed   0.5874                            7││── OBJECTIVE TERMS                   │
-│                             ││simple-01   24.0000 ○ observed   0.0669                            8││each term at its own level, never    │
-└─────────────────────────────┘└────────────────────────────────────────────────────────────────────┘└─────── ↓ 45 more (Tab here, then ↓) ┘
+└─────────────────────────────┘└────────────────────────────────────────────────────────────────────┘└─────── ↓ 46 more (Tab here, then ↓) ┘
  q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ Enter navigate │ v view │ Esc back                                             opened 1

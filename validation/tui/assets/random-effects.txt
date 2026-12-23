@@ -1,0 +1,45 @@
+ mantra ui │ run-20261220073453-9607 · bundle · completed · random effects                                                           v0.1.0
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│> type a command: fit, open, compare, model, decide, help · Enter lists every one · Tab to the panels, where keys like m, C and n act     │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ RUNS ─── 1 of 1 · as opened ┐┌ 1/3 · DISTRIBUTION OF THE ETA ESTIMATES (EFFECT = ETA_CL) ─────────┐┌ DETAILS ─── run-20261220073453-9607 ┐
+│▸ 001 run-20261220073453-9607││▒ histogram (3)  ─ prior N(0, omega) (201)                          ││── GENERAL                           █
+│      ✓ completed · bundle   ││                         ⢸                                          ││name                                 █
+│      fit · 2026-12-20 07:34 ││                         ⢸      ⢀⠖⠉⠉⠲⡀                              ││  run-20261220073453-9607            █
+│                             ││                         ⢸     ⡠⠃    ⠘⢄                             ││kind           bundle                █
+│                             ││3                        ⢸    ⡰⠁      ⠈⢆                            ││execution      ✓ completed           █
+│                             ││                         ▒   ⡠⠃        ⠘⢄  ▀⡄                       ││path                                 █
+│                             ││                         ⢸  ⢀⠇          ⠸⡀  ⡇                       ││  validation/run-bundle/golden_bundle█
+│                             ││                         ⢸  ⡇            ⢸  ⡇                       ││── PLOT CURSOR                       █
+│                             ││                         ⢸ ⡜              ⢣ ⡇                       ││series         histogram             █
+│                             ││                         ⢸⡰⠁              ⠈⢆⡇                       ││x              -0.1321               █
+│                             ││2                        ⢸⠇       ▀⡄       ⠸⡇                       ││y              2.8293                █
+│                             ││                         ⣸         ⡇        ⣇                       ││command        fit                   █
+│                             ││                        ⢸⢸         ⡇        ⡇⡇                      ││created        2026-12-20T07:34:53Z  █
+│                             ││                       ⢰⠁⢸         ⡇        ⡇⠈⡆                     ││engine         0.1.0                 █
+│                             ││                      ⢠⠃ ⢸         ⡇        ⡇ ⠘⡄                    ││── VERIFICATION                      █
+│                             ││1                    ⢠⠊  ⢸         ⡇        ⡇  ⠑⡄                   ││bundle         ✓ valid               █
+│                             ││                    ⢠⠊   ⢸         ⡇        ⡇   ⠑⡄                  ││files          9 verified            █
+│                             ││                   ⡰⠁    ⢸         ⡇        ⡇    ⠈⢆                 ││── FIT                               █
+│                             ││                 ⢀⠜      ⢸         ⡇        ⡇      ⠣⡀               ││objective      LaplaceContinuous     █
+│                             ││               ⣀⠔⠁       ⢸         ⡇        ⡇       ⠈⠢⣀             ││convergence    ✓ converged           │
+│                             ││  ⣀⣀⣀⣀⣀⣀⣀⣀⡤⠤⠔⠒⠉          ⢸         ⡇        ⡇          ⠉⠒⠢⠤⢤⣀⣀⣀⣀⣀⣀⣀⣀││value          -32.9843              │
+│                             ││                         ⢸                                          ││iterations     7 (0 rejected)        │
+│                             ││    -0.4          -0.2           0.0            0.2           0.4   ││gradient norm  4.519e-8              │
+│                             ││eta (empirical Bayes estimate) -0.4605 density 0.0012 … 3.46… 0.4605││optimizer                            │
+│                             ││[n = 8; SD shrinkage -4%; histogram: rectangles drawn as bars at th…││  riemannian_trust_region_product_   │
+│                             │└────────────────────────────────────────────────────────────────────┘│  manifold                           │
+│                             │┌ EVENTS ─────────────────────────────────────────────── row 1 of 72 ┐│subjects       8 evaluated, 0 failed │
+│                             ││subject        time state        value                           row││  of 8                               │
+│                             ││simple-01         0 ↑ dose       100.0                             0││gradient       full implicit closure │
+│                             ││simple-01    0.2500 ○ observed   0.8792                            1││── OBJECTIVE TERMS                   │
+│                             ││simple-01    0.5000 ○ observed   1.6591                            2││each term at its own level, never    │
+│                             ││simple-01    1.0000 ○ observed   2.4800                            3││  apportioned; an endpoint's is its  │
+│                             ││simple-01    2.0000 ○ observed   3.0082                            4││  conditional NLL at the joint mode  │
+│                             ││simple-01    4.0000 ○ observed   2.2819                            5││status         available             │
+│                             ││simple-01    8.0000 ○ observed   1.1878                            6││endpoint DV                -79.5426  │
+│                             ││simple-01   12.0000 ○ observed   0.5874                            7││random effect prior (subject)        │
+│                             ││simple-01   24.0000 ○ observed   0.0669                            8││  -11.8152                           │
+│                             ││simple-02         0 ↑ dose       100.0                             9││laplace correction (subject)         │
+└─────────────────────────────┘└────────────────────────────────────────────────────────────────────┘└─────── ↓ 38 more (Tab here, then ↓) ┘
+ q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ Enter navigate │ v view │ Esc back                                 plot: random effects

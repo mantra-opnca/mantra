@@ -552,6 +552,21 @@ crates/
                        The workspace follows one endpoint or all (`endpoint`, `E`, #423), each with
                        the id and unit the model declares; the observation overlay never puts two
                        units on one axis.
+                       The source is `app/` (one file per command family behind `dispatch.rs`; `derive.rs`
+                       caches the built figure per selection), `views/`, `open.rs` (what a path is),
+                       `check.rs` and `request.rs`. A fit is named by its own record (`map(...)`, a
+                       penalized or segmented law), never defaulted; a stage or pipeline result has a
+                       page per kind (`views/stage.rs`: a bound is a bound, a posterior sample is never
+                       converged). A diagnostics report is also drawn by `mantra plot`'s gof, histogram,
+                       QQ and random-effects builders; a figure of several panels shows one at a time
+                       (`panel`). A predictive check's summary and a figure file open on their figure,
+                       and any other contract of role `output` on a page of its own fields with the
+                       figures a `mantra plot` command draws from the file (`check.rs`: `REPORT_PLOTS`,
+                       held to checked-in reports by `tests/reports.rs`). `request COMMAND` prepares a
+                       request for any command the command catalog lists as reading a model and events
+                       and writing `--bundle` or `--output`; no second list is kept. `export` of a view
+                       is `mantra plot render` in process. Mouse, paging, in-panel search and palette
+                       history are in `pointer.rs`, `searching.rs` and `palette.rs`.
                        `validation/tui/` holds the walkthroughs, the cold-user defect
                        tables and the terminal matrix (`just tui-terminal`)
   support              shared test source included by tests (`evidence_provenance.rs`,

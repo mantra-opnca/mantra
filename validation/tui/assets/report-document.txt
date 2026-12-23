@@ -1,0 +1,45 @@
+ mantra ui │ oral_monte_carlo.report.json · identifiability report · opened · result                                                 v0.1.0
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│> type a command: fit, open, compare, model, decide, help · Enter lists every one · Tab to the panels, where keys like m, C and n act     │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ RUNS ─────── 1 of 1 · as opened ┐┌ RESULT ──────────────── mantra.identifiability-report/v1alpha1 ┐┌ DETAILS ─ oral_monte_c….report.json ┐
+│▸ 001 oral_monte_ca…o.report.json││── IDENTIFIABILITY REPORT                                       █│── GENERAL                           │
+│      · opened · identifiability…││schema                 mantra.identifiability-report/v1alpha1   █│name                                 │
+│                                 ││contract               identifiability-report (output)          █│  oral_monte_carlo.report.json       │
+│                                 ││status                 ok                                       █│kind           identifiability report│
+│                                 ││state                  locally_identified_at_tested_points      █│execution      · opened              │
+│                                 ││mode                   pre_fit_design                           █│path                                 │
+│                                 ││denominators: points assessed 1                                 █│  validation/identifiability_design/ │
+│                                 ││denominators: points failed 0                                   █│  reports/oral_monte_carlo.report.   │
+│                                 ││denominators: points indeterminate 0                            █│  json                               │
+│                                 ││denominators: points requested 1                                █│── IDENTIFIABILITY REPORT            │
+│                                 ││diagnostics            0 entries                                █│schema                               │
+│                                 ││lineage: engine version 0.1.0                                   █│  mantra.identifiability-report/     │
+│                                 ││lineage: event fingerprint                                      █│  v1alpha1                           │
+│                                 ││  ff2f096b2cb061d96dd006274ed6e652810e026ea5c35fdb246cb407c4c9cf█│contract                             │
+│                                 ││  1b                                                            █│  identifiability-report (output)    │
+│                                 ││lineage: model hash                                             █│status          ok                   │
+│                                 ││  9050dd6407224d4e9d10981f7a65b545879d97f7cf9772ea14a0ec3e94ed1e││state                                │
+│                                 ││  a2                                                            ││  locally_identified_at_tested_points│
+│                                 ││lineage: request hash                                           ││mode            pre_fit_design       │
+│                                 ││  bc1e5473b67e9e890b644713dbbe8f90cfebb39c7de6a41512dbb6fefe75c5││denominators: points assessed 1      │
+│                                 ││  df                                                            ││denominators: points failed 0        │
+│                                 ││operator: censoring treatment BLQ/M3 records simulated below    ││denominators: points indeterminate 0 │
+│                                 ││  LLOQ and evaluated via declared likelihood tail integral      ││denominators: points requested 1     │
+│                                 ││operator: chart        log-positive                             ││diagnostics     0 entries            │
+│                                 ││operator: expectation  Monte Carlo expectation over 60          ││lineage: engine version 0.1.0        │
+│                                 ││  stochastic population data realizations: E_{Y ~ p(Y|theta)} [ ││lineage: event fingerprint           │
+│                                 ││  score score^T ]                                               ││  ff2f096b2cb061d96dd006274ed6e652810│
+│                                 ││operator: factorization status spd_cholesky                     ││  e026ea5c35fdb246cb407c4c9cf1b      │
+│                                 ││operator: kind         monte_carlo_expected_fim                 ││`plot result` is the document's page:│
+│                                 ││operator: missing treatment excluded from likelihood with       ││  every field, its tables and notes  │
+│                                 ││  explicit zero contribution                                    ││                                     │
+│                                 ││operator: observation model continuous_additive_normal          ││                                     │
+│                                 ││operator: parameters   [log_CL, log_V, log_Ka]                  ││                                     │
+│                                 ││operator: positive semidefinite by construction true            ││                                     │
+│                                 ││operator: random effect treatment marginalized via Laplace      ││                                     │
+│                                 ││  approximation per replicate; conditional mode differentiated  ││                                     │
+│                                 ││  via implicit function theorem                                 ││                                     │
+│                                 ││operator: regularization 0                                      ││                                     │
+└─────────────────────────────────┘└────────────────────────────────────────────────────────────────┘└─────────────────────────────────────┘
+ q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ Enter navigate │ v view │ Esc back                                             opened 1

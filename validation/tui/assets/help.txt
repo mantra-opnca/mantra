@@ -3,7 +3,7 @@
 │>                                                                    ↑↓ select · Enter details · / search · v view · n/p subject · q quit │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ┌ RUNS ─── 1 of 1 · as opened ┐┌ OBSERVATIONS · LAPLACECONTINUOUS ──────────────────────────────────┐┌ DETAILS ─── run-20261220073453-9607 ┐
-│▸ 001 run-2026┌ help · lines 1–36 of 109 · ↑↓ PgUp PgDn Home End · Esc closes ─────────────────────────────────────────────┐              █
+│▸ 001 run-2026┌ help · lines 1–36 of 112 · ↑↓ PgUp PgDn Home End · Esc closes ─────────────────────────────────────────────┐              █
 │      ✓ comple│This panel: runs                                                                                            █              █
 │      fit · 20│↑ ↓               select an artifact (selected: run-20261220073453-9607); the subject and view come along w…█07            █
 │              │Enter             the details of run-20261220073453-9607                                                    █              █
@@ -38,8 +38,8 @@
 │              │                                                                                                            │              │
 │              │Plot panel                                                                                                  │vel, never    │
 │              │← → [ ] h         cursor over the points; the point is highlighted and the strip follows it                 │int's is its  │
-│              │+ / -             zoom the time window in / out about the cursor                                            │e joint mode  │
-│              │< / >             pan the time window by a quarter                                                          │e             │
+│              │} / {             next / previous panel of a figure of several (any panel; `panel N`)                       │e joint mode  │
+│              │+ / -             zoom the time window in / out about the cursor                                            │e             │
 │              └────────────────────────────────────────────────────────────────────────────────────────────────────────────┘    -79.5426  │
 └─────────────────────────────┘└────────────────────────────────────────────────────────────────────┘└─────── ↓ 41 more (Tab here, then ↓) ┘
  q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ Enter navigate │ v view │ Esc back                                             opened 1

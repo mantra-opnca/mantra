@@ -193,7 +193,7 @@ drops colour and `ascii` the Unicode glyphs too). The action names are `tab`, `b
 
 ```sh
 # assets/compare.txt
-./target/release/mantra-ui --headless 140x45 --theme none --project validation/project/fixtures/store \
+./target/debug/mantra-ui --headless 140x45 --theme none --project validation/project/fixtures/store \
   --script "tab,char:m,down,char:m,down,char:m,down,char:m,char:C,tab,tab" --dump > validation/tui/assets/compare.txt
 
 # assets/results-explorer.txt: the golden bundle, subject simple-01, the observations
@@ -201,25 +201,40 @@ drops colour and `ascii` the Unicode glyphs too). The action names are `tab`, `b
 #  ",palette,type:window 0 4,enter,tab,tab"; fit-trace.txt is "tab,char:f,right,right,right";
 #  help.txt "tab,char:?";
 #  palette-fill.txt "char:p,char:l")
-./target/release/mantra-ui --headless 140x45 --theme none validation/run-bundle/golden_bundle \
+./target/debug/mantra-ui --headless 140x45 --theme none validation/run-bundle/golden_bundle \
   --script "type:subject simple-01,enter,tab,tab,char:o" --dump
 
 # assets/model-map.txt: a model file on its own, its map
-./target/release/mantra-ui --headless 140x45 --theme none fixtures/parent_metabolite_enterohepatic.model.json \
+./target/debug/mantra-ui --headless 140x45 --theme none fixtures/parent_metabolite_enterohepatic.model.json \
   --script "type:model map,enter" --dump
 
 # assets/model-draft.txt: two edits of a copy of a fixture, on the draft page (nothing is written)
 cp fixtures/one_compartment_oral.model.json /tmp/oral.model.json
-./target/release/mantra-ui --headless 140x45 --theme none /tmp/oral.model.json \
+./target/debug/mantra-ui --headless 140x45 --theme none /tmp/oral.model.json \
   --script "type:model set-parameter CL --value 5,enter,palette,type:model add-parameter WT_EXP 0.75 --unit 1 --domain real,enter" --dump
 
 # assets/diagnostic-record.txt: a refused key under a comparison, then `report`
-./target/release/mantra-ui --headless 140x45 --theme none --project validation/project/fixtures/store \
+./target/debug/mantra-ui --headless 140x45 --theme none --project validation/project/fixtures/store \
   --script "tab,char:m,down,down,down,char:m,char:C,char:N,palette,type:report,enter" --dump
 
 # assets/narrow-ascii.txt: 60x20, one column, ASCII glyphs
-./target/release/mantra-ui --headless 60x20 --theme ascii validation/run-bundle/golden_bundle --dump
+./target/debug/mantra-ui --headless 60x20 --theme ascii validation/run-bundle/golden_bundle --dump
+
+# assets/predictive-check.txt: a VPC summary on its figure, the second stratum's panel
+./target/debug/mantra-ui --headless 140x45 --theme none validation/vpc/reports/summaries/binless_aqr_stratified.json \
+  --script "type:panel next,enter" --dump
+
+# assets/random-effects.txt: the golden bundle's subject-level estimates over the prior's density
+./target/debug/mantra-ui --headless 140x45 --theme none validation/run-bundle/golden_bundle \
+  --script "type:plot random-effects,enter" --dump
+
+# assets/report-document.txt: an identifiability report on the page of its own fields
+./target/debug/mantra-ui --headless 140x45 --theme none \
+  validation/identifiability_design/reports/oral_monte_carlo.report.json --dump
 ```
+
+The screenshots are text, so either build writes the same bytes; the debug build is the one
+`just check` leaves in `target/`.
 
 `just tui-stage0-measure` runs the measured workloads this way and `just tui-terminal` the
 real-terminal rows through tmux; both render the tables below.
@@ -255,6 +270,15 @@ real-terminal rows through tmux; both render the tables below.
   draws, so no interval is declared) on an axis in units of the reference's standard deviation,
   the side-by-side table for A and B with `b`/`B` to move it to D, and the inspector's
   checklist, verdicts and the exploration (C) listed indeterminate.
+- [`assets/predictive-check.txt`](assets/predictive-check.txt): a VPC summary opened on its
+  own: the figure `mantra plot vpc` builds, one stratum's panel at a time (`2/2`), the main
+  column to itself, the document's replicates and strata in the inspector.
+- [`assets/random-effects.txt`](assets/random-effects.txt): `plot random-effects` on the golden
+  bundle, the first effect's panel of three: the estimates' histogram over the prior's density.
+- [`assets/report-document.txt`](assets/report-document.txt): an identifiability report under the
+  catalog's name for it: its status, the points assessed, failed and indeterminate, and the
+  information operator's expectation, chart and random-effect treatment, each the document's
+  own field.
 - [`assets/live-monitor.txt`](assets/live-monitor.txt): the monitor over the progress stream of
   the measured fit, written by `just tui-stage0-measure`: the phase stepper, the trace, the
   progress records, execution state beside scientific state.

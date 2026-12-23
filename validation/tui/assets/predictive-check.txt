@@ -1,0 +1,45 @@
+ mantra ui │ binless_aqr_stratified.json · VPC summary · opened · document figure                                                    v0.1.0
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│> type a command: fit, open, compare, model, decide, help · Enter lists every one · Tab to the panels, where keys like m, C and n act     │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ RUNS ─────── 1 of 1 · as opened ┐┌ 2/2 · VPC · DV (STRATUM = WT >= 70) ───────────────────────────┐┌ DETAILS ─ binless_aqr_…atified.json ┐
+│▸ 001 binless_aqr_stratified.json││─ simulated 5th and 95th percentiles WT >= 70 (lower) (98)      ││── GENERAL                           █
+│      · opened · VPC summary     ││─ simulated 5th and 95th percentiles WT >= 70 (upper) (98)      ││name                                 █
+│                                 ││─ simulated median WT >= 70 (lower) (49)  +4 more               ││  binless_aqr_stratified.json        █
+│                                 ││  ⡇                                                             ││kind           VPC summary           █
+│                                 ││  ⡇ ⢠⠤⡄                                                         ││execution      · opened              █
+│                                 ││  ⡇ ⡸ ⠘⡄                                                        ││path                                 █
+│                                 ││  ⡇ ⡇  ⠱⡀                                                       ││  validation/vpc/reports/summaries/  █
+│                                 ││  ⡇ ⣧⠒⢳⢄⢱                                                       ││  binless_aqr_stratified.json        █
+│                                 ││8 ⡇⢸⢸  ⢏⢢⡇                                                      ││── PLOT CURSOR                       █
+│                                 ││  ⡇⢸⡇⢀⢄⠈⢆⢻⡀                                                     ││series         simulated 5th and 95th█
+│                                 ││  ⡇⡸⣇⠎⠈⢆⠈⡎⢷⡀                                                    ││  percentiles WT >= 70 (lower)       █
+│                                 ││  ⡇⣧⢿  ⠈⢆⢱⠈⢧                                                    ││x              0.2500                █
+│                                 ││  ⡇⣿⡎   ⠈⡆⢣⠈⢧                                                   ││y              0.4276                █
+│                                 ││  ⡇⣿⡇    ⢱ ⢇⠘⡆                                                  ││── VPC SUMMARY                       █
+│                                 ││6 ⣿⣾⠇     ⢣⠈⢆⢱                                                  ││schema                               █
+│                                 ││  ⣿⣿       ⢇⠘⡄⢣                                                 ││  mantra.vpc-summary/v1alpha1        █
+│                                 ││  ⣿⣿       ⠈⢆⠸⡀⢣                                                ││endpoint        DV                   █
+│                                 ││  ⣿⡏        ⠈⢆⠱⡘⣧                                               ││time unit       h                    █
+│                                 ││  ⣿⡇         ⠈⢆⠱⡱⣣                                              ││replicates      200                  █
+│                                 ││  ⣿⡇          ⠈⢆⠱⡱⡣⡀                                            ││strata          2                    █
+│                                 ││4 ⣿   ⡀        ⠈⢆⠱⡑⡕⢄                                           ││request                              █
+│                                 ││  ⣿ ⢰⠉⠈⠢⡀       ⠈⢆⠑⡌⢎⢢                                          ││  sha256:300aa80be309684b615f70769c0e█
+│                                 ││  ⡟ ⣧⠒⣉⡢⡈⢆       ⠈⢆⠈⢎⢢⠑⢄                                        ││  9bdacd26fef20c700aae370cce28818142e█
+│                                 ││  ⡇⢰⣿⠝⠉⠪⢝⢦⡣⡀       ⠣⡈⠢⡑⢄⠑⢄                                      ││  c                                  █
+│                                 ││  ⡇⣸⡟    ⠣⣑⢌⡢⡀      ⠘⢄⠈⠢⡑⢄⠑⢄                                    ││events fingerprint                   █
+│                                 ││  ⡇⣿⠃      ⠱⡙⢮⣢⡀     ⠈⠢⣀⠈⠢⢕⡄⠑⢄                                  ││  12c4beb5afd2098099058e5879af3a29944█
+│                                 ││2 ⣷⡟        ⠈⠢⡑⢝⢦⡀      ⠑⢄ ⠫⣒⢄⠑⠢⡀                               ││  ba98e0fcd18cbf07e61a716e42e99      █
+│                                 ││  ⣿⡇          ⠈⠪⡢⢌⠢⣀      ⠑⢄ ⠙⢦⡀⠈⠒⠤⠤⢄⡀                          ││fitted estimates                     █
+│                                 ││  ⣿ ⢠⢔⣒⣒⠤⡀      ⠈⠢⢕⠤⡱⣄⡀     ⠉⠢⡀⠈⠲⣤⣤⣀⡀⠈⠉⠒⠤⢄⣀⣀                    ││  sha256:c474820ddba0964712d57967a0c7█
+│                                 ││  ⡏⢠⣟⠥⠒⠛⠿⢿⡵⣒⠤⡀     ⠉⠪⡢⢍⡒⠤⣀    ⠈⠢⣀  ⠉⠙⠓⠒⠶⣤⣄⣀⣀⠉⠑⠢⠤⣀               ││  550ae2ec2d14add01de1f1a67d3e4ca0032█
+│                                 ││  ⣇⣾⠎     ⠈⠳⢯⣝⡵⣒⠤⣀   ⠈⠑⠪⠭⣚⠽⢷⣤⣀   ⠉⠉⠒⠒⠢⠤⠤⣀⣀⡈⠉⠛⠓⠲⠶⣤⣉⡑⠢⠤⣀⣀⡀        ││  3                                  █
+│                                 ││  ●⠃          ⠈⠙⠿⣶⣷⣦⣤⠤⣀⡀  ⠉⠑⠪⠽⣿⣶⣦⣤⠤⣀⣀⣀⣀   ⠈⠉⠉⠑⠒⠒⠤⠤⢌⣙⣛⠒⠢⢬⣭⣒⠤⠤⢄⣀  ││model hash                           █
+│                                 ││  ⡇               ⠈⠉⠉⠛⠶⢾⣿⣭⣶⣶⣦⣤⣤⣉⣙⣛⣛⣛⣛⡛⠛⠿⠿⠿⠿⠿⠶⢶⣶⣶⣤⣤⣤⣤⣤⣉⣉⣑⣒⠒⠭⠽⢷⣶⣭⣒││  ec6d74c918c1505b6f3dd6454b7e32597a1█
+│                                 ││  ⡇                        ⠈⠉⠉⠉⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠓⠒⠒⠛││  6516a773dbabe06310aa43c523d16      █
+│                                 ││  ⡇                                                             ││simulation seed 87                   █
+│                                 ││              5           10           15           20          ││figure          percentiles (1 of 1; █
+│                                 ││Time 0.2500 h DV 0.0503 … 9.0045 24.0000 h                      ││  `check next`)                      █
+│                                 ││[binless: additive quantile regression; WT < 70: lambda 0.3; WT…││`plot result` lists its strata,      │
+└─────────────────────────────────┘└────────────────────────────────────────────────────────────────┘└──────── ↓ 1 more (Tab here, then ↓) ┘
+ q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ Enter navigate │ v view │ Esc back                     panel 2 of 2: stratum = WT >= 70
