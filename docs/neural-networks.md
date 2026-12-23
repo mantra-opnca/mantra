@@ -390,6 +390,18 @@ system does not grow with the weights. It runs under `--generic-ode-solver-highe
 same stepper to rounding. It is never chosen by `auto`. `docs/execution-contract.md` "The contracted
 adjoint gradient" states what it covers, and `validation/contracted_adjoint/` measures it.
 
+**Choosing a stepper for a neural ODE.** The default policy (`bdf`, with the jet stepper at the
+higher order) is implicit: it is the one to keep for a stiff system, and it is what every
+equilibrated start needs. A network inside a non-stiff ODE is usually cheaper on an explicit pair,
+declared at every order (`--generic-ode-solver-value-only`, `-first-order`, `-second-order` and
+`-higher-order`, each `vern7_jet` or `tsit45_jet`): there is no Newton matrix, the recorded program
+runs as flat arrays (#437), and the two adjoints become available (`checkpointed_adjoint` for a
+first-order stage such as variational EM, `contracted_adjoint` for a `bfgs` or `lbfgs` Laplace fit).
+It is a declared choice, never made by `auto`, and a result names the stepper it ran on. An explicit
+pair on a stiff system takes very small steps and is the wrong choice there; nothing detects
+stiffness for it. `validation/neural_inference/` ran every arm on `vern7_jet`: at 337 weights the
+joint Laplace fit took 257 CPU seconds on the forward route and 97 with the contracted adjoint.
+
 All realizations sum the subjects' gradients in subject order through the one reducer, so a
 network fit and its uncertainty report are byte-identical at every thread count
 (`crates/mantra-fit/tests/network_parallel_invariance.rs`, 1, 2 and 8 threads, in `just check`).

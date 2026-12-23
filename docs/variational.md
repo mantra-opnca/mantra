@@ -127,6 +127,11 @@ is made from the plan and the solver policy, never from a solve. The two agree t
 tolerance, not to their bits. `gradient_route` names the pass that gave the shared parameters'
 gradient.
 
+Under the default implicit stepper the steps of a neural ODE are dominated by the solve. For a
+non-stiff model declare an explicit pair at every order and the checkpointed adjoint
+(`--ode-gradient checkpointed_adjoint`), as `docs/neural-networks.md` ("Choosing a stepper for a
+neural ODE") describes.
+
 ## What to expect of a schedule
 
 With rich data a subject's posterior is much narrower than the prior, and in `w` its mean moves
@@ -142,6 +147,12 @@ model-triggered events, likelihoods that are not continuous, a plan with no rand
 uncertainty options. Each is refused by name.
 
 ## Evidence
+
+`validation/neural_inference/` compares the stage with joint and alternating Laplace, importance EM
+and the amortized form on a neural ODE with a known truth and on theophylline, every arm scored by
+one importance-sampling evaluation: no arm met the predeclared gain rule over joint Laplace, the
+bounds matched its held-out score at about ten times its processor time, and the encoder arms'
+held-out score depended on their training length.
 
 `crates/mantra-fit/tests/variational.rs`: on a linear-Gaussian model the structured bound's minimum
 is the exact maximum-likelihood estimate, its value the exact marginal value and its posteriors the
