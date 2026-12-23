@@ -475,3 +475,108 @@ fn a_state_occupancy_request_is_checked_by_its_own_family() {
         )]
     );
 }
+
+/// An ADPPK import request is read by the importer itself: alone, its own first fault; with its
+/// data, every refusal of the import under the rule's name and its data row, nothing written; and
+/// unit definitions it names are asked for, never assumed.
+#[test]
+fn an_adppk_import_request_is_checked_by_the_importer_alone_and_with_its_data() {
+    let request = "validation/adppk_binding/fixtures/single.request.json";
+    let source = "validation/adppk_binding/fixtures/single.adppk.csv";
+    let (passed, report) = check(request, &[]);
+    assert!(passed, "{:?}", diagnostics(&report));
+    assert_eq!(state(&report, "standalone"), "passed");
+    assert_eq!(state(&report, "context"), "not_run");
+    let (passed, report) = check(request, &[("data", source)]);
+    assert!(passed, "{:?}", diagnostics(&report));
+    assert_eq!(state(&report, "context"), "passed");
+
+    let dir = scratch("adppk");
+    // A planned dose is not the amount received: the request's own fault, read without data.
+    let mut planned = read(request);
+    planned["dosing"]["amount"] = "DOSETDD".into();
+    let planned = write(&dir.join("planned.json"), &planned);
+    let (passed, report) = check(&planned, &[]);
+    assert!(!passed);
+    assert_eq!(state(&report, "standalone"), "failed");
+    let found = diagnostics(&report);
+    let [(code, pointer, message)] = found.as_slice() else {
+        panic!("one diagnostic: {found:?}");
+    };
+    assert_eq!(
+        (code.as_str(), pointer.as_str()),
+        ("adppk_request_invalid", "")
+    );
+    assert!(
+        message
+            .starts_with("dosing.amount is 'DOSETDD', a planned, daily or weight-normalized dose"),
+        "{message}"
+    );
+
+    // Two rows of the data the request cannot read: each refusal under its rule, with its row.
+    let table = fs::read_to_string(root().join(source)).unwrap();
+    let mut lines: Vec<String> = table.lines().map(str::to_owned).collect();
+    lines[2] = lines[2].replacen(",HOURS,1,", ",HOURS,4,", 1);
+    lines[5] = lines[5].replacen(",HOURS,", ",DAYS,", 1);
+    let edited = dir.join("edited.csv");
+    fs::write(&edited, lines.join("\n")).unwrap();
+    let (passed, report) = check(request, &[("data", edited.to_str().unwrap())]);
+    assert!(!passed);
+    assert_eq!(state(&report, "standalone"), "passed");
+    assert_eq!(state(&report, "context"), "failed");
+    let found = diagnostics(&report);
+    let unmapped: Vec<_> = found
+        .iter()
+        .filter(|(c, _, _)| c == "event_code_unmapped")
+        .collect();
+    assert_eq!(unmapped.len(), 1, "{found:?}");
+    assert_eq!(
+        unmapped[0].2,
+        "data row 1: EVID is '4', which the request does not map"
+    );
+    let unit: Vec<_> = found
+        .iter()
+        .filter(|(c, _, _)| c == "unit_unmapped")
+        .collect();
+    assert_eq!(unit.len(), 1, "{found:?}");
+    assert_eq!(
+        unit[0].2,
+        "data row 4: the event time is in 'DAYS' by RLTU; the request declares HOURS"
+    );
+    assert!(!dir.join("events.json").exists());
+
+    // Named unit definitions are a context: without them the standalone layer says so, a file
+    // that is not one is unreadable, and the request's own fault is then the context layer's.
+    let mut named = read(request);
+    named["unit_definitions"] = serde_json::json!({"digest": "0".repeat(64)});
+    let named_path = write(&dir.join("named.json"), &named);
+    let (_, report) = check(&named_path, &[]);
+    let found = diagnostics(&report);
+    assert!(
+        found.iter().any(|(c, p, m)| c == "needs_context"
+            && p == "/unit_definitions"
+            && m.contains("--context unit_definitions=PATH")),
+        "{found:?}"
+    );
+    let (passed, report) = check(&named_path, &[("unit_definitions", source)]);
+    assert!(!passed);
+    assert_eq!(state(&report, "context"), "failed");
+    assert!(
+        has(&report, "context_unreadable"),
+        "{:?}",
+        diagnostics(&report)
+    );
+
+    named["missing_tokens"] = serde_json::json!([]);
+    let faulty = write(&dir.join("faulty.json"), &named);
+    let (passed, report) = check(&faulty, &[("unit_definitions", DEFINITIONS)]);
+    assert!(!passed);
+    assert_eq!(state(&report, "context"), "failed");
+    let found = diagnostics(&report);
+    assert!(
+        found
+            .iter()
+            .any(|(c, _, m)| c == "adppk_request_invalid" && m.contains("missing_tokens is empty")),
+        "{found:?}"
+    );
+}
