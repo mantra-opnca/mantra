@@ -95,6 +95,7 @@ refitting changed concentrations by less than 0.0005 nM anywhere on the predicti
 This provides little evidence for estimating the extra rate here. Neither the remaining
 rates nor the apparent free volume are established as separately identifiable. Before adding
 a neural rate multiplier, the most useful check is the timing of samples around the bolus.
+A [post hoc trial](huang-positive-network.md) replaces rates of this model by positive network outputs.
 
 ## Reproduction
 
