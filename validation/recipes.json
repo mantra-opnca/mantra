@@ -298,6 +298,13 @@
    ],
    "seconds": 3.0
   },
+  "contracted-adjoint": {
+   "head": "b79dcd5f6ac3b96211ad0ffa3d60237cb1f6aedf",
+   "reports": [
+    "validation/contracted_adjoint/reports/contracted_adjoint.json"
+   ],
+   "seconds": 1368.8
+  },
   "covariance-replication": {
    "head": "481abee47e03ce715093116454c278642b030291",
    "reports": [
