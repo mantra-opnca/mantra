@@ -5179,6 +5179,30 @@
       ]
     },
     {
+      "method": "programmed-network",
+      "title": "Programmed networks and their scripted replay",
+      "surfaces": [
+        {
+          "command": "model apply-network"
+        },
+        {
+          "command": "propose-effect replay"
+        }
+      ],
+      "doc": "docs/neural-networks.md",
+      "variant": "A feed-forward network whose every weight is stated, applied with its call sites as one checked edit of a model package, and a replay that applies a scripted list of such edits, fits the freed population parameters as LaplaceContinuous on training subjects and scores new subjects by PlugInHeldOutDensity under a trial budget. No agent proposes anything here and no readout is fitted on the network's features.",
+      "credits": [
+        {
+          "key": "mehta2026",
+          "role": "origin",
+          "claim": "An agent states a network's weights directly and revises them against a fixed evaluator and visible feedback, with a separate hidden evaluation.",
+          "locator": "pending: section 2 and Fig. 1, as issue #447 cites them",
+          "status": "pending",
+          "pending_reason": "not read for this entry; the claim is issue #447's description of arXiv:2611.18114v1"
+        }
+      ]
+    },
+    {
       "method": "factored-joint-pass",
       "name": "JointPassRealization::Factored",
       "title": "Factored joint derivative pass (Faa di Bruno)",

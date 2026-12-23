@@ -172,6 +172,64 @@ each with data simulated from itself under a recorded seed (rebuilt byte for byt
 Both simulate, evaluate under `LaplaceContinuous` and fit through `mantra fit` with the default
 optimizer on the exact closure.
 
+## Programmed networks
+
+A network whose slots are all stated is part of the structural model (issue #447): it is written
+down, not fitted. It adds no free coordinate, declares no `initialization`, and a fit takes the
+routes it takes without a network (`ExecutableModelPlan::has_network_weights`). A
+`network_roughness` prior on one is refused.
+
+`mantra model apply-network MODEL --request EDIT [--output CANDIDATE] [--preview]` applies a
+`mantra.network-edit/v1alpha1`: one network and every expression that calls it, together or not at
+all. It is the operation `apply_network`, so a project transform and a batch take it too.
+
+- `base_digest` is the package the edit was made against (`package_hash` of `mantra model check`),
+  read as the operation meets it: in a batch, the package its earlier operations left.
+- `action` is `insert` or `replace`. A replaced network's weights go with it where nothing else
+  reads them.
+- `network` is the ordinary declaration, each slot `{"constant": v}` or `{"parameter": id}`.
+- `calls` gives each site's whole new expression: an `individual_parameter`, the `derivative` of a
+  `generic_ode` state or an `output` port. A call inside a likelihood is not a site.
+- `reads` names what the new expressions read that the old ones did not, a clock by its operator;
+  `shared_parameters` names each slot parameter read in more than one place.
+- `checks` states outputs at declared inputs. Weights are row-major, one row of inputs per unit;
+  where the column-major reading of a layer is another network, a check must tell the two apart.
+
+Refused by name, with nothing written: a stale base, a declared recipe, a weight count or order the
+checks contradict or do not settle, a zero or non-finite scale, an unsupported activation, an
+unstated read or sharing, a call at a site the edit does not name, and a result that does not
+compile (wrong units among the reasons).
+
+### Replaying a script of proposals
+
+`mantra propose-effect replay MODEL EVENTS REQUEST PROPOSALS --journal FILE` (research) scores a
+scripted list of such edits. Nothing here proposes a network.
+
+- The request (`mantra.network-replay-request/v1alpha1`) fixes the parent's digest, the one network
+  id and the call sites allowed, limits on layers, units and nonzero slots, the number of trials,
+  the split of the subjects, the parameters and random-effect blocks a fit may move, the held-out
+  density and the selection rule. The split must place every subject in exactly one of `train`,
+  `visible` and `hidden`.
+- Each proposal (`mantra.network-proposals/v1alpha1`) carries an edit, a hypothesis and one purpose
+  per unit.
+- The parent is fitted and scored first, as the baseline. Each proposal in order is applied, fitted
+  on the training subjects (`LaplaceContinuous`, `rtr`, every parameter the request does not free
+  held) and scored on the visible subjects by `PlugInHeldOutDensity`.
+- Every attempt spends one trial: `rejected`, `duplicate` (the edited package was already
+  attempted), `fit_failed`, `not_converged`, `scoring_failed`, `insufficient_gain` or `accepted`.
+  A failed subject or an unqualified density leaves a candidate with no score, never a partial sum.
+- The best visible gain over the baseline is chosen among the accepted. Within `tie_margin` of it
+  the fewest nonzero slots win, then the lowest digest. With none accepted the baseline is kept and
+  the report says so.
+- The hidden subjects are read once, after the choice, at the training estimates. The attempts are
+  computed from events that do not hold them, so no change to them moves `visible_trace_digest`.
+- The journal is appended to after each attempt. A run given it again goes on from it; one made for
+  another request, script, parent, visible data or runtime policy is refused. The thread count is
+  no part of that, and the report is the same bytes at any.
+
+There is no time limit on an attempt, only `max_iterations`: a clock would make the trace depend on
+the machine. `validation/iwsp/` holds a smoke replay on synthetic subjects.
+
 ## Compilation
 
 Before any other pass, compilation lowers every distinct call (one network, one list of input

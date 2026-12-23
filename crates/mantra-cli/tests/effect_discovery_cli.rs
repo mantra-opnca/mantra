@@ -427,3 +427,38 @@ fn refit_writes_each_entrys_model_and_fit_and_refuses_a_fold_fit_it_cannot_place
         stderr(&twice)
     );
 }
+
+/// Issue #447: the replay writes its report, its journal and the chosen package, and a finished
+/// journal gives the same report again.
+#[test]
+fn replay_writes_the_report_the_journal_and_the_chosen_package() {
+    let work = scratch("replay");
+    let run = |name: &str| {
+        let report = work.join(name);
+        let output = mantra(&[
+            "propose-effect",
+            "replay",
+            "fixtures/one_compartment_oral.model.json",
+            "fixtures/neural_covariate.events.json",
+            "validation/iwsp/fixtures/replay.request.json",
+            "validation/iwsp/fixtures/replay.proposals.json",
+            "--journal",
+            work.join("journal.ndjson").to_str().unwrap(),
+            "--selected",
+            work.join("selected.model.json").to_str().unwrap(),
+            "--output",
+            report.to_str().unwrap(),
+        ]);
+        assert!(output.status.success(), "{}", stderr(&output));
+        fs::read(report).unwrap()
+    };
+    let first = run("first.json");
+    assert_eq!(first, run("second.json"));
+    let report: Value = serde_json::from_slice(&first).unwrap();
+    assert_eq!(report["attempts"].as_array().unwrap().len(), 9);
+    // Header, baseline and one line per attempt, however often it is read.
+    let journal = fs::read_to_string(work.join("journal.ndjson")).unwrap();
+    assert_eq!(journal.lines().count(), 11);
+    let selected = json(&work.join("selected.model.json"));
+    assert_eq!(selected["scientific_model"]["networks"][0]["id"], "SIZE");
+}

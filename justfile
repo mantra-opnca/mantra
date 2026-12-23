@@ -2823,6 +2823,12 @@ adppk-binding:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_adppk_binding.py .
     python3 validation/scripts/render_adppk_binding.py .
 
+# The scripted replay of programmed networks (issue #447, validation/iwsp/README.smoke.md): writes its
+# request and proposals, replays them and renders the page. A few seconds with a built binary.
+iwsp-replay:
+    cargo build -p mantra-cli --bin mantra
+    python3 validation/scripts/iwsp_replay.py .
+
 # Prior-aware design and posterior decisions (issue #383, validation/bayesian_design/README.smoke.md),
 # the every-commit slice: the Gaussian oracle in full, six matrix cells at 6 replicates, the design
 # ranking against prior strength, one sampled cell at 4 replicates and thread invariance. About a minute;

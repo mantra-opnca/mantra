@@ -114,6 +114,8 @@ Analysis requests and research capabilities:
   `AggregateMomentGaussianNestedQuadrature`, never a marginal likelihood.
 - **Sparse-library effect proposals** (#227, research, `docs/effect-discovery.md`,
   `mantra propose-effect`): never called SINDy.
+- **Programmed networks** (#447, research, `docs/neural-networks.md`, `mantra model apply-network`,
+  `mantra propose-effect replay`): a stated network as one checked edit, and a scripted replay.
 - **Calibrated model discrimination** (#238, research, `docs/model-discrimination.md`,
   `mantra discriminate`).
 - **Conventional trust region** (#413, `docs/conventional-trust-region.md`): `rtr`'s declared

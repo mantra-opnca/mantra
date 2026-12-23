@@ -7411,6 +7411,26 @@
           "url": "https://doi.org/10.1002/psp4.70280"
         }
       }
+    },
+    {
+      "key": "mehta2026",
+      "type": "preprint",
+      "authors": [
+        {
+          "family": "Mehta",
+          "given": "Yash"
+        }
+      ],
+      "title": "Interpretable weight-space programming builds transparent transformers and brain encoding models",
+      "container": "arXiv",
+      "year": 2026,
+      "url": "https://arxiv.org/abs/2611.18114v1",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "catalogue",
+        "checked_on": "2026-12-22",
+        "pending_reason": "title, first author, version and date from issue #447 alone; the arXiv record and the co-authors were not read"
+      }
     }
   ]
 }

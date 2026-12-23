@@ -486,7 +486,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   (plain loops and hand-written backpropagation) is the oracle. A call reading the state is legal
   only in `generic_ode` derivatives; its definitions are dynamics-scoped (never event-scoped, read
   through by the affine proof). `mantra model add-network` (`add_network`) writes the weights
-  `<ID>_L<l>_W<j>_<k>`/`_B<j>` drawn by the recipe; `fixtures/neural_covariate` and
+  `<ID>_L<l>_W<j>_<k>`/`_B<j>` drawn by the recipe; `mantra model apply-network`
+  (`apply_network`, #447) writes one whose slots are stated, with its call sites, against a named
+  base, and a network of constants alone has no coordinate and takes no weight route; `fixtures/neural_covariate` and
   `fixtures/neural_hybrid_ode` are the runnable examples (`validation/scripts/neural_network_examples.py`).
   The scalable fitting route for moderate networks is #103 (`network_reverse` for a call read once
   per subject, `network_forward` in the dynamics; the tested envelope and what is not claimed are
