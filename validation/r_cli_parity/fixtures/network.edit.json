@@ -1,0 +1,79 @@
+{
+  "schema_version": "mantra.network-edit/v1alpha1",
+  "base_digest": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+  "action": "insert",
+  "network": {
+    "id": "SIZE",
+    "inputs": [
+      {
+        "id": "WT",
+        "unit": {
+          "symbol": "kg"
+        },
+        "center": 70.0,
+        "scale": 15.0
+      }
+    ],
+    "layers": [
+      {
+        "kind": "dense",
+        "width": 1,
+        "activation": "tanh",
+        "weights": [
+          {
+            "constant": 1.0
+          }
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "id": "EFFECT",
+        "unit": {
+          "symbol": "1"
+        },
+        "transform": "identity",
+        "offset": 1.0,
+        "scale": 0.2
+      }
+    ]
+  },
+  "calls": [
+    {
+      "site": {
+        "kind": "individual_parameter",
+        "id": "CL_i"
+      },
+      "expression": {
+        "op": "multiply",
+        "args": [
+          {
+            "op": "fixed",
+            "id": "CL"
+          },
+          {
+            "op": "network",
+            "network": "SIZE",
+            "output": "EFFECT",
+            "inputs": [
+              {
+                "op": "covariate",
+                "id": "WT"
+              }
+            ]
+          },
+          {
+            "op": "exp",
+            "arg": {
+              "op": "random_effect",
+              "id": "ETA_CL"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "reads": [
+    "WT"
+  ]
+}
