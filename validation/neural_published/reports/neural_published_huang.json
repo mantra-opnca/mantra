@@ -144,9 +144,13 @@
     "rhs_folded_vs_smooth_relative": 4.856439460379691e-15,
     "trajectory_smooth_vs_exact_relative": 0.0001260629349387296,
     "rk4_vs_dop853_relative": 9.135393280304344e-16,
-    "mantra": null
+    "mantra": {
+     "records": 69,
+     "vs_numpy_smooth_relative": 5.177267368465968e-15,
+     "max_abs_nM": 9.663381206337363e-13
+    }
    },
-   "seconds": 38.92561101913452,
+   "seconds": 37.53498411178589,
    "loss": {
     "first": 362.5066611717222,
     "last": 16.65482629131041,
@@ -158,7 +162,11 @@
     "rhs_folded_vs_smooth_relative": 6.109723146056093e-16,
     "trajectory_smooth_vs_exact_relative": 0.005368722829521766,
     "rk4_vs_dop853_relative": 2.450949282046703e-07,
-    "mantra": null
+    "mantra": {
+     "records": 69,
+     "vs_numpy_smooth_relative": 2.7712126791674574e-08,
+     "max_abs_nM": 5.003975687145612e-06
+    }
    },
    "scores": [
     {
@@ -267,9 +275,13 @@
     "rhs_folded_vs_smooth_relative": 2.473934204835471e-15,
     "trajectory_smooth_vs_exact_relative": 0.00012743696684564592,
     "rk4_vs_dop853_relative": 3.0460284905914324e-16,
-    "mantra": null
+    "mantra": {
+     "records": 69,
+     "vs_numpy_smooth_relative": 7.767705298549089e-15,
+     "max_abs_nM": 1.4495071809506044e-12
+    }
    },
-   "seconds": 39.40559697151184,
+   "seconds": 37.73013496398926,
    "loss": {
     "first": 987.959229000949,
     "last": 31.177134293654948,
@@ -281,7 +293,11 @@
     "rhs_folded_vs_smooth_relative": 3.1894205421621096e-16,
     "trajectory_smooth_vs_exact_relative": 0.0002531206837423654,
     "rk4_vs_dop853_relative": 1.4534282078828083e-06,
-    "mantra": null
+    "mantra": {
+     "records": 69,
+     "vs_numpy_smooth_relative": 2.988932955486209e-08,
+     "max_abs_nM": 5.0784308882612095e-06
+    }
    },
    "scores": [
     {
@@ -390,9 +406,13 @@
     "rhs_folded_vs_smooth_relative": 6.086576322851007e-15,
     "trajectory_smooth_vs_exact_relative": 0.2483068268190801,
     "rk4_vs_dop853_relative": 2.792848202555777e-15,
-    "mantra": null
+    "mantra": {
+     "records": 69,
+     "vs_numpy_smooth_relative": 2.882971810293613e-12,
+     "max_abs_nM": 1.0478163475768909e-13
+    }
    },
-   "seconds": 39.34291100502014,
+   "seconds": 41.900699853897095,
    "loss": {
     "first": 315.28347855052317,
     "last": 3.665211381147703,
@@ -404,7 +424,11 @@
     "rhs_folded_vs_smooth_relative": 3.6363130381418628e-16,
     "trajectory_smooth_vs_exact_relative": 0.00518926195250885,
     "rk4_vs_dop853_relative": 0.00013956306870499066,
-    "mantra": null
+    "mantra": {
+     "records": 69,
+     "vs_numpy_smooth_relative": 1.351138797605117e-07,
+     "max_abs_nM": 4.7179908380101665e-07
+    }
    },
    "scores": [
     {
@@ -521,7 +545,7 @@
      "not_run": "three dose-carrying states; a MANTRA dose route reaches one compartment"
     }
    },
-   "seconds": 258.5158271789551,
+   "seconds": 290.0800178050995,
    "loss": {
     "first": 531.3612264901906,
     "last": 9.12279078802288,
