@@ -57,6 +57,9 @@ history alone. Section 5 states what follows.
 `--saem-request`). Per iteration `k`, from the model `psi_{k-1}`:
 
 1. **E-step.** Every chain of every subject is swept `sweeps_per_iteration` times at `psi_{k-1}`.
+   `initial_sweeps` (none by default) adds sweeps at the start's parameters before the first
+   iteration's own, so that the first M-step does not read chains still near their common start.
+   nlmixr2 runs its first iteration's kernels 20 times, which is 19 here.
    Each chain's state is one `LatentPoint` of weight `1 / chains`, `covariance: None`.
 2. **Stochastic approximation.** The states' moments (`SufficientStatistics::accumulate`) are
    blended into the running statistics, `S_k = (1 - gamma_k) S_{k-1} + gamma_k S(states_k)`

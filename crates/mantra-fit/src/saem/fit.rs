@@ -36,6 +36,7 @@ const ENTRY_POINT: &str = "fit_saem";
 const WHAT: &str = "the SAEM reference stage (issue #54)";
 /// The run id of every chain stream of the stage.
 const STREAM_RUN: &str = "saem/v1";
+const INITIAL_STREAM_RUN: &str = "saem_initial";
 
 /// One subject's complete-data score and Hessian over its chains at an iterate: the means over
 /// chains of the gradient, the Hessian and the gradient's outer product.
@@ -109,7 +110,8 @@ fn latent(lower: &[Vec<f64>], z: &[f64]) -> Vec<f64> {
 }
 
 impl Driver<'_> {
-    /// Every subject's chains swept `sweeps_per_iteration` times at the current model, in
+    /// Every subject's chains swept `sweeps_per_iteration` times at the current model (the first
+    /// iteration's after `initial_sweeps` more, on streams of their own), in
     /// parallel over subjects; with `score`, the complete-data blocks at each chain's state.
     /// A subject whose blocks cannot be evaluated is a named failure.
     fn sweep(
@@ -129,6 +131,10 @@ impl Driver<'_> {
             None
         };
         let sweeps = self.rules.sweeps_per_iteration;
+        let initial = match iteration {
+            0 => self.rules.initial_sweeps,
+            _ => 0,
+        };
         let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
         Ok(mantra_exec::map(Axis::Subject, &indices, |&i| {
             let subject = &self.population.subjects[i];
@@ -138,6 +144,15 @@ impl Driver<'_> {
             let mut chains = self.chains[i].clone();
             let before: Vec<[KernelCounts; 3]> = chains.iter().map(|c| c.counts).collect();
             for (index, chain) in chains.iter_mut().enumerate() {
+                for sweep in 0..initial {
+                    let key = SweepKey {
+                        seed: self.rules.seed,
+                        run: INITIAL_STREAM_RUN,
+                        iteration: sweep,
+                        chain: index,
+                    };
+                    chain.sweep(plan, subject, &whitening, key, &settings, solver);
+                }
                 for sweep in 0..sweeps {
                     let key = SweepKey {
                         seed: self.rules.seed,

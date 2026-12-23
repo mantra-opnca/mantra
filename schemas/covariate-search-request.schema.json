@@ -596,6 +596,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "initial_sweeps": {
+          "description": "Sweeps every chain takes at the start's parameters before the first iteration's own, whose\nstates no M-step reads: without them the first M-step reads chains one iteration from\ntheir common start. None by default; nlmixr2 runs its first iteration's kernels 20 times,\nwhich is 19 here.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "marginal_evaluation": {
           "description": "Whether the stage evaluates the marginal objective at its start, whose conditional modes\nstart the chains, and at its last iterate, which it reports. Off, every chain starts at the\nprior mean and the stage reports no objective: for a plan with more effects than the\nevaluator can afford or than its population can support (issue #448), to be scored by an\n`importance-sampling` stage.",
           "type": "boolean"

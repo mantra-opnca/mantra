@@ -1139,6 +1139,50 @@ fn annealing_holds_a_variance_no_chain_has_moved() {
     assert!((to.1 / from.1 - 0.9).abs() < 1e-12);
 }
 
+/// Declared initial sweeps move the chains before the first M-step and nowhere else: they are
+/// counted in the first iteration, keep the run a function of its seed at any thread count, and
+/// leave the exact estimate the stage's limit. None is the default, and says nothing of itself.
+#[test]
+fn initial_sweeps_move_the_chains_before_the_first_m_step() {
+    let (reference, population) = lmm_data(40);
+    let plan = plan(LMM_MODEL);
+    let run = |initial_sweeps, rules: SaemPolicy, count| {
+        let rules = SaemPolicy {
+            initial_sweeps,
+            ..rules
+        };
+        fit_saem(&plan, &population, &threads(count), &config(rules)).unwrap()
+    };
+    let bits = |r: &SaemFitResult| serde_json::to_string(r).unwrap();
+    let (none, some) = (run(0, short(), 1), run(19, short(), 1));
+    let proposed = |r: &SaemFitResult, i: usize| -> usize {
+        r.iterations[i].proposals.iter().map(|k| k.proposed).sum()
+    };
+    assert_eq!(proposed(&some, 0), 20 * proposed(&none, 0));
+    assert_eq!(proposed(&some, 1), proposed(&none, 1));
+    assert_eq!(
+        some.iterations[0].coordinates,
+        none.iterations[0].coordinates
+    );
+    assert_ne!(
+        some.iterations[1].coordinates,
+        none.iterations[1].coordinates
+    );
+    assert!(!bits(&none).contains("initial_sweeps"));
+    assert!(bits(&some).contains("\"initial_sweeps\":19"));
+    for count in [2, 8] {
+        assert_eq!(bits(&some), bits(&run(19, short(), count)));
+    }
+    let long = SaemPolicy {
+        burn_in_iterations: 60,
+        accumulation_iterations: 200,
+        ..SaemPolicy::default()
+    };
+    let start = point_of(&serde_json::to_value(&plan.model).unwrap());
+    let distance = worst_difference(&fitted(&run(19, long, 4)), &exact_mle(&reference, &start));
+    assert!(distance < 0.03, "{distance}");
+}
+
 /// Issue #448: a combined error whose proportional part starts where its own derivatives vanish.
 /// In the chart's logarithm the surrogate's derivatives there are of order `s^2`, so the M-step's
 /// gradient test passes at once and the scale used to stay where it was, whatever the data said.

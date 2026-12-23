@@ -116,7 +116,8 @@ derivatives vanish there with the scale's square, so no gradient test sees it. `
 evaluations at the start and the last iterate, so the stage reports no objective. A declared
 `annealing` (none by default, `saem/annealing.rs`) keeps a free variance from falling below a share
 of its value per iteration in the first iterations of the burn-in, one no chain has moved included
-(`ClosedFormUpdate::unmoved`). Its two phase lengths are its budget (`FitConfig::max_iterations` is not read); a completed
+(`ClosedFormUpdate::unmoved`). Declared `initial_sweeps` (none by default) move the chains at the
+start's parameters before the first M-step. Its two phase lengths are its budget (`FitConfig::max_iterations` is not read); a completed
 schedule is never convergence, only `stationary` is (the Newton decrement of the averaged
 complete-data score in the averaged information within `stationarity_tolerance`); it evaluates the
 declared evaluator once, at its last iterate, and is never authoritative in a pipeline. The default

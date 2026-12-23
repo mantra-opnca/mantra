@@ -35,6 +35,12 @@ pub struct SaemPolicy {
     pub chains: usize,
     /// Sweeps of every chain per iteration.
     pub sweeps_per_iteration: usize,
+    /// Sweeps every chain takes at the start's parameters before the first iteration's own, whose
+    /// states no M-step reads: without them the first M-step reads chains one iteration from
+    /// their common start. None by default; nlmixr2 runs its first iteration's kernels 20 times,
+    /// which is 19 here.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub initial_sweeps: usize,
     /// Proposals of the prior-independence kernel per sweep.
     pub prior_independence_proposals: usize,
     /// Proposals of the full-vector random walk per sweep.
@@ -98,6 +104,11 @@ pub struct SaemAnnealing {
     pub factor: f64,
 }
 
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(count: &usize) -> bool {
+    *count == 0
+}
+
 fn on() -> bool {
     true
 }
@@ -114,6 +125,7 @@ impl Default for SaemPolicy {
             seed: 20_260_054,
             chains: 2,
             sweeps_per_iteration: 1,
+            initial_sweeps: 0,
             prior_independence_proposals: sweep.prior_independence,
             random_walk_proposals: sweep.random_walk,
             coordinate_walk_passes: sweep.coordinate_walk,
