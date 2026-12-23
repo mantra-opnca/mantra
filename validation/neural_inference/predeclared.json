@@ -1,0 +1,104 @@
+{
+ "schema": "mantra.neural-inference-predeclaration/v1",
+ "issues": [
+  55,
+  177
+ ],
+ "status": "draft",
+ "smoke": {
+  "hybrid": {
+   "data_sets": 1,
+   "train": 6,
+   "held_out": 8,
+   "threads": 3,
+   "weight_sd": 1.0,
+   "replicates": 50,
+   "limit_seconds": 240,
+   "budget": {
+    "laplace": 3,
+    "em": 2,
+    "variational": 3,
+    "stochastic": 8,
+    "pretraining": 5
+   },
+   "transfer": 3
+  },
+  "theophylline": {
+   "splits": [
+    0
+   ],
+   "threads": 3,
+   "hidden": [
+    8,
+    8
+   ],
+   "replicates": 50,
+   "held_out_draws": 2000,
+   "limit_seconds": 240,
+   "arms": [
+    "learned_prior",
+    "fixed_prior",
+    "free_posteriors"
+   ],
+   "ablations": [
+    "no_pretraining",
+    "no_warmup",
+    "raw_input"
+   ],
+   "ablation_splits": [
+    0
+   ],
+   "budget": {
+    "stochastic": 8,
+    "pretraining": 10
+   }
+  }
+ },
+ "pilot": {
+  "hybrid": {
+   "data_sets": 1,
+   "train": 30,
+   "held_out": 60,
+   "threads": 3,
+   "weight_sd": 1.0,
+   "replicates": 200,
+   "limit_seconds": 1200,
+   "budget": {
+    "laplace": 100,
+    "em": 15,
+    "variational": 60,
+    "stochastic": 400,
+    "pretraining": 200
+   },
+   "transfer": 30
+  },
+  "theophylline": {
+   "splits": [
+    1
+   ],
+   "threads": 3,
+   "hidden": [
+    16,
+    16
+   ],
+   "replicates": 200,
+   "held_out_draws": 20000,
+   "limit_seconds": 1800,
+   "arms": [
+    "learned_prior",
+    "fixed_prior",
+    "free_posteriors"
+   ],
+   "ablations": [
+    "no_pretraining",
+    "no_warmup",
+    "raw_input"
+   ],
+   "ablation_splits": [],
+   "budget": {
+    "stochastic": 400,
+    "pretraining": 300
+   }
+  }
+ }
+}

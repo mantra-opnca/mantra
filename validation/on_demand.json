@@ -758,6 +758,12 @@
   "neural-fit-scaling-in-rhs-rerun": {
    "class": "record"
   },
+  "neural-inference": {
+   "class": "heavy"
+  },
+  "neural-inference-smoke": {
+   "class": "record"
+  },
   "neural-prediction": {
    "class": "heavy"
   },
