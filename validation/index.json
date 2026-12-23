@@ -138,6 +138,12 @@
     "runs": "`just validation` (`python3 validation/scripts/contours_evidence.py .`, `verify_contours.py`); alone, `just contours-evidence`; tests in `crates/mantra-plot/tests/contour.rs`"
   },
   {
+    "dir": "contracted_adjoint",
+    "evidence": "The contracted-adjoint LaplaceContinuous gradient (issue #455) against every existing route for a hybrid neural ODE of 41 to 394 weights and one to four random effects: agreement, wall time, peak resident set and state-equation counts, with a go or no-go under a predeclared rule (protocol.json).",
+    "tier": "on demand",
+    "runs": "`just on-demand contracted-adjoint`"
+  },
+  {
     "dir": "conventional_trust_region",
     "evidence": "rtr's declared conventional (Coleman-Li) trust-region step (issue #413): every iteration of the analytic box-constrained traces (Rosenbrock with its optimum cut off, a nonnegative least squares with unequal units) replayed by an independent NumPy implementation; rtr with and without the step on the single-level fixture and on each latent structure's acceptance cohort, which reach the same optimum; a side that cuts the optimum off, holding the coordinate there and naming it estimate_at_declared_bound; the same bytes at 1, 2 and 8 threads.",
     "tier": "every commit",
