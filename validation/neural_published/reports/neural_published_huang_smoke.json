@@ -1,0 +1,908 @@
+{
+ "schema": "mantra.neural-published-huang/v1",
+ "issue": 448,
+ "mode": "smoke",
+ "data": "huang_takahashi2020_fig1.json",
+ "data_sha256": "89b1e810eee90f32db8e0827f60ffb8207ed12bc5bb08739011a5ebc2d11994d",
+ "law": "study-level mean curves; no random effect, no individual record",
+ "digitization": {
+  "vector_markers": 105,
+  "raster_paired": 92,
+  "raster_single": 57,
+  "single_median_abs_percent": 0.4317983003315429,
+  "single_max_abs_percent": 6.347828074021466,
+  "single_max_abs_day": 0.12356111321465413,
+  "per_curve": [
+   {
+    "curve": "ADC/A",
+    "vector_points": 16,
+    "raster_found": 11,
+    "raster_single": 9,
+    "median_abs_percent": 3.527453809911507,
+    "max_abs_percent": 6.347828074021466,
+    "auc_first_dose_percent": -0.013966030926666664,
+    "auc_later_percent": -46.51586245554824,
+    "auc_0_7_vector": 31.272212561993335,
+    "auc_14_21_vector": 34.54931514544905,
+    "table_2_day_1": 29.2,
+    "table_2_day_15": 32.9
+   },
+   {
+    "curve": "ADC/B",
+    "vector_points": 17,
+    "raster_found": 17,
+    "raster_single": 10,
+    "median_abs_percent": 0.4349858972463705,
+    "max_abs_percent": 0.7380450790123283,
+    "auc_first_dose_percent": -6.056844590165074,
+    "auc_later_percent": -0.5139347255532393,
+    "auc_0_7_vector": 34.340358319001794,
+    "auc_14_21_vector": 31.83163775850768,
+    "table_2_day_1": 30.6,
+    "table_2_day_15": 30.8
+   },
+   {
+    "curve": "TAb/A",
+    "vector_points": 18,
+    "raster_found": 10,
+    "raster_single": 6,
+    "median_abs_percent": 0.2772418241390795,
+    "max_abs_percent": 1.8587022967410882,
+    "auc_first_dose_percent": 83.97772460907437,
+    "auc_later_percent": 28.405869432288426,
+    "auc_0_7_vector": 72.0103955655313,
+    "auc_14_21_vector": 94.47351356278597,
+    "table_2_day_1": 67.8,
+    "table_2_day_15": 92.7
+   },
+   {
+    "curve": "TAb/B",
+    "vector_points": 18,
+    "raster_found": 18,
+    "raster_single": 10,
+    "median_abs_percent": 0.22072625346163388,
+    "max_abs_percent": 0.9193008695412619,
+    "auc_first_dose_percent": -3.7408750934966633,
+    "auc_later_percent": -0.6573958259140833,
+    "auc_0_7_vector": 75.69353433931545,
+    "auc_14_21_vector": 86.6363609944662,
+    "table_2_day_1": 69.2,
+    "table_2_day_15": 84.9
+   },
+   {
+    "curve": "fMMAE/A",
+    "vector_points": 18,
+    "raster_found": 18,
+    "raster_single": 11,
+    "median_abs_percent": 0.27791918685540207,
+    "max_abs_percent": 1.1889422277647776,
+    "auc_first_dose_percent": -0.6271074758031122,
+    "auc_later_percent": -33.40736758082939,
+    "auc_0_7_vector": 10.021048636345652,
+    "auc_14_21_vector": 15.039494312863447,
+    "table_2_day_1": 5.5,
+    "table_2_day_15": 10.7
+   },
+   {
+    "curve": "fMMAE/B",
+    "vector_points": 18,
+    "raster_found": 18,
+    "raster_single": 11,
+    "median_abs_percent": 0.5010957540180438,
+    "max_abs_percent": 1.634013517919497,
+    "auc_first_dose_percent": -55.81768377579524,
+    "auc_later_percent": 4.426818103392983,
+    "auc_0_7_vector": 16.161258043097412,
+    "auc_14_21_vector": 27.915190314741967,
+    "table_2_day_1": 8.9,
+    "table_2_day_15": 63.7
+   }
+  ]
+ },
+ "metric_checks": {
+  "doubling": 100.0,
+  "halving": -100.0,
+  "zero_prediction": null,
+  "negative_prediction": null
+ },
+ "settings": {
+  "seed": 20261222,
+  "rk4_step_days": 0.05,
+  "epochs": {
+   "separate": 40,
+   "joint": 40
+  },
+  "adam": {
+   "lr": 0.0005,
+   "weight_decay": 1e-08,
+   "betas": [
+    0.9,
+    0.999
+   ]
+  },
+  "loss": "eq. 7, lambda_data 10, lambda_temporal 1, divisor floor 0.1 x observation",
+  "augmentation": "prefixes t <= 21/k, k = 1..10",
+  "checkpoint": "last epoch (no validation set: two curves)",
+  "fit_records": "t < 7 d (first dose)",
+  "held_out": "t >= 7 d (doses 2 and 3)",
+  "smooth_scale": 0.26,
+  "smooth_max_difference_on_minus4_4": 0.16974958384282313,
+  "threads": 1
+ },
+ "fits": [
+  {
+   "architecture": "separate/TAb",
+   "states": [
+    "TAb",
+    "L1",
+    "L2",
+    "L3"
+   ],
+   "weights": 1348,
+   "at_initialization": {
+    "rhs_smooth_vs_exact_relative": 0.23080791077676066,
+    "rhs_folded_vs_smooth_relative": 4.856439460379691e-15,
+    "trajectory_smooth_vs_exact_relative": 0.0001260629349387296,
+    "rk4_vs_dop853_relative": 9.135393280304344e-16,
+    "mantra": {
+     "records": 69,
+     "vs_numpy_smooth_relative": 5.177267368465968e-15,
+     "max_abs_nM": 9.663381206337363e-13
+    }
+   },
+   "seconds": 1.613621711730957,
+   "loss": {
+    "first": 362.5066611717222,
+    "last": 338.5225497553693,
+    "epochs_run": 40,
+    "finite": true
+   },
+   "after_fit": {
+    "rhs_smooth_vs_exact_relative": 0.0180155208575743,
+    "rhs_folded_vs_smooth_relative": 7.690719721495635e-16,
+    "trajectory_smooth_vs_exact_relative": 0.00098274107439576,
+    "rk4_vs_dop853_relative": 6.098185315396859e-16,
+    "mantra": {
+     "records": 69,
+     "vs_numpy_smooth_relative": 1.4131492486720107e-11,
+     "max_abs_nM": 2.6344082471041474e-09
+    }
+   },
+   "scores": [
+    {
+     "architecture": "separate/TAb",
+     "arm": "A",
+     "analyte": "TAb",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 480.06930377020865,
+     "predicted_auc": 1004.059234808316,
+     "percent_error": 109.14880974954438,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "separate/TAb",
+     "arm": "A",
+     "analyte": "TAb",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 1388.0733331132692,
+     "predicted_auc": 4821.724074357939,
+     "percent_error": 247.3681079618059,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "separate/TAb",
+     "arm": "B",
+     "analyte": "TAb",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 504.6235622621031,
+     "predicted_auc": 1260.7761529172508,
+     "percent_error": 149.84488383092972,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "separate/TAb",
+     "arm": "B",
+     "analyte": "TAb",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 1432.2450831462463,
+     "predicted_auc": 6070.134542019443,
+     "percent_error": 323.8195413235447,
+     "negative_predictions": 0
+    }
+   ],
+   "scores_smooth": [
+    {
+     "architecture": "separate/TAb",
+     "arm": "A",
+     "analyte": "TAb",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 480.06930377020865,
+     "predicted_auc": 1002.2385885101808,
+     "percent_error": 108.76956319413316,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "separate/TAb",
+     "arm": "A",
+     "analyte": "TAb",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 1388.0733331132692,
+     "predicted_auc": 4812.500873926764,
+     "percent_error": 246.7036473593903,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "separate/TAb",
+     "arm": "B",
+     "analyte": "TAb",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 504.6235622621031,
+     "predicted_auc": 1259.2753927624244,
+     "percent_error": 149.54748191253753,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "separate/TAb",
+     "arm": "B",
+     "analyte": "TAb",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 1432.2450831462463,
+     "predicted_auc": 6063.234662829885,
+     "percent_error": 323.33778863535247,
+     "negative_predictions": 0
+    }
+   ]
+  },
+  {
+   "architecture": "separate/ADC",
+   "states": [
+    "ADC",
+    "L1",
+    "L2",
+    "L3"
+   ],
+   "weights": 1348,
+   "at_initialization": {
+    "rhs_smooth_vs_exact_relative": 0.26006870807485105,
+    "rhs_folded_vs_smooth_relative": 2.473934204835471e-15,
+    "trajectory_smooth_vs_exact_relative": 0.00012743696684564592,
+    "rk4_vs_dop853_relative": 3.0460284905914324e-16,
+    "mantra": {
+     "records": 69,
+     "vs_numpy_smooth_relative": 7.767705298549089e-15,
+     "max_abs_nM": 1.4495071809506044e-12
+    }
+   },
+   "seconds": 2.3181538581848145,
+   "loss": {
+    "first": 987.959229000949,
+    "last": 948.8638799151596,
+    "epochs_run": 40,
+    "finite": true
+   },
+   "after_fit": {
+    "rhs_smooth_vs_exact_relative": 0.011359140531700469,
+    "rhs_folded_vs_smooth_relative": 6.164884169554844e-16,
+    "trajectory_smooth_vs_exact_relative": 0.000706577639519129,
+    "rk4_vs_dop853_relative": 4.574381416395359e-16,
+    "mantra": {
+     "records": 69,
+     "vs_numpy_smooth_relative": 2.4520854534328966e-12,
+     "max_abs_nM": 4.5704950935032684e-10
+    }
+   },
+   "scores": [
+    {
+     "architecture": "separate/ADC",
+     "arm": "A",
+     "analyte": "ADC",
+     "window": "first dose (fitted)",
+     "records": 7,
+     "observed_auc": 208.4814170799556,
+     "predicted_auc": 995.3577349176454,
+     "percent_error": 377.43235289690665,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "separate/ADC",
+     "arm": "A",
+     "analyte": "ADC",
+     "window": "doses 2 and 3 (held out)",
+     "records": 9,
+     "observed_auc": 1108.086894188987,
+     "predicted_auc": 4746.042741028185,
+     "percent_error": 328.3096177671006,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "separate/ADC",
+     "arm": "B",
+     "analyte": "ADC",
+     "window": "first dose (fitted)",
+     "records": 7,
+     "observed_auc": 228.93572212667863,
+     "predicted_auc": 1252.423753419779,
+     "percent_error": 447.0634909159202,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "separate/ADC",
+     "arm": "B",
+     "analyte": "ADC",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 816.1817189939335,
+     "predicted_auc": 5975.285689532122,
+     "percent_error": 632.1023677052652,
+     "negative_predictions": 0
+    }
+   ],
+   "scores_smooth": [
+    {
+     "architecture": "separate/ADC",
+     "arm": "A",
+     "analyte": "ADC",
+     "window": "first dose (fitted)",
+     "records": 7,
+     "observed_auc": 208.4814170799556,
+     "predicted_auc": 993.7027137014923,
+     "percent_error": 376.63850698040545,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "separate/ADC",
+     "arm": "A",
+     "analyte": "ADC",
+     "window": "doses 2 and 3 (held out)",
+     "records": 9,
+     "observed_auc": 1108.086894188987,
+     "predicted_auc": 4738.462467609309,
+     "percent_error": 327.62553121588974,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "separate/ADC",
+     "arm": "B",
+     "analyte": "ADC",
+     "window": "first dose (fitted)",
+     "records": 7,
+     "observed_auc": 228.93572212667863,
+     "predicted_auc": 1251.255081873543,
+     "percent_error": 446.55301070978214,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "separate/ADC",
+     "arm": "B",
+     "analyte": "ADC",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 816.1817189939335,
+     "predicted_auc": 5970.27259005928,
+     "percent_error": 631.4881540618844,
+     "negative_predictions": 0
+    }
+   ]
+  },
+  {
+   "architecture": "separate/fMMAE",
+   "states": [
+    "ADC",
+    "fMMAE",
+    "L1",
+    "L2"
+   ],
+   "weights": 1348,
+   "at_initialization": {
+    "rhs_smooth_vs_exact_relative": 0.2186072309150542,
+    "rhs_folded_vs_smooth_relative": 6.086576322851007e-15,
+    "trajectory_smooth_vs_exact_relative": 0.2483068268190801,
+    "rk4_vs_dop853_relative": 2.792848202555777e-15,
+    "mantra": {
+     "records": 69,
+     "vs_numpy_smooth_relative": 2.882971810293613e-12,
+     "max_abs_nM": 1.0478163475768909e-13
+    }
+   },
+   "seconds": 1.7028679847717285,
+   "loss": {
+    "first": 315.28347855052317,
+    "last": 77.02655324404165,
+    "epochs_run": 40,
+    "finite": true
+   },
+   "after_fit": {
+    "rhs_smooth_vs_exact_relative": 0.021904158928496877,
+    "rhs_folded_vs_smooth_relative": 7.452941005091637e-16,
+    "trajectory_smooth_vs_exact_relative": 0.014479866821380015,
+    "rk4_vs_dop853_relative": 1.0305613448276184e-15,
+    "mantra": {
+     "records": 69,
+     "vs_numpy_smooth_relative": 4.978343523079437e-11,
+     "max_abs_nM": 5.160600835552032e-10
+    }
+   },
+   "scores": [
+    {
+     "architecture": "separate/fMMAE",
+     "arm": "A",
+     "analyte": "fMMAE",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 13.957281033379275,
+     "predicted_auc": 30.75743954253872,
+     "percent_error": 120.36841895625187,
+     "negative_predictions": 1
+    },
+    {
+     "architecture": "separate/fMMAE",
+     "arm": "A",
+     "analyte": "fMMAE",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 31.231620788084562,
+     "predicted_auc": 326.5222486657704,
+     "percent_error": 945.4860824589182,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "separate/fMMAE",
+     "arm": "B",
+     "analyte": "fMMAE",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 22.509342938657632,
+     "predicted_auc": 34.846741270443886,
+     "percent_error": 54.81012202536556,
+     "negative_predictions": 1
+    },
+    {
+     "architecture": "separate/fMMAE",
+     "arm": "B",
+     "analyte": "fMMAE",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 57.21092749867141,
+     "predicted_auc": 373.1371031756312,
+     "percent_error": 552.2129940723237,
+     "negative_predictions": 0
+    }
+   ],
+   "scores_smooth": [
+    {
+     "architecture": "separate/fMMAE",
+     "arm": "A",
+     "analyte": "fMMAE",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 13.957281033379275,
+     "predicted_auc": 32.322918773279824,
+     "percent_error": 131.58463812528063,
+     "negative_predictions": 1
+    },
+    {
+     "architecture": "separate/fMMAE",
+     "arm": "A",
+     "analyte": "fMMAE",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 31.231620788084562,
+     "predicted_auc": 335.875967309957,
+     "percent_error": 975.4355964711888,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "separate/fMMAE",
+     "arm": "B",
+     "analyte": "fMMAE",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 22.509342938657632,
+     "predicted_auc": 36.45472223276001,
+     "percent_error": 61.953737752835664,
+     "negative_predictions": 1
+    },
+    {
+     "architecture": "separate/fMMAE",
+     "arm": "B",
+     "analyte": "fMMAE",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 57.21092749867141,
+     "predicted_auc": 381.3637573166718,
+     "percent_error": 566.5925094913521,
+     "negative_predictions": 0
+    }
+   ]
+  },
+  {
+   "architecture": "joint",
+   "states": [
+    "TAb",
+    "acMMAE",
+    "fMMAE",
+    "ADC",
+    "L1",
+    "L2",
+    "L3",
+    "L4"
+   ],
+   "weights": 1608,
+   "at_initialization": {
+    "rhs_smooth_vs_exact_relative": 0.12384520844408439,
+    "rhs_folded_vs_smooth_relative": 1.852588229182433e-15,
+    "trajectory_smooth_vs_exact_relative": 0.0002344020469158973,
+    "rk4_vs_dop853_relative": 1.2184655034418633e-15,
+    "mantra": {
+     "not_run": "three dose-carrying states; a MANTRA dose route reaches one compartment"
+    }
+   },
+   "seconds": 1.7752270698547363,
+   "loss": {
+    "first": 531.3612264901906,
+    "last": 405.9703848692929,
+    "epochs_run": 40,
+    "finite": true
+   },
+   "after_fit": {
+    "rhs_smooth_vs_exact_relative": 0.0007826876318338052,
+    "rhs_folded_vs_smooth_relative": 7.936928667118768e-16,
+    "trajectory_smooth_vs_exact_relative": 9.854228653584828e-05,
+    "rk4_vs_dop853_relative": 1.2203267785691586e-15,
+    "mantra": {
+     "not_run": "three dose-carrying states; a MANTRA dose route reaches one compartment"
+    }
+   },
+   "scores": [
+    {
+     "architecture": "joint",
+     "arm": "A",
+     "analyte": "TAb",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 480.06930377020865,
+     "predicted_auc": 982.5052689184865,
+     "percent_error": 104.65904843371851,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "A",
+     "analyte": "TAb",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 1388.0733331132692,
+     "predicted_auc": 4516.907575148709,
+     "percent_error": 225.40842528959683,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "A",
+     "analyte": "fMMAE",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 13.957281033379275,
+     "predicted_auc": 72.18275533324571,
+     "percent_error": 417.16917614984175,
+     "negative_predictions": 1
+    },
+    {
+     "architecture": "joint",
+     "arm": "A",
+     "analyte": "fMMAE",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 31.231620788084562,
+     "predicted_auc": 862.7119329798267,
+     "percent_error": 2662.302791883818,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "A",
+     "analyte": "ADC",
+     "window": "first dose (fitted)",
+     "records": 7,
+     "observed_auc": 208.4814170799556,
+     "predicted_auc": 955.4418924025692,
+     "percent_error": 358.28635750117894,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "A",
+     "analyte": "ADC",
+     "window": "doses 2 and 3 (held out)",
+     "records": 9,
+     "observed_auc": 1108.086894188987,
+     "predicted_auc": 4208.128180988588,
+     "percent_error": 279.7651793425942,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "B",
+     "analyte": "TAb",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 504.6235622621031,
+     "predicted_auc": 1233.5799159443181,
+     "percent_error": 144.45547298950592,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "B",
+     "analyte": "TAb",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 1432.2450831462463,
+     "predicted_auc": 5685.16292677697,
+     "percent_error": 296.9406488928724,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "B",
+     "analyte": "fMMAE",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 22.509342938657632,
+     "predicted_auc": 86.11718361993258,
+     "percent_error": 282.58417340132394,
+     "negative_predictions": 1
+    },
+    {
+     "architecture": "joint",
+     "arm": "B",
+     "analyte": "fMMAE",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 57.21092749867141,
+     "predicted_auc": 1043.7150162757857,
+     "percent_error": 1724.3280819036252,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "B",
+     "analyte": "ADC",
+     "window": "first dose (fitted)",
+     "records": 7,
+     "observed_auc": 228.93572212667863,
+     "predicted_auc": 1203.023096239369,
+     "percent_error": 425.4850947086761,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "B",
+     "analyte": "ADC",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 816.1817189939335,
+     "predicted_auc": 5305.283551350481,
+     "percent_error": 550.0125435166618,
+     "negative_predictions": 0
+    }
+   ],
+   "scores_smooth": [
+    {
+     "architecture": "joint",
+     "arm": "A",
+     "analyte": "TAb",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 480.06930377020865,
+     "predicted_auc": 982.20500114092,
+     "percent_error": 104.5965016774047,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "A",
+     "analyte": "TAb",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 1388.0733331132692,
+     "predicted_auc": 4515.69106109305,
+     "percent_error": 225.32078481508884,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "A",
+     "analyte": "fMMAE",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 13.957281033379275,
+     "predicted_auc": 72.52763604404035,
+     "percent_error": 419.6401496150163,
+     "negative_predictions": 1
+    },
+    {
+     "architecture": "joint",
+     "arm": "A",
+     "analyte": "fMMAE",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 31.231620788084562,
+     "predicted_auc": 864.1334960726176,
+     "percent_error": 2666.8544707814217,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "A",
+     "analyte": "ADC",
+     "window": "first dose (fitted)",
+     "records": 7,
+     "observed_auc": 208.4814170799556,
+     "predicted_auc": 955.0858043816834,
+     "percent_error": 358.1155566567328,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "A",
+     "analyte": "ADC",
+     "window": "doses 2 and 3 (held out)",
+     "records": 9,
+     "observed_auc": 1108.086894188987,
+     "predicted_auc": 4206.671273772714,
+     "percent_error": 279.6336998328631,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "B",
+     "analyte": "TAb",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 504.6235622621031,
+     "predicted_auc": 1233.4421654556281,
+     "percent_error": 144.42817531674714,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "B",
+     "analyte": "TAb",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 1432.2450831462463,
+     "predicted_auc": 5684.61657158458,
+     "percent_error": 296.90250212603627,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "B",
+     "analyte": "fMMAE",
+     "window": "first dose (fitted)",
+     "records": 8,
+     "observed_auc": 22.509342938657632,
+     "predicted_auc": 86.28723112480623,
+     "percent_error": 283.3396263940526,
+     "negative_predictions": 1
+    },
+    {
+     "architecture": "joint",
+     "arm": "B",
+     "analyte": "fMMAE",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 57.21092749867141,
+     "predicted_auc": 1044.3966367381001,
+     "percent_error": 1725.5194984600694,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "B",
+     "analyte": "ADC",
+     "window": "first dose (fitted)",
+     "records": 7,
+     "observed_auc": 228.93572212667863,
+     "predicted_auc": 1202.8543785074585,
+     "percent_error": 425.4113981573721,
+     "negative_predictions": 0
+    },
+    {
+     "architecture": "joint",
+     "arm": "B",
+     "analyte": "ADC",
+     "window": "doses 2 and 3 (held out)",
+     "records": 10,
+     "observed_auc": 816.1817189939335,
+     "predicted_auc": 5304.608034779571,
+     "percent_error": 549.9297780546099,
+     "negative_predictions": 0
+    }
+   ]
+  }
+ ],
+ "structure": {
+  "fMMAE_initial_nM": 0.0,
+  "dose_state_initial_nM_per_mg_per_kg": 149.28556195350822,
+  "dfMMAE_dt_at_dose_1": 1.2327536328357949,
+  "dfMMAE_dt_at_dose_0": 0.04274660846934661,
+  "fMMAE_day_3_at_dose_0": 0.13709410156797114,
+  "fMMAE_day_3_at_dose_1": 3.750709719019633
+ },
+ "summary": [
+  {
+   "architecture": "separate/TAb",
+   "window": "first dose (fitted)",
+   "curves": 2,
+   "undefined": 0,
+   "mean_signed": 129.49684679023704,
+   "mean_absolute": 129.49684679023704
+  },
+  {
+   "architecture": "separate/TAb",
+   "window": "doses 2 and 3 (held out)",
+   "curves": 2,
+   "undefined": 0,
+   "mean_signed": 285.59382464267526,
+   "mean_absolute": 285.59382464267526
+  },
+  {
+   "architecture": "separate/ADC",
+   "window": "first dose (fitted)",
+   "curves": 2,
+   "undefined": 0,
+   "mean_signed": 412.24792190641347,
+   "mean_absolute": 412.24792190641347
+  },
+  {
+   "architecture": "separate/ADC",
+   "window": "doses 2 and 3 (held out)",
+   "curves": 2,
+   "undefined": 0,
+   "mean_signed": 480.2059927361829,
+   "mean_absolute": 480.2059927361829
+  },
+  {
+   "architecture": "separate/fMMAE",
+   "window": "first dose (fitted)",
+   "curves": 2,
+   "undefined": 0,
+   "mean_signed": 87.58927049080872,
+   "mean_absolute": 87.58927049080872
+  },
+  {
+   "architecture": "separate/fMMAE",
+   "window": "doses 2 and 3 (held out)",
+   "curves": 2,
+   "undefined": 0,
+   "mean_signed": 748.8495382656209,
+   "mean_absolute": 748.8495382656209
+  },
+  {
+   "architecture": "joint",
+   "window": "first dose (fitted)",
+   "curves": 6,
+   "undefined": 0,
+   "mean_signed": 288.77322053070753,
+   "mean_absolute": 288.77322053070753
+  },
+  {
+   "architecture": "joint",
+   "window": "doses 2 and 3 (held out)",
+   "curves": 6,
+   "undefined": 0,
+   "mean_signed": 956.4596118048615,
+   "mean_absolute": 956.4596118048615
+  }
+ ]
+}
