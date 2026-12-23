@@ -745,7 +745,7 @@ fn fit_in_region(
     let rules = config.variational.clone().unwrap_or_default();
     rules.validate(k)?;
     // A trained encoder read for new subjects moves nothing, and takes any number of them.
-    if rules.iterations > 0 {
+    if !crate::run_context::moves_no_parameter(OptimizerKind::Variational, config) {
         crate::run_context::validate_population_size(initial, population, config)?;
     }
     let uses_closed_form = matches!(

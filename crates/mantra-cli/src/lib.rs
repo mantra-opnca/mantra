@@ -9154,8 +9154,10 @@ fn run(
                 // `validate_fit_request` is the check every fitter makes on entry.
                 fit::validate_fit_request(opt_kind, &config).map_err(anyhow::Error::msg)?;
                 // And the population's size against Omega, before the first evaluation.
-                fit::validate_population_size(&plan, &population, &config)
-                    .map_err(anyhow::Error::msg)?;
+                if !fit::moves_no_parameter(opt_kind, &config) {
+                    fit::validate_population_size(&plan, &population, &config)
+                        .map_err(anyhow::Error::msg)?;
+                }
                 fit::AnyFitConfig::resolve(opt_kind, &plan, &policy, &config, &latent_settings)
                     .map_err(anyhow::Error::msg)?;
                 sink.fit(preview::ResolvedFit {

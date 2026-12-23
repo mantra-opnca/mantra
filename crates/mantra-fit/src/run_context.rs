@@ -161,6 +161,18 @@ pub fn validate_population_size(
     Ok(())
 }
 
+/// Whether a request moves no parameter: the importance-sampling evaluation, and a trained
+/// encoder read with no iterations. Such a request has a value for any number of subjects, so
+/// [`validate_population_size`] is not asked of it, by its stage or by a request's preview.
+pub fn moves_no_parameter(optimizer: crate::OptimizerKind, config: &FitConfig) -> bool {
+    let reads_an_encoder = config
+        .variational
+        .as_ref()
+        .is_some_and(|rules| rules.iterations == 0);
+    optimizer == crate::OptimizerKind::ImportanceSampling
+        || (optimizer == crate::OptimizerKind::Variational && reads_an_encoder)
+}
+
 impl<'a> FitRunContext<'a> {
     /// Clears the per-fit caches and evaluation counters, checks that Omega is estimable from this population, and
     /// evaluates the initial model.

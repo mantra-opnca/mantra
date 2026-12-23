@@ -187,6 +187,23 @@ fn what_the_fit_refuses_is_the_previews_refusal_in_the_fits_words() {
         .as_str()
         .unwrap()
         .contains("not well-posed with fewer subjects than Omega has free parameters"));
+    // An evaluation moves no parameter, so the same population is ready to be scored.
+    let shown = preview(
+        &jobs,
+        &[
+            "fit",
+            "fixtures/one_compartment_oral.model.json",
+            "fixtures/one_compartment_oral.events.json",
+            "--optimizer",
+            "importance-sampling",
+            "--population-objective",
+            "importance-sampling-continuous",
+            "--no-uncertainty",
+            "--bundle",
+            &bundle,
+        ],
+    );
+    assert_eq!(shown["status"], "ready", "{shown:#}");
     // An objective that is not the default is named as the result will name it.
     let shown = preview(
         &jobs,

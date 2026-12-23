@@ -82,7 +82,7 @@ mod rtr;
 pub mod rtr_core;
 mod run_context;
 pub mod saem;
-pub use run_context::validate_population_size;
+pub use run_context::{moves_no_parameter, validate_population_size};
 pub mod saddle_audit;
 mod segmented_count_face;
 pub mod segmented_fit;
