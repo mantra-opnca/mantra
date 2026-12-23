@@ -158,7 +158,15 @@ crates/
                        behind a `latent_structure` tag (`AnyFitResult`) that every reader routes by;
                        `conventional_trust_region.rs` (#413): `rtr`'s declared Coleman-Li step over a
                        box, resolved by the population searches' box resolver (`chart_box.rs`), taken
-                       by `trust_region.rs` on every structure and by `rtr_core`
+                       by `trust_region.rs` on every structure and by `rtr_core`;
+                       `variational/` (#55, #177, research, docs/variational.md): the bound and its
+                       gradient (`objective.rs`), the posterior families (`family.rs`), each
+                       subject's search (`posterior_search.rs`), the declared schedules (`fit.rs`),
+                       and the amortized stage (`amortized.rs`) with its attention encoder
+                       (`encoder.rs`) and that encoder's own reverse tape (`encoder_tape.rs`);
+                       `block_schedule.rs` (#177): alternating blocks of `bfgs`/`lbfgs` on the
+                       unchanged objective; `expectation_maximization/`: the M-step that ITS, SAEM,
+                       importance EM and the variational stage share
   mantra-interop       rebinding plus atomic, hash-verified run bundles
   mantra-jobs          the job contract (#189, docs/job-contract.md): the three records of a job directory, the
                        state as a function of the files present, the bounded progress tail, the jobs root rule,

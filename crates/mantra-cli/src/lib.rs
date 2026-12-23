@@ -2373,7 +2373,9 @@ enum Command {
         /// The variational stage's declared rules, a JSON `VariationalPolicy` (seed, posterior
         /// family, draws and whether they are fixed, the schedule and its optimizers, the
         /// posteriors' start, iterations, tolerances); omitted, the defaults (issue #55,
-        /// docs/variational.md).
+        /// docs/variational.md). Its `amortization` block gives every posterior by one encoder
+        /// trained with the parameters (its shape and inputs, the pretraining and the warm-up,
+        /// subjects per batch); hold Omega with `--held-request` for a fixed prior.
         #[arg(long)]
         variational_request: Option<PathBuf>,
         /// A posterior sampler's declared rules (`nuts`, `metropolis-gibbs`), a JSON
