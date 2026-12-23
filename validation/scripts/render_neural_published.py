@@ -250,11 +250,11 @@ def arm_b_figure(report, assets):
     observed, predicted = np.concatenate(
         list(report["baaz"]["recomputed"]["observed_and_predicted"].values())).T
     figure, axis = plt.subplots(figsize=(6, 5.6))
-    axis.plot([0, 12], [0, 12], color=style.TEXT_MUTED, lw=1.2, label="Predicted equals observed")
+    axis.plot([0, 8], [0, 8], color=style.TEXT_MUTED, lw=1.2, label="Predicted equals observed")
     axis.plot(observed, predicted, "o", ms=4, alpha=0.3, color=style.BLUE, mec="none",
               label="A hidden observation in one split")
     axis.set(xlabel="Observed theophylline (mg/L)", ylabel="Predicted theophylline (mg/L)",
-             xlim=(0, 12), ylim=(0, 12), aspect="equal")
+             xlim=(0, 8), ylim=(0, 8), aspect="equal")
     axis.grid(True)
     axis.legend(loc="upper left", fontsize=9)
     figure.tight_layout()

@@ -54,7 +54,27 @@ Failures, early stops and extreme errors:
 - split 8, Neural ODE, MANTRA variational EM: failed: Error: numerical failure: subject 10, draw 1: ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time
 - split 9, Neural ODE, MANTRA SAEM: stopped after 1 iteration(s) because its M-step failed; its last point was scored.
 - split 9, Neural ODE, MANTRA SAEM: forecast MSE above 50 (mg/L)² from the first 1, 2, 3, 4, 5, 6, 8 sample(s); the median over sample counts hides it.
+
+### Arm B: the EB-VAE's own code
+
+Computed at `3516a271d1`. 100 splits, 0 failed.
+
+| Metric | Article | Rerun | 95% interval over splits | Agrees | Rerun, 98 unseen splits | Agrees |
+|---|---:|---:|---:|---:|---:|---:|
+| Median absolute error (mg/L) | 0.42 | 0.508 | 0.456 to 0.548 | no | 0.505 | no |
+| Mean squared error, trimmed 5% | 0.40 | 0.502 | 0.407 to 0.619 | no | 0.492 | yes |
+| R squared, trimmed 5% | 0.88 | 0.847 | 0.817 to 0.873 | no | 0.850 | no |
+
+By the declared rule a value agrees when the article's lies in the interval, or within 15% of the rerun's (0.03 for R squared). The interval redraws whole splits, so it covers the choice of held-out subjects and not a difference between two versions of the code.
+
+![Arm B, predicted against observed](assets/arm_b_predictions.png)
 <!-- result:end -->
+
+**Arm B does not reproduce the article.** The later code runs all 100 splits, and its error is about a
+fifth larger than published on every metric. We cannot say why: the paper's own script stops before it
+writes a metric, and neither its splits nor its package versions are published. The article reports
+0.57, 0.46 and 0.87 for the low-dimensional model it compared with, so the advantage it shows for the
+EB-VAE is smaller here. This arm says nothing about MANTRA, which has no part in it.
 
 | Arm | Source | What runs here |
 | --- | --- | --- |
