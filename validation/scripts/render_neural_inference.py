@@ -176,6 +176,8 @@ def theoph_table(report):
 
 
 def cost_panels(axes, data, colour, marks, style):
+    from matplotlib.ticker import MaxNLocator
+
     for arm, label in HYBRID.items():
         done = [r for r in data if arm in r["arms"] and r["arms"][arm]["status"] == "ok"
                 and excess(r, arm) is not None]
@@ -187,11 +189,18 @@ def cost_panels(axes, data, colour, marks, style):
             axis.plot(np.median(time), np.median(y), marks[arm], ms=11, mec=style.TEXT_LIGHT, color=colour[arm],
                       label=label)
     weights = data[0]["weights"]
-    axes[0].set(xscale="log", yscale="symlog", xlabel="CPU seconds of the fit",
+    axes[0].set(xscale="log", xlabel="CPU seconds of the fit",
                 ylabel="Held-out -ln L above the true model's",
                 title=f"{weights} weights: prediction of new subjects against cost")
     axes[1].set(xscale="log", xlabel="CPU seconds of the fit", ylabel="Log-scale RMSE",
                 title=f"{weights} weights: error of the learned elimination rate")
+    axes[0].set_yscale("symlog", linthresh=10)
+    low, high = axes[0].get_ylim()
+    ticks = [t for t in (-20, -10, 0, 5, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 500, 1000) if low <= t <= high]
+    if len(ticks) < 3:
+        ticks = [t for t in MaxNLocator(5).tick_values(low, high) if low <= t <= high]
+    axes[0].set_yticks(ticks, [f"{t:g}" for t in ticks])
+    axes[0].yaxis.minorticks_off()
     for axis in axes:
         axis.grid(True)
 
@@ -243,7 +252,7 @@ def figures(report, assets, mode):
     handles += [Line2D([], [], color=style.TEXT_LIGHT, ls="--", lw=2, label="Truth"),
                 Line2D([], [], color=style.TEXT_LIGHT, lw=1.1, label="Learned, one line per data set")]
     figure.supxlabel("Amount in the body (mg)")
-    figure.supylabel("Elimination rate constant (1/h)")
+    figure.supylabel("Elimination rate constant (1/h)", x=-0.01)
     figure.tight_layout()
     figure.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=5)
     save(figure, "learned_elimination")
@@ -262,7 +271,7 @@ def figures(report, assets, mode):
         axis.set(title=f"{THEOPH[arm]}\n{ways[way]}, RMSE {number(error)} mg/L", xlim=(-1, 9), ylim=(-1, 9))
         axis.grid(True)
     figure.supxlabel("Predicted theophylline (mg/L); predictions beyond the axis are drawn at its edge")
-    figure.supylabel("Observed theophylline (mg/L)")
+    figure.supylabel("Observed theophylline (mg/L)", x=-0.01)
     figure.tight_layout()
     save(figure, "forecasts")
 
@@ -280,7 +289,7 @@ def figures(report, assets, mode):
             axis.plot(s["times"], s["values"], "o", ms=4, color=style.ORANGE if held else style.TEXT_LIGHT, alpha=0.7)
         axis.set(title=THEOPH[arm], xlabel="Time after dose (h)", ylim=(-2, 14))
         axis.grid(True)
-    figure.supylabel("Theophylline (mg/L)")
+    figure.supylabel("Theophylline (mg/L)", x=-0.01)
     figure.tight_layout()
     handles, names = axes.flat[0].get_legend_handles_labels()
     handles += [Line2D([], [], ls="", marker="o", color=c) for c in (style.TEXT_LIGHT, style.ORANGE)]

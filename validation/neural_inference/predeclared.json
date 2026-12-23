@@ -4,7 +4,7 @@
   55,
   177
  ],
- "status": "draft",
+ "status": "frozen",
  "status_rule": "`draft` until the pilots have set the budgets. The full mode refuses to start until this field says `frozen`.",
  "question": "For a neural ODE with random effects, what does each way of fitting it buy in accuracy and calibration for its computing time, against joint Laplace? Every arm runs on one integrator with its cheapest gradient.",
  "not_claimed": [
