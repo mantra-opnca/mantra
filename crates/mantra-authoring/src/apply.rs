@@ -9,7 +9,7 @@ use mantra_types::SemanticId;
 use crate::diff::{diff, ModelDiff};
 use crate::operations::{CovariateForm, NewParameter, TransformOperation};
 use crate::patch::json_patch;
-use crate::{covariate_term, mixture, network, rename, trajectory, typed};
+use crate::{covariate_term, mixture, network, network_edit, rename, trajectory, typed};
 
 /// Why a transformation was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -487,6 +487,7 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
                 output_gain: *output_gain,
             },
         ),
+        TransformOperation::ApplyNetwork { edit } => network_edit::apply_network(document, edit),
         TransformOperation::AddTrajectory {
             covariate,
             curve,

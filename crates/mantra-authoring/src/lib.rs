@@ -21,6 +21,7 @@ pub mod macros;
 mod mixture;
 pub mod model_map;
 mod network;
+mod network_edit;
 mod operations;
 mod patch;
 mod rename;
@@ -38,6 +39,9 @@ pub use apply::{
 };
 pub use covariate_term::{chart_coordinate, chart_factor, chart_value, term_functions, TermValue};
 pub use diff::{diff, ChangeKind, DiffEntry, ModelDiff};
+pub use network_edit::{
+    CallSite, NetworkAction, NetworkCallSite, NetworkCheck, NetworkEdit, NETWORK_EDIT_SCHEMA,
+};
 pub use operations::{
     CovariateChart, CovariateForm, CovariateTerm, DoseSlot, EffectEntry, IdClass, MixtureSplit,
     NetworkHiddenLayer, NewParameter, TrajectoryEffect, TrajectoryForm, TrajectoryMeasurement,
