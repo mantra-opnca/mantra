@@ -185,6 +185,13 @@ the subjects. The
 natural gradient is the exact Fisher step in the posterior's own chart, so its zeros are the ordinary
 gradient's. The bound is never ranked against a Laplace value: one importance evaluation scores both. A
 population prior is added once, to `map(GaussianVariationalBound)`.
+With `VariationalPolicy::amortization` one attention encoder (`variational/encoder.rs`, its own reverse
+tape in `encoder_tape.rs`; inference machinery, never in a package) gives every posterior from the
+subject's records and the target is `AmortizedGaussianVariationalBound`: joint Adam only, optional keyed
+batches, a pretraining of the fixed effects alone, a warm-up that holds every variance (without it a run
+can lose an effect for good; such an effect is named), the encoder's inputs read at frozen reference
+coordinates, `amortization_gap` measured on draws of its own, and a trained encoder readable by `start`.
+Omega estimated is the EB-VAE, Omega held the fixed-prior VAE.
 Alternating updates of network weights and the other coordinates (issue #177,
 `FitConfig::block_schedule`, `--block-schedule`, `mantra-fit`'s `block_schedule.rs`) are a declared
 schedule of `bfgs`/`lbfgs` on the unchanged marginal objective, converged on the joint gradient;

@@ -200,8 +200,9 @@ pub use uncertainty::{
     PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
 };
 pub use variational::{
-    fit_variational, PosteriorFamily, SubjectPosterior, VariationalFitResult, VariationalIteration,
-    VariationalPolicy, VariationalSchedule, VariationalStop,
+    fit_variational, Amortization, AmortizedEncoder, PosteriorFamily, SubjectPosterior,
+    VariationalFitResult, VariationalIteration, VariationalPolicy, VariationalSchedule,
+    VariationalStop,
 };
 
 pub(crate) use acceptance::*;

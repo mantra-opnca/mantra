@@ -10,8 +10,8 @@ use super::result::{
     SubjectPosterior, VariationalFitResult, VariationalIteration, VariationalStop,
 };
 use super::{
-    DrawRule, JointOptimizer, PopulationOptimizer, PosteriorFamily, PosteriorStart,
-    VariationalPolicy, VariationalSchedule, GAUSSIAN_VARIATIONAL_BOUND,
+    AmortizationGap, AmortizedEncoder, DrawRule, JointOptimizer, PopulationOptimizer,
+    PosteriorFamily, PosteriorStart, VariationalPolicy, VariationalSchedule,
 };
 use crate::bfgs::QuasiNewton;
 use crate::expectation_maximization::m_step::with_fixed_values;
@@ -33,19 +33,19 @@ const ENTRY_POINT: &str = "fit_variational";
 const WHAT: &str = "the variational stage (issue #55)";
 /// Consecutive Adam steps that may land on a point no draw can be evaluated at, the rate halved
 /// after each, before the run stops.
-const FAILED_ADAM_STEPS: usize = 12;
+pub(super) const FAILED_ADAM_STEPS: usize = 12;
 /// Sets of fresh draws tried at one accepted point before a fit stops on `failed_evaluation`.
-const FRESH_DRAW_SETS: usize = 10;
+pub(super) const FRESH_DRAW_SETS: usize = 10;
 
 /// Kingma and Ba's Adam with bias correction, on one block of parameters.
-struct Adam {
+pub(super) struct Adam {
     first: Vec<f64>,
     second: Vec<f64>,
     steps: i32,
 }
 
 impl Adam {
-    fn new(length: usize) -> Self {
+    pub(super) fn new(length: usize) -> Self {
         Self {
             first: vec![0.0; length],
             second: vec![0.0; length],
@@ -54,7 +54,7 @@ impl Adam {
     }
 
     /// The step from the gradient at rate `rate`.
-    fn step(&mut self, gradient: &[f64], rate: f64) -> Vec<f64> {
+    pub(super) fn step(&mut self, gradient: &[f64], rate: f64) -> Vec<f64> {
         const BETA1: f64 = 0.9;
         const BETA2: f64 = 0.999;
         const EPSILON: f64 = 1e-8;
@@ -72,11 +72,11 @@ impl Adam {
     }
 }
 
-fn norm(v: &[f64]) -> f64 {
+pub(super) fn norm(v: &[f64]) -> f64 {
     v.iter().map(|x| x * x).sum::<f64>().sqrt()
 }
 
-fn plus(x: &[f64], step: &[f64], size: f64) -> Vec<f64> {
+pub(super) fn plus(x: &[f64], step: &[f64], size: f64) -> Vec<f64> {
     x.iter().zip(step).map(|(x, d)| x + size * d).collect()
 }
 
@@ -94,7 +94,7 @@ struct Point {
 }
 
 /// `value`, a population prior's term at `coordinates` added once.
-fn with_prior(
+pub(super) fn with_prior(
     mut value: BoundValue,
     prior: Option<&BoundPopulationPrior>,
     coordinates: &[f64],
@@ -104,6 +104,19 @@ fn with_prior(
         prior.add_gradient(coordinates, &mut value.population_gradient)?;
     }
     Ok(value)
+}
+
+/// `base` at `coordinates`, or why the point is refused.
+fn plan_at(
+    base: &ExecutableModelPlan,
+    coordinates: &[f64],
+    floor: f64,
+) -> Result<ExecutableModelPlan> {
+    let plan = apply_coordinates_of(base, coordinates)?;
+    match crate::chart::covariance_pivot_refusal(&plan, floor)? {
+        Some(refusal) => Err(MantraError::Numerical(refusal)),
+        None => Ok(plan),
+    }
 }
 
 struct Driver<'a> {
@@ -167,6 +180,20 @@ impl Units {
     }
 }
 
+/// Where a run ended, before its closing estimate.
+struct Finished<'a> {
+    objective: VariationalObjective<'a>,
+    prior: Option<BoundPopulationPrior>,
+    point: Point,
+    trace: Vec<VariationalIteration>,
+    stop: VariationalStop,
+    subject_evaluations: usize,
+    failed_draw_sets: usize,
+    prior_started_subjects: Vec<SubjectUpdateFailure>,
+    encoder: Option<AmortizedEncoder>,
+    gap: Option<AmortizationGap>,
+}
+
 /// What one iteration did.
 enum Moved {
     Yes,
@@ -182,11 +209,7 @@ impl Driver<'_> {
 
     /// The plan at `coordinates`, or why the point is refused.
     fn plan_at(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
-        let plan = apply_coordinates_of(&self.base, coordinates)?;
-        match crate::chart::covariance_pivot_refusal(&plan, self.floor)? {
-            Some(refusal) => Err(MantraError::Numerical(refusal)),
-            None => Ok(plan),
-        }
+        plan_at(&self.base, coordinates, self.floor)
     }
 
     fn evaluate(&mut self, coordinates: Vec<f64>, posteriors: Vec<Vec<f64>>) -> Result<Point> {
@@ -740,8 +763,6 @@ fn fit_in_region(
         )));
     }
     let floor = config.covariance_pivot_floor()?;
-    let (posteriors, prior_started_subjects) =
-        starts(initial, population, policy, config, &rules, k)?;
     let route = match policy.execution.ode_gradient {
         OdeGradientRealization::Forward => None,
         OdeGradientRealization::CheckpointedAdjoint => {
@@ -766,6 +787,40 @@ fn fit_in_region(
         crate::read_coordinates(initial)?.layout(),
         VectorOrder::Theta,
     )?;
+    if let Some(request) = &rules.amortization {
+        let plan_at = |coordinates: &[f64]| plan_at(initial, coordinates, floor);
+        let trained = super::amortized::train(
+            &mut objective,
+            prior.as_ref(),
+            &rules,
+            request,
+            &plan_at,
+            coordinates,
+        )?;
+        return close(
+            Finished {
+                objective,
+                prior,
+                point: Point {
+                    coordinates: trained.coordinates,
+                    plan: trained.plan,
+                    posteriors: trained.posteriors,
+                    value: trained.value,
+                },
+                trace: trained.trace,
+                stop: trained.stop,
+                subject_evaluations: trained.subject_evaluations,
+                failed_draw_sets: trained.failed_draw_sets,
+                prior_started_subjects: Vec::new(),
+                encoder: Some(trained.encoder),
+                gap: trained.gap,
+            },
+            &rules,
+            gradient_route,
+        );
+    }
+    let (posteriors, prior_started_subjects) =
+        starts(initial, population, policy, config, &rules, k)?;
     let mut failed_draw_sets = 0;
     let first = loop {
         match objective.evaluate(initial, &posteriors) {
@@ -841,6 +896,7 @@ fn fit_in_region(
             subject_evaluations: driver.subject_evaluations - evaluations,
             failed_trials: driver.failed_trials - failed,
             failed_draw_sets: driver.failed_draw_sets - failed_sets,
+            pretraining: false,
         });
         (evaluations, failed, failed_sets) = (
             driver.subject_evaluations,
@@ -879,6 +935,75 @@ fn fit_in_region(
         failed_draw_sets,
         ..
     } = driver;
+    close(
+        Finished {
+            objective,
+            prior,
+            point,
+            trace,
+            stop,
+            subject_evaluations,
+            failed_draw_sets,
+            prior_started_subjects,
+            encoder: None,
+            gap: None,
+        },
+        &rules,
+        gradient_route,
+    )
+}
+
+/// The share of its prior variance a latent coordinate's posteriors may keep, on average over the
+/// subjects, before an amortized run names it.
+const UNREAD_SHARE: f64 = 0.9;
+
+/// Latent coordinates whose posteriors are about the prior for every subject.
+fn unread_coordinates(point: &Point, family: PosteriorFamily, k: usize) -> Vec<String> {
+    let n = point.posteriors.len() as f64;
+    let mut kept = vec![0.0; k];
+    for p in &point.posteriors {
+        let covariance = family.covariance(k, p);
+        for (i, sum) in kept.iter_mut().enumerate() {
+            *sum += covariance[i][i] / n;
+        }
+    }
+    kept.iter()
+        .zip(&point.plan.eta_ids)
+        .filter(|(share, _)| **share >= UNREAD_SHARE)
+        .map(|(share, effect)| {
+            format!(
+                "the encoder's posteriors keep {:.0}% of the prior variance along {}: either the \
+                 records say little of it, or the run collapsed there before the encoder learned \
+                 to read it, which its Omega entry then hides; a longer `warmup_iterations` or \
+                 another seed tells the two apart",
+                100.0 * share,
+                effect.0
+            )
+        })
+        .collect()
+}
+
+/// The closing estimate at the point a run ended on, and the result.
+#[allow(clippy::too_many_lines)]
+fn close(
+    finished: Finished<'_>,
+    rules: &VariationalPolicy,
+    gradient_route: SubjectGradientRoute,
+) -> Result<VariationalFitResult> {
+    let Finished {
+        objective,
+        prior,
+        point,
+        trace,
+        stop,
+        subject_evaluations,
+        failed_draw_sets,
+        prior_started_subjects,
+        encoder,
+        gap,
+    } = finished;
+    let (population, policy, k) = (objective.population, objective.policy, objective.k);
+    let name = rules.objective_name();
     let closing = objective.estimate(&point.plan, &point.posteriors, rules.evaluation_draws)?;
     let bound_value = closing
         .observation
@@ -897,19 +1022,19 @@ fn fit_in_region(
         .collect();
     // A prior's record holds its share of an objective, so without one only the name says it.
     let objective_name = match (&prior, bound_value) {
-        (Some(_), None) => format!("map({GAUSSIAN_VARIATIONAL_BOUND})"),
-        _ => GAUSSIAN_VARIATIONAL_BOUND.into(),
+        (Some(_), None) => format!("map({name})"),
+        _ => name.into(),
     };
     let population_prior = prior
         .zip(bound_value)
         .map(|(prior, bound_value)| {
             prior
-                .record(&point.coordinates, GAUSSIAN_VARIATIONAL_BOUND, bound_value)
+                .record(&point.coordinates, name, bound_value)
                 .map(Box::new)
         })
         .transpose()?;
     let mut boundary_diagnostics = vec![format!(
-        "{GAUSSIAN_VARIATIONAL_BOUND} is the negative evidence lower bound under a {} posterior \
+        "{name} is the negative evidence lower bound under a {} posterior \
          per subject, estimated on {} draws no step read: never a marginal likelihood, and \
          compared with another method's fit only after one evaluation scores both points",
         rules.family.name(),
@@ -929,6 +1054,9 @@ fn fit_in_region(
             prior_started_subjects.len(),
             population.subjects.len()
         ));
+    }
+    if encoder.is_some() {
+        boundary_diagnostics.extend(unread_coordinates(&point, rules.family, k));
     }
     let failed_trials: usize = trace.iter().map(|t| t.failed_trials).sum();
     if failed_trials > 0 {
@@ -963,6 +1091,7 @@ fn fit_in_region(
         objective_name,
         optimizer: OptimizerKind::Variational.name().into(),
         metric: match rules.posterior_optimizer {
+            _ if encoder.is_some() => "none".into(),
             super::PosteriorOptimizer::NaturalGradient if family.has_natural_gradient() => {
                 "each posterior's own Gaussian Fisher metric; none on the shared parameters".into()
             }
@@ -995,11 +1124,13 @@ fn fit_in_region(
                 .collect(),
         }),
         posteriors,
+        amortized_encoder: encoder,
+        amortization_gap: gap,
         subject_evaluations,
         boundary_diagnostics,
         held: model.held_parameter_request(),
         execution: (!policy.execution.is_default()).then(|| policy.execution.provenance()),
         model: model.model.clone(),
-        rules,
+        rules: rules.clone(),
     })
 }

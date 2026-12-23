@@ -13,15 +13,21 @@
 //! pipeline and with no uncertainty of its own. A result's bound is compared with another method's
 //! only after both points are scored by one evaluation (`importance-sampling`).
 
+mod amortized;
+mod encoder;
+mod encoder_tape;
 pub mod family;
 mod fit;
 pub mod objective;
 mod posterior_search;
 mod result;
 
+pub use encoder::{AmortizedEncoder, EncoderScales, EncoderShape};
 pub use family::PosteriorFamily;
 pub use fit::fit_variational;
-pub use result::{SubjectPosterior, VariationalFitResult, VariationalIteration, VariationalStop};
+pub use result::{
+    AmortizationGap, SubjectPosterior, VariationalFitResult, VariationalIteration, VariationalStop,
+};
 
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
@@ -30,6 +36,10 @@ use serde::{Deserialize, Serialize};
 /// The objective's name, as a result and a stage header report it: the negative evidence lower
 /// bound under a Gaussian posterior per subject.
 pub const GAUSSIAN_VARIATIONAL_BOUND: &str = "GaussianVariationalBound";
+
+/// The bound where every posterior is one encoder's function of the subject's records: a looser
+/// bound of the same likelihood, named apart because the encoder is part of what is minimized.
+pub const AMORTIZED_GAUSSIAN_VARIATIONAL_BOUND: &str = "AmortizedGaussianVariationalBound";
 
 /// How the blocks of a joint schedule are stepped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -147,6 +157,127 @@ pub enum PosteriorStart {
     Prior,
 }
 
+/// What the encoder reads of a record's value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ObservationInput {
+    /// The value over its endpoint's mean absolute value.
+    Raw,
+    /// The value over the subject's typical prediction there, the article's normalization. Where
+    /// that prediction is zero the subject is refused by name, never clipped.
+    TypicalRatio,
+    /// The value less the typical prediction, over the root mean square of the endpoint's
+    /// differences: defined where the prediction is zero.
+    TypicalDifference,
+}
+
+/// The amortized schedule (issue #55): one encoder reads each subject's records and gives its
+/// posterior, and Adam moves its weights and the shared parameters together.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Amortization {
+    #[serde(default)]
+    pub encoder: EncoderShape,
+    pub observation_input: ObservationInput,
+    /// Whether each dose is a token too.
+    pub reads_doses: bool,
+    /// Numeric baseline covariates the two output heads read, by id.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covariates: Vec<String>,
+    /// The standard deviation every latent coordinate's posterior starts near, in prior units.
+    pub initial_sd: f64,
+    /// The rate of the encoder's weights; the shared parameters read the policy's own `adam`.
+    pub adam: AdamSettings,
+    /// Subjects per step, every subject when absent. The bound of a batch is scaled to the
+    /// population.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub batch_subjects: Option<usize>,
+    /// Adam steps of the fixed effects on the observation term at the prior mean, before the
+    /// encoder starts. The typical predictions the encoder reads are frozen after them.
+    pub pretraining_iterations: usize,
+    /// The first steps of the encoder, which hold every residual parameter and Omega where they
+    /// are. Free before the encoder has learned to read an effect, the residual scale takes that
+    /// effect's variance and Omega gives it up, and neither comes back.
+    pub warmup_iterations: usize,
+    /// At most this many posterior steps per subject measure the amortization gap; zero for none.
+    pub gap_steps: usize,
+    /// An encoder to start from. With no iterations it is only read: new subjects' posteriors.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<AmortizedEncoder>,
+}
+
+impl Amortization {
+    fn validate(&self, rules: &VariationalPolicy) -> Result<()> {
+        let refuse = |message: String| {
+            Err(MantraError::Validation(format!(
+                "variational.amortization: {message}"
+            )))
+        };
+        if rules.schedule
+            != (VariationalSchedule::Joint {
+                optimizer: JointOptimizer::Adam,
+            })
+        {
+            return refuse(format!(
+                "an encoder's weights and the shared parameters move together by Adam; declare \
+                 the schedule `joint` with `adam`, not `{}`",
+                rules.schedule.name()
+            ));
+        }
+        if rules.posterior_start != PosteriorStart::Prior {
+            return refuse(
+                "every posterior is the encoder's, so none starts at a conditional mode; declare \
+                 `posterior_start: prior`"
+                    .into(),
+            );
+        }
+        let EncoderShape {
+            width,
+            hidden,
+            heads,
+            layers,
+        } = self.encoder;
+        if heads == 0 || hidden == 0 || layers == 0 || width == 0 || !width.is_multiple_of(heads) {
+            return refuse(format!(
+                "encoder: every size must be at least one and width ({width}) a multiple of heads \
+                 ({heads})"
+            ));
+        }
+        for (name, value) in [
+            ("initial_sd", self.initial_sd),
+            ("adam.learning_rate", self.adam.learning_rate),
+            ("adam.final_learning_rate", self.adam.final_learning_rate),
+        ] {
+            if !(value.is_finite() && value > 0.0) {
+                return refuse(format!(
+                    "{name} must be a positive finite number, got {value}"
+                ));
+            }
+        }
+        if self.batch_subjects == Some(0) {
+            return refuse("batch_subjects must be at least one".into());
+        }
+        if self.start.is_some() && self.pretraining_iterations > 0 {
+            return refuse(
+                "a declared start holds the typical predictions it was trained on, so a \
+                 pretraining would move away from them; declare `pretraining_iterations: 0`"
+                    .into(),
+            );
+        }
+        if self.gap_steps > 0
+            && rules.posterior_optimizer == PosteriorOptimizer::NaturalGradient
+            && !rules.family.has_natural_gradient()
+        {
+            return refuse(format!(
+                "gap_steps searches each posterior by the natural gradient, which the {} family \
+                 has not; declare the posterior optimizer `lbfgs`",
+                rules.family.name()
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// The declared rules of the stage: a `mantra fit --variational-request`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -171,6 +302,9 @@ pub struct VariationalPolicy {
     pub posterior_tolerance: f64,
     /// Independent draws per subject of the closing estimate, the stage's reported objective.
     pub evaluation_draws: usize,
+    /// Posteriors by an encoder in place of free ones per subject.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amortization: Option<Amortization>,
 }
 
 impl Default for VariationalPolicy {
@@ -190,11 +324,20 @@ impl Default for VariationalPolicy {
             gradient_tolerance: 1e-3,
             posterior_tolerance: 1e-5,
             evaluation_draws: 1000,
+            amortization: None,
         }
     }
 }
 
 impl VariationalPolicy {
+    /// The name of what these rules minimize.
+    pub fn objective_name(&self) -> &'static str {
+        match self.amortization {
+            Some(_) => AMORTIZED_GAUSSIAN_VARIATIONAL_BOUND,
+            None => GAUSSIAN_VARIATIONAL_BOUND,
+        }
+    }
+
     /// Refuses a request that says two things at once, before anything runs.
     pub(crate) fn validate(&self, k: usize) -> Result<()> {
         let refuse = |message: String| Err(MantraError::Validation(message));
@@ -272,7 +415,14 @@ impl VariationalPolicy {
                 ));
             }
         }
-        if self.iterations == 0 || self.evaluation_draws < 2 {
+        if let Some(amortization) = &self.amortization {
+            amortization.validate(self)?;
+        }
+        let read_only = self
+            .amortization
+            .as_ref()
+            .is_some_and(|a| a.start.is_some());
+        if (self.iterations == 0 && !read_only) || self.evaluation_draws < 2 {
             return refuse(
                 "variational.iterations must be at least one and variational.evaluation_draws at \
                  least two"

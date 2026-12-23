@@ -7377,6 +7377,40 @@
           "url": "https://github.com/nlmixr2/nlmixr2est"
         }
       }
+    },
+    {
+      "key": "baaz2026",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Baaz",
+          "given": "Marcus"
+        },
+        {
+          "family": "Sjöberg",
+          "given": "Anders"
+        },
+        {
+          "family": "Jirstrand",
+          "given": "Mats"
+        }
+      ],
+      "title": "The Empirical Bayes Variational Autoencoder—A Neural ODE Approach for Population Modeling in Pharmacology",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2026,
+      "volume": "15",
+      "issue": "7",
+      "pages": "e70280",
+      "doi": "10.1002/psp4.70280",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-22",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://doi.org/10.1002/psp4.70280"
+        }
+      }
     }
   ]
 }

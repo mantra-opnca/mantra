@@ -56,6 +56,47 @@ The natural gradient is the exact Fisher step in the posterior's own moving char
 `C (I + Y)`), so its stationary points are the ordinary gradient's. It is not defined here for
 `low_rank`, which is refused by name.
 
+## Amortized posteriors (VAE and EB-VAE)
+
+With `amortization` declared, no subject has posterior parameters of its own: one encoder reads a
+subject's records and gives them, and Adam moves the encoder's weights and the shared parameters
+together. The objective is named `AmortizedGaussianVariationalBound`. It is the same bound, held
+to posteriors one function can give, so it is looser. The run needs the `joint` schedule with
+`adam` and `posterior_start: prior`, ends on its budget and is never `converged`.
+
+The encoder is inference machinery and never part of a package. The package is the decoder and
+holds the population law:
+
+- **EB-VAE**: Omega and the covariate models (a network included) are estimated.
+- **Fixed-prior VAE**: the same package with Omega held (`--held-request`).
+
+| Field | Meaning |
+| --- | --- |
+| `encoder` | `width`, `hidden`, `heads`, `layers`; the default has about 33,000 weights |
+| `observation_input` | `raw`; `typical_ratio`, the value over the subject's prediction at zero random effects, refused by name where that is zero; `typical_difference`, their difference over its root mean square |
+| `reads_doses` | whether each dose is a token too |
+| `covariates` | numeric baseline covariates the output heads read |
+| `initial_sd` | the posterior every subject starts near, in prior standard deviations |
+| `adam` | the rate of the encoder's weights |
+| `batch_subjects` | subjects per step; the batch's bound is scaled to the population |
+| `pretraining_iterations` | steps of the fixed effects alone on the likelihood at zero random effects; the typical predictions are frozen after them |
+| `warmup_iterations` | first steps of the encoder, which hold the residual parameters and Omega |
+| `gap_steps` | posterior steps per subject that measure `amortization_gap`; zero for none |
+| `start` | a trained encoder; with `iterations: 0` it is only read |
+
+**The warm-up matters.** If the variances are free before the encoder has learned to read an
+effect, the residual scale takes that effect's variance, Omega gives it up, and the run ends there.
+On the linear-Gaussian test model without a warm-up, two of four seeds ended 27 units above the
+optimum; with 300 steps one of six did. A run in which some effect's posteriors stay near the prior
+says so in `boundary_diagnostics`. Run several seeds.
+
+**New subjects.** `amortized_encoder` in the result holds everything a reading needs. Declare it as
+`start` with `iterations: 0` and `pretraining_iterations: 0`, on the fitted package, and the result
+has the new subjects' posteriors and no parameter moves.
+
+**The gap.** `amortization_gap` is what each subject's bound gains when its posterior is searched on
+its own from the encoder's, on a matched set of draws. The family's own error is not in it.
+
 ## What it reports
 
 `objective` is the bound at the reported point on `evaluation_draws` draws no step read, with its
@@ -105,3 +146,8 @@ uncertainty options. Each is refused by name.
 is the exact maximum-likelihood estimate, its value the exact marginal value and its posteriors the
 exact conditional distributions (oracles in `mantra-reference`); the mean-field gap is its closed
 form; every schedule reaches one point; the result is the same bits at 1, 2 and 8 threads.
+
+`crates/mantra-fit/tests/amortized_variational.rs`: on the same model the amortized run reaches the
+exact optimum, its bound is the exact marginal value plus the measured gap, its posterior means are
+the exact ones, and batches give the same bits at any thread count. The encoder's weight gradient
+is held to central differences of the network.

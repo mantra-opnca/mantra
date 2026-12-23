@@ -61,6 +61,26 @@ pub struct VariationalIteration {
     /// replaced whole by a new set. Absent where there was none.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub failed_draw_sets: usize,
+    /// Of an amortized run's pretraining, whose `observation` is the observation term at the
+    /// prior mean. An amortized run's terms are its batch's, scaled to the population, and its
+    /// `posterior_gradient_norm` is the encoder's weights'.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pretraining: bool,
+}
+
+/// What each subject's bound gains, on a matched set of draws of its own, when its posterior is searched
+/// on its own from the encoder's at the reported shared parameters: the price of reading every
+/// posterior from one function. A lower bound of it where a search ends on its steps.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AmortizationGap {
+    /// The most steps each search took.
+    pub steps: usize,
+    /// Over `subjects`.
+    pub total: f64,
+    pub subjects: Vec<(SubjectId, f64)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failures: Vec<SubjectUpdateFailure>,
 }
 
 fn is_zero(count: &usize) -> bool {
@@ -127,6 +147,11 @@ pub struct VariationalFitResult {
     pub coordinates: Vec<f64>,
     pub iterations: Vec<VariationalIteration>,
     pub posteriors: Vec<SubjectPosterior>,
+    /// The trained encoder of an amortized run, and its gap where `gap_steps` asks for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amortized_encoder: Option<super::AmortizedEncoder>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amortization_gap: Option<AmortizationGap>,
     pub subject_evaluations: usize,
     pub boundary_diagnostics: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

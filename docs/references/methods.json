@@ -695,7 +695,7 @@
         }
       ],
       "doc": "docs/variational.md",
-      "variant": "Research. The negative evidence lower bound under one Gaussian posterior per subject (mean field, low rank plus diagonal, or a full Cholesky covariance) in the prior-whitened latent coordinates, with an exact divergence and reparameterized draws. The population parameters are point estimates, not variational. By default the draws are fixed, antithetic and matched to the identity's second moment, so the bound has a gradient test, and the shared parameters descend the bound profiled over the posteriors by L-BFGS; joint and alternating schedules, Adam and a natural-gradient step in the Gaussian's own Fisher metric are declared options. It is a bound on the marginal likelihood, never that likelihood or LaplaceContinuous.",
+      "variant": "Research. The negative evidence lower bound under one Gaussian posterior per subject (mean field, low rank plus diagonal, or a full Cholesky covariance) in the prior-whitened latent coordinates, with an exact divergence and reparameterized draws. The population parameters are point estimates, not variational. By default the draws are fixed, antithetic and matched to the identity's second moment, so the bound has a gradient test, and the shared parameters descend the bound profiled over the posteriors by L-BFGS; joint and alternating schedules, Adam and a natural-gradient step in the Gaussian's own Fisher metric are declared options. It is a bound on the marginal likelihood, never that likelihood or LaplaceContinuous. With `amortization` declared, one attention encoder gives every subject's posterior from its records and the target is named AmortizedGaussianVariationalBound. The population law is the package's own (its Omega and covariate models), the encoder has no dropout, its activation is smooth, the posterior is written by the declared family with no added ridge, the pretraining descends the likelihood at the prior mean where the article uses an L1 norm, and a warm-up holds every variance.",
       "credits": [
         {
           "key": "kucukelbir2016",
@@ -727,6 +727,14 @@
           "claim": "Gives the bias-corrected Adam update and its default constants, which the Adam schedules use with a declared geometric rate.",
           "locator": "Algorithm 1",
           "quote": "Good default settings for the tested machine learning problems are",
+          "status": "verified"
+        },
+        {
+          "key": "baaz2026",
+          "role": "variant_implemented",
+          "claim": "Gives the empirical Bayes variational autoencoder the amortized schedule follows: an encoder's Gaussian posterior against a learned population law, a decoder pretrained at the population mean, and records normalized by the response predicted there.",
+          "locator": "sections 2.2.3 and 2.2.4",
+          "quote": "This reduces systematic input-driven structure in the encoder input",
           "status": "verified"
         }
       ]

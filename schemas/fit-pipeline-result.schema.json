@@ -414,6 +414,198 @@
       ],
       "type": "object"
     },
+    "Amortization": {
+      "additionalProperties": false,
+      "description": "The amortized schedule (issue #55): one encoder reads each subject's records and gives its\nposterior, and Adam moves its weights and the shared parameters together.",
+      "properties": {
+        "adam": {
+          "$ref": "#/$defs/AdamSettings",
+          "description": "The rate of the encoder's weights; the shared parameters read the policy's own `adam`."
+        },
+        "batch_subjects": {
+          "description": "Subjects per step, every subject when absent. The bound of a batch is scaled to the\npopulation.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "covariates": {
+          "description": "Numeric baseline covariates the two output heads read, by id.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "encoder": {
+          "$ref": "#/$defs/EncoderShape",
+          "default": {
+            "heads": 4,
+            "hidden": 24,
+            "layers": 2,
+            "width": 32
+          }
+        },
+        "gap_steps": {
+          "description": "At most this many posterior steps per subject measure the amortization gap; zero for none.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "initial_sd": {
+          "description": "The standard deviation every latent coordinate's posterior starts near, in prior units.",
+          "format": "double",
+          "type": "number"
+        },
+        "observation_input": {
+          "$ref": "#/$defs/ObservationInput"
+        },
+        "pretraining_iterations": {
+          "description": "Adam steps of the fixed effects on the observation term at the prior mean, before the\nencoder starts. The typical predictions the encoder reads are frozen after them.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reads_doses": {
+          "description": "Whether each dose is a token too.",
+          "type": "boolean"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AmortizedEncoder"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An encoder to start from. With no iterations it is only read: new subjects' posteriors."
+        },
+        "warmup_iterations": {
+          "description": "The first steps of the encoder, which hold every residual parameter and Omega where they\nare. Free before the encoder has learned to read an effect, the residual scale takes that\neffect's variance and Omega gives it up, and neither comes back.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "observation_input",
+        "reads_doses",
+        "initial_sd",
+        "adam",
+        "pretraining_iterations",
+        "warmup_iterations",
+        "gap_steps"
+      ],
+      "type": "object"
+    },
+    "AmortizationGap": {
+      "additionalProperties": false,
+      "description": "What each subject's bound gains, on a matched set of draws of its own, when its posterior is searched\non its own from the encoder's at the reported shared parameters: the price of reading every\nposterior from one function. A lower bound of it where a search ends on its steps.",
+      "properties": {
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/SubjectUpdateFailure"
+          },
+          "type": "array"
+        },
+        "steps": {
+          "description": "The most steps each search took.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "total": {
+          "description": "Over `subjects`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "steps",
+        "total",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "AmortizedEncoder": {
+      "additionalProperties": false,
+      "description": "A trained encoder: with the package it was trained beside, a posterior for any subject.",
+      "properties": {
+        "covariates": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "family": {
+          "$ref": "#/$defs/PosteriorFamily"
+        },
+        "latent": {
+          "description": "The latent dimension.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observation_input": {
+          "$ref": "#/$defs/ObservationInput"
+        },
+        "reads_doses": {
+          "type": "boolean"
+        },
+        "reference_coordinates": {
+          "description": "The population chart coordinates the typical predictions of the inputs are taken at: those\nat the end of the pretraining, frozen there.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "scales": {
+          "$ref": "#/$defs/EncoderScales"
+        },
+        "shape": {
+          "$ref": "#/$defs/EncoderShape"
+        },
+        "weights": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "shape",
+        "family",
+        "latent",
+        "observation_input",
+        "reads_doses",
+        "covariates",
+        "scales",
+        "reference_coordinates",
+        "weights"
+      ],
+      "type": "object"
+    },
     "AnchorAdministration": {
       "description": "A dose's route, as an anchor filter.",
       "enum": [
@@ -2144,6 +2336,91 @@
           "type": "string"
         }
       ]
+    },
+    "EncoderScales": {
+      "additionalProperties": false,
+      "description": "How the encoder's inputs were scaled, fixed from the training subjects.",
+      "properties": {
+        "covariates": {
+          "description": "Per declared covariate, its mean and standard deviation over the training subjects.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "format": "double",
+                "type": "number"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "dose": {
+          "description": "The largest dose amount; one where doses are not read.",
+          "format": "double",
+          "type": "number"
+        },
+        "observation": {
+          "description": "Per endpoint: the mean absolute value under `raw`, the root mean square of the difference\nunder `typical_difference`, one under `typical_ratio`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "time": {
+          "description": "The largest absolute token time.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time",
+        "observation",
+        "dose",
+        "covariates"
+      ],
+      "type": "object"
+    },
+    "EncoderShape": {
+      "additionalProperties": false,
+      "description": "The encoder's sizes.",
+      "properties": {
+        "heads": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "hidden": {
+          "description": "The hidden width of the embedding and of the two output heads.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "layers": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "width": {
+          "description": "The width of a token inside the attention layers, a multiple of `heads`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "width",
+        "hidden",
+        "heads",
+        "layers"
+      ],
+      "type": "object"
     },
     "Endpoint": {
       "additionalProperties": false,
@@ -13080,6 +13357,26 @@
       ],
       "type": "object"
     },
+    "ObservationInput": {
+      "description": "What the encoder reads of a record's value.",
+      "oneOf": [
+        {
+          "const": "raw",
+          "description": "The value over its endpoint's mean absolute value.",
+          "type": "string"
+        },
+        {
+          "const": "typical_ratio",
+          "description": "The value over the subject's typical prediction there, the article's normalization. Where\nthat prediction is zero the subject is refused by name, never clipped.",
+          "type": "string"
+        },
+        {
+          "const": "typical_difference",
+          "description": "The value less the typical prediction, over the root mean square of the endpoint's\ndifferences: defined where the prediction is zero.",
+          "type": "string"
+        }
+      ]
+    },
     "ObservationLikelihood": {
       "oneOf": [
         {
@@ -22850,6 +23147,27 @@
     "VariationalFitResult": {
       "additionalProperties": false,
       "properties": {
+        "amortization_gap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AmortizationGap"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "amortized_encoder": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AmortizedEncoder"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The trained encoder of an amortized run, and its gap where `gap_steps` asks for it."
+        },
         "boundary_diagnostics": {
           "items": {
             "type": "string"
@@ -23076,6 +23394,10 @@
           "format": "double",
           "type": "number"
         },
+        "pretraining": {
+          "description": "Of an amortized run's pretraining, whose `observation` is the observation term at the\nprior mean. An amortized run's terms are its batch's, scaled to the population, and its\n`posterior_gradient_norm` is the encoder's weights'.",
+          "type": "boolean"
+        },
         "subject_evaluations": {
           "description": "Subject gradient evaluations, each over every draw.",
           "format": "uint",
@@ -23103,6 +23425,17 @@
             "final_learning_rate": 0.002,
             "learning_rate": 0.02
           }
+        },
+        "amortization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Amortization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Posteriors by an encoder in place of free ones per subject."
         },
         "draw_rule": {
           "$ref": "#/$defs/DrawRule"

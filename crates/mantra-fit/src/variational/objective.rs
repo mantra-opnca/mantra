@@ -208,6 +208,30 @@ impl<'a> VariationalObjective<'a> {
         self.term(at, i, p, true)
     }
 
+    /// Subject `i`'s observation term at the prior mean, with no divergence and no posterior: what
+    /// the amortized schedule's pretraining descends.
+    pub fn typical_term(&self, at: &SubjectPoint<'_>, i: usize) -> Result<SubjectTerm> {
+        let subject = &self.population.subjects[i].subject.0;
+        let mut program = self.programs[i].lock().expect("a subject's program");
+        let joint = at
+            .joint_gradient(&vec![0.0; self.k], &mut program)
+            .map_err(|e| named(subject, "the prior mean", &e))?;
+        if !joint.conditional_nll.is_finite() || joint.theta_gradient.iter().any(|g| !g.is_finite())
+        {
+            return Err(MantraError::Numerical(format!(
+                "subject {subject}, at the prior mean: the observation term or its gradient is \
+                 not finite (value {})",
+                joint.conditional_nll
+            )));
+        }
+        Ok(SubjectTerm {
+            observation: joint.conditional_nll,
+            divergence: 0.0,
+            posterior_gradient: Vec::new(),
+            population_gradient: joint.theta_gradient,
+        })
+    }
+
     fn term(
         &self,
         at: &SubjectPoint<'_>,

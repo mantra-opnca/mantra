@@ -518,10 +518,9 @@ impl StageResult {
                 StageKind::ImportanceEm,
                 crate::importance_em::IMPORTANCE_EM_OBJECTIVE,
             )),
-            StagePayload::Variational(_) => Err(refused(
-                StageKind::Variational,
-                crate::variational::GAUSSIAN_VARIATIONAL_BOUND,
-            )),
+            StagePayload::Variational(fit) => {
+                Err(refused(StageKind::Variational, fit.rules.objective_name()))
+            }
             StagePayload::PosteriorSample(_) => Err(refused(
                 StageKind::PosteriorSample,
                 crate::posterior_sampling::POSTERIOR_SAMPLING_OBJECTIVE,
