@@ -1,0 +1,1028 @@
+{
+  "schema_version": "mantra.network-replay-report/v1alpha1",
+  "maturity": "research",
+  "objective_name": "LaplaceContinuous",
+  "score_estimand": "PlugInHeldOutDensity",
+  "request": {
+    "schema_version": "mantra.network-replay-request/v1alpha1",
+    "parent_digest": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+    "network": "SIZE",
+    "call_sites": [
+      {
+        "kind": "individual_parameter",
+        "id": "CL_i"
+      }
+    ],
+    "limits": {
+      "layers": 2,
+      "units": 3,
+      "nonzero_slots": 6
+    },
+    "trials": 9,
+    "split": {
+      "train": [
+        "s01",
+        "s04",
+        "s05",
+        "s08",
+        "s09",
+        "s13",
+        "s14",
+        "s15",
+        "s17",
+        "s19",
+        "s22",
+        "s24"
+      ],
+      "visible": [
+        "s02",
+        "s07",
+        "s10",
+        "s12",
+        "s16",
+        "s23"
+      ],
+      "hidden": [
+        "s03",
+        "s06",
+        "s11",
+        "s18",
+        "s20",
+        "s21"
+      ]
+    },
+    "fit": {
+      "parameters": [
+        "CL",
+        "V",
+        "Ka"
+      ],
+      "random_effect_blocks": [
+        "IIV"
+      ],
+      "max_iterations": 12
+    },
+    "scoring": {
+      "schema_version": "mantra.held-out-density-request/v1alpha1",
+      "seed": 447,
+      "thin": 1,
+      "effect_draws": 400,
+      "proposal": {
+        "kind": "student_t",
+        "degrees_of_freedom": 4.0
+      },
+      "proposal_scale": 1.0,
+      "minimum_effective_sample_size": 50.0
+    },
+    "selection": {
+      "minimum_gain": 0.5,
+      "tie_margin": 0.25
+    }
+  },
+  "proposals_digest": "sha256:2e2e78292f8711ca937a69de1afc2c73902b4a7eeede32ed9925c15594394f41",
+  "visible_event_fingerprint": "3dfd1301296a2b47d1e523a59bb23d41bab63d223fb957ed3ad367da435b1a2a",
+  "baseline": {
+    "fit": {
+      "objective": 21.63556777030542,
+      "converged": true,
+      "iterations": 9,
+      "failed_subjects": 0,
+      "estimates": [
+        {
+          "id": "CL",
+          "value": 3.147885876321269
+        },
+        {
+          "id": "V",
+          "value": 23.734601026794344
+        },
+        {
+          "id": "Ka",
+          "value": 1.1504462889639975
+        }
+      ],
+      "boundary_diagnostics": []
+    },
+    "visible": {
+      "schema_version": "mantra.held-out-density/v1alpha1",
+      "estimand": "PlugInHeldOutDensity",
+      "request": {
+        "schema_version": "mantra.held-out-density-request/v1alpha1",
+        "seed": 447,
+        "thin": 1,
+        "effect_draws": 400,
+        "proposal": {
+          "kind": "student_t",
+          "degrees_of_freedom": 4.0
+        },
+        "proposal_scale": 1.0,
+        "minimum_effective_sample_size": 50.0
+      },
+      "parameter_draws": 1,
+      "total_subjects": 6,
+      "subjects": [
+        {
+          "subject": "s02",
+          "observations": 7,
+          "log_predictive_density": -2.6073690676590737,
+          "standard_error": 0.01967033821528716,
+          "effective_sample_size": 346.5057614044682,
+          "pareto_k": -0.15824113750928737,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s07",
+          "observations": 7,
+          "log_predictive_density": -4.464781156860334,
+          "standard_error": 0.020854513173497527,
+          "effective_sample_size": 340.8521403762642,
+          "pareto_k": 0.22699947120780964,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s10",
+          "observations": 7,
+          "log_predictive_density": -7.027961741932658,
+          "standard_error": 0.024993155646985458,
+          "effective_sample_size": 320.1950695352045,
+          "pareto_k": 0.2494350610226179,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s12",
+          "observations": 7,
+          "log_predictive_density": -2.812992596122566,
+          "standard_error": 0.023964967396267165,
+          "effective_sample_size": 325.42720276301924,
+          "pareto_k": -0.019782934215035793,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s16",
+          "observations": 7,
+          "log_predictive_density": -4.1852674459394095,
+          "standard_error": 0.07212298906103005,
+          "effective_sample_size": 130.0606393634327,
+          "pareto_k": 0.9151809362892152,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s23",
+          "observations": 7,
+          "log_predictive_density": -14.733774092903118,
+          "standard_error": 0.0206868287644308,
+          "effective_sample_size": 341.66132562651825,
+          "pareto_k": -0.2851263462781874,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        }
+      ],
+      "failures": [],
+      "log_predictive_density": -35.83214610141716,
+      "monte_carlo_standard_error": 0.08746702722816353,
+      "subject_standard_error": 11.206137500570431,
+      "qualified": true,
+      "reasons": [],
+      "notes": [
+        "1 subjects' weights have a Pareto k above the threshold for their draw count: their standard errors are unreliable (reported, never smoothed)"
+      ]
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 0,
+      "proposal": "rising",
+      "proposal_digest": "sha256:4714a6c00ce2f1cd6c6afab005a93213cd1e174eb6dcc4c986b4ca9099193702",
+      "package_digest": "e34140a5349950f1a1ce0d86443ebdcd7a8154163122ac3d176db5388fbb79dd",
+      "status": "insufficient_gain",
+      "reason": "the gain is under the declared minimum 0.5",
+      "nonzero_slots": 1,
+      "evaluation": {
+        "fit": {
+          "objective": 22.88969229784289,
+          "converged": true,
+          "iterations": 9,
+          "failed_subjects": 0,
+          "estimates": [
+            {
+              "id": "CL",
+              "value": 3.130967073930499
+            },
+            {
+              "id": "V",
+              "value": 23.75051343110863
+            },
+            {
+              "id": "Ka",
+              "value": 1.1517780176378771
+            }
+          ],
+          "boundary_diagnostics": []
+        },
+        "visible": {
+          "schema_version": "mantra.held-out-density/v1alpha1",
+          "estimand": "PlugInHeldOutDensity",
+          "request": {
+            "schema_version": "mantra.held-out-density-request/v1alpha1",
+            "seed": 447,
+            "thin": 1,
+            "effect_draws": 400,
+            "proposal": {
+              "kind": "student_t",
+              "degrees_of_freedom": 4.0
+            },
+            "proposal_scale": 1.0,
+            "minimum_effective_sample_size": 50.0
+          },
+          "parameter_draws": 1,
+          "total_subjects": 6,
+          "subjects": [
+            {
+              "subject": "s02",
+              "observations": 7,
+              "log_predictive_density": -2.6236822695878352,
+              "standard_error": 0.019692499571231828,
+              "effective_sample_size": 346.4013168916326,
+              "pareto_k": -0.1964561401571537,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s07",
+              "observations": 7,
+              "log_predictive_density": -4.521921754285214,
+              "standard_error": 0.020980626997438363,
+              "effective_sample_size": 340.2418022182024,
+              "pareto_k": 0.22421852110522306,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s10",
+              "observations": 7,
+              "log_predictive_density": -7.252894148391679,
+              "standard_error": 0.025112866164583685,
+              "effective_sample_size": 319.5828133349312,
+              "pareto_k": 0.26302934334576833,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s12",
+              "observations": 7,
+              "log_predictive_density": -3.085563463169889,
+              "standard_error": 0.024034243606266437,
+              "effective_sample_size": 325.0763133200551,
+              "pareto_k": -0.033873067042164196,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s16",
+              "observations": 7,
+              "log_predictive_density": -4.36516682474946,
+              "standard_error": 0.06782019502062515,
+              "effective_sample_size": 141.08193097872362,
+              "pareto_k": 0.8447194236180923,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s23",
+              "observations": 7,
+              "log_predictive_density": -14.917468784031419,
+              "standard_error": 0.020687143102309718,
+              "effective_sample_size": 341.65981127549355,
+              "pareto_k": -0.296112859632014,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            }
+          ],
+          "failures": [],
+          "log_predictive_density": -36.7666972442155,
+          "monte_carlo_standard_error": 0.0840465282070909,
+          "subject_standard_error": 11.26466399174668,
+          "qualified": true,
+          "reasons": [],
+          "notes": [
+            "1 subjects' weights have a Pareto k above the threshold for their draw count: their standard errors are unreliable (reported, never smoothed)"
+          ]
+        }
+      },
+      "gain": -0.9345511427983411
+    },
+    {
+      "attempt": 1,
+      "proposal": "rising-again",
+      "proposal_digest": "sha256:b752e5a389fa4fc340a53efd47f94ed2f8f8880e2d9cc8ce838eff85921ba414",
+      "package_digest": "e34140a5349950f1a1ce0d86443ebdcd7a8154163122ac3d176db5388fbb79dd",
+      "status": "duplicate",
+      "reason": "the edited package is that of attempt 0 (`rising`)",
+      "nonzero_slots": 1,
+      "evaluation": {
+        "fit": null,
+        "visible": null
+      },
+      "gain": null
+    },
+    {
+      "attempt": 2,
+      "proposal": "falling",
+      "proposal_digest": "sha256:fd5175cac9ad26d8c1cea64e6bac2685067d140c0d4845ecd0d9419c6b43e3bb",
+      "package_digest": "4f1602d280cbab046c3d60be24b3b2abe24ef6850eabcc28ad4401611f9f33fb",
+      "status": "accepted",
+      "reason": null,
+      "nonzero_slots": 1,
+      "evaluation": {
+        "fit": {
+          "objective": 20.71452348057854,
+          "converged": true,
+          "iterations": 9,
+          "failed_subjects": 0,
+          "estimates": [
+            {
+              "id": "CL",
+              "value": 3.210868910779646
+            },
+            {
+              "id": "V",
+              "value": 23.768004636273012
+            },
+            {
+              "id": "Ka",
+              "value": 1.1521566846118654
+            }
+          ],
+          "boundary_diagnostics": []
+        },
+        "visible": {
+          "schema_version": "mantra.held-out-density/v1alpha1",
+          "estimand": "PlugInHeldOutDensity",
+          "request": {
+            "schema_version": "mantra.held-out-density-request/v1alpha1",
+            "seed": 447,
+            "thin": 1,
+            "effect_draws": 400,
+            "proposal": {
+              "kind": "student_t",
+              "degrees_of_freedom": 4.0
+            },
+            "proposal_scale": 1.0,
+            "minimum_effective_sample_size": 50.0
+          },
+          "parameter_draws": 1,
+          "total_subjects": 6,
+          "subjects": [
+            {
+              "subject": "s02",
+              "observations": 7,
+              "log_predictive_density": -2.622092747874465,
+              "standard_error": 0.019655313695551513,
+              "effective_sample_size": 346.57653952969025,
+              "pareto_k": -0.12393863979147964,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s07",
+              "observations": 7,
+              "log_predictive_density": -4.557797779874446,
+              "standard_error": 0.020741770621965847,
+              "effective_sample_size": 341.3964930712108,
+              "pareto_k": 0.21932828171897972,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s10",
+              "observations": 7,
+              "log_predictive_density": -6.5451729818272,
+              "standard_error": 0.024956647962606673,
+              "effective_sample_size": 320.3816702392554,
+              "pareto_k": 0.25218064856622774,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s12",
+              "observations": 7,
+              "log_predictive_density": -2.5300108100045477,
+              "standard_error": 0.023915285483127647,
+              "effective_sample_size": 325.67868704289384,
+              "pareto_k": 0.023627055253224543,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s16",
+              "observations": 7,
+              "log_predictive_density": -3.8596871593417648,
+              "standard_error": 0.06436032412011274,
+              "effective_sample_size": 150.7864487561659,
+              "pareto_k": 0.8758063472396646,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s23",
+              "observations": 7,
+              "log_predictive_density": -14.066903939486933,
+              "standard_error": 0.02066280257449624,
+              "effective_sample_size": 341.77704555726285,
+              "pareto_k": -0.28542731736669813,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            }
+          ],
+          "failures": [],
+          "log_predictive_density": -34.18166541840935,
+          "monte_carlo_standard_error": 0.08112046778312074,
+          "subject_standard_error": 10.673316147638012,
+          "qualified": true,
+          "reasons": [],
+          "notes": [
+            "1 subjects' weights have a Pareto k above the threshold for their draw count: their standard errors are unreliable (reported, never smoothed)"
+          ]
+        }
+      },
+      "gain": 1.6504806830078067
+    },
+    {
+      "attempt": 3,
+      "proposal": "sine",
+      "proposal_digest": "sha256:a6c55ab9b9050ec09918f32aaa708c7a844490c95a8c2ee73b02a0df53d475cc",
+      "package_digest": null,
+      "status": "rejected",
+      "reason": "the edit does not parse: unknown variant `sin`, expected one of `identity`, `tanh`, `softplus`, `expit`, `relu`",
+      "nonzero_slots": null,
+      "evaluation": {
+        "fit": null,
+        "visible": null
+      },
+      "gain": null
+    },
+    {
+      "attempt": 4,
+      "proposal": "stale",
+      "proposal_digest": "sha256:f4de117fca1e4b3cf68c0d630cb4cc69bc48e983a734eb75c29eb144a9e0d952",
+      "package_digest": null,
+      "status": "rejected",
+      "reason": "operation 0: apply_network: the edit was made against the package with digest 0000000000000000000000000000000000000000000000000000000000000000, and this one's is a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef: the base is stale",
+      "nonzero_slots": null,
+      "evaluation": {
+        "fit": null,
+        "visible": null
+      },
+      "gain": null
+    },
+    {
+      "attempt": 5,
+      "proposal": "wide",
+      "proposal_digest": "sha256:491d8af9098461af3edcd7dcb6025cce418b8cfbfde0be3706a13cdc610499b7",
+      "package_digest": null,
+      "status": "rejected",
+      "reason": "the network has 5 units, over the limit 3",
+      "nonzero_slots": null,
+      "evaluation": {
+        "fit": null,
+        "visible": null
+      },
+      "gain": null
+    },
+    {
+      "attempt": 6,
+      "proposal": "unscaled",
+      "proposal_digest": "sha256:a819f0a85db1305d1f0f9d87f660c60b1b2d386ce2cc27477338341c3f7874dc",
+      "package_digest": "1831e69f8a90a841c51a8effac2bf8a742e790ffb93f398680540e6c18848ef6",
+      "status": "not_converged",
+      "reason": "the fit did not converge in 12 iterations",
+      "nonzero_slots": 1,
+      "evaluation": {
+        "fit": {
+          "objective": 59991.011196231615,
+          "converged": false,
+          "iterations": 12,
+          "failed_subjects": 0,
+          "estimates": [
+            {
+              "id": "CL",
+              "value": 3.805479781906223
+            },
+            {
+              "id": "V",
+              "value": 48.3249863734213
+            },
+            {
+              "id": "Ka",
+              "value": 1.1221204746166846
+            }
+          ],
+          "boundary_diagnostics": []
+        },
+        "visible": null
+      },
+      "gain": null
+    },
+    {
+      "attempt": 7,
+      "proposal": "cliff",
+      "proposal_digest": "sha256:eedecd9a70e67ddf2e5262caf9ede604d7375a37f9f0dd7da07f6cde7c43300f",
+      "package_digest": "4221e9143befc64e8076b4f55a9778da4dd197ea710f7eada8f70e10a6e7cf6a",
+      "status": "scoring_failed",
+      "reason": "subject s10: numerical failure: every one of the 400 draws has no weight (0 with a zero integrand, 400 failed: numerical failure: individual clearance and volume must be positive and finite); subject s12: numerical failure: every one of the 400 draws has no weight (0 with a zero integrand, 400 failed: numerical failure: individual clearance and volume must be positive and finite); subject s23: numerical failure: every one of the 400 draws has no weight (0 with a zero integrand, 400 failed: numerical failure: individual clearance and volume must be positive and finite); 3 of 6 subjects have no estimate (first: s10: numerical failure: every one of the 400 draws has no weight (0 with a zero integrand, 400 failed: numerical failure: individual clearance and volume must be positive and finite))",
+      "nonzero_slots": 1,
+      "evaluation": {
+        "fit": {
+          "objective": 21.63556777030542,
+          "converged": true,
+          "iterations": 9,
+          "failed_subjects": 0,
+          "estimates": [
+            {
+              "id": "CL",
+              "value": 3.147885876321269
+            },
+            {
+              "id": "V",
+              "value": 23.734601026794344
+            },
+            {
+              "id": "Ka",
+              "value": 1.1504462889639975
+            }
+          ],
+          "boundary_diagnostics": []
+        },
+        "visible": {
+          "schema_version": "mantra.held-out-density/v1alpha1",
+          "estimand": "PlugInHeldOutDensity",
+          "request": {
+            "schema_version": "mantra.held-out-density-request/v1alpha1",
+            "seed": 447,
+            "thin": 1,
+            "effect_draws": 400,
+            "proposal": {
+              "kind": "student_t",
+              "degrees_of_freedom": 4.0
+            },
+            "proposal_scale": 1.0,
+            "minimum_effective_sample_size": 50.0
+          },
+          "parameter_draws": 1,
+          "total_subjects": 6,
+          "subjects": [
+            {
+              "subject": "s02",
+              "observations": 7,
+              "log_predictive_density": -2.6073690676590737,
+              "standard_error": 0.01967033821528716,
+              "effective_sample_size": 346.5057614044682,
+              "pareto_k": -0.15824113750928737,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s07",
+              "observations": 7,
+              "log_predictive_density": -4.464781156860334,
+              "standard_error": 0.020854513173497527,
+              "effective_sample_size": 340.8521403762642,
+              "pareto_k": 0.22699947120780964,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s16",
+              "observations": 7,
+              "log_predictive_density": -4.1852674459394095,
+              "standard_error": 0.07212298906103005,
+              "effective_sample_size": 130.0606393634327,
+              "pareto_k": 0.9151809362892152,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            }
+          ],
+          "failures": [
+            {
+              "subject": "s10",
+              "message": "numerical failure: every one of the 400 draws has no weight (0 with a zero integrand, 400 failed: numerical failure: individual clearance and volume must be positive and finite)"
+            },
+            {
+              "subject": "s12",
+              "message": "numerical failure: every one of the 400 draws has no weight (0 with a zero integrand, 400 failed: numerical failure: individual clearance and volume must be positive and finite)"
+            },
+            {
+              "subject": "s23",
+              "message": "numerical failure: every one of the 400 draws has no weight (0 with a zero integrand, 400 failed: numerical failure: individual clearance and volume must be positive and finite)"
+            }
+          ],
+          "qualified": false,
+          "reasons": [
+            "3 of 6 subjects have no estimate (first: s10: numerical failure: every one of the 400 draws has no weight (0 with a zero integrand, 400 failed: numerical failure: individual clearance and volume must be positive and finite))"
+          ],
+          "notes": [
+            "1 subjects' weights have a Pareto k above the threshold for their draw count: their standard errors are unreliable (reported, never smoothed)"
+          ]
+        }
+      },
+      "gain": null
+    },
+    {
+      "attempt": 8,
+      "proposal": "falling-more",
+      "proposal_digest": "sha256:a0236728da2369a0d1b81482bad19c173e43c2c5f0afe205862860e45d85cd63",
+      "package_digest": "a54df100e3b7229d60b53aba1f5d86625b2c754145aed86300f8502c53e64d3d",
+      "status": "accepted",
+      "reason": null,
+      "nonzero_slots": 1,
+      "evaluation": {
+        "fit": {
+          "objective": 20.290133565148068,
+          "converged": true,
+          "iterations": 8,
+          "failed_subjects": 0,
+          "estimates": [
+            {
+              "id": "CL",
+              "value": 3.325436786241724
+            },
+            {
+              "id": "V",
+              "value": 23.84100450305703
+            },
+            {
+              "id": "Ka",
+              "value": 1.1564831384251735
+            }
+          ],
+          "boundary_diagnostics": []
+        },
+        "visible": {
+          "schema_version": "mantra.held-out-density/v1alpha1",
+          "estimand": "PlugInHeldOutDensity",
+          "request": {
+            "schema_version": "mantra.held-out-density-request/v1alpha1",
+            "seed": 447,
+            "thin": 1,
+            "effect_draws": 400,
+            "proposal": {
+              "kind": "student_t",
+              "degrees_of_freedom": 4.0
+            },
+            "proposal_scale": 1.0,
+            "minimum_effective_sample_size": 50.0
+          },
+          "parameter_draws": 1,
+          "total_subjects": 6,
+          "subjects": [
+            {
+              "subject": "s02",
+              "observations": 7,
+              "log_predictive_density": -2.648919632944835,
+              "standard_error": 0.019651537484227873,
+              "effective_sample_size": 346.59432470118304,
+              "pareto_k": -0.10395317181812223,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s07",
+              "observations": 7,
+              "log_predictive_density": -4.796996163155337,
+              "standard_error": 0.02067417257843111,
+              "effective_sample_size": 341.72228997362674,
+              "pareto_k": 0.1621490028457311,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s10",
+              "observations": 7,
+              "log_predictive_density": -5.835968904536261,
+              "standard_error": 0.02508031953808522,
+              "effective_sample_size": 319.7493296161565,
+              "pareto_k": 0.25202791742955016,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s12",
+              "observations": 7,
+              "log_predictive_density": -2.3148012999584378,
+              "standard_error": 0.02392508523836155,
+              "effective_sample_size": 325.6290923498597,
+              "pareto_k": 0.039826639249632735,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s16",
+              "observations": 7,
+              "log_predictive_density": -3.3734713124615556,
+              "standard_error": 0.049517720045037045,
+              "effective_sample_size": 202.18870948245038,
+              "pareto_k": 0.7446532950195762,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            },
+            {
+              "subject": "s23",
+              "observations": 7,
+              "log_predictive_density": -12.959899037722076,
+              "standard_error": 0.020615751107598335,
+              "effective_sample_size": 342.003501638703,
+              "pareto_k": -0.28882523110008596,
+              "placement": "conditional_mode",
+              "draws": 400,
+              "zero_weight_draws": 0,
+              "failed_draws": 0
+            }
+          ],
+          "failures": [],
+          "log_predictive_density": -31.9300563507785,
+          "monte_carlo_standard_error": 0.06994319310183941,
+          "subject_standard_error": 9.72806214170736,
+          "qualified": true,
+          "reasons": [],
+          "notes": [
+            "1 subjects' weights have a Pareto k above the threshold for their draw count: their standard errors are unreliable (reported, never smoothed)"
+          ]
+        }
+      },
+      "gain": 3.902089750638659
+    }
+  ],
+  "not_attempted": [
+    "late"
+  ],
+  "choice": {
+    "selected": "falling-more",
+    "attempt": 8,
+    "reason": "the highest visible density",
+    "tied": [
+      "falling-more"
+    ]
+  },
+  "visible_trace_digest": "sha256:352117fdedb08f2355d3e1eb4ef9b0886528c7dc2dd57d50d2577732cee1396b",
+  "hidden": {
+    "event_fingerprint": "48ae5b439d16b711a231abb67719897cb86206ad7c1f3d0dac3f59d5751d8971",
+    "baseline": {
+      "schema_version": "mantra.held-out-density/v1alpha1",
+      "estimand": "PlugInHeldOutDensity",
+      "request": {
+        "schema_version": "mantra.held-out-density-request/v1alpha1",
+        "seed": 447,
+        "thin": 1,
+        "effect_draws": 400,
+        "proposal": {
+          "kind": "student_t",
+          "degrees_of_freedom": 4.0
+        },
+        "proposal_scale": 1.0,
+        "minimum_effective_sample_size": 50.0
+      },
+      "parameter_draws": 1,
+      "total_subjects": 6,
+      "subjects": [
+        {
+          "subject": "s03",
+          "observations": 7,
+          "log_predictive_density": -2.152833140176974,
+          "standard_error": 0.04123501260998196,
+          "effective_sample_size": 238.31792637829517,
+          "pareto_k": 0.749162561119565,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s06",
+          "observations": 7,
+          "log_predictive_density": 1.3050604449381846,
+          "standard_error": 0.022773952897711898,
+          "effective_sample_size": 331.41594864896206,
+          "pareto_k": -0.058828996420691226,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s11",
+          "observations": 7,
+          "log_predictive_density": -0.4074616431268896,
+          "standard_error": 0.01903958861855372,
+          "effective_sample_size": 349.4548907414303,
+          "pareto_k": -0.08739751757489919,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s18",
+          "observations": 7,
+          "log_predictive_density": -2.4844205716216923,
+          "standard_error": 0.021639912755964007,
+          "effective_sample_size": 337.0277064039874,
+          "pareto_k": -0.07657711415230144,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s20",
+          "observations": 7,
+          "log_predictive_density": -3.367267608204071,
+          "standard_error": 0.0217992722067125,
+          "effective_sample_size": 336.2451888647316,
+          "pareto_k": -0.12158718801371789,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s21",
+          "observations": 7,
+          "log_predictive_density": -3.2216595642126697,
+          "standard_error": 0.023944083654200598,
+          "effective_sample_size": 325.5329301683571,
+          "pareto_k": 0.23150323442798348,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        }
+      ],
+      "failures": [],
+      "log_predictive_density": -10.328582082404113,
+      "monte_carlo_standard_error": 0.0640179534596645,
+      "subject_standard_error": 4.465049703976879,
+      "qualified": true,
+      "reasons": [],
+      "notes": [
+        "1 subjects' weights have a Pareto k above the threshold for their draw count: their standard errors are unreliable (reported, never smoothed)"
+      ]
+    },
+    "selected": {
+      "schema_version": "mantra.held-out-density/v1alpha1",
+      "estimand": "PlugInHeldOutDensity",
+      "request": {
+        "schema_version": "mantra.held-out-density-request/v1alpha1",
+        "seed": 447,
+        "thin": 1,
+        "effect_draws": 400,
+        "proposal": {
+          "kind": "student_t",
+          "degrees_of_freedom": 4.0
+        },
+        "proposal_scale": 1.0,
+        "minimum_effective_sample_size": 50.0
+      },
+      "parameter_draws": 1,
+      "total_subjects": 6,
+      "subjects": [
+        {
+          "subject": "s03",
+          "observations": 7,
+          "log_predictive_density": -1.3890504788453542,
+          "standard_error": 0.03367990381564872,
+          "effective_sample_size": 275.36829894869106,
+          "pareto_k": 0.5951258448688858,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s06",
+          "observations": 7,
+          "log_predictive_density": 0.878053583290904,
+          "standard_error": 0.02269607283285347,
+          "effective_sample_size": 331.8043850612164,
+          "pareto_k": -0.15282215040017516,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s11",
+          "observations": 7,
+          "log_predictive_density": -0.3012427333009664,
+          "standard_error": 0.01895626516486919,
+          "effective_sample_size": 349.8409715091927,
+          "pareto_k": -0.1496328563553601,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s18",
+          "observations": 7,
+          "log_predictive_density": -1.9198848784814875,
+          "standard_error": 0.021569887962694826,
+          "effective_sample_size": 337.37088501200947,
+          "pareto_k": -0.09775162298270773,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s20",
+          "observations": 7,
+          "log_predictive_density": -2.9936452774385605,
+          "standard_error": 0.02171068214240587,
+          "effective_sample_size": 336.68046067402076,
+          "pareto_k": -0.11970241951548517,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        },
+        {
+          "subject": "s21",
+          "observations": 7,
+          "log_predictive_density": -2.765991801026174,
+          "standard_error": 0.023918660200336055,
+          "effective_sample_size": 325.66160883094466,
+          "pareto_k": 0.22166248204475383,
+          "placement": "conditional_mode",
+          "draws": 400,
+          "zero_weight_draws": 0,
+          "failed_draws": 0
+        }
+      ],
+      "failures": [],
+      "log_predictive_density": -8.491761585801637,
+      "monte_carlo_standard_error": 0.059308546801091835,
+      "subject_standard_error": 3.644957834218196,
+      "qualified": true,
+      "reasons": [],
+      "notes": []
+    },
+    "gain": 1.836820496602476
+  }
+}

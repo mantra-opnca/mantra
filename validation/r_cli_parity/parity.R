@@ -73,6 +73,8 @@ parity_cases <- function() {
   group_events <- file.path(fx, "one_compartment_iv_bolus_group_iov.events.json")
   simple_model <- file.path(basic, "simple_initial.model.json")
   simple_events <- file.path(basic, "simple_population.events.json")
+  neural_model <- file.path("fixtures", "neural_covariate.model.json")
+  neural_events <- file.path("fixtures", "neural_covariate.events.json")
   # The basic fixture with both residual scales collapsed to 1e-9, written into a case's own
   # directory: fitted with no iterations, its default uncertainty ends in a named error and the
   # fit is kept with it named (issue #323).
@@ -1420,6 +1422,33 @@ parity_cases <- function() {
       function(out) c("fit-pipeline", fo_model, fo_events, fo_pipeline, "--no-uncertainty",
         "--bundle", file.path(out, "bundle")),
       bundle = TRUE, volatile = "wall_seconds$"),
+    # Issues #55 and #177: the variational stage with a posterior per subject and with an encoder,
+    # and the alternating schedule of a network's weights.
+    case("fit (variational)", "fit",
+      function(out) mantra::mantra_fit(neural_model, neural_events, optimizer = "variational",
+        population_objective = "gaussian-variational-bound", no_uncertainty = TRUE,
+        variational_request = file.path(parity, "variational.request.json"),
+        bundle = file.path(out, "bundle")),
+      function(out) c("fit", neural_model, neural_events, "--optimizer", "variational",
+        "--population-objective", "gaussian-variational-bound", "--no-uncertainty",
+        "--variational-request", file.path(parity, "variational.request.json"),
+        "--bundle", file.path(out, "bundle")),
+      bundle = TRUE, volatile = "wall_seconds$"),
+    case("fit (amortized variational)", "fit",
+      function(out) mantra::mantra_fit(neural_model, neural_events, optimizer = "variational",
+        population_objective = "gaussian-variational-bound", no_uncertainty = TRUE,
+        variational_request = file.path(parity, "amortized.request.json"),
+        bundle = file.path(out, "bundle")),
+      function(out) c("fit", neural_model, neural_events, "--optimizer", "variational",
+        "--population-objective", "gaussian-variational-bound", "--no-uncertainty",
+        "--variational-request", file.path(parity, "amortized.request.json"),
+        "--bundle", file.path(out, "bundle")),
+      bundle = TRUE, volatile = "wall_seconds$"),
+    case("fit (alternating blocks)", "fit",
+      function(out) mantra::mantra_fit(neural_model, neural_events, optimizer = "lbfgs", block_schedule = "2,2",
+        max_iterations = 4, no_uncertainty = TRUE),
+      function(out) c("fit", neural_model, neural_events, "--optimizer", "lbfgs", "--block-schedule", "2,2",
+        "--max-iterations", "4", "--no-uncertainty")),
     # Issue #307: the iterative two-stage stage (a stage result) and its pipeline into Laplace,
     # whose final stage starts from the stage's modes.
     case("fit (iterative two-stage)", "fit",

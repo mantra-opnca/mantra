@@ -150,6 +150,33 @@ pub enum ProposeEffectCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Replay a scripted list of programmed-network proposals against one parent package
+    /// (`mantra.network-replay-report/v1alpha1`, issue #447, `docs/neural-networks.md`): each
+    /// `mantra.network-edit/v1alpha1` is applied, the parameters the request frees are fitted on
+    /// the training subjects as `LaplaceContinuous` by `rtr`, and the visible subjects are scored
+    /// by `PlugInHeldOutDensity`. Every attempt spends a trial and is kept with its reason; the
+    /// hidden subjects are scored once, after the choice. Proposes nothing itself.
+    Replay {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        /// The parent package.
+        model: PathBuf,
+        events: PathBuf,
+        /// The `mantra.network-replay-request/v1alpha1`.
+        request: PathBuf,
+        /// The `mantra.network-proposals/v1alpha1`.
+        proposals: PathBuf,
+        /// The NDJSON journal of the attempts. An interrupted run given the same journal goes on
+        /// from it and spends no attempt twice; another request's journal is refused.
+        #[arg(long)]
+        journal: PathBuf,
+        /// Where the chosen package is written, at its training estimates. Nothing is written
+        /// where the baseline is retained.
+        #[arg(long)]
+        selected: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
 }
 
 impl ProposeEffectCommand {
@@ -160,6 +187,7 @@ impl ProposeEffectCommand {
             Self::Propose { .. } => "propose-effect-propose",
             Self::Lower { .. } => "propose-effect-lower",
             Self::Refit { .. } => "propose-effect-refit",
+            Self::Replay { .. } => "propose-effect-replay",
         }
     }
 }
@@ -435,6 +463,44 @@ pub(crate) fn run(
                 }
             }
             ctx.write_json(&report, output.as_deref())?;
+            Ok(super::Exit::Success)
+        }
+        ProposeEffectCommand::Replay {
+            runtime,
+            model: source,
+            events,
+            request,
+            proposals,
+            journal,
+            selected,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let request: discovery::ReplayRequest = read_json(&request)?;
+            let proposals: discovery::NetworkProposals = read_json(&proposals)?;
+            let package = super::model_cli::load_package(&source)?;
+            let document = load_events(&events)?.document;
+            let outcome = {
+                let _phase = ctx.progress.phase("network replay");
+                discovery::replay(
+                    &discovery::ReplayInputs {
+                        parent: &package,
+                        events: &document,
+                        policy: &policy,
+                        journal: &journal,
+                    },
+                    &request,
+                    &proposals,
+                )
+                .map_err(anyhow::Error::msg)?
+            };
+            if let (Some(path), Some(package)) = (&selected, &outcome.selected) {
+                write_json_file(package, path)?;
+            }
+            ctx.write_json(&outcome.report, output.as_deref())?;
             Ok(super::Exit::Success)
         }
     }

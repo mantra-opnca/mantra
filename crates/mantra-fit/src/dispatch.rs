@@ -51,7 +51,7 @@ pub fn resolve_gradient_backend(
         optimizer.spec().auto_gradient_backend == AutoGradientBackend::AdjointOnGenericOde;
     // A plan with networks takes the adjoint under a gradient-only optimizer on every kernel: its
     // weights are what the full closure's jet grows with (issue #103).
-    let networks = !plan.model.networks.is_empty();
+    let networks = plan.has_network_weights();
     let factored = policy.execution.joint_pass == mantra_types::JointPassRealization::Factored;
     if gradient_only
         && (networks
@@ -67,14 +67,14 @@ pub fn resolve_gradient_backend(
 }
 
 /// How the implicit-adjoint gradient of a plan with networks is computed (issue #103), recorded on
-/// the fit; `None` for a plan without networks, whose result is unchanged.
+/// the fit; `None` for a plan without network weights, whose result is unchanged.
 pub(crate) fn gradient_realization(
     plan: &ExecutableModelPlan,
     backend: LaplaceGradientBackend,
     ode_gradient: OdeGradientRealization,
 ) -> Result<Option<crate::result::GradientRealization>> {
     use crate::result::GradientRealization;
-    if plan.model.networks.is_empty() {
+    if !plan.has_network_weights() {
         return Ok(None);
     }
     if ode_gradient == OdeGradientRealization::ContractedAdjoint {

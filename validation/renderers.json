@@ -1610,5 +1610,10 @@
    "validation/differential_classes/reports/dde.json",
    "validation/differential_classes/reports/sde.json"
   ]
+ },
+ {
+  "script": "iwsp_replay.py",
+  "args": [],
+  "write": false
  }
 ]

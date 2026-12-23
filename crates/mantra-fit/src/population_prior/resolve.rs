@@ -1003,6 +1003,12 @@ fn network_roughness(
         .iter()
         .position(|declared| declared.id.0 == output)
         .ok_or_else(|| refused(format!("network `{network}` has no output `{output}`")))?;
+    if declaration.parameters().is_empty() {
+        return Err(refused(format!(
+            "every slot of network `{network}` is a constant: a roughness factor has no weight \
+             to act on"
+        )));
+    }
     let input_index = |name: &str| {
         declaration
             .inputs

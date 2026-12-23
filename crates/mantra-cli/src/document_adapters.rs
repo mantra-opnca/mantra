@@ -250,6 +250,15 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         "effect-refit-request",
         &[("propose-effect refit", "request")],
     ),
+    ("network-edit", &[("model apply-network", "request")]),
+    (
+        "network-replay-request",
+        &[("propose-effect replay", "request")],
+    ),
+    (
+        "network-proposals",
+        &[("propose-effect replay", "proposals")],
+    ),
     ("population-description", &[("*", "population")]),
     (
         "aggregation-request",
@@ -374,6 +383,8 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("*", "record", "output"),
     ("propose-effect lower", "operations", "output"),
     ("propose-effect refit", "models", "directory"),
+    ("propose-effect replay", "journal", "result"),
+    ("propose-effect replay", "selected", "output"),
     ("design-mie-be", "studies", "directory"),
     ("project extract", "model_file", "output"),
     ("project export", "archive", "output"),

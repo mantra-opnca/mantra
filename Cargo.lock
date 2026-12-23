@@ -2106,6 +2106,7 @@ dependencies = [
  "mantra-engine",
  "mantra-exec",
  "mantra-fit",
+ "mantra-interop",
  "mantra-model",
  "mantra-reference",
  "mantra-types",

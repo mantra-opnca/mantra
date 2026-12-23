@@ -1,0 +1,933 @@
+{
+  "schema_version": "mantra.network-proposals/v1alpha1",
+  "proposals": [
+    {
+      "id": "rising",
+      "hypothesis": "clearance rises with weight and levels off",
+      "units": [
+        {
+          "layer": 1,
+          "unit": 0,
+          "purpose": "bounded effect of body weight"
+        }
+      ],
+      "edit": {
+        "schema_version": "mantra.network-edit/v1alpha1",
+        "base_digest": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+        "action": "insert",
+        "network": {
+          "id": "SIZE",
+          "inputs": [
+            {
+              "id": "WT",
+              "unit": {
+                "symbol": "kg"
+              },
+              "center": 70.0,
+              "scale": 15.0
+            }
+          ],
+          "layers": [
+            {
+              "kind": "dense",
+              "width": 1,
+              "activation": "tanh",
+              "weights": [
+                {
+                  "constant": 1.0
+                }
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "id": "EFFECT",
+              "unit": {
+                "symbol": "1"
+              },
+              "transform": "identity",
+              "offset": 1.0,
+              "scale": 0.2
+            }
+          ]
+        },
+        "calls": [
+          {
+            "site": {
+              "kind": "individual_parameter",
+              "id": "CL_i"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "CL"
+                },
+                {
+                  "op": "network",
+                  "network": "SIZE",
+                  "output": "EFFECT",
+                  "inputs": [
+                    {
+                      "op": "covariate",
+                      "id": "WT"
+                    }
+                  ]
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "reads": [
+          "WT"
+        ]
+      }
+    },
+    {
+      "id": "rising-again",
+      "hypothesis": "the same function proposed twice",
+      "units": [
+        {
+          "layer": 1,
+          "unit": 0,
+          "purpose": "bounded effect of body weight"
+        }
+      ],
+      "edit": {
+        "schema_version": "mantra.network-edit/v1alpha1",
+        "base_digest": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+        "action": "insert",
+        "network": {
+          "id": "SIZE",
+          "inputs": [
+            {
+              "id": "WT",
+              "unit": {
+                "symbol": "kg"
+              },
+              "center": 70.0,
+              "scale": 15.0
+            }
+          ],
+          "layers": [
+            {
+              "kind": "dense",
+              "width": 1,
+              "activation": "tanh",
+              "weights": [
+                {
+                  "constant": 1.0
+                }
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "id": "EFFECT",
+              "unit": {
+                "symbol": "1"
+              },
+              "transform": "identity",
+              "offset": 1.0,
+              "scale": 0.2
+            }
+          ]
+        },
+        "calls": [
+          {
+            "site": {
+              "kind": "individual_parameter",
+              "id": "CL_i"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "CL"
+                },
+                {
+                  "op": "network",
+                  "network": "SIZE",
+                  "output": "EFFECT",
+                  "inputs": [
+                    {
+                      "op": "covariate",
+                      "id": "WT"
+                    }
+                  ]
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "reads": [
+          "WT"
+        ]
+      }
+    },
+    {
+      "id": "falling",
+      "hypothesis": "clearance falls with weight",
+      "units": [
+        {
+          "layer": 1,
+          "unit": 0,
+          "purpose": "bounded effect of body weight"
+        }
+      ],
+      "edit": {
+        "schema_version": "mantra.network-edit/v1alpha1",
+        "base_digest": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+        "action": "insert",
+        "network": {
+          "id": "SIZE",
+          "inputs": [
+            {
+              "id": "WT",
+              "unit": {
+                "symbol": "kg"
+              },
+              "center": 70.0,
+              "scale": 15.0
+            }
+          ],
+          "layers": [
+            {
+              "kind": "dense",
+              "width": 1,
+              "activation": "tanh",
+              "weights": [
+                {
+                  "constant": 1.0
+                }
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "id": "EFFECT",
+              "unit": {
+                "symbol": "1"
+              },
+              "transform": "identity",
+              "offset": 1.0,
+              "scale": -0.2
+            }
+          ]
+        },
+        "calls": [
+          {
+            "site": {
+              "kind": "individual_parameter",
+              "id": "CL_i"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "CL"
+                },
+                {
+                  "op": "network",
+                  "network": "SIZE",
+                  "output": "EFFECT",
+                  "inputs": [
+                    {
+                      "op": "covariate",
+                      "id": "WT"
+                    }
+                  ]
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "reads": [
+          "WT"
+        ]
+      }
+    },
+    {
+      "id": "sine",
+      "hypothesis": "an activation the grammar has none of",
+      "units": [
+        {
+          "layer": 1,
+          "unit": 0,
+          "purpose": "bounded effect of body weight"
+        }
+      ],
+      "edit": {
+        "schema_version": "mantra.network-edit/v1alpha1",
+        "base_digest": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+        "action": "insert",
+        "network": {
+          "id": "SIZE",
+          "inputs": [
+            {
+              "id": "WT",
+              "unit": {
+                "symbol": "kg"
+              },
+              "center": 70.0,
+              "scale": 15.0
+            }
+          ],
+          "layers": [
+            {
+              "kind": "dense",
+              "width": 1,
+              "activation": "sin",
+              "weights": [
+                {
+                  "constant": 1.0
+                }
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "id": "EFFECT",
+              "unit": {
+                "symbol": "1"
+              },
+              "transform": "identity",
+              "offset": 1.0,
+              "scale": 0.2
+            }
+          ]
+        },
+        "calls": [
+          {
+            "site": {
+              "kind": "individual_parameter",
+              "id": "CL_i"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "CL"
+                },
+                {
+                  "op": "network",
+                  "network": "SIZE",
+                  "output": "EFFECT",
+                  "inputs": [
+                    {
+                      "op": "covariate",
+                      "id": "WT"
+                    }
+                  ]
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "reads": [
+          "WT"
+        ]
+      }
+    },
+    {
+      "id": "stale",
+      "hypothesis": "made against another parent",
+      "units": [
+        {
+          "layer": 1,
+          "unit": 0,
+          "purpose": "bounded effect of body weight"
+        }
+      ],
+      "edit": {
+        "schema_version": "mantra.network-edit/v1alpha1",
+        "base_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "action": "insert",
+        "network": {
+          "id": "SIZE",
+          "inputs": [
+            {
+              "id": "WT",
+              "unit": {
+                "symbol": "kg"
+              },
+              "center": 70.0,
+              "scale": 15.0
+            }
+          ],
+          "layers": [
+            {
+              "kind": "dense",
+              "width": 1,
+              "activation": "tanh",
+              "weights": [
+                {
+                  "constant": 1.0
+                }
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "id": "EFFECT",
+              "unit": {
+                "symbol": "1"
+              },
+              "transform": "identity",
+              "offset": 1.0,
+              "scale": 0.2
+            }
+          ]
+        },
+        "calls": [
+          {
+            "site": {
+              "kind": "individual_parameter",
+              "id": "CL_i"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "CL"
+                },
+                {
+                  "op": "network",
+                  "network": "SIZE",
+                  "output": "EFFECT",
+                  "inputs": [
+                    {
+                      "op": "covariate",
+                      "id": "WT"
+                    }
+                  ]
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "reads": [
+          "WT"
+        ]
+      }
+    },
+    {
+      "id": "wide",
+      "hypothesis": "more units than the limits allow",
+      "units": [
+        {
+          "layer": 1,
+          "unit": 0,
+          "purpose": "bounded effect of body weight"
+        }
+      ],
+      "edit": {
+        "schema_version": "mantra.network-edit/v1alpha1",
+        "base_digest": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+        "action": "insert",
+        "network": {
+          "id": "SIZE",
+          "inputs": [
+            {
+              "id": "WT",
+              "unit": {
+                "symbol": "kg"
+              },
+              "center": 70.0,
+              "scale": 15.0
+            }
+          ],
+          "layers": [
+            {
+              "kind": "dense",
+              "width": 4,
+              "activation": "tanh",
+              "weights": [
+                {
+                  "constant": 1.0
+                },
+                {
+                  "constant": 1.0
+                },
+                {
+                  "constant": 1.0
+                },
+                {
+                  "constant": 1.0
+                }
+              ]
+            },
+            {
+              "kind": "dense",
+              "width": 1,
+              "activation": "tanh",
+              "weights": [
+                {
+                  "constant": 0.25
+                },
+                {
+                  "constant": 0.25
+                },
+                {
+                  "constant": 0.25
+                },
+                {
+                  "constant": 0.25
+                }
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "id": "EFFECT",
+              "unit": {
+                "symbol": "1"
+              },
+              "transform": "identity",
+              "offset": 1.0,
+              "scale": 0.2
+            }
+          ]
+        },
+        "calls": [
+          {
+            "site": {
+              "kind": "individual_parameter",
+              "id": "CL_i"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "CL"
+                },
+                {
+                  "op": "network",
+                  "network": "SIZE",
+                  "output": "EFFECT",
+                  "inputs": [
+                    {
+                      "op": "covariate",
+                      "id": "WT"
+                    }
+                  ]
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "reads": [
+          "WT"
+        ]
+      }
+    },
+    {
+      "id": "unscaled",
+      "hypothesis": "a factor of ten thousand that the clearance must undo",
+      "units": [
+        {
+          "layer": 1,
+          "unit": 0,
+          "purpose": "bounded effect of body weight"
+        }
+      ],
+      "edit": {
+        "schema_version": "mantra.network-edit/v1alpha1",
+        "base_digest": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+        "action": "insert",
+        "network": {
+          "id": "SIZE",
+          "inputs": [
+            {
+              "id": "WT",
+              "unit": {
+                "symbol": "kg"
+              },
+              "center": 70.0,
+              "scale": 15.0
+            }
+          ],
+          "layers": [
+            {
+              "kind": "dense",
+              "width": 1,
+              "activation": "tanh",
+              "weights": [
+                {
+                  "constant": 1.0
+                }
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "id": "EFFECT",
+              "unit": {
+                "symbol": "1"
+              },
+              "transform": "identity",
+              "offset": 10000.0,
+              "scale": 0.2
+            }
+          ]
+        },
+        "calls": [
+          {
+            "site": {
+              "kind": "individual_parameter",
+              "id": "CL_i"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "CL"
+                },
+                {
+                  "op": "network",
+                  "network": "SIZE",
+                  "output": "EFFECT",
+                  "inputs": [
+                    {
+                      "op": "covariate",
+                      "id": "WT"
+                    }
+                  ]
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "reads": [
+          "WT"
+        ]
+      }
+    },
+    {
+      "id": "cliff",
+      "hypothesis": "clearance turns negative above every training weight",
+      "units": [
+        {
+          "layer": 1,
+          "unit": 0,
+          "purpose": "bounded effect of body weight"
+        }
+      ],
+      "edit": {
+        "schema_version": "mantra.network-edit/v1alpha1",
+        "base_digest": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+        "action": "insert",
+        "network": {
+          "id": "SIZE",
+          "inputs": [
+            {
+              "id": "WT",
+              "unit": {
+                "symbol": "kg"
+              },
+              "center": 90.5,
+              "scale": 0.1
+            }
+          ],
+          "layers": [
+            {
+              "kind": "dense",
+              "width": 1,
+              "activation": "tanh",
+              "weights": [
+                {
+                  "constant": 1.0
+                }
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "id": "EFFECT",
+              "unit": {
+                "symbol": "1"
+              },
+              "transform": "identity",
+              "offset": -1.0,
+              "scale": -2.0
+            }
+          ]
+        },
+        "calls": [
+          {
+            "site": {
+              "kind": "individual_parameter",
+              "id": "CL_i"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "CL"
+                },
+                {
+                  "op": "network",
+                  "network": "SIZE",
+                  "output": "EFFECT",
+                  "inputs": [
+                    {
+                      "op": "covariate",
+                      "id": "WT"
+                    }
+                  ]
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "reads": [
+          "WT"
+        ]
+      }
+    },
+    {
+      "id": "falling-more",
+      "hypothesis": "a larger fall with weight",
+      "units": [
+        {
+          "layer": 1,
+          "unit": 0,
+          "purpose": "bounded effect of body weight"
+        }
+      ],
+      "edit": {
+        "schema_version": "mantra.network-edit/v1alpha1",
+        "base_digest": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+        "action": "insert",
+        "network": {
+          "id": "SIZE",
+          "inputs": [
+            {
+              "id": "WT",
+              "unit": {
+                "symbol": "kg"
+              },
+              "center": 70.0,
+              "scale": 15.0
+            }
+          ],
+          "layers": [
+            {
+              "kind": "dense",
+              "width": 1,
+              "activation": "tanh",
+              "weights": [
+                {
+                  "constant": 1.0
+                }
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "id": "EFFECT",
+              "unit": {
+                "symbol": "1"
+              },
+              "transform": "identity",
+              "offset": 1.0,
+              "scale": -0.4
+            }
+          ]
+        },
+        "calls": [
+          {
+            "site": {
+              "kind": "individual_parameter",
+              "id": "CL_i"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "CL"
+                },
+                {
+                  "op": "network",
+                  "network": "SIZE",
+                  "output": "EFFECT",
+                  "inputs": [
+                    {
+                      "op": "covariate",
+                      "id": "WT"
+                    }
+                  ]
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "reads": [
+          "WT"
+        ]
+      }
+    },
+    {
+      "id": "late",
+      "hypothesis": "past the budget",
+      "units": [
+        {
+          "layer": 1,
+          "unit": 0,
+          "purpose": "bounded effect of body weight"
+        }
+      ],
+      "edit": {
+        "schema_version": "mantra.network-edit/v1alpha1",
+        "base_digest": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+        "action": "insert",
+        "network": {
+          "id": "SIZE",
+          "inputs": [
+            {
+              "id": "WT",
+              "unit": {
+                "symbol": "kg"
+              },
+              "center": 70.0,
+              "scale": 15.0
+            }
+          ],
+          "layers": [
+            {
+              "kind": "dense",
+              "width": 1,
+              "activation": "tanh",
+              "weights": [
+                {
+                  "constant": 1.0
+                }
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "id": "EFFECT",
+              "unit": {
+                "symbol": "1"
+              },
+              "transform": "identity",
+              "offset": 1.0,
+              "scale": 0.3
+            }
+          ]
+        },
+        "calls": [
+          {
+            "site": {
+              "kind": "individual_parameter",
+              "id": "CL_i"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "CL"
+                },
+                {
+                  "op": "network",
+                  "network": "SIZE",
+                  "output": "EFFECT",
+                  "inputs": [
+                    {
+                      "op": "covariate",
+                      "id": "WT"
+                    }
+                  ]
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "reads": [
+          "WT"
+        ]
+      }
+    }
+  ]
+}

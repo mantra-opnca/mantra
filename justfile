@@ -1258,6 +1258,8 @@ stochastic-invariance-smoke:
     cargo test -p mantra-fit --test posterior_predictive the_same_at_every_thread_count
     cargo test -p mantra-fit --test posterior_shrinkage the_same_at_every_thread_count
     cargo test -p mantra-fit --test group_lasso_catalog
+    cargo test -p mantra-fit --test variational -- a_run_is_bitwise a_set_of_fresh_draws
+    cargo test -p mantra-fit --test amortized_variational an_amortized_run_in_batches
     cargo test -p mantra-cli --test saem_cli the_same_at_every_thread_count
     cargo test -p mantra-cli --test posterior_sampling_cli the_same_at_every_thread_count
     cargo test -p mantra-screening --test covariate_search_conditional
@@ -2823,6 +2825,12 @@ adppk-binding:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_adppk_binding.py .
     python3 validation/scripts/render_adppk_binding.py .
 
+# The scripted replay of programmed networks (issue #447, validation/iwsp/README.smoke.md): writes its
+# request and proposals, replays them and renders the page. A few seconds with a built binary.
+iwsp-replay:
+    cargo build -p mantra-cli --bin mantra
+    python3 validation/scripts/iwsp_replay.py .
+
 # Prior-aware design and posterior decisions (issue #383, validation/bayesian_design/README.smoke.md),
 # the every-commit slice: the Gaussian oracle in full, six matrix cells at 6 replicates, the design
 # ranking against prior strength, one sampled cell at 4 replicates and thread invariance. About a minute;
@@ -3861,6 +3869,33 @@ neural-published *args:
     cargo build --release -p mantra-cli
     python3 validation/scripts/neural_published_evidence.py --mode full --workers 3 {{args}}
     python3 validation/scripts/render_neural_published.py . --mode full
+
+# Issue #448: the residual prior on ten new splits (about 40 minutes; needs R with nlmixr2). The rest of the report
+# stays as recorded.
+neural-published-confirmation:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_published_evidence.py --mode full --only confirmation --workers 3
+    python3 validation/scripts/render_neural_published.py . --mode full
+
+# Issue #448: a two-compartment model on arm B's 100 splits (under a minute; needs R for the data).
+neural-published-conventional:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_published_evidence.py --mode full --only conventional --workers 4
+    python3 validation/scripts/render_neural_published.py . --mode full
+
+# Issues #55 and #177: every way to fit a neural ODE with random effects, a few steps each (about 3 minutes; needs R
+# for the Theoph data).
+neural-inference-smoke *args:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_inference_evidence.py --mode smoke {{args}}
+    python3 validation/scripts/render_neural_inference.py .
+
+# Issues #55 and #177: the comparison itself, simulated data sets with a known elimination and three theophylline splits
+# (hours; needs R, and the recorded neural_published report).
+neural-inference *args:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_inference_evidence.py --mode full {{args}}
+    python3 validation/scripts/render_neural_inference.py . --mode full
 
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
 # `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is

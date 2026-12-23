@@ -348,7 +348,7 @@ pub(crate) fn full_gradient_sharing_jets(
                 // cost linear in the weights. A call inside the dynamics has no such reduction; it
                 // takes the forward jet without its theta-by-theta block, with each call fused,
                 // also linear in the weights (`network_forward`).
-                let adjoint = if candidate.model.networks.is_empty() {
+                let adjoint = if !candidate.has_network_weights() {
                     population_laplace_nll_implicit_adjoint_gradient_cached_shared(
                         &candidate, population, policy, cache, jets,
                     )?

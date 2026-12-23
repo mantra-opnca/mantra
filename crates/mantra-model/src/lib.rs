@@ -32254,6 +32254,11 @@ impl ModelPackage {
     }
     pub fn package_hash(&self) -> Result<String> {
         self.validate()?;
+        self.canonical_digest()
+    }
+    /// The SHA-256 of the package's canonical JSON, with no validation: what
+    /// [`ModelPackage::package_hash`] returns for a valid package, defined for a draft too.
+    pub fn canonical_digest(&self) -> Result<String> {
         let bytes = serde_json_canonicalizer::to_vec(self)
             .map_err(|e| MantraError::Serialization(e.to_string()))?;
         Ok(format!("{:x}", Sha256::digest(bytes)))

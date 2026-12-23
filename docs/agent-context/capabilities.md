@@ -529,6 +529,21 @@ build to the CLI's bytes, and holds the coverage matrix; `crates/mantra-document
 registered_type.rs` registers a type the builder has never seen. No moderated usability study was
 run, by owner decision; the scripted transcripts are the evidence.
 
+**Programmed networks** (issue #447, research, `docs/neural-networks.md` "Programmed networks",
+`mantra model apply-network`, `mantra propose-effect replay`): a network whose weights are stated.
+
+- **The edit.** `mantra-authoring`'s `network_edit.rs`: a `mantra.network-edit/v1alpha1` holds an
+  ordinary `NetworkDeclaration` and its call sites, against one base digest. It is atomic and
+  compiles or is refused. No second network representation, and never a fabricated recipe digest.
+- **Constant slots.** A plan with no network weight takes the routes of a plan without networks
+  (`has_network_weights`); `crates/mantra-fit/tests/constant_network.rs` holds it to the function
+  written out at every derivative order.
+- **The replay.** `mantra-effect-discovery`'s `replay.rs`: a scripted list of edits under a trial
+  budget, fitted as `LaplaceContinuous` on training subjects and chosen by `PlugInHeldOutDensity`
+  on visible ones. Every attempt is journaled and counted, a candidate with a failed subject has no
+  score, and hidden subjects are read once after the choice. Bitwise thread-invariant.
+- **Not built.** No agent, no hub contract, and no evidence study; `validation/iwsp/` is a smoke.
+
 **Method credits** (issue #427, `docs/references/README.md`, `mantra-cli`'s `attribution.rs`,
 `mantra references [METHOD|KEY] [--format text|json|bibtex|markdown]`). Two checked-in records:
 `docs/references/bibliography.json` (`mantra.bibliography/v1alpha1`: each work's metadata from its

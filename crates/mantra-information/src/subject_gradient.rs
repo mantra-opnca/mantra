@@ -86,7 +86,7 @@ impl<'a> PopulationPoint<'a> {
                     ))
                 })?)
             }
-            None if !model.model.networks.is_empty() => model.network_reduction()?.ok(),
+            None if model.has_network_weights() => model.network_reduction()?.ok(),
             _ => None,
         };
         let route = route.unwrap_or(if reduction.is_some() {

@@ -2377,7 +2377,9 @@ enum Command {
         /// The variational stage's declared rules, a JSON `VariationalPolicy` (seed, posterior
         /// family, draws and whether they are fixed, the schedule and its optimizers, the
         /// posteriors' start, iterations, tolerances); omitted, the defaults (issue #55,
-        /// docs/variational.md).
+        /// docs/variational.md). Its `amortization` block gives every posterior by one encoder
+        /// trained with the parameters (its shape and inputs, the pretraining and the warm-up,
+        /// subjects per batch); hold Omega with `--held-request` for a fixed prior.
         #[arg(long)]
         variational_request: Option<PathBuf>,
         /// A posterior sampler's declared rules (`nuts`, `metropolis-gibbs`), a JSON
@@ -3709,7 +3711,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 135] = [
+        let cases: [(&str, &[&str]); 137] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4068,6 +4070,14 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "effect-refit-report.schema.json",
                 &["validation/sindy_effect_functions/fixtures/covariate.refit-report.json"],
+            ),
+            (
+                "network-replay-request.schema.json",
+                &["validation/iwsp/fixtures/replay.request.json"],
+            ),
+            (
+                "network-replay-report.schema.json",
+                &["validation/iwsp/reports/replay_smoke.json"],
             ),
             (
                 "causal-er-request.schema.json",

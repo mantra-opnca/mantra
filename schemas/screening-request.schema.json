@@ -757,6 +757,64 @@
         }
       ]
     },
+    "CallSite": {
+      "description": "Where an expression sits.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "individual_parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The derivative of a `generic_ode` state.",
+          "properties": {
+            "kind": {
+              "const": "derivative",
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An output port of the model's interface.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "output",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "CatalogReference": {
       "additionalProperties": false,
       "properties": {
@@ -8946,6 +9004,71 @@
         }
       ]
     },
+    "NetworkAction": {
+      "oneOf": [
+        {
+          "const": "insert",
+          "description": "The model declares no network of this id.",
+          "type": "string"
+        },
+        {
+          "const": "replace",
+          "description": "The model declares one; it is replaced whole, and a parameter that only it read is removed.",
+          "type": "string"
+        }
+      ]
+    },
+    "NetworkCallSite": {
+      "additionalProperties": false,
+      "description": "An expression that calls the network.",
+      "properties": {
+        "expression": {
+          "$ref": "#/$defs/Expression",
+          "description": "The site's whole expression after the edit."
+        },
+        "site": {
+          "$ref": "#/$defs/CallSite"
+        }
+      },
+      "required": [
+        "site",
+        "expression"
+      ],
+      "type": "object"
+    },
+    "NetworkCheck": {
+      "additionalProperties": false,
+      "description": "The network's outputs at one point.",
+      "properties": {
+        "at": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Each input's value, in its declared unit.",
+          "type": "object"
+        },
+        "expect": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Outputs, each in its declared unit.",
+          "type": "object"
+        },
+        "tolerance": {
+          "description": "The largest absolute difference accepted, in the output's unit.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "at",
+        "expect",
+        "tolerance"
+      ],
+      "type": "object"
+    },
     "NetworkDeclaration": {
       "additionalProperties": false,
       "description": "One declared network.",
@@ -8991,6 +9114,62 @@
         "inputs",
         "layers",
         "outputs"
+      ],
+      "type": "object"
+    },
+    "NetworkEdit": {
+      "additionalProperties": false,
+      "description": "One network inserted or replaced with its call sites (issue #447).",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/NetworkAction"
+        },
+        "base_digest": {
+          "description": "The SHA-256 of the canonical JSON of the package the edit was made against\n(`package_hash` of `mantra model check`). Another package is refused.",
+          "type": "string"
+        },
+        "calls": {
+          "description": "Every expression of the edited model that calls the network, each as it is to read.",
+          "items": {
+            "$ref": "#/$defs/NetworkCallSite"
+          },
+          "type": "array"
+        },
+        "checks": {
+          "description": "What the network returns at declared inputs. Required to tell a weight matrix from its\ncolumn-major reading wherever the two differ.",
+          "items": {
+            "$ref": "#/$defs/NetworkCheck"
+          },
+          "type": "array"
+        },
+        "network": {
+          "$ref": "#/$defs/NetworkDeclaration",
+          "description": "The whole declaration, every slot a constant or an existing parameter. A drawn network is\n`add_network`'s: an `initialization` is refused here."
+        },
+        "reads": {
+          "description": "What the call sites' expressions read: ids, and `time` or another clock by its operator.\nMust hold everything they read that the expressions they replace did not.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "shared_parameters": {
+          "description": "The parameters named by a slot and read anywhere else too (another slot, another network,\nan expression). Any other sharing is refused.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "base_digest",
+        "action",
+        "network",
+        "calls"
       ],
       "type": "object"
     },
@@ -16350,6 +16529,24 @@
             "bias",
             "method",
             "seed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Inserts or replaces one network whose slots are stated, together with every expression\nthat calls it, against a named base package (issue #447). Refused whole, unlike the other\noperations, where the result does not compile.",
+          "properties": {
+            "edit": {
+              "$ref": "#/$defs/NetworkEdit"
+            },
+            "kind": {
+              "const": "apply_network",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "edit"
           ],
           "type": "object"
         }

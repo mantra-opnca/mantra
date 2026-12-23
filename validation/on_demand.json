@@ -761,6 +761,12 @@
   "neural-fit-scaling-in-rhs-rerun": {
    "class": "record"
   },
+  "neural-inference": {
+   "class": "heavy"
+  },
+  "neural-inference-smoke": {
+   "class": "record"
+  },
   "neural-prediction": {
    "class": "heavy"
   },
@@ -772,6 +778,12 @@
   },
   "neural-published": {
    "class": "heavy"
+  },
+  "neural-published-confirmation": {
+   "class": "heavy"
+  },
+  "neural-published-conventional": {
+   "class": "record"
   },
   "neural-published-smoke": {
    "class": "record"
@@ -1309,6 +1321,9 @@
   },
   "adppk-binding": {
    "class": "core"
+  },
+  "iwsp-replay": {
+   "class": "record"
   }
  }
 }

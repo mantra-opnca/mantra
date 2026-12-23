@@ -67,7 +67,7 @@ Computed at `3516a271d1`. 100 splits, 0 failed.
 
 By the declared rule a value agrees when the article's lies in the interval, or within 15% of the rerun's (0.03 for R squared). The interval redraws whole splits, so it covers the choice of held-out subjects and not a difference between two versions of the code.
 
-![Arm B, predicted against observed](assets/arm_b_predictions.png)
+![Arm B, observed against predicted](assets/arm_b_predictions.png)
 <!-- result:end -->
 
 **Arm B does not reproduce the article.** The later code runs all 100 splits, and its error is about a

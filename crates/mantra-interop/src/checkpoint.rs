@@ -2,7 +2,8 @@
 //! evaluation of issue #237): each line one outcome, a resumed run reading every line first. A
 //! checkpoint opened with a fingerprint starts with a header line naming it, and a file whose
 //! header names another, or that holds outcomes under no header, is refused by name: outcomes
-//! computed for one request are never read as another's.
+//! computed for one request are never read as another's. A last line cut short by an interruption
+//! is no outcome: it is removed, and its outcome is computed again.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -56,7 +57,16 @@ impl<V: Serialize + DeserializeOwned + Clone> Checkpoint<V> {
         let mut done = BTreeMap::new();
         let mut header = None;
         if path.exists() {
-            let text = std::fs::read_to_string(path).map_err(io)?;
+            let mut text = std::fs::read_to_string(path).map_err(io)?;
+            if !text.is_empty() && !text.ends_with('\n') {
+                let whole = text.rfind('\n').map_or(0, |end| end + 1);
+                if serde_json::from_str::<serde_json::Value>(&text[whole..]).is_ok() {
+                    text.push('\n');
+                } else {
+                    text.truncate(whole);
+                }
+                std::fs::write(path, &text).map_err(io)?;
+            }
             for (index, line) in text
                 .lines()
                 .filter(|line| !line.trim().is_empty())
@@ -190,6 +200,44 @@ mod tests {
         let text = std::fs::read_to_string(&path).unwrap();
         assert_eq!(text.matches("checkpoint_of").count(), 1);
         assert_eq!(text.lines().count(), 4);
+    }
+
+    #[test]
+    fn a_last_line_cut_short_is_computed_again_and_a_whole_one_is_kept() {
+        let path = scratch("torn");
+        Checkpoint::<Outcome>::open(&path, Some("abc"), key).unwrap();
+        let header = std::fs::read_to_string(&path).unwrap();
+        let first = "{\"replicate\":0,\"value\":1.0}";
+        std::fs::write(&path, format!("{header}{first}\n{{\"replicate\":1,\"va")).unwrap();
+        let store = Checkpoint::<Outcome>::open(&path, Some("abc"), key).unwrap();
+        assert_eq!(store.len(), 1);
+        store
+            .record(&Outcome {
+                replicate: 1,
+                value: 2.0,
+            })
+            .unwrap();
+        assert_eq!(
+            Checkpoint::<Outcome>::open(&path, Some("abc"), key)
+                .unwrap()
+                .len(),
+            2
+        );
+        // Only its newline is missing.
+        std::fs::write(&path, format!("{header}{first}")).unwrap();
+        let store = Checkpoint::<Outcome>::open(&path, Some("abc"), key).unwrap();
+        store
+            .record(&Outcome {
+                replicate: 1,
+                value: 2.0,
+            })
+            .unwrap();
+        assert_eq!(
+            Checkpoint::<Outcome>::open(&path, Some("abc"), key)
+                .unwrap()
+                .len(),
+            2
+        );
     }
 
     #[test]
