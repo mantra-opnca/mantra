@@ -235,6 +235,31 @@ def full_figures(report, assets):
     figure.tight_layout(rect=(0, 0.05, 1, 1))
     figure.savefig(asset_path(assets, "held_out_curves", "png", "full"), dpi=120, bbox_inches="tight")
     plt.close(figure)
+    if "baaz" in report:
+        arm_b_figure(report, assets)
+
+
+ARM_B = {"pooled_median_absolute_prediction_error": "Median absolute error (mg/L)",
+         "trimmed_mean_squared_error": "Mean squared error, trimmed 5%", "trimmed_r2": "R squared, trimmed 5%"}
+
+
+def arm_b_figure(report, assets):
+    import dashboard_style as style
+    import matplotlib.pyplot as plt
+
+    observed, predicted = np.concatenate(
+        list(report["baaz"]["recomputed"]["observed_and_predicted"].values())).T
+    figure, axis = plt.subplots(figsize=(6, 5.6))
+    axis.plot([0, 12], [0, 12], color=style.TEXT_MUTED, lw=1.2, label="Predicted equals observed")
+    axis.plot(observed, predicted, "o", ms=4, alpha=0.3, color=style.BLUE, mec="none",
+              label="A hidden observation in one split")
+    axis.set(xlabel="Observed theophylline (mg/L)", ylabel="Predicted theophylline (mg/L)",
+             xlim=(0, 12), ylim=(0, 12), aspect="equal")
+    axis.grid(True)
+    axis.legend(loc="upper left", fontsize=9)
+    figure.tight_layout()
+    figure.savefig(asset_path(assets, "arm_b_predictions", "png", "full"), dpi=130, bbox_inches="tight")
+    plt.close(figure)
 
 
 EARLY_STOPS = {"m_step_failed": "its M-step failed", "failed_evaluation": "its objective could not be evaluated"}
@@ -316,12 +341,22 @@ def full_block(report, plan):
         parts += ["Failures, early stops and extreme errors:\n", *found_exceptions, ""]
     if "baaz" in report:
         ours = report["baaz"]["recomputed"]
+        rows = []
+        for key, label in ARM_B.items():
+            c, unseen = ours["agreement"][key], ours["agreement_without_the_pilot_splits"][key]
+            low, high = c["interval_95"]
+            rows.append([label, f"{c['article']:.2f}", f"{c['recomputed']:.3f}", f"{low:.3f} to {high:.3f}",
+                         "yes" if c["agrees"] else "no", f"{unseen['recomputed']:.3f}",
+                         "yes" if unseen["agrees"] else "no"])
         parts += ["### Arm B: the EB-VAE's own code\n",
-                  f"{ours['requested_splits']} splits, {len(ours['failed_splits'])} failed.\n",
-                  table(["Metric", "Article", "Recomputed here"], [
-                      ["Median absolute error (mg/L)", "0.42", f"{ours['pooled_median_absolute_prediction_error']:.3f}"],
-                      ["Mean squared error, trimmed 5%", "0.40", f"{ours['trimmed_mean_squared_error']:.3f}"],
-                      ["R squared, trimmed 5%", "0.88", f"{ours['trimmed_r2']:.3f}"]])]
+                  f"Computed at {describe(report['baaz'])}. {ours['requested_splits']} splits, "
+                  f"{len(ours['failed_splits'])} failed.\n",
+                  table(["Metric", "Article", "Rerun", "95% interval over splits", "Agrees",
+                         "Rerun, 98 unseen splits", "Agrees"], rows),
+                  "\nBy the declared rule a value agrees when the article's lies in the interval, or within 15% of "
+                  "the rerun's (0.03 for R squared). The interval redraws whole splits, so it covers the choice of "
+                  "held-out subjects and not a difference between two versions of the code.\n",
+                  f"![Arm B, predicted against observed](assets/{asset_name('arm_b_predictions', 'png', 'full')})\n"]
     return "\n".join(parts)
 
 

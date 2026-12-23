@@ -630,11 +630,16 @@ def full(args, _mantra, _folder):
         runs = list(pool.map(one, tasks))
     report = {"dose": DOSE, "runs": runs, "verdict": verdict(runs, arm["rule"])}
     if args.baaz_run:
-        import neural_published_baaz as baaz
-
-        report["baaz"] = {"commit": baaz.LATER, "recomputed": baaz.recompute(
-            args.baaz_run, baaz.theoph(WORK / "Theoph.csv"), baaz.SPLITS)}
+        report["baaz"] = arm_b(args.baaz_run)
     return report
+
+
+def arm_b(run_dir):
+    """Arm B from its finished run directory, with a stamp of its own: it uses no MANTRA binary."""
+    import neural_published_baaz as baaz
+
+    return stamp({"commit": baaz.LATER}, ROOT) | {
+        "recomputed": baaz.recompute(run_dir, baaz.theoph(WORK / "Theoph.csv"), baaz.SPLITS)}
 
 
 def main():
@@ -647,8 +652,16 @@ def main():
     parser.add_argument("--saem", type=int, nargs=2, default=(60, 30), help="smoke: burn-in, EM")
     parser.add_argument("--baaz-work", help="smoke: the directory `neural_published_baaz.py` prepared")
     parser.add_argument("--baaz-run", help="the directory of its finished run")
+    parser.add_argument("--only-baaz", action="store_true",
+                        help="full: add arm B to the recorded report and leave arm A as it was recorded")
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
+    if args.only_baaz:
+        path = report_path(STUDY / "reports", "neural_published", "full")
+        report = json.loads(path.read_text()) | {"baaz": arm_b(args.baaz_run)}
+        path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
+        print(path)
+        return
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     folder = WORK / args.mode
     folder.mkdir(parents=True, exist_ok=True)

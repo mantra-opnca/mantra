@@ -26,6 +26,8 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
+
 REPOSITORY = "https://github.com/FraunhoferChalmersCentre/neuralODEpopulation"
 PAPER_TAG = "b960138458a2281c1dc3c28a9016cbbb4d958aef"
 LATER = "b4cad610bcdcd1026b58ef40d2a92150ea82411f"
@@ -128,15 +130,11 @@ def manifest(work, rows):
     return json.loads(done.stdout)
 
 
-def r_squared(observed, predicted):
-    mean = sum(observed) / len(observed)
-    return 1 - (sum((o - p) ** 2 for o, p in zip(observed, predicted))
-                / sum((o - mean) ** 2 for o in observed))
-
-
-def median(values):
-    ordered, n = sorted(values), len(values)
-    return (ordered[(n - 1) // 2] + ordered[n // 2]) / 2
+# The splits whose held-out scores were read before the plan was reviewed.
+SEEN = (0, 1)
+# The article's value and how close the rule calls agreement: 15% of an error, 0.03 of an R squared.
+ARTICLE = {"pooled_median_absolute_prediction_error": (0.42, 0.15), "trimmed_mean_squared_error": (0.40, 0.15),
+           "trimmed_r2": (0.88, 0.03)}
 
 
 def recompute(run_dir, rows, requested):
@@ -146,7 +144,7 @@ def recompute(run_dir, rows, requested):
     for r in rows:
         if float(r["Time"]) > 0:
             curves.setdefault(int(r["Subject"]), []).append((float(r["Time"]), float(r["conc"])))
-    pairs, by_split, failed, worst = [], {}, [], 0.0
+    by_split, failed, worst = {}, [], 0.0
     for split in range(requested):
         folder = Path(run_dir) / f"splits/split_{split:03d}"
         if not (folder / "worker_complete.json").is_file():
@@ -163,25 +161,47 @@ def recompute(run_dir, rows, requested):
             if int(p["subject_id"]) != subject or abs(float(p["time"]) - t) > 1e-4:
                 raise SystemExit(f"split {split}: a prediction is not at its subject's last times")
             worst = max(worst, abs(float(p["observed"]) - y))
-            pairs.append((y, float(p["predicted"])))
-            by_split.setdefault(split, []).append(abs(y - float(p["predicted"])))
-    observed, predicted = zip(*pairs)
-    keep = sorted(range(len(pairs)), key=lambda i: abs(observed[i] - predicted[i]))
-    keep = keep[:max(1, len(pairs) - math.ceil(0.05 * len(pairs)))]
-    kept = [observed[i] for i in keep], [predicted[i] for i in keep]
-
-    def mean_square(o, p):
-        return sum((a - b) ** 2 for a, b in zip(o, p)) / len(o)
-
+            by_split.setdefault(split, []).append((y, float(p["predicted"])))
+    values = {split: np.array(kept) for split, kept in by_split.items()}
+    unseen = {split: v for split, v in values.items() if split not in SEEN}
     return {
-        "requested_splits": requested, "failed_splits": failed, "predictions": len(pairs),
-        "largest_difference_of_an_observation_from_R": worst,
-        "pooled_median_absolute_prediction_error": median([abs(o - p) for o, p in pairs]),
-        "median_split_mean_absolute_error": median([sum(e) / len(e) for e in by_split.values()]),
-        "median_split_median_absolute_error": median([median(e) for e in by_split.values()]),
-        "pooled_mean_squared_error": mean_square(observed, predicted),
+        "requested_splits": requested, "failed_splits": failed, "predictions": sum(map(len, values.values())),
+        "largest_difference_of_an_observation_from_R": worst, **metrics(list(values.values())),
+        "agreement": agreement(list(values.values())) if len(values) > len(SEEN) else None,
+        "agreement_without_the_pilot_splits": agreement(list(unseen.values())) if unseen else None,
+        "observed_and_predicted": {split: v.tolist() for split, v in values.items()}}
+
+
+def metrics(splits):
+    """The authors' pooled metrics of a list of splits, each its `[observed, predicted]` rows."""
+    observed, predicted = np.concatenate(splits).T
+    error = np.abs(observed - predicted)
+    keep = np.argsort(error, kind="stable")[:max(1, len(error) - math.ceil(0.05 * len(error)))]
+    r_squared = lambda o, p: float(1 - np.sum((o - p) ** 2) / np.sum((o - o.mean()) ** 2))  # noqa: E731
+    by_split = [np.abs(s[:, 0] - s[:, 1]) for s in splits]
+    return {
+        "pooled_median_absolute_prediction_error": float(np.median(error)),
+        "median_split_mean_absolute_error": float(np.median([e.mean() for e in by_split])),
+        "median_split_median_absolute_error": float(np.median([np.median(e) for e in by_split])),
+        "pooled_mean_squared_error": float(np.mean(error ** 2)),
         "pooled_r2": r_squared(observed, predicted),
-        "trimmed_mean_squared_error": mean_square(*kept), "trimmed_r2": r_squared(*kept)}
+        "trimmed_mean_squared_error": float(np.mean(error[keep] ** 2)),
+        "trimmed_r2": r_squared(observed[keep], predicted[keep])}
+
+
+def agreement(splits):
+    """The frozen rule of `predeclared.json`: the article's value lies in the 95% interval from
+    redrawing whole splits, or close to the recomputed value."""
+    rng, found = np.random.default_rng(1), metrics(splits)
+    redrawn = [metrics([splits[k] for k in rng.integers(len(splits), size=len(splits))]) for _ in range(2000)]
+    out = {}
+    for name, (article, close) in ARTICLE.items():
+        low, high = np.quantile([m[name] for m in redrawn], [0.025, 0.975])
+        near = abs(found[name] - article) <= close * (1 if name == "trimmed_r2" else found[name])
+        out[name] = {"article": article, "recomputed": found[name], "interval_95": [float(low), float(high)],
+                     "inside": bool(low <= article <= high), "close": bool(near),
+                     "agrees": bool(low <= article <= high or near)}
+    return out
 
 
 def sha256(path):
