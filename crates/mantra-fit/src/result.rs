@@ -119,6 +119,7 @@ pub enum GradientRealization {
     FullClosure,
     NetworkReverse,
     NetworkForward,
+    ContractedAdjoint,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -177,7 +178,8 @@ pub struct FitResult {
     /// the implicit adjoint on the network reduction (`network_reverse`, the weights' block by the
     /// network's forward-over-reverse sweep), or, where a call reads the state inside the
     /// dynamics and has no reduction, on the joint jet without its theta-by-theta block with each
-    /// call fused (`network_forward`). One gradient in every case (`network_forward` to the ODE
+    /// call fused (`network_forward`), or by the declared contracted adjoint
+    /// (`contracted_adjoint`, issue #455). One gradient in every case (`network_forward` to the ODE
     /// solver's tolerance); absent for a plan without networks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gradient_realization: Option<GradientRealization>,

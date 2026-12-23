@@ -264,6 +264,12 @@
    "recipe": "conditional-mode-hessian-spike",
    "working_tree_dirty": false
   },
+  "validation/contracted_adjoint/reports/contracted_adjoint.json": {
+   "finished": "2026-12-23T05:23:39Z",
+   "head": "b79dcd5f6ac3b96211ad0ffa3d60237cb1f6aedf",
+   "recipe": "contracted-adjoint",
+   "working_tree_dirty": false
+  },
   "validation/covariance_replication/reports/fit_tied.json": {
    "finished": "2026-10-17T19:14:22Z",
    "head": "481abee47e03ce715093116454c278642b030291",

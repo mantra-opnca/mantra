@@ -157,16 +157,27 @@ pub enum OdeGradientRealization {
     Forward,
     /// One backward solve of the adjoint system per subject, over the checkpoints of a forward
     /// solve (`mantra_engine::conditional_nll_adjoint_gradient`), whatever the number of
-    /// coordinates. A gradient only, so read only by a fit of a plan with no random effect,
-    /// integrated by `bdf`, under a gradient-only optimizer (`bfgs`, `lbfgs`, or a population
-    /// search polished by one) and refused by name by every other fit; exact, but
+    /// coordinates. A gradient only, so read by a fit of a plan with no random effect under a
+    /// gradient-only optimizer (`bfgs`, `lbfgs`, or a population search polished by one) and by the
+    /// variational stage, and refused by name by every other fit. The first-order method is `bdf`,
+    /// or `tsit45_jet` or `vern7_jet`, whose accepted steps are transposed instead
+    /// (`mantra_engine::contracted_adjoint::ExplicitAdjoint`). It is exact, but
     /// not the forward pass's bits: it agrees with it to the solver's tolerance, and a fit run
     /// under it says so in its result's `execution` entry.
     CheckpointedAdjoint,
+    /// The `LaplaceContinuous` gradient of a plan with random effects (issue #455): one forward
+    /// solve on the random effects' second-order jets and one backward sweep of its accepted steps
+    /// that carries the log-determinant's third derivatives only as contracted with the held inverse
+    /// Hessian. Read only by `bfgs` and `lbfgs` (or a search polished by one), on a `generic_ode`
+    /// under `tsit45_jet` or `vern7_jet`, and refused by name outside its envelope
+    /// (`mantra_engine::contracted_adjoint::refusal`). It is the forward gradient on the same
+    /// stepper to rounding, not its bits.
+    ContractedAdjoint,
 }
 
 impl OdeGradientRealization {
-    pub const NAMES: &'static [&'static str] = &["forward", "checkpointed_adjoint"];
+    pub const NAMES: &'static [&'static str] =
+        &["forward", "checkpointed_adjoint", "contracted_adjoint"];
 
     pub fn is_forward(&self) -> bool {
         *self == Self::Forward
@@ -176,6 +187,7 @@ impl OdeGradientRealization {
         match name {
             "forward" => Some(Self::Forward),
             "checkpointed_adjoint" => Some(Self::CheckpointedAdjoint),
+            "contracted_adjoint" => Some(Self::ContractedAdjoint),
             _ => None,
         }
     }

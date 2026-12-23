@@ -693,9 +693,14 @@ pub struct RuntimePolicyArgs {
     /// `checkpointed_adjoint` takes one backward solve per subject over the forward solve's
     /// checkpoints, whatever the number of coordinates. The same gradient, not the same bits: a
     /// fit under it agrees with the forward one to the solver's tolerance and says so in its
-    /// result's `execution` entry. Read only by a fit of a plan with no random effect, integrated
-    /// by `bdf`, under `bfgs` or `lbfgs` (or a search polished by one), and refused by name by
-    /// every other fit; a command that takes no gradient is unchanged under either value.
+    /// result's `execution` entry. Read by a fit of a plan with no random effect under `bfgs` or
+    /// `lbfgs` (or a search polished by one) and by the `variational` stage, integrated at first
+    /// order (`--generic-ode-solver-first-order`) by `bdf`, or by `tsit45_jet` or `vern7_jet` for a
+    /// narrower set of models, and refused by name by every other fit. `contracted_adjoint` (issue #455) is the `LaplaceContinuous` gradient of a
+    /// `generic_ode` with subject-level random effects by one forward solve and one backward sweep
+    /// per subject, for a model with many structural parameters such as a neural ODE: read under
+    /// `bfgs` or `lbfgs` with `--generic-ode-solver-higher-order tsit45_jet` or `vern7_jet`, and refused by
+    /// name outside its envelope. A command that takes no gradient is unchanged under any value.
     #[arg(long, default_value = "forward", value_parser = clap::builder::PossibleValuesParser::new(types::OdeGradientRealization::NAMES))]
     ode_gradient: String,
     /// Keep a subject whose evaluation fails as a named failure in the result, out of the

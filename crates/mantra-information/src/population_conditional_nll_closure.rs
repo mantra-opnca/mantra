@@ -2848,6 +2848,36 @@ fn adjoint_gradient_without_omega_reads(
     )
 }
 
+/// The conditional mode an adjoint gradient is taken at: `eta`, its whitened coordinates where the
+/// search left them, and whether the search converged. `model` holds the subject's covariates
+/// bound.
+#[allow(clippy::type_complexity)]
+fn adjoint_mode(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+) -> Result<(Vec<f64>, Option<Vec<f64>>, bool)> {
+    let seed = cache.and_then(|c| c.seed_for(&subject.subject));
+    // Issue #434: as in `conditional_closure_in`, a search from a mode its own search converged
+    // at under these parameter values is answered from what that search read there.
+    let answered = seed.zip(cache).and_then(|(seed, c)| {
+        c.mode_gradient_for(&subject.subject)
+            .and_then(|at| mantra_engine::warm_start_converged(model, policy, seed, at))
+    });
+    Ok(match answered {
+        Some((eta, z)) => (eta, z, true),
+        None => {
+            let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
+            (
+                evaluation.eta,
+                evaluation.eta_whitened,
+                evaluation.converged,
+            )
+        }
+    })
+}
+
 #[allow(clippy::needless_range_loop, clippy::too_many_arguments)]
 fn adjoint_gradient_in_scope(
     model: &ExecutableModelPlan,
@@ -2878,24 +2908,7 @@ fn adjoint_gradient_in_scope(
         } else {
             model
         };
-    let seed = cache.and_then(|c| c.seed_for(&subject.subject));
-    // Issue #434: as in `conditional_closure_in`, a search from a mode its own search converged
-    // at under these parameter values is answered from what that search read there.
-    let answered = seed.zip(cache).and_then(|(seed, c)| {
-        c.mode_gradient_for(&subject.subject)
-            .and_then(|at| mantra_engine::warm_start_converged(model, policy, seed, at))
-    });
-    let (eta_hat, z_hat, converged) = match answered {
-        Some((eta, z)) => (eta, z, true),
-        None => {
-            let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
-            (
-                evaluation.eta,
-                evaluation.eta_whitened,
-                evaluation.converged,
-            )
-        }
-    };
+    let (eta_hat, z_hat, converged) = adjoint_mode(model, subject, policy, cache)?;
     let p_full = model.fixed_parameter_ids.len();
     let r_full = model.residual_parameter_count();
     let free_positions = free_theta_prefix_positions(model);
@@ -4392,6 +4405,115 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_network_forward(
     assemble_population_laplace_adjoint_gradient(
         model, population, &names, theta_dim, policy, results,
     )
+}
+
+/// The implicit-adjoint `LaplaceContinuous` gradient by the contracted adjoint (issue #455,
+/// `docs/execution-contract.md`): one forward solve of each subject on its random effects'
+/// second-order jets and one backward sweep, whatever the number of fixed effects. It agrees with
+/// the forward realizations on the same jet stepper to rounding, not to the bit. A plan or
+/// subject it does not cover is refused by name.
+pub fn population_laplace_nll_implicit_adjoint_gradient_contracted(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+) -> Result<ContractedAdjointGradient> {
+    mantra_engine::reject_population_mixture_for_laplace_derivatives(
+        model,
+        "population_laplace_nll_implicit_adjoint_gradient_contracted",
+    )?;
+    model.reject_held_zero_omega("population_laplace_nll_implicit_adjoint_gradient_contracted")?;
+    let prepared = mantra_engine::contracted_adjoint::ContractedAdjoint::new(
+        model,
+        policy.generic_ode_solver,
+    )?;
+    let names = theta_parameter_names(model);
+    let theta_dim = names.len();
+    let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
+    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_count();
+    let free_positions = free_theta_prefix_positions(model);
+    let one = |subject: &SubjectEvents| -> Result<(SubjectLaplaceAdjointGradient, _, _)> {
+        let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)?;
+        let model = bound.as_ref().unwrap_or(model);
+        let (eta_hat, z_hat, converged) = adjoint_mode(model, subject, policy, cache)?;
+        let whitening = precomputed.whitening()?;
+        let basis = precomputed.moving_basis()?;
+        let z = crate::whitened_eta::whitened_mode(&whitening.lower, &eta_hat, z_hat.as_deref())?;
+        let w = basis.latent_mode(&z)?;
+        let parts = crate::contracted_adjoint::contracted_gradient(
+            &prepared,
+            model,
+            subject,
+            &eta_hat,
+            &w,
+            theta_count,
+            &free_positions,
+            basis,
+            policy,
+        )?;
+        if parts.stop.len() != theta_dim {
+            return Err(MantraError::Validation(format!(
+                "the contracted adjoint gradient has {} coordinates where the plan has {theta_dim}",
+                parts.stop.len()
+            )));
+        }
+        let gradient = parts
+            .stop
+            .iter()
+            .zip(&parts.correction)
+            .map(|(stop, correction)| stop + correction)
+            .collect();
+        let gradient = SubjectLaplaceAdjointGradient {
+            subject: subject.subject.clone(),
+            eta_hat,
+            gradient,
+            stop_gradient: parts.stop,
+            ebe_sensitivity_correction: parts.correction,
+            adjoint: parts.mu,
+            adjoint_solve_relative_residual: parts.adjoint_solve_relative_residual,
+            converged,
+            eta_hessian_damping: parts.eta_hessian_damping,
+        };
+        Ok((gradient, parts.direct, parts.work))
+    };
+    let results =
+        mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
+            mantra_exec::map(mantra_exec::Axis::Subject, &population.subjects, one)
+        })?;
+    let mut work = crate::contracted_adjoint::ContractedWork::default();
+    let mut direct_terms = Vec::with_capacity(results.len());
+    let results = population
+        .subjects
+        .iter()
+        .zip(results)
+        .map(|(subject, result)| {
+            let result = result.map(|(gradient, direct, own)| {
+                work.add(&own);
+                direct_terms.push((subject.subject.clone(), direct));
+                gradient
+            });
+            (subject.subject.clone(), result)
+        })
+        .collect();
+    let gradient = assemble_population_laplace_adjoint_gradient(
+        model, population, &names, theta_dim, policy, results,
+    )?;
+    Ok(ContractedAdjointGradient {
+        gradient,
+        direct_terms,
+        work,
+    })
+}
+
+/// [`population_laplace_nll_implicit_adjoint_gradient_contracted`]'s result.
+#[derive(Debug, Clone)]
+pub struct ContractedAdjointGradient {
+    pub gradient: PopulationLaplaceAdjointGradient,
+    /// Each evaluated subject's direct term, `dQ/dx` with the mode held: its `stop_gradient` less
+    /// this is its log-determinant term.
+    pub direct_terms: Vec<(SubjectId, Vec<f64>)>,
+    /// Summed over the evaluated subjects.
+    pub work: crate::contracted_adjoint::ContractedWork,
 }
 
 /// The implicit-adjoint `LaplaceContinuous` gradient realized for networks (issue #103,

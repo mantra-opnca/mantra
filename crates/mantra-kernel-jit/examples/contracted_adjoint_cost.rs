@@ -1,0 +1,260 @@
+//! Issue #455: the population `LaplaceContinuous` gradient of one hybrid neural ODE by several
+//! routes, in turn in one process (`validation/contracted_adjoint/protocol.json`). Compiled tape
+//! programs are installed as the `mantra` binary installs them, and every route runs until its
+//! programs are compiled before anything is timed. Prints one JSON line.
+//!
+//! ```text
+//! contracted_adjoint_cost --model M --events E --draws D
+//!     --routes contracted:tsit45_jet,network_forward:vern7_jet,direct:tsit45_jet,...
+//!     [--rounds N] [--threads T] [--rtol R --atol A] [--walked]
+//! ```
+//!
+//! The observations are the model's own predictions at `draws[subject].eta` plus
+//! `draws[subject].residual` times the residual standard deviation `--sigma`. A run of one route
+//! gives that route's peak resident set; `--walked` installs no compiled programs.
+
+use std::sync::Arc;
+use std::time::Instant;
+
+use mantra_data::{compile_event_document, load_event_document, EventKind, SegmentedPopulation};
+use mantra_engine::kernel_program::{higher_order_steps, higher_order_tapes};
+use mantra_engine::{telemetry, SubjectModeCache};
+use mantra_information::{
+    population_laplace_nll_implicit_adjoint_gradient_cached_shared,
+    population_laplace_nll_implicit_adjoint_gradient_contracted,
+    population_laplace_nll_implicit_adjoint_gradient_network_forward,
+};
+use mantra_kernel_jit::Cranelift;
+use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use mantra_types::JointPassRealization;
+use serde_json::{json, Value};
+
+type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
+
+/// The process's processor seconds, user and system, and its peak resident set in bytes.
+fn usage() -> (f64, u64) {
+    #[cfg(unix)]
+    {
+        let mut usage = std::mem::MaybeUninit::<libc::rusage>::zeroed();
+        // SAFETY: getrusage writes a rusage into the pointer it is given.
+        let usage = unsafe {
+            libc::getrusage(libc::RUSAGE_SELF, usage.as_mut_ptr());
+            usage.assume_init()
+        };
+        let seconds = |time: libc::timeval| time.tv_sec as f64 + time.tv_usec as f64 * 1e-6;
+        // macOS reports bytes, Linux kilobytes.
+        (
+            seconds(usage.ru_utime) + seconds(usage.ru_stime),
+            usage.ru_maxrss as u64 * if cfg!(target_os = "macos") { 1 } else { 1024 },
+        )
+    }
+    #[cfg(not(unix))]
+    {
+        (0.0, 0)
+    }
+}
+
+fn argument(args: &[String], name: &str) -> Option<String> {
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1).cloned())
+}
+
+fn number<T: std::str::FromStr>(args: &[String], name: &str, default: T) -> Fallible<T>
+where
+    T::Err: std::error::Error + 'static,
+{
+    Ok(argument(args, name).map_or(Ok(default), |v| v.parse())?)
+}
+
+struct Study {
+    plan: ExecutableModelPlan,
+    population: SegmentedPopulation,
+    policy: RuntimePolicy,
+}
+
+impl Study {
+    /// One gradient by `route`, with the contracted pass's own counts.
+    fn gradient(
+        &self,
+        route: &str,
+        cache: Option<&SubjectModeCache>,
+    ) -> Fallible<(Vec<f64>, Option<Value>)> {
+        let (kind, method) = route.split_once(':').ok_or("a route is KIND:METHOD")?;
+        let mut policy = self.policy.clone();
+        policy.generic_ode_solver.higher_order = serde_json::from_value(json!(method))?;
+        let (plan, population) = (&self.plan, &self.population);
+        let mut counts = None;
+        let result = match kind {
+            "contracted" => {
+                let result = population_laplace_nll_implicit_adjoint_gradient_contracted(
+                    plan, population, &policy, cache,
+                )?;
+                counts = Some(json!({
+                    "accepted_steps": result.work.accepted_steps,
+                    "forward_walks": result.work.forward_walks,
+                    "backward_walks": result.work.backward_walks,
+                    "forward_state_equations": result.work.forward_state_equations,
+                    "backward_state_equations": result.work.backward_state_equations,
+                }));
+                result.gradient
+            }
+            "network_forward" => population_laplace_nll_implicit_adjoint_gradient_network_forward(
+                plan, population, &policy, cache,
+            )?,
+            "direct" | "factored" => {
+                if kind == "factored" {
+                    policy.execution.joint_pass = JointPassRealization::Factored;
+                }
+                population_laplace_nll_implicit_adjoint_gradient_cached_shared(
+                    plan, population, &policy, cache, None,
+                )?
+            }
+            other => return Err(format!("unknown route `{other}`").into()),
+        };
+        if !(result.failed_subjects.is_empty()
+            && result.unconverged_subjects.is_empty()
+            && result.damped_subjects.is_empty())
+        {
+            return Err(format!("{route}: a subject failed or stopped short").into());
+        }
+        Ok((result.gradient.gradient.values, counts))
+    }
+}
+
+fn main() -> Fallible<()> {
+    let args: Vec<String> = std::env::args().collect();
+    let required = |name: &str| argument(&args, name).ok_or(format!("{name} is required"));
+    let routes: Vec<String> = required("--routes")?.split(',').map(Into::into).collect();
+    let rounds: usize = number(&args, "--rounds", 1)?;
+    let sigma: f64 = number(&args, "--sigma", 0.5)?;
+    let walked = args.iter().any(|a| a == "--walked");
+    let document = load_event_document(&std::fs::read(required("--events")?)?)?;
+    let mut population = compile_event_document(&document.document)?;
+    let plan = mantra_engine::covariates::bind_series_backed_covariates(
+        load_model_package(&std::fs::read(required("--model")?)?)?
+            .package
+            .compile()?,
+        &population.declarations,
+    )?;
+    let mut policy = RuntimePolicy {
+        num_threads: Some(number(&args, "--threads", 1)?),
+        ..RuntimePolicy::default()
+    };
+    let tolerances = &mut policy.generic_ode_solver.tolerances;
+    tolerances.rtol = number(&args, "--rtol", tolerances.rtol)?;
+    tolerances.atol = number(&args, "--atol", tolerances.atol)?;
+
+    let draws: Value = serde_json::from_slice(&std::fs::read(required("--draws")?)?)?;
+    for subject in &mut population.subjects {
+        let own = &draws[&subject.subject.0];
+        let eta: Vec<f64> = serde_json::from_value(own["eta"].clone())?;
+        let residual: Vec<f64> = serde_json::from_value(own["residual"].clone())?;
+        let predicted = mantra_engine::simulate_subject_predictions(
+            &plan,
+            subject,
+            &eta,
+            policy.generic_ode_solver,
+        )?;
+        let mut next = predicted.iter().zip(&residual);
+        for record in &mut subject.events {
+            if let EventKind::Observation { value } = &mut record.event {
+                let (prediction, z) = next.next().ok_or("too few residual draws")?;
+                *value = prediction.prediction + sigma * z;
+            }
+        }
+    }
+    if !walked {
+        higher_order_steps::install(Arc::new(Cranelift));
+        higher_order_tapes::install(Arc::new(Cranelift));
+    }
+    let study = Study {
+        plan,
+        population,
+        policy,
+    };
+    let evaluation =
+        mantra_engine::evaluate_population(&study.plan, &study.population, &study.policy)?;
+    let mut cache = SubjectModeCache::new();
+    cache.record_from_population(&evaluation);
+
+    let mut seconds = vec![Vec::with_capacity(rounds); routes.len()];
+    let mut processor = seconds.clone();
+    let mut reference = Vec::with_capacity(routes.len());
+    let mut counts = Vec::with_capacity(routes.len());
+    for route in &routes {
+        // A branch of the right-hand side is handed over once per solve, so a second pass can
+        // meet another.
+        for _ in 0..2 {
+            study.gradient(route, Some(&cache))?;
+            higher_order_tapes::wait_for_queued();
+        }
+        let before = higher_order_tapes::statistics().in_program;
+        let (result, recorder) = telemetry::record(|| study.gradient(route, Some(&cache)));
+        let (gradient, own) = result?;
+        let snapshot = serde_json::to_value(recorder.snapshot())?;
+        let solves: Vec<Value> = snapshot["by_order"]
+            .as_array()
+            .ok_or("no solve counts")?
+            .iter()
+            .filter(|row| row["solves"] != json!(0))
+            .cloned()
+            .collect();
+        reference.push(gradient);
+        counts.push(json!({
+            "contracted": own,
+            "mode_search_passes": snapshot["conditional_mode_iterations"],
+            "compiled_calls": higher_order_tapes::statistics().in_program - before,
+            "solves": solves,
+        }));
+    }
+    for round in 0..rounds {
+        for turn in 0..routes.len() {
+            let index = (round + turn) % routes.len();
+            let (before, _) = usage();
+            let start = Instant::now();
+            let (gradient, _) = study.gradient(&routes[index], Some(&cache))?;
+            seconds[index].push(start.elapsed().as_secs_f64());
+            processor[index].push(usage().0 - before);
+            if gradient != reference[index] {
+                return Err(format!("{}: a repeated gradient moved", routes[index]).into());
+            }
+        }
+    }
+    let mut cold = Vec::with_capacity(routes.len());
+    if rounds > 0 {
+        for route in &routes {
+            let start = Instant::now();
+            study.gradient(route, None)?;
+            cold.push(start.elapsed().as_secs_f64());
+        }
+    }
+    let rows: Vec<Value> = routes
+        .iter()
+        .enumerate()
+        .map(|(i, route)| {
+            json!({
+                "route": route,
+                "seconds": seconds[i],
+                "processor_seconds": processor[i],
+                "cold_seconds": cold.get(i),
+                "gradient": reference[i],
+                "counts": counts[i],
+            })
+        })
+        .collect();
+    println!(
+        "{}",
+        json!({
+            "fixed_effects": study.plan.fixed_parameter_ids.len(),
+            "random_effects": study.plan.eta_ids.len(),
+            "compartments": study.plan.kernel.compartment_names().len(),
+            "subjects": study.population.subjects.len(),
+            "tolerances": study.policy.generic_ode_solver.tolerances,
+            "compiled_programs": !walked,
+            "peak_rss_bytes": usage().1,
+            "routes": rows,
+        })
+    );
+    Ok(())
+}

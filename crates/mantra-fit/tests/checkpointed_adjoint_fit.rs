@@ -206,3 +206,94 @@ fn a_fit_that_would_not_read_the_adjoint_refuses_it_by_name() {
         .to_string();
     assert!(error.contains("integrated by bdf"), "{error}");
 }
+
+/// The neural hybrid ODE with its random effects at zero, fitted to its own events.
+fn pooled_neural_ode() -> (ExecutableModelPlan, SegmentedPopulation) {
+    fn at_zero(node: &mut Value) {
+        match node {
+            Value::Object(map) if map.get("op").is_some_and(|op| op == "random_effect") => {
+                *node = serde_json::json!({"op": "constant", "value": 0.0});
+            }
+            Value::Object(map) => map.values_mut().for_each(at_zero),
+            Value::Array(items) => items.iter_mut().for_each(at_zero),
+            _ => {}
+        }
+    }
+    let fixture = |name: &str| {
+        std::fs::read(format!(
+            "{}/../../fixtures/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap()
+    };
+    let mut document: Value =
+        serde_json::from_slice(&fixture("neural_hybrid_ode.model.json")).unwrap();
+    let model = document["scientific_model"].as_object_mut().unwrap();
+    model["random_effects"] = serde_json::json!([]);
+    at_zero(&mut model["individual_parameters"]);
+    let events = mantra_data::load_event_document(&fixture("neural_hybrid_ode.events.json"))
+        .unwrap()
+        .document;
+    let population = mantra_data::compile_event_document(&events).unwrap();
+    let plan = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let plan =
+        mantra_engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
+            .unwrap();
+    (plan, population)
+}
+
+/// On an explicit first-order stepper the adjoint sweeps the forward pass's own steps, so a pooled
+/// fit takes the forward fit's path, at any number of threads.
+#[test]
+fn a_pooled_fit_on_an_explicit_stepper_takes_the_forward_fit_s_path() {
+    let (plan, population) = pooled_neural_ode();
+    let fit = |ode_gradient, threads| {
+        let mut policy = policy(ode_gradient);
+        policy.generic_ode_solver.first_order = GenericOdeSolverMethod::Vern7Jet;
+        policy.num_threads = Some(threads);
+        let config = FitConfig {
+            max_iterations: 6,
+            ..FitConfig::default()
+        };
+        fit_with_optimizer(OptimizerKind::Lbfgs, &plan, &population, &policy, &config).unwrap()
+    };
+    let forward = fit(OdeGradientRealization::Forward, 4);
+    let adjoint = fit(OdeGradientRealization::CheckpointedAdjoint, 4);
+    assert_eq!(forward.iterations.len(), adjoint.iterations.len());
+    let first = forward.iterations[0].objective;
+    assert!(forward.objective < first - 1e-3, "the fit did not move");
+    assert!(
+        (forward.objective - adjoint.objective).abs() <= 1e-7 * forward.objective.abs(),
+        "{} against {}",
+        forward.objective,
+        adjoint.objective
+    );
+    for threads in [1, 8] {
+        let again = fit(OdeGradientRealization::CheckpointedAdjoint, threads);
+        assert_eq!(again.objective.to_bits(), adjoint.objective.to_bits());
+    }
+}
+
+/// The binding model starts at a solved equilibrium, which the explicit sweep does not cover.
+#[test]
+fn an_explicit_stepper_s_adjoint_refuses_an_equilibrated_start_by_name() {
+    let mut policy = policy(OdeGradientRealization::CheckpointedAdjoint);
+    policy.generic_ode_solver.first_order = GenericOdeSolverMethod::Vern7Jet;
+    let error = fit_with_optimizer(
+        OptimizerKind::Lbfgs,
+        &plan_with(&[]),
+        &population(),
+        &policy,
+        &FitConfig::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("checkpointed adjoint") && error.contains("explicit stepper"),
+        "{error}"
+    );
+}

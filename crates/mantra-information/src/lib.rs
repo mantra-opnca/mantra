@@ -30,6 +30,7 @@ mod whitened_eta;
 pub use third_order_jet_memo::ThirdOrderJetMemo;
 
 pub mod checkpointed_adjoint;
+pub mod contracted_adjoint;
 mod population_conditional_nll_closure;
 pub mod subject_gradient;
 pub use population_conditional_nll_closure::{
@@ -38,6 +39,7 @@ pub use population_conditional_nll_closure::{
     population_laplace_nll_implicit_adjoint_gradient_batched_cached,
     population_laplace_nll_implicit_adjoint_gradient_cached,
     population_laplace_nll_implicit_adjoint_gradient_cached_shared,
+    population_laplace_nll_implicit_adjoint_gradient_contracted,
     population_laplace_nll_implicit_adjoint_gradient_network_forward,
     population_laplace_nll_implicit_adjoint_gradient_network_reverse,
     population_laplace_nll_implicit_function_theorem_closure,
@@ -58,12 +60,13 @@ pub use population_conditional_nll_closure::{
     subject_moving_half_logdet_and_gradient_at, subject_moving_half_logdet_jet_at,
     subject_moving_joint_blocks_at, subject_moving_joint_gradient_at,
     subject_moving_joint_gradient_in_program, subject_whitened_joint_blocks_at,
-    subjects_moving_joint_gradients_at, theta_parameter_names, LaplaceClosureSubjectLevel,
-    OmegaPrecomputedDerivatives, PopulationGradientDecomposition, PopulationGradientKind,
-    PopulationGradientVector, PopulationLaplaceAdjointGradient, SubjectGradientContribution,
-    SubjectGradientProgram, SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks,
-    SubjectJointGradient, SubjectJointGradientBlocks, SubjectLaplaceAdjointGradient,
-    SubjectLaplaceImplicitFunctionTheoremClosure, SubjectLogDetJet, SubjectSensitivityMap,
+    subjects_moving_joint_gradients_at, theta_parameter_names, ContractedAdjointGradient,
+    LaplaceClosureSubjectLevel, OmegaPrecomputedDerivatives, PopulationGradientDecomposition,
+    PopulationGradientKind, PopulationGradientVector, PopulationLaplaceAdjointGradient,
+    SubjectGradientContribution, SubjectGradientProgram, SubjectImplicitFunctionTheoremClosure,
+    SubjectJointBlocks, SubjectJointGradient, SubjectJointGradientBlocks,
+    SubjectLaplaceAdjointGradient, SubjectLaplaceImplicitFunctionTheoremClosure, SubjectLogDetJet,
+    SubjectSensitivityMap,
 };
 
 mod occasion_population_closure;

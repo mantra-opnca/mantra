@@ -14096,7 +14096,12 @@
         },
         {
           "const": "checkpointed_adjoint",
-          "description": "One backward solve of the adjoint system per subject, over the checkpoints of a forward\nsolve (`mantra_engine::conditional_nll_adjoint_gradient`), whatever the number of\ncoordinates. A gradient only, so read only by a fit of a plan with no random effect,\nintegrated by `bdf`, under a gradient-only optimizer (`bfgs`, `lbfgs`, or a population\nsearch polished by one) and refused by name by every other fit; exact, but\nnot the forward pass's bits: it agrees with it to the solver's tolerance, and a fit run\nunder it says so in its result's `execution` entry.",
+          "description": "One backward solve of the adjoint system per subject, over the checkpoints of a forward\nsolve (`mantra_engine::conditional_nll_adjoint_gradient`), whatever the number of\ncoordinates. A gradient only, so read by a fit of a plan with no random effect under a\ngradient-only optimizer (`bfgs`, `lbfgs`, or a population search polished by one) and by the\nvariational stage, and refused by name by every other fit. The first-order method is `bdf`,\nor `tsit45_jet` or `vern7_jet`, whose accepted steps are transposed instead\n(`mantra_engine::contracted_adjoint::ExplicitAdjoint`). It is exact, but\nnot the forward pass's bits: it agrees with it to the solver's tolerance, and a fit run\nunder it says so in its result's `execution` entry.",
+          "type": "string"
+        },
+        {
+          "const": "contracted_adjoint",
+          "description": "The `LaplaceContinuous` gradient of a plan with random effects (issue #455): one forward\nsolve on the random effects' second-order jets and one backward sweep of its accepted steps\nthat carries the log-determinant's third derivatives only as contracted with the held inverse\nHessian. Read only by `bfgs` and `lbfgs` (or a search polished by one), on a `generic_ode`\nunder `tsit45_jet` or `vern7_jet`, and refused by name outside its envelope\n(`mantra_engine::contracted_adjoint::refusal`). It is the forward gradient on the same\nstepper to rounding, not its bits.",
           "type": "string"
         }
       ]

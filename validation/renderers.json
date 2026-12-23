@@ -180,6 +180,14 @@
   ]
  },
  {
+  "script": "render_contracted_adjoint.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/contracted_adjoint/reports/contracted_adjoint.json"
+  ]
+ },
+ {
   "script": "render_neural_fit_scaling.py",
   "args": [],
   "write": true,

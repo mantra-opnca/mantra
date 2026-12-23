@@ -1,0 +1,150 @@
+//! Issue #455: a fit under the declared contracted-adjoint gradient
+//! (`OdeGradientRealization::ContractedAdjoint`) takes the forward realization's steps on the same
+//! stepper, names its gradient, gives the same bytes at every thread count, and is refused by name
+//! wherever the gradient would not be read.
+
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, GradientRealization, OptimizerKind};
+use mantra_model::{
+    load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, LaplaceGradientBackend,
+    MarginalApproximation, RuntimePolicy,
+};
+use mantra_types::{JointPassRealization, OdeGradientRealization};
+use serde_json::Value;
+
+/// The hybrid neural ODE on its first four subjects.
+fn hybrid() -> (ExecutableModelPlan, SegmentedPopulation) {
+    let read = |kind: &str| {
+        std::fs::read(format!(
+            "{}/../../fixtures/neural_hybrid_ode.{kind}.json",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap()
+    };
+    let plan = load_model_package(&read("model"))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let mut events: Value = serde_json::from_slice(&read("events")).unwrap();
+    let mut kept: Vec<String> = Vec::new();
+    events["records"].as_array_mut().unwrap().retain(|record| {
+        let id = record["subject"].as_str().unwrap().to_string();
+        if !kept.contains(&id) && kept.len() < 4 {
+            kept.push(id.clone());
+        }
+        kept.contains(&id)
+    });
+    let events = load_event_document(&serde_json::to_vec(&events).unwrap()).unwrap();
+    (plan, compile_event_document(&events.document).unwrap())
+}
+
+fn policy(ode_gradient: OdeGradientRealization) -> RuntimePolicy {
+    let mut policy = RuntimePolicy::default();
+    policy.generic_ode_solver.higher_order = GenericOdeSolverMethod::Tsit45Jet;
+    policy.execution.ode_gradient = ode_gradient;
+    policy
+}
+
+fn config() -> FitConfig {
+    FitConfig {
+        max_iterations: 6,
+        ..FitConfig::default()
+    }
+}
+
+/// A result's bytes without what a clock is recorded in.
+fn bytes(fit: &FitResult) -> String {
+    fn strip(value: &mut Value) {
+        match value {
+            Value::Object(map) => {
+                map.retain(|key, _| !key.ends_with("wall_seconds"));
+                map.values_mut().for_each(strip);
+            }
+            Value::Array(items) => items.iter_mut().for_each(strip),
+            _ => {}
+        }
+    }
+    let mut value = serde_json::to_value(fit).unwrap();
+    strip(&mut value);
+    serde_json::to_string(&value).unwrap()
+}
+
+#[test]
+fn the_contracted_fit_takes_the_forward_fits_steps_and_names_its_gradient() {
+    let (plan, population) = hybrid();
+    let run = |policy: &RuntimePolicy| {
+        fit_with_optimizer(OptimizerKind::Lbfgs, &plan, &population, policy, &config()).unwrap()
+    };
+    let forward = run(&policy(OdeGradientRealization::Forward));
+    let contracted = run(&policy(OdeGradientRealization::ContractedAdjoint));
+    assert_eq!(
+        forward.gradient_realization,
+        Some(GradientRealization::NetworkForward)
+    );
+    assert!(forward.execution.is_none());
+    assert_eq!(
+        contracted.gradient_realization,
+        Some(GradientRealization::ContractedAdjoint)
+    );
+    assert_eq!(
+        contracted.execution.as_ref().map(|e| e.ode_gradient),
+        Some(OdeGradientRealization::ContractedAdjoint)
+    );
+    assert!(forward.iterations.len() > 2);
+    assert_eq!(forward.iterations.len(), contracted.iterations.len());
+    for (a, b) in forward.iterations.iter().zip(&contracted.iterations) {
+        assert!(
+            (a.objective - b.objective).abs() < 1e-7 * a.objective.abs(),
+            "{} {}",
+            a.objective,
+            b.objective
+        );
+    }
+    assert!(contracted.objective < contracted.iterations[0].objective);
+    for threads in [1, 2, 8] {
+        let mut policy = policy(OdeGradientRealization::ContractedAdjoint);
+        policy.num_threads = Some(threads);
+        assert_eq!(bytes(&contracted), bytes(&run(&policy)), "{threads}");
+    }
+}
+
+#[test]
+fn a_fit_that_would_not_read_the_contracted_gradient_is_refused_by_name() {
+    let (plan, population) = hybrid();
+    let contracted = policy(OdeGradientRealization::ContractedAdjoint);
+    let refusal = |optimizer, policy: &RuntimePolicy, config: &FitConfig| {
+        let error = fit_with_optimizer(optimizer, &plan, &population, policy, config)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("contracted_adjoint"), "{error}");
+        error
+    };
+    for optimizer in [
+        OptimizerKind::Rtr,
+        OptimizerKind::Rbfgs,
+        OptimizerKind::Saem,
+        OptimizerKind::Variational,
+    ] {
+        let error = refusal(optimizer, &contracted, &config());
+        assert!(error.contains("only bfgs and lbfgs"), "{error}");
+    }
+    let other = FitConfig {
+        marginal_approximation: MarginalApproximation::LaplaceExpectedCurvatureContinuous,
+        ..config()
+    };
+    let error = refusal(OptimizerKind::Lbfgs, &contracted, &other);
+    assert!(error.contains("not LaplaceContinuous"), "{error}");
+    let changed = |change: &dyn Fn(&mut RuntimePolicy)| {
+        let mut policy = contracted.clone();
+        change(&mut policy);
+        refusal(OptimizerKind::Lbfgs, &policy, &config())
+    };
+    let error =
+        changed(&|p| p.laplace_gradient_backend = LaplaceGradientBackend::FullImplicitClosure);
+    assert!(error.contains("full implicit closure"), "{error}");
+    let error = changed(&|p| p.execution.joint_pass = JointPassRealization::Factored);
+    assert!(error.contains("factored joint pass"), "{error}");
+    let error = changed(&|p| p.generic_ode_solver.higher_order = GenericOdeSolverMethod::Bdf);
+    assert!(error.contains("higher-order method is Bdf"), "{error}");
+}

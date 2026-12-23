@@ -6464,6 +6464,50 @@
       }
     },
     {
+      "key": "vandebeek2026",
+      "type": "preprint",
+      "authors": [
+        {
+          "family": "van de Beek",
+          "given": "H."
+        },
+        {
+          "family": "Beldjenna",
+          "given": "M."
+        },
+        {
+          "family": "Almquist",
+          "given": "J."
+        },
+        {
+          "family": "Fidler",
+          "given": "M. L."
+        },
+        {
+          "family": "van Hasselt",
+          "given": "J. G. C."
+        },
+        {
+          "family": "Välitalo",
+          "given": "P. A. J."
+        },
+        {
+          "family": "Zwep",
+          "given": "L. B."
+        }
+      ],
+      "title": "Efficient adjoint contraction of higher-order sensitivities for the Laplacian population likelihood family",
+      "container": "bioRxiv",
+      "year": 2026,
+      "doi": "10.64898/2026.12.17.774778",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "issue_455",
+        "checked_on": "2026-12-23",
+        "pending_reason": "text not read: bioRxiv refused the request (HTTP 429); metadata as cited in issue #455, not checked against a record"
+      }
+    },
+    {
       "key": "gilbert1988",
       "type": "article",
       "authors": [

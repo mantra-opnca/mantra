@@ -11,12 +11,14 @@
 //!   call output's perturbation instead of the weights, and one reverse sweep per output for the
 //!   weights. It exists where every call is evaluated once per subject;
 //! - `checkpointed_adjoint`: one backward solve of a `generic_ode` whatever the number of
-//!   coordinates. It agrees with the forward pass to the solver's tolerance, not to its bits, so
-//!   it is taken only where it is asked for.
+//!   coordinates: over `bdf`'s checkpoints, or, where the first-order method is `tsit45_jet` or
+//!   `vern7_jet`, the transpose of that stepper's accepted steps. It agrees with the forward pass
+//!   to the solver's tolerance, not to its bits, so it is taken only where it is asked for.
 //!
 //! [`subject_moving_joint_gradient_in_program`]: crate::subject_moving_joint_gradient_in_program
 
 use mantra_data::SubjectEvents;
+use mantra_engine::contracted_adjoint::ExplicitAdjoint;
 use mantra_model::networks::{output_slot_derivatives, NetworkReduction, WeightSlot};
 use mantra_model::{DualNumber, ExecutableModelPlan, GenericOdeSolverPolicy, SecondOrderDual};
 use mantra_types::{MantraError, Result, SemanticId};
@@ -56,6 +58,8 @@ pub struct PopulationPoint<'a> {
     solver: GenericOdeSolverPolicy,
     route: SubjectGradientRoute,
     reduction: Option<NetworkReduction>,
+    /// The checkpointed adjoint's sweep where the first-order method is an explicit stepper.
+    explicit: Option<ExplicitAdjoint>,
     /// Every parameter's value, for the reverse sweep's weights; empty on the other routes.
     values: BTreeMap<SemanticId, f64>,
 }
@@ -94,6 +98,10 @@ impl<'a> PopulationPoint<'a> {
         } else {
             SubjectGradientRoute::Forward
         });
+        let explicit = (route == SubjectGradientRoute::CheckpointedAdjoint
+            && ExplicitAdjoint::is_declared(solver))
+        .then(|| ExplicitAdjoint::new(model, solver))
+        .transpose()?;
         let values = if reduction.is_some() {
             model
                 .model
@@ -110,6 +118,7 @@ impl<'a> PopulationPoint<'a> {
             solver,
             route,
             reduction,
+            explicit,
             values,
         })
     }
@@ -167,9 +176,12 @@ impl SubjectPoint<'_> {
             );
         }
         let eta = point.basis.eta(w);
-        let (value, gradient) = match &point.reduction {
-            Some(reduction) => self.reverse(reduction, &eta)?,
-            None => mantra_engine::observation_nll_adjoint_gradient(
+        let (value, gradient) = match (&point.reduction, &point.explicit) {
+            (Some(reduction), _) => self.reverse(reduction, &eta)?,
+            (None, Some(explicit)) => {
+                explicit.observation_gradient(plan, self.subject, &eta, point.solver)?
+            }
+            (None, None) => mantra_engine::observation_nll_adjoint_gradient(
                 plan,
                 self.subject,
                 &eta,

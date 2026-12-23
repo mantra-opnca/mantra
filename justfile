@@ -3771,6 +3771,16 @@ neural-fit-scaling:
     python3 validation/scripts/neural_fit_scaling_evidence.py
     python3 validation/scripts/render_neural_fit_scaling.py .
 
+# Issue #455: the contracted adjoint against every existing gradient route for a neural ODE, as
+# validation/contracted_adjoint/protocol.json declares it: agreement, time by weights and random
+# effects, memory and the go rule. Built with the `heavy` profile. Run it on a clean tree
+# (`just on-demand contracted-adjoint`) and commit the report. `--preview` is a reduced look into
+# target/.
+contracted-adjoint:
+    cargo build --profile heavy -p mantra-kernel-jit --example contracted_adjoint_cost
+    python3 validation/scripts/contracted_adjoint_evidence.py
+    python3 validation/scripts/render_contracted_adjoint.py .
+
 # Issue #103: the in-RHS scaling study as validation/neural_fit_scaling/predeclared_in_rhs.json declares
 # it: networks reading the state inside a generic_ode right-hand side, the network_forward gradient
 # against the forward-jet adjoint and the full closure at 33, 67, 265 and 981 weights, then lbfgs fits.

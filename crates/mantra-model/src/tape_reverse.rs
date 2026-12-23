@@ -43,7 +43,7 @@ impl TapeSweep {
 }
 
 /// `op` reading its operands from slots `0..`, with the slots it reads now.
-fn on_own_slots(op: &TapeOp) -> (TapeOp, Vec<usize>) {
+pub(crate) fn on_own_slots(op: &TapeOp) -> (TapeOp, Vec<usize>) {
     use TapeOp::*;
     let mut read = Vec::new();
     let mut take = |slot: &usize| {
