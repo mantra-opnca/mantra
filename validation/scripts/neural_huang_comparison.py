@@ -9,14 +9,14 @@ import numpy as np
 from evidence_tier import asset_path, report_path
 
 
-def events(data, arch, grid=None):
+def events(data, arch, grid=None, *, reset_latent=True):
     records = []
     for arm in h.training_set(data, arch):
         def emit(t, order, kind, **fields):
             records.append(dict(subject=arm["arm"], source_row=len(records), time=float(t), order=order,
                                 kind=kind, **fields))
         for day in ([0] if grid is None else h.DOSE_DAYS):
-            if day:
+            if day and reset_latent:
                 emit(day, 0, "reset", compartments=["S_" + s for s in h.ARCHITECTURES[arch]["states"]
                                                     if s.startswith("L")])
             emit(day, 1, "dose", administration="iv", amount=arm["dose"])

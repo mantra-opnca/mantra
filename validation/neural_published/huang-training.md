@@ -18,6 +18,8 @@ each method's last iterate, even when the optimizer did not converge.
 - **Dashed orange** shows the independent NumPy implementation of Eq. 7 with exact SELU.
   The other two approaches use the pilot's smooth approximation to SELU.
 
+See the [constant-rate PK baseline](huang-pk.md) for a joint mechanistic comparison on the same records.
+
 ## One joint fit per method
 
 Each method fits one eight-state network across both arms and all three analytes.

@@ -1,0 +1,2872 @@
+{
+ "schema": "mantra.huang-sample-times/v1",
+ "mode": "full",
+ "exploratory": true,
+ "post_hoc": true,
+ "data_sha256": "89b1e810eee90f32db8e0827f60ffb8207ed12bc5bb08739011a5ebc2d11994d",
+ "schedule": {
+  "text": "Pharmacokinetic samples were collected on Cycle 1 Day 1 predose, end of infusion (EOI), 30 min post-EOI, and 2, 4, 24 (Day 2), 48 (Day 3), and 72 (Day 4) hours postdose. On Cycle 1 Day 8, PK samples were collected predose and at the EOI. On Cycle 1 Day 15, PK samples were collected predose, EOI, 30 min post-EOI, and 2, 4, 24 (Day 16), 48 (Day 17), 72 (Day 18), and 168 (Day 22) hours postdose.",
+  "source": {
+   "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC7340645.1/PMC7340645.1.txt",
+   "sha256": "351bf64bda83219031fcfebe4076bc935490442324e31534cd6d0dbb2df970bf",
+   "holds": "the article's text; read, not committed"
+  },
+  "same_day": {
+   "0": [
+    "EOI",
+    "EOI + 30 min",
+    "2 h",
+    "4 h"
+   ],
+   "7": [
+    "predose",
+    "EOI"
+   ],
+   "14": [
+    "predose",
+    "EOI",
+    "EOI + 30 min",
+    "2 h",
+    "4 h"
+   ]
+  },
+  "nominal_days_after_infusion_start": {
+   "EOI": 0.020833333333333332,
+   "EOI + 30 min": 0.041666666666666664
+  },
+  "infusion_days": 0.020833333333333332,
+  "not_established": "whether 2 h and 4 h count from the start or the end of the infusion; where the figure's time axis places each sample"
+ },
+ "rule": {
+  "cluster_days": 0.25,
+  "band_days": 0.1,
+  "trough_ratio": 0.5,
+  "left_limit_days": 1e-06,
+  "pre": "scored at the left limit of the dose",
+  "post": "EOI and EOI + 30 min at their nominal times after a bolus at the start of the infusion; 2 h and 4 h at the digitized time"
+ },
+ "samples": [
+  {
+   "curve": "TAb/A",
+   "index": 0,
+   "dose_day": 0.0,
+   "time": -0.00018416775653662398,
+   "nM": 156.02400923678357,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 0.020833333333333332,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": true
+  },
+  {
+   "curve": "TAb/A",
+   "index": 1,
+   "dose_day": 0.0,
+   "time": 0.04082204667260214,
+   "nM": 163.6842577100273,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI + 30 min",
+   "slot_established": true,
+   "scored_time": 0.041666666666666664,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/A",
+   "index": 2,
+   "dose_day": 0.0,
+   "time": 0.10618056258710595,
+   "nM": 149.6131893905401,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "2 h",
+   "slot_established": true,
+   "scored_time": 0.10618056258710595,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/A",
+   "index": 3,
+   "dose_day": 0.0,
+   "time": 0.18897850025510365,
+   "nM": 142.62196742618974,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "4 h",
+   "slot_established": true,
+   "scored_time": 0.18897850025510365,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/A",
+   "index": 7,
+   "dose_day": 7.0,
+   "time": 6.989092147960818,
+   "nM": 22.817410844730468,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "pre",
+   "slot": "predose",
+   "slot_established": true,
+   "scored_time": 6.999999,
+   "reason": "dosed analyte: the cluster's lowest concentration, 0.12 of the next lowest",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/A",
+   "index": 8,
+   "dose_day": 7.0,
+   "time": 7.010773558610605,
+   "nM": 185.32543862563324,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 7.020833333333333,
+   "reason": "the schedule has one predose sample here: the 22.82 nM marker at day 6.9891",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/A",
+   "index": 9,
+   "dose_day": 14.0,
+   "time": 13.980567968786666,
+   "nM": 30.967705950881797,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "pre",
+   "slot": "predose",
+   "slot_established": true,
+   "scored_time": 13.999999,
+   "reason": "dosed analyte: the cluster's lowest concentration, 0.19 of the next lowest",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/A",
+   "index": 10,
+   "dose_day": 14.0,
+   "time": 14.020003085155096,
+   "nM": 196.77521764089727,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 14.020833333333334,
+   "reason": "the schedule has one predose sample here: the 30.97 nM marker at day 13.9806",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/A",
+   "index": 11,
+   "dose_day": 14.0,
+   "time": 14.024402216033955,
+   "nM": 173.25959297100707,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI + 30 min",
+   "slot_established": true,
+   "scored_time": 14.041666666666666,
+   "reason": "the schedule has one predose sample here: the 30.97 nM marker at day 13.9806",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/A",
+   "index": 12,
+   "dose_day": 14.0,
+   "time": 14.128881524131117,
+   "nM": 177.20034099041575,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "2 h",
+   "slot_established": true,
+   "scored_time": 14.128881524131117,
+   "reason": "the schedule has one predose sample here: the 30.97 nM marker at day 13.9806",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/A",
+   "index": 13,
+   "dose_day": 14.0,
+   "time": 14.159518378741822,
+   "nM": 164.89568972751934,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "4 h",
+   "slot_established": true,
+   "scored_time": 14.159518378741822,
+   "reason": "the schedule has one predose sample here: the 30.97 nM marker at day 13.9806",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/B",
+   "index": 0,
+   "dose_day": 0.0,
+   "time": -0.00018416775653662398,
+   "nM": 194.4242876760426,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 0.020833333333333332,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": true
+  },
+  {
+   "curve": "TAb/B",
+   "index": 1,
+   "dose_day": 0.0,
+   "time": 0.0233826249191047,
+   "nM": 182.5854763385157,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI + 30 min",
+   "slot_established": true,
+   "scored_time": 0.041666666666666664,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/B",
+   "index": 2,
+   "dose_day": 0.0,
+   "time": 0.11057969346596153,
+   "nM": 199.44849840789075,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "2 h",
+   "slot_established": true,
+   "scored_time": 0.11057969346596153,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/B",
+   "index": 3,
+   "dose_day": 0.0,
+   "time": 0.18897850025510365,
+   "nM": 182.5854763385157,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "4 h",
+   "slot_established": true,
+   "scored_time": 0.18897850025510365,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/B",
+   "index": 7,
+   "dose_day": 7.0,
+   "time": 6.993491319060304,
+   "nM": 21.459645473486557,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "pre",
+   "slot": "predose",
+   "slot_established": true,
+   "scored_time": 6.999999,
+   "reason": "dosed analyte: the cluster's lowest concentration, 0.10 of the next lowest",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/B",
+   "index": 8,
+   "dose_day": 7.0,
+   "time": 7.006374467952373,
+   "nM": 213.98409408917706,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 7.020833333333333,
+   "reason": "the schedule has one predose sample here: the 21.46 nM marker at day 6.9935",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/B",
+   "index": 9,
+   "dose_day": 14.0,
+   "time": 13.989523412747587,
+   "nM": 29.037033159625523,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "pre",
+   "slot": "predose",
+   "slot_established": true,
+   "scored_time": 13.999999,
+   "reason": "dosed analyte: the cluster's lowest concentration, 0.18 of the next lowest",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/B",
+   "index": 10,
+   "dose_day": 14.0,
+   "time": 13.993765401643877,
+   "nM": 181.21735821565377,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 14.020833333333334,
+   "reason": "the schedule has one predose sample here: the 29.04 nM marker at day 13.9895",
+   "reassigned": true
+  },
+  {
+   "curve": "TAb/B",
+   "index": 11,
+   "dose_day": 14.0,
+   "time": 14.024402216033955,
+   "nM": 190.690148784712,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI + 30 min",
+   "slot_established": true,
+   "scored_time": 14.041666666666666,
+   "reason": "the schedule has one predose sample here: the 29.04 nM marker at day 13.9895",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/B",
+   "index": 12,
+   "dose_day": 14.0,
+   "time": 14.120240444576588,
+   "nM": 179.06550836399168,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "2 h",
+   "slot_established": true,
+   "scored_time": 14.120240444576588,
+   "reason": "the schedule has one predose sample here: the 29.04 nM marker at day 13.9895",
+   "reassigned": false
+  },
+  {
+   "curve": "TAb/B",
+   "index": 13,
+   "dose_day": 14.0,
+   "time": 14.159518378741822,
+   "nM": 164.89568972751934,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "4 h",
+   "slot_established": true,
+   "scored_time": 14.159518378741822,
+   "reason": "the schedule has one predose sample here: the 29.04 nM marker at day 13.9895",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/A",
+   "index": 0,
+   "dose_day": 0.0,
+   "time": 0.017412355758906983,
+   "nM": 135.13897820209888,
+   "cluster_complete": false,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": false,
+   "scored_time": 0.020833333333333332,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/A",
+   "index": 1,
+   "dose_day": 0.0,
+   "time": 0.09314031193309091,
+   "nM": 117.92253695379927,
+   "cluster_complete": false,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": null,
+   "slot_established": false,
+   "scored_time": 0.09314031193309091,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/A",
+   "index": 2,
+   "dose_day": 0.0,
+   "time": 0.18897850025510365,
+   "nM": 106.34781747624794,
+   "cluster_complete": false,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": null,
+   "slot_established": false,
+   "scored_time": 0.18897850025510365,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/A",
+   "index": 6,
+   "dose_day": 7.0,
+   "time": 6.989092147960818,
+   "nM": 4.7505278402657565,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "pre",
+   "slot": "predose",
+   "slot_established": true,
+   "scored_time": 6.999999,
+   "reason": "dosed analyte: the cluster's lowest concentration, 0.04 of the next lowest",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/A",
+   "index": 7,
+   "dose_day": 7.0,
+   "time": 7.02381388970587,
+   "nM": 130.1797755450008,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 7.020833333333333,
+   "reason": "the schedule has one predose sample here: the 4.75 nM marker at day 6.9891",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/A",
+   "index": 8,
+   "dose_day": 14.0,
+   "time": 13.972083990994086,
+   "nM": 121.69924520476897,
+   "cluster_complete": false,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": false,
+   "scored_time": 14.020833333333334,
+   "reason": "the schedule has one predose sample here: the 7.75 nM marker at day 13.9806",
+   "reassigned": true
+  },
+  {
+   "curve": "ADC/A",
+   "index": 9,
+   "dose_day": 14.0,
+   "time": 13.980567968786666,
+   "nM": 7.751927121990069,
+   "cluster_complete": false,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "pre",
+   "slot": "predose",
+   "slot_established": true,
+   "scored_time": 13.999999,
+   "reason": "dosed analyte: the cluster's lowest concentration, 0.07 of the next lowest",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/A",
+   "index": 10,
+   "dose_day": 14.0,
+   "time": 14.015761015817553,
+   "nM": 114.27567716381559,
+   "cluster_complete": false,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": null,
+   "slot_established": false,
+   "scored_time": 14.015761015817553,
+   "reason": "the schedule has one predose sample here: the 7.75 nM marker at day 13.9806",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/A",
+   "index": 11,
+   "dose_day": 14.0,
+   "time": 14.198796312907042,
+   "nM": 110.74159977040654,
+   "cluster_complete": false,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": null,
+   "slot_established": false,
+   "scored_time": 14.198796312907042,
+   "reason": "the schedule has one predose sample here: the 7.75 nM marker at day 13.9806",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/B",
+   "index": 0,
+   "dose_day": 0.0,
+   "time": -0.00018416775653662398,
+   "nM": 153.70847750499433,
+   "cluster_complete": false,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": false,
+   "scored_time": 0.020833333333333332,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": true
+  },
+  {
+   "curve": "ADC/B",
+   "index": 1,
+   "dose_day": 0.0,
+   "time": 0.10193849324956261,
+   "nM": 164.4377366017525,
+   "cluster_complete": false,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": null,
+   "slot_established": false,
+   "scored_time": 0.10193849324956261,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/B",
+   "index": 2,
+   "dose_day": 0.0,
+   "time": 0.1715390785016062,
+   "nM": 132.53354050170356,
+   "cluster_complete": false,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": null,
+   "slot_established": false,
+   "scored_time": 0.1715390785016062,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/B",
+   "index": 6,
+   "dose_day": 7.0,
+   "time": 6.989092147960818,
+   "nM": 4.189109772812475,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "pre",
+   "slot": "predose",
+   "slot_established": true,
+   "scored_time": 6.999999,
+   "reason": "dosed analyte: the cluster's lowest concentration, 0.03 of the next lowest",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/B",
+   "index": 7,
+   "dose_day": 7.0,
+   "time": 7.006374467952373,
+   "nM": 165.89931595172223,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 7.020833333333333,
+   "reason": "the schedule has one predose sample here: the 4.19 nM marker at day 6.9891",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/B",
+   "index": 8,
+   "dose_day": 14.0,
+   "time": 13.977897077951084,
+   "nM": 4.909727941022455,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "pre",
+   "slot": "predose",
+   "slot_established": true,
+   "scored_time": 13.999999,
+   "reason": "dosed analyte: the cluster's lowest concentration, 0.05 of the next lowest",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/B",
+   "index": 9,
+   "dose_day": 14.0,
+   "time": 13.99816449230211,
+   "nM": 137.3847168969311,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 14.020833333333334,
+   "reason": "the schedule has one predose sample here: the 4.91 nM marker at day 13.9779",
+   "reassigned": true
+  },
+  {
+   "curve": "ADC/B",
+   "index": 10,
+   "dose_day": 14.0,
+   "time": 14.05063985932454,
+   "nM": 134.33418766562062,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI + 30 min",
+   "slot_established": true,
+   "scored_time": 14.041666666666666,
+   "reason": "the schedule has one predose sample here: the 4.91 nM marker at day 13.9779",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/B",
+   "index": 11,
+   "dose_day": 14.0,
+   "time": 14.111599284580812,
+   "nM": 121.14857117768507,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "2 h",
+   "slot_established": true,
+   "scored_time": 14.111599284580812,
+   "reason": "the schedule has one predose sample here: the 4.91 nM marker at day 13.9779",
+   "reassigned": false
+  },
+  {
+   "curve": "ADC/B",
+   "index": 12,
+   "dose_day": 14.0,
+   "time": 14.172558629395823,
+   "nM": 103.05891038861563,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "4 h",
+   "slot_established": true,
+   "scored_time": 14.172558629395823,
+   "reason": "the schedule has one predose sample here: the 4.91 nM marker at day 13.9779",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/A",
+   "index": 0,
+   "dose_day": 0.0,
+   "time": -0.00018416775653662398,
+   "nM": 0.10240373000449761,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 0.020833333333333332,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": true
+  },
+  {
+   "curve": "fMMAE/A",
+   "index": 1,
+   "dose_day": 0.0,
+   "time": 0.03500887927434704,
+   "nM": 0.5007542886955817,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI + 30 min",
+   "slot_established": true,
+   "scored_time": 0.041666666666666664,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/A",
+   "index": 2,
+   "dose_day": 0.0,
+   "time": 0.09879629712814264,
+   "nM": 0.9033659317477263,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "2 h",
+   "slot_established": true,
+   "scored_time": 0.09879629712814264,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/A",
+   "index": 3,
+   "dose_day": 0.0,
+   "time": 0.18615050765757246,
+   "nM": 1.1512371206967424,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "4 h",
+   "slot_established": true,
+   "scored_time": 0.18615050765757246,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/A",
+   "index": 7,
+   "dose_day": 7.0,
+   "time": 6.9802938862031,
+   "nM": 1.3372399118586413,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "pre",
+   "slot": "predose",
+   "slot_established": true,
+   "scored_time": 6.999999,
+   "reason": "released analyte: the earliest of the cluster, and the only one before the dose",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/A",
+   "index": 8,
+   "dose_day": 7.0,
+   "time": 7.015172729710095,
+   "nM": 1.3251656009398165,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 7.020833333333333,
+   "reason": "the schedule has one predose sample here: the 1.34 nM marker at day 6.9803",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/A",
+   "index": 9,
+   "dose_day": 14.0,
+   "time": 13.972083990994086,
+   "nM": 1.6053489946275956,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "pre",
+   "slot": "predose",
+   "slot_established": true,
+   "scored_time": 13.999999,
+   "reason": "released analyte: the earliest of the cluster, and the only one before the dose",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/A",
+   "index": 10,
+   "dose_day": 14.0,
+   "time": 14.03021534321158,
+   "nM": 1.5255399002266472,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 14.020833333333334,
+   "reason": "the schedule has one predose sample here: the 1.61 nM marker at day 13.9721",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/A",
+   "index": 11,
+   "dose_day": 14.0,
+   "time": 14.03021534321158,
+   "nM": 1.7828313681496344,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI + 30 min",
+   "slot_established": true,
+   "scored_time": 14.041666666666666,
+   "reason": "the schedule has one predose sample here: the 1.61 nM marker at day 13.9721",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/A",
+   "index": 12,
+   "dose_day": 14.0,
+   "time": 14.094002761065369,
+   "nM": 2.0215400853084344,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "2 h",
+   "slot_established": true,
+   "scored_time": 14.094002761065369,
+   "reason": "the schedule has one predose sample here: the 1.61 nM marker at day 13.9721",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/A",
+   "index": 13,
+   "dose_day": 14.0,
+   "time": 14.181356891153548,
+   "nM": 2.0460609775140264,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "4 h",
+   "slot_established": true,
+   "scored_time": 14.181356891153548,
+   "reason": "the schedule has one predose sample here: the 1.61 nM marker at day 13.9721",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/B",
+   "index": 0,
+   "dose_day": 0.0,
+   "time": -0.00018416775653662398,
+   "nM": 0.12293509855325693,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 0.020833333333333332,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": true
+  },
+  {
+   "curve": "fMMAE/B",
+   "index": 1,
+   "dose_day": 0.0,
+   "time": 0.040664944910655976,
+   "nM": 0.7524949723730343,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI + 30 min",
+   "slot_established": true,
+   "scored_time": 0.041666666666666664,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/B",
+   "index": 2,
+   "dose_day": 0.0,
+   "time": 0.10476656628834036,
+   "nM": 1.5346793897972884,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "2 h",
+   "slot_established": true,
+   "scored_time": 0.10476656628834036,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/B",
+   "index": 3,
+   "dose_day": 0.0,
+   "time": 0.18018023849738185,
+   "nM": 1.9679266663869635,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "4 h",
+   "slot_established": true,
+   "scored_time": 0.18018023849738185,
+   "reason": "day 1 has no predose marker: every marker is after the first dose",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/B",
+   "index": 7,
+   "dose_day": 7.0,
+   "time": 6.991920140558342,
+   "nM": 2.405200703727713,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "pre",
+   "slot": "predose",
+   "slot_established": true,
+   "scored_time": 6.999999,
+   "reason": "released analyte: the earliest of the cluster, and the only one before the dose",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/B",
+   "index": 8,
+   "dose_day": 7.0,
+   "time": 7.015172729710095,
+   "nM": 2.1920313229423174,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 7.020833333333333,
+   "reason": "the schedule has one predose sample here: the 2.41 nM marker at day 6.9919",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/B",
+   "index": 9,
+   "dose_day": 14.0,
+   "time": 13.983710245349336,
+   "nM": 3.0378145506372616,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "pre",
+   "side": "pre",
+   "slot": "predose",
+   "slot_established": true,
+   "scored_time": 13.999999,
+   "reason": "released analyte: the earliest of the cluster, and the only one before the dose",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/B",
+   "index": 10,
+   "dose_day": 14.0,
+   "time": 14.01858908885633,
+   "nM": 3.1872057213264915,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI",
+   "slot_established": true,
+   "scored_time": 14.020833333333334,
+   "reason": "the schedule has one predose sample here: the 3.04 nM marker at day 13.9837",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/B",
+   "index": 11,
+   "dose_day": 14.0,
+   "time": 14.035871328406628,
+   "nM": 3.965836352235378,
+   "cluster_complete": true,
+   "within_band": true,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "EOI + 30 min",
+   "slot_established": true,
+   "scored_time": 14.041666666666666,
+   "reason": "the schedule has one predose sample here: the 3.04 nM marker at day 13.9837",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/B",
+   "index": 12,
+   "dose_day": 14.0,
+   "time": 14.10578611718256,
+   "nM": 3.883357817849531,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "2 h",
+   "slot_established": true,
+   "scored_time": 14.10578611718256,
+   "reason": "the schedule has one predose sample here: the 3.04 nM marker at day 13.9837",
+   "reassigned": false
+  },
+  {
+   "curve": "fMMAE/B",
+   "index": 13,
+   "dose_day": 14.0,
+   "time": 14.181356891153548,
+   "nM": 4.45672399799855,
+   "cluster_complete": true,
+   "within_band": false,
+   "digitized_side": "post",
+   "side": "post",
+   "slot": "4 h",
+   "slot_established": true,
+   "scored_time": 14.181356891153548,
+   "reason": "the schedule has one predose sample here: the 3.04 nM marker at day 13.9837",
+   "reassigned": false
+  }
+ ],
+ "scores": {
+  "fixed": {
+   "original": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 135.3924127336217,
+      "absolute_error_percent": 10.435115553525065,
+      "near_day14": 3,
+      "near_day14_abs_error": 35.648474609928826
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 296.7055532270309,
+      "absolute_error_percent": 22.837380992028947,
+      "near_day14": 3,
+      "near_day14_abs_error": 174.2793848435331
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 222.13368848629972,
+      "absolute_error_percent": 36.21386951125403,
+      "near_day14": 3,
+      "near_day14_abs_error": 159.2395013583025
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 322.1881715281224,
+      "absolute_error_percent": 40.811333350917515,
+      "near_day14": 2,
+      "near_day14_abs_error": 140.24670033896538
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 4.386226159008955,
+      "absolute_error_percent": 19.096837613952466,
+      "near_day14": 3,
+      "near_day14_abs_error": 1.0396673489294093
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 10.726239431008104,
+      "absolute_error_percent": 24.210954073585686,
+      "near_day14": 3,
+      "near_day14_abs_error": 2.785201411933107
+     }
+    },
+    "mean": 25.600915182543954,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.5502005774475655
+   },
+   "side_only": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 135.3924127336217,
+      "absolute_error_percent": 10.435115553525065,
+      "near_day14": 3,
+      "near_day14_abs_error": 35.648474609928826
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 178.03934881989008,
+      "absolute_error_percent": 13.703661412300614,
+      "near_day14": 3,
+      "near_day14_abs_error": 55.613180436392305
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 124.52421045086328,
+      "absolute_error_percent": 20.30085368405354,
+      "near_day14": 3,
+      "near_day14_abs_error": 61.63002332286608
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 229.63897264572626,
+      "absolute_error_percent": 29.08819594014467,
+      "near_day14": 2,
+      "near_day14_abs_error": 47.697501456569285
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 4.386226159008955,
+      "absolute_error_percent": 19.096837613952466,
+      "near_day14": 3,
+      "near_day14_abs_error": 1.0396673489294093
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 10.726239431008104,
+      "absolute_error_percent": 24.210954073585686,
+      "near_day14": 3,
+      "near_day14_abs_error": 2.785201411933107
+     }
+    },
+    "mean": 19.47260304626034,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.3086925180182235
+   },
+   "assigned": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 137.32655608302568,
+      "absolute_error_percent": 10.584186014274012,
+      "near_day14": 3,
+      "near_day14_abs_error": 36.93499158788837
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 177.7311006830848,
+      "absolute_error_percent": 13.679935600418291,
+      "near_day14": 3,
+      "near_day14_abs_error": 54.13986605863091
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 124.97342065487119,
+      "absolute_error_percent": 20.374087239134354,
+      "near_day14": 3,
+      "near_day14_abs_error": 61.639547746644695
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 228.5720517737398,
+      "absolute_error_percent": 28.953049875783673,
+      "near_day14": 2,
+      "near_day14_abs_error": 47.711054607659314
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 4.407159866828292,
+      "absolute_error_percent": 19.187979202277255,
+      "near_day14": 3,
+      "near_day14_abs_error": 1.036982658812971
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 10.66399299358335,
+      "absolute_error_percent": 24.070453234738256,
+      "near_day14": 3,
+      "near_day14_abs_error": 2.7524779719280708
+     }
+    },
+    "mean": 19.474948527770973,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.3092971368099882
+   }
+  },
+  "relative": {
+   "original": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 93.92109554188684,
+      "absolute_error_percent": 7.238791783860991,
+      "near_day14": 3,
+      "near_day14_abs_error": 27.478994972633433
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 359.1743943928869,
+      "absolute_error_percent": 27.645598129588155,
+      "near_day14": 3,
+      "near_day14_abs_error": 196.66285709749147
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 224.20877543925064,
+      "absolute_error_percent": 36.55216546559914,
+      "near_day14": 3,
+      "near_day14_abs_error": 163.575031825505
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 343.1249557099286,
+      "absolute_error_percent": 43.46338005544816,
+      "near_day14": 2,
+      "near_day14_abs_error": 132.5130128210015
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 6.43242191703558,
+      "absolute_error_percent": 28.005604900640172,
+      "near_day14": 3,
+      "near_day14_abs_error": 0.34791347571961206
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 9.63465122527868,
+      "absolute_error_percent": 21.74705308702166,
+      "near_day14": 3,
+      "near_day14_abs_error": 3.9881905688620263
+     }
+    },
+    "mean": 27.44209890369305,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.5218939548099084
+   },
+   "side_only": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 93.92109554188684,
+      "absolute_error_percent": 7.238791783860991,
+      "near_day14": 3,
+      "near_day14_abs_error": 27.478994972633433
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 276.6400393860789,
+      "absolute_error_percent": 21.29294146468375,
+      "near_day14": 3,
+      "near_day14_abs_error": 114.1285020906835
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 140.8182910673947,
+      "absolute_error_percent": 22.957234682693986,
+      "near_day14": 3,
+      "near_day14_abs_error": 80.18454745364906
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 268.3165482206406,
+      "absolute_error_percent": 33.98745534655449,
+      "near_day14": 2,
+      "near_day14_abs_error": 57.70460533171351
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 6.43242191703558,
+      "absolute_error_percent": 28.005604900640172,
+      "near_day14": 3,
+      "near_day14_abs_error": 0.34791347571961206
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 9.63465122527868,
+      "absolute_error_percent": 21.74705308702166,
+      "near_day14": 3,
+      "near_day14_abs_error": 3.9881905688620263
+     }
+    },
+    "mean": 22.538180210909175,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.33702618194361866
+   },
+   "assigned": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 93.07765354712532,
+      "absolute_error_percent": 7.17378507853439,
+      "near_day14": 3,
+      "near_day14_abs_error": 25.444579465708383
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 271.88966942755445,
+      "absolute_error_percent": 20.92730621648568,
+      "near_day14": 3,
+      "near_day14_abs_error": 111.52345594183122
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 141.41600314101595,
+      "absolute_error_percent": 23.05467810600776,
+      "near_day14": 3,
+      "near_day14_abs_error": 80.21368753731352
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 266.84537970855706,
+      "absolute_error_percent": 33.80110353768067,
+      "near_day14": 2,
+      "near_day14_abs_error": 57.66315343019041
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 6.442133424982655,
+      "absolute_error_percent": 28.04788705471264,
+      "near_day14": 3,
+      "near_day14_abs_error": 0.31106457142069455
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 9.505498200953149,
+      "absolute_error_percent": 21.455532656163978,
+      "near_day14": 3,
+      "near_day14_abs_error": 3.917238059843989
+     }
+    },
+    "mean": 22.410048774930853,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.3377170772438835
+   }
+  },
+  "fixed-central": {
+   "original": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 135.39275150702244,
+      "absolute_error_percent": 10.435141663847732,
+      "near_day14": 3,
+      "near_day14_abs_error": 35.64864075499909
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 296.7055046834192,
+      "absolute_error_percent": 22.837377255634586,
+      "near_day14": 3,
+      "near_day14_abs_error": 174.27930769739197
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 222.1336626341209,
+      "absolute_error_percent": 36.21386529664149,
+      "near_day14": 3,
+      "near_day14_abs_error": 159.23948236418556
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 322.18819959551536,
+      "absolute_error_percent": 40.81133690619308,
+      "near_day14": 2,
+      "near_day14_abs_error": 140.24670707852925
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 4.38509103715986,
+      "absolute_error_percent": 19.09189549814759,
+      "near_day14": 3,
+      "near_day14_abs_error": 1.0392626021755265
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 10.728032653639815,
+      "absolute_error_percent": 24.215001683287053,
+      "near_day14": 3,
+      "near_day14_abs_error": 2.7857069575000195
+     }
+    },
+    "mean": 25.60076971729192,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.550200552694995
+   },
+   "side_only": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 135.39275150702244,
+      "absolute_error_percent": 10.435141663847732,
+      "near_day14": 3,
+      "near_day14_abs_error": 35.64864075499909
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 178.03917002414877,
+      "absolute_error_percent": 13.703647650419787,
+      "near_day14": 3,
+      "near_day14_abs_error": 55.61297303812157
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 124.52415869690522,
+      "absolute_error_percent": 20.30084524674222,
+      "near_day14": 3,
+      "near_day14_abs_error": 61.629978426969856
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 229.63896840602405,
+      "absolute_error_percent": 29.088195403104777,
+      "near_day14": 2,
+      "near_day14_abs_error": 47.697475889037854
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 4.38509103715986,
+      "absolute_error_percent": 19.09189549814759,
+      "near_day14": 3,
+      "near_day14_abs_error": 1.0392626021755265
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 10.728032653639815,
+      "absolute_error_percent": 24.215001683287053,
+      "near_day14": 3,
+      "near_day14_abs_error": 2.7857069575000195
+     }
+    },
+    "mean": 19.472454524258193,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.30869236786537135
+   },
+   "assigned": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 137.32688832926712,
+      "absolute_error_percent": 10.584211621528151,
+      "near_day14": 3,
+      "near_day14_abs_error": 36.93515354801309
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 177.7309226091197,
+      "absolute_error_percent": 13.679921894092468,
+      "near_day14": 3,
+      "near_day14_abs_error": 54.13966360847501
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 124.9733681252426,
+      "absolute_error_percent": 20.374078675367514,
+      "near_day14": 3,
+      "near_day14_abs_error": 61.639502809086665
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 228.5720494796385,
+      "absolute_error_percent": 28.95304958519159,
+      "near_day14": 2,
+      "near_day14_abs_error": 47.71102898084186
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 4.406024764157829,
+      "absolute_error_percent": 19.183037169972682,
+      "near_day14": 3,
+      "near_day14_abs_error": 1.0365781428188445
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 10.665786580117212,
+      "absolute_error_percent": 24.07450166582892,
+      "near_day14": 3,
+      "near_day14_abs_error": 2.75298361692073
+     }
+    },
+    "mean": 19.474800101996887,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.3092969851815124
+   }
+  },
+  "relative-central": {
+   "original": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 93.921200697863,
+      "absolute_error_percent": 7.2387998885600675,
+      "near_day14": 3,
+      "near_day14_abs_error": 27.478889322027324
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 359.17402795072223,
+      "absolute_error_percent": 27.64556992459086,
+      "near_day14": 3,
+      "near_day14_abs_error": 196.6626808308952
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 224.20870919545715,
+      "absolute_error_percent": 36.55215466604816,
+      "near_day14": 3,
+      "near_day14_abs_error": 163.5749797956668
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 343.12557797068,
+      "absolute_error_percent": 43.463458876749506,
+      "near_day14": 2,
+      "near_day14_abs_error": 132.51301270313297
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 6.432455550959776,
+      "absolute_error_percent": 28.00575133668004,
+      "near_day14": 3,
+      "near_day14_abs_error": 0.34791045114495245
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 9.634586586956715,
+      "absolute_error_percent": 21.74690718729095,
+      "near_day14": 3,
+      "near_day14_abs_error": 3.9881799839166807
+     }
+    },
+    "mean": 27.4421069799866,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.5218933514097551
+   },
+   "side_only": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 93.921200697863,
+      "absolute_error_percent": 7.2387998885600675,
+      "near_day14": 3,
+      "near_day14_abs_error": 27.478889322027324
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 276.63934890915266,
+      "absolute_error_percent": 21.29288831878048,
+      "near_day14": 3,
+      "near_day14_abs_error": 114.12800178932562
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 140.8182232887796,
+      "absolute_error_percent": 22.957223632925082,
+      "near_day14": 3,
+      "near_day14_abs_error": 80.18449388898928
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 268.31716871500345,
+      "absolute_error_percent": 33.987533944108726,
+      "near_day14": 2,
+      "near_day14_abs_error": 57.70460344745643
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 6.432455550959776,
+      "absolute_error_percent": 28.00575133668004,
+      "near_day14": 3,
+      "near_day14_abs_error": 0.34791045114495245
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 9.634586586956715,
+      "absolute_error_percent": 21.74690718729095,
+      "near_day14": 3,
+      "near_day14_abs_error": 3.9881799839166807
+     }
+    },
+    "mean": 22.53818405139089,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.3370255911157417
+   },
+   "assigned": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 93.07776824624494,
+      "absolute_error_percent": 7.173793918753298,
+      "near_day14": 3,
+      "near_day14_abs_error": 25.44449988663329
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 271.8890429072145,
+      "absolute_error_percent": 20.927257993311063,
+      "near_day14": 3,
+      "near_day14_abs_error": 111.52298971320232
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 141.41592976838504,
+      "absolute_error_percent": 23.054666144261216,
+      "near_day14": 3,
+      "near_day14_abs_error": 80.21363388246344
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 266.84601588475687,
+      "absolute_error_percent": 33.80118412164139,
+      "near_day14": 2,
+      "near_day14_abs_error": 57.66315167434752
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 6.442172361706885,
+      "absolute_error_percent": 28.04805657818746,
+      "near_day14": 3,
+      "near_day14_abs_error": 0.3110669101913095
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 9.505433725085226,
+      "absolute_error_percent": 21.455387123119785,
+      "near_day14": 3,
+      "near_day14_abs_error": 3.9172275616711327
+     }
+    },
+    "mean": 22.4100576465457,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.3377164759655328
+   }
+  },
+  "joint-cli": {
+   "original": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 11331.026771219334,
+      "absolute_error_percent": 873.3175760032627,
+      "near_day14": 3,
+      "near_day14_abs_error": 1741.8557952423591
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 10800.931974414809,
+      "absolute_error_percent": 831.3460799298124,
+      "near_day14": 3,
+      "near_day14_abs_error": 1297.542212773479
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 8,
+      "abs_error": 4620.507003283716,
+      "absolute_error_percent": 753.2690733808793,
+      "near_day14": 3,
+      "near_day14_abs_error": 460.2391686707959
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 9,
+      "abs_error": 4847.10464180642,
+      "absolute_error_percent": 613.9790991869945,
+      "near_day14": 2,
+      "near_day14_abs_error": 247.58251175656545
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 8,
+      "abs_error": 366.77832699085184,
+      "absolute_error_percent": 1596.8866850322293,
+      "near_day14": 3,
+      "near_day14_abs_error": 121.26592971303893
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 8,
+      "abs_error": 393.38003280484304,
+      "absolute_error_percent": 887.925910004469,
+      "near_day14": 3,
+      "near_day14_abs_error": 117.89557866547548
+     }
+    },
+    "mean": 926.1207372562745,
+    "nonpositive": 33,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.07476243290930028
+   },
+   "side_only": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 11331.026771219334,
+      "absolute_error_percent": 873.3175760032627,
+      "near_day14": 3,
+      "near_day14_abs_error": 1741.8557952423591
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 11126.779512368745,
+      "absolute_error_percent": 856.4265150232353,
+      "near_day14": 3,
+      "near_day14_abs_error": 1623.3897507274137
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 8,
+      "abs_error": 4599.734618333828,
+      "absolute_error_percent": 749.8826062351759,
+      "near_day14": 3,
+      "near_day14_abs_error": 439.46678372090753
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 8,
+      "abs_error": 4782.4284274490965,
+      "absolute_error_percent": 605.7866117611123,
+      "near_day14": 2,
+      "near_day14_abs_error": 182.9062973992424
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 8,
+      "abs_error": 366.77832699085184,
+      "absolute_error_percent": 1596.8866850322293,
+      "near_day14": 3,
+      "near_day14_abs_error": 121.26592971303893
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 8,
+      "abs_error": 393.38003280484304,
+      "absolute_error_percent": 887.925910004469,
+      "near_day14": 3,
+      "near_day14_abs_error": 117.89557866547548
+     }
+    },
+    "mean": 928.3709840099142,
+    "nonpositive": 32,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.06633577759021071
+   },
+   "assigned": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 11450.481923230967,
+      "absolute_error_percent": 882.5243571628375,
+      "near_day14": 3,
+      "near_day14_abs_error": 1851.4344259882487
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 11227.449736156863,
+      "absolute_error_percent": 864.1750867307653,
+      "near_day14": 3,
+      "near_day14_abs_error": 1718.8794225360493
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 8,
+      "abs_error": 4599.5461562021765,
+      "absolute_error_percent": 749.8518817507902,
+      "near_day14": 3,
+      "near_day14_abs_error": 439.7094288042422
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 8,
+      "abs_error": 4726.772979088075,
+      "absolute_error_percent": 598.7367779789364,
+      "near_day14": 2,
+      "near_day14_abs_error": 183.14795540017636
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 8,
+      "abs_error": 366.2895894940232,
+      "absolute_error_percent": 1594.7588101177957,
+      "near_day14": 3,
+      "near_day14_abs_error": 121.13464677531684
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 8,
+      "abs_error": 390.8062028957844,
+      "absolute_error_percent": 882.1163363768937,
+      "near_day14": 3,
+      "near_day14_abs_error": 114.99507293216274
+     }
+    },
+    "mean": 928.6938750196699,
+    "nonpositive": 32,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.06678491001316503
+   }
+  },
+  "joint-custom": {
+   "original": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 4,
+      "abs_error": 566.3607771837812,
+      "absolute_error_percent": 43.651191640441105,
+      "near_day14": 3,
+      "near_day14_abs_error": 112.92492986346156
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 5,
+      "abs_error": 578.4681487913341,
+      "absolute_error_percent": 44.524604821241496,
+      "near_day14": 3,
+      "near_day14_abs_error": 225.2699028705174
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 5,
+      "abs_error": 301.3834040177615,
+      "absolute_error_percent": 49.1337416684994,
+      "near_day14": 3,
+      "near_day14_abs_error": 164.20756607747717
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 5,
+      "abs_error": 378.2706083829034,
+      "absolute_error_percent": 47.91525344443489,
+      "near_day14": 2,
+      "near_day14_abs_error": 161.4573871150888
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 5,
+      "abs_error": 25.407367527832776,
+      "absolute_error_percent": 110.61909584403645,
+      "near_day14": 3,
+      "near_day14_abs_error": 6.699408227103013
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 1,
+      "abs_error": 19.96313861228149,
+      "absolute_error_percent": 45.06021287473227,
+      "near_day14": 3,
+      "near_day14_abs_error": 4.9539975671150795
+     }
+    },
+    "mean": 56.8173500488976,
+    "nonpositive": 25,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.4791628494066511
+   },
+   "side_only": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 4,
+      "abs_error": 566.3607771837812,
+      "absolute_error_percent": 43.651191640441105,
+      "near_day14": 3,
+      "near_day14_abs_error": 112.92492986346156
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 4,
+      "abs_error": 395.58317789130416,
+      "absolute_error_percent": 30.447976619529744,
+      "near_day14": 3,
+      "near_day14_abs_error": 42.38493197048753
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 4,
+      "abs_error": 191.30191075064425,
+      "absolute_error_percent": 31.18744608431905,
+      "near_day14": 3,
+      "near_day14_abs_error": 54.12607281035993
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 4,
+      "abs_error": 262.96312675808366,
+      "absolute_error_percent": 33.309341476513495,
+      "near_day14": 2,
+      "near_day14_abs_error": 46.14990549026905
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 5,
+      "abs_error": 25.407367527832776,
+      "absolute_error_percent": 110.61909584403645,
+      "near_day14": 3,
+      "near_day14_abs_error": 6.699408227103013
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 1,
+      "abs_error": 19.96313861228149,
+      "absolute_error_percent": 45.06021287473227,
+      "near_day14": 3,
+      "near_day14_abs_error": 4.9539975671150795
+     }
+    },
+    "mean": 49.04587742326202,
+    "nonpositive": 22,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.22074333268208507
+   },
+   "assigned": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 4,
+      "abs_error": 565.8643394713577,
+      "absolute_error_percent": 43.612929637499626,
+      "near_day14": 3,
+      "near_day14_abs_error": 113.1411720013154
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 4,
+      "abs_error": 394.67434275099,
+      "absolute_error_percent": 30.378023717966027,
+      "near_day14": 3,
+      "near_day14_abs_error": 42.72713447176717
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 4,
+      "abs_error": 192.3045088936237,
+      "absolute_error_percent": 31.350897015915695,
+      "near_day14": 3,
+      "near_day14_abs_error": 54.13532266480145
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 4,
+      "abs_error": 259.88646977986247,
+      "absolute_error_percent": 32.9196236512157,
+      "near_day14": 2,
+      "near_day14_abs_error": 46.15286640979471
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 5,
+      "abs_error": 25.49066673023826,
+      "absolute_error_percent": 110.9817655477958,
+      "near_day14": 3,
+      "near_day14_abs_error": 6.709831538544283
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 1,
+      "abs_error": 19.96564570517596,
+      "absolute_error_percent": 45.065871811521504,
+      "near_day14": 3,
+      "near_day14_abs_error": 4.865555551033847
+     }
+    },
+    "mean": 49.051518563652394,
+    "nonpositive": 22,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.22178281700531519
+   }
+  },
+  "joint-numpy": {
+   "original": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 3,
+      "abs_error": 524.2871758195898,
+      "absolute_error_percent": 40.40844795101381,
+      "near_day14": 3,
+      "near_day14_abs_error": 122.79080007089028
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 4,
+      "abs_error": 723.1129776512366,
+      "absolute_error_percent": 55.657895146525085,
+      "near_day14": 3,
+      "near_day14_abs_error": 297.57959553200396
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 5,
+      "abs_error": 445.17961611468655,
+      "absolute_error_percent": 72.57645896444808,
+      "near_day14": 3,
+      "near_day14_abs_error": 178.22783311586997
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 5,
+      "abs_error": 487.02982184751903,
+      "absolute_error_percent": 61.69170120983834,
+      "near_day14": 2,
+      "near_day14_abs_error": 200.84001287652802
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 14.62453700691915,
+      "absolute_error_percent": 63.67259650457145,
+      "near_day14": 3,
+      "near_day14_abs_error": 2.677028763006869
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 29.999246923114306,
+      "absolute_error_percent": 67.71342315910015,
+      "near_day14": 3,
+      "near_day14_abs_error": 6.7535329081642885
+     }
+    },
+    "mean": 60.286753822582824,
+    "nonpositive": 17,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.4066337783717724
+   },
+   "side_only": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 3,
+      "abs_error": 524.2871758195898,
+      "absolute_error_percent": 40.40844795101381,
+      "near_day14": 3,
+      "near_day14_abs_error": 122.79080007089028
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 3,
+      "abs_error": 536.3565001667582,
+      "absolute_error_percent": 41.28327767592174,
+      "near_day14": 3,
+      "near_day14_abs_error": 110.82311804752561
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 4,
+      "abs_error": 303.98159471994734,
+      "absolute_error_percent": 49.55731784776099,
+      "near_day14": 3,
+      "near_day14_abs_error": 37.029811721130756
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 4,
+      "abs_error": 330.8392113305447,
+      "absolute_error_percent": 41.90715405573783,
+      "near_day14": 2,
+      "near_day14_abs_error": 44.64940235955368
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 14.62453700691915,
+      "absolute_error_percent": 63.67259650457145,
+      "near_day14": 3,
+      "near_day14_abs_error": 2.677028763006869
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 29.999246923114306,
+      "absolute_error_percent": 67.71342315910015,
+      "near_day14": 3,
+      "near_day14_abs_error": 6.7535329081642885
+     }
+    },
+    "mean": 50.75703619901767,
+    "nonpositive": 14,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.12866499223434066
+   },
+   "assigned": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 3,
+      "abs_error": 524.3493710215786,
+      "absolute_error_percent": 40.413241529224905,
+      "near_day14": 3,
+      "near_day14_abs_error": 123.06836118568752
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 3,
+      "abs_error": 536.2724799640191,
+      "absolute_error_percent": 41.27681065378444,
+      "near_day14": 3,
+      "near_day14_abs_error": 111.11197842787011
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 4,
+      "abs_error": 305.08792184225774,
+      "absolute_error_percent": 49.73767944134512,
+      "near_day14": 3,
+      "near_day14_abs_error": 37.05717163760069
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 4,
+      "abs_error": 327.8287138867273,
+      "absolute_error_percent": 41.52581660890051,
+      "near_day14": 2,
+      "near_day14_abs_error": 44.69282153954035
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 14.710728098941354,
+      "absolute_error_percent": 64.04785697415225,
+      "near_day14": 3,
+      "near_day14_abs_error": 2.683357564542556
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 30.204104544698062,
+      "absolute_error_percent": 68.17582179374652,
+      "near_day14": 3,
+      "near_day14_abs_error": 6.857841383549489
+     }
+    },
+    "mean": 50.86287116685896,
+    "nonpositive": 14,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.12916391916762066
+   }
+  },
+  "separate-cli": {
+   "original": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 143.54477745384037,
+      "absolute_error_percent": 11.063443730653688,
+      "near_day14": 3,
+      "near_day14_abs_error": 35.83910387763126
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 311.15843943280214,
+      "absolute_error_percent": 23.949817429856857,
+      "near_day14": 3,
+      "near_day14_abs_error": 187.17168347440895
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 194.5102831928738,
+      "absolute_error_percent": 31.710498583731226,
+      "near_day14": 3,
+      "near_day14_abs_error": 154.7718107657143
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 276.6860759419511,
+      "absolute_error_percent": 35.04761712780205,
+      "near_day14": 2,
+      "near_day14_abs_error": 132.65133692655928
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 8,
+      "abs_error": 37.25355183353452,
+      "absolute_error_percent": 162.19524578019315,
+      "near_day14": 3,
+      "near_day14_abs_error": 8.894673799508102
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 9,
+      "abs_error": 64.75842420590108,
+      "absolute_error_percent": 146.17082197460286,
+      "near_day14": 3,
+      "near_day14_abs_error": 14.64251115583468
+     }
+    },
+    "mean": 68.35624077113998,
+    "nonpositive": 17,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.6099859265042247
+   },
+   "side_only": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 143.54477745384037,
+      "absolute_error_percent": 11.063443730653688,
+      "near_day14": 3,
+      "near_day14_abs_error": 35.83910387763126
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 174.76161524092998,
+      "absolute_error_percent": 13.451374760706324,
+      "near_day14": 3,
+      "near_day14_abs_error": 50.77485928253681
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 101.68127897268234,
+      "absolute_error_percent": 16.576830797464762,
+      "near_day14": 3,
+      "near_day14_abs_error": 61.942806545522856
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 189.6307283662976,
+      "absolute_error_percent": 24.020381729807703,
+      "near_day14": 2,
+      "near_day14_abs_error": 45.59598935090574
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 8,
+      "abs_error": 37.25355183353452,
+      "absolute_error_percent": 162.19524578019315,
+      "near_day14": 3,
+      "near_day14_abs_error": 8.894673799508102
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 9,
+      "abs_error": 64.75842420590108,
+      "absolute_error_percent": 146.17082197460286,
+      "near_day14": 3,
+      "near_day14_abs_error": 14.64251115583468
+     }
+    },
+    "mean": 62.24634979557141,
+    "nonpositive": 17,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.3691533242270135
+   },
+   "assigned": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 143.19978828676363,
+      "absolute_error_percent": 11.036854339487117,
+      "near_day14": 3,
+      "near_day14_abs_error": 35.654771228037276
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 174.6826935579454,
+      "absolute_error_percent": 13.4453001708537,
+      "near_day14": 3,
+      "near_day14_abs_error": 50.82004027353311
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 102.7973290644451,
+      "absolute_error_percent": 16.75877750112116,
+      "near_day14": 3,
+      "near_day14_abs_error": 62.08489972233231
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 187.05839869082104,
+      "absolute_error_percent": 23.694546664614546,
+      "near_day14": 2,
+      "near_day14_abs_error": 45.5992404375917
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 8,
+      "abs_error": 37.21763616481961,
+      "absolute_error_percent": 162.03887543621613,
+      "near_day14": 3,
+      "near_day14_abs_error": 8.848160785462092
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 9,
+      "abs_error": 64.7422507630104,
+      "absolute_error_percent": 146.13431575212326,
+      "near_day14": 3,
+      "near_day14_abs_error": 14.634988406642313
+     }
+    },
+    "mean": 62.184778310735986,
+    "nonpositive": 17,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.3715094436596573
+   }
+  },
+  "separate-custom": {
+   "original": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 134.4718701481362,
+      "absolute_error_percent": 10.364166465185962,
+      "near_day14": 3,
+      "near_day14_abs_error": 35.84187783501221
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 298.1496570916634,
+      "absolute_error_percent": 22.948533445328128,
+      "near_day14": 3,
+      "near_day14_abs_error": 176.53504010737197
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 211.28550583415497,
+      "absolute_error_percent": 34.44531889799013,
+      "near_day14": 3,
+      "near_day14_abs_error": 157.5106221081258
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 332.32542498777724,
+      "absolute_error_percent": 42.09541162183133,
+      "near_day14": 2,
+      "near_day14_abs_error": 132.5155757882418
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 79.79067381673097,
+      "absolute_error_percent": 347.3942030682348,
+      "near_day14": 3,
+      "near_day14_abs_error": 17.054537183069797
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 94.24877477733304,
+      "absolute_error_percent": 212.7355791657237,
+      "near_day14": 3,
+      "near_day14_abs_error": 20.007891528062324
+     }
+    },
+    "mean": 111.66386877738233,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.5335179656116407
+   },
+   "side_only": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 134.4718701481362,
+      "absolute_error_percent": 10.364166465185962,
+      "near_day14": 3,
+      "near_day14_abs_error": 35.84187783501221
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 176.64075712862297,
+      "absolute_error_percent": 13.596012024015275,
+      "near_day14": 3,
+      "near_day14_abs_error": 55.02614014433156
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 122.91877865381444,
+      "absolute_error_percent": 20.03912437138726,
+      "near_day14": 3,
+      "near_day14_abs_error": 69.14389492778531
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 252.6216050777284,
+      "absolute_error_percent": 31.999388703725618,
+      "near_day14": 2,
+      "near_day14_abs_error": 52.81175587819294
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 79.79067381673097,
+      "absolute_error_percent": 347.3942030682348,
+      "near_day14": 3,
+      "near_day14_abs_error": 17.054537183069797
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 94.24877477733304,
+      "absolute_error_percent": 212.7355791657237,
+      "near_day14": 3,
+      "near_day14_abs_error": 20.007891528062324
+     }
+    },
+    "mean": 106.0214122997121,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.3247471006824101
+   },
+   "assigned": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 136.09409209799907,
+      "absolute_error_percent": 10.489196170754392,
+      "near_day14": 3,
+      "near_day14_abs_error": 36.91994335972407
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 176.5002643102793,
+      "absolute_error_percent": 13.585198313303554,
+      "near_day14": 3,
+      "near_day14_abs_error": 53.90955012202754
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 123.40630183340961,
+      "absolute_error_percent": 20.118603989854318,
+      "near_day14": 3,
+      "near_day14_abs_error": 69.17602640248009
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 251.5113626347562,
+      "absolute_error_percent": 31.85875512855255,
+      "near_day14": 2,
+      "near_day14_abs_error": 52.76750434493917
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 79.92534233699513,
+      "absolute_error_percent": 347.9805255171841,
+      "near_day14": 3,
+      "near_day14_abs_error": 17.08272614020287
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 94.64171232271158,
+      "absolute_error_percent": 213.62250630604518,
+      "near_day14": 3,
+      "near_day14_abs_error": 20.269375282871305
+     }
+    },
+    "mean": 106.27579757094902,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.32525416192486034
+   }
+  },
+  "separate-numpy": {
+   "original": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 137.2968507587642,
+      "absolute_error_percent": 10.581896532278938,
+      "near_day14": 3,
+      "near_day14_abs_error": 36.76878508146109
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 294.3507077625501,
+      "absolute_error_percent": 22.65612889726768,
+      "near_day14": 3,
+      "near_day14_abs_error": 177.95097591100694
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 212.0589871648387,
+      "absolute_error_percent": 34.57141751981398,
+      "near_day14": 3,
+      "near_day14_abs_error": 157.91332556930809
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 335.1305946315355,
+      "absolute_error_percent": 42.450740350674195,
+      "near_day14": 2,
+      "near_day14_abs_error": 132.52114293378975
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 83.64715165713895,
+      "absolute_error_percent": 364.18461204630654,
+      "near_day14": 3,
+      "near_day14_abs_error": 17.92307707840702
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 101.81613717423674,
+      "absolute_error_percent": 229.81640834430522,
+      "near_day14": 3,
+      "near_day14_abs_error": 21.893607907294513
+     }
+    },
+    "mean": 117.37686728177442,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.5307748505547705
+   },
+   "side_only": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 137.2968507587642,
+      "absolute_error_percent": 10.581896532278938,
+      "near_day14": 3,
+      "near_day14_abs_error": 36.76878508146109
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 169.93134375949427,
+      "absolute_error_percent": 13.079589504526531,
+      "near_day14": 3,
+      "near_day14_abs_error": 53.53161190795116
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 123.44468902193532,
+      "absolute_error_percent": 20.124862151980228,
+      "near_day14": 3,
+      "near_day14_abs_error": 69.29902742640473
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 254.72309682545324,
+      "absolute_error_percent": 32.265583082755185,
+      "near_day14": 2,
+      "near_day14_abs_error": 52.113645127707535
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 83.64715165713895,
+      "absolute_error_percent": 364.18461204630654,
+      "near_day14": 3,
+      "near_day14_abs_error": 17.92307707840702
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 101.81613717423674,
+      "absolute_error_percent": 229.81640834430522,
+      "near_day14": 3,
+      "near_day14_abs_error": 21.893607907294513
+     }
+    },
+    "mean": 111.67549194369211,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.321055037202743
+   },
+   "assigned": {
+    "curves": {
+     "TAb/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 138.9483458316374,
+      "absolute_error_percent": 10.70918240874393,
+      "near_day14": 3,
+      "near_day14_abs_error": 37.865456050948254
+     },
+     "TAb/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 169.79287242756033,
+      "absolute_error_percent": 13.06893138731418,
+      "near_day14": 3,
+      "near_day14_abs_error": 52.399467765007316
+     },
+     "ADC/A": {
+      "records": 9,
+      "nonpositive": 0,
+      "abs_error": 123.9043964924283,
+      "absolute_error_percent": 20.199807048736886,
+      "near_day14": 3,
+      "near_day14_abs_error": 69.33527074134736
+     },
+     "ADC/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 253.68829765912446,
+      "absolute_error_percent": 32.13450585068924,
+      "near_day14": 2,
+      "near_day14_abs_error": 52.06331967315237
+     },
+     "fMMAE/A": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 83.7815094424669,
+      "absolute_error_percent": 364.7695816113866,
+      "near_day14": 3,
+      "near_day14_abs_error": 17.95187016459896
+     },
+     "fMMAE/B": {
+      "records": 10,
+      "nonpositive": 0,
+      "abs_error": 102.20414456023119,
+      "absolute_error_percent": 230.6922072729928,
+      "near_day14": 3,
+      "near_day14_abs_error": 22.15138708447701
+     }
+    },
+    "mean": 111.92903592997727,
+    "nonpositive": 0,
+    "records": 59,
+    "adc_near_day14": 5,
+    "adc_near_day14_share": 0.32150672482496306
+   }
+  }
+ },
+ "alternative": {
+  "fixed": {
+   "ADC/A": 19.877950351058377
+  },
+  "relative": {
+   "ADC/A": 22.41515944596197
+  },
+  "fixed-central": {
+   "ADC/A": 19.877942601145556
+  },
+  "relative-central": {
+   "ADC/A": 22.415153546690952
+  },
+  "joint-cli": {
+   "ADC/A": 767.5399008279845
+  },
+  "joint-custom": {
+   "ADC/A": 30.391530411472502
+  },
+  "joint-numpy": {
+   "ADC/A": 50.83259858744934
+  },
+  "separate-cli": {
+   "ADC/A": 15.755311203452223
+  },
+  "separate-custom": {
+   "ADC/A": 19.60780350849287
+  },
+  "separate-numpy": {
+   "ADC/A": 19.723296270451886
+  }
+ },
+ "widest_interpolation_days": 0.08922644138939528,
+ "training_window": {
+  "refitted": false,
+  "markers_before_day_0": [
+   {
+    "curve": "TAb/A",
+    "time": -0.00018416775653662398
+   },
+   {
+    "curve": "TAb/B",
+    "time": -0.00018416775653662398
+   },
+   {
+    "curve": "ADC/B",
+    "time": -0.00018416775653662398
+   },
+   {
+    "curve": "fMMAE/A",
+    "time": -0.00018416775653662398
+   },
+   {
+    "curve": "fMMAE/B",
+    "time": -0.00018416775653662398
+   }
+  ],
+  "note": "The fits clip a time before day 0 to day 0 and read it after the bolus, so each of these was already fitted as a post-dose sample. No sample with 0 < t < 7 changes side.",
+  "changed": []
+ },
+ "resimulation": {
+  "separate-custom": {
+   "max_abs_prediction_difference_nM": 0.02116649547374827,
+   "max_curve_error_difference_percent": 0.14928329170197685
+  },
+  "separate-cli": {
+   "max_abs_prediction_difference_nM": 0.2891482188187524,
+   "max_curve_error_difference_percent": 0.05569662316981194
+  },
+  "joint-custom": {
+   "max_abs_prediction_difference_nM": 0.05503554293431989,
+   "max_curve_error_difference_percent": 0.007086832962592382
+  },
+  "joint-cli": {
+   "max_abs_prediction_difference_nM": 1.091573154847083,
+   "max_curve_error_difference_percent": 0.44909779499857905
+  }
+ },
+ "inputs_sha256": {
+  "huang_pk": "458887c73f8e674c40de3698863651ca2f3d562fbfa7bb31d724ad9f076006d3",
+  "huang_training": "f55f7dcd6de52380fcf57b9a7bd848b890150e252f3b50619ab3105588a079c5"
+ }
+}
