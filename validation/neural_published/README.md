@@ -105,6 +105,17 @@ Computed at `3516a271d1`. 100 splits, 0 failed.
 By the declared rule a value agrees when the article's lies in the interval, or within 15% of the rerun's (0.03 for R squared). The interval redraws whole splits, so it covers the choice of held-out subjects and not a difference between two versions of the code.
 
 ![Arm B, observed against predicted](assets/arm_b_predictions.png)
+
+### A conventional model on arm B's splits
+
+**Added after arm B's result was known, with no rule attached.** The article compares its method with another neural ODE only. Computed at `b17fd5a233`. 0 of 100 splits failed.
+
+| Model | Median absolute error (mg/L) | RMSE (mg/L) |
+|---|---:|---:|
+| Two-compartment model, MANTRA | 0.268 | 0.574 |
+| EB-VAE, the authors' code | 0.508 | 0.846 |
+
+The two-compartment model has the lower median error in 84 of 100 splits. The splits share twelve subjects, so they are not independent. The two-compartment model reads a held-out subject's earlier observations through its conditional mode, the EB-VAE through its encoder.
 <!-- result:end -->
 
 **The residual prior is not a fix.** We added it because two of arm A's SAEM fits stopped early. On
