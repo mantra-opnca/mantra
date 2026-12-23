@@ -65,7 +65,7 @@ fn an_equilibration_refuses_each_undeclarable_number_by_its_field() {
 fn the_ode_gradient_realization_reads_exactly_its_names() {
     assert_eq!(
         OdeGradientRealization::NAMES,
-        &["forward", "checkpointed_adjoint"]
+        &["forward", "checkpointed_adjoint", "contracted_adjoint"]
     );
     assert_eq!(
         OdeGradientRealization::parse("forward"),
@@ -75,7 +75,12 @@ fn the_ode_gradient_realization_reads_exactly_its_names() {
         OdeGradientRealization::parse("checkpointed_adjoint"),
         Some(OdeGradientRealization::CheckpointedAdjoint)
     );
+    assert_eq!(
+        OdeGradientRealization::parse("contracted_adjoint"),
+        Some(OdeGradientRealization::ContractedAdjoint)
+    );
     assert!(!OdeGradientRealization::CheckpointedAdjoint.is_forward());
+    assert!(!OdeGradientRealization::ContractedAdjoint.is_forward());
     assert_eq!(OdeGradientRealization::parse("adjoint"), None);
 }
 

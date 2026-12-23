@@ -88,6 +88,8 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
   The explicit jet steppers' flat drive and their lane loop at a subject's points (#437) hold
   bits; `vern7_jet` and `--generic-ode-backend affine_split` (#437, a feed-forward affine block
   in closed form) are declared.
+  The contracted adjoint (#455, `--ode-gradient contracted_adjoint`) is declared: the Laplace
+  gradient by one backward sweep per subject, for many weights; no curvature.
 
 Analysis requests and research capabilities:
 

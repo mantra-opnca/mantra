@@ -325,6 +325,22 @@ adjoint gradient to rounding), and the `auto` gradient backend picks that gradie
 default or a fallback without the owner's decision on the `validation/laplace_fit_cost/`
 measurements.
 
+The **contracted adjoint** (issue #455, `docs/execution-contract.md` "The contracted adjoint
+gradient", `mantra-engine`'s and `mantra-information`'s `contracted_adjoint.rs`, `mantra-model`'s
+`tape_contracted.rs`) is a declared runtime realization of the single-level `LaplaceContinuous`
+gradient: `ExecutionPolicy::ode_gradient = contracted_adjoint` (`--ode-gradient contracted_adjoint`).
+One forward solve on the random effects' second-order jets and one backward sweep of its accepted
+steps per subject, the inverse Hessian held as the contraction's weight, so the integrated system does
+not grow with the structural parameters. It is the forward gradient on the same stepper
+(`tsit45_jet` or `vern7_jet`) to rounding, thread-invariant, read only by `bfgs` and `lbfgs`, named in
+`execution` and `gradient_realization`, and refused by name outside its envelope
+(`contracted_adjoint::refusal`). The default stays `forward`, byte-identical. A gradient only: there is
+no curvature, and the uncertainty report reads the forward closure. Its two rules: the weight is never
+differentiated (`the_inverse_hessian_is_a_held_weight`), and a step decision reads the state's value
+alone, or the sweep is not the transpose of the solve. `validation/contracted_adjoint/` is the
+predeclared comparison and its decision. Do not make it a default or a fallback without the owner's
+decision.
+
 The explicit jet steppers have a **lane loop** (issue #437, groundwork for a device back end):
 `ode::simulate_subject_ode_forward_second_order_lanes` runs one subject at several points, each
 point a lane of `explicit_flat::drive_lanes` with its own step size and acceptance, the rounds

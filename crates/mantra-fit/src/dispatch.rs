@@ -4,7 +4,7 @@
 use crate::*;
 use mantra_data::SegmentedPopulation;
 use mantra_model::{EtaPredictorMode, ExecutableModelPlan, LaplaceGradientBackend, RuntimePolicy};
-use mantra_types::Result;
+use mantra_types::{OdeGradientRealization, Result};
 
 /// The fixed `JointSimultaneousConfig` knobs `OptimizerKind::JointSimultaneous` ships with
 /// (issue #21 round 6 decision, `validation/joint_simultaneous_step/README.md` §12): round 2's
@@ -71,10 +71,14 @@ pub fn resolve_gradient_backend(
 pub(crate) fn gradient_realization(
     plan: &ExecutableModelPlan,
     backend: LaplaceGradientBackend,
+    ode_gradient: OdeGradientRealization,
 ) -> Result<Option<crate::result::GradientRealization>> {
     use crate::result::GradientRealization;
     if plan.model.networks.is_empty() {
         return Ok(None);
+    }
+    if ode_gradient == OdeGradientRealization::ContractedAdjoint {
+        return Ok(Some(GradientRealization::ContractedAdjoint));
     }
     Ok(Some(match backend {
         LaplaceGradientBackend::ImplicitAdjoint => match plan.network_reduction()? {
@@ -136,12 +140,12 @@ pub(crate) fn bind_for_fit<'a>(
     }
 }
 
-/// Dispatches to the chosen population optimizer algorithm.
-/// Refuses the declared checkpointed-adjoint ODE gradient (issue #329, slice 5;
-/// `OdeGradientRealization::CheckpointedAdjoint`) wherever it would not be read, before anything
-/// runs: it is the gradient of a plan with no random effect, integrated by `bdf`, under an
+/// Refuses a declared adjoint ODE gradient (`OdeGradientRealization`) wherever it would not be read,
+/// before anything runs. The checkpointed adjoint (issue #329, slice 5) is the gradient of a plan with no random effect, integrated by `bdf`, under an
 /// optimizer that steps on a gradient alone, or a population search (which takes no gradient)
-/// polished by one. Every other fit, stage and structure would ignore it.
+/// polished by one. The contracted adjoint (issue #455) is the `LaplaceContinuous` gradient of a
+/// plan with random effects under the same optimizers. Every other fit, stage and structure would
+/// ignore either.
 pub fn refuse_ode_gradient_unless_read(
     optimizer: OptimizerKind,
     plan: &ExecutableModelPlan,
@@ -180,6 +184,9 @@ pub fn refuse_ode_gradient_unless_read(
         | OptimizerKind::Npag
         | OptimizerKind::GroupLasso => Some(optimizer),
     };
+    if policy.execution.ode_gradient == OdeGradientRealization::ContractedAdjoint {
+        return refuse_contracted_adjoint(entry_point, optimizer, reader, plan, policy, config);
+    }
     // The variational stage (issue #55) reads each subject's joint gradient at given latent
     // vectors, never a conditional mode's derivatives, so its plan may declare random effects.
     let variational = reader == Some(OptimizerKind::Variational);
@@ -207,6 +214,48 @@ pub fn refuse_ode_gradient_unless_read(
     Ok(())
 }
 
+fn refuse_contracted_adjoint(
+    entry_point: &str,
+    optimizer: OptimizerKind,
+    reader: Option<OptimizerKind>,
+    plan: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<()> {
+    let refuse = |reason: String| {
+        Err(mantra_types::MantraError::Unsupported(format!(
+            "{entry_point}: {}",
+            mantra_engine::contracted_adjoint::refused(&reason)
+        )))
+    };
+    if !matches!(reader, Some(OptimizerKind::Bfgs | OptimizerKind::Lbfgs)) {
+        return refuse(format!(
+            "it gives a gradient and no curvature, so only bfgs and lbfgs, which step on a \
+             gradient alone, read it (a population search reads it in a polish by one); {} would \
+             ignore it",
+            optimizer.name()
+        ));
+    }
+    if crate::adaptive_closure::NonLaplace::of(config.marginal_approximation).is_some() {
+        return refuse("the objective is not LaplaceContinuous".into());
+    }
+    if policy.laplace_gradient_backend == LaplaceGradientBackend::FullImplicitClosure
+        || policy.eta_predictor != EtaPredictorMode::Off
+    {
+        return refuse(
+            "the full implicit closure, or the eta predictor that reads it, is asked for".into(),
+        );
+    }
+    if policy.execution.joint_pass == mantra_types::JointPassRealization::Factored {
+        return refuse("the factored joint pass is asked for, which it would not take".into());
+    }
+    match mantra_engine::contracted_adjoint::refusal(plan, policy.generic_ode_solver) {
+        Some(reason) => refuse(reason),
+        None => Ok(()),
+    }
+}
+
+/// Dispatches to the chosen population optimizer algorithm.
 pub fn fit_with_optimizer(
     optimizer: OptimizerKind,
     initial: &ExecutableModelPlan,
@@ -310,7 +359,8 @@ pub fn fit_with_optimizer(
     } else {
         resolve_gradient_backend(initial, optimizer, policy)
     };
-    let realization = gradient_realization(initial, resolved_backend)?;
+    let realization =
+        gradient_realization(initial, resolved_backend, policy.execution.ode_gradient)?;
     let caller_policy = policy;
     let resolved_policy = RuntimePolicy {
         laplace_gradient_backend: resolved_backend,

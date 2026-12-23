@@ -18,7 +18,7 @@ use mantra_model::{
     ExecutableModelPlan, GenericOdeSolverMethod, LaplaceGradientBackend, LogDetHessianModel,
     MarginalApproximation, RuntimePolicy,
 };
-use mantra_types::{MantraError, Result, SemanticId, SubjectId};
+use mantra_types::{MantraError, OdeGradientRealization, Result, SemanticId, SubjectId};
 
 pub(crate) fn evaluate_cached_closure(
     candidate: &ExecutableModelPlan,
@@ -313,7 +313,19 @@ pub(crate) fn full_gradient_sharing_jets(
                 )
             }
         }
-    } else if !policy.execution.ode_gradient.is_forward() {
+    } else if policy.execution.ode_gradient == OdeGradientRealization::ContractedAdjoint {
+        // The declared contracted adjoint (issue #455): the implicit adjoint's assembly over one
+        // forward solve and one backward sweep per subject.
+        let adjoint =
+            mantra_information::population_laplace_nll_implicit_adjoint_gradient_contracted(
+                &candidate, population, policy, cache,
+            )?
+            .gradient;
+        record_unconverged_closure_subjects(&adjoint.unconverged_subjects);
+        record_damped_closure_subjects(&adjoint.damped_subjects);
+        record_failed_closure_subjects(&adjoint.failed_subjects);
+        (adjoint.gradient.gradient.values, None)
+    } else if policy.execution.ode_gradient == OdeGradientRealization::CheckpointedAdjoint {
         // The declared checkpointed adjoint (issue #329, slice 5): a plan with no random effect,
         // its records differentiated by one backward solve per subject (`dispatch` refused every
         // other plan and optimizer before the fit began).

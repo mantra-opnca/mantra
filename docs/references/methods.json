@@ -5233,6 +5233,29 @@
       ]
     },
     {
+      "method": "contracted-adjoint",
+      "name": "OdeGradientRealization::ContractedAdjoint",
+      "title": "Contracted adjoint gradient of the Laplace objective of an ODE model",
+      "surfaces": [
+        {
+          "command": "*",
+          "flag": "--ode-gradient",
+          "value": "contracted_adjoint"
+        }
+      ],
+      "doc": "docs/execution-contract.md",
+      "variant": "A declared runtime realization (issue #455) of the single-level LaplaceContinuous gradient: one forward solve on the random effects' second-order jets and one backward sweep of its accepted steps, the log-determinant's third derivatives carried only as contracted with the held inverse Hessian. The identities were derived in MANTRA from the issue's statement, without the preprint's text; the adjoint is discrete, the transpose of the explicit stepper's own steps. Gradient only.",
+      "credits": [
+        {
+          "key": "vandebeek2026",
+          "role": "origin",
+          "claim": "Proposes contracting the higher-order sensitivities of the Laplace population likelihood so that its gradient takes one forward and one adjoint solve.",
+          "status": "pending",
+          "pending_reason": "text not read: bioRxiv refused the request (HTTP 429)"
+        }
+      ]
+    },
+    {
       "method": "sparse-lu",
       "name": "GenericOdeLinearSolver::Sparse",
       "title": "Sparse LU of an implicit ODE solve's Jacobian",

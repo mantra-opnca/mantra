@@ -22,6 +22,7 @@ an analysis request, and changing any of it never changes which model is being f
 | Numerical mode | the order a population's contributions are summed in | `RuntimePolicy.execution`, `mantra fit --numerical-mode`; `mantra-exec::reduce` | the last bits, in the relaxed mode only |
 | Joint pass | the coordinate a subject's third- or fourth-order joint derivative is carried in | `RuntimePolicy.execution.joint_pass`, `mantra fit --joint-pass`; `mantra-engine::factored_joint` | to rounding, in the factored pass only (section "The factored joint pass") |
 | ODE gradient | how a fixed-effects fit's gradient of an integrated `generic_ode` is taken: forward sensitivities, or one backward solve per subject | `RuntimePolicy.execution.ode_gradient`, `--ode-gradient`; `mantra-information::checkpointed_adjoint` | to the solver's tolerance, under `checkpointed_adjoint` only (section "The checkpointed adjoint gradient") |
+| ODE gradient, random effects | whether the `LaplaceContinuous` gradient through an integrated `generic_ode` carries every parameter forward, or takes one backward sweep per subject | `--ode-gradient contracted_adjoint`; `mantra-engine::contracted_adjoint` | to rounding on the same stepper (section "The contracted adjoint gradient") |
 | ODE linear solver | how an implicit `generic_ode` solve factors its Newton iterations' Jacobian: dense LU, or sparse LU over the detected pattern | `RuntimePolicy.generic_ode_solver.linear_solver`, `--generic-ode-linear-solver`; `mantra-engine::ode` (`OdeAlgebra`) | to the solver's tolerance, under `sparse` or an `auto` that chose it (section "The sparse linear solver") |
 | Batch boundary | what a backend other than this process is handed, and what it must hand back | `mantra-exec::backend` | by a declared tolerance, for a backend that declares one |
 
@@ -609,6 +610,52 @@ subjects through the policy's reducer.
   gradients. That is where a gradient whose cost does not grow with the coordinates is expected to
   pay. Its cost against the forward gradient is measured with the optimizer benchmarks. Until
   then, no speedup is claimed.
+
+## The contracted adjoint gradient (issue #455)
+
+The gradient of `LaplaceContinuous` needs third derivatives of the solution of a subject's ODE, one
+set per parameter. It needs them only contracted with weights that are fixed at the conditional mode.
+The **contracted adjoint** (`RuntimePolicy.execution.ode_gradient = contracted_adjoint`,
+`--ode-gradient contracted_adjoint`) never forms the uncontracted ones. With `q` random effects and
+`eta = B w` in the moving basis, write `g` for the subject's observation term, `H = B' g_ee B + I =
+L L'` at the mode, and `D = B L^-T`.
+
+1. **Forward.** The steps of the declared stepper are found on the state's values alone and
+   replayed on the random effects' second-order jets (`1 + q + q(q+1)/2` numbers per compartment).
+   This gives `g`, its gradient and `g_ee`, so `H`, its factor and `D`.
+2. **Backward.** Every scalar now carries its value, its derivative along each column `D_j`, and the
+   one sum `l = sum_j d^2 u [D_j, D_j]` (`q + 2` numbers). One reverse sweep of
+   `g + 1/2 sum_j d^2 g [D_j, D_j]` through those steps gives every parameter's direct term, its
+   log-determinant term with `H^-1` held, and `D_j (dg/dx)`.
+3. **The mode's response.** The solve `H lambda = d_w (1/2 log det H)` has its right-hand side in that
+   sweep's `eta` entries, and its contraction with the mixed derivatives is a sum over
+   `D_j (dg/dx)`. No second backward pass is needed.
+
+The Omega coordinates are contracted by `MovingBasis::contract_chart_derivative`, and the population
+sum is the implicit adjoint's own assembly. The derivative is discrete: it is the transpose of the
+accepted steps, not the solution of a continuous adjoint equation. It is therefore the forward
+gradient on the same stepper to rounding, at any solver tolerance.
+
+- **What it changes.** A fit under it records `"execution": {"ode_gradient": "contracted_adjoint",
+  ...}`, and `gradient_realization: contracted_adjoint` for a plan with networks. It is the same bits
+  at every thread count. It is never chosen automatically, never a fallback, and a forward fit keeps
+  its bytes.
+- **Who reads it.** `bfgs` and `lbfgs`, and a population search polished by one, under
+  `LaplaceContinuous`. The default uncertainty report still reads the forward closure's Hessian.
+- **What it covers.** One Gaussian subject-level random-effect block of at most six effects, one
+  `generic_ode` on the integrator under `tsit45_jet` or `vern7_jet`, smooth dynamics and outputs, and
+  continuous endpoints scored record by record; boluses, fixed-rate infusions and resets at recorded
+  times; step-valued series covariates.
+- **What it refuses, by name, before anything runs** (`mantra_engine::contracted_adjoint::refusal`):
+  every other latent structure, approximation, optimizer and stepper; model-triggered events, clocks
+  and reads of `time`; doses, lags, durations and initial states read from the model; transit input;
+  the matrix exponential and the affine split; processed values; algebraic, delayed, stochastic and
+  spatial models; hidden chains and likelihoods that read the state; `abs`, `min`, `max`, `select`
+  and `relu` on a differentiated path; the factored joint pass and the full closure asked for
+  beside it.
+- **Why.** `network_forward` carries every weight through the solve. Here the integrated system does
+  not grow with the weights. `validation/contracted_adjoint/` holds the predeclared comparison and
+  its decision.
 
 ## The sparse linear solver (issue #329, slice 5)
 

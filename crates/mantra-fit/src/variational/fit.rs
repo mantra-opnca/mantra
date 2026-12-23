@@ -772,6 +772,11 @@ fn fit_in_region(
         OdeGradientRealization::CheckpointedAdjoint => {
             Some(SubjectGradientRoute::CheckpointedAdjoint)
         }
+        OdeGradientRealization::ContractedAdjoint => {
+            return Err(mantra_engine::contracted_adjoint::refused(
+                "a variational bound reads no conditional mode",
+            ));
+        }
     };
     let mut objective = VariationalObjective::new(
         population,

@@ -213,8 +213,8 @@ pub fn fit(
         // The cost's steps read the residual Jacobian `J` (its gradient `J'Wr` and its
         // Gauss-Newton `J'WJ`), which only forward sensitivities give.
         return Err(MantraError::Validation(format!(
-            "{WEIGHTED_RESIDUAL_COST_NAME} reads its residuals' Jacobian, which the checkpointed \
-             adjoint (`--ode-gradient checkpointed_adjoint`, issue #329) does not form; it \
+            "{WEIGHTED_RESIDUAL_COST_NAME} reads its residuals' Jacobian, which neither \
+             adjoint gradient forms (`--ode-gradient`); the checkpointed adjoint (issue #329) \
              differentiates {DETERMINISTIC_MECHANISTIC_LIKELIHOOD_NAME} under bfgs or lbfgs"
         )));
     }

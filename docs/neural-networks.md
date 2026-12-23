@@ -325,7 +325,14 @@ thread has compiled it, with the walk's bits (issue #425, `docs/execution-contra
 envelope (network sizes, subjects, resources) is the evidence #103 records; no arbitrary-size
 fitting is claimed.
 
-Both realizations sum the subjects' gradients in subject order through the one reducer, so a
+**`contracted_adjoint` (issue #455, declared).** `--ode-gradient contracted_adjoint` gives `bfgs` and
+`lbfgs` the same gradient from one forward solve and one backward sweep per subject, whose integrated
+system does not grow with the weights. It runs under `--generic-ode-solver-higher-order tsit45_jet` or
+`vern7_jet`, needs smooth activations (`relu` is refused by name) and equals `network_forward` on the
+same stepper to rounding. It is never chosen by `auto`. `docs/execution-contract.md` "The contracted
+adjoint gradient" states what it covers, and `validation/contracted_adjoint/` measures it.
+
+All realizations sum the subjects' gradients in subject order through the one reducer, so a
 network fit and its uncertainty report are byte-identical at every thread count
 (`crates/mantra-fit/tests/network_parallel_invariance.rs`, 1, 2 and 8 threads, in `just check`).
 `validation/neural_fit_scaling/README.md` ("Thread and build invariance") records it, with the

@@ -70,6 +70,8 @@ crates/
                        `lanes::looped` fold);
                        `residual_term` (#448): a subject's records differentiated in the residual
                        parameters alone at held predictions, the M-step's where nothing else moves;
+                       `contracted_adjoint` (#455): the declared contracted-adjoint pass of one subject,
+                       its refusals by name (`refusal`), over `mantra-model`'s `tape_contracted`;
                        `factored_joint` (#434): the declared factored joint pass, its refusals by
                        name (`refusal`) and its composition through the individual values;
                        `tsit45_jet` (#434): the declared explicit Tsitouras 5(4) stepper over the
@@ -97,7 +99,9 @@ crates/
   mantra-information   declared dense/Monte Carlo/matrix-free information operators;
                        `checkpointed_adjoint.rs` (#329 slice 5): a fixed-effects plan's records'
                        gradient by one backward solve per subject, summed in the policy's order
-                       (`--ode-gradient checkpointed_adjoint`, docs/execution-contract.md)
+                       (`--ode-gradient checkpointed_adjoint`, docs/execution-contract.md);
+                       `contracted_adjoint.rs` (#455): the Laplace gradient's terms from one
+                       forward solve and one backward sweep (`--ode-gradient contracted_adjoint`)
   mantra-geometry      spectra, rank, contribution, boundary and curvature reports; `laplace_adequacy.rs`
                        (#252) and its opt-in `laplace_information.rs` (#53)
   mantra-identifiability  pre-/post-fit identifiability (#61): null/weak/informed directions of a
