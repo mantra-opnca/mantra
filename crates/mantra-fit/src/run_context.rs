@@ -170,6 +170,28 @@ impl<'a> FitRunContext<'a> {
         policy: &'a RuntimePolicy,
         config: &'a FitConfig,
     ) -> Result<Self> {
+        validate_population_size(initial, population, config)?;
+        Self::begin(initial, population, policy, config, true)
+    }
+
+    /// [`Self::start`] for a stage that moves no parameter: any number of subjects has a value at
+    /// the point given, so a held-out sample smaller than Omega's coordinates is scored.
+    pub(crate) fn start_evaluation(
+        initial: &ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+        config: &'a FitConfig,
+    ) -> Result<Self> {
+        Self::begin(initial, population, policy, config, false)
+    }
+
+    fn begin(
+        initial: &ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+        config: &'a FitConfig,
+        estimates_omega: bool,
+    ) -> Result<Self> {
         // The evaluation counters are per thread and outlive a fit: without this a fitter called
         // directly reports the previous fit's closing evaluations in its first trace entry.
         mantra_engine::eval_counts::reset();
@@ -183,7 +205,6 @@ impl<'a> FitRunContext<'a> {
             }
         }
 
-        validate_population_size(initial, population, config)?;
         let omega_dimension = initial.omega_coordinate_dimension();
         let prior = RunPopulationPrior::of(config, initial)?;
         let omega_held_by_prior = prior
@@ -207,7 +228,10 @@ impl<'a> FitRunContext<'a> {
         };
         let objective = with_prior(evaluation.objective_value()?, &prior, population_prior);
         record_failures(policy, &evaluation, &mut permanently_excluded);
-        if evaluation.evaluated_subjects < omega_dimension && !omega_held_by_prior {
+        if estimates_omega
+            && evaluation.evaluated_subjects < omega_dimension
+            && !omega_held_by_prior
+        {
             return Err(MantraError::Numerical(format!(
                 "only {} subjects successfully evaluated, but Omega estimation requires at least {omega_dimension} subjects",
                 evaluation.evaluated_subjects

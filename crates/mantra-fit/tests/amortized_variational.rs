@@ -218,6 +218,7 @@ fn a_declared_encoder_is_read_without_moving_anything() {
         start: trained.amortized_encoder.clone(),
         ..amortization()
     };
+    let read_again = read.clone();
     let result = run(&fitted, &population, rules(0, read), None).unwrap();
     assert_eq!(result.amortized_encoder, trained.amortized_encoder);
     assert!(result.iterations.is_empty());
@@ -231,6 +232,20 @@ fn a_declared_encoder_is_read_without_moving_anything() {
         }
     }
     assert!(result.posteriors[9].mean != result.posteriors[10].mean);
+
+    // One new subject is enough to read, and too few to fit three Omega coordinates.
+    let mut one = population.clone();
+    one.subjects.drain(..11);
+    let alone = run(&fitted, &one, rules(0, read_again), None).unwrap();
+    for (x, y) in alone.posteriors[0]
+        .mean
+        .iter()
+        .zip(&result.posteriors[11].mean)
+    {
+        assert!((x - y).abs() < 1e-9, "{x} against {y}");
+    }
+    let error = run(&fitted, &one, rules(5, amortization()), None).unwrap_err();
+    assert!(error.to_string().contains("only 1 subjects"), "{error}");
 }
 
 #[test]

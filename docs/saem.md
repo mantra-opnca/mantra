@@ -254,6 +254,8 @@ L_i = int f(z) dz,      f(z) = exp(-obs(L z)) phi(z)
 
 and with `S` draws of a normalized proposal `q_i`, `L_hat_i = (1/S) sum_s f(z_s) / q_i(z_s)`. The
 objective is `-sum_i ln L_hat_i`, named `ImportanceSamplingContinuous`, never `LaplaceContinuous`.
+It estimates nothing, so it takes any number of subjects: a held-out sample smaller than Omega's
+coordinates is scored, where a fit of one is refused.
 
 - **Proposal.** Centred at the subject's conditional mode with the conditional covariance the
   Laplace term's own factor gives (`RuntimePolicy::retain_conditional_covariance`), times a

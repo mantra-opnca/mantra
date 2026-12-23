@@ -348,7 +348,7 @@ fn evaluate_in_region(
     stage_policy.retain_conditional_covariance = true;
     stage_policy.capture_subject_failures = true;
     stage_policy.retry_captured_subjects = true;
-    let run = FitRunContext::start(initial, population, &stage_policy, config)?;
+    let run = FitRunContext::start_evaluation(initial, population, &stage_policy, config)?;
     let evaluation = &run.evaluation;
     let whitening = subject_whitening(initial)?;
     let settings = rules.settings();

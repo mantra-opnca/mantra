@@ -192,6 +192,24 @@ fn a_thin_or_failed_estimate_is_reported_and_never_qualified() {
         .contains("initial amount"));
 }
 
+/// An evaluation estimates nothing, so a sample smaller than Omega's coordinates (one held-out
+/// subject against three) is scored: its value is its subjects' own terms in the whole sample.
+#[test]
+fn a_sample_smaller_than_omega_is_scored() {
+    let plan = plan(LMM_MODEL);
+    let (_, population) = lmm_data(6);
+    let mut one = population.clone();
+    one.subjects.truncate(1);
+    let score = |population| {
+        let rules = config(ImportanceSamplingPolicy::default());
+        evaluate_importance_sampling(&plan, population, &RuntimePolicy::default(), &rules).unwrap()
+    };
+    let (alone, whole) = (score(&one), score(&population));
+    assert_eq!(alone.subjects.len(), 1);
+    assert_eq!(alone.subjects[0], whole.subjects[0]);
+    assert!(alone.failures.is_empty() && alone.objective.is_finite());
+}
+
 #[test]
 fn the_rules_are_validated_and_the_stage_moves_no_parameter() {
     let plan = plan(LMM_MODEL);

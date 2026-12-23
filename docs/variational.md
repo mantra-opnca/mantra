@@ -92,7 +92,8 @@ says so in `boundary_diagnostics`. Run several seeds.
 
 **New subjects.** `amortized_encoder` in the result holds everything a reading needs. Declare it as
 `start` with `iterations: 0` and `pretraining_iterations: 0`, on the fitted package, and the result
-has the new subjects' posteriors and no parameter moves.
+has the new subjects' posteriors and no parameter moves. Any number of subjects can be read, one
+included; a run that moves parameters needs at least as many subjects as Omega has coordinates.
 
 **The gap.** `amortization_gap` is what each subject's bound gains when its posterior is searched on
 its own from the encoder's, on a matched set of draws. The family's own error is not in it.

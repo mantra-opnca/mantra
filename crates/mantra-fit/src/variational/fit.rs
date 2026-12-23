@@ -744,6 +744,10 @@ fn fit_in_region(
     }
     let rules = config.variational.clone().unwrap_or_default();
     rules.validate(k)?;
+    // A trained encoder read for new subjects moves nothing, and takes any number of them.
+    if rules.iterations > 0 {
+        crate::run_context::validate_population_size(initial, population, config)?;
+    }
     let uses_closed_form = matches!(
         rules.schedule,
         VariationalSchedule::Alternating {
