@@ -188,6 +188,14 @@
   ]
  },
  {
+  "script": "render_neural_inference.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/neural_inference/reports/neural_inference_smoke.json"
+  ]
+ },
+ {
   "script": "render_neural_prediction.py",
   "args": [],
   "write": true,

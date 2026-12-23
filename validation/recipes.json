@@ -1627,6 +1627,13 @@
    ],
    "seconds": 10520.7
   },
+  "neural-published-confirmation": {
+   "head": "e09a25b6a5b09eca5ec45304f4ac1274887f80b8",
+   "reports": [
+    "validation/neural_published/reports/neural_published.json"
+   ],
+   "seconds": 8548.1
+  },
   "neural-roughness": {
    "head": "603a28e45ad56e295348be0c7b1dbbe6a8ca273d",
    "reports": [

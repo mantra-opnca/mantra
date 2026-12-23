@@ -3860,7 +3860,7 @@ neural-published *args:
     python3 validation/scripts/neural_published_evidence.py --mode full --workers 3 {{args}}
     python3 validation/scripts/render_neural_published.py . --mode full
 
-# Issue #448: the residual prior on ten new splits (about 40 minutes; needs R with nlmixr2). The rest of the report
+# Issue #448: the residual prior on ten new splits (about 1 h 50 min; needs R with nlmixr2). The rest of the report
 # stays as recorded.
 neural-published-confirmation:
     cargo build --release -p mantra-cli

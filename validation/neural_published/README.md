@@ -55,6 +55,43 @@ Failures, early stops and extreme errors:
 - split 9, Neural ODE, MANTRA SAEM: stopped after 1 iteration(s) because its M-step failed; its last point was scored.
 - split 9, Neural ODE, MANTRA SAEM: forecast MSE above 50 (mg/L)² from the first 1, 2, 3, 4, 5, 6, 8 sample(s); the median over sample counts hides it.
 
+### Arm A again: a weak prior on the residual error, on ten new splits
+
+Computed at `e09a25b6a5`. Splits 14 to 23, none scored before.
+
+- **Neural ODE, MANTRA SAEM, prior on the residual SDs:** holds up by the declared rule.
+- **Neural ODE, MANTRA SAEM:** holds up by the declared rule.
+
+| Fit | Against | Evaluation | Median error ratio | Failures as worst | Fit lower | Within 1.25 |
+|---|---:|---:|---:|---:|---:|---:|
+| Neural ODE, MANTRA SAEM, prior on the residual SDs | Neural ODE, nlmixr2 SAEM | Typical prediction | 0.962 | 0.962 | 6 of 10 | yes |
+| Neural ODE, MANTRA SAEM, prior on the residual SDs | Neural ODE, nlmixr2 SAEM | Forecast from early samples | 0.909 | 0.909 | 6 of 10 | yes |
+| Neural ODE, MANTRA SAEM, prior on the residual SDs | Two-compartment model, MANTRA | Typical prediction | 1.13 | 1.13 | 4 of 10 | yes |
+| Neural ODE, MANTRA SAEM, prior on the residual SDs | Two-compartment model, MANTRA | Forecast from early samples | 0.659 | 0.659 | 6 of 10 | yes |
+| Neural ODE, MANTRA SAEM | Neural ODE, nlmixr2 SAEM | Typical prediction | 0.925 | 0.925 | 6 of 10 | yes |
+| Neural ODE, MANTRA SAEM | Neural ODE, nlmixr2 SAEM | Forecast from early samples | 0.565 | 0.565 | 7 of 10 | yes |
+| Neural ODE, MANTRA SAEM | Two-compartment model, MANTRA | Typical prediction | 1.03 | 1.03 | 5 of 10 | yes |
+| Neural ODE, MANTRA SAEM | Two-compartment model, MANTRA | Forecast from early samples | 0.743 | 0.743 | 7 of 10 | yes |
+
+Errors over the splits, in (mg/L)².
+
+| Fit | Scored | Typical MSE, median | Typical MSE, worst | Forecast MSE, median | Forecast MSE, worst |
+|---|---:|---:|---:|---:|---:|
+| Neural ODE, MANTRA SAEM, prior on the residual SDs | 10 of 10 | 3.29 | 1.95e+113 | 0.593 | 2.75e+152 |
+| Neural ODE, MANTRA SAEM | 10 of 10 | 3.18 | 26.6 | 0.355 | 1.33 |
+| Neural ODE, nlmixr2 SAEM | 10 of 10 | 2.44 | 5.49 | 0.55 | 1.37 |
+| Two-compartment model, MANTRA | 10 of 10 | 2.6 | 4.43 | 0.4 | 1.31 |
+
+Failures, early stops and extreme errors:
+
+- split 15, Neural ODE, MANTRA SAEM: forecast MSE above 50 (mg/L)² from the first 3 sample(s); the median over sample counts hides it.
+- split 16, Neural ODE, MANTRA SAEM, prior on the residual SDs: forecast MSE above 50 (mg/L)² from the first 2, 3, 4, 5, 6, 7, 8, 9 sample(s); the median over sample counts hides it.
+- split 16, Neural ODE, MANTRA SAEM, prior on the residual SDs: training MSE 6.9e+109 (mg/L)².
+- split 17, Neural ODE, MANTRA SAEM: forecast MSE above 50 (mg/L)² from the first 2, 3, 4 sample(s); the median over sample counts hides it.
+- split 19, Neural ODE, MANTRA SAEM: forecast MSE above 50 (mg/L)² from the first 2 sample(s); the median over sample counts hides it.
+- split 19, Neural ODE, MANTRA SAEM, prior on the residual SDs: forecast MSE above 50 (mg/L)² from the first 2 sample(s); the median over sample counts hides it.
+- split 20, Neural ODE, MANTRA SAEM, prior on the residual SDs: forecast MSE above 50 (mg/L)² from the first 3, 4, 5, 6, 7, 8, 9 sample(s); the median over sample counts hides it.
+
 ### Arm B: the EB-VAE's own code
 
 Computed at `3516a271d1`. 100 splits, 0 failed.
@@ -69,6 +106,14 @@ By the declared rule a value agrees when the article's lies in the interval, or 
 
 ![Arm B, observed against predicted](assets/arm_b_predictions.png)
 <!-- result:end -->
+
+**The residual prior is not a fix.** We added it because two of arm A's SAEM fits stopped early. On
+ten new splits neither SAEM arm stopped early, both pass the rule, and the prior's errors are no lower
+than the plain fit's. Its fit of split 16 is useless at the higher doses, which the medians hide. Every
+training subject's own curve there follows its data, and the typical curve is sound at 4 and
+4.5 mg/kg. At 5.5 mg/kg the typical concentration turns negative and runs away. Nothing in the
+article's equations keeps an amount positive or bounds a ReLU network's output, so a typical curve can
+fail where no subject's does. Look at typical curves over the whole dose range before using such a fit.
 
 **Arm B does not reproduce the article.** The later code runs all 100 splits, and its error is about a
 fifth larger than published on every metric. We cannot say why: the paper's own script stops before it

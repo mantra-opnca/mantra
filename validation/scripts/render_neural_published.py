@@ -278,12 +278,12 @@ def strict_median(runs, ours, other, evaluation):
     return float(np.median(ratios))
 
 
-def exceptions(runs):
+def exceptions(runs, labels=()):
     """Every fit that failed, stopped early or has no score, and every forecast far off the data."""
-    lines = []
+    lines, labels = [], ARMS | dict(labels)
     for r in runs:
         for arm, fit in r["fits"].items():
-            head, score = f"- split {r['split']}, {ARMS.get(arm, arm)}: ", r["scores"].get(arm, {})
+            head, score = f"- split {r['split']}, {labels.get(arm, arm)}: ", r["scores"].get(arm, {})
             if fit["status"] == "failed":
                 lines.append(head + outcome(fit))
                 continue
@@ -328,7 +328,7 @@ def confirmation_block(found, rule):
                    f"Within {rule['ratio']}"], rows), "\nErrors over the splits, in (mg/L)².\n",
             table(["Fit", "Scored", "Typical MSE, median", "Typical MSE, worst", "Forecast MSE, median",
                    "Forecast MSE, worst"], errors), "\nFailures, early stops and extreme errors:\n",
-            *(exceptions(runs) or ["None."]), ""]
+            *(exceptions(runs, labels) or ["None."]), ""]
 
 
 def conventional_block(report):
