@@ -1101,7 +1101,8 @@ content-addressed manifest:
   the figure records the run each gave. The plotset names a base theme (a built-in, or a theme record by
   id or ref name, pinned to its id when recorded) with patches, a page size, the formats, display
   aliases and a destination directory under the project; a plot may override the page, the formats and
-  add theme patches. A plotset may supersede an earlier one; it and its figures stay.
+  add theme patches, and may name a base theme of its own (`theme_base`, issue #471: one figure of a set
+  on a dark ground), which the plotset's patches still apply to and the figure records as its base. A plotset may supersede an earlier one; it and its figures stay.
 - **A figure** (`mantra.figure/v1alpha1`, `fig:`): one rendering of one plot. It names the plotset and
   plot, every source as the rule and the run it resolved to (with the run's command and status), the
   builder's arguments with inputs as placeholders (`<source:fit/model>`, `<document:vpc_request>`,

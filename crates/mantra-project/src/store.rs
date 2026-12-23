@@ -1075,13 +1075,10 @@ impl Store {
 
     fn plotset_references(&self, plotset: &Plotset) -> std::result::Result<(), String> {
         use crate::figures::SourceRule;
-        if plotset.theme.base.starts_with("thm:")
-            && !self.manifest_exists(THEMES_DIR, &plotset.theme.base)
-        {
-            return Err(format!(
-                "theme {} is not in the project",
-                plotset.theme.base
-            ));
+        for (_, base) in plotset.theme_bases() {
+            if base.starts_with("thm:") && !self.manifest_exists(THEMES_DIR, base) {
+                return Err(format!("theme {base} is not in the project"));
+            }
         }
         for (name, rule) in &plotset.sources {
             match rule {

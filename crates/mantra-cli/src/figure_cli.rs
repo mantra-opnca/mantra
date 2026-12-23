@@ -211,22 +211,18 @@ pub fn check_plotset(plotset: &Plotset) -> PlotsetCheck {
 
 // ---- themes ------------------------------------------------------------------------------------
 
-/// The theme a plot is drawn under: the plotset's base, then its patches, the plot's and the
-/// rendering's, in that order.
+/// The theme a plot is drawn under: the plot's own base or else the plotset's, then the plotset's
+/// patches, the plot's and the rendering's, in that order.
 fn resolve_theme(
     store: &Store,
     plotset: &Plotset,
     plot: &PlotEntry,
     extra: &[serde_json::Value],
 ) -> Result<ResolvedTheme> {
-    let base = match Theme::built_in(&plotset.theme.base) {
+    let named = plotset.theme_base_of(plot);
+    let base = match Theme::built_in(named) {
         Some(theme) => theme,
-        None => {
-            store
-                .theme(&plotset.theme.base)
-                .map_err(anyhow::Error::msg)?
-                .theme
-        }
+        None => store.theme(named).map_err(anyhow::Error::msg)?.theme,
     };
     let patches: Vec<serde_json::Value> = plotset
         .theme
@@ -243,8 +239,9 @@ fn resolve_theme(
             problems.join("; ")
         )
     })?;
-    // The base a figure names is the plotset's: a built-in's name or a theme record's id.
-    resolved.base = plotset.theme.base.clone();
+    // The base a figure names is the one it was drawn under: a built-in's name or a theme
+    // record's id.
+    resolved.base = named.to_string();
     Ok(resolved)
 }
 
@@ -1362,6 +1359,7 @@ fn entry(name: &str, builder: &str, arguments: Vec<PlotArgument>) -> PlotEntry {
         check: None,
         checks: Vec::new(),
         arguments,
+        theme_base: None,
         theme_patches: Vec::new(),
         size: None,
         formats: None,
