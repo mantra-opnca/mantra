@@ -411,6 +411,12 @@ impl App {
             .and_then(|e| e.check())
             .ok_or("check: the selected artifact is not a predictive check's summary")?;
         let names: Vec<String> = check.figures.iter().map(|(name, _)| name.clone()).collect();
+        if names.is_empty() {
+            return Err(format!(
+                "check: no `mantra plot` command draws a {} from its file alone",
+                check.kind
+            ));
+        }
         let current = self.shown_check(check);
         let chosen = match argument.trim() {
             "" | "next" => (current + 1) % names.len(),

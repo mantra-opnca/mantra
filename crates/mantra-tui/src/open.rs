@@ -662,7 +662,7 @@ impl Opened {
         }
     }
 
-    pub fn kind_word(&self) -> &'static str {
+    pub fn kind_word(&self) -> &str {
         match self {
             Self::Bundle(b) => match b.origin {
                 BundleOrigin::ProjectRun { .. } => "project run",
@@ -678,7 +678,7 @@ impl Opened {
                 DocumentBody::Stage(_) => "stage result",
                 DocumentBody::Pipeline(_) => "pipeline result",
                 DocumentBody::Figure(_) => "figure",
-                DocumentBody::Check(check) => check.kind,
+                DocumentBody::Check(check) => &check.kind,
             },
             Self::Progress(p) => {
                 if p.job.is_some() {
@@ -719,6 +719,7 @@ impl Opened {
                 DocumentBody::Stage(stage) => stage.header.optimizer.clone(),
                 DocumentBody::Pipeline(_) => "fit-pipeline".into(),
                 DocumentBody::Figure(_) => "plot".into(),
+                DocumentBody::Check(check) if check.contract.is_some() => "document".into(),
                 DocumentBody::Check(check) if check.kind.starts_with("NCA") => "nca-check".into(),
                 DocumentBody::Check(_) => "vpc".into(),
             },
@@ -1640,6 +1641,19 @@ fn open_file(path: &Path) -> Opened {
                     Ok(figure) => Opened::Document(Box::new(DocumentEntry {
                         path: path.to_path_buf(),
                         body: DocumentBody::Figure(Box::new(figure)),
+                    })),
+                    Err(reason) => Opened::Invalid {
+                        path: path.to_path_buf(),
+                        reason,
+                    },
+                }
+            } else if let Some(read) = crate::check::read_contract(path, value.clone()) {
+                // A registered contract with no reader of its own here: a report, a request,
+                // a record, shown by its own fields under the catalog's name for it.
+                match read {
+                    Ok(document) => Opened::Document(Box::new(DocumentEntry {
+                        path: path.to_path_buf(),
+                        body: DocumentBody::Check(Box::new(document)),
                     })),
                     Err(reason) => Opened::Invalid {
                         path: path.to_path_buf(),

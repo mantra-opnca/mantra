@@ -58,6 +58,9 @@ impl App {
             Some(Opened::FitOutput(_)) => MainView::FitTrace,
             Some(Opened::Simulation(_)) => MainView::Simulation,
             Some(Opened::Diagnostics(_)) => MainView::Residuals,
+            // A registered contract read by its fields opens on its page; a check or a
+            // figure file on its figure.
+            Some(e) if e.check().is_some_and(|c| c.contract.is_some()) => MainView::Result,
             Some(e) if e.check().is_some() || e.figure().is_some() => MainView::Document,
             Some(Opened::Document(_)) => MainView::Result,
             Some(e) if e.pipeline().is_some() => MainView::Result,
@@ -347,6 +350,9 @@ impl App {
                 }) =>
             {
                 Err("plot result: the selected artifact holds no stage or pipeline result and is no predictive check".into())
+            }
+            MainView::Document if entry.is_some_and(|e| e.check().is_some_and(|c| c.figures.is_empty())) => {
+                Err("plot document: no `mantra plot` command draws this document from its file alone; `plot result` is its page".into())
             }
             MainView::Document
                 if entry.is_none_or(|e| e.check().is_none() && e.figure().is_none()) =>

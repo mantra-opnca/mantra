@@ -38,6 +38,11 @@ Paths on the command line or `open PATH` in the palette, in any mix, nothing reg
   categorical, state-occupancy, survival and derived-metric VPC summaries and the NCA check's)
   and a figure file (`mantra.plot-spec/v1alpha2`, what `mantra plot ... --output` wrote), each
   opened on its figure ("Diagnostic figures, checks and figure files" below);
+- any other registered contract a command writes (`mantra document schemas` lists them with the
+  role `output`: an identifiability, SIR, uncertainty, geometry, design, screening, tuning, QSP,
+  causal-er or bioequivalence report), on a page of its own fields ("Report documents" below).
+  An input (a request, a profile) or a record on its own, and a document whose version no
+  contract registers, is listed invalid with the version;
 - a progress stream (`.jsonl`) or a job directory (`request.json`), tailed live;
 - a directory holding bundles or jobs one level down (a jobs root, `--jobs-root`);
 - `--project DIR`, or `open DIR` on a directory holding a `project.json`, opens every run record
@@ -690,6 +695,29 @@ extension the renderer does not know is that reader's refusal and the file is li
 running `mantra plot render` in process with its defaults: the builder's figure is handed to the
 command and the workspace draws nothing itself. A figure file is rendered from the file. A page
 (model, result, request) shows no figure and says so.
+
+## Report documents
+
+A JSON document that states the version of a registered contract of role `output` and has no
+reader of its own above opens under the catalog's name for it (`identifiability report`), on its result page. The
+page is the document's own fields and nothing computed from them: the schema and the contract's
+key and role; then `status`, `state`, `outcome`, `verdict`, `kind`, `mode`, the objective's or
+law's name, `converged`, `qualified`, `total`, `failed` and `failures` where it has them; then
+every other field in the document's order. An object's fields are listed under its name
+(`denominators: points failed 0`), so a report's counts of what failed or was left out sit beside
+what succeeded, an empty list of failures included. A list of records (a report's parameters,
+candidates, experiments, at the top level or one object down) is a table of the records' scalar
+fields, a naming field first, numbers to the right, at most six columns and forty rows: the title
+gives the list's own count, and the records past the rows shown and the fields not shown (nested,
+or past the sixth column) are named under it. Lists of strings (`notes`, `warnings`) are quoted
+under their field's name.
+
+Where a `mantra plot` command draws the report from its file alone with its defaults, the figures
+are listed and `check NAME` shows one: `forest`, `correlation` and `spectrum` of a parameter
+uncertainty report, `spectrum` of a geometry report. Each is that command run in process on the
+file; a refusal is listed in its words. A plot that needs an option or a sibling file (an
+exploration report's point table, a sensitivity report's view) is the CLI's to run, and its
+figure file opens here. A report with no such command says so on `plot document`.
 
 ## Paging, search, the mouse and the palette's line
 

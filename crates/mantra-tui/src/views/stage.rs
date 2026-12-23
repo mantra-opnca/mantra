@@ -14,6 +14,8 @@ use ratatui::text::{Line, Span};
 use ratatui::Frame;
 
 const KEY: usize = 15;
+/// The widest a cell of a document's table is before its middle is elided.
+const CELL: usize = 28;
 
 /// A stage kind in words.
 pub fn kind_word(kind: StageKind) -> &'static str {
@@ -676,9 +678,75 @@ pub fn pipeline_lines(out: &mut Vec<Line<'static>>, pipeline: &PipelineResult, a
 /// their counts, the figures its command draws and the document's own notes.
 pub fn check_lines(out: &mut Vec<Line<'static>>, check: &crate::check::CheckDocument, app: &App) {
     let theme = &app.theme;
-    out.push(heading(check.kind, theme));
+    out.push(heading(&check.kind, theme));
     for (key, value) in check.facts() {
         out.push(kv(&key, value, 22, theme));
+    }
+    // A registered contract's lists of records, each as a table of the records' own fields.
+    for section in check.sections() {
+        out.push(heading(&section.title, theme));
+        let width = |column: usize| {
+            section
+                .rows
+                .iter()
+                .map(|row| super::display_width(&row[column]).min(CELL))
+                .max()
+                .unwrap_or(0)
+                .max(section.header[column].len().min(CELL))
+        };
+        let widths: Vec<usize> = (0..section.header.len()).map(width).collect();
+        // A column whose every value reads as a number is set to the right.
+        let numeric: Vec<bool> = (0..section.header.len())
+            .map(|c| {
+                section
+                    .rows
+                    .iter()
+                    .all(|row| row[c].is_empty() || row[c].parse::<f64>().is_ok())
+            })
+            .collect();
+        let row = |cells: &[String]| {
+            cells
+                .iter()
+                .enumerate()
+                .map(|(c, cell)| {
+                    let cell = super::clip_middle(cell, CELL, theme);
+                    if numeric[c] {
+                        format!("{cell:>w$}", w = widths[c])
+                    } else {
+                        format!("{cell:<w$}", w = widths[c])
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("  ")
+                .trim_end()
+                .to_string()
+        };
+        if section.header.is_empty() {
+            out.push(Line::from(Span::styled(
+                "its records hold no scalar field",
+                theme.dim(),
+            )));
+        } else {
+            out.push(Line::from(Span::styled(row(&section.header), theme.dim())));
+            for cells in &section.rows {
+                out.push(Line::from(row(cells)));
+            }
+        }
+        if section.more > 0 {
+            out.push(Line::from(Span::styled(
+                format!("{} more not shown here; the file has them", section.more),
+                theme.dim(),
+            )));
+        }
+        if !section.nested.is_empty() {
+            out.push(Line::from(Span::styled(
+                format!(
+                    "not shown (nested or past six columns): {}",
+                    section.nested.join(", ")
+                ),
+                theme.dim(),
+            )));
+        }
     }
     let strata = check.strata();
     if !strata.is_empty() {
@@ -721,7 +789,9 @@ pub fn check_lines(out: &mut Vec<Line<'static>>, check: &crate::check::CheckDocu
             ])));
         }
     }
-    out.push(heading("Figures (`check NAME`, `plot document`)", theme));
+    if !check.figures.is_empty() {
+        out.push(heading("Figures (`check NAME`, `plot document`)", theme));
+    }
     let shown = app.shown_check(check);
     for (index, (name, figure)) in check.figures.iter().enumerate() {
         let mark = if index == shown {
@@ -787,24 +857,29 @@ pub fn figure_lines(
 pub fn summary_lines(out: &mut Vec<Line<'static>>, entry: &Opened, app: &App) {
     let theme = &app.theme;
     if let Some(check) = entry.check() {
-        out.push(heading(check.kind, theme));
+        out.push(heading(&check.kind, theme));
         for (key, value) in check.facts().into_iter().take(12) {
             out.push(kv(&key, value, KEY, theme));
         }
         let shown = app.shown_check(check);
-        out.push(kv(
-            "figure",
-            format!(
-                "{} ({} of {}; `check next`)",
-                check.figures[shown].0,
-                shown + 1,
-                check.figures.len()
-            ),
-            KEY,
-            theme,
-        ));
+        if let Some((name, _)) = check.figures.get(shown) {
+            out.push(kv(
+                "figure",
+                format!(
+                    "{name} ({} of {}; `check next`)",
+                    shown + 1,
+                    check.figures.len()
+                ),
+                KEY,
+                theme,
+            ));
+        }
         out.push(Line::from(Span::styled(
-            "`plot result` lists its strata, figures and notes",
+            if check.contract.is_some() {
+                "`plot result` is the document's page: every field, its tables and notes"
+            } else {
+                "`plot result` lists its strata, figures and notes"
+            },
             theme.dim(),
         )));
     }
@@ -879,6 +954,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
             pipeline_lines(&mut lines, pipeline, app);
         } else if let Some(check) = entry.check() {
             context = Some(match check.figures.len() {
+                0 => check.schema.clone(),
                 1 => "1 figure".to_string(),
                 n => format!("{n} figures"),
             });
