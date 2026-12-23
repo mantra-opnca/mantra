@@ -564,7 +564,9 @@ subjects through the policy's reducer.
   the bytes it had. It is never chosen automatically and is never a fallback.
 - **Who reads it.** `bfgs` and `lbfgs`, which step on a gradient alone, and a population search
   (`gage`, `cma-es`, `multistart`, which take no gradient) whose polish is one of them, on a plan
-  with no random effect whose single component is a `generic_ode` integrated by `bdf`. A QSP
+  with no random effect whose single component is a `generic_ode` integrated by `bdf`, `tsit45_jet`
+  or `vern7_jet` at first order; and the `variational` stage, which reads it per draw at given random
+  effects. A QSP
   calibration under `DeterministicMechanisticLikelihood` reaches it through the same fit.
   `mantra-fit` refuses it by name before anything runs (`refuse_ode_gradient_unless_read`, called
   by `fit_with_optimizer`, `fit_any` and `fit_stage`) under any other optimizer, since those read
@@ -606,6 +608,14 @@ subjects through the policy's reducer.
   dense forward gradient, a moving event also with central differences of the objective, and
   `mantra-information`'s `tests/checkpointed_adjoint_events.rs` holds the population sum with
   events to the same bits at 1, 2 and 8 threads.
+- **On the explicit steppers** (issue #55). Where the first-order method is `tsit45_jet` or
+  `vern7_jet` (`--generic-ode-solver-first-order`), the backward pass is not a second `bdf` solve
+  but the exact transpose of the steps the stepper accepted: the contracted adjoint's sweep below
+  with no direction, so it carries the gradient alone
+  (`mantra_engine::contracted_adjoint::ExplicitAdjoint`). It agrees with the forward sensitivities
+  on the same stepper to rounding. It covers what the contracted adjoint covers, for any number of
+  random effects, none included, and refuses the rest by name: the events, clocks and equilibrated
+  starts listed above need `bdf`. A stiff model needs `bdf` too.
 - **Why.** QSP networks have many parameters and states, and a multistart polish takes many
   gradients. That is where a gradient whose cost does not grow with the coordinates is expected to
   pay. Its cost against the forward gradient is measured with the optimizer benchmarks. Until

@@ -157,9 +157,11 @@ pub enum OdeGradientRealization {
     Forward,
     /// One backward solve of the adjoint system per subject, over the checkpoints of a forward
     /// solve (`mantra_engine::conditional_nll_adjoint_gradient`), whatever the number of
-    /// coordinates. A gradient only, so read only by a fit of a plan with no random effect,
-    /// integrated by `bdf`, under a gradient-only optimizer (`bfgs`, `lbfgs`, or a population
-    /// search polished by one) and refused by name by every other fit; exact, but
+    /// coordinates. A gradient only, so read by a fit of a plan with no random effect under a
+    /// gradient-only optimizer (`bfgs`, `lbfgs`, or a population search polished by one) and by the
+    /// variational stage, and refused by name by every other fit. The first-order method is `bdf`,
+    /// or `tsit45_jet` or `vern7_jet`, whose accepted steps are transposed instead
+    /// (`mantra_engine::contracted_adjoint::ExplicitAdjoint`). It is exact, but
     /// not the forward pass's bits: it agrees with it to the solver's tolerance, and a fit run
     /// under it says so in its result's `execution` entry.
     CheckpointedAdjoint,

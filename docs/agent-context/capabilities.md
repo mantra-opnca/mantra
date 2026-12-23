@@ -676,8 +676,10 @@ dependence, optimizer and search.
     `--ode-gradient checkpointed_adjoint`, `mantra-information::checkpointed_adjoint`): a declared
     runtime realization of a fixed-effects fit's gradient, one backward solve per subject, the same
     derivative to the solver's tolerance. Read by `bfgs` and `lbfgs`, and by a search polished by
-    them; refused by name by every other optimizer, by a plan with random effects, by any solver
-    but `bdf`, and by `WeightedResidualCost`. It carries equilibrated starts, assignments, a moved
+    them; refused by name by every other optimizer, by a plan with random effects, by any
+    first-order solver but `bdf`, `tsit45_jet` and `vern7_jet`, and by `WeightedResidualCost`. On the two
+    explicit steppers (#55) it is `ExplicitAdjoint`, the contracted adjoint's sweep with no direction:
+    the forward gradient on the same steps to rounding, for that pass's envelope only. On `bdf` it carries equilibrated starts, assignments, a moved
     timeline, declared outputs and step series covariates, and (#451) model-triggered events and
     moving switches (the forward passes' own jump, transposed, with a block of tangents for an
     instant a later jump reads), clocks, reads of `time` and smooth covariates on the subject's

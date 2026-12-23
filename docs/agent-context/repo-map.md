@@ -71,7 +71,8 @@ crates/
                        `residual_term` (#448): a subject's records differentiated in the residual
                        parameters alone at held predictions, the M-step's where nothing else moves;
                        `contracted_adjoint` (#455): the declared contracted-adjoint pass of one subject,
-                       its refusals by name (`refusal`), over `mantra-model`'s `tape_contracted`;
+                       its refusals by name (`refusal`), over `mantra-model`'s `tape_contracted`, and with no
+                       direction the checkpointed adjoint on the explicit steppers (`ExplicitAdjoint`, #55);
                        `factored_joint` (#434): the declared factored joint pass, its refusals by
                        name (`refusal`) and its composition through the individual values;
                        `tsit45_jet` (#434): the declared explicit Tsitouras 5(4) stepper over the

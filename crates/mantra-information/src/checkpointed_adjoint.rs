@@ -1,14 +1,16 @@
 //! The gradient of a plan with no random effect taken by the checkpointed adjoint (issue #329,
 //! slice 5; `OdeGradientRealization::CheckpointedAdjoint`): each subject's records differentiated
 //! by one backward solve over the checkpoints of its forward solve
-//! (`mantra_engine::conditional_nll_adjoint_gradient`), whatever the number of coordinates, then
-//! summed over subjects in the policy's order. The same derivative as the forward closures', to the
+//! (`mantra_engine::conditional_nll_adjoint_gradient` on `bdf`,
+//! `mantra_engine::contracted_adjoint::ExplicitAdjoint` on an explicit stepper), whatever the number
+//! of coordinates, then summed over subjects in the policy's order. The same derivative as the forward closures', to the
 //! solver's tolerance, never their bits.
 
 use crate::population_conditional_nll_closure::{
     free_theta_prefix_positions, theta_parameter_names,
 };
 use mantra_data::SegmentedPopulation;
+use mantra_engine::contracted_adjoint::ExplicitAdjoint;
 use mantra_exec::reduce::Accumulator;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
@@ -51,6 +53,10 @@ pub fn population_checkpointed_adjoint_gradient(
     let parameters = theta_parameter_names(model);
     let positions = free_theta_prefix_positions(model);
     debug_assert_eq!(parameters.len(), positions.len());
+    let solver = policy.generic_ode_solver;
+    let explicit = ExplicitAdjoint::is_declared(solver)
+        .then(|| ExplicitAdjoint::new(model, solver))
+        .transpose()?;
     let evaluate_all = || {
         mantra_exec::map(
             mantra_exec::Axis::Subject,
@@ -59,12 +65,17 @@ pub fn population_checkpointed_adjoint_gradient(
                 let result = (|| {
                     let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)?;
                     let plan = bound.as_ref().unwrap_or(model);
-                    let raw = mantra_engine::conditional_nll_adjoint_gradient(
-                        plan,
-                        subject,
-                        &[],
-                        policy.generic_ode_solver,
-                    )?;
+                    let raw = match &explicit {
+                        Some(explicit) => {
+                            explicit.observation_gradient(plan, subject, &[], solver)?.1
+                        }
+                        None => mantra_engine::conditional_nll_adjoint_gradient(
+                            plan,
+                            subject,
+                            &[],
+                            solver,
+                        )?,
+                    };
                     Ok(positions.iter().map(|&k| raw[k]).collect::<Vec<f64>>())
                 })();
                 (subject.subject.clone(), result)

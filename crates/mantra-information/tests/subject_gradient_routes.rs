@@ -6,7 +6,9 @@
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_information::subject_gradient::{PopulationPoint, SubjectGradientRoute};
 use mantra_information::{theta_parameter_names, MovingBasis, SubjectGradientProgram};
-use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_model::{
+    load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, GenericOdeSolverPolicy,
+};
 use mantra_types::math;
 use serde_json::{json, Value};
 
@@ -163,8 +165,7 @@ fn the_checkpointed_adjoint_route_is_the_forward_gradient_of_a_neural_ode() {
 
 /// The hybrid model with 24 hidden units, past the width from which the adjoint sweeps its
 /// right-hand side in reverse instead of probing it once per parameter.
-#[test]
-fn the_adjoint_s_reverse_sweep_is_the_forward_gradient_of_a_wide_neural_ode() {
+fn wide_neural_ode() -> Value {
     let width = 24;
     let mut wide = document("neural_hybrid_ode.model.json");
     let model = &mut wide["scientific_model"];
@@ -197,7 +198,12 @@ fn the_adjoint_s_reverse_sweep_is_the_forward_gradient_of_a_wide_neural_ode() {
     layers[1]["bias"] = b2;
     let parameters = model["parameters"].as_array_mut().unwrap();
     parameters.retain(|p| !p["id"].as_str().unwrap().starts_with("FLUX_"));
+    wide
+}
 
+#[test]
+fn the_adjoint_s_reverse_sweep_is_the_forward_gradient_of_a_wide_neural_ode() {
+    let wide = wide_neural_ode();
     let population = population("neural_hybrid_ode.events.json");
     let plan = mantra_engine::covariates::bind_series_backed_covariates(
         plan_of(&wide),
@@ -212,6 +218,61 @@ fn the_adjoint_s_reverse_sweep_is_the_forward_gradient_of_a_wide_neural_ode() {
     let route = Some(SubjectGradientRoute::CheckpointedAdjoint);
     let (_, adjoint) = gradients(&plan, &population, route, solver);
     assert_agree("reverse sweep", &adjoint, &forward, 1e-6);
+}
+
+/// On an explicit stepper the adjoint transposes the very steps the forward pass takes, so the two
+/// agree far below the solver's tolerance: a sweep that dropped a stage, a dose, a record inside a
+/// step or a random effect's own path would not.
+#[test]
+fn the_explicit_steppers_adjoint_is_the_forward_gradient_on_the_same_steps() {
+    let population = population("neural_hybrid_ode.events.json");
+    for (label, model) in [
+        ("narrow", document("neural_hybrid_ode.model.json")),
+        ("wide", wide_neural_ode()),
+    ] {
+        let plan = mantra_engine::covariates::bind_series_backed_covariates(
+            plan_of(&model),
+            &population.declarations,
+        )
+        .unwrap();
+        for method in [
+            GenericOdeSolverMethod::Tsit45Jet,
+            GenericOdeSolverMethod::Vern7Jet,
+        ] {
+            let solver = GenericOdeSolverPolicy {
+                first_order: method,
+                ..GenericOdeSolverPolicy::default()
+            };
+            let (_, forward) = gradients(&plan, &population, None, solver);
+            let route = Some(SubjectGradientRoute::CheckpointedAdjoint);
+            let (_, adjoint) = gradients(&plan, &population, route, solver);
+            assert_agree(&format!("{label} {method:?}"), &adjoint, &forward, 1e-10);
+            assert!(forward
+                .iter()
+                .all(|(_, g)| g.iter().any(|v| v.abs() > 1e-3)));
+        }
+    }
+}
+
+#[test]
+fn the_explicit_adjoint_refuses_what_its_sweep_does_not_cover_by_name() {
+    let solver = GenericOdeSolverPolicy {
+        first_order: GenericOdeSolverMethod::Vern7Jet,
+        ..GenericOdeSolverPolicy::default()
+    };
+    let plan = plan_of(&document("neural_covariate.model.json"));
+    let error = PopulationPoint::new(
+        &plan,
+        Some(SubjectGradientRoute::CheckpointedAdjoint),
+        solver,
+    )
+    .err()
+    .expect("refused")
+    .to_string();
+    assert!(
+        error.contains("checkpointed adjoint") && error.contains("not a generic_ode"),
+        "{error}"
+    );
 }
 
 #[test]

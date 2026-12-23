@@ -22,8 +22,9 @@ use std::collections::BTreeMap;
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
     CompiledOdeComponent, ContractedJet, ContractedTape, DualNumber, EtaJet, ExecutableModelPlan,
-    ForwardValue, GenericOdeBackendChoice, GenericOdeSolverPolicy, GradingPolicy, HigherOrderDual,
-    LikelihoodFamily, ResidualError, SmoothJet, CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
+    ForwardValue, GenericOdeBackendChoice, GenericOdeSolverMethod, GenericOdeSolverPolicy,
+    GradingPolicy, HigherOrderDual, LikelihoodFamily, ResidualError, SmoothJet,
+    CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
@@ -38,6 +39,60 @@ pub const MAX_RANDOM_EFFECTS: usize = 6;
 /// Why the pass does not cover `model` under `solver`, or `None` where it does. A subject's own
 /// records can still be refused, by name, when it is solved.
 pub fn refusal(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> Option<String> {
+    let q = model.eta_ids.len();
+    if q == 0 {
+        return Some("the plan has no random effect".into());
+    }
+    if q > MAX_RANDOM_EFFECTS {
+        return Some(format!(
+            "the plan has {q} random effects and the pass is compiled for at most \
+             {MAX_RANDOM_EFFECTS}"
+        ));
+    }
+    sweep_refusal(model, solver, Sweep::Contracted)
+}
+
+/// Which derivatives the backward sweep carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Sweep {
+    /// The gradient and its contracted higher terms, on the steps of the higher-order method.
+    Contracted,
+    /// The gradient alone, on the steps of the first-order method: [`ExplicitAdjoint`].
+    Gradient,
+}
+
+impl Sweep {
+    fn method(self, solver: GenericOdeSolverPolicy) -> GenericOdeSolverMethod {
+        match self {
+            Self::Contracted => solver.higher_order,
+            Self::Gradient => solver.first_order,
+        }
+    }
+
+    fn refused(self, reason: &str) -> MantraError {
+        match self {
+            Self::Contracted => refused(reason),
+            Self::Gradient => MantraError::Unsupported(format!(
+                "the checkpointed adjoint (`--ode-gradient checkpointed_adjoint`) does not cover \
+                 this plan on an explicit first-order stepper: {reason}; it does on `bdf`, or \
+                 the forward sensitivities (`--ode-gradient forward`) do"
+            )),
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Contracted => "contracted adjoint",
+            Self::Gradient => "checkpointed adjoint",
+        }
+    }
+}
+
+fn sweep_refusal(
+    model: &ExecutableModelPlan,
+    solver: GenericOdeSolverPolicy,
+    sweep: Sweep,
+) -> Option<String> {
     let Ok(ode) = ode::generic_ode_kernel(model) else {
         return Some("the structural component is not a generic_ode".into());
     };
@@ -47,22 +102,18 @@ pub fn refusal(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> O
     if !model.is_numerically_integrated(solver.backend) {
         return Some("the generic_ode is executed by the matrix exponential".into());
     }
-    if ExplicitPair::of(solver.higher_order).is_none() {
+    let method = sweep.method(solver);
+    if ExplicitPair::of(method).is_none() {
+        let (order, flag) = match sweep {
+            Sweep::Contracted => ("higher", "higher"),
+            Sweep::Gradient => ("first", "first"),
+        };
         return Some(format!(
-            "the higher-order method is {:?}; the pass transposes the steps of `tsit45_jet` or \
-             `vern7_jet` (`--generic-ode-solver-higher-order`)",
-            solver.higher_order
+            "the {order}-order method is {method:?}; the pass transposes the steps of \
+             `tsit45_jet` or `vern7_jet` (`--generic-ode-solver-{flag}-order`)"
         ));
     }
-    let q = model.eta_ids.len();
-    let reason = if q == 0 {
-        "the plan has no random effect"
-    } else if q > MAX_RANDOM_EFFECTS {
-        return Some(format!(
-            "the plan has {q} random effects and the pass is compiled for at most \
-             {MAX_RANDOM_EFFECTS}"
-        ));
-    } else if model.occasion_block.is_some()
+    let reason = if model.occasion_block.is_some()
         || model.period_block.is_some()
         || !model.group_chain.is_empty()
         || !model.iov_lumped.is_empty()
@@ -241,6 +292,7 @@ impl ContractedAdjoint {
             subject,
             eta,
             solver,
+            sweep: Sweep::Contracted,
         };
         match eta.len() {
             1 => solve.run::<1, 3, 3>(directions),
@@ -251,6 +303,57 @@ impl ContractedAdjoint {
             6 => solve.run::<6, 28, 8>(directions),
             q => Err(refused(&format!("{q} random effects"))),
         }
+    }
+}
+
+/// The checkpointed adjoint on the explicit steppers: `g`'s gradient by one value-only solve and
+/// one backward sweep of its accepted steps, over every coordinate at once. The contracted pass
+/// with no direction, so its sweep carries the gradient alone, for any number of random effects,
+/// none included.
+#[derive(Debug, Clone)]
+pub struct ExplicitAdjoint {
+    tapes: Tapes,
+}
+
+impl ExplicitAdjoint {
+    /// Whether the checkpointed adjoint under `solver` is this one: its first-order method is an
+    /// explicit jet stepper. On every other method it is the backward `bdf` solve.
+    pub fn is_declared(solver: GenericOdeSolverPolicy) -> bool {
+        ExplicitPair::of(solver.first_order).is_some()
+    }
+
+    /// [`refusal`] for the gradient alone.
+    pub fn refusal(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> Option<String> {
+        sweep_refusal(model, solver, Sweep::Gradient)
+    }
+
+    pub fn new(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> Result<Self> {
+        if let Some(reason) = Self::refusal(model, solver) {
+            return Err(Sweep::Gradient.refused(&reason));
+        }
+        let tapes = Tapes::of(model).map_err(|reason| Sweep::Gradient.refused(&reason))?;
+        Ok(Self { tapes })
+    }
+
+    /// `g` and its gradient over `[fixed; residual; eta]` at `eta`, with no prior term. `model` is
+    /// the plan [`Self::new`] took, with the subject's covariates bound.
+    pub fn observation_gradient(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        solver: GenericOdeSolverPolicy,
+    ) -> Result<(f64, Vec<f64>)> {
+        let solve = Solve {
+            tapes: &self.tapes,
+            model,
+            subject,
+            eta,
+            solver,
+            sweep: Sweep::Gradient,
+        };
+        let pass = solve.run::<0, 1, 2>(&mut |_| Ok(Vec::new()))?;
+        Ok((pass.observation_nll, pass.stop))
     }
 }
 
@@ -309,6 +412,7 @@ struct Solve<'a> {
     subject: &'a SubjectEvents,
     eta: &'a [f64],
     solver: GenericOdeSolverPolicy,
+    sweep: Sweep,
 }
 
 fn weights_at(beta: &[Vec<f64>], theta: f64) -> Vec<f64> {
@@ -442,9 +546,17 @@ impl<const C: usize> LeafCotangents<C> {
 impl Solve<'_> {
     fn failure(&self, message: &str) -> MantraError {
         MantraError::Numerical(format!(
-            "subject {}: the contracted adjoint {message}",
-            self.subject.subject.0
+            "subject {}: the {} {message}",
+            self.subject.subject.0,
+            self.sweep.name()
         ))
+    }
+
+    fn pair(&self) -> Result<ExplicitPair> {
+        ExplicitPair::of(self.sweep.method(self.solver)).ok_or_else(|| {
+            self.sweep
+                .refused("the stepper is not an explicit jet stepper")
+        })
     }
 
     /// The order of the state's changes: the loop of
@@ -454,7 +566,13 @@ impl Solve<'_> {
         let (model, subject) = (self.model, self.subject);
         crate::initial_state::refuse_equilibrated_start(
             subject,
-            "the contracted adjoint (`--ode-gradient contracted_adjoint`)",
+            match self.sweep {
+                Sweep::Contracted => "the contracted adjoint (`--ode-gradient contracted_adjoint`)",
+                Sweep::Gradient => {
+                    "the checkpointed adjoint on an explicit stepper (`--ode-gradient \
+                     checkpointed_adjoint`)"
+                }
+            },
         )?;
         let mut fixed: BTreeMap<SemanticId, ForwardValue> = model
             .seed_fixed_and_random(self.eta)
@@ -555,7 +673,7 @@ impl Solve<'_> {
                             ode::stop_inflow(&mut rates, index, rate)?
                         }
                         OdeDoseEffect::Transit { .. } => {
-                            return Err(refused("a dose enters a transit input"))
+                            return Err(self.sweep.refused("a dose enters a transit input"))
                         }
                     }
                 }
@@ -598,8 +716,7 @@ impl Solve<'_> {
         base: f64,
         targets: &[f64],
     ) -> Result<Vec<f64>> {
-        let pair = ExplicitPair::of(self.solver.higher_order)
-            .ok_or_else(|| refused("the stepper is not an explicit jet stepper"))?;
+        let pair = self.pair()?;
         let tolerances = ode::Integration::of(&self.solver)?;
         let (solved, watch) = crate::step_trace::watched_states(ode.compartments.len(), || {
             crate::tsit45_jet::drive_values(
@@ -758,9 +875,7 @@ impl Solve<'_> {
         let ode = ode::generic_ode_kernel(model)?;
         let compartments = &ode.compartments;
         let n = compartments.len();
-        let tableau = ExplicitPair::of(self.solver.higher_order)
-            .ok_or_else(|| refused("the stepper is not an explicit jet stepper"))?
-            .tableau();
+        let tableau = self.pair()?.tableau();
         let mut timeline = self.timeline(ode)?;
         let dynamics = &self.tapes.dynamics;
         let order = state_order(dynamics, compartments)?;
@@ -780,7 +895,15 @@ impl Solve<'_> {
             .iter()
             .zip(self.eta)
             .enumerate()
-            .map(|(index, (id, &eta))| (id.clone(), EtaJet::coordinate(eta, index)))
+            .map(|(index, (id, &eta))| {
+                // The gradient's sweep carries no direction.
+                let jet = if Q == 0 {
+                    EtaJet::constant(eta)
+                } else {
+                    EtaJet::coordinate(eta, index)
+                };
+                (id.clone(), jet)
+            })
             .collect();
         let mut work = ContractedWork::default();
 

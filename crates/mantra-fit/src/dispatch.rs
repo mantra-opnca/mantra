@@ -3,6 +3,7 @@
 
 use crate::*;
 use mantra_data::SegmentedPopulation;
+use mantra_engine::contracted_adjoint::ExplicitAdjoint;
 use mantra_model::{EtaPredictorMode, ExecutableModelPlan, LaplaceGradientBackend, RuntimePolicy};
 use mantra_types::{OdeGradientRealization, Result};
 
@@ -202,13 +203,24 @@ pub fn refuse_ode_gradient_unless_read(
     if !variational {
         mantra_information::checkpointed_adjoint::refuse_unless_fixed_effects(plan, entry_point)?;
     }
+    if ExplicitAdjoint::is_declared(policy.generic_ode_solver) {
+        return match ExplicitAdjoint::refusal(plan, policy.generic_ode_solver) {
+            Some(reason) => Err(mantra_types::MantraError::Unsupported(format!(
+                "{entry_point}: the checkpointed adjoint (`--ode-gradient checkpointed_adjoint`) \
+                 does not cover this plan on an explicit first-order stepper: {reason}; it does on \
+                 `bdf`, or the forward sensitivities (`--ode-gradient forward`) do"
+            ))),
+            None => Ok(()),
+        };
+    }
     if !matches!(plan.kernel, mantra_model::CompiledComponent::GenericOde(_))
         || !plan.is_numerically_integrated(policy.generic_ode_solver.backend)
         || policy.generic_ode_solver.first_order != mantra_model::GenericOdeSolverMethod::Bdf
     {
         return Err(mantra_types::MantraError::Validation(format!(
             "{entry_point}: the checkpointed adjoint (`--ode-gradient checkpointed_adjoint`, issue \
-             #329) differentiates a generic_ode integrated by bdf; this plan is not solved so"
+             #329) differentiates a generic_ode integrated by bdf, tsit45_jet or vern7_jet at first \
+             order; this plan is not solved so"
         )));
     }
     Ok(())
