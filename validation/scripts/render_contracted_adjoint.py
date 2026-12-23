@@ -81,6 +81,83 @@ def accuracy_block(report):
     return table(["rtol", "atol", *(label(r) for r in ROUTES[:2])], ["---:"] * 4, rows)
 
 
+TOLERANCE_NAMES = {"default": "1e-8/1e-10", "ferx": "1e-11/1e-13"}
+
+
+def conventional_rows(report):
+    """[(case, tolerance, optimizer, {realization: row}, FeRx's row or None)] in the report's order."""
+    from ode_solver_cost import FERX_PAIRS, INTEGRATOR
+
+    ferx = {(r["case"], r["tolerance"], r["optimizer"]): r for r in report["ferx"]["rows"]}
+    out = {}
+    for row in report["rows"]:
+        out.setdefault((row["case"], row["tolerance"], row["optimizer"]), {})[row["realization"]] = row
+    return [(*key, rows, None if key[0] in INTEGRATOR else ferx[(key[0], key[1], FERX_PAIRS[key[2]])])
+            for key, rows in out.items()]
+
+
+def conventional_block(report):
+    from evidence_provenance import describe
+
+    cells = conventional_rows(report)
+    names = list(cells[0][3])
+    rows = []
+    for case, tolerance, optimizer, arms, ferx in cells:
+        base = arms["default"]["objective"]
+        rows.append([f"`{case}`", TOLERANCE_NAMES[tolerance], f"`{optimizer}`",
+                     *("refused" if "failed" in arms[n] else
+                       f"{1e3 * arms[n]['wall_seconds']:.0f} ({arms[n]['iterations']})" for n in names),
+                     f"{1e3 * ferx['wall_seconds']:.0f} ({ferx['iterations']})" if ferx else "not comparable",
+                     f"{max(abs(a['objective'] - base) for a in arms.values() if 'failed' not in a):.1e}"])
+    shapes = "; ".join(f"`{case}` has {s['structural_parameters']} structural parameters and "
+                       f"{s['random_effects']} random effects" for case, s in report["cases"].items())
+    return (f"Computed at {describe(report)}, one thread, load average "
+            f"{report['load_average_at_start'][0]:.1f} at the start. {shapes}.\n\n"
+            "Median milliseconds of a whole fit (iterations):\n\n"
+            + table(["case", "ODE tolerances", "optimizer", *names, "FeRx",
+                     "largest difference in objective among MANTRA's fits"],
+                    [":---", "---:", ":---"] + ["---:"] * (len(names) + 2), rows))
+
+
+def conventional_figure(report, path):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+
+    import dashboard_style as style
+
+    style.use()
+    cells = conventional_rows(report)
+    names = list(cells[0][3])
+    colours = dict(zip(names, (style.TEXT_MUTED, style.ORANGE, style.PURPLE, style.BLUE, style.TEAL), strict=True))
+    cases = list(report["cases"])
+    fig, axes = plt.subplots(1, len(cases), figsize=(13, 5.2))
+    width = 0.8 / len(names)
+    for axis, case in zip(axes, cases):
+        here = [c for c in cells if c[0] == case]
+        for i, (_, _, _, arms, ferx) in enumerate(here):
+            for k, name in enumerate(names):
+                if "failed" not in arms[name]:
+                    axis.bar(i + (k - (len(names) - 1) / 2) * width, arms[name]["wall_seconds"], width,
+                             color=colours[name], label=name if i == 0 else None)
+            if ferx:
+                axis.plot([i - 0.42, i + 0.42], [ferx["wall_seconds"]] * 2, color=style.PINK, lw=2)
+        axis.set_xticks(range(len(here)), [f"{c[2]}\n{TOLERANCE_NAMES[c[1]]}" for c in here])
+        axis.set_xlabel("optimizer and ODE tolerances")
+        axis.set_title(case)
+        axis.grid(True, axis="y")
+        axis.set_axisbelow(True)
+    axes[0].set_ylabel("whole fit, one thread (s, median)")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend([*handles, Line2D([], [], color=style.PINK, lw=2)], [*labels, "FeRx (integrates only mm_oral_ode)"],
+               loc="lower center", ncols=3, frameon=False)
+    fig.tight_layout(rect=(0, 0.13, 1, 1))
+    fig.savefig(path, dpi=130, metadata={"Date": None} if path.suffix == ".svg" else None)
+    plt.close(fig)
+
+
 def decision_block(report):
     decision, load = report["decision"], report["load_average"]
     parts = decision["parts"]
@@ -164,12 +241,15 @@ def main():
         return
     study = args.root / "validation/contracted_adjoint"
     report = json.loads((study / "reports/contracted_adjoint.json").read_text())
+    conventional = json.loads((study / "reports/conventional.json").read_text())
     render(study / "README.md", {
+        "conventional": conventional_block(conventional),
         "decision": decision_block(report), "times": times_block(report),
         "counts": counts_block(report), "accuracy": accuracy_block(report),
     }, args.check, COMMAND)
     if not args.check:
         figure(report, study / "assets/contracted-adjoint.svg")
+        conventional_figure(conventional, study / "assets/conventional-fits.svg")
 
 
 if __name__ == "__main__":

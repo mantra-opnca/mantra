@@ -104,13 +104,26 @@ solved again from the prior mean at every difference (A3), the direct, log-deter
 mode-correction terms each against the existing route's (A4), and equal bytes at 1, 2 and 8 threads
 (A5).
 
+## Whole fits of conventional models, beside FeRx
+
+The question above is about networks. These are ordinary population models, timed as issue #437 timed
+them ([`validation/ode_solver_cost`](../ode_solver_cost)): the same inputs and starts, with FeRx in the
+same sitting. This part was added after the decision and has no rule. `forward` is MANTRA's plain
+gradient route on the stepper named, and `factored` the declared factored joint pass, its fastest
+before this one. FeRx solves `warfarin_ode_laplace` in closed form and integrates only `mm_oral_ode`.
+
+![Time of a whole fit by gradient route, with FeRx](assets/conventional-fits.svg)
+
+<!-- conventional:start -->
+<!-- conventional:end -->
+
 ## Limits
 
 - **This is the gradient call, not a fit.** The rule compares gradient calls that start from modes
   already found. A fit also searches every subject's mode at each point, on the same code under every
   route, and on these models that search costs more than the contracted gradient. The column "ratio
-  from cold modes" holds one search and one gradient, and shows how much of the gain is left. No whole
-  fit was timed.
+  from cold modes" holds one search and one gradient, and shows how much of the gain is left. The
+  whole fits timed above are of conventional models.
 - The preprint that proposed the method (doi 10.64898/2026.12.17.774778) could not be fetched and was
   not read. The identities were derived here.
 - One model family, two compartments and eight subjects. Nothing is claimed for stiff systems, where
@@ -121,4 +134,5 @@ mode-correction terms each against the existing route's (A4), and equal bytes at
 
 ```sh
 just on-demand contracted-adjoint
+just on-demand contracted-adjoint-conventional   # needs the FeRx harness built
 ```

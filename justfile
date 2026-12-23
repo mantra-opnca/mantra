@@ -3781,6 +3781,13 @@ contracted-adjoint:
     python3 validation/scripts/contracted_adjoint_evidence.py
     python3 validation/scripts/render_contracted_adjoint.py .
 
+# Issue #455: whole fits of two conventional ODE models under the contracted adjoint and the other gradient routes,
+# one thread, beside FeRx in the same sitting (about 5 minutes; needs the FeRx harness built and a quiet machine).
+contracted-adjoint-conventional:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/contracted_adjoint_conventional.py .
+    python3 validation/scripts/render_contracted_adjoint.py .
+
 # Issue #103: the in-RHS scaling study as validation/neural_fit_scaling/predeclared_in_rhs.json declares
 # it: networks reading the state inside a generic_ode right-hand side, the network_forward gradient
 # against the forward-jet adjoint and the full closure at 33, 67, 265 and 981 weights, then lbfgs fits.

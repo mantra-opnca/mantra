@@ -746,6 +746,9 @@
   "nested-period-recovery-smoke": {
    "class": "core"
   },
+  "contracted-adjoint-conventional": {
+   "class": "record"
+  },
   "contracted-adjoint": {
    "class": "heavy"
   },
