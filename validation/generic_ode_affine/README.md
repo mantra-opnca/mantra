@@ -55,11 +55,11 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 <!-- generated:affine-survey-summary:begin -->
 | verdict | packages |
 |:--|--:|
-| affine | 34 |
+| affine | 35 |
 | affine, with constant input | 43 |
 | not affine | 90 |
 | does not compile | 3 |
-| **total** | 170 |
+| **total** | 171 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -97,6 +97,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `fixtures/reactions/reversible.model.json` | 2 | affine | 4 rates, 0 constant terms |
 | `fixtures/two_compartment_iv_bolus.model.json` | 2 | affine | 4 rates, 0 constant terms |
 | `fixtures/two_compartment_iv_bolus_correlated_etas.model.json` | 2 | affine | 4 rates, 0 constant terms |
+| `validation/adppk_binding/fixtures/pooled.model.json` | 3 | affine | 5 rates, 0 constant terms |
 | `validation/calibration_ladder/fixtures/tier0_normal_intercept_initial.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/calibration_ladder/fixtures/tier0_normal_intercept_truth.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/calibration_ladder/fixtures/tier6_mm_oral_sparse_initial.model.json` | 2 | not affine | state in a denominator in dCentral/dt |

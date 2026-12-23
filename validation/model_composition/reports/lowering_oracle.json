@@ -817,6 +817,20 @@
     },
     {
       "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/adppk_binding/fixtures/single.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved fixed parameter or covariate CRCL",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
         "intravenous bolus"
       ],
       "compartments": [

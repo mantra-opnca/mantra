@@ -397,7 +397,7 @@
       "positions": [],
       "renders": 6,
       "stats": [],
-      "title": "full observed Laplace Hessian \u00b7 declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+      "title": "Metric spectrum",
       "valid": true
     },
     {
@@ -3957,7 +3957,7 @@
       "valid": true
     }
   ],
-  "head": "c17c5a82b3b940d8e177e6991a93699f22312ce3",
+  "head": "96271c872c001b35423028b7bb30f95037bed022",
   "migration": {
     "layers": 3,
     "migrated": true,
@@ -4300,5 +4300,5 @@
     "dark",
     "print"
   ],
-  "working_tree_dirty": true
+  "working_tree_dirty": false
 }

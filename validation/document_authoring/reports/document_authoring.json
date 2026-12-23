@@ -1642,8 +1642,8 @@
           "bind-data --binding",
           "project add-data --binding"
         ],
-        "fields": 147,
-        "described_fields": 147
+        "fields": 156,
+        "described_fields": 156
       },
       {
         "key": "data-binding-report",
@@ -1657,6 +1657,39 @@
         "consumers": [],
         "fields": 65,
         "described_fields": 19
+      },
+      {
+        "key": "adppk-import",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone",
+          "context"
+        ],
+        "context": [
+          "data",
+          "unit_definitions"
+        ],
+        "consumers": [
+          "bind-data --adppk-request"
+        ],
+        "fields": 252,
+        "described_fields": 225
+      },
+      {
+        "key": "adppk-import-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 250,
+        "described_fields": 213
       },
       {
         "key": "identifiability-request",
@@ -1795,8 +1828,66 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 1254,
-        "described_fields": 593
+        "fields": 1307,
+        "described_fields": 627
+      },
+      {
+        "key": "network-edit",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "model apply-network --request"
+        ],
+        "fields": 336,
+        "described_fields": 151
+      },
+      {
+        "key": "network-replay-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "propose-effect replay --request"
+        ],
+        "fields": 37,
+        "described_fields": 30
+      },
+      {
+        "key": "network-proposals",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "propose-effect replay --proposals"
+        ],
+        "fields": 345,
+        "described_fields": 156
+      },
+      {
+        "key": "network-replay-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 138,
+        "described_fields": 80
       },
       {
         "key": "population-description",
@@ -3578,8 +3669,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 1256,
-        "described_fields": 618
+        "fields": 1309,
+        "described_fields": 652
       },
       {
         "key": "data-artifact",
@@ -3814,8 +3905,8 @@
         "consumers": [
           "screen-models --request"
         ],
-        "fields": 2127,
-        "described_fields": 1192
+        "fields": 2159,
+        "described_fields": 1218
       },
       {
         "key": "covariate-screening-request",
@@ -3844,8 +3935,8 @@
         "consumers": [
           "search-covariates --request"
         ],
-        "fields": 122,
-        "described_fields": 84
+        "fields": 127,
+        "described_fields": 89
       },
       {
         "key": "frem-construction-request",
@@ -3980,8 +4071,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 3088,
-        "described_fields": 1365
+        "fields": 3141,
+        "described_fields": 1399
       },
       {
         "key": "screening-candidate-graph",
@@ -3993,8 +4084,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 1524,
-        "described_fields": 827
+        "fields": 1577,
+        "described_fields": 861
       },
       {
         "key": "project-archive",
@@ -4576,8 +4667,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 3115,
-        "described_fields": 1724
+        "fields": 3286,
+        "described_fields": 1835
       },
       {
         "key": "fit-stage-request",
@@ -4606,8 +4697,8 @@
         "consumers": [
           "project tune --request"
         ],
-        "fields": 1243,
-        "described_fields": 618
+        "fields": 1296,
+        "described_fields": 652
       },
       {
         "key": "tuning-plan",
@@ -4658,8 +4749,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 3064,
-        "described_fields": 1697
+        "fields": 3235,
+        "described_fields": 1808
       },
       {
         "key": "first-order-evaluation",
@@ -4960,80 +5051,80 @@
       {
         "keyword": "$defs",
         "supported": true,
-        "nodes": 237,
-        "entries": 237
+        "nodes": 243,
+        "entries": 243
       },
       {
         "keyword": "$id",
         "supported": true,
-        "nodes": 243,
-        "entries": 243
+        "nodes": 249,
+        "entries": 249
       },
       {
         "keyword": "$ref",
         "supported": true,
-        "nodes": 12312,
-        "entries": 237
+        "nodes": 12942,
+        "entries": 243
       },
       {
         "keyword": "$schema",
         "supported": true,
-        "nodes": 243,
-        "entries": 243
+        "nodes": 249,
+        "entries": 249
       },
       {
         "keyword": "additionalProperties",
         "supported": true,
-        "nodes": 10214,
-        "entries": 236
+        "nodes": 10768,
+        "entries": 242
       },
       {
         "keyword": "anyOf",
         "supported": true,
-        "nodes": 2522,
-        "entries": 162
+        "nodes": 2600,
+        "entries": 167
       },
       {
         "keyword": "const",
         "supported": true,
-        "nodes": 10062,
-        "entries": 240
+        "nodes": 10540,
+        "entries": 246
       },
       {
         "keyword": "default",
         "supported": true,
-        "nodes": 1389,
-        "entries": 104
+        "nodes": 1425,
+        "entries": 110
       },
       {
         "keyword": "description",
         "supported": true,
-        "nodes": 26092,
-        "entries": 243
+        "nodes": 27339,
+        "entries": 249
       },
       {
         "keyword": "enum",
         "supported": true,
-        "nodes": 1002,
-        "entries": 163
+        "nodes": 1051,
+        "entries": 168
       },
       {
         "keyword": "format",
         "supported": true,
-        "nodes": 10663,
-        "entries": 219
+        "nodes": 10964,
+        "entries": 225
       },
       {
         "keyword": "format:double",
         "supported": true,
-        "nodes": 6997,
-        "entries": 185
+        "nodes": 7159,
+        "entries": 191
       },
       {
         "keyword": "format:int32",
         "supported": true,
-        "nodes": 52,
-        "entries": 35
+        "nodes": 55,
+        "entries": 36
       },
       {
         "keyword": "format:int64",
@@ -5050,8 +5141,8 @@
       {
         "keyword": "format:uint",
         "supported": true,
-        "nodes": 2881,
-        "entries": 174
+        "nodes": 3000,
+        "entries": 179
       },
       {
         "keyword": "format:uint16",
@@ -5062,14 +5153,14 @@
       {
         "keyword": "format:uint32",
         "supported": true,
-        "nodes": 169,
-        "entries": 53
+        "nodes": 175,
+        "entries": 57
       },
       {
         "keyword": "format:uint64",
         "supported": true,
-        "nodes": 522,
-        "entries": 112
+        "nodes": 533,
+        "entries": 116
       },
       {
         "keyword": "format:uint8",
@@ -5080,13 +5171,13 @@
       {
         "keyword": "items",
         "supported": true,
-        "nodes": 4869,
-        "entries": 228
+        "nodes": 5065,
+        "entries": 234
       },
       {
         "keyword": "maxItems",
         "supported": true,
-        "nodes": 143,
+        "nodes": 147,
         "entries": 54
       },
       {
@@ -5098,20 +5189,20 @@
       {
         "keyword": "minItems",
         "supported": true,
-        "nodes": 143,
+        "nodes": 147,
         "entries": 54
       },
       {
         "keyword": "minimum",
         "supported": true,
-        "nodes": 3603,
-        "entries": 203
+        "nodes": 3739,
+        "entries": 209
       },
       {
         "keyword": "oneOf",
         "supported": true,
-        "nodes": 2562,
-        "entries": 207
+        "nodes": 2660,
+        "entries": 213
       },
       {
         "keyword": "patternProperties",
@@ -5122,32 +5213,32 @@
       {
         "keyword": "prefixItems",
         "supported": true,
-        "nodes": 55,
+        "nodes": 59,
         "entries": 24
       },
       {
         "keyword": "properties",
         "supported": true,
-        "nodes": 10886,
-        "entries": 243
+        "nodes": 11392,
+        "entries": 249
       },
       {
         "keyword": "required",
         "supported": true,
-        "nodes": 10579,
-        "entries": 243
+        "nodes": 11082,
+        "entries": 249
       },
       {
         "keyword": "title",
         "supported": true,
-        "nodes": 272,
-        "entries": 243
+        "nodes": 278,
+        "entries": 249
       },
       {
         "keyword": "type",
         "supported": true,
-        "nodes": 50238,
-        "entries": 243
+        "nodes": 52356,
+        "entries": 249
       },
       {
         "keyword": "unevaluatedProperties",

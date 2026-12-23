@@ -96,8 +96,43 @@
           "argument": "binding"
         }
       ],
-      "fields": 147,
-      "described_fields": 147
+      "fields": 156,
+      "described_fields": 156
+    },
+    {
+      "key": "adppk-import",
+      "schema_id": "mantra.adppk-import/v1alpha1",
+      "title": "MANTRA CDISC ADPPK import request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_data::adppk::request::AdppkImportRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": true,
+        "migrate": false
+      },
+      "context": [
+        {
+          "name": "data",
+          "description": "the ADPPK-shaped CSV the request imports: imported in memory, nothing written (columns, codes, every row's state and every refusal)"
+        },
+        {
+          "name": "unit_definitions",
+          "description": "the mantra.unit-definitions document the request names by digest"
+        }
+      ],
+      "consumers": [
+        {
+          "command": "bind-data",
+          "argument": "adppk_request"
+        }
+      ],
+      "fields": 252,
+      "described_fields": 225
     },
     {
       "key": "identifiability-request",
@@ -223,6 +258,81 @@
       ],
       "fields": 27,
       "described_fields": 9
+    },
+    {
+      "key": "network-edit",
+      "schema_id": "mantra.network-edit/v1alpha1",
+      "title": "MANTRA network edit",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_authoring::network_edit::NetworkEdit",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "model apply-network",
+          "argument": "request"
+        }
+      ],
+      "fields": 336,
+      "described_fields": 151
+    },
+    {
+      "key": "network-replay-request",
+      "schema_id": "mantra.network-replay-request/v1alpha1",
+      "title": "MANTRA network replay request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_effect_discovery::replay::ReplayRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "propose-effect replay",
+          "argument": "request"
+        }
+      ],
+      "fields": 37,
+      "described_fields": 30
+    },
+    {
+      "key": "network-proposals",
+      "schema_id": "mantra.network-proposals/v1alpha1",
+      "title": "MANTRA network proposals",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_effect_discovery::replay::NetworkProposals",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "propose-effect replay",
+          "argument": "proposals"
+        }
+      ],
+      "fields": 345,
+      "described_fields": 156
     },
     {
       "key": "population-description",
@@ -1550,8 +1660,8 @@
           "argument": "request"
         }
       ],
-      "fields": 2127,
-      "described_fields": 1192
+      "fields": 2159,
+      "described_fields": 1218
     },
     {
       "key": "covariate-screening-request",
@@ -1600,8 +1710,8 @@
           "argument": "request"
         }
       ],
-      "fields": 122,
-      "described_fields": 84
+      "fields": 127,
+      "described_fields": 89
     },
     {
       "key": "frem-construction-request",
@@ -2042,8 +2152,8 @@
           "argument": "request"
         }
       ],
-      "fields": 1243,
-      "described_fields": 618
+      "fields": 1296,
+      "described_fields": 652
     },
     {
       "key": "step-analysis",
@@ -2088,74 +2198,74 @@
     {
       "keyword": "$defs",
       "supported": true,
-      "nodes": 70,
-      "entries": 70
+      "nodes": 74,
+      "entries": 74
     },
     {
       "keyword": "$id",
       "supported": true,
-      "nodes": 72,
-      "entries": 72
+      "nodes": 76,
+      "entries": 76
     },
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 3537,
-      "entries": 70
+      "nodes": 3926,
+      "entries": 74
     },
     {
       "keyword": "$schema",
       "supported": true,
-      "nodes": 72,
-      "entries": 72
+      "nodes": 76,
+      "entries": 76
     },
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 3093,
-      "entries": 72
+      "nodes": 3456,
+      "entries": 76
     },
     {
       "keyword": "anyOf",
       "supported": true,
-      "nodes": 766,
-      "entries": 50
+      "nodes": 802,
+      "entries": 53
     },
     {
       "keyword": "const",
       "supported": true,
-      "nodes": 3359,
-      "entries": 70
+      "nodes": 3694,
+      "entries": 74
     },
     {
       "keyword": "default",
       "supported": true,
-      "nodes": 638,
-      "entries": 44
+      "nodes": 644,
+      "entries": 48
     },
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 7554,
-      "entries": 72
+      "nodes": 8165,
+      "entries": 76
     },
     {
       "keyword": "enum",
       "supported": true,
-      "nodes": 320,
-      "entries": 54
+      "nodes": 347,
+      "entries": 57
     },
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 2443,
-      "entries": 66
+      "nodes": 2537,
+      "entries": 70
     },
     {
       "keyword": "format:double",
       "supported": true,
-      "nodes": 1752,
-      "entries": 64
+      "nodes": 1812,
+      "entries": 68
     },
     {
       "keyword": "format:int32",
@@ -2172,20 +2282,20 @@
     {
       "keyword": "format:uint",
       "supported": true,
-      "nodes": 515,
-      "entries": 52
+      "nodes": 540,
+      "entries": 55
     },
     {
       "keyword": "format:uint32",
       "supported": true,
-      "nodes": 36,
-      "entries": 12
+      "nodes": 41,
+      "entries": 15
     },
     {
       "keyword": "format:uint64",
       "supported": true,
-      "nodes": 115,
-      "entries": 35
+      "nodes": 119,
+      "entries": 38
     },
     {
       "keyword": "format:uint8",
@@ -2196,8 +2306,8 @@
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 921,
-      "entries": 67
+      "nodes": 999,
+      "entries": 71
     },
     {
       "keyword": "maxItems",
@@ -2220,38 +2330,38 @@
     {
       "keyword": "minimum",
       "supported": true,
-      "nodes": 670,
-      "entries": 54
+      "nodes": 704,
+      "entries": 58
     },
     {
       "keyword": "oneOf",
       "supported": true,
-      "nodes": 842,
-      "entries": 65
+      "nodes": 897,
+      "entries": 69
     },
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 3395,
-      "entries": 72
+      "nodes": 3738,
+      "entries": 76
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 3278,
-      "entries": 72
+      "nodes": 3620,
+      "entries": 76
     },
     {
       "keyword": "title",
       "supported": true,
-      "nodes": 79,
-      "entries": 72
+      "nodes": 83,
+      "entries": 76
     },
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 13052,
-      "entries": 72
+      "nodes": 14217,
+      "entries": 76
     },
     {
       "keyword": "uniqueItems",

@@ -228,6 +228,15 @@
       "constant_terms": 0
     },
     {
+      "path": "validation/adppk_binding/fixtures/pooled.model.json",
+      "model": "adppk-pooled-parent-metabolite",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 5,
+      "constant_terms": 0
+    },
+    {
       "path": "validation/calibration_ladder/fixtures/tier0_normal_intercept_initial.model.json",
       "model": "tier0-normal-normal-random-intercept",
       "compartments": 1,

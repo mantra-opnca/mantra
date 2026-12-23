@@ -35,7 +35,7 @@ Regenerate with `python3 validation/scripts/plotting_evidence.py .` (part of `ju
 | Renders (3 themes x SVG and PNG) | 216 |
 | Byte-identical on a second render | 216 / 216 |
 | Rendering record names the file's digest | 216 / 216 |
-| MANTRA revision | a working tree based at `c17c5a82b3` with uncommitted changes to the code |
+| MANTRA revision | `96271c872c` |
 <!-- summary:end -->
 
 ## Figures
@@ -293,7 +293,7 @@ realisations as its half-eye.
 | `residual_histogram` | CWRES distribution | `rect`, `line` | `histogram` | — | — | yes | 6/6 |
 | `residual_qq` | Normal QQ of CWRES | `point`, `reference` | `normal_qq`, `qq_line` | — | — | yes | 6/6 |
 | `ridgeline` | Cmax by dose | `polygon` | `density` | — | — | yes | 6/6 |
-| `spectrum` | full observed Laplace Hessian · declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky | `point`, `line` | — | — | — | yes | 6/6 |
+| `spectrum` | Metric spectrum | `point`, `line` | — | — | — | yes | 6/6 |
 | `stacked` | Responders by arm | `polygon` | — | `stack` | discrete | yes | 6/6 |
 | `tiles` | Correlation of the estimates | `polygon`, `text` | — | — | continuous | yes | 6/6 |
 | `tiles_contours` | Response over two doses | `rect`, `line` | `isolines` | — | continuous | yes | 6/6 |
@@ -314,7 +314,7 @@ realisations as its half-eye.
 | ![Cmax by dose](assets/catalog_histogram.png) | ![Cmax by dose](assets/catalog_jitter.png) |
 | ![Trough before and after](assets/catalog_paired.png) | ![Normal QQ of CWRES](assets/catalog_qq.png) |
 | ![CWRES distribution](assets/catalog_residual_histogram.png) | ![Normal QQ of CWRES](assets/catalog_residual_qq.png) |
-| ![Cmax by dose](assets/catalog_ridgeline.png) | ![full observed Laplace Hessian · declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky](assets/catalog_spectrum.png) |
+| ![Cmax by dose](assets/catalog_ridgeline.png) | ![Metric spectrum](assets/catalog_spectrum.png) |
 | ![Responders by arm](assets/catalog_stacked.png) | ![Correlation of the estimates](assets/catalog_tiles.png) |
 | ![Response over two doses](assets/catalog_tiles_contours.png) | ![AUC sensitivity](assets/catalog_tornado.png) |
 | ![Simulated trajectories](assets/catalog_trajectories.png) | ![Cmax by dose](assets/catalog_violin.png) |
