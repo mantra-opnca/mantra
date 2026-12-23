@@ -244,7 +244,7 @@ fn a_click_selects_what_is_under_it_and_the_wheel_scrolls_without_moving_the_foc
     assert_eq!(s.app.focus, Focus::Events);
     assert_eq!(s.app.events_cursor, 3);
     // The table's header is no row.
-    let (x, y) = s.at("subject      time");
+    let (x, y) = s.at("state        value");
     s.act(Action::Click(x, y));
     assert_eq!(s.app.events_cursor, 3);
 
@@ -257,7 +257,7 @@ fn a_click_selects_what_is_under_it_and_the_wheel_scrolls_without_moving_the_foc
     s.act(Action::WheelUp(x, y + 2));
     assert_eq!(s.app.details_scroll, 0);
     // Over the table it moves the cursor.
-    let (x, y) = s.at("subject      time");
+    let (x, y) = s.at("state        value");
     s.act(Action::WheelDown(x, y + 1));
     assert_eq!(s.app.events_cursor, 6);
 
@@ -316,4 +316,72 @@ fn a_palette_suggestion_is_filled_by_a_click_and_the_new_actions_have_script_nam
         assert_eq!(Action::parse(&name), Some(action), "{name}");
     }
     assert_eq!(Action::parse("click:12"), None);
+}
+
+/// `@` in a panel is the agent's key, and a proposal clicked is `accept N` typed, never run:
+/// the mouse reaches the agent's commands only through the palette's own Enter.
+#[cfg(unix)]
+#[test]
+fn the_agents_key_opens_the_palette_for_a_question_and_a_clicked_proposal_is_filled_never_run() {
+    let mut s = Session::open(vec![
+        root().join("validation/basic/fixtures/simple_initial.model.json"),
+        root().join("validation/basic/fixtures/simple_population.events.json"),
+    ]);
+    // With no agent the key still opens the palette, and says how to have one.
+    s.app.focus = Focus::Plot;
+    s.act(Action::Char('@'));
+    assert_eq!(s.app.focus, Focus::Palette);
+    assert_eq!(s.app.palette.input, "@");
+    assert!(s.app.status.contains("--agent CMD"), "{}", s.app.status);
+    s.act(Action::Escape);
+
+    s.app.agent = Some(
+        mantra_tui::agent::AgentConfig::parse(
+            &PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/fake-agent")
+                .display()
+                .to_string(),
+        )
+        .unwrap(),
+    );
+    // The empty palette names the agent among what it takes.
+    s.app.focus = Focus::Palette;
+    let lines = s.draw();
+    assert!(
+        lines[2].contains("or @ and a question for the agent"),
+        "{}",
+        lines[2]
+    );
+    s.app.focus = Focus::Plot;
+    s.act(Action::Char('@'));
+    assert!(s.app.status.contains("Enter asks it"), "{}", s.app.status);
+    s.keys("propose a plan");
+    s.act(Action::Enter);
+    let start = std::time::Instant::now();
+    while s.app.agent_waiting.is_some() {
+        s.app.handle(Action::Tick);
+        assert!(start.elapsed().as_secs() < 30, "{}", s.app.status);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    // The second proposal's rationale row: its number is the numbered row above it.
+    let (x, y) = s.at("why: the records first");
+    let before = s.app.view;
+    s.act(Action::Click(x, y));
+    assert_eq!(s.app.focus, Focus::Palette);
+    assert_eq!(s.app.palette.input, "accept 2");
+    assert_eq!(s.app.view, before, "nothing ran");
+    let exchange = s.app.exchange.as_ref().unwrap();
+    assert!(
+        matches!(
+            exchange.proposals[1].status,
+            mantra_tui::agent::ProposalStatus::Pending
+        ),
+        "the click accepted nothing"
+    );
+    // A click on the message above the proposals fills nothing.
+    s.act(Action::Escape);
+    s.app.palette.clear();
+    let (x, y) = s.at("Fit with a small budget");
+    s.act(Action::Click(x, y));
+    assert!(s.app.palette.input.is_empty(), "{}", s.app.palette.input);
 }

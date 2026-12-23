@@ -295,10 +295,12 @@ fn the_timeline_is_one_lane_per_record_state() {
     assert!(!dose_lane.contains('○'), "{dose_lane}");
     let marks: Vec<&String> = shown.iter().filter(|l| l.contains("○○")).collect();
     assert_eq!(marks.len(), 1, "{}", shown.join("\n"));
+    // The lane's word is beside its marks, on their row or the one next to it.
+    let marks_row = shown.iter().position(|l| l.contains("○○")).unwrap();
     assert!(
-        marks[0].contains("│            ○") || !marks[0].contains("observed"),
+        observed_rows[0].abs_diff(marks_row) <= 1,
         "{}",
-        marks[0]
+        shown.join("\n")
     );
     assert!(shown
         .iter()

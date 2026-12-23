@@ -1,7 +1,7 @@
 //! The inspector: what the selected artifact says about itself, section by section, with the
 //! objective and every quantity under its own name.
 
-use super::{fmt_num, heading, kv, kv_styled, panel, short_hash};
+use super::{fmt_num, heading, kv, kv_styled, short_hash};
 use crate::app::{App, Focus};
 use crate::open::Opened;
 use crate::theme::{kind_of_status, StateKind};
@@ -715,22 +715,65 @@ fn fit_lines(
     }
     record_lines(out, fit, app);
     out.push(heading("Parameters", theme));
+    // Columns as wide as what they hold: the name gives way (its middle) only where the
+    // panel cannot hold the row, and a table with no RSE has no RSE column.
+    let table: Vec<[String; 4]> = fit
+        .parameters()
+        .iter()
+        .map(|parameter| {
+            [
+                app.shown(&parameter.id),
+                fmt_num(parameter.value),
+                uncertainty
+                    .and_then(|u| u.percent_rse.get(&parameter.id))
+                    .map(|r| format!("{r:.1}"))
+                    .unwrap_or_else(|| theme.glyph("—", "-").into()),
+                parameter.unit_symbol().unwrap_or_default(),
+            ]
+        })
+        .collect();
+    let widest = |column: usize, header: &str| {
+        table
+            .iter()
+            .map(|row| super::display_width(&row[column]))
+            .max()
+            .unwrap_or(0)
+            .max(header.len())
+    };
+    let with_rse = uncertainty.is_some_and(|u| !u.percent_rse.is_empty());
+    let estimate_width = widest(1, "estimate");
+    let rse_width = if with_rse { widest(2, "rse%") + 1 } else { 0 };
+    let unit_width = widest(3, "unit");
+    let panel_width = match app.regions.details.get().width {
+        0 => 34,
+        width => width.saturating_sub(2) as usize,
+    };
+    let name_width = widest(0, "name")
+        .min(panel_width.saturating_sub(estimate_width + rse_width + unit_width + 3))
+        .max(6);
+    let row = |cells: [&str; 4]| {
+        let rse = if with_rse {
+            format!("{:>rse_width$}", cells[2])
+        } else {
+            String::new()
+        };
+        format!(
+            "{:<name_width$} {:>estimate_width$}{rse}  {}",
+            super::clip_middle(cells[0], name_width, theme),
+            cells[1],
+            cells[3]
+        )
+        .trim_end()
+        .to_string()
+    };
     out.push(Line::from(Span::styled(
-        format!("{:<12} {:>12} {:>8}  unit", "name", "estimate", "rse%"),
+        row(["name", "estimate", "rse%", "unit"]),
         theme.dim(),
     )));
-    for parameter in fit.parameters() {
-        let rse = uncertainty
-            .and_then(|u| u.percent_rse.get(&parameter.id))
-            .map(|r| format!("{r:.1}"))
-            .unwrap_or_else(|| "—".into());
-        out.push(Line::from(format!(
-            "{:<12} {:>12} {:>8}  {}",
-            app.shown(&parameter.id),
-            fmt_num(parameter.value),
-            rse,
-            parameter.unit_symbol().unwrap_or_default()
-        )));
+    for cells in &table {
+        out.push(Line::from(row([
+            &cells[0], &cells[1], &cells[2], &cells[3],
+        ])));
     }
     if let Some(uncertainty) = uncertainty {
         out.push(heading("Uncertainty", theme));
@@ -1252,7 +1295,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
             app.theme.glyph("↓", "down")
         )
     });
-    let mut block = panel(title, context, focused, &app.theme);
+    let mut block = super::panel_fit(title, context, focused, &app.theme, area.width);
     if let Some(more) = more {
         block = block.title_bottom(
             ratatui::text::Line::from(ratatui::text::Span::styled(more, app.theme.dim()))

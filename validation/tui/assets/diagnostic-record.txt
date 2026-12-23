@@ -1,45 +1,45 @@
- mantra ui │ comparison · A reference import-20261017-120000-0001 vs B candidate import-20261017-120000-0004 (1 of 1) · compare: es… v0.1.0
+ mantra ui │ comparison · A reference import-20261017-120000-0001 vs…idate import-20261017-120000-0004 (1 of 1) · compare: estimates v0.1.0
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│>                                                                                                                                         │
-│▸ 1 open       open a bundle, a model and events pair, a fit output, a progress file or a jobs root (PATH [EVENTS])                       │
-│  2 refresh    re-read every opened path                                                                                                  │
-│  3 runs       focus the run list                                                                                                         │
-│  4 events     focus the event table                                                                                                      │
-│  5 plot       show a plot: observations, timeline, fit (the trace), simulation, residuals or shrinkage (observations|timeline|fit|simul… │
-│  6 plotset    show a project plotset's figures in turn (figure next/prev); `render` draws it first, recording the figures that changed … │
+│> type a command: fit, open, compare, model, decide, help · Enter lists every one · Tab to the panels, where keys like m, C and n act     │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-┌ RUNS ──────────── 4 of 4 ┐┌ ESTIMATES: B IMPORT-20261017-120000-0004 RELATIVE TO A IMPORT-20261017┐┌ COMPARISON ───────────────── A vs B ┐
-│  001 ✓ comple┌ diagnostic record · y copy · f full form · Esc closes ─────────────────────────────────────────────────────┐              │
-│      import… │{                                                                                                           │              │
-│  002 △ partia│  "schema_version": "mantra.ui-diagnostic/v1alpha1",                                                        │0001          │
-│      import… │  "workspace_version": "0.1.0",                                                                             │              │
-│  003 ✓ comple│  "full": false,                                                                                            │0004 (1 of 1  │
-│      import… │  "redaction": "paths are file names, subject ids and typed text are withheld; no record value is included",│              │
-│▸ 004 ✓ comple│  "terminal": {                                                                                             │he candidate  │
-│      import… │    "color": "none",                                                                                        │              │
-│              │    "columns": 140,                                                                                         │              │
-│              │    "glyphs": true,                                                                                         │0004: B, the  │
-│              │    "rows": 45                                                                                              │              │
-│              │  },                                                                                                        │surate        │
+┌ RUNS ─────── 4 of 4 · as opened ┐┌ ESTIMATES: B IMPORT-20261017-120000-0004 RELATIVE TO A IMPORT-…┐┌ COMPARISON ───────────────── A vs B ┐
+│  001 import-2┌ diagnostic record · y copy · f full form · Esc closes ─────────────────────────────────────────────────────┐              █
+│    A ref ✓ co│{                                                                                                           █              █
+│      fit · 20│  "schema_version": "mantra.ui-diagnostic/v1alpha1",                                                        █0-0001        █
+│  002 import-2│  "workspace_version": "0.1.0",                                                                             █              █
+│      △ partia│  "full": false,                                                                                            █0-0004 (1 of 1█
+│      fit · 20│  "redaction": "paths are file names, subject ids and typed text are withheld; no record value is included",█              █
+│  003 import-2│  "terminal": {                                                                                             █he candidate  █
+│      ✓ comple│    "color": "none",                                                                                        █              │
+│      surface-│    "columns": 140,                                                                                         █              │
+│▸ 004 import-2│    "glyphs": true,                                                                                         │0-0004: B, the│
+│    B shown ✓ │    "rows": 45                                                                                              │              │
+│      fit · 20│  },                                                                                                        │surate        │
 │              │  "focus": "palette",                                                                                       │surate        │
-│              │  "view": "compare: estimates",                                                                             │pared, 0      │
-│              │  "help_shown": false,                                                                                      │)             │
-│              │  "status": {                                                                                               │rded: `compare│
+│              │  "view": "compare: estimates",                                                                             │ cut,         │
+│              │  "help_shown": false,                                                                                      │ and          │
+│              │  "status": {                                                                                               │nothing of    │
 │              │    "kind": "fail",                                                                                         │              │
-│              │    "text": "replicate: the selected artifact is not a simulation report"                                   │              │
-│              │  },                                                                                                        │0-0001        │
-│              │  "latest_error": {                                                                                         │ontinuous     │
-│              │    "argument": "next",                                                                                     │              │
-│              │    "command": "replicate",                                                                                 │ged           │
-│              │    "message": "replicate: the selected artifact is not a simulation report",                               │              │
-│              │    "ok": false,                                                                                            │_product_manif│
-│              │    "source": "key"                                                                                         │              │
-│              │  },                                                                                                        │0-0004        │
-│              │  "selection": {                                                                                            │ontinuous     │
+│              │    "text": "replicate: the selected artifact is not a simulation report"                                   │ged           │
+│              │  },                                                                                                        │ged           │
+│              │  "latest_error": {                                                                                         │ 1 candidate):│
+│              │    "argument": "next",                                                                                     │ 0            │
+│              │    "command": "replicate",                                                                                 │              │
+│              │    "message": "replicate: the selected artifact is not a simulation report",                               │rded yet      │
+│              │    "ok": false,                                                                                            │te RATIONALE` │
+│              │    "source": "key"                                                                                         │d the         │
+│              │  },                                                                                                        │`compare save │
+│              │  "selection": {                                                                                            │omparison     │
 │              │    "artifact": "import-20261017-120000-0004",                                                              │              │
-│              │    "labels": false,                                                                                        │ged           │
-│              │    "log_y": false,                                                                                         │              │
-│              │    "monitor_held_record": null,                                                                            │_product_manif│
+│              │    "labels": false,                                                                                        │r decision(s) │
+│              │    "log_y": false,                                                                                         │ject ls       │
+│              │    "monitor_held_record": null,                                                                            │project/      │
+│              │    "plot_cursor": 0,                                                                                       │ decisions`   │
+│              │    "replicate": null,                                                                                      │              │
+│              │    "residual": "cwres",                                                                                    │              │
+│              │    "runs_filter": "",                                                                                      │0-0001        │
+│              │    "strip_row": 0,                                                                                         │ontinuous     │
 │              └────────────────────────────────────────────────────────────────────────────────────────────────────────────┘              │
-└──────────────────────────┘└───────────────────────────────────────────────────────────────────────┘└─────────────────────────────────────┘
- this is what `report PATH` writes (paths are file names, subject ids and typed text withheld); y copies it, f toggles the full form, Esc cl
+└─────────────────────────────────┘└ CL (fixed): A 4.02671 sd 0.1679 (4.1695%) · B 4.02671 sd 0.16… ┘└────── ↓ 165 more (Tab here, then ↓) ┘
+ this is what `report PATH` writes (paths are file names, subject ids and typed text withheld); y copies it, f toggles the full form, Esc
+   closes

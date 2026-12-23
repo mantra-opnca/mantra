@@ -252,6 +252,22 @@ impl App {
                 self.open_search();
                 return true;
             }
+            // The agent's key: the palette with `@` typed, the question to follow. With no
+            // agent configured the palette's own refusal says how to start one.
+            '@' => {
+                self.focus = Focus::Palette;
+                self.palette.set("@");
+                self.refresh_palette();
+                self.set_status(
+                    match &self.agent {
+                        Some(_) => "type the question for the agent; Enter asks it, and nothing it proposes runs until accepted",
+                        None => "no agent is configured: start the workspace with --agent CMD (or MANTRA_UI_AGENT)",
+                    }
+                    .to_string(),
+                    StateKind::Neutral,
+                );
+                return true;
+            }
             ':' => {
                 self.focus = Focus::Palette;
                 self.palette_list = true;

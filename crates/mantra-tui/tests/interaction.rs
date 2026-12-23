@@ -157,7 +157,12 @@ fn the_event_table_shows_each_record_state_by_its_own_word_and_glyph() {
 fn every_status_colour_is_paired_with_a_word_under_no_color() {
     let (mut app, mut terminal) = harness(vec![golden()], 120, 40);
     let shown = draw(&mut app, &mut terminal);
-    let runs_line = shown.iter().find(|l| l.contains("001")).expect("a run row");
+    // The run's state is under its name, the glyph with its word.
+    let run_row = shown
+        .iter()
+        .position(|l| l.contains("001"))
+        .expect("a run row");
+    let runs_line = &shown[run_row + 1];
     assert!(runs_line.contains("✓ completed"), "{runs_line}");
     // No colour at all in the plain theme, and the word is still there.
     let buffer = terminal.backend().buffer();

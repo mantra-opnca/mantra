@@ -1,45 +1,45 @@
- mantra ui │ run-20261101170310 · bundle · completed · subject simple-01 · timeline                                                  v0.1.0
+ mantra ui │ run-20261220073453-9607 · bundle · completed · subject simple-01 · timeline                                             v0.1.0
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │>                                          ←→ cursor · +/- zoom · </> pan · 0 reset · v view · o/t/f/s/e views · l log · Esc all subjects │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-┌ RUNS ──────────── 1 of 1 ┐┌ EVENT TIMELINE (SUBJECT SIMPLE-01) ────── subject simple-01 · Esc all ┐┌ DETAILS ──────── run-20261101170310 ┐
-│▸ 001 ✓ completed         ││↑ dose (1)  ○ observed (8)                                             ││── GENERAL                           │
-│      run-2026110…  bundle││            ⡇                                                          ││name           run-20261101170310    │
-│                          ││            ⡇                                                          ││kind           bundle                │
-│                          ││            ⡇                                                          ││execution      ✓ completed           │
-│                          ││            ⡇                                                          ││path                                 │
-│                          ││            ⡇                                                          ││validation/run-bundle/golden_bundle  │
-│                          ││dose        ↑                                                          ││── SUBJECT                           │
-│                          ││            ⡇                                                          ││selected       simple-01             │
-│                          ││            ⡇                                                          ││mode search    ✓ converged           │
-│                          ││            ⡇                                                          ││iterations     1                     │
-│                          ││            ⡇                                                          ││predictions    8                     │
-│                          ││            ⡇                                                          ││── CURSOR                            │
-│                          ││            ⡇                                                          ││series         dose                  │
-│                          ││            ⡇                                                          ││x              0                     │
-│                          ││            ⡇                                                          ││y              1.0000                │
-│                          ││            ⡇                                                          ││record         simple-01 row 0       │
-│                          ││            ○○○ ○    ○         ○         ○                            ○││command        fit                   │
-│                          ││observed    ⡇                                                          ││created        2026-11-01T17:03:10Z  │
-│                          ││            ⡇                                                          ││engine         0.1.0                 │
-│                          ││            ⡇                                                          ││── VERIFICATION                      │
-│                          ││            ⡇                                                          ││bundle         ✓ valid               │
-│                          ││            ⡇                                                          ││files          9 verified            │
-│                          ││            ⡇                                                          ││── FIT                               │
-│                          ││Time 0 h one lane per record state 24.0000 h                           ││objective      LaplaceContinuous     │
-│                          ││                                                                       ││convergence    ✓ converged           │
-│                          │└───────────────────────────────────────────────────────────────────────┘│value          -32.9843              │
-│                          │┌ EVENTS ──────────────────────────────── subject simple-01 · 9 records ┐│iterations     7 (0 rejected)        │
-│                          ││subject      time      state        value               endpoint row   ││gradient norm  4.519e-8              │
-│                          ││simple-01    0         ↑ dose       100.0                        0     ││optimizer                            │
-│                          ││simple-01    0.2500    ○ observed   0.8792                       1     ││riemannian_trust_region_product_manif│
-│                          ││simple-01    0.5000    ○ observed   1.6591                       2     ││old                                  │
-│                          ││simple-01    1.0000    ○ observed   2.4800                       3     ││subjects       8 evaluated, 0 failed │
-│                          ││simple-01    2.0000    ○ observed   3.0082                       4     ││of 8                                 │
-│                          ││simple-01    4.0000    ○ observed   2.2819                       5     ││── PARAMETERS                        │
-│                          ││simple-01    8.0000    ○ observed   1.1878                       6     ││name             estimate     rse%   │
-│                          ││simple-01    12.0000   ○ observed   0.5874                       7     ││unit                                 │
-│                          ││simple-01    24.0000   ○ observed   0.0669                       8     ││CL                 4.0267      4.2   │
-│                          ││                                                                       ││L/h                                  │
-└──────────────────────────┘└───────────────────────────────────────────────────────────────────────┘└─────────────────────────────────────┘
+┌ RUNS ─── 1 of 1 · as opened ┐┌ EVENT TIMELINE (SUBJECT SIMPLE-01) ─── subject simple-01 · Esc all ┐┌ DETAILS ─── run-20261220073453-9607 ┐
+│▸ 001 run-20261220073453-9607││↑ dose (1)  ○ observed (8)                                          ││── GENERAL                           █
+│      ✓ completed · bundle   ││            ⡇                                                       ││name                                 █
+│      fit · 2026-12-20 07:34 ││            ⡇                                                       ││  run-20261220073453-9607            █
+│                             ││            ⡇                                                       ││kind           bundle                █
+│                             ││            ⡇                                                       ││execution      ✓ completed           █
+│                             ││            ⡇                                                       ││path                                 █
+│                             ││dose        ↑                                                       ││  validation/run-bundle/golden_bundle█
+│                             ││            ⡇                                                       ││── SUBJECT                           █
+│                             ││            ⡇                                                       ││selected       simple-01             █
+│                             ││            ⡇                                                       ││mode search    ✓ converged           █
+│                             ││            ⡇                                                       ││iterations     1                     █
+│                             ││            ⡇                                                       ││predictions    8                     █
+│                             ││            ⡇                                                       ││── PLOT CURSOR                       █
+│                             ││            ⡇                                                       ││series         dose                  █
+│                             ││            ⡇                                                       ││x              0                     █
+│                             ││            ⡇                                                       ││y              1.0000                █
+│                             ││observed    ○○○ ○    ○        ○        ○                           ○││record         simple-01 row 0       █
+│                             ││            ⡇                                                       ││command        fit                   │
+│                             ││            ⡇                                                       ││created        2026-12-20T07:34:53Z  │
+│                             ││            ⡇                                                       ││engine         0.1.0                 │
+│                             ││            ⡇                                                       ││── VERIFICATION                      │
+│                             ││            ⡇                                                       ││bundle         ✓ valid               │
+│                             ││            0          5          10         15          20         ││files          9 verified            │
+│                             ││Time 0 h one lane per record state 24.0000 h                        ││── FIT                               │
+│                             ││                                                                    ││objective      LaplaceContinuous     │
+│                             │└────────────────────────────────────────────────────────────────────┘│convergence    ✓ converged           │
+│                             │┌ EVENTS ──────────────────────────── subject simple-01 · row 1 of 9 ┐│value          -32.9843              │
+│                             ││subject        time state        value                           row││iterations     7 (0 rejected)        │
+│                             ││simple-01         0 ↑ dose       100.0                             0││gradient norm  4.519e-8              │
+│                             ││simple-01    0.2500 ○ observed   0.8792                            1││optimizer                            │
+│                             ││simple-01    0.5000 ○ observed   1.6591                            2││  riemannian_trust_region_product_   │
+│                             ││simple-01    1.0000 ○ observed   2.4800                            3││  manifold                           │
+│                             ││simple-01    2.0000 ○ observed   3.0082                            4││subjects       8 evaluated, 0 failed │
+│                             ││simple-01    4.0000 ○ observed   2.2819                            5││  of 8                               │
+│                             ││simple-01    8.0000 ○ observed   1.1878                            6││gradient       full implicit closure │
+│                             ││simple-01   12.0000 ○ observed   0.5874                            7││── OBJECTIVE TERMS                   │
+│                             ││simple-01   24.0000 ○ observed   0.0669                            8││each term at its own level, never    │
+│                             ││                                                                    ││  apportioned; an endpoint's is its  │
+└─────────────────────────────┘└────────────────────────────────────────────────────────────────────┘└─────── ↓ 48 more (Tab here, then ↓) ┘
  q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ Enter navigate │ v view │ Esc back                                       plot: timeline

@@ -53,7 +53,8 @@ fn a_model_file_opens_on_its_own_and_shows_the_clis_listing() {
     // Every line of the listing that fits is on screen as it is written.
     let shown = draw(&mut app, &mut terminal);
     for line in listing.lines().take(60).filter(|l| !l.trim().is_empty()) {
-        let clipped: String = line.chars().take(90).collect();
+        // The ASCII theme writes a dash for the listing's long one.
+        let clipped: String = line.chars().take(90).collect::<String>().replace('—', "-");
         assert!(
             shown.contains(clipped.trim_end()),
             "missing `{line}` in\n{shown}"

@@ -80,12 +80,13 @@ workspace serve one-off and shifting runs as well as projects.
 │> <palette>                                   <context actions when unfocused> │
 │  1 command    description (argument)         <ranked suggestions when focused>│
 └───────────────────────────────────────────────────────────────────────────────┘
-┌ RUNS ─────────┐┌ <PLOT> ───────────────────────────┐┌ DETAILS ──────────────┐
-│ 001 ✓ completed││ legend: ○ observed (12) △ censored│── General              │
-│     <name>     ││   <braille canvas>                │name       ...          │
-│                ││ x 0 … 288 h   y 0.0 … 3.0 mg/L    │── Fit                  │
-│                │└───────────────────────────────────┘│objective  Laplace...   │
-│                │┌ EVENTS ───────────────────────────┐│── Parameters           │
+┌ RUNS ─ 1 of 1 ┐┌ <PLOT> ───────────────────────────┐┌ DETAILS ──── <name> ──┐
+│ 001 <name>     ││ legend: ○ observed (12) △ censored│── General              │
+│   ✓ completed  ││ 2 <braille canvas>                │name       ...          │
+│   fit · <date> ││      50     100     150     200   │── Fit                  │
+│                ││ x 0 … 288 h   y 0.0 … 3.0 mg/L    │objective  Laplace...   │
+│                │└───────────────────────────────────┘│── Parameters           │
+│                │┌ EVENTS ────────────── row 1 of 72 ┐│name estimate rse% unit │
 │                ││ subject time state value ...      ││                        │
 └───────────────┘└───────────────────────────────────┘└───────────────────────┘
  q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ navigate │ Enter select   <status>
@@ -102,17 +103,38 @@ workspace serve one-off and shifting runs as well as projects.
   Enter`; `plot: … or Enter for the default`), and a bare Enter on an empty palette fills the
   highlighted row and never runs a command the user has not seen in the input. A command that
   cannot run says why, in the list and in the status line.
-- The **body** is three columns at 100 columns or more (runs 20%, main 52%, inspector 28%); below
-  that, one column showing the focused panel. The main column is a plot over a strip: the event
-  table, or on the monitor the progress records.
+- The **body** is three columns at 100 columns or more. The run list is as wide as its longest
+  name and state line need, between 24 and 36 columns and never more than a quarter of the
+  screen; the inspector is 28% of it, between 30 and 48 columns; the main column has the rest.
+  Below 100 columns the body is one column showing the focused panel, under a strip that names
+  the panels with the shown one in brackets (`  runs  [plot]  table   details`; `Tab` moves, a
+  click on a word shows that panel). The main column is a plot over a strip: the event table,
+  or on the monitor the progress records.
+- The **run list** gives each run two or three lines: its number and name; under it the state's
+  glyph and word, what the list counts against the run (`1 warn`, `2 failed`, `changed`) and
+  its kind, opened by its comparison mark and role where it has one (`A ref`, `B shown`); and
+  for a bundle the command that made it and when, on that line where it fits and on a third
+  where it does not. A name longer than the list keeps both its ends
+  (`import-2026…20000-0002`): runs made in a sweep differ at the end.
 - The **header** names what is selected: its name, kind and execution state, the selected
   subject, the view (`run-… · bundle · completed · subject 4 · observations`); while a
-  comparison is shown it names the pair instead.
+  comparison is shown it names the pair instead. The view's word is always shown: a name or a
+  pair too long for the line gives way first, its middle cut.
 - The **footer** is the key hints and, at the right, the last status message. Every command,
   from the palette or a key, ends on it: a key that cannot act says why, in the command's own
   words, and never leaves the previous message standing (`App::dispatch`).
 - **Panels** have single-line borders, an uppercase title at the top left, context at the top
-  right, and the accent colour on the focused one.
+  right, and the accent colour on the focused one. The title is shown whole first; the context
+  keeps both its ends in the room that is left, or is left out. A table's context is the
+  cursor's place (`row 4 of 72`), and a pane whose text overflows has a scrollbar.
+- **Text that does not fit** breaks at a space, or after a separator (`/`, `_`, `-`, `.`, `:`)
+  where there is none, so a path or an identifier is never cut inside a name; what follows a
+  break is set in by two columns, and a value too long to sit beside its key moves under it
+  whole. **Tables** size their columns from what they hold: a subject id is shown whole, numbers
+  are set to the right under right-set headers, a column with nothing in it (an endpoint, where
+  no record has one; an RSE, where no uncertainty report was read) is not drawn, and a name
+  longer than its column keeps the end that tells it from its neighbours
+  (`omega_va…[ETA_CL]`).
 
 ## Colour, glyphs, words
 
@@ -122,7 +144,11 @@ word: `✓ completed` (green), `△ partial` or `△ warning` (yellow), `✕ fai
 and `light` are the same tokens, `none` no colour, `ascii` no colour and ASCII glyphs). With
 `NO_COLOR` or `TERM=dumb` nothing is coloured and every state is still a glyph and a word; in a
 locale without UTF-8 the glyphs are ASCII (`+ completed`, `! warning`, `x failed`, `~ running`,
-`| dose`, `o observed`, `^ censored`, `x excluded`, `# missing`).
+`| dose`, `o observed`, `^ censored`, `x excluded`, `# missing`). The ASCII theme holds for the
+whole frame: after everything is drawn, any other glyph that reached the screen through a
+report's text, a figure's title or a cut (`…`, `·`, `—`, an arrow) is written as its one-column
+stand-in (`~`, `.`, `-`, `>`), so the screen is 7-bit but for the box-drawing borders and the
+signs that have no stand-in meaning the same (`±`, `≤`, `≥`, `σ`).
 
 One legend everywhere, from `mantra_plot::SeriesRole`: `↑` dose, `○` observed, `△` censored,
 `✕` excluded, `□` missing, `◇` aggregate, `↺` reset. The event table and every plot use the same
@@ -134,7 +160,12 @@ A plot is a `mantra.plot-spec/v1alpha2` figure (`crates/mantra-plot-spec`, built
 `crates/mantra-plot`; `docs/plotting.md`): data plus what it is, so the terminal renderer and the
 SVG/PNG renderer of `mantra plot render` (issue #87) draw the same thing. The terminal renderer
 (`views/plot.rs`) draws each panel's flat view (`Figure::flatten`: role-tagged series of points, a
-ribbon as its two edges, a geometry the flat view cannot hold named in the notes) on a braille canvas and markers as their glyphs, prints the axis
+ribbon as its two edges, a geometry the flat view cannot hold named in the notes) on a braille canvas and markers as their glyphs, labels
+round tick values beside the y axis and on a row under the x axis where the panel has the room
+(a step of 1, 2, 2.5 or 5 times a power of ten, with as many decimals as the step needs; on a
+log axis the value a decade stands for; none on a fit trace, whose series are each scaled to
+their own range, and on a comparison's estimates the parameter names in place of row numbers),
+prints the axis
 ranges and units under the canvas (notes that do not fit beside them take a row of their own;
 a legend takes up to three rows, an entry never split, and one with more series than its rows
 hold ends with `+N more`, issue #423),
@@ -556,6 +587,9 @@ each with its argument and rationale. The answer opens the **agent page**, the r
   in the project`).
 - A proposal that is not a workspace command, or is `ask`, `accept`, `reject` or `quit`, is
   refused and never runs.
+
+In a panel `@` opens the palette with `@` typed, and with an agent configured the empty palette
+says so. A click on a proposal fills `accept N` in the palette and runs nothing.
 
 Nothing runs until `accept N`. An accepted proposal runs once, through the same dispatch as a
 typed command, journaled with the source `agent`, so `report` names what the agent's

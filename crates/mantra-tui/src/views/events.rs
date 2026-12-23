@@ -1,7 +1,7 @@
 //! The event table: the canonical records of the selected artifact, each state by its own
 //! word and glyph, only the visible rows built.
 
-use super::{clip, fmt_num, panel};
+use super::{clip, fmt_num};
 use crate::app::{App, Focus};
 use crate::theme::StateKind;
 use mantra_api::data::{EventKind, EventRecord};
@@ -179,7 +179,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         Some(subject) => format!("subject {subject} {} {place}", theme.glyph("·", "-")),
         None => place,
     };
-    let block = panel("events", Some(context), focused, theme);
+    let block = super::panel_fit("events", Some(context), focused, theme, area.width);
     if records.is_empty() {
         let text = match app.selected_entry() {
             Some(entry) if entry.events().is_none() => {
@@ -197,38 +197,78 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let inner_rows = area.height.saturating_sub(3) as usize; // borders and header
     let cursor = app.events_cursor.min(records.len() - 1);
     let (start, end) = super::window_of(cursor, records.len(), inner_rows);
+    // Columns as wide as what the whole table holds, so they do not move under a scroll: a
+    // subject id is shown whole where the panel allows, and a document with no endpoint on
+    // any record has no endpoint column.
+    let room = area.width.saturating_sub(2) as usize;
+    let subject_width = records
+        .iter()
+        .map(|record| super::display_width(&record.subject.0))
+        .max()
+        .unwrap_or(0)
+        .clamp(7, (room / 3).max(7));
+    let endpoint_width = records
+        .iter()
+        .filter_map(|record| record.endpoint.as_ref())
+        .map(|endpoint| super::display_width(&endpoint.0))
+        .max()
+        .unwrap_or(0)
+        .clamp(8, (room / 4).max(8));
+    let with_endpoint = room >= 56 && records.iter().any(|record| record.endpoint.is_some());
+    let row_width = records
+        .iter()
+        .map(|record| record.source_row)
+        .max()
+        .unwrap_or(0)
+        .to_string()
+        .len()
+        .max(3);
     let rows: Vec<Row> = records[start..end]
         .iter()
         .map(|record| {
             let (word, role, kind) = record_state(record);
             let glyph = theme.glyph(role.glyph(), role.ascii());
-            Row::new(vec![
-                Cell::from(clip(&record.subject.0, 12)),
-                Cell::from(fmt_num(record.time)),
+            let mut cells = vec![
+                Cell::from(super::clip_middle(&record.subject.0, subject_width, theme)),
+                Cell::from(Line::from(fmt_num(record.time)).right_aligned()),
                 Cell::from(Span::styled(format!("{glyph} {word}"), theme.state(kind))),
-                Cell::from(clip(&value_text(record), 24)),
-                Cell::from(
+                Cell::from(clip(&value_text(record), 40)),
+            ];
+            if with_endpoint {
+                cells.push(Cell::from(
                     record
                         .endpoint
                         .as_ref()
                         .map(|e| e.0.clone())
                         .unwrap_or_default(),
-                ),
-                Cell::from(Span::styled(record.source_row.to_string(), theme.dim())),
-            ])
+                ));
+            }
+            cells.push(Cell::from(
+                Line::from(Span::styled(record.source_row.to_string(), theme.dim()))
+                    .right_aligned(),
+            ));
+            Row::new(cells)
         })
         .collect();
-    let header = Row::new(vec!["subject", "time", "state", "value", "endpoint", "row"])
-        .style(theme.dim())
-        .bottom_margin(0);
-    let widths = [
-        Constraint::Length(12),
+    let mut header = vec![
+        Cell::from("subject"),
+        Cell::from(Line::from("time").right_aligned()),
+        Cell::from("state"),
+        Cell::from("value"),
+    ];
+    let mut widths = vec![
+        Constraint::Length(subject_width as u16),
         Constraint::Length(9),
         Constraint::Length(12),
-        Constraint::Min(10),
-        Constraint::Length(8),
-        Constraint::Length(6),
+        Constraint::Min(8),
     ];
+    if with_endpoint {
+        header.push(Cell::from("endpoint"));
+        widths.push(Constraint::Length(endpoint_width as u16));
+    }
+    header.push(Cell::from(Line::from("row").right_aligned()));
+    widths.push(Constraint::Length(row_width as u16));
+    let header = Row::new(header).style(theme.dim()).bottom_margin(0);
     let table = Table::new(rows, widths)
         .header(header)
         .block(block)

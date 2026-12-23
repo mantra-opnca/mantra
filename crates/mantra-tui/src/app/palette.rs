@@ -502,7 +502,13 @@ impl App {
             spans.push(Span::styled(
                 clip(
                     &format!(
-                        "type a command: fit, open, compare, model, decide, help {} Enter lists every one {} Tab to the panels, where keys like m, C and n act",
+                        "type a command: fit, open, compare, model, decide, help{} {} Enter lists every one {} Tab to the panels, where keys like m, C and n act",
+                        // A configured agent is one more thing the palette takes.
+                        if self.agent.is_some() {
+                            ", or @ and a question for the agent"
+                        } else {
+                            ""
+                        },
                         theme.glyph("·", "-"),
                         theme.glyph("·", "-")
                     ),

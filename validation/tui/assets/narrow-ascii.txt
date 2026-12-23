@@ -1,20 +1,20 @@
- mantra ui | run-20261101170310 - bundle - completed - obser
+ mantra ui | run-20~-9607 - bundle - completed - ob~ v0.1.0
 ┌──────────────────────────────────────────────────────────┐
-│>                                                         │
-│> 1 open       open a bundle, a model and events pair, a… │
-│  2 refresh    re-read every opened path                  │
-│  3 runs       focus the run list                         │
-│  4 events     focus the event table                      │
-│  5 plot       show a plot: observations, timeline, fit … │
-│  6 plotset    show a project plotset's figures in turn … │
+│> type a command: fit, open, compare, model, decide, hel~ │
 └──────────────────────────────────────────────────────────┘
-┌ RUNS ──────────────────────────────────────────── 1 of 1 ┐
-│> 001 + completed                                         │
-│      run-20261101170310  bundle                          │
+ [runs]  plot   table   details  - Tab moves
+┌ RUNS ──────────────────────────────── 1 of 1 - as opened ┐
+│> 001 run-20261220073453-9607                             │
+│      + completed - bundle - fit - 2026-12-20 07:34       │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
 │                                                          │
 │                                                          │
 │                                                          │
 │                                                          │
 │                                                          │
 └──────────────────────────────────────────────────────────┘
- q quit | ? help | Ctrl+P palette | Tab panel | u…opened 1
+ q quit | ? help | Ctrl+P palette | Tab panel | u~opened 1

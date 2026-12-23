@@ -755,6 +755,12 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
             theme.dim(),
         )));
     }
-    let block = super::panel("result", context, app.focus == Focus::Plot, theme);
+    let block = super::panel_fit(
+        "result",
+        context,
+        app.focus == Focus::Plot,
+        theme,
+        area.width,
+    );
     super::render_page(frame, area, block, lines, app);
 }

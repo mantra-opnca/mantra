@@ -561,9 +561,7 @@ fn an_artifact_whose_file_changed_on_disk_says_so_until_it_is_re_read() {
     let screen = draw(&mut app, &mut terminal);
     assert!(screen.contains("changed on disk (r re-reads)"), "{screen}");
     assert!(
-        screen
-            .lines()
-            .any(|l| l.contains("001") && l.contains("opened  changed")),
+        screen.lines().any(|l| l.contains("- opened  changed")),
         "{screen}"
     );
     // What is shown is still what was read.

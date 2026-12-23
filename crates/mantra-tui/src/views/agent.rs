@@ -1,6 +1,5 @@
 //! The agent's answer under review (issue #189, Stage 6).
 
-use super::panel;
 use crate::app::{App, Focus};
 use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
@@ -13,7 +12,13 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         (None, Some(exchange)) => format!("{} proposals", exchange.proposals.len()),
         _ => "none".into(),
     };
-    let block = panel("agent", Some(context), app.focus == Focus::Plot, theme);
+    let block = super::panel_fit(
+        "agent",
+        Some(context),
+        app.focus == Focus::Plot,
+        theme,
+        area.width,
+    );
     let lines: Vec<Line> = match (&app.agent_waiting, &app.exchange) {
         (Some(waiting), _) => vec![
             Line::from(format!("asked {}: {}", waiting.agent, waiting.question)),
@@ -43,7 +48,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         }
         _ => vec![Line::from(Span::styled(
             match &app.agent {
-                Some(_) => "no question asked: `@TEXT` in the palette asks the agent",
+                Some(_) => "no question asked: `@` and the question asks the agent (in a panel `@` opens the palette for it)",
                 None => "no agent: start the workspace with --agent CMD (or MANTRA_UI_AGENT); none is configured by default",
             },
             theme.dim(),

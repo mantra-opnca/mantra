@@ -1,45 +1,45 @@
- mantra ui │ comparison · A reference import-20261017-120000-0001 vs B candidate import-20261017-120000-0002 (1 of 2) · compare: es… v0.1.0
+ mantra ui │ comparison · A reference import-20261017-120000-0001 vs…idate import-20261017-120000-0002 (1 of 2) · compare: estimates v0.1.0
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│>                                                                                                                               ↑↓ scroll │
+│>                                                                                        ↑↓ PgUp PgDn scroll · / search · g G top and end │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-┌ RUNS ──────────── 4 of 4 ┐┌ ESTIMATES RELATIVE TO A IMPORT-20261017-120000-0001 ──────────────────┐┌ COMPARISON ───────────────── A vs B ┐
-│  001 ✓ completed  A ref  ││○ A import-20261017-120000-0001 (11)                                   ││── COMPARISON                        │
-│      import…  project run││◆ B import-20261017-120000-0002 (11)                                   ││reference A                          │
-│  002 △ partial  B shown  ││■ D import-20261017-120000-0004 (11)                                   ││import-20261017-120000-0001          │
-│      import…  project run││                                  ■⡇                                   ││candidate B                          │
-│  003 ✓ completed  C cand ││⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛◆⣟⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣋││import-20261017-120000-0002 (1 of 2  │
-│      import…  project run││⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤■◆⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤││compared; b/B cycle)                 │
-│▸ 004 ✓ completed  D cand ││⠬⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭○⡯⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭││differences    B − A (the candidate  │
-│      import…  project run││⠒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒■◆⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒││less the reference)                  │
-│                          ││⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒■⡗⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒││selected run                         │
-│                          ││⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭◆⣯⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣍││import-20261017-120000-0004: D, a    │
-│                          ││⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀■⣇⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀││compared candidate (`compare show D` │
-│                          ││⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶○⡷⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠤││shows it)                            │
-│                          ││⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤◆⡧⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤││ranking        ✓ commensurate        │
-│                          ││⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛■⡟⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠒││uncertainty    ✓ commensurate        │
-│                          ││⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶◆⡷⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶││candidates     4 (3 compared, 0      │
-│                          ││⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉■⡏⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉││failed, 1 indeterminate)             │
-│                          ││⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛○⣟⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛││record         not recorded: `compare│
-│                          ││⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤■◆⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤││save [NAME]`                         │
-│                          ││⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭■⡯⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭││  △ indeterminate                    │
-│                          ││⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒◆⣗⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⡒││import-20261017-120000-0003: command │
-│                          ││⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒■⡗⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒││`surface-exploration` is not a fit   │
-│                          ││⣩⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭○⣯⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣍││── SELECTED RUNS                     │
-│                          ││                                   ⡇                                   ││A import-20261017-120000-0001        │
-│                          ││difference from the reference -1.0054 reference sd  1.0061 reference sd││objective      LaplaceContinuous     │
-│                          ││[whiskers: ±1 standard deviation, full observed Laplace Hessian]       ││value          -32.9843              │
-│                          │└───────────────────────────────────────────────────────────────────────┘│convergence    ✓ converged           │
-│                          │┌ ESTIMATES SIDE BY SI B vs A: import-20261017-120000-0002 (1 of 2) b/B ┐│optimizer                            │
-│                          ││parameter      kind   A esti A sd   A rse%  B esti B sd   B rse% B−A % ││riemannian_trust_region_product_manif│
-│                          ││CL             fixed_ 4.0267 0.1679 4.1695  4.0265 0.1674 4.1562 -0.0  ││old                                  │
-│                          ││V              fixed_ 17.931 0.9795 5.4626  17.924 0.9779 5.4556 -0.0  ││B import-20261017-120000-0002        │
-│                          ││Ka             fixed_ 1.0512 0.1084 10.3144 1.0513 0.1084 10.308 +0.0  ││objective      LaplaceContinuous     │
-│                          ││SIGMA_ADD      residu 0.0258 0.0064 24.7361 0.0258 0.0064 24.735 -0.0  ││value          -32.9841              │
-│                          ││SIGMA_PROP     residu 0.0516 0.0071 13.7396 0.0516 0.0071 13.739 -0.0  ││convergence    △ not converged       │
-│                          ││omega_variance omega_ 0.0133 0.0069 52.3912 0.0132 0.0069 52.257 -0.7  ││optimizer                            │
-│                          ││omega_covarian omega_ 0.0077 0.0071 —       0.0077 0.0071 —      -0.8  ││riemannian_trust_region_product_manif│
-│                          ││omega_variance omega_ 0.0205 0.0120 58.5674 0.0205 0.0120 58.504 -0.3  ││old                                  │
-│                          ││omega_covarian omega_ 0.0022 0.0122 —       0.0024 0.0121 —      +6.6  ││── COMPATIBILITY                     │
-│                          ││omega_covarian omega_ -0.010 0.0161 —       -0.010 0.0160 —      +0.9  ││✓ data cut same  gates ranking,      │
-└──────────────────────────┘└───────────────────────────────────────────────────────────────────────┘└─────────────────────────────────────┘
- compared import-20261017-120000-0002, import-20261017-120000-0003, import-20261017-120000-0004 with import-20261017-120000-0001: ranking co
+┌ RUNS ─────── 4 of 4 · as opened ┐┌ ESTIMATES RELATIVE TO A IMPORT-20261017-120000-0001 ───────────┐┌ COMPARISON ───────────────── A vs B ┐
+│  001 import-20261017-120000-0001││○ A import-20261017-120000-0001 (11)                            ││── COMPARISON                        █
+│    A ref ✓ completed · project …││◆ B import-20261017-120000-0002 (11)                            ││reference A                          █
+│      fit · 2026-12-20 07:34     ││■ D import-20261017-120000-0004 (11)                            ││  import-20261017-120000-0001        █
+│  002 import-20261017-120000-0002││                      ⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀■⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀││candidate B                          █
+│    B shown △ partial  1 warn · …││omega_vari…ce[ETA_KA] ⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶◆⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶││  import-20261017-120000-0002 (1 of 2█
+│      fit · 2026-12-20 07:34     ││                      ⢒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒■⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒⣒││  compared; b/B cycle)               █
+│  003 import-20261017-120000-0003││omega_cova…_KA,ETA_V] ⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉■⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉││differences    B − A (the candidate  │
+│    C cand ✓ completed · project…││omega_cova…KA,ETA_CL] ⠽⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿◆⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿││  less the reference)                │
+│      surface-exploration · 2026…││                      ⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤■⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⡤││selected run                         │
+│▸ 004 import-20261017-120000-0004││omega_variance[ETA_V] ⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒■⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒⠒││  import-20261017-120000-0004: D, a  │
+│    D cand ✓ completed · project…││omega_cova…_V,ETA_CL] ⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛◆⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣛⣋││  compared candidate (`compare show  │
+│      fit · 2026-12-20 07:34     ││                      ⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤◆⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤││  D` shows it)                       │
+│                                 ││omega_vari…ce[ETA_CL] ⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛■⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠓││ranking        ✓ commensurate  △ but │
+│                                 ││           SIGMA_PROP ⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭○⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭⣭││  B did not converge                 │
+│                                 ││            SIGMA_ADD ⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤■⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤││uncertainty    ✓ commensurate  △ but │
+│                                 ││                      ⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛■⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛││  B did not converge                 │
+│                                 ││                   Ka ⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶○⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶⣶││commensurate: same data cut,         │
+│                                 ││                    V ⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀■⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀││  objective, likelihood and          │
+│                                 ││                      ⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭■⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠭⠥││  definitions; it says nothing of    │
+│                                 ││                   CL ⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶○⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶⠶││  convergence                        │
+│                                 ││                      ⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⢹⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉││A fit          ✓ converged           │
+│                                 ││                     -1                   0                    1││B fit          △ not converged       │
+│                                 ││difference from the reference -1.0054 reference sd  1.0061 refer││a fit that did not converge is       │
+│                                 ││[whiskers: ±1 standard deviation, full observed Laplace Hessian]││  compared as it stopped; weigh its  │
+│                                 │└────────────────────────────────────────────────────────────────┘│  estimates with that                │
+│                                 │┌ ESTIMATES SIDE BY SIDE ─ B vs A: import-202…-0002 (1 of 2) b/B ┐│runs           4 (A and 3            │
+│                                 ││  parameter                A estimate B estimate       B−A B−A %││  candidates): 3 compared, 0 failed, │
+│                                 ││▸ CL                           4.0267     4.0265 -2.062e-4  -0.0││  1 indeterminate                    │
+│                                 ││  V                           17.9310    17.9241   -0.0069  -0.0││record         not recorded yet      │
+│                                 ││  Ka                           1.0512     1.0513  6.226e-5  +0.0││`decide A|B|indeterminate RATIONALE` │
+│                                 ││  SIGMA_ADD                    0.0258     0.0258 -2.844e-6  -0.0││  records a verdict (and the         │
+│                                 ││  SIGMA_PROP                   0.0516     0.0516 -4.752e-6  -0.0││  comparison with it); `compare save │
+│                                 ││  omega_variance[ETA_CL]       0.0133     0.0132 -8.818e-5  -0.7││  [NAME]` records the comparison     │
+│                                 ││  omega_covari…A_V,ETA_CL]     0.0077     0.0077 -5.970e-5  -0.8││  alone                              │
+│                                 ││  omega_variance[ETA_V]        0.0205     0.0205 -5.983e-5  -0.3││earlier        1 earlier decision(s) │
+│                                 ││  omega_covari…_KA,ETA_CL]     0.0022     0.0024  1.485e-4  +6.6││  in this project; `project ls       │
+│                                 ││  omega_covari…A_KA,ETA_V]    -0.0104    -0.0103  9.806e-5  +0.9││  --project validation/project/      │
+└─────────────────────────────────┘└ CL (fixed): A 4.02671 sd 0.1679 (4.1695%) · B 4.02650 sd 0.16… ┘└────── ↓ 175 more (Tab here, then ↓) ┘
+ compared import-20261017-120000-0002, import-20261017-120000-0003, import-20261017-120000-0004 with import-20261017-120000-0001: ranking
+   commensurate, uncertainty commensurate

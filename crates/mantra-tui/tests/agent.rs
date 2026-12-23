@@ -254,7 +254,7 @@ fn the_agent_page_says_what_it_waits_for_and_shows_the_answer_with_each_proposal
     app.view = MainView::Agent;
     let page = draw(&mut app);
     assert!(
-        page.contains("no question asked: `@TEXT` in the palette asks the agent"),
+        page.contains("no question asked: `@` and the question asks the agent"),
         "{page}"
     );
 

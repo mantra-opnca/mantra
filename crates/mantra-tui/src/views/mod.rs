@@ -40,6 +40,33 @@ pub fn panel<'a>(
     block
 }
 
+/// `panel` for a panel `width` columns wide: the title is shown whole first, and the context
+/// beside it keeps both its ends in what room is left, or is left out.
+pub fn panel_fit<'a>(
+    title: &'a str,
+    context: Option<String>,
+    focused: bool,
+    theme: &Theme,
+    width: u16,
+) -> Block<'a> {
+    let inside = (width as usize).saturating_sub(2);
+    let title_shown = clip_themed(&format!(" {} ", title.to_uppercase()), inside, theme);
+    let room = inside.saturating_sub(display_width(&title_shown) + 3);
+    let mut block = Block::bordered()
+        .border_style(theme.border(focused))
+        .title(Line::from(Span::styled(title_shown, theme.title())));
+    if let Some(context) = context.filter(|_| room >= 6) {
+        block = block.title_top(
+            Line::from(Span::styled(
+                format!(" {} ", clip_middle(&context, room, theme)),
+                theme.accent(),
+            ))
+            .right_aligned(),
+        );
+    }
+    block
+}
+
 /// `key: value` with the key dimmed and padded to `width`.
 pub fn kv<'a>(key: &str, value: impl Into<String>, width: usize, theme: &Theme) -> Line<'a> {
     Line::from(vec![
@@ -173,13 +200,21 @@ pub fn wrap_lines(lines: Vec<Line<'static>>, width: usize) -> Vec<Line<'static>>
             .iter()
             .flat_map(|span| span.content.chars().map(move |c| (c, span.style)))
             .collect();
+        // A row after the first is set in by two columns where the line starts at the margin,
+        // so a wrapped value reads as part of the row above it and not as a new row.
+        let indent = if width >= 24 && cells.first().is_some_and(|(c, _)| *c != ' ') {
+            2
+        } else {
+            0
+        };
         let mut start = 0;
         while start < cells.len() {
+            let room = if start == 0 { width } else { width - indent };
             let mut used = 0;
             let mut end = start;
             while end < cells.len() {
                 let w = char_width(cells[end].0);
-                if used + w > width {
+                if used + w > room {
                     break;
                 }
                 used += w;
@@ -196,14 +231,28 @@ pub fn wrap_lines(lines: Vec<Line<'static>>, width: usize) -> Vec<Line<'static>>
                 } else if let Some(space) = (floor..end).rev().find(|&i| cells[i].0 == ' ') {
                     end = space;
                     next = space + 1;
+                } else if let Some(separator) = (floor..end)
+                    .rev()
+                    .find(|&i| matches!(cells[i].0, '/' | '_' | '-' | '.' | ':' | ',' | '='))
+                {
+                    // A path or an identifier longer than the row breaks after a separator,
+                    // never inside a name.
+                    end = separator + 1;
+                    next = separator + 1;
                 }
             }
             let mut spans: Vec<Span<'static>> = Vec::new();
+            if start > 0 && indent > 0 {
+                spans.push(Span::raw(" ".repeat(indent)));
+            }
+            // The indent is a span of its own: no styled text is appended to it.
+            let mut merged = false;
             for &(c, style) in &cells[start..end] {
                 match spans.last_mut() {
-                    Some(last) if last.style == style => last.content.to_mut().push(c),
+                    Some(last) if last.style == style && merged => last.content.to_mut().push(c),
                     _ => spans.push(Span::styled(c.to_string(), style)),
                 }
+                merged = true;
             }
             let mut wrapped = Line::from(spans);
             wrapped.style = line.style;
@@ -388,4 +437,27 @@ pub fn scrollbar(
         }),
         &mut state,
     );
+}
+
+/// Writes the ASCII theme's stand-in over every glyph a frame drew that the theme does not
+/// allow: text from a report, a builder's title or an ellipsis reaches the screen through many
+/// hands, and this is the one place all of it passes. Box-drawing borders stay, and so does a
+/// sign with no one-column stand-in that means the same (`±`, `≤`, `σ`).
+pub fn sweep_ascii(buffer: &mut ratatui::buffer::Buffer) {
+    for cell in &mut buffer.content {
+        let stand_in = match cell.symbol() {
+            "…" => "~",
+            "·" | "•" | "∙" => ".",
+            "—" | "–" | "−" => "-",
+            "→" => ">",
+            "←" => "<",
+            "↑" => "^",
+            "↓" => "v",
+            "×" => "x",
+            "‹" => "<",
+            "›" => ">",
+            _ => continue,
+        };
+        cell.set_symbol(stand_in);
+    }
 }

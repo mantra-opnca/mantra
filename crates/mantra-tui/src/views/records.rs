@@ -2,7 +2,7 @@
 //! its word and glyph, only the visible rows built. The same cursor and subject selection as
 //! the event table, so Enter on a row selects its subject everywhere.
 
-use super::{clip, fmt_num, panel};
+use super::{clip, fmt_num};
 use crate::app::{App, Focus};
 use crate::theme::StateKind;
 use mantra_api::engine::PredictionRecordState;
@@ -252,7 +252,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     if let Some(k) = app.replicate {
         context = format!("replicate {k} {} {context}", theme.glyph("·", "-"));
     }
-    let block = panel(title, Some(context), focused, theme);
+    let block = super::panel_fit(title, Some(context), focused, theme, area.width);
     if count == 0 {
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled("no records", theme.dim()))).block(block),

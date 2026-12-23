@@ -5,7 +5,7 @@
 //! A timeline is drawn as lanes, one per record state, with the state's word beside its lane.
 use mantra_types::math;
 
-use super::{clip, fmt_num, panel};
+use super::{clip, fmt_num};
 use crate::theme::{StateKind, Theme};
 use mantra_api::plot::v1alpha1::{Marker as PlotMarker, PlotKind, PlotSpec, Series};
 use mantra_api::plot::SeriesRole;
@@ -187,6 +187,66 @@ fn range(values: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
             (lo, hi)
         }
     })
+}
+
+/// Round tick values across `lo..hi`, about `target` of them, and their spacing: a step of
+/// 1, 2, 2.5 or 5 times a power of ten, the ticks its multiples inside the range.
+pub fn nice_ticks(lo: f64, hi: f64, target: u16) -> (Vec<f64>, f64) {
+    if !(lo.is_finite() && hi.is_finite() && hi > lo) {
+        return (Vec::new(), 1.0);
+    }
+    let raw = (hi - lo) / f64::from(target.max(1));
+    let magnitude = math::powf(10.0, math::log10(raw).floor());
+    let step = [1.0, 2.0, 2.5, 5.0, 10.0]
+        .into_iter()
+        .map(|m| m * magnitude)
+        .find(|step| *step >= raw)
+        .unwrap_or(10.0 * magnitude);
+    let first = (lo / step).ceil();
+    let last = (hi / step).floor();
+    let count = (last - first) as usize + 1;
+    if !(1..=64).contains(&count) {
+        return (Vec::new(), step);
+    }
+    (
+        (0..count).map(|k| (first + k as f64) * step).collect(),
+        step,
+    )
+}
+
+/// A tick's text: as many decimals as its spacing needs and no more; on a log axis the value
+/// the decade stands for.
+pub fn tick_label(value: f64, step: f64, log_y: bool) -> String {
+    if log_y {
+        let shown = math::powf(10.0, value);
+        return if (1e-3..1e5).contains(&shown) {
+            let text = format!("{shown:.3}");
+            text.trim_end_matches('0').trim_end_matches('.').to_string()
+        } else {
+            format!("{shown:.0e}")
+        };
+    }
+    // A multiple of the step that should be zero is zero, not the rounding left of it.
+    let value = if value.abs() < step * 1e-9 {
+        0.0
+    } else {
+        value
+    };
+    let magnitude = value.abs();
+    if magnitude >= 1e6 || (magnitude != 0.0 && magnitude < 1e-4) {
+        return format!("{value:.1e}");
+    }
+    let exponent = math::log10(step).floor();
+    let mantissa = step / math::powf(10.0, exponent);
+    let halves = usize::from((mantissa - 2.5).abs() < 1e-9);
+    let decimals = if exponent < 0.0 {
+        (-exponent) as usize + halves
+    } else if exponent == 0.0 {
+        halves
+    } else {
+        0
+    };
+    format!("{value:.decimals$}")
 }
 
 fn label(value: f64, log_y: bool) -> String {
@@ -395,12 +455,25 @@ pub fn render(
     options: PlotOptions,
     theme: &Theme,
 ) -> Option<(Rect, (f64, f64))> {
+    render_named(frame, area, spec, options, theme, &[])
+}
+
+/// `render` for a figure whose y is a row index: `y_names[i]` is written beside row `i` in
+/// place of the number.
+pub fn render_named(
+    frame: &mut Frame,
+    area: Rect,
+    spec: &PlotSpec,
+    options: PlotOptions,
+    theme: &Theme,
+    y_names: &[String],
+) -> Option<(Rect, (f64, f64))> {
     let context = spec
         .provenance
         .subject
         .as_ref()
         .map(|subject| format!("subject {subject} {} Esc all", theme.glyph("·", "-")));
-    let block = panel(&spec.title, context, options.focused, theme);
+    let block = super::panel_fit(&spec.title, context, options.focused, theme, area.width);
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.height < 4 || inner.width < 10 {
@@ -432,9 +505,12 @@ pub fn render(
     let legend_height = (legend.len() as u16).clamp(1, legend_rows_allowed as u16);
     // Notes that do not fit beside the axis get a row of their own under it.
     let note_row = inner.height >= 7;
-    let [legend_area, plot_area, axis_area, notes_area] = Layout::vertical([
+    // Tick labels along x have a row of their own where the plot has the height for it.
+    let x_tick_row = inner.height >= 10 && inner.width >= 30;
+    let [legend_area, plot_area, x_ticks_area, axis_area, notes_area] = Layout::vertical([
         Constraint::Length(legend_height),
         Constraint::Min(2),
+        Constraint::Length(u16::from(x_tick_row)),
         Constraint::Length(1),
         Constraint::Length(u16::from(note_row)),
     ])
@@ -511,16 +587,92 @@ pub fn render(
             y
         }
     };
-    // Markers are thinned to the columns available, keeping each series' extrema.
-    let columns = canvas_area.width as usize * 2;
-    let stops = cursor_points(spec, options.x_window);
-    let cursor_stop = options.cursor.and_then(|c| stops.get(c).copied());
-    let cursor_x = cursor_stop.map(|(s, k)| spec.series[s].points[k].x);
     let y_pad = if timeline {
         0.0
     } else {
         (y_bounds.1 - y_bounds.0) * 0.05
     };
+    // Tick labels along y take a gutter left of the canvas: on a shared axis only (a trace
+    // scaled per series has no one axis, and a timeline's lanes have their words).
+    let y_ticks = if !y_names.is_empty() && plot_area.width >= 34 {
+        let room = (plot_area.width as usize / 3).clamp(6, 24);
+        y_names
+            .iter()
+            .enumerate()
+            .map(|(row, name)| (row as f64, super::clip_middle(name, room, theme)))
+            .collect::<Vec<_>>()
+    } else if !timeline
+        && !options.normalize_per_series
+        && plot_area.height >= 5
+        && plot_area.width >= 34
+    {
+        let (ticks, step) = nice_ticks(y_bounds.0, y_bounds.1, (plot_area.height / 3).clamp(3, 6));
+        ticks
+            .into_iter()
+            .map(|v| (v, tick_label(v, step, options.log_y)))
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
+    let canvas_area = if y_ticks.is_empty() {
+        canvas_area
+    } else {
+        let gutter = y_ticks
+            .iter()
+            .map(|(_, label)| label.chars().count())
+            .max()
+            .unwrap_or(0) as u16
+            + 1;
+        let [gutter_area, canvas] =
+            Layout::horizontal([Constraint::Length(gutter), Constraint::Min(10)])
+                .areas(canvas_area);
+        let (bottom, top) = (y_bounds.0 - y_pad, y_bounds.1 + y_pad);
+        let rows = f64::from(canvas.height.max(1) - 1);
+        let mut taken = vec![false; canvas.height as usize];
+        for (value, label) in &y_ticks {
+            let row = ((top - value) / (top - bottom) * rows).round();
+            if !(0.0..=rows).contains(&row) || std::mem::replace(&mut taken[row as usize], true) {
+                continue;
+            }
+            frame.render_widget(
+                Paragraph::new(Span::styled(
+                    format!("{label:>width$}", width = (gutter - 1) as usize),
+                    theme.dim(),
+                )),
+                Rect::new(gutter_area.x, gutter_area.y + row as u16, gutter - 1, 1),
+            );
+        }
+        canvas
+    };
+    if x_tick_row && x_range.1 > x_range.0 {
+        let (ticks, step) = nice_ticks(x_range.0, x_range.1, (canvas_area.width / 10).clamp(3, 8));
+        let columns = f64::from(canvas_area.width.max(1) - 1);
+        let mut free_from = x_ticks_area.x;
+        for value in ticks {
+            let label = tick_label(value, step, false);
+            let width = label.chars().count() as u16;
+            let at = ((value - x_range.0) / (x_range.1 - x_range.0) * columns).round() as u16;
+            // Centred under its column, held inside the row, and left out where it would
+            // run into the one before it.
+            let start = (canvas_area.x + at)
+                .saturating_sub(width / 2)
+                .max(x_ticks_area.x)
+                .min(x_ticks_area.right().saturating_sub(width));
+            if start < free_from {
+                continue;
+            }
+            frame.render_widget(
+                Paragraph::new(Span::styled(label, theme.dim())),
+                Rect::new(start, x_ticks_area.y, width.min(x_ticks_area.width), 1),
+            );
+            free_from = start + width + 1;
+        }
+    }
+    // Markers are thinned to the columns available, keeping each series' extrema.
+    let columns = canvas_area.width as usize * 2;
+    let stops = cursor_points(spec, options.x_window);
+    let cursor_stop = options.cursor.and_then(|c| stops.get(c).copied());
+    let cursor_x = cursor_stop.map(|(s, k)| spec.series[s].points[k].x);
     let canvas = Canvas::default()
         .x_bounds([x_range.0, x_range.1])
         .y_bounds([y_bounds.0 - y_pad, y_bounds.1 + y_pad])

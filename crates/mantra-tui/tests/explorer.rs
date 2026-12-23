@@ -80,7 +80,10 @@ fn a_simulation_report_opens_with_its_replicates_and_subjects_linked_across_the_
     assert_eq!(run(&mut app, "replicate", "3"), "replicate 3");
     assert_eq!(run(&mut app, "subject", "subject-2"), "subject subject-2");
     let shown = draw(&mut app, &mut terminal);
-    assert!(shown.contains("replicate 3 - subject subject-2"), "{shown}");
+    assert!(
+        shown.contains("(SUBJECT SUBJECT-2, REPLICATE 3)"),
+        "{shown}"
+    );
     assert!(shown.contains("- prediction ("), "{shown}");
     assert!(
         shown.contains("replicate shown 3") && shown.contains("selected       subject-2"),

@@ -1,45 +1,45 @@
  mantra ui │ parent_metabolite_enterohepatic.model.json · model · opened · model map                                                 v0.1.0
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│>                                                                                        ↑↓ ←→ scroll · Home top · M listing/map · v view │
+│> type a command: fit, open, compare, model, decide, help · Enter lists every one · Tab to the panels, where keys like m, C and n act     │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-┌ RUNS ──────────── 1 of 1 ┐┌ MODEL MAP ───────────────────────────────────────────────── M listing ┐┌_metabolite_enterohepatic.model.json ┐
-│▸ 001 · opened            ││model map parent-metabolite-enterohepatic-recirculation (mantra.model-m││── GENERAL                           │
-│      parent_metab…  model││component PK: matrix_exponential                                       ││name                                 │
-│                          ││row → column: the row's node is the source, the column's node the targe││parent_metabolite_enterohepatic.model│
-│                          ││                                                                       ││.json                                │
-│                          ││                     │ 1   2   3   4   5   6   7   8   9   10  11      ││kind           model                 │
-│                          ││─────────────────────────────────────────────────────────────────      ││execution      · opened              │
-│                          ││ 1 iv                │ [I] ·   I1  ·   ·   ·   ·   ·   ·   ·   ·       ││path                                 │
-│                          ││ 2 extravascular     │ ·   [I] I2  ·   ·   ·   ·   ·   ·   ·   ·       ││fixtures/parent_metabolite_enterohepa│
-│                          ││ 3 Gut               │ ·   ·   [S] T1  ·   ·   ·   ·   ·   ·   ·       ││tic.model.json                       │
-│                          ││ 4 CentralParent     │ ·   ·   ·   [S] T2  T3  ·   ·   ·   O1  R1      ││── MODEL                             │
-│                          ││ 5 PeripheralTissue  │ ·   ·   ·   T4  [S] ·   ·   ·   ·   ·   ·       ││id                                   │
-│                          ││ 6 Liver             │ ·   ·   ·   ·   ·   [S] T5  ·   T6  ·   ·       ││parent-metabolite-enterohepatic-recir│
-│                          ││ 7 BileDuct          │ ·   ·   ·   ·   ·   ·   [S] T7  ·   ·   ·       ││culation                             │
-│                          ││ 8 Gallbladder       │ ·   ·   T8  ·   ·   ·   ·   [S] ·   ·   ·       ││file                                 │
-│                          ││ 9 CentralMetabolite │ ·   ·   ·   ·   ·   ·   ·   ·   [S] ·   R2      ││fixtures/parent_metabolite_enterohepa│
-│                          ││10 DV_Parent         │ ·   ·   ·   ·   ·   ·   ·   ·   ·   [E] ·       ││tic.model.json                       │
-│                          ││11 outside           │ ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   [X]     ││schema                               │
-│                          ││                                                                       ││mantra.model-package/v1alpha5        │
-│                          ││nodes:                                                                 ││semantic hash  d56a6760f4dc          │
-│                          ││  1   [I]  input:iv                 accepts: intravenous bolus, intrave││parameters     13                    │
-│                          ││  2   [I]  input:extravascular      accepts: extravascular finite-durat││random effects 1                     │
-│                          ││  3   [S]  state:Gut                                                   ││endpoints      1                     │
-│                          ││  4   [S]  state:CentralParent                                         ││compiles       yes                   │
-│                          ││  5   [S]  state:PeripheralTissue                                      ││  M the model view; open MODEL EVENTS│
-│                          ││  6   [S]  state:Liver                                                 ││for its plots                        │
-│                          ││  7   [S]  state:BileDuct                                              ││                                     │
-│                          ││  8   [S]  state:Gallbladder                                           ││                                     │
-│                          ││  9   [S]  state:CentralMetabolite                                     ││                                     │
-│                          ││  10  [E]  endpoint:DV_Parent                                          ││                                     │
-│                          ││  11  [X]  sink:outside                                                ││                                     │
-│                          ││                                                                       ││                                     │
-│                          ││relations:                                                             ││                                     │
-│                          ││  I1  input     1 iv → 3 Gut                                           ││                                     │
-│                          ││  I2  input     2 extravascular → 3 Gut                                ││                                     │
-│                          ││  T1  transfer  3 Gut → 4 CentralParent               rate = k_a * Gut ││                                     │
-│                          ││  T2  transfer  4 CentralParent → 5 PeripheralTissue  rate = k_dist_p *││                                     │
-│                          ││  T3  transfer  4 CentralParent → 6 Liver             rate = k_hep * Ce││                                     │
-│                          ││  O1  observe   4 CentralParent → 10 DV_Parent        additive_normal(S││                                     │
-└──────────────────────────┘└───────────────────────────────────────────────────────────────────────┘└─────────────────────────────────────┘
- q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ Enter navig…model map: 11 nodes, 13 relations, 1 not drawn; row source -> column target
+┌ RUNS ─────── 1 of 1 · as opened ┐┌ MODEL MAP ────────────────────────────────────────── M listing ┐┌ DETAILS ─ parent_metab…c.model.json ┐
+│▸ 001 parent_metabo…ic.model.json││model map parent-metabolite-enterohepatic-recirculation (mantra.█│── GENERAL                           │
+│      · opened · model           ││component PK: matrix_exponential                                █│name                                 │
+│                                 ││row → column: the row's node is the source, the column's node th█│  parent_metabolite_enterohepatic.   │
+│                                 ││                                                                █│  model.json                         │
+│                                 ││the matrix is wider than 64 columns; it is printed in 2 tiles of█│kind           model                 │
+│                                 ││                                                                █│execution      · opened              │
+│                                 ││tile 1 of 2: columns 1-10 (next: tile 2, columns 11-16)         █│path                                 │
+│                                 ││                     │ 1   2   3   4   5   6   7   8   9   10   █│  fixtures/parent_metabolite_        │
+│                                 ││─────────────────────────────────────────────────────────────   █│  enterohepatic.model.json           │
+│                                 ││ 1 amount            │ [M] ·   ·   ·   ·   M1  M2  ·   ·   ·    █│── MODEL                             │
+│                                 ││ 2 rate              │ ·   [M] ·   ·   ·   M3  M4  ·   ·   ·    █│id                                   │
+│                                 ││ 3 duration          │ ·   ·   [M] ·   ·   M5  M6  ·   ·   ·    █│  parent-metabolite-enterohepatic-   │
+│                                 ││ 4 lag               │ ·   ·   ·   [M] ·   M7  M8  ·   ·   ·    █│  recirculation                      │
+│                                 ││ 5 bioavailability   │ ·   ·   ·   ·   [M] M9  M10 ·   ·   ·    █│file                                 │
+│                                 ││ 6 iv                │ ·   ·   ·   ·   ·   [I] ·   I1  ·   ·    █│  fixtures/parent_metabolite_        │
+│                                 ││ 7 extravascular     │ ·   ·   ·   ·   ·   ·   [I] I2  ·   ·    █│  enterohepatic.model.json           │
+│                                 ││ 8 Gut               │ ·   ·   ·   ·   ·   ·   ·   [S] T1  ·    █│schema                               │
+│                                 ││ 9 CentralParent     │ ·   ·   ·   ·   ·   ·   ·   ·   [S] T2   █│  mantra.model-package/v1alpha5      │
+│                                 ││10 PeripheralTissue  │ ·   ·   ·   ·   ·   ·   ·   ·   T4  [S]  ││semantic hash  d56a6760f4dc          │
+│                                 ││13 Gallbladder       │ ·   ·   ·   ·   ·   ·   ·   T8  ·   ·    ││parameters     13                    │
+│                                 ││(5 rows have nothing in these columns)                          ││random effects 1                     │
+│                                 ││                                                                ││endpoints      1                     │
+│                                 ││tile 2 of 2: columns 11-16 (previous: tile 1, columns 1-10)     ││compiles       yes                   │
+│                                 ││                     │ 11  12  13  14  15  16                   ││  M the model view; open MODEL EVENTS│
+│                                 ││─────────────────────────────────────────────                   ││for its plots                        │
+│                                 ││ 9 CentralParent     │ T3  ·   ·   ·   O1  R1                   ││                                     │
+│                                 ││11 Liver             │ [S] T5  ·   T6  ·   ·                    ││                                     │
+│                                 ││12 BileDuct          │ ·   [S] T7  ·   ·   ·                    ││                                     │
+│                                 ││13 Gallbladder       │ ·   ·   [S] ·   ·   ·                    ││                                     │
+│                                 ││14 CentralMetabolite │ ·   ·   ·   [S] ·   R2                   ││                                     │
+│                                 ││15 DV_Parent         │ ·   ·   ·   ·   [E] ·                    ││                                     │
+│                                 ││16 outside           │ ·   ·   ·   ·   ·   [X]                  ││                                     │
+│                                 ││(9 rows have nothing in these columns)                          ││                                     │
+│                                 ││                                                                ││                                     │
+│                                 ││nodes:                                                          ││                                     │
+│                                 ││  1   [M]  dose_modifier:amount           amount from the dose r││                                     │
+│                                 ││  2   [M]  dose_modifier:rate             rate from the dose rec││                                     │
+│                                 ││  3   [M]  dose_modifier:duration         duration from the dose││                                     │
+└─────────────────────────────────┘└────────────────────────────────────────────────────────────────┘└─────────────────────────────────────┘
+ q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ Enter navig…model map: 16 nodes, 23 relations, 1 not drawn; row source -> column target

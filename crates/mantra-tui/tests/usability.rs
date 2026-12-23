@@ -176,7 +176,8 @@ fn a_draft_is_checked_in_one_line_and_its_page_wraps_and_names_both_hashes() {
     let page = draw(&mut app, 100, 40);
     assert!(page.contains("MODEL DRAFT"), "{page}");
     // Its hint was cut at the panel's edge: it wraps now.
-    assert!(page.contains("`model revert` all of"), "{page}");
+    assert!(page.contains("`model revert`"), "{page}");
+    assert!(page.contains("all of them"), "{page}");
     // The details pane said a hash with nothing to say whose.
     let details = mantra_tui::views::details::lines(&app)
         .iter()

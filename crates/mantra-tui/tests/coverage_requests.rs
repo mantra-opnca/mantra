@@ -909,7 +909,10 @@ fn the_binary_opens_a_project_and_refuses_an_empty_agent_before_any_terminal() {
         String::from_utf8_lossy(&output.stderr)
     );
     let dumped = String::from_utf8_lossy(&output.stdout);
-    assert!(dumped.contains("RUNS  4 of 4"), "{dumped}");
+    assert!(
+        dumped.contains(" RUNS ") && dumped.contains(" 4 of 4 "),
+        "{dumped}"
+    );
     assert!(dumped.contains("project run"), "{dumped}");
     assert!(dumped.contains("import-20261017-120000-0001"), "{dumped}");
 

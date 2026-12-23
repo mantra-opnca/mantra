@@ -21,7 +21,15 @@ impl App {
         self.regions.reset();
         self.render_header(frame, frame_layout.header);
         self.render_palette(frame, frame_layout.palette, suggestion_rows);
-        let body = layout::body(frame_layout.body, self.focus.column());
+        // In one column a strip names the panels, the one shown marked: Tab's ring, seen.
+        let mut body_area = frame_layout.body;
+        if area.width < layout::NARROW_BELOW && body_area.height > 6 {
+            let [tabs, rest] =
+                Layout::vertical([Constraint::Length(1), Constraint::Min(3)]).areas(body_area);
+            body_area = rest;
+            self.render_tabs(frame, tabs);
+        }
+        let body = layout::body(body_area, self.focus.column(), self.navigator_width());
         if let Some(navigator) = body.navigator {
             self.regions.runs.set(navigator);
             views::runs::render(frame, navigator, self);
@@ -34,11 +42,12 @@ impl App {
             if self.view == MainView::Monitor
                 && self.selected_entry().and_then(|e| e.progress()).is_some()
             {
-                let block = views::panel(
+                let block = views::panel_fit(
                     "inspector",
                     self.selected_entry().map(|e| e.name()),
                     self.focus == Focus::Details,
                     &self.theme,
+                    inspector.width,
                 );
                 let mut lines = views::wrap_lines(
                     views::monitor::inspector_lines(self),
@@ -86,7 +95,79 @@ impl App {
             let max = self.render_overlay(frame, frame_layout.body, &title, lines, *scroll);
             self.scroll_max.report.set(max);
         }
+        if !self.theme.glyphs {
+            views::sweep_ascii(frame.buffer_mut());
+        }
         self.dirty = false;
+    }
+
+    /// The columns the run list needs to show its longest name whole.
+    fn navigator_width(&self) -> u16 {
+        // A run's name after its number and glyph; under it its state, what the list counts
+        // against it and its kind.
+        let longest = self
+            .opened
+            .iter()
+            .map(|entry| {
+                let name = views::display_width(&entry.name()) + 4;
+                let state = 6
+                    + entry.status_word().chars().count()
+                    + 3
+                    + entry.kind_word().chars().count()
+                    + match (entry.warnings_count(), entry.failures_count()) {
+                        (0, 0) => 0,
+                        (_, 0) | (0, _) => 10,
+                        _ => 19,
+                    };
+                name.max(state)
+            })
+            .max()
+            .unwrap_or(0);
+        // Borders and the selection mark.
+        (longest + 4).min(u16::MAX as usize) as u16
+    }
+
+    /// The panel strip of a one-column screen.
+    fn render_tabs(&self, frame: &mut Frame, area: Rect) {
+        let theme = &self.theme;
+        let mut spans = vec![Span::raw(" ")];
+        let mut column = area.x + 1;
+        let mut tabs = self.regions.tabs.borrow_mut();
+        for focus in [Focus::Runs, Focus::Plot, Focus::Events, Focus::Details] {
+            let word = match focus {
+                Focus::Plot if self.view_is_page() => "page",
+                Focus::Plot => "plot",
+                Focus::Events if self.view_is_page() => continue,
+                Focus::Events => "table",
+                other => other.word(),
+            };
+            // With the palette focused the runs are what the column shows.
+            let here =
+                self.focus == focus || (self.focus == Focus::Palette && focus == Focus::Runs);
+            let text = if here {
+                format!("[{word}]")
+            } else {
+                format!(" {word} ")
+            };
+            let width = text.chars().count() as u16;
+            tabs.push((column, column + width, focus));
+            column += width + 1;
+            spans.push(Span::styled(
+                text,
+                if here {
+                    theme.accent().add_modifier(Modifier::BOLD)
+                } else {
+                    theme.dim()
+                },
+            ));
+            spans.push(Span::raw(" "));
+        }
+        self.regions.tabs_y.set(Some(area.y));
+        spans.push(Span::styled(
+            format!("{} Tab moves", theme.glyph("·", "-")),
+            theme.dim(),
+        ));
+        frame.render_widget(Paragraph::new(Line::from(spans)), area);
     }
 
     pub(super) fn render_main(&self, frame: &mut Frame, area: Rect) {
@@ -117,9 +198,18 @@ impl App {
         let (plot_area, strip) = layout::main_split(area);
         self.regions.plot.set(plot_area);
         self.regions.strip.set(strip);
+        // A comparison's estimates are one row per parameter: the rows carry their names.
+        let y_names: Vec<String> = match self.view {
+            MainView::Compare(CompareView::Estimates) => views::compare::rows(self)
+                .2
+                .into_iter()
+                .map(|row| row.label)
+                .collect(),
+            _ => Vec::new(),
+        };
         match self.plot_spec() {
             Some(spec) => self.regions.plot_geometry.set(
-                views::plot::render(
+                views::plot::render_named(
                     frame,
                     plot_area,
                     &spec,
@@ -132,6 +222,7 @@ impl App {
                         x_window: self.window_for(&spec),
                     },
                     &self.theme,
+                    &y_names,
                 )
                 .map(|(canvas, x)| PlotGeometry { canvas, x }),
             ),
@@ -192,11 +283,15 @@ impl App {
             .map(|state| state.pair());
         let context = match self.selected_entry() {
             // A comparison is about its pair, whichever run the list has selected.
-            Some(_) if pair.is_some() => format!(
-                "comparison {dot} {} {dot} {}",
-                pair.unwrap_or_default(),
-                self.view.word()
-            ),
+            Some(_) if pair.is_some() => {
+                let rest = format!(" {dot} {}", self.view.word());
+                let room = (area.width as usize)
+                    .saturating_sub(14 + self.version.len() + 2 + 13 + rest.chars().count());
+                format!(
+                    "comparison {dot} {}{rest}",
+                    views::clip_middle(&pair.unwrap_or_default(), room.max(12), theme)
+                )
+            }
             Some(entry) => {
                 let mut subject = match &self.subject {
                     Some(subject) => format!(" {dot} subject {subject}"),
@@ -214,12 +309,18 @@ impl App {
                 } else {
                     String::new()
                 };
-                format!(
-                    "{} {dot} {} {dot} {}{changed}{subject} {dot} {}",
-                    entry.name(),
+                // The view is always shown: a long name gives way first, keeping both its ends.
+                let rest = format!(
+                    " {dot} {} {dot} {}{changed}{subject} {dot} {}",
                     entry.kind_word(),
                     entry.status_word(),
                     self.view.word()
+                );
+                let room = (area.width as usize)
+                    .saturating_sub(14 + self.version.len() + 2 + rest.chars().count());
+                format!(
+                    "{}{rest}",
+                    views::clip_middle(&entry.name(), room.max(12), theme)
                 )
             }
             None => "no artifact".to_string(),
@@ -397,6 +498,7 @@ impl App {
             key("PgUp PgDn".into(), "a page of the focused panel, by its own height"),
             key("Home End  g G".into(), "the first and the last row or line"),
             key("mouse".into(), "click: focus a panel and select the run, row, plot marker, suggestion or footer key under it; wheel: scroll what is under the pointer. `mouse off` (or --no-mouse) leaves it to the terminal; while on, the terminal's own selection needs its modifier (often Shift; Option on macOS)"),
+            key("@".into(), "the palette with `@` typed: a question for the configured agent (--agent CMD); its proposals run only by `accept N`, which a click on one fills"),
             key("palette editing".into(), "up with nothing typed: the commands run before, older each press; Ctrl+A Ctrl+E: line start and end; Ctrl+U: delete to the start; Ctrl+W: delete a word; Ctrl or Alt with left and right: by word"),
             Line::from(""),
             Line::from(Span::styled("Commands", theme.title())),

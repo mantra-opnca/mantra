@@ -5,7 +5,7 @@
 //! the assumptions, the subject counts with failed subjects retained, and the qualification of
 //! each run's uncertainty from its metric spectrum. Every number is the comparison record's.
 
-use super::{clip, fmt_num, heading, kv, kv_styled, panel, short_hash};
+use super::{clip, fmt_num, heading, kv, kv_styled, short_hash};
 use crate::app::{App, CompareView, Focus, MainView};
 use crate::theme::{kind_of_status, StateKind};
 use mantra_api::project::comparison::{
@@ -55,26 +55,19 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
         CompareView::Estimates => {
             // Names and values whole: the standard deviations and RSEs are in the selected
             // row's line under the table, which has the room for them.
-            let mut rows = Vec::new();
-            let dash = || Cell::from("—");
+            let dash = || theme.glyph("—", "-").to_string();
+            let mut texts: Vec<[String; 5]> = Vec::new();
             for parameter in &reference.parameters {
                 let other =
                     candidate.and_then(|c| c.parameters.iter().find(|p| p.id == parameter.id));
                 let delta = other.and_then(|o| percent(o.estimate, parameter.estimate));
-                rows.push(CompareRow {
-                    subject: None,
-                    label: app.shown(&parameter.id),
-                    cells: vec![
-                        Cell::from(app.shown(&parameter.id)),
-                        Cell::from(fmt_num(parameter.estimate)),
-                        Cell::from(opt(other.map(|o| o.estimate))),
-                        Cell::from(opt(other.map(|o| o.estimate - parameter.estimate))),
-                        match delta {
-                            Some(d) => Cell::from(format!("{d:+.1}")),
-                            None => dash(),
-                        },
-                    ],
-                });
+                texts.push([
+                    app.shown(&parameter.id),
+                    fmt_num(parameter.estimate),
+                    opt(other.map(|o| o.estimate)),
+                    opt(other.map(|o| o.estimate - parameter.estimate)),
+                    delta.map(|d| format!("{d:+.1}")).unwrap_or_else(dash),
+                ]);
             }
             if let Some(candidate) = candidate {
                 for parameter in candidate
@@ -82,36 +75,58 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
                     .iter()
                     .filter(|p| !reference.parameters.iter().any(|r| r.id == p.id))
                 {
-                    rows.push(CompareRow {
-                        subject: None,
-                        label: app.shown(&parameter.id),
-                        cells: vec![
-                            Cell::from(app.shown(&parameter.id)),
-                            dash(),
-                            Cell::from(fmt_num(parameter.estimate)),
-                            dash(),
-                            dash(),
-                        ],
-                    });
+                    texts.push([
+                        app.shown(&parameter.id),
+                        dash(),
+                        fmt_num(parameter.estimate),
+                        dash(),
+                        dash(),
+                    ]);
                 }
             }
-            (
-                vec![
-                    "parameter".into(),
-                    "A estimate".into(),
-                    format!("{letter} estimate"),
-                    format!("{letter}−A"),
-                    format!("{letter}−A %"),
-                ],
-                vec![
-                    Constraint::Min(20),
-                    Constraint::Length(11),
-                    Constraint::Length(11),
-                    Constraint::Length(11),
-                    Constraint::Length(8),
-                ],
-                rows,
-            )
+            let header = [
+                "parameter".to_string(),
+                "A estimate".to_string(),
+                format!("{letter} estimate"),
+                format!("{letter}−A"),
+                format!("{letter}−A %"),
+            ];
+            // Every column as wide as what it holds, the numbers set to the right: the name
+            // column has what is left, so a covariance cell's name is cut last.
+            let widths: Vec<Constraint> = (0..5)
+                .map(|column| {
+                    let width = texts
+                        .iter()
+                        .map(|row| super::display_width(&row[column]))
+                        .max()
+                        .unwrap_or(0)
+                        .max(super::display_width(&header[column]));
+                    if column == 0 {
+                        Constraint::Min(12)
+                    } else {
+                        Constraint::Length(width as u16)
+                    }
+                })
+                .collect();
+            let rows = texts
+                .into_iter()
+                .map(|row| CompareRow {
+                    subject: None,
+                    label: row[0].clone(),
+                    cells: row
+                        .into_iter()
+                        .enumerate()
+                        .map(|(column, text)| {
+                            if column == 0 {
+                                Cell::from(text)
+                            } else {
+                                Cell::from(Line::from(text).right_aligned())
+                            }
+                        })
+                        .collect(),
+                })
+                .collect();
+            (header.to_vec(), widths, rows)
         }
         CompareView::Spectrum => {
             let sorted = |result: &CandidateResult| -> Vec<(f64, f64)> {
@@ -242,7 +257,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
             state.compared_candidates()
         )
     });
-    let block = panel(title, context, focused, theme);
+    let block = super::panel_fit(title, context, focused, theme, area.width);
     if rows.is_empty() {
         let text = match &app.comparison {
             Some(state) if state.candidate_result().is_none() => {
@@ -274,11 +289,40 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
             .min(rows.len().saturating_sub(inner_rows))
     };
     let end = (start + inner_rows.max(1)).min(rows.len());
+    // The estimates' name column has what the numbers leave: a name longer than that keeps
+    // both its ends, the end being what tells one covariance cell from another.
+    let estimates = matches!(app.view, MainView::Compare(CompareView::Estimates));
+    let name_room = (area.width as usize).saturating_sub(
+        4 + widths
+            .iter()
+            .skip(1)
+            .map(|width| match width {
+                Constraint::Length(n) => *n as usize + 1,
+                _ => 1,
+            })
+            .sum::<usize>(),
+    );
     let table_rows: Vec<Row> = rows
         .into_iter()
         .skip(start)
         .take(end - start)
-        .map(|r| Row::new(r.cells))
+        .map(|mut r| {
+            if estimates && !r.cells.is_empty() {
+                r.cells[0] = Cell::from(super::clip_middle(&r.label, name_room.max(12), theme));
+            }
+            Row::new(r.cells)
+        })
+        .collect();
+    let header: Vec<Cell> = header
+        .into_iter()
+        .enumerate()
+        .map(|(column, text)| {
+            if estimates && column > 0 {
+                Cell::from(Line::from(text).right_aligned())
+            } else {
+                Cell::from(text)
+            }
+        })
         .collect();
     // The selected row in full where the table cuts it.
     let block = match estimate_detail(app) {

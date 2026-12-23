@@ -375,7 +375,10 @@ impl Exchange {
         if self.proposals.is_empty() {
             out.push("no proposals: nothing to run".into());
         } else {
-            out.push("PROPOSALS (nothing runs until accepted: `accept N`, `reject N|all`)".into());
+            out.push(
+                "PROPOSALS (nothing runs until accepted: `accept N` or a click fills it, `reject N|all`)"
+                    .into(),
+            );
         }
         for (index, p) in self.proposals.iter().enumerate() {
             let state = match &p.status {

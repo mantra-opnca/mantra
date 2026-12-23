@@ -36,13 +36,22 @@ pub struct Body {
     pub inspector: Option<Rect>,
 }
 
-/// Three columns, or one column holding `column` (0 navigator, 1 main, 2 inspector).
-pub fn body(area: Rect, column: usize) -> Body {
+/// The widest the run list is drawn, and the narrowest.
+pub const NAVIGATOR_WIDTHS: (u16, u16) = (24, 36);
+
+/// Three columns, or one column holding `column` (0 navigator, 1 main, 2 inspector). The run
+/// list is as wide as its names need (`navigator`, held to `NAVIGATOR_WIDTHS` and a quarter of
+/// the screen), the inspector about three tenths, and the main column has the rest.
+pub fn body(area: Rect, column: usize, navigator: u16) -> Body {
     if area.width >= NARROW_BELOW {
+        let navigator = navigator
+            .clamp(NAVIGATOR_WIDTHS.0, NAVIGATOR_WIDTHS.1)
+            .min((area.width / 4).max(NAVIGATOR_WIDTHS.0));
+        let inspector = (area.width * 28 / 100).clamp(30, 48);
         let [navigator, main, inspector] = Layout::horizontal([
-            Constraint::Percentage(20),
-            Constraint::Percentage(52),
-            Constraint::Percentage(28),
+            Constraint::Length(navigator),
+            Constraint::Min(30),
+            Constraint::Length(inspector),
         ])
         .areas(area);
         Body {

@@ -2,7 +2,6 @@
 //! show` prints it, or as its map, the N2 matrix of the compiled plan with its relation ledger.
 //! Both are `mantra-authoring`'s own renderings, so the workspace draws no model of its own.
 
-use super::panel;
 use crate::app::{App, Focus, ModelView};
 use mantra_api::authoring::{model_map, render};
 use ratatui::layout::Rect;
@@ -77,7 +76,13 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, view: ModelView) {
     if let Some(word) = app.draft_word() {
         context = format!("{word} {dot} {context}");
     }
-    let block = panel(title, Some(context), app.focus == Focus::Plot, theme);
+    let block = super::panel_fit(
+        title,
+        Some(context),
+        app.focus == Focus::Plot,
+        theme,
+        area.width,
+    );
     let lines: Vec<Line> = match text(app, view, width) {
         Ok(text) => text
             .lines()

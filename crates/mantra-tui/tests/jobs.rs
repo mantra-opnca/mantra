@@ -205,7 +205,7 @@ fn a_running_job_has_its_controls_and_a_cancel_is_one_file_the_supervisor_acts_o
     let shown = draw(&mut app, &mut terminal);
     assert!(shown.contains("x cancelled"), "{shown}");
     assert!(shown.contains("cancel unavailable: the job is"), "{shown}");
-    assert!(shown.contains("d detach (close it here)"), "{shown}");
+    assert!(shown.contains("d detach (close it"), "{shown}");
     let _ = supervisor.kill();
     let _ = supervisor.wait();
     let _ = fs::remove_dir_all(&root);

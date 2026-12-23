@@ -58,6 +58,9 @@ pub(crate) struct Regions {
     /// The footer's key hints: first column, one past the last, what a click does.
     pub hints: RefCell<Vec<(u16, u16, Hint)>>,
     pub footer_y: Cell<u16>,
+    /// The panel strip of a one-column screen: its row, and each panel's columns.
+    pub tabs_y: Cell<Option<u16>>,
+    pub tabs: RefCell<Vec<(u16, u16, Focus)>>,
     /// The wrapped lines the last frame drew in the inspector, the main page and the help.
     pub details_text: RefCell<Vec<String>>,
     pub page_text: RefCell<Vec<String>>,
@@ -82,6 +85,8 @@ impl Regions {
         self.suggestion_rows.set(RowSpan::default());
         self.plot_geometry.set(None);
         self.hints.borrow_mut().clear();
+        self.tabs.borrow_mut().clear();
+        self.tabs_y.set(None);
         self.page_text.borrow_mut().clear();
     }
 }
@@ -226,6 +231,19 @@ impl App {
             }
             return;
         }
+        if self.regions.tabs_y.get() == Some(y) {
+            let tab = self
+                .regions
+                .tabs
+                .borrow()
+                .iter()
+                .find(|(from, to, _)| (*from..*to).contains(&x))
+                .map(|(_, _, focus)| *focus);
+            if let Some(focus) = tab {
+                self.focus = focus;
+            }
+            return;
+        }
         if within(self.regions.palette.get(), x, y) {
             let row = self
                 .regions
@@ -292,6 +310,39 @@ impl App {
         }
         if within(self.regions.plot.get(), x, y) {
             self.focus = Focus::Plot;
+            if self.view == MainView::Agent {
+                // A proposal clicked is `accept N` in the palette, to be run or not by Enter:
+                // the row clicked, or the numbered row above it.
+                let area = self.regions.plot.get();
+                let scroll = self.model_scroll.0.min(self.scroll_max.page_rows.get()) as usize;
+                let row = scroll + (y.saturating_sub(area.y + 1)) as usize;
+                let number = {
+                    let text = self.regions.page_text.borrow();
+                    let from = text
+                        .iter()
+                        .position(|line| line.starts_with("PROPOSALS"))
+                        .unwrap_or(usize::MAX);
+                    (from != usize::MAX && row > from && row < text.len())
+                        .then(|| {
+                            text[from + 1..=row].iter().rev().find_map(|line| {
+                                let rest = line.strip_prefix("  ")?;
+                                let (digits, _) = rest.split_once(". ")?;
+                                digits.parse::<usize>().ok()
+                            })
+                        })
+                        .flatten()
+                };
+                if let Some(number) = number {
+                    self.focus = Focus::Palette;
+                    self.palette.set(&format!("accept {number}"));
+                    self.refresh_palette();
+                    self.set_status(
+                        format!("accept {number}: Enter runs the proposal, Esc leaves it"),
+                        StateKind::Neutral,
+                    );
+                }
+                return;
+            }
             if self.view_is_page() {
                 return;
             }

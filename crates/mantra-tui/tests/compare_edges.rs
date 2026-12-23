@@ -317,8 +317,9 @@ fn the_workspace_shows_missing_reports_extra_parameters_failed_subjects_audits_a
     assert!(text.contains("no uncertainty report for"), "{text}");
     run(&mut app, "compare", "spectrum");
     let shown = draw(&mut app, &mut terminal);
+    // The ASCII theme's dash stands where the candidate has no eigenvalue.
     assert!(
-        shown.contains("—"),
+        shown.contains("above        -   "),
         "the candidate has no spectrum: {shown}"
     );
     assert!(run(&mut app, "compare", "prev").contains("import-20261018-163000-0002"));

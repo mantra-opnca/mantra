@@ -1,45 +1,45 @@
- mantra ui │ run-20261101170310 · bundle · completed · observations                                                                  v0.1.0
+ mantra ui │ run-20261220073453-9607 · bundle · completed · observations                                                             v0.1.0
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │> plot observations|timeline|fit|simulation|residuals|shrinkage                                                                           │
 │▸ 1 plot       show a plot: observations, timeline, fit (the trace), simulation, residuals or shrinkage (observations|timeline|fit|simul… │
 │  2 plotset    show a project plotset's figures in turn (figure next/prev); `render` draws it first, recording the figures that changed … │
-│  3 replicate  unavailable: the selected artifact is not a simulation report                                                              │
+│  3 evaluate-population prepare a population evaluation of the selected model and events as a request (see `fit`) ([--FLAG VALUE...])     │
+│  4 replicate  unavailable: the selected artifact is not a simulation report                                                              │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-┌ RUNS ──────────── 1 of 1 ┐┌ OBSERVATIONS · LAPLACECONTINUOUS ─────────────────────────────────────┐┌ DETAILS ──────── run-20261101170310 ┐
-│▸ 001 ✓ completed         ││○ observed (64)                                                        ││── GENERAL                           │
-│      run-2026110…  bundle││⡇ ○                                                                    ││name           run-20261101170310    │
-│                          ││⡇    ○                                                                 ││kind           bundle                │
-│                          ││⡇    ○                                                                 ││execution      ✓ completed           │
-│                          ││⡇    ○                                                                 ││path                                 │
-│                          ││⡇ ○  ○     ○                                                           ││validation/run-bundle/golden_bundle  │
-│                          ││⡇ ○  ○                                                                 ││── CURSOR                            │
-│                          ││○ ○                                                                    ││series         observed              │
-│                          ││○    ○     ○                                                           ││x              0.2500                │
-│                          ││⡇ ○        ○                                                           ││y              0.8792                │
-│                          ││○          ○                                                           ││record         simple-01 row 1       │
-│                          ││○ ○                                                                    ││ipred          0.9231                │
-│                          ││○                                                                      ││pred           1.2518                │
-│                          ││○                     ○                                                ││command        fit                   │
-│                          ││○                     ○                                                ││created        2026-11-01T17:03:10Z  │
-│                          ││○                     ○                                                ││engine         0.1.0                 │
-│                          ││○                                 ○                                    ││── VERIFICATION                      │
-│                          ││⡇                                 ○                                    ││bundle         ✓ valid               │
-│                          ││⡇                                 ○                                   ○││files          9 verified            │
-│                          ││⡇                                                                     ○││── FIT                               │
-│                          ││⡇                                                                      ││objective      LaplaceContinuous     │
-│                          ││Time 0.2500 h Observation 0.0013 … 4.6834 mg/L 24.0000 h               ││convergence    ✓ converged           │
-│                          ││[select a subject to draw its predictions]                             ││value          -32.9843              │
-│                          │└───────────────────────────────────────────────────────────────────────┘│iterations     7 (0 rejected)        │
-│                          │┌ EVENTS ─────────────────────────────────────────────────── 72 records ┐│gradient norm  4.519e-8              │
-│                          ││subject      time      state        value               endpoint row   ││optimizer                            │
-│                          ││simple-01    0         ↑ dose       100.0                        0     ││riemannian_trust_region_product_manif│
-│                          ││simple-01    0.2500    ○ observed   0.8792                       1     ││old                                  │
-│                          ││simple-01    0.5000    ○ observed   1.6591                       2     ││subjects       8 evaluated, 0 failed │
-│                          ││simple-01    1.0000    ○ observed   2.4800                       3     ││of 8                                 │
-│                          ││simple-01    2.0000    ○ observed   3.0082                       4     ││── PARAMETERS                        │
-│                          ││simple-01    4.0000    ○ observed   2.2819                       5     ││name             estimate     rse%   │
-│                          ││simple-01    8.0000    ○ observed   1.1878                       6     ││unit                                 │
-│                          ││simple-01    12.0000   ○ observed   0.5874                       7     ││CL                 4.0267      4.2   │
-│                          ││simple-01    24.0000   ○ observed   0.0669                       8     ││L/h                                  │
-└──────────────────────────┘└───────────────────────────────────────────────────────────────────────┘└─────────────────────────────────────┘
+┌ RUNS ─── 1 of 1 · as opened ┐┌ OBSERVATIONS · LAPLACECONTINUOUS ──────────────────────────────────┐┌ DETAILS ─── run-20261220073453-9607 ┐
+│▸ 001 run-20261220073453-9607││○ observed (64)                                                     ││── GENERAL                           █
+│      ✓ completed · bundle   ││  ⡇ ○                                                               ││name                                 █
+│      fit · 2026-12-20 07:34 ││  ⡇   ○                                                             ││  run-20261220073453-9607            █
+│                             ││  ⡇   ○                                                             ││kind           bundle                █
+│                             ││4 ⡇ ○                                                               ││execution      ✓ completed           █
+│                             ││  ⡇ ○ ○     ○                                                       ││path                                 █
+│                             ││  ○ ○ ○                                                             ││  validation/run-bundle/golden_bundle█
+│                             ││3 ○   ○                                                             ││── PLOT CURSOR                       █
+│                             ││  ⡇         ○                                                       ││series         observed              █
+│                             ││  ○ ○       ○                                                       ││x              0.2500                █
+│                             ││  ○ ○                                                               ││y              0.8792                █
+│                             ││2 ○                                                                 ││record         simple-01 row 1       █
+│                             ││  ○                    ○                                            ││ipred          0.9231                █
+│                             ││  ○                    ○                                            ││pred           1.2518                █
+│                             ││1 ○                    ○          ○                                 ││command        fit                   █
+│                             ││  ⡇                               ○                                 ││created        2026-12-20T07:34:53Z  │
+│                             ││  ⡇                               ○                                ○││engine         0.1.0                 │
+│                             ││  ⡇                                                                ○││── VERIFICATION                      │
+│                             ││  ⡇                                                                 ││bundle         ✓ valid               │
+│                             ││               5            10           15            20           ││files          9 verified            │
+│                             ││Time 0.2500 h Observation 0.0013 … 4.6834 mg/L 24.0000 h            ││── FIT                               │
+│                             ││[select a subject to draw its predictions]                          ││objective      LaplaceContinuous     │
+│                             │└────────────────────────────────────────────────────────────────────┘│convergence    ✓ converged           │
+│                             │┌ EVENTS ─────────────────────────────────────────────── row 1 of 72 ┐│value          -32.9843              │
+│                             ││subject        time state        value                           row││iterations     7 (0 rejected)        │
+│                             ││simple-01         0 ↑ dose       100.0                             0││gradient norm  4.519e-8              │
+│                             ││simple-01    0.2500 ○ observed   0.8792                            1││optimizer                            │
+│                             ││simple-01    0.5000 ○ observed   1.6591                            2││  riemannian_trust_region_product_   │
+│                             ││simple-01    1.0000 ○ observed   2.4800                            3││  manifold                           │
+│                             ││simple-01    2.0000 ○ observed   3.0082                            4││subjects       8 evaluated, 0 failed │
+│                             ││simple-01    4.0000 ○ observed   2.2819                            5││  of 8                               │
+│                             ││simple-01    8.0000 ○ observed   1.1878                            6││gradient       full implicit closure │
+│                             ││simple-01   12.0000 ○ observed   0.5874                            7││── OBJECTIVE TERMS                   │
+│                             ││simple-01   24.0000 ○ observed   0.0669                            8││each term at its own level, never    │
+└─────────────────────────────┘└────────────────────────────────────────────────────────────────────┘└─────── ↓ 45 more (Tab here, then ↓) ┘
  q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ Enter navigate │ v view │ Esc back                                             opened 1
