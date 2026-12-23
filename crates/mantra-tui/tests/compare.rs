@@ -256,7 +256,7 @@ fn a_project_opens_its_runs_from_the_store_and_two_marked_runs_compare() {
     run(&mut app, "compare", "spectrum");
     let shown = draw(&mut app, &mut terminal);
     assert!(
-        shown.contains("null cutoff") && shown.contains("FULL OBSERVED LAPLACE HESSIAN"),
+        shown.contains("null cutoff") && shown.contains("full observed Laplace Hessian"),
         "{shown}"
     );
     assert!(shown.contains("1e"), "a log axis: {shown}");
