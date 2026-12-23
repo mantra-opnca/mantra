@@ -251,9 +251,9 @@ def arm_b_figure(report, assets):
         list(report["baaz"]["recomputed"]["observed_and_predicted"].values())).T
     figure, axis = plt.subplots(figsize=(6, 5.6))
     axis.plot([0, 8], [0, 8], color=style.TEXT_MUTED, lw=1.2, label="Predicted equals observed")
-    axis.plot(observed, predicted, "o", ms=4, alpha=0.3, color=style.BLUE, mec="none",
+    axis.plot(predicted, observed, "o", ms=4, alpha=0.3, color=style.BLUE, mec="none",
               label="A hidden observation in one split")
-    axis.set(xlabel="Observed theophylline (mg/L)", ylabel="Predicted theophylline (mg/L)",
+    axis.set(xlabel="Predicted theophylline (mg/L)", ylabel="Observed theophylline (mg/L)",
              xlim=(0, 8), ylim=(0, 8), aspect="equal")
     axis.grid(True)
     axis.legend(loc="upper left", fontsize=9)
@@ -356,7 +356,7 @@ def full_block(report, plan):
                   "\nBy the declared rule a value agrees when the article's lies in the interval, or within 15% of "
                   "the rerun's (0.03 for R squared). The interval redraws whole splits, so it covers the choice of "
                   "held-out subjects and not a difference between two versions of the code.\n",
-                  f"![Arm B, predicted against observed](assets/{asset_name('arm_b_predictions', 'png', 'full')})\n"]
+                  f"![Arm B, observed against predicted](assets/{asset_name('arm_b_predictions', 'png', 'full')})\n"]
     return "\n".join(parts)
 
 
