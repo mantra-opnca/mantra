@@ -441,6 +441,21 @@ opened with its events, a bundle directory or a job of one of those commands sta
 first needs `bind save`, a model on its own its events; a project run's analysis is an attempt
 in its project (`fit revision`, below).
 
+`request COMMAND [INPUT...] [--FLAG VALUE...]` starts one for any other analysis: every top-level
+command the command catalog (`mantra commands`, `mantra.command-spec/v1alpha1`) lists as taking a
+model and its events first and writing `--bundle` or `--output`, which is what the job contract
+asks of a command (`sir`, `uncertainty`, `vpc`, `nca-check`, `fit-pipeline`, `identifiability`,
+`explore`, `information`, `screen-models`, `screen-covariates`, `search-covariates` and the rest;
+the workspace keeps no list of its own). The result goes to `--bundle` where the command writes
+one, else to `--output` as a `.json` file. The words before the first option are the command's
+further positionals (a request document), each a file that is there, and never more than it
+declares. A command that requires `--fit-result` reads the selected bundle's fit result or the
+selected fit output, said on the status line and shown on the page as an option set and required;
+`--fit-result PATH` names another. What a command still requires is named from the catalog on the
+status line and under `NEEDS` on the page, with the document kinds it reads, and the parser's own
+refusal is shown whole; nothing is submitted until the dry run is ready. A command that is no such analysis, or no command,
+is refused by name. A project attempt stays one of the four commands `project submit` runs.
+
 - The page is `mantra job submit --dry-run` run in process: the status (`ready` or `refused`
   with the refusals in the command's words), the command line, the inputs by digest and
   identity, for a fit the objective by its own name, the optimizer, the latent structure, the
@@ -726,7 +741,7 @@ the next / previous compared candidate, `}` / `{` the next / previous panel of a
 `?` help (one entry per line, `↑↓` scroll it), `q` or `Ctrl+C` quit (a running job is not
 touched), `M` the model's listing, then its map (arrows scroll it). The commands are `open`, `refresh`, `bind SOURCE.csv PROFILE [UNIT-DEFINITIONS]|save EVENTS
 [REPORT]`, `select NAME|NUMBER`, `fit|simulate|diagnostics|evaluate-population [--FLAG VALUE...]`,
-`request`, `set --FLAG [VALUE...]`, `unset --FLAG`, `submit [again] [--profile PATH]`, `sync`,
+`request [COMMAND [INPUT...] [--FLAG VALUE...]]`, `set --FLAG [VALUE...]`, `unset --FLAG`, `submit [again] [--profile PATH]`, `sync`,
 `retrieve`, `project LEAF ARGS...`, `@TEXT` or `ask TEXT`, `accept N`, `reject N|all`, `agent`,
 `runs`, `events`, `plot observations|timeline|fit|
 simulation|residuals|gof [pred|ipred|cpred]|histogram|qq|shrinkage|random-effects|random-effects-qq|result|document|next|prev`, `panel next|prev|N`, `check NAME|next|prev`, `stage NAME|next|prev`, `mouse [on|off]`, `details`, `monitor`, `subject ID|next|prev|all`,

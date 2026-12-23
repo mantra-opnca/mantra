@@ -8,9 +8,137 @@ use crate::draft::run_cli;
 use mantra_api::jobs::{list_jobs, RequestPreview};
 use std::path::{Path, PathBuf};
 
-/// The analysis commands a request is built for: each reads a model and its events and
-/// writes a run bundle.
+/// The analysis commands with a palette command of their own, and the ones a project attempt
+/// runs (`mantra project submit`).
 pub const ANALYSES: [&str; 4] = ["fit", "simulate", "diagnostics", "evaluate-population"];
+
+/// One argument a command requires beyond its model and events, as the catalog declares it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Needed {
+    /// `--flag`, or `<NAME>` for a positional.
+    pub word: String,
+    pub positional: bool,
+    /// The document kinds it reads, where the catalog names them.
+    pub documents: Vec<String>,
+}
+
+/// A command a request can be made for, read from the command catalog
+/// (`mantra.command-spec/v1alpha1`, the parser's own listing): no second list is kept here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Analysis {
+    pub command: String,
+    /// `--bundle` where the command writes one, else `--output`.
+    pub destination: &'static str,
+    /// What it requires beyond the model and the events, positionals first in their order.
+    pub needs: Vec<Needed>,
+}
+
+fn catalog() -> &'static serde_json::Value {
+    static CATALOG: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+    CATALOG.get_or_init(mantra_cli::command_spec)
+}
+
+/// The commands a request can be made for: each takes a model and its events first and writes
+/// its result with `--bundle` or `--output`, which is what the job contract asks of a command.
+pub fn analyses() -> Vec<Analysis> {
+    let commands = catalog()["commands"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    commands.iter().filter_map(analysis_of).collect()
+}
+
+fn analysis_of(entry: &serde_json::Value) -> Option<Analysis> {
+    let name = entry["name"].as_str()?;
+    // A leaf of a group (`project init`) and a command that takes over the terminal are not
+    // analyses a job runs.
+    if name.contains(' ') || entry["interactive"].as_bool() == Some(true) {
+        return None;
+    }
+    let arguments = entry["arguments"].as_array()?;
+    let mut positionals: Vec<&serde_json::Value> = arguments
+        .iter()
+        .filter(|a| a["positional"].as_u64().is_some())
+        .collect();
+    positionals.sort_by_key(|a| a["positional"].as_u64());
+    let ids: Vec<&str> = positionals
+        .iter()
+        .filter_map(|a| a["id"].as_str())
+        .collect();
+    if ids.first() != Some(&"model") || ids.get(1) != Some(&"events") {
+        return None;
+    }
+    let has = |long: &str| arguments.iter().any(|a| a["long"].as_str() == Some(long));
+    let destination = if has("bundle") {
+        "--bundle"
+    } else if has("output") {
+        "--output"
+    } else {
+        return None;
+    };
+    let documents = |a: &serde_json::Value| -> Vec<String> {
+        a["documents"]
+            .as_array()
+            .map(|d| {
+                d.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let mut needs: Vec<Needed> = positionals
+        .iter()
+        .skip(2)
+        .filter(|a| a["required"].as_bool() == Some(true))
+        .map(|a| Needed {
+            word: format!("<{}>", a["value_name"].as_str().unwrap_or("VALUE")),
+            positional: true,
+            documents: documents(a),
+        })
+        .collect();
+    needs.extend(
+        arguments
+            .iter()
+            .filter(|a| a["positional"].is_null() && a["required"].as_bool() == Some(true))
+            .filter_map(|a| {
+                Some(Needed {
+                    word: format!("--{}", a["long"].as_str()?),
+                    positional: false,
+                    documents: documents(a),
+                })
+            })
+            .filter(|n| n.word != "--bundle" && n.word != "--output"),
+    );
+    Some(Analysis {
+        command: name.to_string(),
+        destination,
+        needs,
+    })
+}
+
+/// The analysis named `command`, or why a request is not made for it.
+pub fn analysis(command: &str) -> Result<Analysis, String> {
+    let all = analyses();
+    if let Some(found) = all.iter().find(|a| a.command == command) {
+        return Ok(found.clone());
+    }
+    let known = catalog()["commands"]
+        .as_array()
+        .is_some_and(|c| c.iter().any(|e| e["name"].as_str() == Some(command)));
+    Err(if known {
+        format!(
+            "a request is made for a command that reads a model and its events and writes --bundle or --output; `mantra {command}` is not one"
+        )
+    } else {
+        format!(
+            "`{command}` is not a mantra command; a request is made for {}",
+            all.iter()
+                .map(|a| a.command.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    })
+}
 
 /// Where a request's result goes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,8 +174,10 @@ pub struct Submitted {
 #[derive(Debug, Clone)]
 pub struct Request {
     pub command: String,
+    /// The command as the catalog declares it: what it requires and where its result goes.
+    pub analysis: Analysis,
     pub target: Target,
-    /// The model and the events, as paths.
+    /// The model and the events, then the command's further positionals, as paths.
     pub inputs: Vec<PathBuf>,
     /// Each option with its values, in the order set.
     pub options: Vec<(String, Vec<String>)>,
@@ -79,12 +209,7 @@ impl Request {
         jobs_root: PathBuf,
         source: String,
     ) -> Result<Self, String> {
-        if !ANALYSES.contains(&command) {
-            return Err(format!(
-                "a request is made for {}; `{command}` is not one",
-                ANALYSES.join(", ")
-            ));
-        }
+        let analysis = analysis(command)?;
         let stem = inputs
             .first()
             .and_then(|p| p.file_stem())
@@ -100,10 +225,11 @@ impl Request {
             inputs,
             options: Vec::new(),
             destination: Destination {
-                flag: "--bundle".into(),
+                flag: analysis.destination.into(),
                 path: PathBuf::new(),
                 chosen: true,
             },
+            analysis,
             jobs_root,
             source,
             preview: Err("not previewed yet".into()),
@@ -113,6 +239,23 @@ impl Request {
         };
         request.destination.path = request.free_destination(&results, &stem);
         Ok(request)
+    }
+
+    /// What the command requires that the request does not hold yet.
+    pub fn missing(&self) -> Vec<&Needed> {
+        let positionals = self.inputs.len().saturating_sub(2);
+        self.analysis
+            .needs
+            .iter()
+            .filter(|n| n.positional)
+            .skip(positionals)
+            .chain(
+                self.analysis
+                    .needs
+                    .iter()
+                    .filter(|n| !n.positional && !self.options.iter().any(|(f, _)| *f == n.word)),
+            )
+            .collect()
     }
 
     /// A request for an attempt of `revision` on `view` in `project`: the model and the data are
@@ -125,6 +268,12 @@ impl Request {
         view: &str,
     ) -> Result<Self, String> {
         use mantra_api::project::Store;
+        if !ANALYSES.contains(&command) {
+            return Err(format!(
+                "a project attempt runs {}; `{command}` is not one (`project LEAF` runs the project's other commands)",
+                ANALYSES.join(", ")
+            ));
+        }
         let store = Store::open(project).map_err(|e| e.to_string())?;
         let revision = store
             .resolve(revision)
@@ -161,8 +310,13 @@ impl Request {
 
     /// `<results>/<command>-<stem>-<n>` for the first `n` where nothing is, nor was submitted.
     fn free_destination(&self, results: &Path, stem: &str) -> PathBuf {
+        let extension = if self.destination.flag == "--output" {
+            ".json"
+        } else {
+            ""
+        };
         (1..)
-            .map(|n| results.join(format!("{}-{stem}-{n}", self.command)))
+            .map(|n| results.join(format!("{}-{stem}-{n}{extension}", self.command)))
             .find(|p| {
                 !p.exists()
                     && !self
@@ -171,6 +325,16 @@ impl Request {
                         .any(|s| s.argv.iter().any(|a| Path::new(a) == p))
             })
             .expect("an unbounded range")
+    }
+
+    /// The palette words that make this request: `fit`, or `request vpc` for a command with
+    /// no palette command of its own.
+    pub fn command_line(&self) -> String {
+        if ANALYSES.contains(&self.command.as_str()) {
+            self.command.clone()
+        } else {
+            format!("request {}", self.command)
+        }
     }
 
     /// The command's argument vector, without `mantra`.
@@ -217,9 +381,16 @@ impl Request {
     fn clone_without_options(&self) -> Self {
         Self {
             command: self.command.clone(),
+            analysis: self.analysis.clone(),
             target: self.target.clone(),
             inputs: self.inputs.clone(),
-            options: Vec::new(),
+            // What the command requires stays: without it there is no baseline to read.
+            options: self
+                .options
+                .iter()
+                .filter(|(flag, _)| self.analysis.needs.iter().any(|n| n.word == *flag))
+                .cloned()
+                .collect(),
             destination: self.destination.clone(),
             jobs_root: self.jobs_root.clone(),
             source: self.source.clone(),
@@ -551,6 +722,29 @@ impl Request {
             Err(error) => {
                 push(String::new());
                 push(format!("the preview failed: {error}"));
+                // What the command requires and the request does not hold, as the catalog
+                // declares it: the way from here to a preview.
+                let missing = self.missing();
+                if !missing.is_empty() {
+                    push(String::new());
+                    push(format!("`mantra {}` NEEDS", self.command));
+                    for need in missing {
+                        let reads = if need.documents.is_empty() {
+                            String::new()
+                        } else {
+                            format!("   (a {} document)", need.documents.join(" or "))
+                        };
+                        push(if need.positional {
+                            format!(
+                                "  {}{reads}: `{} PATH` again with it after the command",
+                                need.word,
+                                self.command_line()
+                            )
+                        } else {
+                            format!("  {} PATH{reads}: `set {} PATH`", need.word, need.word)
+                        });
+                    }
+                }
                 return out.join("\n");
             }
         };
@@ -581,6 +775,8 @@ impl Request {
                     "  {flag} {}{}",
                     values.join(" "),
                     match self.default_of(flag) {
+                        _ if self.analysis.needs.iter().any(|n| n.word == *flag) =>
+                            "   (required by the command)".into(),
                         Some(default) => format!("   (default {default})"),
                         None => "   (not given by default)".into(),
                     }

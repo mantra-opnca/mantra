@@ -140,17 +140,29 @@ fn executable_script(path: &Path, body: &str) {
 #[test]
 fn a_request_is_made_only_for_an_analysis_command_whether_one_off_or_in_a_project() {
     let dir = scratch("analysis-only");
-    let refused = Request::new(
-        "nca-check",
-        vec![root().join(MODEL), root().join(EVENTS)],
-        dir.join("jobs"),
-        "model.json".into(),
-    )
-    .unwrap_err();
+    // The catalog decides: a command that reads no events, or is none, is refused by name.
+    let make = |command: &str| {
+        Request::new(
+            command,
+            vec![root().join(MODEL), root().join(EVENTS)],
+            dir.join("jobs"),
+            "model.json".into(),
+        )
+    };
+    let refused = make("inspect-model").unwrap_err();
     assert_eq!(
         refused,
-        "a request is made for fit, simulate, diagnostics, evaluate-population; `nca-check` is not one"
+        "a request is made for a command that reads a model and its events and writes --bundle or --output; `mantra inspect-model` is not one"
     );
+    let refused = make("ui").unwrap_err();
+    assert!(refused.ends_with("`mantra ui` is not one"), "{refused}");
+    let refused = make("nope").unwrap_err();
+    assert!(
+        refused.starts_with("`nope` is not a mantra command; a request is made for ")
+            && refused.contains("nca-check"),
+        "{refused}"
+    );
+    assert_eq!(make("nca-check").unwrap().destination.flag, "--output");
     // In a project the revision and view resolve first; the command is refused all the same.
     let project = dir.join("store");
     copy_tree(&root().join("validation/project/fixtures/store"), &project);

@@ -211,7 +211,7 @@ impl App {
                     .unwrap_or_default();
                 match argv.get(1..4) {
                     Some([command, model, events])
-                        if crate::request::ANALYSES.contains(&command.as_str()) =>
+                        if crate::request::analysis(command).is_ok() =>
                     {
                         Ok((vec![PathBuf::from(model), PathBuf::from(events)], entry.name()))
                     }
@@ -233,7 +233,7 @@ impl App {
 
     pub(super) fn show_request(&mut self, said: &str) -> Result<String, String> {
         let Some(request) = &self.request else {
-            return Err("request: none is being prepared".into());
+            return Err("request: none is being prepared; `fit` prepares one, and `request COMMAND` one for another analysis (vpc, sir, fit-pipeline, identifiability, ...)".into());
         };
         self.view = MainView::Request;
         self.model_scroll = (0, 0);
@@ -246,8 +246,50 @@ impl App {
                 "{said}; the request would be refused: {}",
                 p.refusals.first().cloned().unwrap_or_default()
             ),
+            // What the catalog says the command still requires is shorter than the parser's
+            // usage block, which the page shows whole.
+            Err(_) if !request.missing().is_empty() => format!(
+                "{said}; `mantra {}` still needs {}",
+                request.command,
+                request
+                    .missing()
+                    .iter()
+                    .map(|n| n.word.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
             Err(error) => format!("{said}; the preview failed: {error}"),
         })
+    }
+
+    /// The fit result file of the selected artifact, where it is a bundle on disk that holds
+    /// one or a fit result opened on its own: what `--fit-result` reads.
+    fn selected_fit_result(&self) -> Option<PathBuf> {
+        let absolute = |p: &Path| std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
+        match self.selected_entry()? {
+            Opened::Bundle(b) if b.origin == crate::open::BundleOrigin::Directory => {
+                mantra_api::bundle::the_fit_artifact(
+                    &b.manifest.artifacts,
+                    |a| &a.kind,
+                    |a| &a.path,
+                )
+                .ok()
+                .map(|artifact| absolute(&b.path.join(&artifact.path)))
+            }
+            Opened::FitOutput(f) => Some(absolute(&f.path)),
+            _ => None,
+        }
+    }
+
+    /// `request COMMAND [INPUT...] [--FLAG VALUE...]`: a request for any command the catalog
+    /// lists as reading a model and its events and writing `--bundle` or `--output`.
+    pub(super) fn request_named(&mut self, argument: &str) -> Result<String, String> {
+        let (command, rest) = match argument.trim().split_once(char::is_whitespace) {
+            Some((command, rest)) => (command, rest.trim()),
+            None => (argument.trim(), ""),
+        };
+        crate::request::analysis(command).map_err(|e| format!("request: {e}"))?;
+        self.request_command(command, rest)
     }
 
     /// `fit [--FLAG VALUE...]` (or another analysis): a request over the selected model and
@@ -314,6 +356,67 @@ impl App {
             crate::request::Request::new(command, inputs, jobs_root, source)
                 .map_err(|e| format!("{command}: {e}"))?
         };
+        // The words before the first option are the command's further positionals (a request
+        // document): as many as it declares, each a file that is there.
+        let further: Vec<String> = words
+            .iter()
+            .take_while(|w| !w.starts_with("--"))
+            .cloned()
+            .collect();
+        words.drain(..further.len());
+        let declared = request
+            .analysis
+            .needs
+            .iter()
+            .filter(|n| n.positional)
+            .count();
+        if further.len() > declared {
+            return Err(if declared == 0 {
+                format!(
+                    "{command}: {} is not an option; the model and events are the selected artifact's",
+                    further[0]
+                )
+            } else {
+                format!(
+                    "{command}: {} is one path too many: after the model and events `mantra {command}` takes {}",
+                    further[declared],
+                    request
+                        .analysis
+                        .needs
+                        .iter()
+                        .filter(|n| n.positional)
+                        .map(|n| n.word.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                )
+            });
+        }
+        for word in &further {
+            let path = expand_home(word);
+            if !path.is_file() {
+                return Err(format!("{command}: {} is not a file", path.display()));
+            }
+            request
+                .inputs
+                .push(std::path::absolute(&path).unwrap_or(path));
+        }
+        // A command that reads a fit result reads the selected one, said on the status line
+        // and shown on the page as an option set; `--fit-result PATH` names another.
+        let mut noted = String::new();
+        if request
+            .analysis
+            .needs
+            .iter()
+            .any(|n| n.word == "--fit-result")
+            && !words.iter().any(|w| w == "--fit-result")
+        {
+            if let Some(fit) = self.selected_fit_result() {
+                request
+                    .set("--fit-result", vec![fit.display().to_string()])
+                    .map_err(|e| format!("{command}: {e}"))?;
+                noted = " with the selected artifact's fit result".into();
+            }
+        }
         // `--a 1 2 --b`: each flag with the words after it.
         let mut current: Option<(String, Vec<String>)> = None;
         for word in words {
@@ -342,7 +445,7 @@ impl App {
         }
         request.refresh();
         self.request = Some(request);
-        self.show_request(&format!("{command}: previewed"))
+        self.show_request(&format!("{command}: previewed{noted}"))
     }
 
     /// `submit [again]`: once per request as it stands, after a preview that is ready.

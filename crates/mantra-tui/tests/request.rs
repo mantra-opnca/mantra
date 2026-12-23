@@ -96,10 +96,16 @@ fn wait_for_end(app: &mut App) -> String {
 fn a_request_is_previewed_set_and_refused_before_anything_is_submitted() {
     let dir = scratch("preview");
     let mut app = workspace(&dir);
-    for command in ["request", "set", "unset", "submit"] {
+    for command in ["set", "unset", "submit"] {
         assert!(!app.dispatch(command, "--x", "palette"));
         assert!(app.status.contains("no request"), "{}", app.status);
     }
+    assert!(!app.dispatch("request", "", "palette"));
+    assert!(
+        app.status.contains("none is being prepared"),
+        "{}",
+        app.status
+    );
     assert!(
         app.dispatch("fit", "--max-iterations 3", "palette"),
         "{}",
@@ -292,4 +298,188 @@ fn a_failed_acknowledgement_is_resolved_from_the_jobs_root_and_never_resubmitted
     // It is the one attempt: submitting again needs `again`.
     assert!(!app.dispatch("submit", "", "palette"));
     assert!(app.status.contains("was submitted as"), "{}", app.status);
+}
+
+/// A request is made for any command the catalog lists as reading a model and its events and
+/// writing `--bundle` or `--output`: what it requires is the catalog's, the preview the CLI's
+/// dry run, and the job the same command.
+#[test]
+fn any_catalog_analysis_is_requested_with_what_it_needs_named_and_its_result_where_it_writes() {
+    let dir = scratch("catalog");
+    let mut app = workspace(&dir);
+
+    // A command with an `--output` and nothing more to give: ready, the result a file.
+    assert!(
+        app.dispatch("request", "information", "palette"),
+        "{}",
+        app.status
+    );
+    assert_eq!(app.view, MainView::Request);
+    let request = app.request.as_ref().unwrap();
+    assert_eq!(request.destination.flag, "--output");
+    assert!(
+        request
+            .destination
+            .path
+            .ends_with("results/information-model-1.json"),
+        "{}",
+        request.destination.path.display()
+    );
+    assert!(request.missing().is_empty());
+    let text = page(&app);
+    assert!(text.contains("status       ready"), "{text}");
+    assert!(
+        !text.contains("FIT, AS IT RESOLVED"),
+        "a fit's rows are a fit's:\n{text}"
+    );
+    // An option the command does not have fails in the CLI's own dry run, and is taken back.
+    assert!(app.dispatch("set", "--optimizer lbfgs", "palette"));
+    assert!(app.status.contains("the preview failed"), "{}", app.status);
+    assert!(
+        app.dispatch("unset", "--optimizer", "palette"),
+        "{}",
+        app.status
+    );
+    // Submitted, it is the job of that command, and its result is the file.
+    assert!(app.dispatch("submit", "", "palette"), "{}", app.status);
+    assert_eq!(wait_for_end(&mut app), "completed", "{}", app.status);
+    let output = dir.join("results/information-model-1.json");
+    let written: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&output).unwrap()).unwrap();
+    assert_eq!(
+        written["kind"], "individual_expected_fim_at_eta_zero",
+        "{written}"
+    );
+    let job = jobs_in(&dir);
+    assert_eq!(job.len(), 1, "{job:?}");
+
+    // A command that requires more says what, by the catalog's names, and submits nothing.
+    app.dispatch("select", "1", "palette");
+    assert!(app.dispatch("request", "vpc", "palette"), "{}", app.status);
+    assert_eq!(
+        app.status,
+        "vpc: previewed; `mantra vpc` still needs --simulation, --request"
+    );
+    let text = page(&app);
+    assert!(text.contains("`mantra vpc` NEEDS"), "{text}");
+    assert!(
+        text.contains("--simulation PATH: `set --simulation PATH`"),
+        "{text}"
+    );
+    assert!(
+        text.contains("a vpc-request or categorical-vpc-request"),
+        "{text}"
+    );
+    assert!(!app.dispatch("submit", "", "palette"));
+    assert_eq!(jobs_in(&dir).len(), 1, "nothing more was submitted");
+    let vpc_request = root().join("validation/covariate_plotset/fixtures/vpc-request.json");
+    assert!(app.dispatch(
+        "set",
+        &format!("--request {}", vpc_request.display()),
+        "palette"
+    ));
+    assert!(
+        app.status
+            .ends_with("`mantra vpc` still needs --simulation"),
+        "{}",
+        app.status
+    );
+
+    // A required positional is given after the command; more than it declares is refused.
+    assert!(
+        app.dispatch("request", "fit-pipeline", "palette"),
+        "{}",
+        app.status
+    );
+    assert!(
+        app.status
+            .ends_with("`mantra fit-pipeline` still needs <REQUEST>"),
+        "{}",
+        app.status
+    );
+    assert!(
+        page(&app).contains("`request fit-pipeline PATH` again with it"),
+        "{}",
+        page(&app)
+    );
+    assert!(!app.dispatch("request", "fit-pipeline /no/such.json", "palette"));
+    assert_eq!(app.status, "fit-pipeline: /no/such.json is not a file");
+    assert!(!app.dispatch(
+        "request",
+        &format!("information {}", vpc_request.display()),
+        "palette"
+    ));
+    assert!(app.status.contains("is not an option"), "{}", app.status);
+    assert!(app.dispatch(
+        "request",
+        &format!("fit-pipeline {}", vpc_request.display()),
+        "palette"
+    ));
+    // The dry run reads the arguments; the document's kind is the command's to refuse.
+    assert_eq!(app.request.as_ref().unwrap().inputs.len(), 3);
+    assert!(!app.dispatch(
+        "request",
+        &format!("fit-pipeline {0} {0}", vpc_request.display()),
+        "palette"
+    ));
+    assert!(
+        app.status.contains("is one path too many"),
+        "{}",
+        app.status
+    );
+
+    // Commands that are not analyses are refused by name.
+    assert!(!app.dispatch("request", "inspect-model", "palette"));
+    assert!(
+        app.status.contains("`mantra inspect-model` is not one"),
+        "{}",
+        app.status
+    );
+    assert!(!app.dispatch("request", "frobnicate", "palette"));
+    assert!(
+        app.status.contains("`frobnicate` is not a mantra command"),
+        "{}",
+        app.status
+    );
+
+    // A command that reads a fit result reads the selected bundle's, shown as set and required.
+    let mut bundle = App::open(
+        vec![root().join("validation/run-bundle/golden_bundle")],
+        Theme {
+            depth: ColorDepth::None,
+            glyphs: false,
+        },
+    );
+    bundle.jobs_root = Some(dir.join("jobs"));
+    assert!(
+        bundle.dispatch("request", "sir", "palette"),
+        "{}",
+        bundle.status
+    );
+    assert!(
+        bundle.status.starts_with(
+            "sir: previewed with the selected artifact's fit result; the request is ready"
+        ),
+        "{}",
+        bundle.status
+    );
+    let request = bundle.request.as_ref().unwrap();
+    assert_eq!(request.destination.flag, "--bundle");
+    let (flag, values) = &request.options[0];
+    assert_eq!(flag, "--fit-result");
+    assert!(
+        values[0].ends_with("golden_bundle/estimates.json"),
+        "{values:?}"
+    );
+    let text = request.text(false);
+    assert!(text.contains("(required by the command)"), "{text}");
+    // Without a fit result to read, the same command says it needs one.
+    assert!(app.dispatch("request", "sir", "palette"), "{}", app.status);
+    assert!(
+        app.status
+            .ends_with("`mantra sir` still needs --fit-result"),
+        "{}",
+        app.status
+    );
+    let _ = fs::remove_dir_all(&dir);
 }

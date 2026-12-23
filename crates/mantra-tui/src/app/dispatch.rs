@@ -218,11 +218,13 @@ impl App {
                     unavailable("the selected artifact is not a job at another site (`submit --profile PATH`)")
                 }
             }
+            // `request COMMAND` prepares one, so it is there whenever something is opened.
+            "request" if self.request.is_some() || entry.is_some() => Availability::Available,
             "request" | "set" | "unset" | "submit" => {
                 if self.request.is_some() {
                     Availability::Available
                 } else {
-                    unavailable("no request: `fit` (or simulate, diagnostics, evaluate-population) on a model and its events first")
+                    unavailable("no request: `fit` (or simulate, diagnostics, evaluate-population, or `request COMMAND`) on a model and its events first")
                 }
             }
             "decide" => {
@@ -312,7 +314,8 @@ impl App {
             "fit" | "simulate" | "diagnostics" | "evaluate-population" => {
                 self.request_command(id, argument)
             }
-            "request" => self.show_request("request"),
+            "request" if argument.trim().is_empty() => self.show_request("request"),
+            "request" => self.request_named(argument),
             "set" | "unset" => {
                 let mut words =
                     crate::command::split_arguments(argument).map_err(|e| format!("{id}: {e}"))?;

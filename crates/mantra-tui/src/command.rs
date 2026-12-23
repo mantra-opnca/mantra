@@ -224,8 +224,8 @@ pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "request",
         title: "request",
-        description: "show the analysis request being prepared, as the CLI's dry run resolves it",
-        argument: None,
+        description: "show the analysis request being prepared, as the CLI's dry run resolves it; with a command (vpc, sir, fit-pipeline, identifiability, ...) prepare one for it over the selected model and events",
+        argument: Some("[COMMAND [INPUT...] [--FLAG VALUE...]]"),
         requires_argument: false,
     },
     CommandSpec {
