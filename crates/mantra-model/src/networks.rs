@@ -977,6 +977,39 @@ pub fn output_slot_derivatives<T: crate::DualNumber>(
     Ok((outputs, by_slot))
 }
 
+/// The outputs of `network` at `inputs`, each in its declared unit, by the forward sweep on plain
+/// numbers. `slot_value` reads a slot's current value.
+pub fn output_values(
+    network: &NetworkDeclaration,
+    slot_value: impl Fn(&WeightSlot) -> f64,
+    inputs: &[f64],
+) -> Result<Vec<f64>> {
+    if inputs.len() != network.inputs.len() {
+        return Err(invalid(&network.id, "values do not match the inputs"));
+    }
+    let coordinates: Vec<crate::ForwardValue> = network
+        .inputs
+        .iter()
+        .zip(inputs)
+        .map(|(input, x)| {
+            <crate::ForwardValue as crate::DualNumber>::constant(
+                (x - input.center) / input.scale,
+                0,
+            )
+        })
+        .collect();
+    let values: Vec<f64> = network
+        .layers
+        .iter()
+        .flat_map(|layer| layer.weights.iter().chain(&layer.bias))
+        .map(slot_value)
+        .collect();
+    Ok(network_outputs(network, |slot| values[slot], &coordinates)?
+        .iter()
+        .map(|output| output.value)
+        .collect())
+}
+
 /// A weight as the sweeps read it: a number (every likelihood path), or a value on the sweep's
 /// own carrier, so a derivative along the weights rides through the same arithmetic (the
 /// roughness prior's exact Hessian, issue #103). A number multiplies by `scale`, so every caller
@@ -1362,6 +1395,15 @@ fn substitute_weights(value: &mut Value, constants: &BTreeMap<String, f64>) {
 }
 
 impl crate::ExecutableModelPlan {
+    /// Whether any network slot names a parameter. A plan whose networks are all constants
+    /// (issue #447) has no weight to differentiate by: it takes the routes of a plan without
+    /// networks.
+    pub fn has_network_weights(&self) -> bool {
+        self.networks
+            .iter()
+            .any(|network| !network.parameters.is_empty())
+    }
+
     /// The [`NetworkReduction`] of this plan at its current values, or why it has none (issue
     /// #103). It exists for a single-level plan whose every network call is evaluated once per
     /// subject (its inputs read no state, no time and no series), whose weights are read by
@@ -1371,6 +1413,9 @@ impl crate::ExecutableModelPlan {
         let no = |why: &str| Ok(Err(NotReducible(why.to_string())));
         if self.model.networks.is_empty() {
             return no("the model declares no network");
+        }
+        if !self.has_network_weights() {
+            return no("every network slot is a constant");
         }
         if self.population_mixture.is_some() {
             return no("a population mixture");
