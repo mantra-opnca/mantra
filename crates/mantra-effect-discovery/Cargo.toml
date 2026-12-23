@@ -13,6 +13,7 @@ mantra-data = { path = "../mantra-data" }
 mantra-engine = { path = "../mantra-engine" }
 mantra-exec = { path = "../mantra-exec" }
 mantra-fit = { path = "../mantra-fit" }
+mantra-interop = { path = "../mantra-interop" }
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
 schemars.workspace = true
