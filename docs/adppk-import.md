@@ -27,6 +27,15 @@ mantra bind-data pooled.adppk.csv --adppk-request pooled.request.json \
 mantra simulate pooled.model.json /tmp/events.json
 ```
 
+The same import from R, from the same folder:
+
+```r
+events <- mantra::mantra_bind_data("pooled.adppk.csv",
+  adppk_request = "pooled.request.json",
+  report_output = "binding-report.json",
+  provenance_output = "import-report.json")
+```
+
 | option | writes |
 | --- | --- |
 | `--output` | the canonical events |
