@@ -963,12 +963,14 @@ fn fit_in_region(
         stop = Some(SaemStop::FailedSubjectUpdate);
     }
     if stop.is_none() {
+        let done = crate::run_context::stage_iterations(rules.iterations());
         for iteration in 0..rules.iterations() {
             crate::run_context::attempt_started();
             if let Some(found) = driver.iterate(iteration)? {
                 stop = Some(found);
                 break;
             }
+            done.tick();
         }
     }
     let stationarity = match stop {

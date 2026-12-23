@@ -97,6 +97,10 @@ suggests `--output`, `--progress-destination stderr` or `--progress-file`.
 
   Snapshots are still at most one per interval.
 
+A stage whose iterates have no objective of the fit's to report (SAEM, importance-sampling EM, the
+variational stage) counts its iterations against its declared budget (`stage_iteration`); the
+pretraining of an amortized run is a count of its own.
+
 No level prints one line per subject, record, ODE solve, likelihood evaluation, candidate or draw.
 `--solver-telemetry PATH` remains the per-solve cost diagnostic.
 

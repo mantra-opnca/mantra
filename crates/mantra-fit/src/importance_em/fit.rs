@@ -999,9 +999,13 @@ fn fit_in_region(
         None => driver.place_by_mode(&start, &vec![true; n]),
     }
     if stop.is_none() {
+        // A resumed run counts what is left of its budget.
+        let left = rules.iterations.saturating_sub(first_iteration);
+        let done = crate::run_context::stage_iterations(left);
         for iteration in first_iteration..rules.iterations {
             crate::run_context::attempt_started();
             let found = driver.iterate(iteration)?;
+            done.tick();
             if let Some(checkpointing) = &checkpointing {
                 checkpointing.write(CHECKPOINT, &driver.state(iteration + 1, found))?;
             }

@@ -11,10 +11,14 @@
 
 use super::*;
 
+/// A number with no derivative and nothing on the heap: [`ForwardValue`]'s value bits.
+type Plain = FirstOrderFixed<0>;
+
 /// The buffers of a sweep, reused from call to call.
 #[derive(Debug, Default)]
 pub struct TapeSweep {
-    values: Vec<ForwardValue>,
+    leaves: [Vec<Plain>; 3],
+    values: Vec<Plain>,
     slots: Vec<f64>,
     fixed: Vec<f64>,
     random: Vec<f64>,
@@ -101,7 +105,7 @@ fn on_own_slots(op: &TapeOp) -> (TapeOp, Vec<usize>) {
 /// Adds `cotangent` times `op`'s partials to its operands' slots, by the walk's own rule.
 fn pull_back_by_probe(
     op: &TapeOp,
-    values: &[ForwardValue],
+    values: &[Plain],
     cotangent: f64,
     slots: &mut [f64],
 ) -> Result<()> {
@@ -139,7 +143,7 @@ fn pull_back_by_probe(
 fn pull_back_written(
     op: &TapeOp,
     value: f64,
-    values: &[ForwardValue],
+    values: &[Plain],
     cotangent: f64,
     slots: &mut [f64],
 ) -> bool {
@@ -184,7 +188,13 @@ impl ExecutableModelPlan {
         cotangent: &[f64],
         sweep: &mut TapeSweep,
     ) -> Result<()> {
-        self.ode_tape_forward_indexed_at(fixed, random, state, 0, &mut sweep.values)?;
+        let TapeSweep { leaves, values, .. } = sweep;
+        for (buffer, given) in leaves.iter_mut().zip([fixed, random, state]) {
+            buffer.clear();
+            buffer.extend(given.iter().map(|leaf| Plain::constant(leaf.value, 0)));
+        }
+        let [fixed, random, state] = leaves;
+        self.ode_tape_forward_indexed_at(fixed, random, state, 0, values)?;
         let CompiledComponent::GenericOde(kernel) = &self.kernel else {
             unreachable!("the slice walk refused any other component")
         };
@@ -195,6 +205,7 @@ impl ExecutableModelPlan {
             fixed: at_fixed,
             random: at_random,
             state: at_state,
+            ..
         } = sweep;
         for (buffer, length) in [
             (&mut *slots, tape.ops.len()),
@@ -227,7 +238,7 @@ impl ExecutableModelPlan {
                     otherwise_value_slot,
                     ..
                 } => {
-                    let holds = ForwardValue::comparison_holds(*cmp, &values[*lhs], &values[*rhs]);
+                    let holds = Plain::comparison_holds(*cmp, &values[*lhs], &values[*rhs]);
                     slots[if holds {
                         *then_value_slot
                     } else {
@@ -252,11 +263,11 @@ mod tests {
     /// Each written-out derivative is the walk's own.
     #[test]
     fn a_written_partial_is_the_walk_s_own() {
-        let values: Vec<ForwardValue> = [0.7, -1.3, 2.1]
+        let values: Vec<Plain> = [0.7, -1.3, 2.1]
             .iter()
-            .map(|v| ForwardValue::constant(*v, 0))
+            .map(|v| Plain::constant(*v, 0))
             .collect();
-        let none: &[ForwardValue] = &[];
+        let none: &[Plain] = &[];
         let leaves = TapeLeaves::Slices {
             fixed: none,
             random: none,
@@ -272,7 +283,7 @@ mod tests {
             TapeOp::Tanh(1),
             TapeOp::Softplus(1),
         ] {
-            let value = execute_tape_op(&op, &values, 0, leaves, ForwardValue::constant(0.0, 0))
+            let value = execute_tape_op(&op, &values, 0, leaves, Plain::constant(0.0, 0))
                 .unwrap()
                 .value;
             let (mut written, mut probed) = (vec![0.0; 3], vec![0.0; 3]);

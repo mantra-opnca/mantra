@@ -42,11 +42,14 @@ pub enum Unit {
     /// A screening candidate whose evaluation recorded a failure (issue #50); its attempts and
     /// completions are the candidate axis's own count.
     FailedCandidate,
+    /// An iteration of a stage whose iterates have no objective of the fit's to report (SAEM,
+    /// importance-sampling EM, the variational stage).
+    StageIteration,
 }
 
 impl Unit {
     /// Every unit, in a fixed order an observer can index a table by ([`Unit::index`]).
-    pub const ALL: [Unit; 15] = [
+    pub const ALL: [Unit; 16] = [
         Unit::Axis(Axis::Subject),
         Unit::Axis(Axis::Group),
         Unit::Axis(Axis::Occasion),
@@ -62,6 +65,7 @@ impl Unit {
         Unit::MetricSubject,
         Unit::SirIteration,
         Unit::FailedCandidate,
+        Unit::StageIteration,
     ];
 
     pub const fn index(self) -> usize {
@@ -71,6 +75,7 @@ impl Unit {
             Unit::MetricSubject => 12,
             Unit::SirIteration => 13,
             Unit::FailedCandidate => 14,
+            Unit::StageIteration => 15,
         }
     }
 
@@ -81,6 +86,7 @@ impl Unit {
             Unit::MetricSubject => "metric_subject",
             Unit::SirIteration => "sir_iteration",
             Unit::FailedCandidate => "failed_candidate",
+            Unit::StageIteration => "stage_iteration",
         }
     }
 }

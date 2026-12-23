@@ -169,6 +169,8 @@ impl Trainer<'_, '_> {
         };
         // The last accepted point and the step taken from it.
         let mut from: Option<[Vec<f64>; 4]> = None;
+        // The pretraining and the encoder's steps are each a count of their own.
+        let done = crate::run_context::stage_iterations(steps);
         for iteration in 0..=steps {
             let before = self.subject_evaluations;
             let batch = self.batch(iteration);
@@ -237,6 +239,7 @@ impl Trainer<'_, '_> {
                 w = std::mem::replace(&mut encoder.weights, moved);
             }
             from = Some([x, step, w, dw]);
+            done.tick();
         }
         Ok(VariationalStop::Budget)
     }

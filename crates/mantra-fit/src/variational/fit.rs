@@ -887,6 +887,7 @@ fn fit_in_region(
     let mut trace: Vec<VariationalIteration> = Vec::new();
     let mut stop = VariationalStop::Budget;
     let (mut evaluations, mut failed, mut failed_sets) = (0, 0, 0);
+    let done = crate::run_context::stage_iterations(rules.iterations);
     for iteration in 0..=rules.iterations {
         let population_gradient_norm = norm(&driver.point.value.population_gradient);
         let posterior_gradient_norm = driver.posterior_norm();
@@ -919,7 +920,7 @@ fn fit_in_region(
         }
         crate::run_context::attempt_started();
         match iterate(&mut driver, &mut memory, iteration)? {
-            Moved::Yes => {}
+            Moved::Yes => done.tick(),
             Moved::NoDecrease => {
                 stop = VariationalStop::NoDecrease;
                 break;

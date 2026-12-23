@@ -909,6 +909,12 @@ pub(crate) fn attempt_started() {
     mantra_exec::progress::attempt_started(mantra_exec::progress::Loop::Fit);
 }
 
+/// The iterations of a stage whose iterates have no objective to report, of `total` declared, as
+/// a progress observer counts them; tick it once per finished iteration.
+pub(crate) fn stage_iterations(total: usize) -> mantra_exec::progress::Counter {
+    mantra_exec::progress::counter(mantra_exec::progress::Unit::StageIteration, Some(total))
+}
+
 /// The objective a fit minimizes: the likelihood, plus the prior when there is one. Without a
 /// prior the likelihood itself, bit for bit.
 fn with_prior(likelihood: f64, prior: &Option<RunPopulationPrior>, value: f64) -> f64 {
