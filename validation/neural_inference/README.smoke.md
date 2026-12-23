@@ -69,3 +69,98 @@ The bands are at the median dose; the subjects' doses differ.
 ### Arms that failed
 
 No arm failed.
+
+## Frozen modes (issue #177, track A)
+
+Computed at a working tree based at `3c46774bff` with uncommitted changes to the code.
+
+The definition, checked:
+
+| Check | Limit | Found | Inside |
+|---|---:|---:|---|
+| linear model: exact gradient against the closed form | 1e-07 | 1.4e-14 | yes |
+| linear model: omitted term against the closed form | 1e-07 | 2.8e-17 | yes |
+| linear model: objective against the closed form | 1e-07 | 7.1e-15 | yes |
+| linear model: the omitted term itself | 1e-08 | 9.1e-16 | yes |
+| exponential model: exact gradient against the closed form | 1e-07 | 8.6e-11 | yes |
+| exponential model: omitted term against the closed form | 1e-07 | 3.3e-13 | yes |
+| exponential model: objective against the closed form | 1e-07 | 9.1e-12 | yes |
+| network and conventional models: frozen + omitted against the production gradient | 1e-07 | 1.1e-08 | yes |
+| the same: the objective read at the modes against the production objective | 1e-07 | 2.8e-14 | yes |
+| the same: the gradient and omission a fit steps on against these | 1e-07 | 2.5e-11 | yes |
+| the same: production gradient against differences of the objective, modes solved again | 0.0001 | 1.6e-08 | yes |
+| the same: frozen gradient against differences of the objective, modes held | 0.0001 | 4.6e-09 | yes |
+
+The gradient, by block. Limits: relative error 0.05, cosine 0.998, omitted term over the score's standard deviation 0.1. The exact gradient goes to zero at an optimum, so at the fitted point only the last is read.
+
+| Case | Point | Block | Size of exact gradient | Size of omitted term | Relative error | Cosine | Omitted / score SD | The same, whitened mode held | Inside the limits |
+|---|---|---|---:|---:|---:|---:|---:|---:|---|
+| Covariate network | Package values | Network weights | 25.3 | 56.8 | 2.25 | 0.8964 | 2.4 |  | no |
+| Covariate network | Package values | Structural fixed effects | 31.8 | 80.7 | 2.54 | -0.4685 | 2.8 |  | no |
+| Covariate network | Package values | Residual scales | 10.9 | 2.49 | 0.23 | 0.9763 | 0.22 |  | no |
+| Covariate network | Package values | Omega | 31.4 | 4.59 | 0.146 | 0.994 | 0.15 | 0.58 | no |
+| Covariate network | Start | Network weights | 47.2 | 40.5 | 0.858 | 0.9305 | 1.9 |  | no |
+| Covariate network | Start | Structural fixed effects | 36.6 | 78.8 | 2.15 | 0.7457 | 3.5 |  | no |
+| Covariate network | Start | Residual scales | 33.9 | 4.65 | 0.137 | 0.9979 | 0.46 |  | no |
+| Covariate network | Start | Omega | 27.9 | 2.69 | 0.0964 | 0.9954 | 0.1 | 1.1 | no |
+| Covariate network | Fitted | Network weights | 1.56 | 66.2 |  |  | 2.7 |  | no |
+| Covariate network | Fitted | Structural fixed effects | 1.91 | 83.4 |  |  | 3.4 |  | no |
+| Covariate network | Fitted | Residual scales | 0.819 | 3.11 |  |  | 0.25 |  | no |
+| Covariate network | Fitted | Omega | 1.17 | 1.83 |  |  | 0.084 | 0.66 | yes |
+| Network in the ODE | Package values | Network weights | 114 | 3.25 | 0.0284 | 0.9999 | 0.054 |  | yes |
+| Network in the ODE | Package values | Structural fixed effects | 451 | 19.7 | 0.0436 | 0.9993 | 0.097 |  | yes |
+| Network in the ODE | Package values | Residual scales | 5.52 | 0.0779 | 0.0141 | 1 | 0.0053 |  | yes |
+| Network in the ODE | Package values | Omega | 10.3 | 0.0843 | 0.00818 | 1 | 0.0043 | 0.62 | yes |
+| Network in the ODE | Start | Network weights | 90.4 | 2.43 | 0.0269 | 0.9999 | 0.072 |  | yes |
+| Network in the ODE | Start | Structural fixed effects | 418 | 19.5 | 0.0466 | 0.9992 | 0.13 |  | no |
+| Network in the ODE | Start | Residual scales | 20.8 | 0.0392 | 0.00189 | 1 | 0.0035 |  | yes |
+| Network in the ODE | Start | Omega | 15.5 | 0.048 | 0.00309 | 1 | 0.0039 | 0.62 | yes |
+| Network in the ODE | Fitted | Network weights | 23.3 | 2.22 |  |  | 0.09 |  | yes |
+| Network in the ODE | Fitted | Structural fixed effects | 33.3 | 18.5 |  |  | 0.13 |  | no |
+| Network in the ODE | Fitted | Residual scales | 12.8 | 0.0355 |  |  | 0.0026 |  | yes |
+| Network in the ODE | Fitted | Omega | 12.7 | 0.0349 |  |  | 0.0038 | 0.34 | yes |
+| Network in the ODE, 4 of 8 samples | Package values | Network weights | 51.6 | 3.28 | 0.0636 | 0.9997 | 0.094 |  | no |
+| Network in the ODE, 4 of 8 samples | Package values | Structural fixed effects | 213 | 27.2 | 0.128 | 0.9926 | 0.18 |  | no |
+| Network in the ODE, 4 of 8 samples | Package values | Residual scales | 1.89 | 0.0945 | 0.0501 | 1 | 0.012 |  | no |
+| Network in the ODE, 4 of 8 samples | Package values | Omega | 9.01 | 0.12 | 0.0133 | 0.9999 | 0.0063 | 0.8 | yes |
+| Network in the ODE, 4 of 8 samples | Start | Network weights | 28.5 | 2.32 | 0.0812 | 0.9997 | 0.16 |  | no |
+| Network in the ODE, 4 of 8 samples | Start | Structural fixed effects | 176 | 27.4 | 0.156 | 0.9898 | 0.29 |  | no |
+| Network in the ODE, 4 of 8 samples | Start | Residual scales | 6.94 | 0.0314 | 0.00452 | 1 | 0.0052 |  | yes |
+| Network in the ODE, 4 of 8 samples | Start | Omega | 15 | 0.0756 | 0.00504 | 1 | 0.0063 | 0.79 | yes |
+| Network in the ODE, 4 of 8 samples | Fitted | Network weights | 17 | 2.34 |  |  | 0.15 |  | no |
+| Network in the ODE, 4 of 8 samples | Fitted | Structural fixed effects | 114 | 27.6 |  |  | 0.25 |  | no |
+| Network in the ODE, 4 of 8 samples | Fitted | Residual scales | 5.3 | 0.0898 |  |  | 0.013 |  | yes |
+| Network in the ODE, 4 of 8 samples | Fitted | Omega | 12.1 | 0.0887 |  |  | 0.011 | 0.7 | yes |
+| Conventional model | Package values | Structural fixed effects | 63 | 78.8 | 1.25 | 0.6153 | 1.8 |  | no |
+| Conventional model | Package values | Residual scales | 11.8 | 3.41 | 0.29 | 0.9746 | 0.3 |  | no |
+| Conventional model | Package values | Omega | 115 | 7.14 | 0.0622 | 0.9986 | 0.11 | 0.51 | no |
+| Conventional model | Start | Structural fixed effects | 75.8 | 77.8 | 1.03 | 0.875 | 2.7 |  | no |
+| Conventional model | Start | Residual scales | 31.2 | 5.45 | 0.175 | 0.9965 | 0.57 |  | no |
+| Conventional model | Start | Omega | 80.1 | 4.59 | 0.0572 | 0.9984 | 0.11 | 1.7 | no |
+| Conventional model | Fitted | Structural fixed effects | 0.000485 | 86.6 |  |  | 4.8 |  | no |
+| Conventional model | Fitted | Residual scales | 0.000154 | 3.3 |  |  | 0.27 |  | no |
+| Conventional model | Fitted | Omega | 0.000783 | 2.78 |  |  | 0.12 | 1.2 | no |
+
+The fits. Limits: 0.1 units of J (-ln L) and 5% of any standard deviation. The exact rows give J itself.
+
+| Case | Gradient | Line search: J above exact's | Exact gradient there | Largest SD ratio | Fixed schedule: J above exact's | Exact gradient there | Largest SD ratio | Line search's stop and iterations | Inside the limits |
+|---|---|---:|---:|---:|---:|---:|---:|---|---|
+| Covariate network | Exact | 36.63 | 2.85 |  | 36.56 | 2.74 |  | MaxIterations, 15 |  |
+| Covariate network | Weights frozen | +22.1 | 52.5 | 2.01 | +4.59 | 70.3 | 1.09 | NoStep, 4 | no |
+| Covariate network | Omega frozen | +0.0595 | 3.65 | 0.973 | +0.027 | 3.36 | 0.976 | MaxIterations, 15 | yes |
+| Covariate network | All frozen | +31.2 | 79.7 | 1.8 | +9.03 | 91.4 | 1.1 | NoStep, 4 | no |
+| Network in the ODE | Exact | 194.39 | 44.4 |  | 189.12 | 166 |  | MaxIterations, 15 |  |
+| Network in the ODE | Weights frozen | +0.359 | 45.3 | 1.01 | +0.0569 | 163 | 1 | MaxIterations, 15 | no |
+| Network in the ODE | Omega frozen | -0.00179 | 44.5 | 1 | +6.09e-06 | 166 | 1 | MaxIterations, 15 | yes |
+| Network in the ODE | All frozen | +1.98 | 52.5 | 1.02 | +1.3 | 186 | 1.01 | MaxIterations, 15 | no |
+| Network in the ODE, 4 of 8 samples | Exact | 135.17 | 116 |  | 130.23 | 31.9 |  | MaxIterations, 15 |  |
+| Network in the ODE, 4 of 8 samples | Weights frozen | -0.0542 | 119 | 0.999 | +0.00857 | 30.6 | 1 | MaxIterations, 15 | yes |
+| Network in the ODE, 4 of 8 samples | Omega frozen | -0.00358 | 116 | 0.999 | -0.000526 | 31.9 | 0.999 | MaxIterations, 15 | yes |
+| Network in the ODE, 4 of 8 samples | All frozen | +2.82 | 141 | 1.01 | +1.26 | 58.8 | 1.01 | MaxIterations, 15 | no |
+| Conventional model | Exact | 58.02 | 0.000934 |  | 58.02 | 0.16 |  | MaxIterations, 15 |  |
+| Conventional model | Omega frozen | +0.0492 | 2.81 | 0.969 | +0.041 | 2.54 | 0.969 | NoStep, 11 | yes |
+| Conventional model | All frozen | +25 | 53.4 | 1.58 | +2.06 | 22.5 | 1.03 | NoStep, 3 | no |
+
+No arm failed.
+
+![The omitted term by block and case, and what each frozen fit loses](assets/frozen_mode-smoke.png)

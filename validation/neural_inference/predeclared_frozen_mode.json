@@ -1,0 +1,82 @@
+{
+ "schema": "mantra.neural-frozen-mode-predeclaration/v1",
+ "issue": 177,
+ "status": "The limits below were written before any gradient or fit of this study was looked at. Budgets may be set by timing alone.",
+ "question": "How large is the part of the LaplaceContinuous gradient that moving conditional modes contribute through the log determinant, and what does a fit lose that leaves it out?",
+ "chart": "[fixed effects; residual scales; omega], each positive parameter as its logarithm, each network weight as itself, omega as its log-Cholesky coordinates. No scaling between coordinates.",
+ "definition": {
+  "objective": "J(theta) = sum_i [U_i(eta_hat_i(theta); theta) + 1/2 ln|H_i(eta_hat_i(theta); theta)| - q/2 ln 2 pi], with H_i the Hessian of U_i in eta",
+  "frozen": "the partial derivative of J in theta with every eta_hat_i held as a number (eta held, the random effect itself)",
+  "omitted": "sum_i d/d(eta) [1/2 ln|H_i|] . d(eta_hat_i)/d(theta)",
+  "omega": "for the omega coordinates the answer depends on what is held; the same split with the whitened mode w held (eta = B(omega) w) is reported beside it and used by no fit"
+ },
+ "negligible": {
+  "relative_error": 0.05,
+  "cosine": 0.998,
+  "omitted_over_score_sd": 0.1,
+  "objective_excess": 0.1,
+  "sd_ratio": 0.05
+ },
+ "reading": {
+  "relative_error": "|omitted| / |exact| of a block, read with the cosine away from an optimum only (an exact gradient near zero makes it large by construction)",
+  "omitted_over_score_sd": "|omitted| / sqrt(sum_i |g_i|^2) of a block, g_i the subjects' exact gradients: the bias the omission puts in the score against the score's own sampling spread. It is read everywhere, and it is the only gradient measure read at a fitted point",
+  "objective_excess": "refreshed LaplaceContinuous at the end less the exact arm's, in units of -ln L",
+  "sd_ratio": "largest |ratio - 1| of a random-effect standard deviation or residual scale against the exact arm's",
+  "rule": "the omission is called negligible for a block only where every measure read for it is inside its limit"
+ },
+ "checks": {
+  "closed_form": 1e-07,
+  "zero_where_h_is_constant": 1e-08,
+  "sum_of_parts": 1e-07,
+  "production_gradient": 1e-07,
+  "central_differences": 0.0001,
+  "scale": "largest absolute disagreement of a coordinate over max(1, largest exact gradient entry)"
+ },
+ "cases": {
+  "covariate": {"model": "neural_covariate", "events": "neural_covariate", "label": "Covariate network"},
+  "hybrid": {"model": "neural_hybrid_ode", "events": "neural_hybrid_ode", "label": "Network in the ODE"},
+  "hybrid_sparse": {"model": "neural_hybrid_ode", "events": "neural_hybrid_ode", "keep_times": [0.5, 6.0, 13.0, 24.0], "label": "Network in the ODE, 4 of 8 samples"},
+  "conventional": {"model": "one_compartment_oral", "events": "neural_covariate", "label": "Conventional model"}
+ },
+ "changed_after_pilots": [
+  "The limits, arms and measures were not changed.",
+  "The ODE tolerances, the iteration budgets and the contracted adjoint of the ODE fits were set by run time.",
+  "The sparse ODE case was declared with two samples a subject and now has four. Its two-sample exact fit had not failed: it was changed together with the covariate case below, after a pilot of a few steps had been seen. In that pilot the omitted term was larger than with four samples (0.45 against 0.16 score standard deviations for the weights at the start), so the change makes the omission look smaller, not larger.",
+  "A sparse covariate-network case was declared with two samples a subject, tried with three, and dropped. With two its exact fit failed on a matrix that was not positive definite; with three it drove the proportional error to zero. Its omitted term was outside the limits in every pilot, as the full covariate case's is.",
+  "The central differences became the five-point rule: the two-point rule's own error was above the limit at a fitted point."
+ ],
+ "start": {
+  "positive_parameters": 1.35,
+  "weights": 0.5,
+  "omega": 1.7,
+  "meaning": "factors on the package's values: every fit of a case starts here"
+ },
+ "policy": {
+  "eta_tolerance": 1e-08,
+  "eta_max_iterations": 200,
+  "ode": {"stepper": "vern7_jet", "rtol": 1e-08, "atol": 1e-10}
+ },
+ "difference_step": 0.0003,
+ "line_search_fit": {
+  "optimizer": "bfgs",
+  "max_iterations": {"smoke": 15, "full": 200},
+  "gradient_tolerance": 1e-05,
+  "objective_tolerance": 1e-10,
+  "meaning": "The same line search on the refreshed objective for every arm; only the gradient the direction is made from differs. A trial that does not lower the true objective is refused, so a wrong gradient can stop a fit early but not raise the objective."
+ },
+ "fixed_schedule": {
+  "optimizer": "Adam",
+  "start": "the exact line-search arm's end point",
+  "rate": 0.01,
+  "decay": "linear to zero",
+  "steps": {"smoke": 20, "full": 300},
+  "meaning": "No objective test: the iterate goes where its gradient says, so the frozen arms leave the optimum for their own stationary point. The exact arm measures the schedule's own wander."
+ },
+ "arms": {
+  "exact": [],
+  "weights": ["weights"],
+  "omega": ["omega"],
+  "all": ["weights", "structural", "residual", "omega"]
+ },
+ "arm_meaning": "the blocks whose gradient leaves the omitted term out; the conventional model has no `weights` arm"
+}

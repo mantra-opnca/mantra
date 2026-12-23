@@ -200,7 +200,8 @@
   "args": [],
   "write": true,
   "needs": [
-   "validation/neural_inference/reports/neural_inference_smoke.json"
+   "validation/neural_inference/reports/neural_inference_smoke.json",
+   "validation/neural_inference/reports/frozen_mode_smoke.json"
   ]
  },
  {

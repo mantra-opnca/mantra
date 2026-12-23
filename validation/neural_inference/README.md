@@ -133,6 +133,53 @@ subjects must be scored without a fit, with its training length chosen on held-o
 A separate one-core job overlapped about seven minutes of the run. Costs are processor time, which that
 affects little, and the nearest arm is a factor of three from the gain rule's limit on it.
 
+## Frozen modes: what holding the conditional modes leaves out (issue #177, track A)
+
+The Laplace objective reads each subject at its own conditional mode, and the mode moves with the
+parameters. For one subject, with $U$ the negative log joint density and $H$ its Hessian in $\eta$,
+
+$$
+J=U(\hat\eta(\theta);\theta)+\tfrac12\log\det H(\hat\eta(\theta);\theta)-\tfrac q2\log 2\pi,
+\qquad
+\frac{dJ}{d\theta}=\underbrace{\partial_\theta U+\tfrac12\,\partial_\theta\log\det H}_{\text{frozen}}
++\underbrace{\tfrac12\,\partial_\eta\log\det H\cdot\frac{d\hat\eta}{d\theta}}_{\text{omitted}} .
+$$
+
+$U$ is stationary in $\eta$ at the mode, so the mode's movement drops out of the first term. It does not
+drop out of the log determinant. A gradient taken with the modes held lacks the omitted term. The term
+is zero only where the curvature does not depend on $\eta$, as in a model linear in $\eta$ with a
+constant residual variance: there $H$ is a function of $\theta$ alone.
+
+This section measures that term on the two network fixtures, on the ODE network with half its samples,
+and on a conventional model fitted to the covariate network's data. The limits below which it would be
+called negligible, the arms and the budgets are in
+[`predeclared_frozen_mode.json`](predeclared_frozen_mode.json). Parameters are on their own chart:
+logarithms, the weights as they are, and Omega's log-Cholesky coordinates.
+
+<!-- frozen-mode:start -->
+Not recorded yet: `just on-demand neural-frozen-mode` writes it.
+<!-- frozen-mode:end -->
+
+### Reading it
+
+- **Where the term comes from.** A parameter that enters as $\theta_k e^{\eta_k}$ moves the curvature
+  through the product alone. When $\log\theta_k$ rises, the mode falls to meet it, and the curvature
+  hardly changes. The frozen gradient sees the parameter's half of that and not the mode's, once for
+  every subject, so more subjects do not make it smaller against the score.
+- **What decides its size** is how strongly the curvature depends on $\eta$. A proportional error makes it
+  depend strongly; a constant error with many samples a subject makes it depend little.
+- **Omega has two frozen gradients.** The study holds $\hat\eta$. The production adjoint's own `stop`
+  part holds the whitened mode, which moves $\hat\eta$ with Omega; its column is given beside the other,
+  and the two are not interchangeable. The other blocks are the same under both.
+- **The fitted point is where the exact gradient's line search ended**, at its tolerance or at its
+  budget. The table's stop column says which. Where it is the budget, a frozen fit can end slightly
+  below it, and a negative difference there is not an advantage of freezing.
+- **The fixed schedule** starts every arm at that point and lets it walk to where its own gradient
+  leads. It is a budget of steps, not a converged fit.
+
+No MANTRA estimator uses a frozen gradient, and this study adds no option for one. The same term on a
+conventional oral model is in [`../adjoint_laplace`](../adjoint_laplace/README.md).
+
 ## What is compared
 
 - **A known elimination.** Thirty subjects are simulated from a one-compartment model whose
@@ -150,4 +197,6 @@ same importance-sampling evaluation of the marginal likelihood, on another integ
 ```sh
 just neural-inference-smoke           # every arm for a few steps
 just on-demand neural-inference       # the study
+just neural-frozen-mode-smoke         # the frozen-mode ablation, a few steps of each fit
+just on-demand neural-frozen-mode     # the frozen-mode ablation
 ```

@@ -841,9 +841,9 @@
   },
   {
     "dir": "neural_inference",
-    "evidence": "What each way of fitting a neural ODE with random effects buys for its cost (issues #55, #177): joint and alternating Laplace, importance EM, variational EM under three posterior families, a natural gradient and an amortized encoder, on simulated data with a known elimination at two network sizes, every last point scored by one importance-sampling evaluation under a predeclared gain rule (predeclared.json); and a latent neural ODE for theophylline with a learned, a fixed and no encoder prior at two training lengths.",
+    "evidence": "What each way of fitting a neural ODE with random effects buys for its cost (issues #55, #177): joint and alternating Laplace, importance EM, variational EM under three posterior families, a natural gradient and an amortized encoder, on simulated data with a known elimination at two network sizes, every last point scored by one importance-sampling evaluation under a predeclared gain rule (predeclared.json); and a latent neural ODE for theophylline with a learned, a fixed and no encoder prior at two training lengths. A second study measures what the LaplaceContinuous gradient loses when the conditional modes are held fixed, by parameter block and in the fits that use it (predeclared_frozen_mode.json).",
     "tier": "on demand",
-    "runs": "`just on-demand neural-inference` (hours)"
+    "runs": "`just on-demand neural-inference` (hours), `just on-demand neural-frozen-mode` (minutes)"
   },
   {
     "dir": "neural_prediction",

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Render the neural inference comparison's pages and figures (issues #55 and #177) from its reports:
-the smoke page, and the result block of README.md once the full report exists. `--check` writes
-nothing and fails when a page is out of date.
+the smoke page, and the generated blocks of README.md: the comparison's once its full report exists,
+and the frozen-mode ablation's (`neural_frozen_mode_page.py`). `--check` writes nothing and fails when
+a page is out of date.
 
     python3 validation/scripts/render_neural_inference.py [ROOT] [--check] [--mode smoke|full]
+        [--only comparison|frozen-mode]      draw one study's figures; the page always holds both
 """
 
 import argparse
@@ -14,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import neural_frozen_mode_page as frozen_mode  # noqa: E402
 from evidence_provenance import describe  # noqa: E402
 from evidence_tier import STAMP, asset_name, asset_path, readme_path, report_path  # noqa: E402
 from readme_blocks import render, table as aligned_table  # noqa: E402
@@ -332,10 +335,11 @@ def tables(report, mode):
         "### Figures", pictures(mode), "### Arms that failed", failures(report)])
 
 
-def smoke_page(report):
+def smoke_page(report, frozen):
     return "\n\n".join([STAMP.format(mode="smoke"), "# Neural inference comparison: smoke run (issues #55 and #177)",
                         "Fits of a few steps each, to show that every arm and figure works. The numbers are no result.",
-                        f"Computed at {describe(report)}.", tables(report, "smoke")]) + "\n"
+                        f"Computed at {describe(report)}.", tables(report, "smoke"),
+                        "## Frozen modes (issue #177, track A)", frozen_mode.section(frozen, "smoke")]) + "\n"
 
 
 def full_block(report):
@@ -347,23 +351,32 @@ def main():
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--mode", choices=("smoke", "full"), help="one page alone; both by default")
+    parser.add_argument("--only", choices=("comparison", "frozen-mode"), help="draw one study's figures alone")
     args = parser.parse_args()
     layer = Path(args.root) / "validation/neural_inference"
     if args.mode != "full":
         report = json.loads(report_path(layer / "reports", "neural_inference", "smoke").read_text())
-        target, text = readme_path(layer, "smoke"), smoke_page(report)
+        frozen = frozen_mode.load(layer, "smoke")
+        target, text = readme_path(layer, "smoke"), smoke_page(report, frozen)
         if args.check:
             if not target.exists() or target.read_text() != text:
                 raise SystemExit(f"{target} is out of date; run render_neural_inference.py")
         else:
-            figures(report, layer / "assets", "smoke")
+            if args.only != "frozen-mode":
+                figures(report, layer / "assets", "smoke")
+            if args.only != "comparison" and frozen:
+                frozen_mode.figure(frozen, layer / "assets", "smoke")
             target.write_bytes(text.encode())
     source = report_path(layer / "reports", "neural_inference", "full")
     if args.mode != "smoke" and source.exists():
         report = json.loads(source.read_text())
-        if not args.check:
+        frozen = frozen_mode.load(layer, "full")
+        if not args.check and args.only != "frozen-mode":
             figures(report, layer / "assets", "full")
-        render(readme_path(layer, "full"), {"result": full_block(report)}, args.check,
+        if not args.check and args.only != "comparison" and frozen:
+            frozen_mode.figure(frozen, layer / "assets", "full")
+        render(readme_path(layer, "full"),
+               {"result": full_block(report), "frozen-mode": frozen_mode.section(frozen, "full")}, args.check,
                "render_neural_inference.py")
 
 

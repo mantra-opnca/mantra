@@ -3904,6 +3904,19 @@ neural-inference *args:
     python3 validation/scripts/neural_inference_evidence.py --mode full {{args}}
     python3 validation/scripts/render_neural_inference.py . --mode full
 
+# Issue #177: what the LaplaceContinuous gradient loses when the conditional modes are held fixed.
+# The frozen-mode ablation with a few steps of each fit (about 2 minutes).
+neural-frozen-mode-smoke *args:
+    cargo build --profile heavy -p mantra-fit --example frozen_mode_ablation
+    python3 validation/scripts/neural_frozen_mode_evidence.py --mode smoke {{args}}
+    python3 validation/scripts/render_neural_inference.py . --mode smoke --only frozen-mode
+
+# The frozen-mode ablation as predeclared_frozen_mode.json declares it (about 9 minutes).
+neural-frozen-mode *args:
+    cargo build --profile heavy -p mantra-fit --example frozen_mode_ablation
+    python3 validation/scripts/neural_frozen_mode_evidence.py --mode full {{args}}
+    python3 validation/scripts/render_neural_inference.py . --mode full --only frozen-mode
+
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
 # `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is
 # the on-demand full study, run manually when the benchmark or its underlying optimizers change.

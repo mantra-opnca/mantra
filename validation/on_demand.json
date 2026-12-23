@@ -764,6 +764,12 @@
   "neural-fit-scaling-in-rhs-rerun": {
    "class": "record"
   },
+  "neural-frozen-mode": {
+   "class": "record"
+  },
+  "neural-frozen-mode-smoke": {
+   "class": "record"
+  },
   "neural-inference": {
    "class": "heavy"
   },
