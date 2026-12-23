@@ -305,6 +305,13 @@
    ],
    "seconds": 1368.8
   },
+  "contracted-adjoint-conventional": {
+   "head": "0e77edd4200bdc2276c10990378520209c917a77",
+   "reports": [
+    "validation/contracted_adjoint/reports/conventional.json"
+   ],
+   "seconds": 402.5
+  },
   "covariance-replication": {
    "head": "481abee47e03ce715093116454c278642b030291",
    "reports": [

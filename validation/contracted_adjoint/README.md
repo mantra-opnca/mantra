@@ -115,7 +115,28 @@ before this one. FeRx solves `warfarin_ode_laplace` in closed form and integrate
 ![Time of a whole fit by gradient route, with FeRx](assets/conventional-fits.svg)
 
 <!-- conventional:start -->
+Computed at `0e77edd420`, one thread, load average 4.1 at the start. `mm_oral_ode` has 4 structural parameters and 2 random effects; `warfarin_ode_laplace` has 3 structural parameters and 3 random effects.
+
+Median milliseconds of a whole fit (iterations):
+
+| case | ODE tolerances | optimizer | default | forward vern7_jet | factored vern7_jet | contracted tsit45_jet | contracted vern7_jet | FeRx | largest difference in objective among MANTRA's fits |
+|:---|---:|:---|---:|---:|---:|---:|---:|---:|---:|
+| `mm_oral_ode` | 1e-8/1e-10 | `lbfgs` | 3088 (47) | 1425 (55) | 1160 (50) | 1636 (55) | 1083 (52) | 1584 (39) | 9.9e-05 |
+| `mm_oral_ode` | 1e-8/1e-10 | `bfgs` | 3058 (49) | 1326 (51) | 1119 (51) | 1508 (51) | 1032 (51) | 1579 (39) | 6.3e-05 |
+| `mm_oral_ode` | 1e-11/1e-13 | `lbfgs` | 11638 (62) | 3225 (53) | 2988 (55) | 5904 (55) | 2532 (52) | 4728 (39) | 4.7e-09 |
+| `mm_oral_ode` | 1e-11/1e-13 | `bfgs` | 9214 (50) | 3063 (51) | 2567 (51) | 5400 (51) | 2384 (51) | 4669 (39) | 5.5e-09 |
+| `warfarin_ode_laplace` | 1e-8/1e-10 | `lbfgs` | 1324 (33) | 672 (36) | 484 (36) | 628 (36) | 507 (36) | not comparable | 2.0e-07 |
+| `warfarin_ode_laplace` | 1e-8/1e-10 | `bfgs` | 1488 (41) | 713 (41) | 498 (41) | 651 (41) | 528 (41) | not comparable | 1.0e-07 |
+| `warfarin_ode_laplace` | 1e-11/1e-13 | `lbfgs` | 4439 (39) | 1529 (39) | 1131 (39) | 2448 (39) | 1200 (39) | not comparable | 4.1e-09 |
+| `warfarin_ode_laplace` | 1e-11/1e-13 | `bfgs` | 3937 (41) | 1379 (41) | 965 (41) | 2118 (41) | 1037 (41) | not comparable | 1.1e-10 |
 <!-- conventional:end -->
+
+On models this small the contracted adjoint is about level with the factored pass on the same
+stepper: 7% to 15% faster on `mm_oral_ode` and 5% to 7% slower on `warfarin_ode_laplace`. Its saving
+grows with the coordinates a forward route carries, and there are few here. On `mm_oral_ode` under
+`vern7_jet` it takes about two thirds of FeRx's time at 1e-8/1e-10 and about half at 1e-11/1e-13;
+MANTRA's default route takes about twice FeRx's. All of MANTRA's fits of a case agree in objective to
+1e-4.
 
 ## Limits
 
