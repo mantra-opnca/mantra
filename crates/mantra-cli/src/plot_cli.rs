@@ -1672,11 +1672,53 @@ fn uncertainty_of(path: &Path) -> Result<(UncertaintyReport, Source)> {
     Ok((report, source))
 }
 
-fn simulation_of(path: &Path) -> Result<(SimulationReport, Source)> {
-    let source = read_source(path, &["simulation_report"], "simulation report")?;
-    let report: SimulationReport = serde_json::from_slice(&source.bytes)
+/// The artifact kind of a simulation whose replicates each draw their parameters from an
+/// uncertainty report (`simulate --parameter-uncertainty-report`).
+const UNCERTAINTY_SIMULATION_KIND: &str = "parameter_uncertainty_simulation_report";
+
+/// A simulation read for a figure: its report, its source and, where each replicate drew its
+/// parameters from an uncertainty report, the note that says so.
+type ReadSimulated = (SimulationReport, Source, Option<String>);
+
+/// A simulation report, or a simulation with parameter uncertainty (issue #469), whose wrapped
+/// simulation report is what a figure draws: a file of either, or a bundle holding one. The
+/// second is never drawn as the first silently: its source is named by its own kind and the
+/// figure carries a note.
+fn simulation_of(path: &Path) -> Result<ReadSimulated> {
+    let mut source = read_source(
+        path,
+        &["simulation_report", UNCERTAINTY_SIMULATION_KIND],
+        "simulation report",
+    )?;
+    let value: serde_json::Value = serde_json::from_slice(&source.bytes)
         .with_context(|| format!("{} is not a simulation report", path.display()))?;
-    Ok((report, source))
+    if value
+        .get("schema_version")
+        .and_then(serde_json::Value::as_str)
+        != Some(mantra_api::fit::PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA)
+    {
+        let report: SimulationReport = serde_json::from_value(value)
+            .with_context(|| format!("{} is not a simulation report", path.display()))?;
+        return Ok((report, source, None));
+    }
+    let wrapped: mantra_api::fit::UncertaintySimulationReport = serde_json::from_value(value)
+        .with_context(|| {
+            format!(
+                "{} is not a simulation with parameter uncertainty",
+                path.display()
+            )
+        })?;
+    source.reference.kind = match source.manifest {
+        Some(_) => format!("run_bundle:{UNCERTAINTY_SIMULATION_KIND}"),
+        None => UNCERTAINTY_SIMULATION_KIND.to_string(),
+    };
+    let draws = if wrapped.source.qualified {
+        "a qualified parameter uncertainty report"
+    } else {
+        "a parameter uncertainty report that is not qualified, which the simulation accepted"
+    };
+    let note = format!("each replicate simulates its own parameter draw from {draws}");
+    Ok((wrapped.simulation, source, Some(note)))
 }
 
 /// An output-trace report read for a profile: the report, its source, the fit run it belongs to
@@ -2591,7 +2633,13 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             let (report, read) = diagnostics_of(&source)?;
             let means = match (&simulation, kind) {
                 (Some(path), PredictionKind::Epred) => {
-                    let (simulated, _) = simulation_of(path)?;
+                    let (simulated, _, drawn) = simulation_of(path)?;
+                    if drawn.is_some() {
+                        bail!(
+                            "{} is a simulation with parameter uncertainty; an EPRED is the mean over replicates of one set of parameter values",
+                            path.display()
+                        );
+                    }
                     Some(
                         plot::diagnostics::SimulationMeans::from_simulation(
                             &simulated,
@@ -2813,9 +2861,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             grouping,
             output,
         } => {
-            let read = read_source(&source, &["simulation_report"], "simulation report")?;
-            let report: SimulationReport = serde_json::from_slice(&read.bytes)
-                .with_context(|| format!("{} is not a simulation report", source.display()))?;
+            let (report, read, drawn) = simulation_of(&source)?;
             let mut figure = plot::simulation::simulated_observations(
                 &report,
                 subject.as_deref(),
@@ -2826,6 +2872,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             let grouping_request = grouping.request()?;
             let context = grouping.context(&grouping_request, Some(&source), None)?;
             group(&mut figure, &grouping_request, &context)?;
+            figure.notes.extend(drawn);
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
         }
@@ -3357,13 +3404,14 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             grouping,
             output,
         } => {
-            let (report, read) = simulation_of(&source)?;
+            let (report, read, drawn) = simulation_of(&source)?;
             let mut figure =
                 plot::simulation::trajectories(&report, subject.as_deref(), limit, layout.into())
                     .map_err(anyhow::Error::msg)?;
             let grouping_request = grouping.request()?;
             let context = grouping.context(&grouping_request, Some(&source), None)?;
             group(&mut figure, &grouping_request, &context)?;
+            figure.notes.extend(drawn);
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
         }
@@ -3381,7 +3429,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                     "--lower {lower} and --upper {upper} are not probabilities with lower < upper"
                 );
             }
-            let (report, read) = simulation_of(&source)?;
+            let (report, read, drawn) = simulation_of(&source)?;
             let grouping_request = grouping.request()?;
             let context = grouping.context(&grouping_request, Some(&source), None)?;
             // Each group's envelope is formed from its own subjects (issue #441).
@@ -3406,6 +3454,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 },
             )
             .map_err(anyhow::Error::msg)?;
+            figure.notes.extend(drawn);
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
         }
@@ -3447,7 +3496,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             let mut reads = Vec::new();
             for source in &sources {
                 let (label, path) = split(source, "PATH")?;
-                let (report, read) = simulation_of(Path::new(&path))?;
+                let (report, read, drawn) = simulation_of(Path::new(&path))?;
                 let (mut s, n) = plot::simulation::time_samples(
                     &report,
                     &label,
@@ -3460,6 +3509,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 );
                 samples.append(&mut s);
                 notes.extend(n);
+                notes.extend(drawn.map(|note| format!("{label}: {note}")));
                 reads.push(read);
             }
             if let Some(unused) = window_of.keys().next() {

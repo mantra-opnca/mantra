@@ -454,7 +454,9 @@ fn the_simulation_kinds_draw_the_replicates_and_their_pooled_quantiles() {
     // A fit's bundle holds no simulation.
     let error = refused(&["plot", "simulation", BUNDLE]);
     assert!(
-        error.contains("holds no simulation report (an artifact of kind simulation_report)"),
+        error.contains(
+            "holds no simulation report (an artifact of kind simulation_report or parameter_uncertainty_simulation_report)"
+        ),
         "{error}"
     );
     let error = refused(&[
@@ -463,6 +465,37 @@ fn the_simulation_kinds_draw_the_replicates_and_their_pooled_quantiles() {
         "fixtures/one_compartment_oral.events.json",
     ]);
     assert!(error.contains("is not a simulation report"), "{error}");
+}
+
+#[test]
+fn a_simulation_with_parameter_uncertainty_is_drawn_from_its_wrapped_report() {
+    // Issue #469: the report `simulate --parameter-uncertainty-report` writes wraps a simulation
+    // report; the builders draw that, name the source by its own kind and say so in a note.
+    const WRAPPED: &str =
+        "validation/simulation/reports/oral_simulation_parameter_uncertainty.json";
+    let dir = scratch("uncertainty_simulation");
+    let inner = dir.join("inner.json");
+    let wrapped = read(&root().join(WRAPPED));
+    fs::write(&inner, serde_json::to_vec(&wrapped["simulation"]).unwrap()).unwrap();
+    let note = "each replicate simulates its own parameter draw from";
+    for kind in ["envelope", "trajectories", "simulation"] {
+        let drawn = ok(&["plot", kind, WRAPPED]);
+        let plain = ok(&["plot", kind, &s(&inner)]);
+        // The same tables as the wrapped simulation report drawn alone.
+        assert_eq!(drawn["tables"], plain["tables"], "{kind}");
+        assert!(
+            notes(&drawn).iter().any(|n| n.starts_with(note)),
+            "{kind}: {:?}",
+            notes(&drawn)
+        );
+        assert!(!notes(&plain).iter().any(|n| n.starts_with(note)), "{kind}");
+        assert_eq!(
+            sources(&drawn),
+            ["parameter_uncertainty_simulation_report"],
+            "{kind}"
+        );
+        assert_eq!(sources(&plain), ["simulation_report"], "{kind}");
+    }
 }
 
 #[test]

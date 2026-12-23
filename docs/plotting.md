@@ -742,7 +742,13 @@ correlation named), and the metric spectrum. The full matrix as tiles stays avai
 is not symmetric (`distribution::tiles`, a contingency table). `diagnostics.rs` adds the
 residual histogram (with the standard normal density) and QQ over observed records;
 `simulation.rs` the simulated trajectories and the per-time envelope of the simulations (pooled
-quantiles at each distinct time; not a VPC).
+quantiles at each distinct time; not a VPC). `plot trajectories`, `envelope`, `simulation` and
+`time-ridgeline` also read a simulation with parameter uncertainty (the report `simulate
+--parameter-uncertainty-report` writes, or a bundle holding it; issue #469): they draw the simulation
+report it wraps, name the source by its own kind (`parameter_uncertainty_simulation_report`) and add a
+note that each replicate simulated its own parameter draw, and whether the uncertainty report was
+qualified. `plot goodness-of-fit --simulation` refuses one: an EPRED is the mean over replicates of one set
+of parameter values.
 
 ### Dense time and the time ridgeline
 
