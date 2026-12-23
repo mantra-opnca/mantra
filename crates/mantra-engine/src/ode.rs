@@ -11222,41 +11222,33 @@ unsplit (issues #129, #261)"
         resolve_generic_ode_transit_values(ode, &plan, &adjoint_fixed_dim0, &adjoint_random_dim0)?;
     let adjoint_transit_history = transit_history.clone();
 
+    // Every closure below reads the tape's leaves as slices written in place (`IndexedLeaves`, issue
+    // #411), as the forward solves' closures do, and by the recorded program where one is installed.
+    let no_smooth = BTreeMap::new();
+    let smooth_leaves = timed.as_ref().map_or(&no_smooth, |(time, _)| &time.smooth);
+    let leaves_of_width = |width: usize| {
+        IndexedLeaves::new(&plan, &compartment_ids, fixed, random, smooth_leaves, width).ok_or_else(
+            || {
+                MantraError::Validation(
+                    "checkpointed adjoint: the right-hand side reads a value this solve was not given"
+                        .into(),
+                )
+            },
+        )
+    };
+    let time_base = timed.as_ref().map_or(0.0, |(_, base)| *base);
+
     let rhs_plan = plan.clone();
-    let rhs_compartments = compartment_ids.clone();
-    // Issue #136 decision-gate profiling: independent of `x`/`t`, so build once (see the
-    // identical optimization on `solve_ode_segment`'s own `rhs` closure).
-    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed
-        .iter()
-        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
-        .collect();
-    let random_map: BTreeMap<SemanticId, ForwardValue> = random
-        .iter()
-        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
-        .collect();
-    let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
-    let rhs_state = RefCell::new(state_leaf_template(&rhs_compartments, 0));
+    let rhs_leaves = RefCell::new(leaves_of_width(0)?);
     let rhs_transit_values = adjoint_transit_values.clone();
     let rhs_transit_history = adjoint_transit_history.clone();
     let rhs_initial_infusion_rates = initial_infusion_rates.clone();
-    let rhs_timed = timed.clone();
     let rhs = move |x: &A::V, _p: &A::V, t: f64, y: &mut A::V| {
-        let mut state_map = rhs_state.borrow_mut();
-        for (i, id) in rhs_compartments.iter().enumerate() {
-            set_state_leaf(&mut state_map, id, x[i], None);
-        }
         // Constant over the chunk: every infusion boundary after t = 0 opens a chunk.
         let rhs_infusion_rates = &rhs_initial_infusion_rates;
-        let mut scratch = rhs_scratch.borrow_mut();
-        let now;
-        let fixed_now = match &rhs_timed {
-            None => &fixed_map,
-            Some((time, base)) => {
-                now = smooth_covariate_fixed_map(&fixed_map, &time.smooth, base + t, 0);
-                &now
-            }
-        };
-        let ok = tape_forward(&rhs_plan, fixed_now, &random_map, &state_map, &mut scratch).is_ok();
+        let mut leaves = rhs_leaves.borrow_mut();
+        leaves.set_point(x, None, time_base + t);
+        let ok = leaves.forward(&rhs_plan, x, None, n);
         // A domain violation inside `transit_input_rate` propagates as NaN, matching
         // `ode_tape_forward`'s own convention just above.
         let forcing =
@@ -11266,7 +11258,7 @@ unsplit (issues #129, #261)"
         for i in 0..n {
             let base = if ok {
                 rhs_plan
-                    .ode_tape_compartment(&scratch, i)
+                    .ode_tape_compartment(&leaves.scratch, i)
                     .map(|value| value.value)
                     .unwrap_or(f64::NAN)
             } else {
@@ -11283,38 +11275,15 @@ unsplit (issues #129, #261)"
     };
 
     let jac_plan = plan.clone();
-    let jac_compartments = compartment_ids.clone();
-    // Issue #136 decision-gate profiling: independent of `x`/`v`, so build once.
-    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed
-        .iter()
-        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-        .collect();
-    let random_map: BTreeMap<SemanticId, ForwardValue> = random
-        .iter()
-        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-        .collect();
-    let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
-    let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
-    let jac_timed = timed.clone();
+    let jac_leaves = RefCell::new(leaves_of_width(1)?);
     let jac = move |x: &A::V, _p: &A::V, t: f64, v: &A::V, y: &mut A::V| {
-        let mut state_map = jac_state.borrow_mut();
-        for (i, id) in jac_compartments.iter().enumerate() {
-            set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
-        }
-        let mut scratch = jac_scratch.borrow_mut();
-        let now;
-        let fixed_now = match &jac_timed {
-            None => &fixed_map,
-            Some((time, base)) => {
-                now = smooth_covariate_fixed_map(&fixed_map, &time.smooth, base + t, 1);
-                &now
-            }
-        };
-        let ok = tape_forward(&jac_plan, fixed_now, &random_map, &state_map, &mut scratch).is_ok();
+        let mut leaves = jac_leaves.borrow_mut();
+        leaves.set_point(x, Some(v), time_base + t);
+        let ok = leaves.forward(&jac_plan, x, Some(v), n);
         for i in 0..n {
             y[i] = if ok {
                 jac_plan
-                    .ode_tape_compartment(&scratch, i)
+                    .ode_tape_compartment(&leaves.scratch, i)
                     .map(|value| value.derivatives[0])
                     .unwrap_or(f64::NAN)
             } else {
@@ -11331,75 +11300,30 @@ unsplit (issues #129, #261)"
     // one `ForwardValue::derivatives` vector per row, the same batching `solve_ode_segment_directional`
     // already uses for the forward JVP, drops this to O(n) calls and one map build).
     let radj_plan = plan.clone();
-    let radj_compartments = compartment_ids.clone();
-    let radj_fixed = fixed.clone();
-    let radj_random = random.clone();
-    // Issue #136 round 2, increment 3: `fixed_map`/`random_map` are `ForwardValue::constant`
-    // (zero derivatives) with no dependency on `x`/`v` — round 1 deferred these as "genuinely
-    // call-varying" alongside `state_map`, but only `state_map` actually varies; hoist the other
-    // two exactly like the `rhs`/`jac` closures above.
-    let fixed_map: BTreeMap<SemanticId, ForwardValue> = radj_fixed
-        .iter()
-        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, n)))
-        .collect();
-    let random_map: BTreeMap<SemanticId, ForwardValue> = radj_random
-        .iter()
-        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, n)))
-        .collect();
-    // `state_map`'s derivative structure (row `i`'s one-hot vector) is fixed for the whole
-    // segment-solve; only `value` varies per call, so build the template once and mutate `value`
-    // in place per call instead of rebuilding the map from scratch.
-    let radj_state_template: RefCell<BTreeMap<SemanticId, ForwardValue>> = RefCell::new(
-        radj_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| {
-                let mut derivatives = vec![0.0; n];
-                derivatives[i] = 1.0;
-                (
-                    id.clone(),
-                    ForwardValue {
-                        value: 0.0,
-                        derivatives,
-                    },
-                )
-            })
-            .collect(),
-    );
-    let radj_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
-    let radj_timed = timed.clone();
+    let mut radj_leaves = leaves_of_width(n)?;
+    // A state leaf's tangent is its compartment's unit direction for the whole solve.
+    for (leaf, &compartment) in radj_leaves
+        .state
+        .iter_mut()
+        .zip(&radj_leaves.state_compartment)
+    {
+        leaf.derivatives[compartment] = 1.0;
+    }
+    let radj_leaves = RefCell::new(radj_leaves);
     let rhs_adjoint = move |x: &A::V, _p: &A::V, t: f64, v: &A::V, y: &mut A::V| {
-        {
-            let mut state_map = radj_state_template.borrow_mut();
-            for (i, id) in radj_compartments.iter().enumerate() {
-                if let Some(entry) = state_map.get_mut(id) {
-                    entry.value = x[i];
-                }
-            }
-        }
-        let state_map = radj_state_template.borrow();
-        let mut scratch = radj_scratch.borrow_mut();
-        let now;
-        let fixed_now = match &radj_timed {
-            None => &fixed_map,
-            Some((time, base)) => {
-                now = smooth_covariate_fixed_map(&fixed_map, &time.smooth, base + t, n);
-                &now
-            }
-        };
-        let ok = tape_forward(&radj_plan, fixed_now, &random_map, &state_map, &mut scratch).is_ok();
+        let mut leaves = radj_leaves.borrow_mut();
+        leaves.set_point(x, None, time_base + t);
+        let ok = leaves.forward(&radj_plan, x, None, n);
         let mut acc = vec![0.0; n];
         for row in 0..n {
-            let derivatives = if ok {
-                radj_plan.ode_tape_compartment(&scratch, row).ok()
-            } else {
-                None
-            }
-            .map(|value| value.derivatives.clone())
-            .unwrap_or_else(|| vec![f64::NAN; n]);
             let v_row = v[row];
-            for col in 0..n {
-                acc[col] += derivatives[col] * v_row;
+            match radj_plan.ode_tape_compartment(&leaves.scratch, row) {
+                Ok(value) if ok => {
+                    for col in 0..n {
+                        acc[col] += value.derivatives[col] * v_row;
+                    }
+                }
+                _ => acc.fill(f64::NAN),
             }
         }
         for col in 0..n {
@@ -11418,7 +11342,6 @@ unsplit (issues #129, #261)"
     // per row instead of one probe per (row, parameter) pair), then rescaled by each parameter's
     // chart derivative (identity for etas — see this function's doc comment).
     let rsadj_plan = plan.clone();
-    let rsadj_compartments = compartment_ids.clone();
     let rsadj_fixed = fixed.clone();
     let rsadj_random = random.clone();
     let rsadj_param_at = param_id_at.clone();
@@ -11465,23 +11388,6 @@ unsplit (issues #129, #261)"
             )
         })
         .collect();
-    // `state_map`'s derivative vector is always all-zero and fixed-width; only `value` varies per
-    // call, so build the template once and mutate `value` in place per call.
-    let rsadj_state_template: RefCell<BTreeMap<SemanticId, ForwardValue>> = RefCell::new(
-        rsadj_compartments
-            .iter()
-            .map(|id| {
-                (
-                    id.clone(),
-                    ForwardValue {
-                        value: 0.0,
-                        derivatives: vec![0.0; rsadj_k_dim],
-                    },
-                )
-            })
-            .collect(),
-    );
-    let rsadj_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     // Issue #93: `fixed_map`/`random_map` just above already carry the batched `k_dim`-wide
     // one-hot natural-parameter tangent `rhs_sens_adjoint` itself uses, so resolving
     // `ktr`/`n`/`bioavailability` against those same maps gives `d(ktr)/d(theta_k)` for every `k`
@@ -11491,114 +11397,70 @@ unsplit (issues #129, #261)"
     let rsadj_transit_values =
         resolve_generic_ode_transit_values(ode, &rsadj_plan, &fixed_map, &random_map)?;
     let rsadj_transit_history = adjoint_transit_history.clone();
-    let rsadj_timed = timed.clone();
     // From this width on the tape's part is one reverse sweep (`ode_tape_transpose`), whose cost
     // does not grow with the parameters, in place of a probe per parameter: the same product to
     // rounding, so a narrower plan keeps the probe and its bits.
-    let rsadj_sweep = (rsadj_k_dim >= REVERSE_SWEEP_MIN_COORDINATES)
-        .then(|| plan.ode_tape_leaf_ids())
-        .flatten()
-        .and_then(|(fixed_ids, random_ids, state_ids)| {
-            let place = |ids: &[SemanticId]| -> Vec<Option<usize>> {
-                ids.iter()
-                    .map(|id| rsadj_param_index.get(id).copied())
-                    .collect()
-            };
-            let states: Vec<usize> = state_ids
-                .iter()
-                .map(|id| compartment_ids.iter().position(|c| c == id))
-                .collect::<Option<_>>()?;
-            let values = |ids: &[SemanticId], map: &BTreeMap<SemanticId, f64>| {
-                ids.iter()
-                    .map(|id| map.get(id).map(|v| ForwardValue::constant(*v, 0)))
-                    .collect::<Option<Vec<_>>>()
-            };
-            Some((
-                fixed_ids.to_vec(),
-                RefCell::new(values(fixed_ids, fixed)?),
-                values(random_ids, random)?,
-                (place(fixed_ids), place(random_ids), states),
-                RefCell::new(mantra_model::TapeSweep::default()),
-            ))
-        });
+    let rsadj_reverse = rsadj_k_dim >= REVERSE_SWEEP_MIN_COORDINATES;
+    let mut rsadj_leaves = leaves_of_width(if rsadj_reverse { 0 } else { rsadj_k_dim })?;
+    let (fixed_ids, random_ids, _) = plan
+        .ode_tape_leaf_ids()
+        .expect("the leaves above were resolved from these ids");
+    let coordinates = |ids: &[SemanticId]| -> Vec<Option<usize>> {
+        ids.iter()
+            .map(|id| rsadj_param_index.get(id).copied())
+            .collect()
+    };
+    let (at_fixed, at_random) = (coordinates(fixed_ids), coordinates(random_ids));
+    if !rsadj_reverse {
+        let leaves = rsadj_leaves
+            .fixed
+            .iter_mut()
+            .chain(&mut rsadj_leaves.random);
+        for (leaf, place) in leaves.zip(at_fixed.iter().chain(&at_random)) {
+            if let Some(k) = place {
+                leaf.derivatives[*k] = 1.0;
+            }
+        }
+    }
+    let rsadj_leaves = RefCell::new(rsadj_leaves);
+    let rsadj_sweep = RefCell::new(mantra_model::TapeSweep::default());
     let rhs_sens_adjoint = move |x: &A::V, _p: &A::V, t: f64, v: &A::V, y: &mut A::V| {
         let k_dim = rsadj_k_dim;
-        let swept = rsadj_sweep.as_ref().map(
-            |(ids, fixed_values, random_values, (at_fixed, at_random, states), sweep)| {
-                let mut fixed_values = fixed_values.borrow_mut();
-                if let Some((time, base)) = &rsadj_timed {
-                    for (id, value) in ids.iter().zip(fixed_values.iter_mut()) {
-                        if let Some(interpolator) = time.smooth.get(id) {
-                            value.value = interpolator.value_at(base + t);
-                        }
-                    }
-                }
-                let state: Vec<ForwardValue> = states
-                    .iter()
-                    .map(|&i| ForwardValue::constant(x[i], 0))
-                    .collect();
-                let cotangent: Vec<f64> = (0..n).map(|i| v[i]).collect();
-                let mut sweep = sweep.borrow_mut();
-                let done = rsadj_plan.ode_tape_transpose(
-                    &fixed_values,
-                    random_values,
-                    &state,
-                    &cotangent,
-                    &mut sweep,
-                );
-                if done.is_err() {
-                    return vec![f64::NAN; k_dim];
-                }
-                let mut acc = vec![0.0; k_dim];
-                let parts = at_fixed.iter().zip(sweep.fixed());
-                for (place, part) in parts.chain(at_random.iter().zip(sweep.random())) {
+        let mut acc = vec![0.0; k_dim];
+        let mut leaves = rsadj_leaves.borrow_mut();
+        leaves.set_point(x, None, time_base + t);
+        if rsadj_reverse {
+            let cotangent: Vec<f64> = (0..n).map(|i| v[i]).collect();
+            let mut sweep = rsadj_sweep.borrow_mut();
+            let swept = rsadj_plan.ode_tape_transpose(
+                &leaves.fixed,
+                &leaves.random,
+                &leaves.state,
+                &cotangent,
+                &mut sweep,
+            );
+            if swept.is_err() {
+                acc.fill(f64::NAN);
+            } else {
+                let parts = sweep.fixed().iter().chain(sweep.random());
+                for (place, part) in at_fixed.iter().chain(&at_random).zip(parts) {
                     if let Some(k) = place {
                         acc[*k] += part;
                     }
                 }
-                acc
-            },
-        );
-        if swept.is_none() {
-            let mut state_map = rsadj_state_template.borrow_mut();
-            for (i, id) in rsadj_compartments.iter().enumerate() {
-                if let Some(entry) = state_map.get_mut(id) {
-                    entry.value = x[i];
+            }
+        } else {
+            let ok = leaves.forward(&rsadj_plan, x, None, n);
+            for row in 0..n {
+                let v_row = v[row];
+                match rsadj_plan.ode_tape_compartment(&leaves.scratch, row) {
+                    Ok(value) if ok => {
+                        for k in 0..k_dim {
+                            acc[k] += value.derivatives[k] * v_row;
+                        }
+                    }
+                    _ => acc.fill(f64::NAN),
                 }
-            }
-        }
-        let state_map = rsadj_state_template.borrow();
-        let mut scratch = rsadj_scratch.borrow_mut();
-        let now;
-        let fixed_now = match &rsadj_timed {
-            None => &fixed_map,
-            Some((time, base)) => {
-                now = smooth_covariate_fixed_map(&fixed_map, &time.smooth, base + t, k_dim);
-                &now
-            }
-        };
-        let ok = swept.is_none()
-            && tape_forward(
-                &rsadj_plan,
-                fixed_now,
-                &random_map,
-                &state_map,
-                &mut scratch,
-            )
-            .is_ok();
-        let rows = if swept.is_some() { 0 } else { n };
-        let mut acc = swept.unwrap_or_else(|| vec![0.0; k_dim]);
-        for row in 0..rows {
-            let derivatives = if ok {
-                rsadj_plan.ode_tape_compartment(&scratch, row).ok()
-            } else {
-                None
-            }
-            .map(|value| value.derivatives.clone())
-            .unwrap_or_else(|| vec![f64::NAN; k_dim]);
-            let v_row = v[row];
-            for k in 0..k_dim {
-                acc[k] += derivatives[k] * v_row;
             }
         }
         // Issue #93: the forcing term only ever contributes to `dose_index`'s row (state-

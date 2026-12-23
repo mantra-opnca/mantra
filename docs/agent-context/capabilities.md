@@ -650,7 +650,9 @@ dependence, optimizer and search.
     timeline, declared outputs and step series covariates, and (#451) model-triggered events and
     moving switches (the forward passes' own jump, transposed, with a block of tangents for an
     instant a later jump reads), clocks, reads of `time` and smooth covariates on the subject's
-    own timeline. Refused by name: an `at_trigger` read of a supplied record's state, deferred
+    own timeline. From 64 coordinates on (`REVERSE_SWEEP_MIN_COORDINATES`, #55) the parameters'
+    product is one reverse sweep of the tape (`mantra-model`'s `tape_reverse.rs`), the same product
+    to rounding; below it the probes and their bits stay. Refused by name: an `at_trigger` read of a supplied record's state, deferred
     model-placed doses with events, and `dose_values` with events, clocks or time reads.
   - **Sparse Jacobian/LU** (`docs/execution-contract.md` "The sparse linear solver",
     `--generic-ode-linear-solver dense|sparse|auto`): a declared runtime policy for the implicit
