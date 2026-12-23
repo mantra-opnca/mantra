@@ -220,3 +220,58 @@ fn a_family_whose_support_contains_the_domain_is_read_untruncated() {
         "{lognormal} vs {expected}"
     );
 }
+
+/// The covariate example with every slot of its network a constant at the weight's own value, or
+/// all but the first (issue #447).
+fn network_of_constants(free: usize) -> ExecutableModelPlan {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/neural_covariate.model.json");
+    let mut package: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let model = &mut package["scientific_model"];
+    let mut held = Vec::new();
+    for parameter in model["parameters"].as_array().unwrap() {
+        if parameter["id"].as_str().unwrap().starts_with("EFF_") {
+            held.push((parameter["id"].clone(), parameter["value"].clone()));
+        }
+    }
+    let held = held.split_off(free);
+    model["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|parameter| held.iter().all(|(id, _)| *id != parameter["id"]));
+    // The record of the drawn start is over every weight, and fewer are left.
+    model["networks"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("initialization");
+    for layer in model["networks"][0]["layers"].as_array_mut().unwrap() {
+        for slots in ["weights", "bias"] {
+            for slot in layer[slots].as_array_mut().unwrap() {
+                if let Some((_, value)) = held.iter().find(|(id, _)| *id == slot["parameter"]) {
+                    *slot = json!({"constant": value});
+                }
+            }
+        }
+    }
+    load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+#[test]
+fn a_roughness_factor_needs_a_weight_to_act_on() {
+    let factor = json!({"kind": "network_roughness", "network": "EFF", "output": "EFFECT",
+        "lines": [{"input": "WT", "from": 45.0, "to": 100.0, "points": 9}], "tau": 0.3});
+    match population_prior_value(&prior(factor.clone()), &network_of_constants(0)) {
+        Err(MantraError::Validation(message)) => assert!(
+            message.contains("every slot of network `EFF` is a constant"),
+            "{message}"
+        ),
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+    // One weight left free is enough.
+    let value = population_prior_value(&prior(factor), &network_of_constants(1)).unwrap();
+    assert!(value.is_finite() && value > 0.0, "{value}");
+}
