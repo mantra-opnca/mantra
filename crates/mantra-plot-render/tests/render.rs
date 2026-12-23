@@ -294,6 +294,37 @@ fn hiding_the_footer_keeps_the_provenance_metadata() {
 }
 
 #[test]
+fn the_title_and_the_axis_titles_can_be_left_off_the_canvas() {
+    let figure = estimates();
+    let render = |patch: &str| {
+        let resolved = resolve(
+            &mantra_plot_spec::theme::Theme::light(),
+            &[serde_json::from_str(patch).unwrap()],
+        )
+        .unwrap();
+        render_svg(&figure, &resolved, &RenderSettings::default())
+            .unwrap()
+            .svg
+    };
+    // The title is drawn once and named in the metadata; left out, only the metadata names it.
+    let count = |svg: &str, text: &str| svg.matches(text).count();
+    let full = render("{}");
+    let titled = count(&full, &figure.title);
+    assert!(titled >= 2, "{titled}");
+    let untitled = render(r#"{"titles": {"figure": false}}"#);
+    assert_eq!(count(&untitled, &figure.title), titled - 1);
+    assert_eq!(count(&untitled, ">estimate<"), count(&full, ">estimate<"));
+    assert_eq!(count(&full, ">estimate<"), 1);
+    let bare = render(r#"{"titles": {"figure": false, "axes": false}}"#);
+    assert_eq!(count(&bare, ">estimate<"), 0);
+    assert_eq!(count(&bare, ">parameter<"), 0);
+    assert!(count(&bare, &figure.title) >= 1);
+    // A theme that says nothing of titles is written without them, so its digest does not move.
+    let light = serde_json::to_value(mantra_plot_spec::theme::Theme::light()).unwrap();
+    assert!(light.get("titles").is_none());
+}
+
+#[test]
 fn the_notes_can_be_counted_or_hidden_and_stay_in_the_metadata() {
     let figure = estimates();
     let render = |patch: &str| {

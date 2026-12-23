@@ -1059,7 +1059,11 @@ endpoint or subject, objective, status, figure id, software), a field with no va
 to the figure's width. Hiding it (`footer.visible: false`) never removes the SVG's provenance metadata.
 The notes under the panels are the theme's `notes` setting: `full` (the default), `count` (one line, how
 many notes the metadata holds) or `hidden`; a figure meant only to be traced back to its source can take
-`{"notes": "hidden"}` and a footer of `figure_id` alone as patches. Every note is in the SVG's metadata
+`{"notes": "hidden"}` and a footer of `figure_id` alone as patches. The theme's `titles` says which
+titles are drawn (issue #471): `{"titles": {"figure": false}}` leaves the figure's title off the canvas, for
+a figure set under a caption of its own, and `{"titles": {"axes": false}}` the x and y axis titles of a 2-D
+figure; a 3-D scene names its axes inside its own panel and is not affected. Absent, both are drawn, and a
+theme file does not write the default, so no recorded theme's digest moves. Every note is in the SVG's metadata
 (`notes`, beside `rendered_notes`) whatever is printed, and an unqualified interval stays dashed on the
 mark itself. A 3-D scene keeps at least `MIN_SCENE_HEIGHT_SHARE` (0.6) of the page's height (issue
 #373): the notes that do not fit under it are printed as one line, "N more note lines in the figure's

@@ -2848,8 +2848,17 @@ pub fn layout(
 
     // Vertical budget: title, footer, notes.
     let inner_w = width - 2.0 * margin;
-    let title_lines = text::wrap(&figure.title, ty.title, inner_w);
-    let title_h = title_lines.len() as f64 * ty.title * 1.3 + ty.title * 0.5;
+    // A theme may leave the title off the canvas; it keeps no room then.
+    let title_lines = if theme.titles.figure {
+        text::wrap(&figure.title, ty.title, inner_w)
+    } else {
+        Vec::new()
+    };
+    let title_h = if title_lines.is_empty() {
+        0.0
+    } else {
+        title_lines.len() as f64 * ty.title * 1.3 + ty.title * 0.5
+    };
     let footer = footer_text(figure, theme, settings);
     let footer_lines = if theme.footer.visible && !footer.is_empty() {
         text::wrap(&footer, ty.footer, inner_w)
@@ -2941,7 +2950,7 @@ pub fn layout(
     let in_scene = figure.scene.is_some();
     let y_label_w = if in_scene { 0.0 } else { y_label_w };
     let x_label_h = if in_scene { 0.0 } else { ty.tick * 1.3 };
-    let (y_title, x_title) = if in_scene {
+    let (y_title, x_title) = if in_scene || !theme.titles.axes {
         (String::new(), String::new())
     } else {
         (axis_title(&figure.y), axis_title(&figure.x))
