@@ -614,8 +614,9 @@ subjects through the policy's reducer.
   with no direction, so it carries the gradient alone
   (`mantra_engine::contracted_adjoint::ExplicitAdjoint`). It agrees with the forward sensitivities
   on the same stepper to rounding. It covers what the contracted adjoint covers, for any number of
-  random effects, none included, and refuses the rest by name: the events, clocks and equilibrated
-  starts listed above need `bdf`. A stiff model needs `bdf` too.
+  random effects, none included, and declared initial amounts, resets and state assignments, whose
+  own first derivatives close the sweep. It refuses the rest by name: the model events, clocks and
+  equilibrated starts listed above need `bdf`. A stiff model needs `bdf` too.
 - **Why.** QSP networks have many parameters and states, and a multistart polish takes many
   gradients. That is where a gradient whose cost does not grow with the coordinates is expected to
   pay. Its cost against the forward gradient is measured with the optimizer benchmarks. Until

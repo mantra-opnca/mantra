@@ -146,7 +146,7 @@ fn sweep_refusal(
         "the plan has processed values"
     } else if crate::covariates::has_smooth_series_covariate(model) {
         "a covariate is interpolated smoothly in time"
-    } else if model.declares_state_values() {
+    } else if sweep == Sweep::Contracted && model.declares_state_values() {
         "the plan declares initial states or state assignments"
     } else if model.algebraic().is_some() {
         "the component has algebraic variables"
@@ -372,8 +372,12 @@ enum Span {
         index: usize,
         amount: f64,
     },
-    /// The compartments return to zero.
-    Reset(Vec<usize>),
+    /// The compartments return to their declared values, or to zero.
+    Reset {
+        indices: Vec<usize>,
+        time: f64,
+        assignment: Option<String>,
+    },
 }
 
 struct Timeline {
@@ -651,11 +655,15 @@ impl Solve<'_> {
                 EventKind::Reset {
                     compartments,
                     assignment,
-                } => spans.push(Span::Reset(crate::initial_state::reset_indices(
-                    model,
-                    compartments,
-                    assignment.as_deref(),
-                )?)),
+                } => spans.push(Span::Reset {
+                    indices: crate::initial_state::reset_indices(
+                        model,
+                        compartments,
+                        assignment.as_deref(),
+                    )?,
+                    time: record.time,
+                    assignment: assignment.clone(),
+                }),
                 EventKind::BolusDose { .. }
                 | EventKind::ExtravascularDose { .. }
                 | EventKind::InfusionStart { .. }
@@ -910,7 +918,16 @@ impl Solve<'_> {
         // Forward: the declared stepper's steps on the random effects' second-order jets.
         let mut observation_nll = 0.0;
         let mut hessian = vec![vec![0.0; Q]; Q];
-        let mut state = vec![EtaJet::<Q, S>::ZERO; n];
+        // The declared initial and reset amounts with their first derivatives, which the gradient's
+        // sweep closes on; the contracted sweep refused a plan that declares any.
+        let initial = crate::initial_state::first_order(model, self.subject, self.eta)?;
+        let amount = |amounts: &[Option<ForwardValue>], index: usize| {
+            let declared = amounts.get(index).and_then(Option::as_ref);
+            EtaJet::<Q, S>::constant(declared.map_or(0.0, |amount| amount.value))
+        };
+        let mut state: Vec<EtaJet<Q, S>> = (0..n)
+            .map(|index| amount(initial.at_start(), index))
+            .collect();
         let mut steps: Vec<Vec<Step<Q, S>>> = Vec::with_capacity(timeline.spans.len());
         let mut scored: Vec<Option<ScoredRecord<Q, S>>> =
             timeline.records.iter().map(|_| None).collect();
@@ -922,9 +939,14 @@ impl Solve<'_> {
                 Span::Bolus { index, amount } => {
                     state[*index].add_scaled(1.0, &EtaJet::constant(*amount))
                 }
-                Span::Reset(indices) => {
+                Span::Reset {
+                    indices,
+                    time,
+                    assignment,
+                } => {
+                    let restored = initial.at_reset(*time, assignment.as_deref());
                     for &index in indices {
-                        state[index] = EtaJet::ZERO;
+                        state[index] = amount(restored, index);
                     }
                 }
                 Span::Run {
@@ -1038,13 +1060,29 @@ impl Solve<'_> {
         };
         let mut residual = vec![ContractedJet::<C>::ZERO; sigma.len()];
         let mut bar = vec![ContractedJet::<C>::ZERO; n];
+        // What the declared amounts add over `[fixed; eta]`.
+        let mut from_amounts = vec![0.0; model.fixed_parameter_ids.len() + model.eta_ids.len()];
+        let mut close =
+            |bar: &[ContractedJet<C>], amounts: &[Option<ForwardValue>], index: usize| {
+                if let Some(amount) = amounts.get(index).and_then(Option::as_ref) {
+                    for (sum, slope) in from_amounts.iter_mut().zip(&amount.derivatives) {
+                        *sum += bar[index].value() * slope;
+                    }
+                }
+            };
         let mut slots = Vec::new();
         let mut back = Vec::new();
         for (span, taken) in timeline.spans.iter().zip(&steps).rev() {
             let (base, targets, reads, leaves, rates) = match span {
                 Span::Bolus { .. } => continue,
-                Span::Reset(indices) => {
+                Span::Reset {
+                    indices,
+                    time,
+                    assignment,
+                } => {
+                    let restored = initial.at_reset(*time, assignment.as_deref());
                     for &index in indices {
+                        close(&bar, restored, index);
                         bar[index] = ContractedJet::ZERO;
                     }
                     continue;
@@ -1159,7 +1197,24 @@ impl Solve<'_> {
                 }
             }
         }
-        self.gather(observation_nll, &leaf, &residual, work)
+        for index in 0..n {
+            close(&bar, initial.at_start(), index);
+        }
+        let mut pass = self.gather(observation_nll, &leaf, &residual, work)?;
+        let (fixed, eta) = from_amounts.split_at(model.fixed_parameter_ids.len());
+        let eta_at = pass.stop.len() - eta.len();
+        let (on_fixed, on_eta) = pass.stop.split_at_mut(eta_at);
+        for (sum, own) in on_fixed
+            .iter_mut()
+            .zip(fixed)
+            .chain(on_eta.iter_mut().zip(eta))
+        {
+            *sum += own;
+        }
+        if pass.stop.iter().any(|entry| !entry.is_finite()) {
+            return Err(self.failure("gave a non-finite derivative"));
+        }
+        Ok(pass)
     }
 
     #[allow(clippy::too_many_arguments)]

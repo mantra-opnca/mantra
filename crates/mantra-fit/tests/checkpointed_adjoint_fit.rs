@@ -280,7 +280,7 @@ fn a_pooled_fit_on_an_explicit_stepper_takes_the_forward_fit_s_path() {
 
 /// The binding model starts at a solved equilibrium, which the explicit sweep does not cover.
 #[test]
-fn an_explicit_stepper_s_adjoint_refuses_an_uncovered_plan_before_the_fit() {
+fn an_explicit_stepper_s_adjoint_refuses_an_equilibrated_start_by_name() {
     let mut policy = policy(OdeGradientRealization::CheckpointedAdjoint);
     policy.generic_ode_solver.first_order = GenericOdeSolverMethod::Vern7Jet;
     let error = fit_with_optimizer(
@@ -293,7 +293,7 @@ fn an_explicit_stepper_s_adjoint_refuses_an_uncovered_plan_before_the_fit() {
     .unwrap_err()
     .to_string();
     assert!(
-        error.contains("checkpointed adjoint") && error.contains("explicit first-order stepper"),
+        error.contains("checkpointed adjoint") && error.contains("explicit stepper"),
         "{error}"
     );
 }
