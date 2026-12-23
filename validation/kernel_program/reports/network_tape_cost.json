@@ -1,0 +1,2291 @@
+{
+ "bitwise": "every timed gradient equals the walk's, asserted in the binary; every fit's report is the same bytes",
+ "date": "2026-12-23",
+ "fits": [
+  {
+   "iterations": 5,
+   "objective": 235.87343683505378,
+   "seconds": {
+    "compiled": 5.669954082928598,
+    "higher_order_walked": 12.858110166853294,
+    "no_jit": 13.785982334055007
+   },
+   "statistics": [
+    "kernel JIT higher-order tapes: HigherOrderTapeStatistics { compiled: 2, refused: 0, compile_seconds: 0.326797958, in_program: 220671, walked: 3175, closed: 0 }"
+   ],
+   "subjects": 8,
+   "threads": 1,
+   "tier": "i33",
+   "weights": 33
+  },
+  {
+   "iterations": 5,
+   "objective": 235.87343683505378,
+   "seconds": {
+    "compiled": 1.5344824579078704,
+    "higher_order_walked": 2.7112281669396907,
+    "no_jit": 2.6265724590048194
+   },
+   "statistics": [
+    "kernel JIT higher-order tapes: HigherOrderTapeStatistics { compiled: 2, refused: 0, compile_seconds: 0.34247941600000004, in_program: 203681, walked: 20165, closed: 0 }"
+   ],
+   "subjects": 8,
+   "threads": 8,
+   "tier": "i33",
+   "weights": 33
+  },
+  {
+   "iterations": 5,
+   "objective": 256.9271896139967,
+   "seconds": {
+    "compiled": 9.632259833160788,
+    "higher_order_walked": 21.863147957948968,
+    "no_jit": 23.187595791183412
+   },
+   "statistics": [
+    "kernel JIT higher-order tapes: HigherOrderTapeStatistics { compiled: 2, refused: 0, compile_seconds: 0.5743790830000001, in_program: 214039, walked: 3399, closed: 0 }"
+   ],
+   "subjects": 8,
+   "threads": 1,
+   "tier": "i67",
+   "weights": 67
+  },
+  {
+   "iterations": 5,
+   "objective": 256.9271896139967,
+   "seconds": {
+    "compiled": 2.6969982921145856,
+    "higher_order_walked": 4.4706692500039935,
+    "no_jit": 4.386232167016715
+   },
+   "statistics": [
+    "kernel JIT higher-order tapes: HigherOrderTapeStatistics { compiled: 1, refused: 0, compile_seconds: 0.050345375000000005, in_program: 196864, walked: 20574, closed: 0 }"
+   ],
+   "subjects": 8,
+   "threads": 8,
+   "tier": "i67",
+   "weights": 67
+  },
+  {
+   "iterations": 5,
+   "objective": 448.6744718561765,
+   "seconds": {
+    "compiled": 39.91219370812178,
+    "higher_order_walked": 81.1036992080044,
+    "no_jit": 83.78367770905606
+   },
+   "statistics": [
+    "kernel JIT higher-order tapes: HigherOrderTapeStatistics { compiled: 2, refused: 0, compile_seconds: 2.008354333, in_program: 224092, walked: 3502, closed: 0 }"
+   ],
+   "subjects": 8,
+   "threads": 1,
+   "tier": "i265",
+   "weights": 265
+  },
+  {
+   "iterations": 5,
+   "objective": 448.6744718561765,
+   "seconds": {
+    "compiled": 9.4268446250353,
+    "higher_order_walked": 15.850378334056586,
+    "no_jit": 14.57289162487723
+   },
+   "statistics": [
+    "kernel JIT higher-order tapes: HigherOrderTapeStatistics { compiled: 1, refused: 0, compile_seconds: 0.151594, in_program: 206342, walked: 21252, closed: 0 }"
+   ],
+   "subjects": 8,
+   "threads": 8,
+   "tier": "i265",
+   "weights": 265
+  }
+ ],
+ "gradients": [
+  {
+   "arm": "network_forward",
+   "calls_in_program": 17334,
+   "closed": [],
+   "compiled_seconds": [
+    0.1903755,
+    0.188956791,
+    0.195188041
+   ],
+   "declined": [],
+   "first_seconds": 0.542408083,
+   "learning_seconds": 0.198482833,
+   "parameters": 41,
+   "peak_rss_bytes": 20463616,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 17,
+       "continues": false,
+       "divisions": 68,
+       "iterations": 1,
+       "loads": 73,
+       "operations": 1812,
+       "stores": 138
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 5,
+       "loads": 90,
+       "operations": 434,
+       "stores": 12
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 33,
+       "loads": 94,
+       "operations": 444,
+       "stores": 12
+      }
+     ],
+     "compile_seconds": 0.010402708,
+     "fused": true,
+     "inputs": 1626,
+     "looped": true,
+     "operations": 2690,
+     "operations_run": 18634,
+     "order": 3,
+     "outputs": 468,
+     "record_seconds": 0.001487875,
+     "slots": 113
+    }
+   ],
+   "random_effects": 1,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i33",
+   "walked_calls_with_programs": 426,
+   "walked_peak_rss_bytes": 15958016,
+   "walked_seconds": [
+    0.51591575,
+    0.517641792,
+    0.516876625
+   ],
+   "weights": 33
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 17164,
+   "closed": [],
+   "compiled_seconds": [
+    0.331924542,
+    0.333830333,
+    0.335244125
+   ],
+   "declined": [],
+   "first_seconds": 0.87014625,
+   "learning_seconds": 0.352806333,
+   "parameters": 43,
+   "peak_rss_bytes": 25378816,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 18,
+       "continues": false,
+       "divisions": 178,
+       "iterations": 1,
+       "loads": 154,
+       "operations": 5200,
+       "stores": 297
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 5,
+       "loads": 206,
+       "operations": 1112,
+       "stores": 24
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 33,
+       "loads": 213,
+       "operations": 1131,
+       "stores": 24
+      }
+     ],
+     "compile_seconds": 0.027360333,
+     "fused": true,
+     "inputs": 3531,
+     "looped": true,
+     "operations": 7443,
+     "operations_run": 48083,
+     "order": 3,
+     "outputs": 945,
+     "record_seconds": 0.001388875,
+     "slots": 116
+    }
+   ],
+   "random_effects": 2,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i33",
+   "walked_calls_with_programs": 602,
+   "walked_peak_rss_bytes": 16711680,
+   "walked_seconds": [
+    0.860822375,
+    0.861842833,
+    0.865674083
+   ],
+   "weights": 33
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 17424,
+   "closed": [],
+   "compiled_seconds": [
+    0.311582208,
+    0.305863958,
+    0.3067265
+   ],
+   "declined": [],
+   "first_seconds": 0.887644625,
+   "learning_seconds": 0.316091917,
+   "parameters": 75,
+   "peak_rss_bytes": 25559040,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 25,
+       "continues": false,
+       "divisions": 92,
+       "iterations": 1,
+       "loads": 107,
+       "operations": 3190,
+       "stores": 240
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 5,
+       "loads": 90,
+       "operations": 434,
+       "stores": 12
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 67,
+       "loads": 94,
+       "operations": 444,
+       "stores": 12
+      }
+     ],
+     "compile_seconds": 0.01145775,
+     "fused": true,
+     "inputs": 3054,
+     "looped": true,
+     "operations": 4068,
+     "operations_run": 35108,
+     "order": 3,
+     "outputs": 876,
+     "record_seconds": 0.000785458,
+     "slots": 185
+    }
+   ],
+   "random_effects": 1,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i67",
+   "walked_calls_with_programs": 253,
+   "walked_peak_rss_bytes": 18939904,
+   "walked_seconds": [
+    0.888184792,
+    0.898824458,
+    0.887501041
+   ],
+   "weights": 67
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 16814,
+   "closed": [],
+   "compiled_seconds": [
+    0.552685792,
+    0.55288925,
+    0.551640583
+   ],
+   "declined": [],
+   "first_seconds": 1.4790395410000001,
+   "learning_seconds": 0.589061958,
+   "parameters": 77,
+   "peak_rss_bytes": 34226176,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 26,
+       "continues": false,
+       "divisions": 242,
+       "iterations": 1,
+       "loads": 179,
+       "operations": 8413,
+       "stores": 508
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 124,
+       "operations": 585,
+       "stores": 82
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 5,
+       "loads": 206,
+       "operations": 1112,
+       "stores": 24
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 67,
+       "loads": 213,
+       "operations": 1131,
+       "stores": 24
+      }
+     ],
+     "compile_seconds": 0.045582417,
+     "fused": true,
+     "inputs": 6591,
+     "looped": true,
+     "operations": 11241,
+     "operations_run": 90335,
+     "order": 3,
+     "outputs": 1761,
+     "record_seconds": 0.002118833,
+     "slots": 188
+    }
+   ],
+   "random_effects": 2,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i67",
+   "walked_calls_with_programs": 569,
+   "walked_peak_rss_bytes": 20480000,
+   "walked_seconds": [
+    1.483715458,
+    1.500070875,
+    1.4962956250000001
+   ],
+   "weights": 67
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 17354,
+   "closed": [],
+   "compiled_seconds": [
+    0.939525958,
+    0.934439584,
+    0.936763959
+   ],
+   "declined": [],
+   "first_seconds": 2.894645292,
+   "learning_seconds": 0.967700041,
+   "parameters": 273,
+   "peak_rss_bytes": 136216576,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 57,
+       "continues": false,
+       "divisions": 188,
+       "iterations": 1,
+       "loads": 305,
+       "operations": 8511,
+       "stores": 689
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 280,
+       "operations": 2006,
+       "stores": 329
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 5,
+       "loads": 90,
+       "operations": 434,
+       "stores": 12
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 265,
+       "loads": 94,
+       "operations": 444,
+       "stores": 12
+      }
+     ],
+     "compile_seconds": 0.03918575,
+     "fused": true,
+     "inputs": 11370,
+     "looped": true,
+     "operations": 11395,
+     "operations_run": 130347,
+     "order": 3,
+     "outputs": 3252,
+     "record_seconds": 0.00173825,
+     "slots": 597
+    }
+   ],
+   "random_effects": 1,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i265",
+   "walked_calls_with_programs": 276,
+   "walked_peak_rss_bytes": 118063104,
+   "walked_seconds": [
+    2.874255459,
+    2.8638275,
+    2.874260167
+   ],
+   "weights": 265
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 17804,
+   "closed": [],
+   "compiled_seconds": [
+    2.1408825,
+    2.13455375,
+    2.140850458
+   ],
+   "declined": [],
+   "first_seconds": 5.518422375,
+   "learning_seconds": 2.23502325,
+   "parameters": 275,
+   "peak_rss_bytes": 162758656,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 46,
+       "continues": false,
+       "divisions": 270,
+       "iterations": 1,
+       "loads": 267,
+       "operations": 8488,
+       "stores": 679
+      },
+      {
+       "calls": 12,
+       "continues": true,
+       "divisions": 228,
+       "iterations": 1,
+       "loads": 766,
+       "operations": 8986,
+       "stores": 299
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 437,
+       "operations": 8632,
+       "stores": 1383
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 330,
+       "operations": 2367,
+       "stores": 343
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 5,
+       "loads": 206,
+       "operations": 1112,
+       "stores": 24
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 265,
+       "loads": 213,
+       "operations": 1131,
+       "stores": 24
+      }
+     ],
+     "compile_seconds": 0.130684709,
+     "fused": true,
+     "inputs": 24411,
+     "looped": true,
+     "operations": 30716,
+     "operations_run": 333748,
+     "order": 3,
+     "outputs": 6513,
+     "record_seconds": 0.004911167,
+     "slots": 600
+    }
+   ],
+   "random_effects": 2,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i265",
+   "walked_calls_with_programs": 473,
+   "walked_peak_rss_bytes": 133529600,
+   "walked_seconds": [
+    5.499261167,
+    5.529020875,
+    5.52473075
+   ],
+   "weights": 265
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 17374,
+   "closed": [],
+   "compiled_seconds": [
+    4.067765459,
+    4.074397458,
+    4.047659667
+   ],
+   "declined": [],
+   "first_seconds": 15.552176375,
+   "learning_seconds": 4.201937084,
+   "parameters": 989,
+   "peak_rss_bytes": 4524277760,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 97,
+       "continues": false,
+       "divisions": 212,
+       "iterations": 1,
+       "loads": 687,
+       "operations": 8892,
+       "stores": 652
+      },
+      {
+       "calls": 20,
+       "continues": true,
+       "divisions": 154,
+       "iterations": 1,
+       "loads": 1432,
+       "operations": 9628,
+       "stores": 259
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 2,
+       "iterations": 1,
+       "loads": 692,
+       "operations": 8887,
+       "stores": 1597
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 846,
+       "operations": 9056,
+       "stores": 1499
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 5,
+       "loads": 90,
+       "operations": 434,
+       "stores": 12
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 981,
+       "loads": 94,
+       "operations": 444,
+       "stores": 12
+      }
+     ],
+     "compile_seconds": 0.165761375,
+     "fused": true,
+     "inputs": 41442,
+     "looped": true,
+     "operations": 37341,
+     "operations_run": 474197,
+     "order": 3,
+     "outputs": 11844,
+     "record_seconds": 0.005387792,
+     "slots": 2059
+    }
+   ],
+   "random_effects": 1,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i981",
+   "walked_calls_with_programs": 258,
+   "walked_peak_rss_bytes": 4162289664,
+   "walked_seconds": [
+    12.359260625,
+    12.295492458,
+    12.319129458
+   ],
+   "weights": 981
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 17784,
+   "closed": [],
+   "compiled_seconds": [
+    8.908208334,
+    8.94377025,
+    8.907160459
+   ],
+   "declined": [],
+   "first_seconds": 25.342217125,
+   "learning_seconds": 9.231246917,
+   "parameters": 991,
+   "peak_rss_bytes": 4805558272,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 60,
+       "continues": false,
+       "divisions": 340,
+       "iterations": 1,
+       "loads": 199,
+       "operations": 8420,
+       "stores": 979
+      },
+      {
+       "calls": 22,
+       "continues": true,
+       "divisions": 110,
+       "iterations": 1,
+       "loads": 617,
+       "operations": 8812,
+       "stores": 223
+      },
+      {
+       "calls": 20,
+       "continues": true,
+       "divisions": 100,
+       "iterations": 1,
+       "loads": 654,
+       "operations": 8849,
+       "stores": 158
+      },
+      {
+       "calls": 16,
+       "continues": true,
+       "divisions": 164,
+       "iterations": 1,
+       "loads": 1058,
+       "operations": 9254,
+       "stores": 203
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 186,
+       "iterations": 1,
+       "loads": 949,
+       "operations": 9169,
+       "stores": 344
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 78,
+       "iterations": 1,
+       "loads": 824,
+       "operations": 9046,
+       "stores": 730
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 646,
+       "operations": 8838,
+       "stores": 1442
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 646,
+       "operations": 8838,
+       "stores": 1443
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 655,
+       "operations": 8847,
+       "stores": 1446
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 672,
+       "operations": 8865,
+       "stores": 1437
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 488,
+       "operations": 3711,
+       "stores": 543
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 5,
+       "loads": 206,
+       "operations": 1112,
+       "stores": 24
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 981,
+       "loads": 213,
+       "operations": 1131,
+       "stores": 24
+      }
+     ],
+     "compile_seconds": 0.409570083,
+     "fused": true,
+     "inputs": 88851,
+     "looped": true,
+     "operations": 94892,
+     "operations_run": 1207720,
+     "order": 3,
+     "outputs": 23697,
+     "record_seconds": 0.013173459,
+     "slots": 2062
+    }
+   ],
+   "random_effects": 2,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i981",
+   "walked_calls_with_programs": 373,
+   "walked_peak_rss_bytes": 4317741056,
+   "walked_seconds": [
+    22.115309833,
+    22.086145875,
+    22.1434655
+   ],
+   "weights": 981
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 3732,
+   "closed": [],
+   "compiled_seconds": [
+    0.05108825,
+    0.050509417,
+    0.052262458
+   ],
+   "declined": [],
+   "first_seconds": 0.129282125,
+   "learning_seconds": 0.059421208,
+   "parameters": 41,
+   "peak_rss_bytes": 20365312,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 17,
+       "continues": false,
+       "divisions": 68,
+       "iterations": 1,
+       "loads": 73,
+       "operations": 1812,
+       "stores": 138
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 5,
+       "loads": 90,
+       "operations": 434,
+       "stores": 12
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 33,
+       "loads": 94,
+       "operations": 444,
+       "stores": 12
+      }
+     ],
+     "compile_seconds": 0.007603041,
+     "fused": true,
+     "inputs": 1626,
+     "looped": true,
+     "operations": 2690,
+     "operations_run": 18634,
+     "order": 3,
+     "outputs": 468,
+     "record_seconds": 0.000505958,
+     "slots": 113
+    }
+   ],
+   "random_effects": 1,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "tsit45_jet",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i33",
+   "walked_calls_with_programs": 347,
+   "walked_peak_rss_bytes": 15499264,
+   "walked_seconds": [
+    0.127684334,
+    0.127555125,
+    0.1272805
+   ],
+   "weights": 33
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 3726,
+   "closed": [],
+   "compiled_seconds": [
+    0.07872075,
+    0.078442208,
+    0.078244458
+   ],
+   "declined": [],
+   "first_seconds": 0.210606375,
+   "learning_seconds": 0.102807833,
+   "parameters": 43,
+   "peak_rss_bytes": 25100288,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 18,
+       "continues": false,
+       "divisions": 178,
+       "iterations": 1,
+       "loads": 154,
+       "operations": 5200,
+       "stores": 297
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 5,
+       "loads": 206,
+       "operations": 1112,
+       "stores": 24
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 33,
+       "loads": 213,
+       "operations": 1131,
+       "stores": 24
+      }
+     ],
+     "compile_seconds": 0.027493417,
+     "fused": true,
+     "inputs": 3531,
+     "looped": true,
+     "operations": 7443,
+     "operations_run": 48083,
+     "order": 3,
+     "outputs": 945,
+     "record_seconds": 0.001357834,
+     "slots": 116
+    }
+   ],
+   "random_effects": 2,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "tsit45_jet",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i33",
+   "walked_calls_with_programs": 714,
+   "walked_peak_rss_bytes": 16318464,
+   "walked_seconds": [
+    0.202970958,
+    0.203112541,
+    0.202260417
+   ],
+   "weights": 33
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 3762,
+   "closed": [],
+   "compiled_seconds": [
+    0.081802459,
+    0.082034208,
+    0.081078541
+   ],
+   "declined": [],
+   "first_seconds": 0.217060917,
+   "learning_seconds": 0.09420825,
+   "parameters": 75,
+   "peak_rss_bytes": 24936448,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 25,
+       "continues": false,
+       "divisions": 92,
+       "iterations": 1,
+       "loads": 107,
+       "operations": 3190,
+       "stores": 240
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 5,
+       "loads": 90,
+       "operations": 434,
+       "stores": 12
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 67,
+       "loads": 94,
+       "operations": 444,
+       "stores": 12
+      }
+     ],
+     "compile_seconds": 0.011883625,
+     "fused": true,
+     "inputs": 3054,
+     "looped": true,
+     "operations": 4068,
+     "operations_run": 35108,
+     "order": 3,
+     "outputs": 876,
+     "record_seconds": 0.000815417,
+     "slots": 185
+    }
+   ],
+   "random_effects": 1,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "tsit45_jet",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i67",
+   "walked_calls_with_programs": 281,
+   "walked_peak_rss_bytes": 18415616,
+   "walked_seconds": [
+    0.215889208,
+    0.227283083,
+    0.214915292
+   ],
+   "weights": 67
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 3606,
+   "closed": [],
+   "compiled_seconds": [
+    0.131064083,
+    0.130205959,
+    0.130445625
+   ],
+   "declined": [],
+   "first_seconds": 0.351820917,
+   "learning_seconds": 0.170861209,
+   "parameters": 77,
+   "peak_rss_bytes": 33275904,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 26,
+       "continues": false,
+       "divisions": 242,
+       "iterations": 1,
+       "loads": 179,
+       "operations": 8413,
+       "stores": 508
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 124,
+       "operations": 585,
+       "stores": 82
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 5,
+       "loads": 206,
+       "operations": 1112,
+       "stores": 24
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 67,
+       "loads": 213,
+       "operations": 1131,
+       "stores": 24
+      }
+     ],
+     "compile_seconds": 0.045938167,
+     "fused": true,
+     "inputs": 6591,
+     "looped": true,
+     "operations": 11241,
+     "operations_run": 90335,
+     "order": 3,
+     "outputs": 1761,
+     "record_seconds": 0.0021515,
+     "slots": 188
+    }
+   ],
+   "random_effects": 2,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "tsit45_jet",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i67",
+   "walked_calls_with_programs": 653,
+   "walked_peak_rss_bytes": 20119552,
+   "walked_seconds": [
+    0.342577541,
+    0.341548042,
+    0.343257375
+   ],
+   "weights": 67
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 3756,
+   "closed": [],
+   "compiled_seconds": [
+    0.261670666,
+    0.262250334,
+    0.261266791
+   ],
+   "declined": [],
+   "first_seconds": 0.768629917,
+   "learning_seconds": 0.290015125,
+   "parameters": 273,
+   "peak_rss_bytes": 128237568,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 57,
+       "continues": false,
+       "divisions": 188,
+       "iterations": 1,
+       "loads": 305,
+       "operations": 8511,
+       "stores": 689
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 280,
+       "operations": 2006,
+       "stores": 329
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 5,
+       "loads": 90,
+       "operations": 434,
+       "stores": 12
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 265,
+       "loads": 94,
+       "operations": 444,
+       "stores": 12
+      }
+     ],
+     "compile_seconds": 0.038493292,
+     "fused": true,
+     "inputs": 11370,
+     "looped": true,
+     "operations": 11395,
+     "operations_run": 130347,
+     "order": 3,
+     "outputs": 3252,
+     "record_seconds": 0.0017585,
+     "slots": 597
+    }
+   ],
+   "random_effects": 1,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "tsit45_jet",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i265",
+   "walked_calls_with_programs": 266,
+   "walked_peak_rss_bytes": 117407744,
+   "walked_seconds": [
+    0.712591917,
+    0.699099333,
+    0.701323042
+   ],
+   "weights": 265
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 3894,
+   "closed": [],
+   "compiled_seconds": [
+    0.516030125,
+    0.518745125,
+    0.520216709
+   ],
+   "declined": [],
+   "first_seconds": 1.373865667,
+   "learning_seconds": 0.617430709,
+   "parameters": 275,
+   "peak_rss_bytes": 154828800,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 46,
+       "continues": false,
+       "divisions": 270,
+       "iterations": 1,
+       "loads": 267,
+       "operations": 8488,
+       "stores": 679
+      },
+      {
+       "calls": 12,
+       "continues": true,
+       "divisions": 228,
+       "iterations": 1,
+       "loads": 766,
+       "operations": 8986,
+       "stores": 299
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 437,
+       "operations": 8632,
+       "stores": 1383
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 330,
+       "operations": 2367,
+       "stores": 343
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 5,
+       "loads": 206,
+       "operations": 1112,
+       "stores": 24
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 265,
+       "loads": 213,
+       "operations": 1131,
+       "stores": 24
+      }
+     ],
+     "compile_seconds": 0.130861458,
+     "fused": true,
+     "inputs": 24411,
+     "looped": true,
+     "operations": 30716,
+     "operations_run": 333748,
+     "order": 3,
+     "outputs": 6513,
+     "record_seconds": 0.004722833,
+     "slots": 600
+    }
+   ],
+   "random_effects": 2,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "tsit45_jet",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i265",
+   "walked_calls_with_programs": 432,
+   "walked_peak_rss_bytes": 130007040,
+   "walked_seconds": [
+    1.296920583,
+    1.2868257920000001,
+    1.298562
+   ],
+   "weights": 265
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 3744,
+   "closed": [],
+   "compiled_seconds": [
+    1.322340875,
+    1.317811125,
+    1.359179666
+   ],
+   "declined": [],
+   "first_seconds": 6.477727542,
+   "learning_seconds": 1.490785333,
+   "parameters": 989,
+   "peak_rss_bytes": 4536025088,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 97,
+       "continues": false,
+       "divisions": 212,
+       "iterations": 1,
+       "loads": 687,
+       "operations": 8892,
+       "stores": 652
+      },
+      {
+       "calls": 20,
+       "continues": true,
+       "divisions": 154,
+       "iterations": 1,
+       "loads": 1432,
+       "operations": 9628,
+       "stores": 259
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 2,
+       "iterations": 1,
+       "loads": 692,
+       "operations": 8887,
+       "stores": 1597
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 846,
+       "operations": 9056,
+       "stores": 1499
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 5,
+       "loads": 90,
+       "operations": 434,
+       "stores": 12
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 15,
+       "iterations": 981,
+       "loads": 94,
+       "operations": 444,
+       "stores": 12
+      }
+     ],
+     "compile_seconds": 0.167333833,
+     "fused": true,
+     "inputs": 41442,
+     "looped": true,
+     "operations": 37341,
+     "operations_run": 474197,
+     "order": 3,
+     "outputs": 11844,
+     "record_seconds": 0.005475708,
+     "slots": 2059
+    }
+   ],
+   "random_effects": 1,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "tsit45_jet",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i981",
+   "walked_calls_with_programs": 260,
+   "walked_peak_rss_bytes": 4168335360,
+   "walked_seconds": [
+    3.170224375,
+    3.177414041,
+    3.18965675
+   ],
+   "weights": 981
+  },
+  {
+   "arm": "network_forward",
+   "calls_in_program": 3888,
+   "closed": [],
+   "compiled_seconds": [
+    3.026463875,
+    2.991105291,
+    3.054864625
+   ],
+   "declined": [],
+   "first_seconds": 9.387808667,
+   "learning_seconds": 3.298421417,
+   "parameters": 991,
+   "peak_rss_bytes": 4668948480,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 60,
+       "continues": false,
+       "divisions": 340,
+       "iterations": 1,
+       "loads": 199,
+       "operations": 8420,
+       "stores": 979
+      },
+      {
+       "calls": 22,
+       "continues": true,
+       "divisions": 110,
+       "iterations": 1,
+       "loads": 617,
+       "operations": 8812,
+       "stores": 223
+      },
+      {
+       "calls": 20,
+       "continues": true,
+       "divisions": 100,
+       "iterations": 1,
+       "loads": 654,
+       "operations": 8849,
+       "stores": 158
+      },
+      {
+       "calls": 16,
+       "continues": true,
+       "divisions": 164,
+       "iterations": 1,
+       "loads": 1058,
+       "operations": 9254,
+       "stores": 203
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 186,
+       "iterations": 1,
+       "loads": 949,
+       "operations": 9169,
+       "stores": 344
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 78,
+       "iterations": 1,
+       "loads": 824,
+       "operations": 9046,
+       "stores": 730
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 646,
+       "operations": 8838,
+       "stores": 1442
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 646,
+       "operations": 8838,
+       "stores": 1443
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 655,
+       "operations": 8847,
+       "stores": 1446
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 672,
+       "operations": 8865,
+       "stores": 1437
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 0,
+       "iterations": 1,
+       "loads": 488,
+       "operations": 3711,
+       "stores": 543
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 5,
+       "loads": 206,
+       "operations": 1112,
+       "stores": 24
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 30,
+       "iterations": 981,
+       "loads": 213,
+       "operations": 1131,
+       "stores": 24
+      }
+     ],
+     "compile_seconds": 0.413222709,
+     "fused": true,
+     "inputs": 88851,
+     "looped": true,
+     "operations": 94892,
+     "operations_run": 1207720,
+     "order": 3,
+     "outputs": 23697,
+     "record_seconds": 0.013543959,
+     "slots": 2062
+    }
+   ],
+   "random_effects": 2,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "tsit45_jet",
+   "subjects": 4,
+   "threads": 1,
+   "tier": "i981",
+   "walked_calls_with_programs": 278,
+   "walked_peak_rss_bytes": 4308811776,
+   "walked_seconds": [
+    6.052478833,
+    6.034146917,
+    6.042856417
+   ],
+   "weights": 981
+  },
+  {
+   "arm": "closure_third",
+   "calls_in_program": 1070,
+   "closed": [],
+   "compiled_seconds": [
+    0.436146958,
+    0.431674833,
+    0.436409125
+   ],
+   "declined": [],
+   "first_seconds": 0.58605825,
+   "learning_seconds": 0.443285417,
+   "parameters": 41,
+   "peak_rss_bytes": 33980416,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 17,
+       "continues": false,
+       "divisions": 52,
+       "iterations": 1,
+       "loads": 172,
+       "operations": 1704,
+       "stores": 138
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 52,
+       "iterations": 38,
+       "loads": 436,
+       "operations": 2457,
+       "stores": 108
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 13,
+       "iterations": 703,
+       "loads": 305,
+       "operations": 852,
+       "stores": 6
+      }
+     ],
+     "compile_seconds": 0.020205917,
+     "fused": false,
+     "inputs": 68800,
+     "looped": true,
+     "operations": 5013,
+     "operations_run": 694026,
+     "order": 3,
+     "outputs": 4800,
+     "record_seconds": 0.002582167,
+     "slots": 113
+    }
+   ],
+   "random_effects": 1,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 2,
+   "threads": 1,
+   "tier": "i33",
+   "walked_calls_with_programs": 53,
+   "walked_peak_rss_bytes": 24838144,
+   "walked_seconds": [
+    0.579044,
+    0.572512541,
+    0.586887042
+   ],
+   "weights": 33
+  },
+  {
+   "arm": "closure_third",
+   "calls_in_program": 1104,
+   "closed": [],
+   "compiled_seconds": [
+    0.497760167,
+    0.511260625,
+    0.497385375
+   ],
+   "declined": [],
+   "first_seconds": 0.689079542,
+   "learning_seconds": 0.522466666,
+   "parameters": 43,
+   "peak_rss_bytes": 37109760,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 18,
+       "continues": false,
+       "divisions": 130,
+       "iterations": 1,
+       "loads": 484,
+       "operations": 5665,
+       "stores": 297
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 91,
+       "iterations": 38,
+       "loads": 856,
+       "operations": 5225,
+       "stores": 124
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 13,
+       "iterations": 703,
+       "loads": 315,
+       "operations": 875,
+       "stores": 6
+      }
+     ],
+     "compile_seconds": 0.062056,
+     "fused": false,
+     "inputs": 77396,
+     "looped": true,
+     "operations": 11765,
+     "operations_run": 819340,
+     "order": 3,
+     "outputs": 5277,
+     "record_seconds": 0.00311375,
+     "slots": 116
+    }
+   ],
+   "random_effects": 2,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 2,
+   "threads": 1,
+   "tier": "i33",
+   "walked_calls_with_programs": 159,
+   "walked_peak_rss_bytes": 26656768,
+   "walked_seconds": [
+    0.675531292,
+    0.670385792,
+    0.672954625
+   ],
+   "weights": 33
+  },
+  {
+   "arm": "closure_third",
+   "calls_in_program": 997,
+   "closed": [],
+   "compiled_seconds": [
+    2.492819416,
+    2.48376225,
+    2.497215416
+   ],
+   "declined": [],
+   "first_seconds": 3.126695542,
+   "learning_seconds": 2.5111865,
+   "parameters": 75,
+   "peak_rss_bytes": 175947776,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 25,
+       "continues": false,
+       "divisions": 68,
+       "iterations": 1,
+       "loads": 308,
+       "operations": 2944,
+       "stores": 186
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 68,
+       "iterations": 72,
+       "loads": 744,
+       "operations": 4263,
+       "stores": 162
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 17,
+       "iterations": 2556,
+       "loads": 511,
+       "operations": 1468,
+       "stores": 6
+      }
+     ],
+     "compile_seconds": 0.045034458,
+     "fused": false,
+     "inputs": 421652,
+     "looped": true,
+     "operations": 8675,
+     "operations_run": 4062088,
+     "order": 3,
+     "outputs": 16428,
+     "record_seconds": 0.0023495,
+     "slots": 185
+    }
+   ],
+   "random_effects": 1,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 2,
+   "threads": 1,
+   "tier": "i67",
+   "walked_calls_with_programs": 13,
+   "walked_peak_rss_bytes": 52183040,
+   "walked_seconds": [
+    3.111136458,
+    3.109739708,
+    3.128138334
+   ],
+   "weights": 67
+  },
+  {
+   "arm": "closure_third",
+   "calls_in_program": 1106,
+   "closed": [],
+   "compiled_seconds": [
+    2.832759125,
+    2.867907333,
+    2.875877833
+   ],
+   "declined": [],
+   "first_seconds": 3.6587905,
+   "learning_seconds": 2.8842158749999998,
+   "parameters": 77,
+   "peak_rss_bytes": 110526464,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 26,
+       "continues": false,
+       "divisions": 160,
+       "iterations": 1,
+       "loads": 774,
+       "operations": 9042,
+       "stores": 442
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 10,
+       "iterations": 1,
+       "loads": 200,
+       "operations": 820,
+       "stores": 40
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 119,
+       "iterations": 72,
+       "loads": 1438,
+       "operations": 8971,
+       "stores": 178
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 17,
+       "iterations": 2556,
+       "loads": 521,
+       "operations": 1491,
+       "stores": 6
+      }
+     ],
+     "compile_seconds": 0.14460125,
+     "fused": false,
+     "inputs": 450138,
+     "looped": true,
+     "operations": 20324,
+     "operations_run": 4466770,
+     "order": 3,
+     "outputs": 17313,
+     "record_seconds": 0.004773084,
+     "slots": 188
+    }
+   ],
+   "random_effects": 2,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 2,
+   "threads": 1,
+   "tier": "i67",
+   "walked_calls_with_programs": 54,
+   "walked_peak_rss_bytes": 83214336,
+   "walked_seconds": [
+    3.665436584,
+    3.605004,
+    3.678602834
+   ],
+   "weights": 67
+  },
+  {
+   "arm": "closure",
+   "calls_in_program": 1019,
+   "closed": [],
+   "compiled_seconds": [
+    1.302636167,
+    1.3051081660000001,
+    1.319841833
+   ],
+   "declined": [],
+   "first_seconds": 1.9030168330000001,
+   "learning_seconds": 1.34569575,
+   "parameters": 41,
+   "peak_rss_bytes": 65519616,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 17,
+       "continues": false,
+       "divisions": 65,
+       "iterations": 1,
+       "loads": 215,
+       "operations": 3047,
+       "stores": 183
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 91,
+       "iterations": 38,
+       "loads": 639,
+       "operations": 6442,
+       "stores": 282
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 39,
+       "iterations": 703,
+       "loads": 869,
+       "operations": 3995,
+       "stores": 12
+      }
+     ],
+     "compile_seconds": 0.0861795,
+     "fused": false,
+     "inputs": 134203,
+     "looped": true,
+     "operations": 13484,
+     "operations_run": 3056328,
+     "order": 4,
+     "outputs": 9363,
+     "record_seconds": 0.003873459,
+     "slots": 113
+    }
+   ],
+   "random_effects": 1,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 2,
+   "threads": 1,
+   "tier": "i33",
+   "walked_calls_with_programs": 56,
+   "walked_peak_rss_bytes": 44072960,
+   "walked_seconds": [
+    1.860022625,
+    1.874307583,
+    1.854507125
+   ],
+   "weights": 33
+  },
+  {
+   "arm": "closure",
+   "calls_in_program": 1124,
+   "closed": [],
+   "compiled_seconds": [
+    3.793935458,
+    3.8642878339999998,
+    3.847559542
+   ],
+   "declined": [],
+   "first_seconds": 5.113518625,
+   "learning_seconds": 3.914373833,
+   "parameters": 43,
+   "peak_rss_bytes": 96894976,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 12,
+       "continues": false,
+       "divisions": 150,
+       "iterations": 1,
+       "loads": 478,
+       "operations": 8728,
+       "stores": 449
+      },
+      {
+       "calls": 6,
+       "continues": true,
+       "divisions": 45,
+       "iterations": 1,
+       "loads": 403,
+       "operations": 4613,
+       "stores": 162
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 112,
+       "iterations": 38,
+       "loads": 1170,
+       "operations": 8758,
+       "stores": 537
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 80,
+       "iterations": 38,
+       "loads": 776,
+       "operations": 8990,
+       "stores": 287
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 16,
+       "iterations": 38,
+       "loads": 333,
+       "operations": 1921,
+       "stores": 58
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 78,
+       "iterations": 703,
+       "loads": 1762,
+       "operations": 9605,
+       "stores": 21
+      }
+     ],
+     "compile_seconds": 0.297303,
+     "fused": false,
+     "inputs": 247324,
+     "looped": true,
+     "operations": 42615,
+     "operations_run": 7513078,
+     "order": 4,
+     "outputs": 16863,
+     "record_seconds": 0.011312417,
+     "slots": 116
+    }
+   ],
+   "random_effects": 2,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 2,
+   "threads": 1,
+   "tier": "i33",
+   "walked_calls_with_programs": 104,
+   "walked_peak_rss_bytes": 66011136,
+   "walked_seconds": [
+    5.129552,
+    5.123626375,
+    5.09294925
+   ],
+   "weights": 33
+  },
+  {
+   "arm": "closure",
+   "calls_in_program": 967,
+   "closed": [],
+   "compiled_seconds": [
+    10.515127959,
+    10.556978083,
+    10.510268791
+   ],
+   "declined": [],
+   "first_seconds": 13.160502083,
+   "learning_seconds": 10.591602416,
+   "parameters": 75,
+   "peak_rss_bytes": 327024640,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 25,
+       "continues": false,
+       "divisions": 85,
+       "iterations": 1,
+       "loads": 385,
+       "operations": 5245,
+       "stores": 247
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 105,
+       "iterations": 72,
+       "loads": 1003,
+       "operations": 8745,
+       "stores": 479
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 14,
+       "iterations": 72,
+       "loads": 359,
+       "operations": 2644,
+       "stores": 51
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 51,
+       "iterations": 2556,
+       "loads": 1435,
+       "operations": 6847,
+       "stores": 12
+      }
+     ],
+     "compile_seconds": 0.174153209,
+     "fused": false,
+     "inputs": 831985,
+     "looped": true,
+     "operations": 23481,
+     "operations_run": 18326185,
+     "order": 4,
+     "outputs": 32415,
+     "record_seconds": 0.005491875,
+     "slots": 185
+    }
+   ],
+   "random_effects": 1,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 2,
+   "threads": 1,
+   "tier": "i67",
+   "walked_calls_with_programs": 16,
+   "walked_peak_rss_bytes": 247889920,
+   "walked_seconds": [
+    13.04061075,
+    13.026495375,
+    12.960609416
+   ],
+   "weights": 67
+  },
+  {
+   "arm": "closure",
+   "calls_in_program": 1141,
+   "closed": [],
+   "compiled_seconds": [
+    33.576008584,
+    33.476793458,
+    33.559140667
+   ],
+   "declined": [],
+   "first_seconds": 39.250654791,
+   "learning_seconds": 33.523701708,
+   "parameters": 77,
+   "peak_rss_bytes": 447954944,
+   "programs": [
+    {
+     "blocks": [
+      {
+       "calls": 12,
+       "continues": false,
+       "divisions": 150,
+       "iterations": 1,
+       "loads": 478,
+       "operations": 8728,
+       "stores": 472
+      },
+      {
+       "calls": 10,
+       "continues": true,
+       "divisions": 75,
+       "iterations": 1,
+       "loads": 644,
+       "operations": 8858,
+       "stores": 268
+      },
+      {
+       "calls": 4,
+       "continues": true,
+       "divisions": 30,
+       "iterations": 1,
+       "loads": 536,
+       "operations": 5272,
+       "stores": 122
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 112,
+       "iterations": 72,
+       "loads": 1762,
+       "operations": 8854,
+       "stores": 701
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 80,
+       "iterations": 72,
+       "loads": 826,
+       "operations": 9040,
+       "stores": 279
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 48,
+       "iterations": 72,
+       "loads": 886,
+       "operations": 9092,
+       "stores": 165
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 32,
+       "iterations": 72,
+       "loads": 807,
+       "operations": 6938,
+       "stores": 106
+      },
+      {
+       "calls": 0,
+       "continues": false,
+       "divisions": 78,
+       "iterations": 2556,
+       "loads": 2009,
+       "operations": 9817,
+       "stores": 73
+      },
+      {
+       "calls": 0,
+       "continues": true,
+       "divisions": 24,
+       "iterations": 2556,
+       "loads": 1296,
+       "operations": 6873,
+       "stores": 14
+      }
+     ],
+     "compile_seconds": 0.525853583,
+     "fused": false,
+     "inputs": 1497912,
+     "looped": true,
+     "operations": 73472,
+     "operations_run": 45125026,
+     "order": 4,
+     "outputs": 57612,
+     "record_seconds": 0.018710709,
+     "slots": 188
+    }
+   ],
+   "random_effects": 2,
+   "refused": 0,
+   "status": "ok",
+   "stepper": "bdf",
+   "subjects": 2,
+   "threads": 1,
+   "tier": "i67",
+   "walked_calls_with_programs": 28,
+   "walked_peak_rss_bytes": 364134400,
+   "walked_seconds": [
+    39.019260917,
+    39.0947965,
+    39.128927833
+   ],
+   "weights": 67
+  }
+ ],
+ "head": "c7e546016b8928883c6e0c58291e3ad09312b6f1",
+ "issue": 425,
+ "machine": {
+  "cpu": "Apple M4 Pro",
+  "logical_cores": 14,
+  "state": "a personal machine, not idle; the fastest of the repeats is kept",
+  "system": "Darwin"
+ },
+ "protocol_sha256": "ae78fe3071c6c140448e4834f0d83ff77161d5b5d69a37d986cdea55ff91c366",
+ "quick": false,
+ "study_seconds": 1604.895940874936,
+ "working_tree_dirty": false
+}

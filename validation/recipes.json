@@ -1584,6 +1584,13 @@
    ],
    "seconds": 193.1
   },
+  "network-tape-cost": {
+   "head": "c7e546016b8928883c6e0c58291e3ad09312b6f1",
+   "reports": [
+    "validation/kernel_program/reports/network_tape_cost.json"
+   ],
+   "seconds": 2437.8
+  },
   "neural-calibration": {
    "head": "1dbf602f9b44b97b90de09f467a47643782ce263",
    "reports": [
