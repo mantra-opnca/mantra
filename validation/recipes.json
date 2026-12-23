@@ -1606,6 +1606,13 @@
    ],
    "seconds": 4185.7
   },
+  "neural-inference": {
+   "head": "5123a450a0c93431650966bda87db8bc220d1dc1",
+   "reports": [
+    "validation/neural_inference/reports/neural_inference.json"
+   ],
+   "seconds": 4785.0
+  },
   "neural-inference-smoke": {
    "head": "857d54cf5d9f6742137bbdf4f24f905d3f44ce95",
    "reports": [
