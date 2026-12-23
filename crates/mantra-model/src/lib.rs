@@ -57,6 +57,7 @@ pub mod processed_values;
 pub mod reactions;
 pub mod spatial_fields;
 pub mod tangent;
+mod tape_contracted;
 mod tape_loops;
 pub use prior_factors::{min_pivot_fraction_of_factor, principal_sub_block_factor};
 pub mod composition;
@@ -121,6 +122,9 @@ pub use higher_order_dual::{
 };
 pub use higher_order_fixed::HigherOrderFixed;
 pub use network_fusion::{FusedPattern, NetworkFusion};
+pub use tape_contracted::{
+    ContractedJet, ContractedTape, EtaJet, SmoothJet, CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
+};
 pub use tape_loops::TapeWalk;
 pub use tensor::{
     canonical_tuples, compose_plan, dense_offsets, retained_indices_order3,
