@@ -3,6 +3,7 @@
 //! iteration with a block-diagonal metric.
 
 mod acceptance;
+pub mod adam;
 mod adaptive_closure;
 pub mod any_fit;
 mod bfgs;

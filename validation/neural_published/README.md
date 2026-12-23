@@ -6,6 +6,9 @@ other people's models, data and programs. The plan, rule and failure limits were
 refuses to start otherwise. The equation checks and short fits are on
 [`README.smoke.md`](README.smoke.md).
 
+The separate [arm D pilot](huang-training.md) compares `mantra fit`, a custom Rust trainer and
+NumPy on three doses of enfortumab vedotin. It has its own training loss and evaluation.
+
 ## Result
 
 <!-- result:start -->

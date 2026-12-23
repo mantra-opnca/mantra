@@ -1166,11 +1166,6 @@ pub(crate) fn output_and_input_derivatives<T: crate::DualNumber, W: SweepWeight<
             Some(start)
         })
         .collect();
-    let slot_count: usize = network
-        .layers
-        .iter()
-        .map(|layer| layer.weights.len() + layer.bias.len())
-        .sum();
     let mut outputs = Vec::with_capacity(network.outputs.len());
     let mut derivatives = Vec::with_capacity(network.outputs.len());
     let mut by_input = Vec::with_capacity(network.outputs.len());
@@ -1181,42 +1176,110 @@ pub(crate) fn output_and_input_derivatives<T: crate::DualNumber, W: SweepWeight<
                 .scale(declared.scale)
                 .add_scalar_owned(declared.offset),
         );
-        let mut adjoint: Vec<Vec<T>> = values
-            .iter()
-            .map(|v| vec![T::constant(0.0, dimension); v.len()])
-            .collect();
-        adjoint[depth][k] = transform_slope.scale(declared.scale);
-        let mut by_layer: Vec<Vec<T>> = Vec::with_capacity(depth);
-        for (index, layer) in network.layers.iter().enumerate().rev() {
-            let fan_in = values[index].len();
-            let upstream = adjoint[index + 1].clone();
-            if let Some(from) = layer.skip_from {
-                for (a, u) in adjoint[from].iter_mut().zip(&upstream) {
-                    *a = a.add(u);
-                }
-            }
-            let mut slots =
-                vec![T::constant(0.0, dimension); layer.weights.len() + layer.bias.len()];
-            for j in 0..layer.width {
-                let dz = upstream[j].multiply(&slopes[index][j]);
-                for kk in 0..fan_in {
-                    slots[j * fan_in + kk] = dz.multiply(&values[index][kk]);
-                    adjoint[index][kk] = adjoint[index][kk]
-                        .add(&weight(offsets[index] + j * fan_in + kk).times(&dz));
-                }
-                if !layer.bias.is_empty() {
-                    slots[layer.weights.len() + j] = dz;
-                }
-            }
-            by_layer.push(slots);
-        }
-        by_layer.reverse();
-        let flat: Vec<T> = by_layer.into_iter().flatten().collect();
-        debug_assert_eq!(flat.len(), slot_count);
+        let mut seed = vec![T::constant(0.0, dimension); network.outputs.len()];
+        seed[k] = transform_slope.scale(declared.scale);
+        let (flat, inputs) = reverse_sweep(network, &weight, &values, &slopes, &offsets, seed);
         derivatives.push(flat);
-        by_input.push(adjoint.swap_remove(0));
+        by_input.push(inputs);
     }
     Ok((outputs, derivatives, by_input))
+}
+
+fn reverse_sweep<T: crate::DualNumber, W: SweepWeight<T>>(
+    network: &NetworkDeclaration,
+    weight: &impl Fn(usize) -> W,
+    values: &[Vec<T>],
+    slopes: &[Vec<T>],
+    offsets: &[usize],
+    seed: Vec<T>,
+) -> (Vec<T>, Vec<T>) {
+    let depth = network.layers.len();
+    let dimension = seed[0].dimension();
+    let mut adjoint: Vec<Vec<T>> = values
+        .iter()
+        .map(|v| vec![T::constant(0.0, dimension); v.len()])
+        .collect();
+    adjoint[depth] = seed;
+    let mut by_layer: Vec<Vec<T>> = Vec::with_capacity(depth);
+    for (index, layer) in network.layers.iter().enumerate().rev() {
+        let fan_in = values[index].len();
+        let upstream = adjoint[index + 1].clone();
+        if let Some(from) = layer.skip_from {
+            for (a, u) in adjoint[from].iter_mut().zip(&upstream) {
+                *a = a.add(u);
+            }
+        }
+        let mut slots = vec![T::constant(0.0, dimension); layer.weights.len() + layer.bias.len()];
+        for j in 0..layer.width {
+            let dz = upstream[j].multiply(&slopes[index][j]);
+            for kk in 0..fan_in {
+                slots[j * fan_in + kk] = dz.multiply(&values[index][kk]);
+                adjoint[index][kk] =
+                    adjoint[index][kk].add(&weight(offsets[index] + j * fan_in + kk).times(&dz));
+            }
+            if !layer.bias.is_empty() {
+                slots[layer.weights.len() + j] = dz;
+            }
+        }
+        by_layer.push(slots);
+    }
+    by_layer.reverse();
+    let flat: Vec<T> = by_layer.into_iter().flatten().collect();
+
+    (flat, adjoint.swap_remove(0))
+}
+
+/// Value or transpose product for a validated network in normalized input coordinates.
+/// Slots are layer weights then biases, in declaration order. Accumulates slot gradients.
+pub fn network_action(
+    network: &NetworkDeclaration,
+    slots: &[f64],
+    inputs: &[f64],
+    reverse: Option<(&[f64], &mut [f64])>,
+) -> Result<Vec<f64>> {
+    use crate::{DualNumber, FirstOrderFixed};
+    type Scalar = FirstOrderFixed<0>;
+    let scalar = |x: f64| Scalar::constant(x, 0);
+    let x: Vec<_> = inputs.iter().copied().map(scalar).collect();
+    let mut size = 0;
+    let offsets: Vec<_> = network
+        .layers
+        .iter()
+        .map(|l| {
+            let start = size;
+            size += l.weights.len() + l.bias.len();
+            start
+        })
+        .collect();
+    if slots.len() != size {
+        return Err(invalid(&network.id, "wrong slot count"));
+    }
+    let weight = |i: usize| slots[i];
+    let Some((cot, gradient)) = reverse else {
+        return Ok(network_outputs(network, weight, &x)?
+            .into_iter()
+            .map(|x| x.value)
+            .collect());
+    };
+    if gradient.len() != size || cot.len() != network.outputs.len() {
+        return Err(invalid(&network.id, "wrong transpose dimensions"));
+    }
+    let (values, slopes) = forward_sweep(network, &weight, &x)?;
+    let last = values.last().unwrap();
+    let seed = network
+        .outputs
+        .iter()
+        .enumerate()
+        .map(|(i, out)| {
+            let (_, slope) = transformed(out, &last[i], &scalar(1.0))?;
+            Ok(slope.scale(out.scale * cot[i]))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let (dw, dx) = reverse_sweep(network, &weight, &values, &slopes, &offsets, seed);
+    for (g, d) in gradient.iter_mut().zip(dw) {
+        *g += d.value;
+    }
+    Ok(dx.into_iter().map(|d| d.value).collect())
 }
 
 /// The input coordinates of one node of a curvature line: every input at `coordinates[i]`, the
@@ -2142,6 +2205,34 @@ mod tests {
                 json!({"op": "add", "args": [existing, call]});
         }
         package
+    }
+
+    #[test]
+    fn seeded_reverse_sweep_accumulates_slots_and_returns_input_derivatives() {
+        let package = load(&ode_package(&[(0, "R1"), (1, "R2")])).unwrap();
+        let net = &package.scientific_model.networks[0];
+        let w = [0.3, -0.1, 0.2, 0.4, 0.6, -0.2, -0.2, 0.6];
+        let x = [0.4, -0.7];
+        let seed = [1.3, -0.8];
+        let mut dw = [0.25; 8];
+        let dx = network_action(net, &w, &x, Some((&seed, &mut dw))).unwrap();
+        let dot = |w: &[f64], x: &[f64]| {
+            let y = network_action(net, w, x, None).unwrap();
+            seed[0] * y[0] + seed[1] * y[1]
+        };
+        for (i, derivative) in dw.iter().map(|d| d - 0.25).chain(dx).enumerate() {
+            let shifted = |h| {
+                let (mut weights, mut inputs) = (w, x);
+                if i < w.len() {
+                    weights[i] += h;
+                } else {
+                    inputs[i - w.len()] += h;
+                }
+                dot(&weights, &inputs)
+            };
+            let difference = (shifted(1e-6) - shifted(-1e-6)) / 2e-6;
+            assert!((difference - derivative).abs() < 1e-9);
+        }
     }
 
     fn tape_length(package: &Value) -> usize {

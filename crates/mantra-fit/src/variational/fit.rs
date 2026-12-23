@@ -37,40 +37,7 @@ pub(super) const FAILED_ADAM_STEPS: usize = 12;
 /// Sets of fresh draws tried at one accepted point before a fit stops on `failed_evaluation`.
 pub(super) const FRESH_DRAW_SETS: usize = 10;
 
-/// Kingma and Ba's Adam with bias correction, on one block of parameters.
-pub(super) struct Adam {
-    first: Vec<f64>,
-    second: Vec<f64>,
-    steps: i32,
-}
-
-impl Adam {
-    pub(super) fn new(length: usize) -> Self {
-        Self {
-            first: vec![0.0; length],
-            second: vec![0.0; length],
-            steps: 0,
-        }
-    }
-
-    /// The step from the gradient at rate `rate`.
-    pub(super) fn step(&mut self, gradient: &[f64], rate: f64) -> Vec<f64> {
-        const BETA1: f64 = 0.9;
-        const BETA2: f64 = 0.999;
-        const EPSILON: f64 = 1e-8;
-        self.steps += 1;
-        let (c1, c2) = (1.0 - BETA1.powi(self.steps), 1.0 - BETA2.powi(self.steps));
-        gradient
-            .iter()
-            .zip(self.first.iter_mut().zip(&mut self.second))
-            .map(|(g, (m, v))| {
-                *m = BETA1 * *m + (1.0 - BETA1) * g;
-                *v = BETA2 * *v + (1.0 - BETA2) * g * g;
-                -rate * (*m / c1) / ((*v / c2).sqrt() + EPSILON)
-            })
-            .collect()
-    }
-}
+pub(super) use crate::adam::Adam;
 
 pub(super) fn norm(v: &[f64]) -> f64 {
     v.iter().map(|x| x * x).sum::<f64>().sqrt()
