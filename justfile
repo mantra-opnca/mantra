@@ -3890,7 +3890,7 @@ neural-inference-smoke *args:
     python3 validation/scripts/neural_inference_evidence.py --mode smoke {{args}}
     python3 validation/scripts/render_neural_inference.py .
 
-# Issues #55 and #177: the comparison itself, simulated data sets with a known elimination and three theophylline splits
+# Issues #55 and #177: the comparison itself, simulated data sets with a known elimination and six theophylline splits
 # (hours; needs R, and the recorded neural_published report).
 neural-inference *args:
     cargo build --release -p mantra-cli

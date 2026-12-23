@@ -36,6 +36,10 @@ ROOT = Path(__file__).resolve().parents[2]
 STUDY = ROOT / "validation/neural_inference"
 WORK = ROOT / "target/neural_inference"
 ONE = {"symbol": "1"}
+# One stepper at every derivative order for every fit, so an arm's cost is its own and not its
+# solver default's. Scoring keeps the default solver: it checks a fit with another integrator.
+SOLVER = [x for order in ("value-only", "first-order", "second-order", "higher-order")
+          for x in (f"--generic-ode-solver-{order}", "vern7_jet")]
 BOUND = ["--population-objective", "gaussian-variational-bound", "--optimizer", "variational"]
 
 # ------------------------------------------------------------------------------------------------
@@ -279,7 +283,9 @@ def hybrid_arms(b, seed):
                                       None, None)
     bound = lambda **k: (BOUND, "--variational-request", variational(seed, iterations=b["variational"], **k))  # noqa: E731
     return {
-        "laplace_bfgs": likelihood("bfgs"), "laplace_rbfgs": likelihood("rbfgs"),
+        "laplace_bfgs": likelihood("bfgs"),
+        "laplace_contracted": likelihood("bfgs", "--ode-gradient", "contracted_adjoint"),
+        "laplace_rbfgs": likelihood("rbfgs"),
         "laplace_alternating": likelihood("lbfgs", "--block-schedule", "20,5"),
         "importance_em": (["--optimizer", "importance-em", "--population-objective", "importance-sampling-em"],
                           "--importance-em-request", importance_em(b["em"])),
@@ -300,13 +306,20 @@ HELD_PRIOR = {"schema_version": "mantra.held-parameter-request/v1alpha1",
 
 
 def theophylline_arms(b, seed):
+    """Every arm at the plan's training length, and the three main ones at the longer one."""
+    long = _theophylline_arms(b | {"stochastic": b["stochastic_long"]}, seed)
+    return _theophylline_arms(b, seed) | {f"{a}_long": long[a] for a in
+                                          ("learned_prior", "fixed_prior", "free_posteriors")}
+
+
+def _theophylline_arms(b, seed):
     s, p, w = b["stochastic"], b["pretraining"], b["stochastic"] // 4
     request = "--variational-request"
     return {
         "learned_prior": (BOUND, request, amortized(seed, s, p, w), None),
         "fixed_prior": (BOUND, request, amortized(seed, s, p, w), HELD_PRIOR),
         "free_posteriors": (BOUND, request, variational(
-            seed, draws=4, draw_rule="fresh", iterations=s, posterior_start="prior",
+            seed, draws=4, draw_rule="fresh", iterations=s, posterior_start="laplace",
             schedule={"kind": "joint", "optimizer": "natural_gradient_adam"}), None),
         "no_pretraining": (BOUND, request, amortized(seed, s, 0, w), None),
         "no_warmup": (BOUND, request, amortized(seed, s, p, 0), None),
@@ -356,8 +369,9 @@ class Program:
             args += ["--held-request", self.file(f"{name}.held.json", held)]
         if prior:
             args += ["--population-prior", prior]
+        args += SOLVER
         if "variational" in flags:
-            args += ["--ode-gradient", "checkpointed_adjoint"] if count(model) > 64 else []
+            args += ["--ode-gradient", "checkpointed_adjoint"]
         document, reason, cost = self.run(args, limit)
         if document is None:
             return {"status": "failed", "reason": reason, "cost": cost}
@@ -574,7 +588,7 @@ def theophylline(task):
             def read():
                 flags = ["fit", program.file(f"{name}.read.json", model), shown_file, "--no-uncertainty",
                          "--threads", program.threads, *BOUND, "--variational-request",
-                         program.file(f"{name}.read.request.json", rules), "--ode-gradient", "checkpointed_adjoint"]
+                         program.file(f"{name}.read.request.json", rules), *SOLVER, "--ode-gradient", "checkpointed_adjoint"]
                 if held_request:
                     flags += ["--held-request", program.file(f"{name}.held.json", held_request)]
                 document, reason, _ = program.run(flags, limit)
@@ -597,9 +611,10 @@ def theophylline(task):
     start = latent_package(number + 1, plan["hidden"])
     arms = theophylline_arms(plan["budget"], number + 1)
     events = program.file("train.json", m.event_document(training, True))
+    prior = program.file("prior.json", weight_prior(start, plan["weight_sd"]))
     for name in plan["arms"] + (plan["ablations"] if number in plan["ablation_splits"] else []):
         arm = arms[name]
-        found = program.fit(name, start, events, arm, limit)
+        found = program.fit(name, start, events, arm, limit, prior)
         fitted, encoder = found.pop("fitted", None), found.pop("encoder", None)
         if fitted:
             found |= judged(name, fitted, True, encoder, arm[2], arm[3])

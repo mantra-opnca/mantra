@@ -18,17 +18,64 @@ from evidence_provenance import describe  # noqa: E402
 from evidence_tier import STAMP, asset_name, asset_path, readme_path, report_path  # noqa: E402
 from readme_blocks import render, table as aligned_table  # noqa: E402
 
-HYBRID = {"laplace_bfgs": "Joint Laplace, BFGS", "laplace_rbfgs": "Joint Laplace, R-BFGS",
+HYBRID = {"laplace_bfgs": "Joint Laplace, BFGS",
+          "laplace_contracted": "Joint Laplace, BFGS, contracted adjoint", "laplace_rbfgs": "Joint Laplace, R-BFGS",
           "laplace_alternating": "Alternating Laplace, L-BFGS", "importance_em": "Importance EM",
           "bound_mean_field": "Variational EM, mean field", "bound_low_rank": "Variational EM, low rank",
           "bound_structured": "Variational EM, structured",
           "bound_natural_gradient": "Variational, joint natural gradient", "amortized": "Amortized (EB-VAE)",
           "linear": "Conventional model, linear elimination"}
 THEOPH = {"learned_prior": "EB-VAE (prior learned)", "fixed_prior": "VAE (prior fixed)",
-          "free_posteriors": "Variational, no encoder", "mechanistic": "Two-compartment model",
+          "free_posteriors": "Variational, no encoder",
+          "learned_prior_long": "EB-VAE (prior learned), trained longer",
+          "fixed_prior_long": "VAE (prior fixed), trained longer",
+          "free_posteriors_long": "Variational, no encoder, trained longer",
+          "mechanistic": "Two-compartment model",
           "no_pretraining": "EB-VAE, no pretraining", "no_warmup": "EB-VAE, no warm-up",
           "raw_input": "EB-VAE, inputs not normalized"}
 BASELINE = "laplace_bfgs"
+SAME_OBJECTIVE = ("laplace_bfgs", "laplace_contracted")  # two gradient routes of joint Laplace
+
+
+def cost(arm, kind):
+    return arm["cost"].get(kind) if arm["status"] == "ok" else None
+
+
+def judged(data, margin):
+    """{arm: its reading by the plan's gain rule} on one network's data sets."""
+    costs = {k: [m for a in SAME_OBJECTIVE if a in data[0]["arms"]
+                 for m in [median([cost(r["arms"][a], k) for r in data])] if m is not None]
+             for k in ("cpu_seconds", "peak_bytes")}
+    share = lambda a: median([r["arms"][a]["coverage"].get("share") for r in data  # noqa: E731
+                              if r["arms"][a]["status"] == "ok"])
+    out = {}
+    for arm in data[0]["arms"]:
+        if arm in SAME_OBJECTIVE or arm == "linear":
+            continue
+        failed = sum(r["arms"][arm]["status"] != "ok" for r in data)
+        unscored = sum(r["arms"][arm]["status"] == "ok" and excess(r, arm) is None for r in data)
+        pairs = [(excess(r, arm), excess(r, BASELINE)) for r in data
+                 if r["arms"][arm]["status"] == "ok" and r["arms"][BASELINE]["status"] == "ok"]
+        worse = median([a - b for a, b in pairs if a is not None and b is not None])
+        ratios = {k: None if not costs[k] or median([cost(r["arms"][arm], k) for r in data]) is None
+                  else median([cost(r["arms"][arm], k) for r in data]) / min(costs[k]) for k in costs}
+        usable = failed <= 1 and unscored <= 1 and worse is not None and share(BASELINE) is not None
+        matched = usable and worse <= margin
+        covered = usable and share(arm) is not None and share(arm) >= share(BASELINE) - 0.05
+        cheaper = any(v is not None and v <= 0.5 for v in ratios.values())
+        out[arm] = {"usable": usable, "worse": worse, "matched": matched, "covered": covered, "ratios": ratios,
+                    "gain": bool(matched and covered and cheaper)}
+    return out
+
+
+def verdict_table(data, margin):
+    yes = lambda v: "yes" if v else "no"  # noqa: E731
+    return table(["Arm", "Held-out -ln L above joint Laplace's", "Matched", "Coverage kept", "CPU time ratio",
+                  "Memory ratio", "Gain"],
+                 [[HYBRID[a], fixed(v["worse"]), *((yes(v["matched"]), yes(v["covered"])) if v["usable"]
+                                                 else ("no verdict", "no verdict")),
+                   number(v["ratios"]["cpu_seconds"]), number(v["ratios"]["peak_bytes"]),
+                   yes(v["gain"]) if v["usable"] else "no verdict"] for a, v in judged(data, margin).items()])
 
 
 def number(value, digits=3):
@@ -122,6 +169,8 @@ def theoph_table(report):
                      number(forecast_error(forecast_pairs(report, arm, "mode"))),
                      number(forecast_error(forecast_pairs(report, arm, "encoder"))),
                      fixed(median([a["cost"].get("cpu_seconds") for a in done]), 0)])
+    theirs = [(None, None, *pair) for pairs in report["authors"].values() for pair in pairs]
+    rows.append(["*The EB-VAE's authors' own program, same splits*", "", "", "", "", "", number(forecast_error(theirs)), ""])
     return table(["Arm", "Failed", "Training -ln L", "Held-out -ln L", "Held-out scores not qualified",
                   "Forecast RMSE (mg/L), conditional mode", "Forecast RMSE (mg/L), encoder", "CPU seconds"], rows)
 
@@ -164,7 +213,7 @@ def figures(report, assets, mode):
 
     families = {"laplace": style.ORANGE, "importance": style.PINK, "bound": style.BLUE, "amortized": style.TEAL,
                 "linear": style.TEXT_MUTED}
-    marks = dict(zip(HYBRID, ("o", "s", "^", "D", "o", "s", "^", "v", "D", "X")))
+    marks = dict(zip(HYBRID, ("o", "P", "s", "^", "D", "o", "s", "^", "v", "D", "X"), strict=True))
     colour = {a: next(c for k, c in families.items() if a.startswith(k)) for a in HYBRID}
     small, *_ = networks = list(sizes(report).values())
     figure, grid = plt.subplots(len(networks), 2, figsize=(13, 5.2 * len(networks)), squeeze=False)
@@ -176,9 +225,9 @@ def figures(report, assets, mode):
                   title="Large marks: medians. Small marks: single data sets")
     save(figure, "accuracy_against_cost")
 
-    figure, axes = plt.subplots(2, 5, figsize=(17, 7.2), sharex=True, sharey=True)
+    figure, axes = plt.subplots(2, 6, figsize=(20, 7.2), sharex=True, sharey=True)
     shades = (style.BLUE, style.TEAL, style.ORANGE)
-    for axis, (arm, label) in zip(axes.flat, HYBRID.items()):
+    for axis, (arm, label) in zip(axes.flat, HYBRID.items(), strict=False):
         for k, renal in enumerate(RENALS):
             axis.plot(AMOUNTS, true_rate(AMOUNTS, renal), "--", lw=2, color=shades[k])
             for r in small:
@@ -187,6 +236,8 @@ def figures(report, assets, mode):
         axis.set_title(label, fontsize=10)
         axis.set(xscale="log", ylim=(0, 0.75))
         axis.grid(True)
+    for axis in axes.flat[len(HYBRID):]:
+        axis.set_visible(False)
     from matplotlib.lines import Line2D
     handles = [Line2D([], [], color=c, lw=3, label=f"Renal function {r:.0f} mL/min") for c, r in zip(shades, RENALS)]
     handles += [Line2D([], [], color=style.TEXT_LIGHT, ls="--", lw=2, label="Truth"),
@@ -197,10 +248,12 @@ def figures(report, assets, mode):
     figure.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=5)
     save(figure, "learned_elimination")
 
-    shown = [("learned_prior", "encoder"), ("fixed_prior", "encoder"), ("learned_prior", "mode"),
-             ("fixed_prior", "mode"), ("free_posteriors", "mode"), ("mechanistic", "mode")]
+    shown = [("learned_prior", "encoder"), ("learned_prior", "mode"), ("free_posteriors", "mode"),
+             ("mechanistic", "mode"), ("learned_prior_long", "encoder"), ("learned_prior_long", "mode"),
+             ("free_posteriors_long", "mode")]
     ways = {"encoder": "encoder", "mode": "conditional mode"}
-    figure, axes = plt.subplots(2, 3, figsize=(13, 8.6), sharex=True, sharey=True)
+    figure, axes = plt.subplots(2, 4, figsize=(17, 8.6), sharex=True, sharey=True)
+    axes[1, 3].set_visible(False)
     for axis, (arm, way) in zip(axes.flat, shown):
         pairs = forecast_pairs(report, arm, way)
         axis.plot([-1, 9], [-1, 9], color=style.TEXT_MUTED, lw=1)
@@ -213,9 +266,9 @@ def figures(report, assets, mode):
     figure.tight_layout()
     save(figure, "forecasts")
 
-    figure, axes = plt.subplots(1, 3, figsize=(14, 4.8), sharex=True, sharey=True)
+    figure, axes = plt.subplots(2, 3, figsize=(14, 9), sharex=True, sharey=True)
     first = report["theophylline"][0]
-    for axis, arm in zip(axes, ("learned_prior", "fixed_prior", "free_posteriors")):
+    for axis, arm in zip(axes.flat, THEOPH):
         found = first["arms"][arm].get("bands", {})
         if "percentiles" in found:
             low, middle, high = found["percentiles"]
@@ -227,8 +280,9 @@ def figures(report, assets, mode):
             axis.plot(s["times"], s["values"], "o", ms=4, color=style.ORANGE if held else style.TEXT_LIGHT, alpha=0.7)
         axis.set(title=THEOPH[arm], xlabel="Time after dose (h)", ylim=(-2, 14))
         axis.grid(True)
-    axes[0].set_ylabel("Theophylline (mg/L)")
-    handles, names = axes[0].get_legend_handles_labels()
+    figure.supylabel("Theophylline (mg/L)")
+    figure.tight_layout()
+    handles, names = axes.flat[0].get_legend_handles_labels()
     handles += [Line2D([], [], ls="", marker="o", color=c) for c in (style.TEXT_LIGHT, style.ORANGE)]
     figure.legend(handles, [*names, "Observed, training subjects", "Observed, held-out subjects"],
                   loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=4)
@@ -257,10 +311,14 @@ def failures(report):
 
 
 def tables(report, mode):
+    plan = Path(__file__).resolve().parents[1] / "neural_inference/predeclared.json"
+    margin = json.loads(plan.read_text())["rule"]["score_margin"] if mode == "full" else None
     return "\n\n".join([
         "### A known elimination, learned by a network",
         *(part for data in sizes(report).values()
-          for part in (f"A network of {data[0]['weights']} weights, {len(data)} data sets:", hybrid_table(data))),
+          for part in (f"A network of {data[0]['weights']} weights, {len(data)} data sets:", hybrid_table(data),
+                       *(["By the plan's gain rule, against the cheaper gradient route of joint Laplace:",
+                          verdict_table(data, margin)] if mode == "full" else []))),
         "### Theophylline, by a latent neural ODE", theoph_table(report),
         "### Figures", pictures(mode), "### Arms that failed", failures(report)])
 

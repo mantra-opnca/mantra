@@ -5,6 +5,37 @@
   177
  ],
  "status": "draft",
+ "status_rule": "`draft` until the pilots have set the budgets. The full mode refuses to start until this field says `frozen`.",
+ "question": "For a neural ODE with random effects, what does each way of fitting it buy in accuracy and calibration for its computing time, against joint Laplace? Every arm runs on one integrator with its cheapest gradient.",
+ "not_claimed": [
+  "that one method is best outside these sizes, designs and budgets",
+  "that a bound or a Laplace value ranks two arms: every arm's last point is scored by one importance-sampling evaluation",
+  "a reproduction of an article: theophylline uses the EB-VAE article's splits and hidden records with a much smaller decoder"
+ ],
+ "scored": {
+  "held_out": "-ln L of new subjects by importance sampling (Student t, 4 degrees of freedom), less the true model's on the same subjects; an evaluation that is not qualified (an effective sample size under 100, a failed draw) is no score and is counted",
+  "rate": "root mean squared error of the log elimination rate against the truth over 25 amounts from 3 to 400 mg at three renal functions",
+  "coverage": "share of new subjects' observations inside the fitted model's 90% prediction interval",
+  "transfer": "log-scale error of every observation after the first interval of a five-dose oral regimen no arm was fitted to, given the first interval (issue #448, arm C: synthetic, because its clinical data need approval)",
+  "forecast": "theophylline: error of each held-out subject's last three observations, given the earlier ones, at the conditional mode and, for an amortized arm, at the encoder's posterior mean",
+  "cost": "CPU seconds and peak memory of the fit alone. Fits share the machine, three at a time, so wall time is recorded and not judged"
+ },
+ "rule": {
+  "baseline": "joint Laplace on the same data sets: the score and coverage of laplace_bfgs, and the lower median cost of laplace_bfgs and laplace_contracted, which are one objective under two gradient routes",
+  "matched": "the median over data sets of the arm's held-out score less the baseline's is at most `score_margin`",
+  "score_margin": 6.0,
+  "score_margin_meaning": "0.1 per held-out subject, about a tenth of the distance a wrong elimination law costs (about 13 per subject)",
+  "gain": "a matched arm whose median CPU seconds or median peak memory is at most half the baseline's, with a median coverage no more than 0.05 below the baseline's",
+  "failures": "an arm that fails on more than one data set, or whose score is not qualified on more than one, has no verdict; every failure is listed",
+  "decision": "variational and alternating fits are recommended only for the sizes where the gain rule holds. Without a gain anywhere, joint Laplace stays the documented choice and the others stay research"
+ },
+ "budgets_meaning": "each arm's iteration limit, from pilots on data set 1. A fit that ends on its budget is scored where it ended and shown as not converged",
+ "seen_before_the_plan": [
+  "data set 1 of the small network under every arm, and of the large network under joint Laplace, alternating Laplace, structured variational EM and the amortized arm",
+  "theophylline splits 0, 1 and 2, at 400 steps and (split 1) 2,000, with and without a prior on the weights; the recorded splits start at 3",
+  "The gain rule's factor of two and its 0.05 of coverage were set before any pilot; the score margin after them",
+  "The pilots' costs: joint Laplace 20 to 28 CPU seconds at 33 weights and 150 to 320 at 337, structured variational EM 113 and 1,190"
+ ],
  "smoke": {
   "hybrid": {
    "train": 6,
@@ -29,6 +60,7 @@
      "data_sets": 1,
      "arms": [
       "laplace_bfgs",
+      "laplace_contracted",
       "laplace_rbfgs",
       "laplace_alternating",
       "importance_em",
@@ -48,6 +80,7 @@
      "data_sets": 1,
      "arms": [
       "laplace_bfgs",
+      "laplace_contracted",
       "laplace_alternating",
       "bound_structured",
       "amortized"
@@ -70,7 +103,10 @@
    "arms": [
     "learned_prior",
     "fixed_prior",
-    "free_posteriors"
+    "free_posteriors",
+    "learned_prior_long",
+    "fixed_prior_long",
+    "free_posteriors_long"
    ],
    "ablations": [
     "no_pretraining",
@@ -82,8 +118,107 @@
    ],
    "budget": {
     "stochastic": 8,
-    "pretraining": 10
-   }
+    "pretraining": 10,
+    "stochastic_long": 12
+   },
+   "weight_sd": 1.0
   }
- }
+ },
+ "full": {
+  "hybrid": {
+   "train": 30,
+   "held_out": 60,
+   "transfer": 30,
+   "threads": 3,
+   "weight_sd": 1.0,
+   "replicates": 400,
+   "limit_seconds": 3600,
+   "budget": {
+    "laplace": 100,
+    "em": 8,
+    "variational": 60,
+    "stochastic": 1000,
+    "pretraining": 200
+   },
+   "networks": {
+    "small": {
+     "hidden": [
+      8
+     ],
+     "data_sets": 6,
+     "arms": [
+      "laplace_bfgs",
+      "laplace_contracted",
+      "laplace_rbfgs",
+      "laplace_alternating",
+      "importance_em",
+      "bound_mean_field",
+      "bound_low_rank",
+      "bound_structured",
+      "bound_natural_gradient",
+      "amortized",
+      "linear"
+     ]
+    },
+    "large": {
+     "hidden": [
+      16,
+      16
+     ],
+     "data_sets": 4,
+     "arms": [
+      "laplace_bfgs",
+      "laplace_contracted",
+      "laplace_alternating",
+      "bound_structured",
+      "amortized"
+     ]
+    }
+   }
+  },
+  "theophylline": {
+   "splits": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "threads": 3,
+   "hidden": [
+    16,
+    16
+   ],
+   "replicates": 400,
+   "held_out_draws": 20000,
+   "limit_seconds": 3600,
+   "arms": [
+    "learned_prior",
+    "fixed_prior",
+    "free_posteriors",
+    "learned_prior_long",
+    "fixed_prior_long",
+    "free_posteriors_long"
+   ],
+   "ablations": [
+    "no_pretraining",
+    "no_warmup",
+    "raw_input"
+   ],
+   "ablation_splits": [
+    3,
+    4
+   ],
+   "budget": {
+    "stochastic": 400,
+    "pretraining": 300,
+    "stochastic_long": 2000
+   },
+   "weight_sd": 1.0
+  }
+ },
+ "solver": "`vern7_jet` at every derivative order for every fit, an explicit stepper that every arm accepts; joint Laplace takes the forward gradient and, as `laplace_contracted`, the contracted adjoint; every variational arm takes the checkpointed adjoint over the stepper's own steps. Scoring keeps the default integrator",
+ "theophylline_reading": "No gain rule: the arms are described, at two training lengths, because the pilots showed that the length alone turns a sound fit into an overfitted one. The weights carry the same Normal(0, 1) prior as in the hybrid part",
+ "importance_em_budget": "8 iterations: the pilot took 750 CPU seconds for them, over 30 times joint Laplace's whole fit. It is scored where it stops, and is no verdict on the method with a longer budget"
 }
