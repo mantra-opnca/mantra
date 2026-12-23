@@ -404,6 +404,7 @@ impl Driver<'_> {
                     &self.design,
                     order,
                     self.run.prior.as_ref().map(|prior| &prior.bound),
+                    None,
                 )
             }) {
                 Ok(closed) => closed,

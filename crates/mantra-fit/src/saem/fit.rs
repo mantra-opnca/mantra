@@ -331,6 +331,10 @@ impl Driver<'_> {
             }
             _ => fresh,
         };
+        let annealing = self
+            .rules
+            .annealing
+            .filter(|annealing| iteration < annealing.iterations);
         let mut closed =
             match crate::expectation_maximization::m_step::closed_form_m_step_with_prior(
                 &model,
@@ -338,6 +342,7 @@ impl Driver<'_> {
                 &self.design,
                 order,
                 self.prior.as_ref(),
+                annealing.map(|a| a.factor),
             ) {
                 Ok(closed) => closed,
                 Err(error) => {
@@ -348,15 +353,14 @@ impl Driver<'_> {
                 }
             };
         record.population_moves = closed.moves.clone();
-        if let Some(annealing) = &self.rules.annealing {
-            if iteration < annealing.iterations {
-                record.annealed_variances = Some(super::annealing::raise_variances(
-                    annealing,
-                    &model,
-                    &lower,
-                    &mut closed.free_factor,
-                ));
-            }
+        if let Some(annealing) = &annealing {
+            record.annealed_variances = Some(super::annealing::raise_variances(
+                annealing,
+                &model,
+                &lower,
+                &closed.unmoved,
+                &mut closed.free_factor,
+            ));
         }
 
         // The same step on the surrogate: every retained iteration's weight shrinks by

@@ -57,6 +57,14 @@ pub struct VariationalIteration {
     /// fit's pivot floor. Each stays counted here; none is averaged away.
     #[serde(default)]
     pub failed_trials: usize,
+    /// Sets of fresh draws with one that could not be evaluated at the accepted point, each
+    /// replaced whole by a new set. Absent where there was none.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub failed_draw_sets: usize,
+}
+
+fn is_zero(count: &usize) -> bool {
+    *count == 0
 }
 
 /// A subject's Gaussian posterior on the latent vector `w` with prior `N(0, I)`.

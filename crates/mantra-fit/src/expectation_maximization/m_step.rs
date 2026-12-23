@@ -40,6 +40,9 @@ pub struct ClosedFormUpdate {
     /// stays where the E-step found it.
     pub shift: Vec<Vec<f64>>,
     pub moves: Vec<PopulationMove>,
+    /// The positions, among Omega's free effects, of the whitened coordinates no draw had moved
+    /// and that took the caller's declared share of their variance (`unmoved_share`).
+    pub unmoved: Vec<usize>,
     /// The moved population parameters' new natural values: what a caller writes into a plan
     /// that keeps the E-step's Omega (the surrogate's base, issue #307).
     pub values: Vec<(SemanticId, f64)>,
@@ -368,7 +371,7 @@ pub fn closed_form_m_step(
     design: &MuDesign,
     order: ReductionOrder,
 ) -> Result<ClosedFormUpdate> {
-    closed_form_m_step_with_prior(plan, stats, design, order, None)
+    closed_form_m_step_with_prior(plan, stats, design, order, None, None)
 }
 
 /// [`closed_form_m_step`] maximizing the expected complete-data log-likelihood plus a fit's
@@ -377,12 +380,18 @@ pub fn closed_form_m_step(
 /// for a Gaussian on its chart coordinate, by Newton otherwise), each other coefficient held
 /// where it is; an inverse-Wishart on a group of Omega's free effects gives that group's moments
 /// the conjugate update `(N S + Psi) / (N + nu + q + 1)`.
+///
+/// `unmoved_share` is a caller's declared floor under how far a variance may fall in one step
+/// (SAEM's annealing): a whitened coordinate whose second moment is exactly zero, because no chain
+/// has moved along it yet, takes that share of its present variance and no correlation. Without one
+/// such a coordinate leaves the moments with no factor, and the step is refused.
 pub(crate) fn closed_form_m_step_with_prior(
     plan: &ExecutableModelPlan,
     stats: &SufficientStatistics,
     design: &MuDesign,
     order: ReductionOrder,
     prior: Option<&crate::population_prior::BoundPopulationPrior>,
+    unmoved_share: Option<f64>,
 ) -> Result<ClosedFormUpdate> {
     let block = &stats.blocks[0];
     let basis = &block.basis;
@@ -444,6 +453,16 @@ pub(crate) fn closed_form_m_step_with_prior(
     let mut free_moments = sub(&centered, &free, &free);
     if let Some(prior) = prior {
         conjugate_inverse_wishart(plan, &free_basis, &mut free_moments, n, prior)?;
+    }
+    let mut unmoved = Vec::new();
+    if let Some(share) = unmoved_share {
+        for i in 0..free.len() {
+            // Whitened, the present variance is one.
+            if free_moments[i].iter().all(|v| *v == 0.0) {
+                free_moments[i][i] = share;
+                unmoved.push(i);
+            }
+        }
     }
     let free_factor = if !plan.omega_held_cells.is_empty() {
         if !plan.omega_replicas.is_empty() {
@@ -537,6 +556,7 @@ pub(crate) fn closed_form_m_step_with_prior(
         plan: updated,
         shift,
         moves,
+        unmoved,
         values,
         free_factor,
     })

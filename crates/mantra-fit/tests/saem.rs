@@ -1080,6 +1080,65 @@ fn annealing_bounds_how_fast_a_variance_falls_and_leaves_the_estimate() {
     }
 }
 
+/// Issue #448: a first iteration in which no chain moves along an effect leaves its second moment
+/// at exactly zero, since every chain starts at the prior mean. The declared floor holds that
+/// variance as it holds any other; without annealing the step is still refused by name.
+#[test]
+fn annealing_holds_a_variance_no_chain_has_moved() {
+    let (_, population) = lmm_data(3);
+    // Variances so large that almost every proposal of the first sweep is refused.
+    let mut document: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(linear_gaussian::root().join(LMM_MODEL)).unwrap())
+            .unwrap();
+    for block in document["scientific_model"]["random_effects"]
+        .as_array_mut()
+        .unwrap()
+    {
+        for row in block["covariance"].as_array_mut().unwrap() {
+            for cell in row.as_array_mut().unwrap() {
+                *cell = (cell.as_f64().unwrap() * 1e12).into();
+            }
+        }
+    }
+    let plan = mantra_model::load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let run = |annealing| {
+        let rules = SaemPolicy {
+            chains: 1,
+            annealing,
+            marginal_evaluation: false,
+            ..short()
+        };
+        fit_saem(&plan, &population, &threads(1), &config(rules)).unwrap()
+    };
+    let free = run(None);
+    assert_eq!(free.stop, SaemStop::MStepFailed);
+    assert_eq!(free.iterations.len(), 1);
+    assert!(free.iterations[0]
+        .proposals
+        .iter()
+        .all(|kernel| kernel.accepted == 0));
+    let held = run(Some(SaemAnnealing {
+        iterations: 10,
+        factor: 0.9,
+    }));
+    let first = &held.iterations[0];
+    assert!(first.accepted, "{:?}", first.refusal);
+    assert_eq!(first.annealed_variances, Some(2));
+    // Both variances fall to exactly their floor.
+    let at = held.parameters.len() - 3;
+    let variances = |k: usize| {
+        let c = &held.iterations[k].coordinates[at..];
+        (math::exp(2.0 * c[0]), c[1] * c[1] + math::exp(2.0 * c[2]))
+    };
+    let (from, to) = (variances(0), variances(1));
+    assert!((to.0 / from.0 - 0.9).abs() < 1e-12);
+    assert!((to.1 / from.1 - 0.9).abs() < 1e-12);
+}
+
 /// Issue #448: a combined error whose proportional part starts where its own derivatives vanish.
 /// In the chart's logarithm the surrogate's derivatives there are of order `s^2`, so the M-step's
 /// gradient test passes at once and the scale used to stay where it was, whatever the data said.

@@ -22962,6 +22962,12 @@
           "format": "double",
           "type": "number"
         },
+        "failed_draw_sets": {
+          "description": "Sets of fresh draws with one that could not be evaluated at the accepted point, each\nreplaced whole by a new set. Absent where there was none.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "failed_trials": {
           "default": 0,
           "description": "Trial points refused because a draw could not be evaluated, or a covariance reached the\nfit's pivot floor. Each stays counted here; none is averaged away.",

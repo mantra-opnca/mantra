@@ -476,6 +476,59 @@ fn a_run_is_bitwise_the_same_at_any_thread_count() {
     }
 }
 
+/// Issue #448: a set of fresh draws the solver cannot finish is counted and replaced whole, at the
+/// start and at a later iteration, and the run is still a function of its seed at any thread count.
+/// Where no set can be evaluated the start is refused by name.
+#[test]
+fn a_set_of_fresh_draws_that_cannot_be_evaluated_is_counted_and_replaced() {
+    let plan = plan("fixtures/neural_hybrid_ode.model.json");
+    let population = population("fixtures/neural_hybrid_ode.events.json");
+    let run = |seed, step_budget, threads| {
+        let mut policy = RuntimePolicy {
+            num_threads: Some(threads),
+            ..RuntimePolicy::default()
+        };
+        policy.generic_ode_solver.tolerances.step_budget = step_budget;
+        let rules = VariationalPolicy {
+            seed,
+            draw_rule: DrawRule::Fresh,
+            schedule: VariationalSchedule::Joint {
+                optimizer: JointOptimizer::Adam,
+            },
+            posterior_start: PosteriorStart::Prior,
+            draws: 2,
+            iterations: 6,
+            evaluation_draws: 2,
+            ..VariationalPolicy::default()
+        };
+        fit_variational(&plan, &population, &policy, &config(rules))
+    };
+    let result = run(4, 420, 1).unwrap();
+    let sets: Vec<usize> = result
+        .iterations
+        .iter()
+        .map(|i| i.failed_draw_sets)
+        .collect();
+    assert!(sets[0] > 0, "{sets:?}");
+    assert!(sets[1..].iter().any(|n| *n > 0), "{sets:?}");
+    assert_eq!(result.stop, VariationalStop::Budget);
+    assert_eq!(result.iterations.len(), 7);
+    let total: usize = sets.iter().sum();
+    assert!(result
+        .boundary_diagnostics
+        .iter()
+        .any(|line| line.starts_with(&format!("{total} sets of fresh draws"))));
+    let bits = |r: &VariationalFitResult| serde_json::to_string(r).unwrap();
+    for threads in [2, 8] {
+        assert_eq!(bits(&result), bits(&run(4, 420, threads).unwrap()));
+    }
+    // With every draw evaluated nothing is counted, and the record says nothing of it.
+    let clean = run(4, 5000, 1).unwrap();
+    assert!(!bits(&clean).contains("failed_draw_sets"));
+    let error = run(4, 200, 1).unwrap_err().to_string();
+    assert!(error.contains("StepBudgetExceeded"), "{error}");
+}
+
 #[test]
 fn a_request_that_cannot_run_is_refused_by_name() {
     let (_, population) = lmm_data(4);

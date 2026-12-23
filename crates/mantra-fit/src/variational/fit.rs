@@ -34,6 +34,8 @@ const WHAT: &str = "the variational stage (issue #55)";
 /// Consecutive Adam steps that may land on a point no draw can be evaluated at, the rate halved
 /// after each, before the run stops.
 const FAILED_ADAM_STEPS: usize = 12;
+/// Sets of fresh draws tried at one accepted point before a fit stops on `failed_evaluation`.
+const FRESH_DRAW_SETS: usize = 10;
 
 /// Kingma and Ba's Adam with bias correction, on one block of parameters.
 struct Adam {
@@ -115,6 +117,7 @@ struct Driver<'a> {
     point: Point,
     subject_evaluations: usize,
     failed_trials: usize,
+    failed_draw_sets: usize,
 }
 
 /// The joint quasi-Newton state's units: one for a shared parameter, and each posterior's own at
@@ -470,18 +473,26 @@ struct Memory {
 fn iterate(driver: &mut Driver<'_>, memory: &mut Memory, iteration: usize) -> Result<Moved> {
     let rate = driver.rate(iteration);
     if driver.rules.draw_rule == DrawRule::Fresh && iteration > 0 {
-        driver.objective.draw_noise(iteration)?;
         let (coordinates, posteriors) = (
             driver.point.coordinates.clone(),
             driver.point.posteriors.clone(),
         );
-        // The accepted point under new draws. One that fails on them has no gradient to step on.
-        match driver.evaluate(coordinates, posteriors) {
-            Ok(point) => driver.point = point,
-            Err(_) => {
-                driver.failed_trials += 1;
-                return Ok(Moved::Failed);
+        // The accepted point under new draws. A set with a draw that cannot be evaluated has no
+        // gradient to step on: it is counted and replaced whole, never averaged without the draw.
+        let mut found = None;
+        for attempt in 0..FRESH_DRAW_SETS {
+            driver.objective.draw_noise(iteration, attempt)?;
+            match driver.evaluate(coordinates.clone(), posteriors.clone()) {
+                Ok(point) => {
+                    found = Some(point);
+                    break;
+                }
+                Err(_) => driver.failed_draw_sets += 1,
             }
+        }
+        match found {
+            Some(point) => driver.point = point,
+            None => return Ok(Moved::Failed),
         }
     }
     Ok(match driver.rules.schedule {
@@ -737,7 +748,7 @@ fn fit_in_region(
             Some(SubjectGradientRoute::CheckpointedAdjoint)
         }
     };
-    let objective = VariationalObjective::new(
+    let mut objective = VariationalObjective::new(
         population,
         policy,
         rules.family,
@@ -755,11 +766,20 @@ fn fit_in_region(
         crate::read_coordinates(initial)?.layout(),
         VectorOrder::Theta,
     )?;
-    let value = with_prior(
-        objective.evaluate(initial, &posteriors)?,
-        prior.as_ref(),
-        &coordinates,
-    )?;
+    let mut failed_draw_sets = 0;
+    let first = loop {
+        match objective.evaluate(initial, &posteriors) {
+            Ok(value) => break value,
+            Err(MantraError::Numerical(_))
+                if rules.draw_rule == DrawRule::Fresh && failed_draw_sets + 1 < FRESH_DRAW_SETS =>
+            {
+                failed_draw_sets += 1;
+                objective.draw_noise(0, failed_draw_sets)?;
+            }
+            Err(error) => return Err(error),
+        }
+    };
+    let value = with_prior(first, prior.as_ref(), &coordinates)?;
     let shared = coordinates.len();
     let total = shared + population.subjects.len() * rules.family.parameters(k);
     let mut driver = Driver {
@@ -782,8 +802,9 @@ fn fit_in_region(
             posteriors,
             value,
         },
-        subject_evaluations: population.subjects.len(),
+        subject_evaluations: population.subjects.len() * (1 + failed_draw_sets),
         failed_trials: 0,
+        failed_draw_sets,
     };
     let mut memory = Memory {
         shared: QuasiNewton::new(shared, Some(HISTORY)),
@@ -806,7 +827,7 @@ fn fit_in_region(
     let prior_declared = driver.prior.is_some();
     let mut trace: Vec<VariationalIteration> = Vec::new();
     let mut stop = VariationalStop::Budget;
-    let (mut evaluations, mut failed) = (0, 0);
+    let (mut evaluations, mut failed, mut failed_sets) = (0, 0, 0);
     for iteration in 0..=rules.iterations {
         let population_gradient_norm = norm(&driver.point.value.population_gradient);
         let posterior_gradient_norm = driver.posterior_norm();
@@ -819,8 +840,13 @@ fn fit_in_region(
             posterior_gradient_norm,
             subject_evaluations: driver.subject_evaluations - evaluations,
             failed_trials: driver.failed_trials - failed,
+            failed_draw_sets: driver.failed_draw_sets - failed_sets,
         });
-        (evaluations, failed) = (driver.subject_evaluations, driver.failed_trials);
+        (evaluations, failed, failed_sets) = (
+            driver.subject_evaluations,
+            driver.failed_trials,
+            driver.failed_draw_sets,
+        );
         if fixed
             && population_gradient_norm <= rules.gradient_tolerance
             && posterior_gradient_norm <= rules.gradient_tolerance
@@ -850,6 +876,7 @@ fn fit_in_region(
         prior,
         point,
         subject_evaluations,
+        failed_draw_sets,
         ..
     } = driver;
     let closing = objective.estimate(&point.plan, &point.posteriors, rules.evaluation_draws)?;
@@ -880,6 +907,13 @@ fn fit_in_region(
         boundary_diagnostics.push(format!(
             "{failed_trials} trial points could not be evaluated at every draw and were refused, \
              each step shortened"
+        ));
+    }
+    if failed_draw_sets > 0 {
+        boundary_diagnostics.push(format!(
+            "{failed_draw_sets} sets of fresh draws held one that could not be evaluated at the \
+             accepted point and were replaced whole: the steps follow the bound over the draws \
+             that can be evaluated"
         ));
     }
     let family = rules.family;

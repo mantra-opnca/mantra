@@ -135,7 +135,9 @@ up to the floor, so every correlation stays the M-step's own. A variance that st
 the data, or falls while the population parameters are still far off, otherwise shrinks the
 proposals with it and the chains stop exploring. It acts within the burn-in only, so the averaging
 phase averages iterates of plain SAEM, and each iteration records how many variances it raised
-(`annealed_variances`). The rule and the factor are those of nlmixr2's SAEM on a diagonal Omega;
+(`annealed_variances`). A variance no chain has moved yet, whose moment is exactly zero because every
+chain starts at the prior mean, takes the floor too, with no correlation; without annealing the
+step is refused by name. The rule and the factor are those of nlmixr2's SAEM on a diagonal Omega;
 nlmixr2 also holds correlations at zero for the period, which this does not. A held covariance cell
 beside it is refused by name.
 

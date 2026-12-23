@@ -66,7 +66,11 @@ the refused trial points.
 `converged` is true only for `stationary`: both gradients below `gradient_tolerance` on fixed
 draws. `budget`, `no_decrease` and `failed_evaluation` are not convergence, and an Adam run on
 fresh draws always ends on its budget. A trial point where any draw cannot be evaluated is refused
-and counted, never averaged without that draw. A subject with no conditional Gaussian to start from
+and counted, never averaged without that draw. With `fresh` draws the accepted point is also
+evaluated on each iteration's new set, and a set with a draw that cannot be evaluated is counted in
+`failed_draw_sets` and replaced whole, up to ten sets, before the run stops on `failed_evaluation`
+(at the start, before it is refused). The steps then follow the bound over the draws that can be
+evaluated, which a boundary diagnostic says; the closing estimate replaces nothing. A subject with no conditional Gaussian to start from
 starts at the prior and is named in `prior_started_subjects`.
 
 ## What a posterior step costs

@@ -115,7 +115,8 @@ the surrogate falls and is concave in its logarithm (`ConditionalSurrogate::leav
 derivatives vanish there with the scale's square, so no gradient test sees it. `marginal_evaluation: false` skips the marginal
 evaluations at the start and the last iterate, so the stage reports no objective. A declared
 `annealing` (none by default, `saem/annealing.rs`) keeps a free variance from falling below a share
-of its value per iteration in the first iterations of the burn-in. Its two phase lengths are its budget (`FitConfig::max_iterations` is not read); a completed
+of its value per iteration in the first iterations of the burn-in, one no chain has moved included
+(`ClosedFormUpdate::unmoved`). Its two phase lengths are its budget (`FitConfig::max_iterations` is not read); a completed
 schedule is never convergence, only `stationary` is (the Newton decrement of the averaged
 complete-data score in the averaged information within `stationarity_tolerance`); it evaluates the
 declared evaluator once, at its last iterate, and is never authoritative in a pipeline. The default
@@ -174,7 +175,8 @@ its divergence exact and its expectation over reparameterized draws. Target, pos
 schedule, optimizer and gradient route are five separate declarations; the route
 (`mantra_information::subject_gradient`: forward, network reverse or checkpointed adjoint, first order
 only) is runtime policy and is reported. Only `stationary` on fixed, moment-matched draws is
-converged; a trial point where any draw fails is refused and counted, never averaged without it. The
+converged; a trial point where any draw fails is refused and counted, never averaged without it, and a
+set of fresh draws that fails at the accepted point is counted and replaced whole (`failed_draw_sets`). The
 natural gradient is the exact Fisher step in the posterior's own chart, so its zeros are the ordinary
 gradient's. The bound is never ranked against a Laplace value: one importance evaluation scores both. A
 population prior is added once, to `map(GaussianVariationalBound)`.

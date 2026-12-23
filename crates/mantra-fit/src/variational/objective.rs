@@ -157,13 +157,18 @@ impl<'a> VariationalObjective<'a> {
                 .map(|_| Mutex::default())
                 .collect(),
         };
-        objective.draw_noise(0)?;
+        objective.draw_noise(0, 0)?;
         Ok(objective)
     }
 
-    /// Replaces every subject's noise by iteration `iteration`'s.
-    pub fn draw_noise(&mut self, iteration: usize) -> Result<()> {
+    /// Replaces every subject's noise by iteration `iteration`'s, its `attempt`th set: every
+    /// attempt has streams of its own.
+    pub fn draw_noise(&mut self, iteration: usize, attempt: usize) -> Result<()> {
         let d = self.family.noise(self.k);
+        let purpose = match attempt {
+            0 => "reparameterization".to_string(),
+            _ => format!("reparameterization:{attempt}"),
+        };
         let (seed, draws, matched) = (self.seed, self.draws, self.matched);
         self.noise = mantra_exec::try_map(Axis::Subject, &self.population.subjects, |subject| {
             let mut rng = KeyedRng::new(
@@ -171,7 +176,7 @@ impl<'a> VariationalObjective<'a> {
                 Some(STREAM_RUN),
                 iteration,
                 &subject.subject.0,
-                "reparameterization",
+                &purpose,
             );
             standard_noise(&mut rng, draws, d, matched)
         })?;
