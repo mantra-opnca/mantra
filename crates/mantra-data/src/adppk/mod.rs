@@ -648,12 +648,16 @@ fn reconcile(
             Some((row, index)) => (*row, Some(*index)),
             None => (record.source_row, None),
         };
-        let measured = record.endpoint.as_ref().is_some_and(|endpoint| {
-            document
-                .measured_covariates
-                .iter()
-                .any(|declared| declared.id == endpoint.0)
-        });
+        // A bound measurement names its covariate in the event and has no endpoint. An observation
+        // whose endpoint has a measured covariate's id is no row's own record either, so its row
+        // is refused below.
+        let measured = matches!(record.event, EventKind::CovariateMeasurement { .. })
+            || record.endpoint.as_ref().is_some_and(|endpoint| {
+                document
+                    .measured_covariates
+                    .iter()
+                    .any(|declared| declared.id == endpoint.0)
+            });
         let origin = if additional_dose.is_some() {
             Origin::AdditionalDose
         } else if record.event.is_state_start() || record.event.is_calendar_origin() {
