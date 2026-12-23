@@ -274,6 +274,13 @@ impl ExplicitPair {
         }
     }
 
+    pub(crate) fn tableau(self) -> &'static ExplicitTableau {
+        match self {
+            Self::Tsit5 => &TSIT5_FLAT,
+            Self::Vern7 => &crate::explicit_flat::VERN7,
+        }
+    }
+
     pub(crate) fn method_name(self) -> &'static str {
         match self {
             Self::Tsit5 => "GenericOdeSolverMethod::Tsit45Jet",
@@ -923,10 +930,7 @@ value-only solve of a plan with model events"
         dimension,
         split: forcing.as_ref(),
     };
-    let tableau: &ExplicitTableau = match pair {
-        ExplicitPair::Tsit5 => &TSIT5_FLAT,
-        ExplicitPair::Vern7 => &crate::explicit_flat::VERN7,
-    };
+    let tableau: &ExplicitTableau = pair.tableau();
     match crate::explicit_flat::drive(
         tableau,
         &problem,
@@ -1308,10 +1312,7 @@ fn lanes_converted<T: DualNumber, F: FlatJet + FlatCarrier<f64> + 'static>(
             },
         )
         .collect();
-    let tableau: &ExplicitTableau = match pair {
-        ExplicitPair::Tsit5 => &TSIT5_FLAT,
-        ExplicitPair::Vern7 => &crate::explicit_flat::VERN7,
-    };
+    let tableau: &ExplicitTableau = pair.tableau();
     let outcomes = crate::explicit_flat::drive_lanes(
         tableau,
         &problems,

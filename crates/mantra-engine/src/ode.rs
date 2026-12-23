@@ -2077,7 +2077,7 @@ pub(crate) enum OdeDoseEffect<A> {
 }
 
 /// A finite-duration dose starts: its constant inflow joins the compartment's active rate.
-fn start_inflow(infusion_rates: &mut [f64], index: usize, rate: f64) {
+pub(crate) fn start_inflow(infusion_rates: &mut [f64], index: usize, rate: f64) {
     infusion_rates[index] += rate;
 }
 
@@ -17430,6 +17430,24 @@ fn push_observation_prediction(
     fixed: &BTreeMap<SemanticId, HigherOrderDual>,
     random: &BTreeMap<SemanticId, HigherOrderDual>,
 ) -> Result<()> {
+    let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+    let dual =
+        &endpoint_prediction_at_record(model, endpoint, record, compartments, fixed, random)?;
+    let read = read_record_state(model, endpoint, compartments, crate::CarriedState::Higher)?;
+    let mut prediction = record_prediction(subject, record, endpoint, dual.value);
+    prediction.state = read;
+    predictions.push((prediction, dual.clone()));
+    Ok(())
+}
+
+/// The prediction row of an observation-like record: its state, limits and reported value, with
+/// `prediction` at `endpoint` and nothing its likelihood reads beside it attached.
+pub(crate) fn record_prediction(
+    subject: &SubjectEvents,
+    record: &mantra_data::EventRecord,
+    endpoint: usize,
+    prediction: f64,
+) -> Prediction {
     let (record_state, observation, lloq, uloq, exclusion_reason) = match &record.event {
         EventKind::Observation { value } => (
             PredictionRecordState::Observed,
@@ -17453,34 +17471,26 @@ fn push_observation_prediction(
             Some(reason.clone()),
         ),
         other => {
-            unreachable!("push_observation_prediction called with non-observation event {other:?}")
+            unreachable!("record_prediction called with non-observation event {other:?}")
         }
     };
-    let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-    let dual =
-        &endpoint_prediction_at_record(model, endpoint, record, compartments, fixed, random)?;
-    let read = read_record_state(model, endpoint, compartments, crate::CarriedState::Higher)?;
-    predictions.push((
-        Prediction {
-            record_values: Default::default(),
-            state: read,
-            clocks: None,
-            subject: subject.subject.clone(),
-            time: record.time,
-            source_row: record.source_row,
-            endpoint,
-            prediction: dual.value,
-            record_state,
-            observation,
-            lloq,
-            uloq,
-            exclusion_reason,
-            lag: None,
-            summary: None,
-        },
-        dual.clone(),
-    ));
-    Ok(())
+    Prediction {
+        record_values: Default::default(),
+        state: None,
+        clocks: None,
+        subject: subject.subject.clone(),
+        time: record.time,
+        source_row: record.source_row,
+        endpoint,
+        prediction,
+        record_state,
+        observation,
+        lloq,
+        uloq,
+        exclusion_reason,
+        lag: None,
+        summary: None,
+    }
 }
 
 #[cfg(test)]
