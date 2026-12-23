@@ -880,9 +880,29 @@ fn fit_in_region(
         ..
     } = driver;
     let closing = objective.estimate(&point.plan, &point.posteriors, rules.evaluation_draws)?;
-    let bound_value = closing.observation + closing.divergence;
+    let bound_value = closing
+        .observation
+        .map(|(observation, _)| observation + closing.divergence);
+    let closing_failures: Vec<SubjectUpdateFailure> = population
+        .subjects
+        .iter()
+        .zip(&closing.subjects)
+        .filter_map(|(subject, estimate)| {
+            estimate.as_ref().err().map(|message| SubjectUpdateFailure {
+                subject: subject.subject.clone(),
+                stage: "closing_estimate".into(),
+                message: message.clone(),
+            })
+        })
+        .collect();
+    // A prior's record holds its share of an objective, so without one only the name says it.
+    let objective_name = match (&prior, bound_value) {
+        (Some(_), None) => format!("map({GAUSSIAN_VARIATIONAL_BOUND})"),
+        _ => GAUSSIAN_VARIATIONAL_BOUND.into(),
+    };
     let population_prior = prior
-        .map(|prior| {
+        .zip(bound_value)
+        .map(|(prior, bound_value)| {
             prior
                 .record(&point.coordinates, GAUSSIAN_VARIATIONAL_BOUND, bound_value)
                 .map(Box::new)
@@ -895,6 +915,14 @@ fn fit_in_region(
         rules.family.name(),
         rules.evaluation_draws
     )];
+    if !closing_failures.is_empty() {
+        boundary_diagnostics.push(format!(
+            "{} of {} subjects had a closing draw that could not be evaluated, so the bound at \
+             the reported point has no estimate; the fit is kept without one",
+            closing_failures.len(),
+            population.subjects.len()
+        ));
+    }
     if !prior_started_subjects.is_empty() {
         boundary_diagnostics.push(format!(
             "{} of {} subjects had no conditional Gaussian to start from and started at the prior",
@@ -922,19 +950,17 @@ fn fit_in_region(
         .iter()
         .zip(&point.posteriors)
         .zip(&closing.subjects)
-        .map(
-            |((subject, p), &(objective, objective_standard_error))| SubjectPosterior {
-                subject: subject.subject.clone(),
-                mean: p[..k].to_vec(),
-                covariance: family.covariance(k, p),
-                objective,
-                objective_standard_error,
-            },
-        )
+        .map(|((subject, p), estimate)| SubjectPosterior {
+            subject: subject.subject.clone(),
+            mean: p[..k].to_vec(),
+            covariance: family.covariance(k, p),
+            objective: estimate.as_ref().ok().map(|e| e.0),
+            objective_standard_error: estimate.as_ref().ok().map(|e| e.1),
+        })
         .collect::<Vec<_>>();
     let model = &point.plan;
     Ok(VariationalFitResult {
-        objective_name: GAUSSIAN_VARIATIONAL_BOUND.into(),
+        objective_name,
         optimizer: OptimizerKind::Variational.name().into(),
         metric: match rules.posterior_optimizer {
             super::PosteriorOptimizer::NaturalGradient if family.has_natural_gradient() => {
@@ -945,10 +971,11 @@ fn fit_in_region(
         gradient_route,
         objective: population_prior
             .as_ref()
-            .map_or(bound_value, |record| record.components.total),
-        objective_standard_error: closing.standard_error,
-        expected_observation: closing.observation,
+            .map_or(bound_value, |record| Some(record.components.total)),
+        objective_standard_error: closing.observation.map(|o| o.1),
+        expected_observation: closing.observation.map(|o| o.0),
         divergence: closing.divergence,
+        closing_failures,
         training_objective: point.value.value(),
         population_prior,
         converged: stop.converged(),

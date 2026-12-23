@@ -88,11 +88,14 @@ impl BoundValue {
 /// The closing estimate, on draws of its own.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BoundEstimate {
-    pub observation: f64,
+    /// The expected observation term and the estimate's standard error, where every draw of every
+    /// subject could be evaluated.
+    pub observation: Option<(f64, f64)>,
+    /// Exact, so always there.
     pub divergence: f64,
-    pub standard_error: f64,
-    /// Each subject's estimate and standard error, in population order.
-    pub subjects: Vec<(f64, f64)>,
+    /// Each subject's estimate and standard error, or how many of its draws failed and why, in
+    /// population order.
+    pub subjects: Vec<std::result::Result<(f64, f64), String>>,
 }
 
 /// `draws` standard normal vectors in antithetic pairs; with `matched`, the pairs are mapped so
@@ -325,7 +328,8 @@ impl<'a> VariationalObjective<'a> {
     }
 
     /// The bound estimated from `draws` independent draws per subject on streams no step has
-    /// read, with its standard error.
+    /// read, with its standard error. A subject with a draw that cannot be evaluated has no
+    /// estimate, and then neither has the population: the draw is never left out of a mean.
     pub fn estimate(
         &self,
         plan: &ExecutableModelPlan,
@@ -338,38 +342,57 @@ impl<'a> VariationalObjective<'a> {
             let p = &posteriors[i];
             let divergence = self.family.divergence(self.k, p, &mut vec![0.0; p.len()])?;
             let mut rng = KeyedRng::new(self.seed, Some(EVALUATION_RUN), 0, subject, "evaluation");
-            let values = (0..draws)
-                .map(|s| {
-                    let e = rng.sample_standard_normal_vector(d);
-                    at.observation_value(&self.family.draw(self.k, p, &e))
-                        .and_then(|v| {
-                            if v.is_finite() {
-                                Ok(v)
-                            } else {
-                                Err(MantraError::Numerical(format!("the value is {v}")))
-                            }
-                        })
-                        .map_err(|e| named(subject, &format!("closing draw {s}"), &e))
-                })
-                .collect::<Result<Vec<f64>>>()?;
+            let mut values = Vec::with_capacity(draws);
+            let (mut failed, mut first) = (0, None);
+            for s in 0..draws {
+                let e = rng.sample_standard_normal_vector(d);
+                match at.observation_value(&self.family.draw(self.k, p, &e)) {
+                    Ok(v) if v.is_finite() => values.push(v),
+                    found => {
+                        failed += 1;
+                        first.get_or_insert_with(|| {
+                            let why = found
+                                .map_or_else(|e| e.to_string(), |v| format!("the value is {v}"));
+                            format!("draw {s}: {why}")
+                        });
+                    }
+                }
+            }
+            if let Some(first) = first {
+                return Ok((
+                    divergence,
+                    Err(format!(
+                        "{failed} of {draws} closing draws could not be evaluated; the first is \
+                         {first}"
+                    )),
+                ));
+            }
             let mean = values.iter().sum::<f64>() / draws as f64;
             let variance = values.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>()
                 / ((draws - 1) as f64 * draws as f64);
-            Ok((mean, divergence, variance))
+            Ok((divergence, Ok((mean, variance))))
         })?;
         let order = self.policy.execution.reduction();
-        let mut sums = Accumulator::vector(order, 3);
-        for &(mean, divergence, variance) in &terms {
-            sums.add_slice(&[mean, divergence, variance]);
+        let mut divergence = Accumulator::vector(order, 1);
+        let mut sums = Accumulator::vector(order, 2);
+        for (own, estimate) in &terms {
+            divergence.add_slice(&[*own]);
+            if let Ok((mean, variance)) = estimate {
+                sums.add_slice(&[*mean, *variance]);
+            }
         }
         let sums = sums.finish();
         Ok(BoundEstimate {
-            observation: sums[0],
-            divergence: sums[1],
-            standard_error: sums[2].sqrt(),
-            subjects: terms
+            observation: terms
                 .iter()
-                .map(|(mean, divergence, variance)| (mean + divergence, variance.sqrt()))
+                .all(|(_, estimate)| estimate.is_ok())
+                .then(|| (sums[0], sums[1].sqrt())),
+            divergence: divergence.finish()[0],
+            subjects: terms
+                .into_iter()
+                .map(|(divergence, estimate)| {
+                    estimate.map(|(mean, variance)| (mean + divergence, variance.sqrt()))
+                })
                 .collect(),
         })
     }

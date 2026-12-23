@@ -21214,13 +21214,19 @@
           "type": "array"
         },
         "objective": {
-          "description": "The subject's term of the closing estimate, and its standard error.",
+          "description": "The subject's term of the closing estimate, and its standard error; absent for a subject\nin `closing_failures`.",
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "objective_standard_error": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "subject": {
           "type": "string"
@@ -21229,9 +21235,7 @@
       "required": [
         "subject",
         "mean",
-        "covariance",
-        "objective",
-        "objective_standard_error"
+        "covariance"
       ],
       "type": "object"
     },
@@ -22484,6 +22488,13 @@
           },
           "type": "array"
         },
+        "closing_failures": {
+          "description": "Subjects with a closing draw that could not be evaluated, each with how many and why.",
+          "items": {
+            "$ref": "#/$defs/SubjectUpdateFailure"
+          },
+          "type": "array"
+        },
         "converged": {
           "type": "boolean"
         },
@@ -22509,9 +22520,12 @@
           ]
         },
         "expected_observation": {
-          "description": "The bound's two parts.",
+          "description": "The bound's two parts, the divergence exact.",
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "finite_accepted_point": {
           "type": "boolean"
@@ -22551,16 +22565,22 @@
         },
         "model": true,
         "objective": {
-          "description": "The bound at the reported point, estimated on draws no step read: a Monte Carlo estimate of\na bound on the marginal negative log-likelihood, not that likelihood. Under a population\nprior it is `map(GaussianVariationalBound)`, the prior's negative log density added.",
+          "description": "The bound at the reported point, estimated on draws no step read: a Monte Carlo estimate of\na bound on the marginal negative log-likelihood, not that likelihood. Under a population\nprior it is `map(GaussianVariationalBound)`, the prior's negative log density added.\nAbsent, with its standard error and `expected_observation`, where a closing draw could not\nbe evaluated: the fit is kept and `closing_failures` names the subjects.",
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "objective_name": {
           "type": "string"
         },
         "objective_standard_error": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "optimizer": {
           "type": "string"
@@ -22625,9 +22645,6 @@
         "rules",
         "gradient_route",
         "model",
-        "objective",
-        "objective_standard_error",
-        "expected_observation",
         "divergence",
         "training_objective",
         "converged",

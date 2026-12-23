@@ -119,9 +119,15 @@ pub fn zero_variance_refusal(records: &[ZeroVarianceRecord]) -> MantraError {
         })
         .collect::<Vec<_>>()
         .join("; ");
+    // An overflowed variance has no density either, and is not zero.
+    let what = if records.iter().all(|r| r.variance == "inf") {
+        "not finite"
+    } else {
+        "zero"
+    };
     MantraError::Numerical(format!(
         "{ZERO_RESIDUAL_VARIANCE}: subject {subject} has {} record(s) whose residual variance is \
-zero, so they have no likelihood to score: {rows}. To analyse these data, {REMEDIES} (issue #312)",
+{what}, so they have no likelihood to score: {rows}. To analyse these data, {REMEDIES} (issue #312)",
         records.len()
     ))
 }

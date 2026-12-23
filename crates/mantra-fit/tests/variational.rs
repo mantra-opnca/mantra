@@ -132,7 +132,10 @@ fn the_structured_bound_is_tight_on_a_linear_gaussian_model() {
         "{} against {exact}",
         result.training_objective
     );
-    assert!((result.objective - exact).abs() < 4.0 * result.objective_standard_error + 1e-9);
+    assert!(
+        (result.objective.unwrap() - exact).abs()
+            < 4.0 * result.objective_standard_error.unwrap() + 1e-9
+    );
     // Each posterior is the exact conditional distribution, in `w = L^-1 eta`.
     let l = lower_factor(&point.omega);
     for (subject, posterior) in reference.iter().zip(&result.posteriors) {
@@ -215,7 +218,7 @@ fn under_a_population_prior_the_tight_bound_gives_the_marginal_map_estimate() {
     assert_eq!(record.objective, "map(GaussianVariationalBound)");
     assert_eq!(
         record.components.total.to_bits(),
-        result.objective.to_bits()
+        result.objective.unwrap().to_bits()
     );
 }
 
@@ -409,7 +412,10 @@ fn on_a_nonlinear_model_each_family_s_gap_is_ordered_and_above_the_marginal() {
             }),
         )
         .unwrap();
-        (result.objective - exact, result.objective_standard_error)
+        (
+            result.objective.unwrap() - exact,
+            result.objective_standard_error.unwrap(),
+        )
     };
     let structured = bound(
         PosteriorFamily::Structured,
@@ -527,6 +533,70 @@ fn a_set_of_fresh_draws_that_cannot_be_evaluated_is_counted_and_replaced() {
     assert!(!bits(&clean).contains("failed_draw_sets"));
     let error = run(4, 200, 1).unwrap_err().to_string();
     assert!(error.contains("StepBudgetExceeded"), "{error}");
+}
+
+/// Issue #448: a closing draw that cannot be evaluated costs the bound's estimate, never the fit.
+/// The variances here are so wide that a rare draw overflows. The point is the one the same steps
+/// reach with other closing draws, the subject is named, and no mean is taken over the draws left.
+#[test]
+fn a_closing_draw_that_cannot_be_evaluated_keeps_the_fit_without_its_bound() {
+    let mut start = plan("fixtures/neural_covariate.model.json").model.clone();
+    for (i, row) in start.random_effects[0].covariance.iter_mut().enumerate() {
+        for (j, cell) in row.iter_mut().enumerate() {
+            *cell = if i == j { 180.0 * 180.0 } else { 0.0 };
+        }
+    }
+    let plan = start.compile().unwrap();
+    let population = population("fixtures/neural_covariate.events.json");
+    let run = |evaluation_draws| {
+        let rules = VariationalPolicy {
+            seed: 4,
+            draw_rule: DrawRule::Fresh,
+            schedule: VariationalSchedule::Joint {
+                optimizer: JointOptimizer::Adam,
+            },
+            posterior_start: PosteriorStart::Prior,
+            draws: 2,
+            iterations: 1,
+            evaluation_draws,
+            ..VariationalPolicy::default()
+        };
+        fit_variational(
+            &plan,
+            &population,
+            &RuntimePolicy::default(),
+            &config(rules),
+        )
+        .unwrap()
+    };
+    let (whole, kept) = (run(2), run(64));
+    assert!(whole.objective.is_some() && whole.closing_failures.is_empty());
+    assert_eq!(kept.coordinates, whole.coordinates);
+    let closing = (
+        kept.objective,
+        kept.objective_standard_error,
+        kept.expected_observation,
+    );
+    assert_eq!(closing, (None, None, None));
+    assert_eq!(kept.divergence.to_bits(), whole.divergence.to_bits());
+    assert!(!kept.closing_failures.is_empty());
+    assert!(kept.closing_failures.len() < kept.total_subjects);
+    for posterior in &kept.posteriors {
+        let failure = kept
+            .closing_failures
+            .iter()
+            .find(|f| f.subject == posterior.subject);
+        assert_eq!(posterior.objective.is_none(), failure.is_some());
+        if let Some(failure) = failure {
+            let message = &failure.message;
+            assert!(message.contains("of 64 closing draws"), "{message}");
+            assert!(!message.contains("residual variance is zero"), "{message}");
+        }
+    }
+    assert!(kept
+        .boundary_diagnostics
+        .iter()
+        .any(|line| line.contains("no estimate")));
 }
 
 #[test]

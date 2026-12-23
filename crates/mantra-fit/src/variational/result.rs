@@ -74,9 +74,12 @@ pub struct SubjectPosterior {
     pub subject: SubjectId,
     pub mean: Vec<f64>,
     pub covariance: Vec<Vec<f64>>,
-    /// The subject's term of the closing estimate, and its standard error.
-    pub objective: f64,
-    pub objective_standard_error: f64,
+    /// The subject's term of the closing estimate, and its standard error; absent for a subject
+    /// in `closing_failures`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_standard_error: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -93,11 +96,19 @@ pub struct VariationalFitResult {
     /// The bound at the reported point, estimated on draws no step read: a Monte Carlo estimate of
     /// a bound on the marginal negative log-likelihood, not that likelihood. Under a population
     /// prior it is `map(GaussianVariationalBound)`, the prior's negative log density added.
-    pub objective: f64,
-    pub objective_standard_error: f64,
-    /// The bound's two parts.
-    pub expected_observation: f64,
+    /// Absent, with its standard error and `expected_observation`, where a closing draw could not
+    /// be evaluated: the fit is kept and `closing_failures` names the subjects.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_standard_error: Option<f64>,
+    /// The bound's two parts, the divergence exact.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_observation: Option<f64>,
     pub divergence: f64,
+    /// Subjects with a closing draw that could not be evaluated, each with how many and why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub closing_failures: Vec<SubjectUpdateFailure>,
     /// The bound at the reported point on the run's own draws.
     pub training_objective: f64,
     /// The population prior and its parts of `objective` (issue #202).

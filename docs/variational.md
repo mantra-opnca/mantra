@@ -70,7 +70,9 @@ and counted, never averaged without that draw. With `fresh` draws the accepted p
 evaluated on each iteration's new set, and a set with a draw that cannot be evaluated is counted in
 `failed_draw_sets` and replaced whole, up to ten sets, before the run stops on `failed_evaluation`
 (at the start, before it is refused). The steps then follow the bound over the draws that can be
-evaluated, which a boundary diagnostic says; the closing estimate replaces nothing. A subject with no conditional Gaussian to start from
+evaluated, which a boundary diagnostic says. The closing estimate replaces nothing: where one of its
+draws fails, the fit is kept with no `objective`, and `closing_failures` names each subject and how
+many of its draws failed. A subject with no conditional Gaussian to start from
 starts at the prior and is named in `prior_started_subjects`.
 
 ## What a posterior step costs

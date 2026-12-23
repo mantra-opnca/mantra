@@ -177,7 +177,9 @@ schedule, optimizer and gradient route are five separate declarations; the route
 (`mantra_information::subject_gradient`: forward, network reverse or checkpointed adjoint, first order
 only) is runtime policy and is reported. Only `stationary` on fixed, moment-matched draws is
 converged; a trial point where any draw fails is refused and counted, never averaged without it, and a
-set of fresh draws that fails at the accepted point is counted and replaced whole (`failed_draw_sets`). The
+set of fresh draws that fails at the accepted point is counted and replaced whole (`failed_draw_sets`). A
+closing draw that fails is replaced by nothing: the fit is kept with no bound and `closing_failures` names
+the subjects. The
 natural gradient is the exact Fisher step in the posterior's own chart, so its zeros are the ordinary
 gradient's. The bound is never ranked against a Laplace value: one importance evaluation scores both. A
 population prior is added once, to `map(GaussianVariationalBound)`.

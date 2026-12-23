@@ -941,9 +941,9 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
                 terminal_reason: fit.stop.name().into(),
                 finite_accepted_point: fit.finite_accepted_point,
                 standing: StageStanding {
-                    objective: Some(fit.objective),
+                    objective: fit.objective,
                     total_subjects: fit.total_subjects,
-                    failed_subjects: 0,
+                    failed_subjects: fit.closing_failures.len(),
                     groups: None,
                 },
                 boundary_diagnostics: fit.boundary_diagnostics.clone(),
