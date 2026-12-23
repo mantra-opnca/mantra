@@ -11344,14 +11344,17 @@ unsplit (issues #129, #261)"
     let rsadj_plan = plan.clone();
     let rsadj_fixed = fixed.clone();
     let rsadj_random = random.clone();
-    let rsadj_param_at = param_id_at.clone();
-    let rsadj_chart = fixed_chart_derivative.clone();
+    // Resolved once: the closure is called at every backward step for every coordinate.
+    let rsadj_chart: Vec<f64> = param_id_at
+        .iter()
+        .map(|id| fixed_chart_derivative.get(id).copied().unwrap_or(1.0))
+        .collect();
     let rsadj_param_index: BTreeMap<SemanticId, usize> = param_id_at
         .iter()
         .enumerate()
         .map(|(k, id)| (id.clone(), k))
         .collect();
-    let rsadj_k_dim = rsadj_param_at.len();
+    let rsadj_k_dim = param_id_at.len();
     // Issue #136 round 2, increment 3: `fixed_map`/`random_map`'s one-hot derivative vectors
     // depend only on `rsadj_param_index`/`k_dim` (both fixed for the whole segment-solve), never
     // on `x`/`v` — round 1 deferred these as "genuinely call-varying" alongside `state_map`, but
@@ -11466,23 +11469,22 @@ unsplit (issues #129, #261)"
         // Issue #93: the forcing term only ever contributes to `dose_index`'s row (state-
         // independent, so never to any other row's own Jacobian) — its `d/d(theta_k)` folds into
         // `acc` the same way that row's tape derivative would have, before the chart rescale.
-        let forcing_derivatives = sum_transit_forcing(
-            &rsadj_transit_values,
-            k_dim,
-            &rsadj_transit_history,
-            dt_cutoff,
-            t,
-        )
-        .map(|value| value.derivatives)
-        .unwrap_or_else(|_| vec![f64::NAN; k_dim]);
         if let Some(target) = transit_index {
+            let forcing_derivatives = sum_transit_forcing(
+                &rsadj_transit_values,
+                k_dim,
+                &rsadj_transit_history,
+                dt_cutoff,
+                t,
+            )
+            .map(|value| value.derivatives)
+            .unwrap_or_else(|_| vec![f64::NAN; k_dim]);
             let v_dose = v[target];
             for k in 0..k_dim {
                 acc[k] += forcing_derivatives[k] * v_dose;
             }
         }
-        for (k, id) in rsadj_param_at.iter().enumerate() {
-            let chart = rsadj_chart.get(id).copied().unwrap_or(1.0);
+        for (k, chart) in rsadj_chart.iter().enumerate() {
             y[k] = -acc[k] * chart;
         }
         // The extra `dL/dy0` parameters do not enter the right-hand side; an inflow parameter
