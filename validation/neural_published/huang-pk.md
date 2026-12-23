@@ -46,6 +46,8 @@ The five ADC observations within 0.05 days of day 14 account for 55% of total ab
 error in the fixed-SD baseline. For instance, the arm A figure places 121.7 and 7.75 nM at
 days 13.972 and 13.981. A few hundredths of a day can put a point on the other side of a
 bolus. All observations retain their digitized times. The time band is a post-hoc diagnostic.
+A [post hoc rescoring](huang-sample-times.md) assigns each near-dose sample to a side of its
+dose from the article's sampling schedule.
 
 The combined error model improved TAb in arm A and free MMAE in arm B but increased mean
 error overall. That comparison changes the error assumption within the PK model. It does
