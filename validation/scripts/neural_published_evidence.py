@@ -420,7 +420,7 @@ def fit_all_effects(mantra, pooled, training, iterations, seed, timeout, threads
                       timeout, True, threads)
 
 
-def fit_saem(mantra, pooled, training, schedule, seed, timeout, threads=4, activation="relu"):
+def fit_saem(mantra, pooled, training, schedule, seed, timeout, threads=4, activation="relu", prior=None):
     """MANTRA's SAEM on nlmixr2's settings: its relative solver tolerance (1e-6), three chains, two proposals of each of three kernels, a
     burn-in at step one, then steps 1/k, and its annealing of the variances (0.95 an iteration,
     over the first three quarters of the burn-in). No marginal objective is evaluated: ten subjects cannot support 62 variances'."""
@@ -434,11 +434,13 @@ def fit_saem(mantra, pooled, training, schedule, seed, timeout, threads=4, activ
              "stationarity_test": False, "stationarity_tolerance": 0.01, "marginal_evaluation": False}
     if round(0.75 * burn_in):
         rules["annealing"] = {"iterations": round(0.75 * burn_in), "factor": 0.95}
-    return mantra.fit("mantra_saem", package, training,
+    name, under = ("mantra_saem", []) if prior is None else (
+        "mantra_saem_prior", ["--population-prior", mantra.write("residual_prior.json", prior)])
+    return mantra.fit(name, package, training,
                       ["--generic-ode-solver-value-only", "tsit45_jet",
                        "--generic-ode-rtol", "1e-6", "--optimizer", "saem",
                        "--population-objective", "stochastic-approximation-em",
-                       "--saem-request", mantra.write("saem_request.json", rules)],
+                       "--saem-request", mantra.write("saem_request.json", rules), *under],
                       timeout, True, threads)
 
 
@@ -502,7 +504,8 @@ def scorers(fits, activation="softplus"):
     """A scorer for every fit that ended with estimates; `activation` is MANTRA's fits' unit."""
     out = {}
     for name, effects in (("reduced", REDUCED), ("all_effects", reference.NAMES),
-                          ("mantra_saem", reference.NAMES), ("mechanistic", None)):
+                          ("mantra_saem", reference.NAMES), ("mantra_saem_prior", reference.NAMES),
+                          ("mechanistic", None)):
         fit = fits.get(name, {})
         if "estimates" in fit:
             p, omega = fit["estimates"]["parameters"], fit["estimates"]["omega"]
@@ -544,7 +547,8 @@ DOSE = 4.56  # mg/kg, near the subjects' mean; every split's typical curve is dr
 def one(task):
     """One split: every arm fitted on its training subjects and scored on the others. Both tools' 62
     effect fits start at the same pooled estimates; nlmixr2 also runs from the raw starting weights."""
-    binary, number, budget, key, subjects = task
+    binary, number, budget, key, subjects, *confirmation = task
+    prior = confirmation[0] if confirmation else None
     folder = WORK / f"full/{key}/split_{number:02d}"
     done = folder / "result.json"
     if done.exists():
@@ -559,19 +563,25 @@ def one(task):
                                       threads),
             "population": mantra.fit("population", models.scalar_package(values, "relu"), training,
                                      [*ADJOINT, "--max-iterations", str(budget["population"])], limit,
-                                     True, threads),
-            "nlmixr2_saem_raw_start": nlmixr2(folder, "saem_raw", values, reference.NAMES, training,
-                                              saem, limit)}
+                                     True, threads)}
+    if prior is None:
+        fits["nlmixr2_saem_raw_start"] = nlmixr2(folder, "saem_raw", values, reference.NAMES, training,
+                                                 saem, limit)
     pooled = fits["population"].get("estimates", {}).get("parameters")
     if pooled:
         start = [pooled[n] for n in reference.NAMES]
         fits["nlmixr2_saem"] = nlmixr2(folder, "saem", start, reference.NAMES, training,
                                        saem | RESIDUAL_START, limit)
-        fits["all_effects"] = fit_all_effects(mantra, pooled, training, budget["variational"], seed,
-                                              limit, threads, "relu")
         fits["mantra_saem"] = fit_saem(mantra, pooled, training, budget["saem"], seed, limit, threads)
+        if prior is None:
+            fits["all_effects"] = fit_all_effects(mantra, pooled, training, budget["variational"], seed,
+                                                  limit, threads, "relu")
+        else:
+            fits["mantra_saem_prior"] = fit_saem(mantra, pooled, training, budget["saem"], seed, limit,
+                                                 threads, prior=prior)
     else:
-        fits["nlmixr2_saem"] = fits["all_effects"] = fits["mantra_saem"] = NO_START
+        for name in ("nlmixr2_saem", "mantra_saem", "all_effects" if prior is None else "mantra_saem_prior"):
+            fits[name] = NO_START
     result = {"split": number, "seed": seed, "train": train, "held_out": held, "fits": fits,
               "scores": {}, "training_scores": {}, "curves": {}, "observations": testing}
     grid = np.linspace(0.05, 24.5, 100)
@@ -593,14 +603,14 @@ def score_typical(scorer, subjects):
     return {"mse": reference.mse(predicted, observed), "mrae": reference.mrae(predicted, observed)}
 
 
-def verdict(runs, declared):
+def verdict(runs, declared, tested=("mantra_saem", "all_effects")):
     """The declared rule for each of MANTRA's two fits of the network: in both evaluations, the median
     over splits of its error divided by each comparator's. A split without both scores is missing from
     the ratio and counted as failed."""
     failed = {name: sum("primary" not in r["scores"].get(name, {}) for r in runs)
-              for name in ("mantra_saem", "all_effects", "nlmixr2_saem", "mechanistic")}
+              for name in (*tested, "nlmixr2_saem", "mechanistic")}
     out = {}
-    for ours in ("mantra_saem", "all_effects"):
+    for ours in tested:
         found = {}
         for other in ("nlmixr2_saem", "mechanistic"):
             for evaluation in ("primary", "secondary"):
@@ -634,6 +644,56 @@ def full(args, _mantra, _folder):
     return report
 
 
+def confirmation(args):
+    """The residual prior on new splits, by arm A's rule: a section beside arm A's record."""
+    plan = STUDY / "predeclared.json"
+    declared = json.loads(plan.read_text())
+    if declared["status"] != "frozen":
+        raise SystemExit("predeclared.json is a draft")
+    arm, again = declared["arm_a"], declared["arm_a_confirmation"]
+    key = hashlib.sha256(Path(args.mantra).read_bytes() + plan.read_bytes()).hexdigest()[:12]
+    subjects = {s["id"]: s for s in theoph()}
+    tasks = [(args.mantra, n, arm["budget"], key, subjects, again["prior"]) for n in again["splits"]["numbers"]]
+    start = time.monotonic()
+    with concurrent.futures.ProcessPoolExecutor(args.workers) as pool:
+        runs = list(pool.map(one, tasks))
+    return stamp({}, ROOT) | {"runs": runs, "seconds": time.monotonic() - start,
+                              "verdict": verdict(runs, arm["rule"], ("mantra_saem_prior", "mantra_saem"))}
+
+
+def conventional_split(task):
+    """The two-compartment model on one of arm B's splits: [observed, predicted] of the hidden records,
+    in the order arm B's predictions have, or the reason there is none."""
+    binary, number, held, subjects = task
+    mantra = Mantra(binary, WORK / f"conventional/split_{number:02d}")
+    training = [s for i, s in sorted(subjects.items()) if i not in held]
+    fit = mantra.fit("mechanistic", models.mechanistic_package(), training,
+                     ["--optimizer", "bfgs", "--max-iterations", "300"], 600, False, 1)
+    if fit["status"] == "failed":
+        return {"split": number, "reason": fit["reason"]}
+    p = fit["estimates"]["parameters"]
+    scorer = mechanistic_scorer(p, fit["estimates"]["omega"], p["SIGMA_ADD"], p["SIGMA_PROP"])
+    pairs = []
+    try:
+        for s in (subjects[i] for i in held):
+            times, values = np.array(s["times"]), np.array(s["values"])
+            predicted, _ = scorer[1](s["dose"], times[:-3], values[:-3], times[-3:])
+            pairs += [[float(y), float(f)] for y, f in zip(values[-3:], predicted, strict=True)]
+    except (ArithmeticError, ValueError) as error:
+        return {"split": number, "reason": str(error)}
+    return {"split": number, "observed_and_predicted": pairs}
+
+
+def conventional(args):
+    """Added after arm B's result (predeclared.json says so): a compartment model on its 100 splits."""
+    held = json.loads((STUDY / "predeclared.json").read_text())["arm_b"]["splits"]["held_out"]
+    subjects = {s["id"]: s for s in theoph()}
+    tasks = [(args.mantra, n, [int(i) for i in (held[n] if isinstance(held, list) else held[str(n)])], subjects)
+             for n in range(len(held))]
+    with concurrent.futures.ProcessPoolExecutor(args.workers) as pool:
+        return stamp({}, ROOT) | {"splits": list(pool.map(conventional_split, tasks))}
+
+
 def arm_b(run_dir):
     """Arm B from its finished run directory, with a stamp of its own: it uses no MANTRA binary."""
     import neural_published_baaz as baaz
@@ -654,6 +714,8 @@ def main():
     parser.add_argument("--baaz-run", help="the directory of its finished run")
     parser.add_argument("--only-baaz", action="store_true",
                         help="full: add arm B to the recorded report and leave arm A as it was recorded")
+    parser.add_argument("--only", choices=("confirmation", "conventional"),
+                        help="full: run one later section and leave the rest of the report as recorded")
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
     if args.only_baaz:
@@ -663,6 +725,13 @@ def main():
         print(path)
         return
     os.environ.setdefault("OMP_NUM_THREADS", "1")
+    if args.only:
+        path = report_path(STUDY / "reports", "neural_published", "full")
+        found = {"confirmation": confirmation, "conventional": conventional}[args.only](args)
+        report = json.loads(path.read_text()) | {args.only: found}
+        path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
+        print(path)
+        return
     folder = WORK / args.mode
     folder.mkdir(parents=True, exist_ok=True)
     start = time.monotonic()

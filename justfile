@@ -3855,6 +3855,8 @@ neural-published-smoke *args:
 # Issue #448: the study itself, ten splits of theophylline fitted in MANTRA and nlmixr2 and scored on held-out subjects
 # (about 4 hours; needs R with nlmixr2). `--baaz-run DIR` adds arm B from its finished run directory;
 # with `--only-baaz` it leaves the recorded arm A as it is.
+# `--only confirmation` runs the residual prior on ten new splits, `--only conventional` the compartment model on arm
+# B's splits, each leaving the rest of the report as recorded.
 neural-published *args:
     cargo build --release -p mantra-cli
     python3 validation/scripts/neural_published_evidence.py --mode full --workers 3 {{args}}

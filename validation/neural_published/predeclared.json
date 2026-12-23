@@ -136,6 +136,62 @@
    "published": "the article's numbers are shown beside the results with no rule: its split is unknown"
   }
  },
+ "arm_a_confirmation": {
+  "why": "In the recorded ten splits MANTRA's SAEM lost splits to a proportional residual SD that went to zero: one early stop and three forecasts far off the data. A weak prior on the two residual SDs was chosen on split 8 and tried on splits 10 to 13, where it finished every split. This run tests it on splits no one has scored.",
+  "splits": {
+   "rule": "arm A's, at the next numbers",
+   "numbers": [
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  "fits": {
+   "mantra_saem_prior": "arm A's mantra_saem under a prior on SIGMA_ADD and SIGMA_PROP alone, so its target is map(StochasticApproximationEm); nothing else differs",
+   "mantra_saem": "arm A's, with no prior, on the same splits, so that the prior's own effect is seen",
+   "nlmixr2_saem": "arm A's, with no prior: nlmixr2 has none here",
+   "mechanistic": "arm A's",
+   "population": "arm A's"
+  },
+  "prior": {
+   "schema_version": "mantra.population-prior/v1alpha1",
+   "factors": [
+    {
+     "kind": "scalar",
+     "parameter": "SIGMA_ADD",
+     "measure": "natural",
+     "family": {
+      "kind": "lognormal",
+      "median": 0.5,
+      "gsd": 2.0
+     }
+    },
+    {
+     "kind": "scalar",
+     "parameter": "SIGMA_PROP",
+     "measure": "natural",
+     "family": {
+      "kind": "lognormal",
+      "median": 0.1,
+      "gsd": 2.0
+     }
+    }
+   ]
+  },
+  "budget": "arm A's",
+  "metrics": "arm A's",
+  "failures": "arm A's",
+  "rule": "arm A's, with a verdict for mantra_saem_prior and one for mantra_saem",
+  "seen_before_the_plan": "splits 8 and 10 to 13 under this prior; none of splits 14 to 23",
+  "seeds": "split number + 1"
+ },
  "arm_b": {
   "code": "the authors' repository at the later commit b4cad610bcdcd1026b58ef40d2a92150ea82411f, unmodified: the paper tag runs one split and stops before its metric",
   "splits": {
@@ -658,6 +714,11 @@
   },
   "rule": {
    "agreement": "the published value lies in the 95% split-resampling interval, or within 15% of the recomputed value: median absolute error 0.42, trimmed MSE 0.40, trimmed R squared 0.88 (within 0.03)"
+  },
+  "conventional_added_afterwards": {
+   "declared": "no: added on 2026-12-23, after arm B's result was known, and first run outside this plan",
+   "fit": "arm A's mechanistic model, LaplaceContinuous, bfgs, on each split's training subjects; a held-out subject's last three observations predicted at its conditional mode from its earlier ones",
+   "difference": "the article's encoder reads the earlier observations; a conditional mode uses the fitted population law. No rule is attached"
   }
  },
  "commands": {
