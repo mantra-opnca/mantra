@@ -80,6 +80,7 @@ def main():
                 **optimizer_catalog.sampler_exclusions(),
                 **optimizer_catalog.nonparametric_exclusions(),
                 **optimizer_catalog.penalized_exclusions(),
+                **optimizer_catalog.variational_exclusions(),
             },
             what=f"optimizer scaling tier {tier['tier']}",
         )

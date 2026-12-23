@@ -45,13 +45,15 @@ def default_first(local_only=False):
     which need a population prior and return draws, NPAG (issue #304), a stage that estimates a
     discrete mixing distribution and refuses a Laplace fit by name (issue #434: the optimizer
     benchmark recorded it as a failed arm in every case),
-    and the penalized fit (issue #368), which needs declared coefficient groups.
+    the penalized fit (issue #368), which needs declared coefficient groups,
+    and the variational stage (issue #55), which optimizes a bound and returns a stage result.
     """
     specs = [s for s in catalog()
              if not (local_only and s["family"] in ("population-search", "first-order-trust-region",
                                                     "expectation-maximization", "evaluation",
                                                     "posterior-sampling", "nonparametric",
-                                                    "penalized-proximal-newton"))]
+                                                    "penalized-proximal-newton",
+                                                    "variational-inference"))]
     return [s["name"] for s in specs if s["status"] == "default"] + [s["name"] for s in specs if s["status"] != "default"]
 
 
@@ -112,9 +114,16 @@ def penalized_exclusions(reason="a penalized fit (issue #368) needs declared gro
     return {spec["name"]: reason for spec in catalog() if spec["family"] == "penalized-proximal-newton"}
 
 
-def experimental_exclusions(reason="an experimental optimizer (issue #418: `ess`) is opt-in research, "
+def variational_exclusions(reason="the variational stage (issue #55) optimizes GaussianVariationalBound, "
+                           "a bound and never the marginal objective, and returns a stage result; "
+                           "its costs are measured in validation/neural_inference"):
+    """`require_accounted_for`'s exclusions for every variational optimizer, with one reason."""
+    return {spec["name"]: reason for spec in catalog() if spec["family"] == "variational-inference"}
+
+
+def experimental_exclusions(reason="an experimental optimizer (issue #418: `ess`; issue #55: `variational`) is opt-in research, "
                             "never a default; it is not benchmarked, and its own oracle and measurement "
-                            "are validation/global_start and the issue"):
+                            "are validation/global_start, validation/neural_inference and the issue"):
     """`require_accounted_for`'s exclusions for every experimental optimizer, with one reason."""
     return {spec["name"]: reason for spec in catalog() if spec["status"] == "experimental"}
 
