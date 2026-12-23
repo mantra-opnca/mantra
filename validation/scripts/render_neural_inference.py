@@ -125,6 +125,9 @@ def figures(report, assets, mode):
     assets.mkdir(parents=True, exist_ok=True)
 
     def save(figure, stem):
+        if mode == "smoke":
+            figure.text(0.5, 1.0, "SMOKE RUN: fits of a few steps, not a result", ha="center", va="bottom",
+                        fontsize=13, color=style.ORANGE)
         figure.savefig(asset_path(assets, stem, "png", mode), dpi=130, bbox_inches="tight")
         plt.close(figure)
 
