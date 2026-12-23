@@ -66,6 +66,8 @@ pub mod routes;
 mod seeding;
 mod skew_normal;
 mod special_functions;
+mod tape_reverse;
+pub use tape_reverse::TapeSweep;
 /// The special functions a population prior's scalar families need (issue #202): `ln Gamma`, the
 /// regularized incomplete beta function (the Student-t CDF) and `ln Phi`, the same routines the
 /// expression registry's leaves use; and the error function every other reader takes (issue #348).

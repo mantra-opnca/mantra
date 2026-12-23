@@ -10835,6 +10835,9 @@ its derivative is one-sided (issue #197)"
     }
 }
 
+/// The coordinates from which the adjoint's parameter product is a reverse sweep of the tape.
+const REVERSE_SWEEP_MIN_COORDINATES: usize = 64;
+
 /// Checkpointed discrete-adjoint (vector-Jacobian product) primitive for `generic_ode` (issue
 /// #129 round 1, the transpose/reverse-mode counterpart to issue #128's forward directional JVP):
 /// computes the exact gradient of a scalar linear functional of the predictions — here,
@@ -10863,8 +10866,9 @@ its derivative is one-sided (issue #197)"
 /// `(∂f/∂θ)^T v` (`rhs_sens_adjoint`) — are built the same way this module's other Newton `jac`
 /// preconditioners are: one forward-mode `ForwardValue` unit-tangent probe of
 /// `ExecutableModelPlan::ode_derivative_forward` per state/parameter column, assembled into the
-/// (small, state-count-sized) transpose product directly. No reverse-mode AD infrastructure is
-/// needed, and no dense trajectory-length Jacobian is ever built. `rhs_sens_adjoint` applies each
+/// (small, state-count-sized) transpose product directly, and no dense trajectory-length Jacobian is
+/// ever built. From `REVERSE_SWEEP_MIN_COORDINATES` coordinates on, `(∂f/∂θ)^T v` is one reverse
+/// sweep of the tape instead (`ExecutableModelPlan::ode_tape_transpose`). `rhs_sens_adjoint` applies each
 /// fixed parameter's chart-derivative factor (`ParameterDomain::coordinate_derivatives`) to its
 /// natural-scale transpose product before diffsol integrates it, mirroring how
 /// `solve_ode_segment`'s own `sens` closure applies the same factor on the forward-seeding side —
@@ -11488,9 +11492,74 @@ unsplit (issues #129, #261)"
         resolve_generic_ode_transit_values(ode, &rsadj_plan, &fixed_map, &random_map)?;
     let rsadj_transit_history = adjoint_transit_history.clone();
     let rsadj_timed = timed.clone();
+    // From this width on the tape's part is one reverse sweep (`ode_tape_transpose`), whose cost
+    // does not grow with the parameters, in place of a probe per parameter: the same product to
+    // rounding, so a narrower plan keeps the probe and its bits.
+    let rsadj_sweep = (rsadj_k_dim >= REVERSE_SWEEP_MIN_COORDINATES)
+        .then(|| plan.ode_tape_leaf_ids())
+        .flatten()
+        .and_then(|(fixed_ids, random_ids, state_ids)| {
+            let place = |ids: &[SemanticId]| -> Vec<Option<usize>> {
+                ids.iter()
+                    .map(|id| rsadj_param_index.get(id).copied())
+                    .collect()
+            };
+            let states: Vec<usize> = state_ids
+                .iter()
+                .map(|id| compartment_ids.iter().position(|c| c == id))
+                .collect::<Option<_>>()?;
+            let values = |ids: &[SemanticId], map: &BTreeMap<SemanticId, f64>| {
+                ids.iter()
+                    .map(|id| map.get(id).map(|v| ForwardValue::constant(*v, 0)))
+                    .collect::<Option<Vec<_>>>()
+            };
+            Some((
+                fixed_ids.to_vec(),
+                RefCell::new(values(fixed_ids, fixed)?),
+                values(random_ids, random)?,
+                (place(fixed_ids), place(random_ids), states),
+                RefCell::new(mantra_model::TapeSweep::default()),
+            ))
+        });
     let rhs_sens_adjoint = move |x: &A::V, _p: &A::V, t: f64, v: &A::V, y: &mut A::V| {
         let k_dim = rsadj_k_dim;
-        {
+        let swept = rsadj_sweep.as_ref().map(
+            |(ids, fixed_values, random_values, (at_fixed, at_random, states), sweep)| {
+                let mut fixed_values = fixed_values.borrow_mut();
+                if let Some((time, base)) = &rsadj_timed {
+                    for (id, value) in ids.iter().zip(fixed_values.iter_mut()) {
+                        if let Some(interpolator) = time.smooth.get(id) {
+                            value.value = interpolator.value_at(base + t);
+                        }
+                    }
+                }
+                let state: Vec<ForwardValue> = states
+                    .iter()
+                    .map(|&i| ForwardValue::constant(x[i], 0))
+                    .collect();
+                let cotangent: Vec<f64> = (0..n).map(|i| v[i]).collect();
+                let mut sweep = sweep.borrow_mut();
+                let done = rsadj_plan.ode_tape_transpose(
+                    &fixed_values,
+                    random_values,
+                    &state,
+                    &cotangent,
+                    &mut sweep,
+                );
+                if done.is_err() {
+                    return vec![f64::NAN; k_dim];
+                }
+                let mut acc = vec![0.0; k_dim];
+                let parts = at_fixed.iter().zip(sweep.fixed());
+                for (place, part) in parts.chain(at_random.iter().zip(sweep.random())) {
+                    if let Some(k) = place {
+                        acc[*k] += part;
+                    }
+                }
+                acc
+            },
+        );
+        if swept.is_none() {
             let mut state_map = rsadj_state_template.borrow_mut();
             for (i, id) in rsadj_compartments.iter().enumerate() {
                 if let Some(entry) = state_map.get_mut(id) {
@@ -11508,16 +11577,18 @@ unsplit (issues #129, #261)"
                 &now
             }
         };
-        let ok = tape_forward(
-            &rsadj_plan,
-            fixed_now,
-            &random_map,
-            &state_map,
-            &mut scratch,
-        )
-        .is_ok();
-        let mut acc = vec![0.0; k_dim];
-        for row in 0..n {
+        let ok = swept.is_none()
+            && tape_forward(
+                &rsadj_plan,
+                fixed_now,
+                &random_map,
+                &state_map,
+                &mut scratch,
+            )
+            .is_ok();
+        let rows = if swept.is_some() { 0 } else { n };
+        let mut acc = swept.unwrap_or_else(|| vec![0.0; k_dim]);
+        for row in 0..rows {
             let derivatives = if ok {
                 rsadj_plan.ode_tape_compartment(&scratch, row).ok()
             } else {

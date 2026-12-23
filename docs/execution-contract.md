@@ -548,6 +548,9 @@ derivative of every state per coordinate, so the cost grows with the number of c
 **checkpointed adjoint** (`RuntimePolicy.execution.ode_gradient = checkpointed_adjoint`,
 `--ode-gradient checkpointed_adjoint`) integrates the states alone, keeping checkpoints, and then
 solves one backward (adjoint) system per subject, whose cost does not grow with the coordinates.
+From 64 coordinates on (`REVERSE_SWEEP_MIN_COORDINATES`) the parameters' product along that solve
+is one reverse sweep of the right-hand side's tape; below it is one forward tangent per coordinate,
+the same product to rounding. The choice is structural and never changes within a fit.
 The engine primitive is `mantra_engine::conditional_nll_adjoint_gradient` (diffsol's BDF adjoint
 per chunk, chained across chunks); the population sum is
 `mantra_information::checkpointed_adjoint::population_checkpointed_adjoint_gradient`, which sums

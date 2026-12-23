@@ -161,6 +161,59 @@ fn the_checkpointed_adjoint_route_is_the_forward_gradient_of_a_neural_ode() {
     assert!(error.to_string().contains("network_reverse"), "{error}");
 }
 
+/// The hybrid model with 24 hidden units, past the width from which the adjoint sweeps its
+/// right-hand side in reverse instead of probing it once per parameter.
+#[test]
+fn the_adjoint_s_reverse_sweep_is_the_forward_gradient_of_a_wide_neural_ode() {
+    let width = 24;
+    let mut wide = document("neural_hybrid_ode.model.json");
+    let model = &mut wide["scientific_model"];
+    let mut slot = |name: String, value: f64| {
+        let parameter = serde_json::json!({"id": name, "value": value, "domain": "real",
+            "unit": {"symbol": "1"}, "role": "structural"});
+        let parameters = model["parameters"].as_array_mut().unwrap();
+        parameters.push(parameter);
+        serde_json::json!({ "parameter": name })
+    };
+    let mut draw = |name: &str, count: usize, size: f64| -> serde_json::Value {
+        (0..count)
+            .map(|i| {
+                slot(
+                    format!("WIDE_{name}_{i}"),
+                    size * mantra_types::math::sin(1.7 * i as f64 + 0.4),
+                )
+            })
+            .collect()
+    };
+    let (w1, b1) = (draw("W1", 2 * width, 0.8), draw("B1", width, 0.3));
+    let (w2, b2) = (draw("W2", width, 0.2), draw("B2", 1, 0.1));
+    let network = &mut model["networks"][0];
+    network.as_object_mut().unwrap().remove("initialization");
+    let layers = &mut network["layers"];
+    layers[0]["width"] = width.into();
+    layers[0]["weights"] = w1;
+    layers[0]["bias"] = b1;
+    layers[1]["weights"] = w2;
+    layers[1]["bias"] = b2;
+    let parameters = model["parameters"].as_array_mut().unwrap();
+    parameters.retain(|p| !p["id"].as_str().unwrap().starts_with("FLUX_"));
+
+    let population = population("neural_hybrid_ode.events.json");
+    let plan = mantra_engine::covariates::bind_series_backed_covariates(
+        plan_of(&wide),
+        &population.declarations,
+    )
+    .unwrap();
+    assert!(plan.fixed_parameter_ids.len() >= 64);
+    let mut solver = GenericOdeSolverPolicy::default();
+    solver.tolerances.rtol = 1e-10;
+    solver.tolerances.atol = 1e-12;
+    let (_, forward) = gradients(&plan, &population, None, solver);
+    let route = Some(SubjectGradientRoute::CheckpointedAdjoint);
+    let (_, adjoint) = gradients(&plan, &population, route, solver);
+    assert_agree("reverse sweep", &adjoint, &forward, 1e-6);
+}
+
 #[test]
 fn the_forward_route_is_the_central_difference_of_the_value_pass() {
     let plan = plan_of(&effect_input());
