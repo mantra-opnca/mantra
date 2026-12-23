@@ -1620,6 +1620,13 @@
    ],
    "seconds": 4185.7
   },
+  "neural-frozen-mode": {
+   "head": "60dc1f7ab6af58fe47eed942b868f2b8ff22562f",
+   "reports": [
+    "validation/neural_inference/reports/frozen_mode.json"
+   ],
+   "seconds": 518.6
+  },
   "neural-inference": {
    "head": "5123a450a0c93431650966bda87db8bc220d1dc1",
    "reports": [
