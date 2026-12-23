@@ -1,0 +1,22 @@
+{
+  "seed": 1,
+  "family": {
+    "kind": "structured"
+  },
+  "draws": 8,
+  "draw_rule": "fixed",
+  "schedule": {
+    "kind": "profiled",
+    "posterior_steps": 3
+  },
+  "posterior_optimizer": "natural_gradient",
+  "adam": {
+    "learning_rate": 0.01,
+    "final_learning_rate": 0.0005
+  },
+  "posterior_start": "laplace",
+  "iterations": 2,
+  "gradient_tolerance": 0.001,
+  "posterior_tolerance": 1e-05,
+  "evaluation_draws": 20
+}

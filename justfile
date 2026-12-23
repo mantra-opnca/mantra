@@ -1258,6 +1258,8 @@ stochastic-invariance-smoke:
     cargo test -p mantra-fit --test posterior_predictive the_same_at_every_thread_count
     cargo test -p mantra-fit --test posterior_shrinkage the_same_at_every_thread_count
     cargo test -p mantra-fit --test group_lasso_catalog
+    cargo test -p mantra-fit --test variational -- a_run_is_bitwise a_set_of_fresh_draws
+    cargo test -p mantra-fit --test amortized_variational an_amortized_run_in_batches
     cargo test -p mantra-cli --test saem_cli the_same_at_every_thread_count
     cargo test -p mantra-cli --test posterior_sampling_cli the_same_at_every_thread_count
     cargo test -p mantra-screening --test covariate_search_conditional
