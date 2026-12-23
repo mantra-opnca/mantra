@@ -668,6 +668,7 @@ fn dedicated_leaf(operation: &str, m: &str) -> Option<String> {
                 "add_population_mixture" => "add-mixture",
                 "remove_population_mixture" => "remove-mixture",
                 "add_network" => "add-network",
+                "apply_network" => "apply-network",
                 _ => return None,
             };
             format!("mantra model {leaf} --help")

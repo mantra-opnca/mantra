@@ -36,7 +36,7 @@ pub struct Target {
     /// The model package to edit; rewritten in place unless `--output` names another path.
     pub model: PathBuf,
     /// Write the edited package here and leave MODEL as it is.
-    #[arg(long)]
+    #[arg(long, alias = "out")]
     pub output: Option<PathBuf>,
     /// Print the report and write nothing.
     #[arg(long)]
@@ -366,6 +366,20 @@ pub enum ModelCommand {
         /// a small correction to the model around it; recorded with the recipe.
         #[arg(long, value_name = "GAIN")]
         init_output_gain: Option<f64>,
+    },
+    /// Inserts or replaces one network whose slots are stated, together with every expression that
+    /// calls it, from a `mantra.network-edit/v1alpha1` made against one named package (issue #447,
+    /// `docs/neural-networks.md`). Every slot is a constant or an existing parameter, so a network
+    /// of constants adds nothing to estimate. Refused by name, with nothing written: a base that
+    /// is not this package, a weight matrix the edit's checks do not confirm, a parameter shared
+    /// or a value read that the edit does not state, a call it does not name, and a result that
+    /// does not compile.
+    ApplyNetwork {
+        #[command(flatten)]
+        target: Target,
+        /// The `mantra.network-edit/v1alpha1`.
+        #[arg(long, value_name = "FILE")]
+        request: PathBuf,
     },
     /// Removes the population mixture, keeping one class's branch of every read (issue #176).
     RemoveMixture {
@@ -924,6 +938,7 @@ impl ModelCommand {
             Self::AddMixture { .. } => "model-add-mixture",
             Self::RemoveMixture { .. } => "model-remove-mixture",
             Self::AddNetwork { .. } => "model-add-network",
+            Self::ApplyNetwork { .. } => "model-apply-network",
             Self::AddOutput { .. } => "model-add-output",
             Self::RemoveOutput { .. } => "model-remove-output",
             Self::AddInput { .. } => "model-add-input",
@@ -1939,6 +1954,8 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                     "compiles": compiles,
                     "compile_error": compilation.compile_error,
                     "semantic_hash": compilation.semantic_hash,
+                    // The base an `apply-network` edit names (issue #447).
+                    "package_hash": package.canonical_digest().map_err(anyhow::Error::msg)?,
                     "notices": compilation.notices,
                     "status": authoring::package_status(&package)
                         .for_model(&model.display().to_string()),
@@ -2204,6 +2221,14 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                 init_output_gain,
             )?;
             edit(ctx, &target, vec![operation])
+        }
+        ModelCommand::ApplyNetwork { target, request } => {
+            let network = Box::new(super::read_json::<authoring::NetworkEdit>(&request)?);
+            edit(
+                ctx,
+                &target,
+                vec![TransformOperation::ApplyNetwork { edit: network }],
+            )
         }
         ModelCommand::RemoveMixture { target, keep } => edit(
             ctx,

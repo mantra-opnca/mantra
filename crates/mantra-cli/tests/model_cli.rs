@@ -1904,3 +1904,59 @@ fn reactions_are_declared_removed_and_derived_through_their_leaves() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// Issue #447: `apply-network` previews and writes one checked edit, `--out` names the candidate,
+/// a refusal leaves no file, and the written network adds nothing to estimate.
+#[test]
+fn apply_network_writes_a_candidate_or_nothing() {
+    let dir = scratch("apply-network");
+    let base = root().join("fixtures/one_compartment_oral.model.json");
+    let base = base.to_str().unwrap();
+    let script: Value = serde_json::from_slice(
+        &fs::read(root().join("validation/iwsp/fixtures/replay.proposals.json")).unwrap(),
+    )
+    .unwrap();
+    let mut request = script["proposals"][0]["edit"].clone();
+    assert_eq!(
+        json(&["model", "check", base])["package_hash"],
+        request["base_digest"]
+    );
+    let edit = dir.join("edit.json");
+    fs::write(&edit, request.to_string()).unwrap();
+    let edit = edit.to_str().unwrap();
+    let candidate = dir.join("candidate.model.json");
+    let out = candidate.to_str().unwrap();
+    let before = fs::read(base).unwrap();
+
+    let apply = [
+        "model",
+        "apply-network",
+        base,
+        "--request",
+        edit,
+        "--out",
+        out,
+    ];
+    let preview = json(&[&apply[..], &["--preview"]].concat());
+    assert!(!candidate.exists());
+    let digest = preview["result_digest"].as_str().unwrap();
+    let refusal = failure(&[&apply[..], &["--expect-digest", "0"]].concat());
+    assert!(refusal.contains("digest"), "{refusal}");
+    assert!(!candidate.exists());
+    let report = json(&[&apply[..], &["--expect-digest", digest]].concat());
+    assert_eq!(report["operations"][0]["kind"], "apply_network");
+    assert_eq!(fs::read(base).unwrap(), before);
+    let network = &json(&["inspect-model", out])["networks"][0];
+    assert_eq!(network["free_parameters"], 0);
+    assert_eq!(network["constant_slots"], 1);
+
+    // The candidate is no longer the edit's base.
+    let again = failure(&["model", "apply-network", out, "--request", edit]);
+    assert!(again.contains("the base is stale"), "{again}");
+    request["reads"] = serde_json::json!([]);
+    fs::write(edit, request.to_string()).unwrap();
+    fs::remove_file(&candidate).unwrap();
+    let unstated = failure(&apply);
+    assert!(unstated.contains("a call site reads `WT`"), "{unstated}");
+    assert!(!candidate.exists());
+}

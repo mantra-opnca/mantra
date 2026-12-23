@@ -8,6 +8,9 @@
 //! ([`SURROGATE_NAME`]), never a population objective; only a refit makes a population claim.
 //! `docs/effect-discovery.md` is the decision record.
 //!
+//! [`replay`] scores a scripted list of programmed networks (issue #447) through the same
+//! operations, fit and held-out density.
+//!
 //! This is not SINDy: no state derivative is regressed and no dynamical right-hand side is
 //! identified.
 
@@ -15,6 +18,7 @@ pub mod library;
 pub mod lower;
 pub mod proposal;
 pub mod refit;
+pub mod replay;
 pub mod request;
 pub mod sample;
 pub mod samples;
@@ -24,6 +28,7 @@ pub mod solve;
 pub use lower::*;
 pub use proposal::*;
 pub use refit::*;
+pub use replay::*;
 pub use request::*;
 pub use sample::*;
 pub use samples::*;

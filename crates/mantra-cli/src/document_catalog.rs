@@ -171,6 +171,30 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             mantra_api::effect_discovery::REFIT_REPORT_SCHEMA,
             "MANTRA effect refit report",
         ),
+        reg::<mantra_api::authoring::NetworkEdit>(
+            Role::Input,
+            "network-edit",
+            mantra_api::authoring::NETWORK_EDIT_SCHEMA,
+            "MANTRA network edit",
+        ),
+        reg::<mantra_api::effect_discovery::ReplayRequest>(
+            Role::Input,
+            "network-replay-request",
+            mantra_api::effect_discovery::REPLAY_REQUEST_SCHEMA,
+            "MANTRA network replay request",
+        ),
+        reg::<mantra_api::effect_discovery::NetworkProposals>(
+            Role::Input,
+            "network-proposals",
+            mantra_api::effect_discovery::NETWORK_PROPOSALS_SCHEMA,
+            "MANTRA network proposals",
+        ),
+        reg::<mantra_api::effect_discovery::ReplayReport>(
+            Role::Output,
+            "network-replay-report",
+            mantra_api::effect_discovery::REPLAY_REPORT_SCHEMA,
+            "MANTRA network replay report",
+        ),
         reg::<mantra_api::aggregation::request::PopulationDescription>(
             Role::Input,
             "population-description",

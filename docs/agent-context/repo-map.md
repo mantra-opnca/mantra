@@ -420,7 +420,10 @@ crates/
                        bootstrap of the units (`select.rs`), the proposal document (`proposal.rs`),
                        lowering by authoring operations (`lower.rs`) and the refit with comparators
                        and held-out folds (`refit.rs`); `mantra propose-effect
-                       folds|sample|propose|lower|refit`
+                       folds|sample|propose|lower|refit`; and (#447) the scripted replay of programmed
+                       networks (`replay.rs`, `mantra propose-effect replay`, docs/neural-networks.md):
+                       `mantra-authoring`'s `network_edit.rs` applied per trial, each fit and held-out
+                       density journaled through `mantra-interop`'s checkpoint
   mantra-aggregation   aggregate contributions derived from an individual model (#207, research,
                        docs/aggregate-integration.md, `mantra aggregate check|moments|evaluate|fit|simulate`):
                        the population description and request (`request.rs`), their resolution against

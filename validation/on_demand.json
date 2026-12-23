@@ -1312,6 +1312,9 @@
   },
   "adppk-binding": {
    "class": "core"
+  },
+  "iwsp-replay": {
+   "class": "record"
   }
  }
 }

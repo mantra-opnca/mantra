@@ -1,0 +1,323 @@
+{
+  "$defs": {
+    "CallSite": {
+      "description": "Where an expression sits.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "individual_parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The derivative of a `generic_ode` state.",
+          "properties": {
+            "kind": {
+              "const": "derivative",
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An output port of the model's interface.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "output",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "HeldOutDensityRequest": {
+      "additionalProperties": false,
+      "description": "How the density is sampled.",
+      "properties": {
+        "effect_draws": {
+          "description": "Random-effect draws per parameter draw (per subject).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "minimum_effective_sample_size": {
+          "description": "The least effective sample size a subject's weights may have for the report to be\nqualified.",
+          "format": "double",
+          "type": "number"
+        },
+        "proposal": {
+          "$ref": "#/$defs/ImportanceProposal"
+        },
+        "proposal_scale": {
+          "default": 1.0,
+          "description": "A multiplier on the proposal's scale.",
+          "format": "double",
+          "type": "number"
+        },
+        "schema_version": {
+          "description": "Always [`HELD_OUT_DENSITY_REQUEST_SCHEMA`].",
+          "type": "string"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "thin": {
+          "default": 1,
+          "description": "Every `thin`-th retained draw of a posterior sample is read, from each chain's first.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "seed",
+        "effect_draws",
+        "proposal",
+        "minimum_effective_sample_size"
+      ],
+      "type": "object"
+    },
+    "ImportanceProposal": {
+      "description": "The proposal's family.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A multivariate Student's t with this many degrees of freedom (more than two, so that it\nhas a covariance to be scaled by).",
+          "properties": {
+            "degrees_of_freedom": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "student_t",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "degrees_of_freedom"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A multivariate normal.",
+          "properties": {
+            "kind": {
+              "const": "normal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "NetworkLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "layers": {
+          "description": "Dense layers, the output layer included.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "nonzero_slots": {
+          "description": "Slots that are not the constant zero.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "units": {
+          "description": "Units over every layer.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "layers",
+        "units",
+        "nonzero_slots"
+      ],
+      "type": "object"
+    },
+    "ReplayFit": {
+      "additionalProperties": false,
+      "description": "The `LaplaceContinuous` fit of the baseline and of every candidate.",
+      "properties": {
+        "max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "parameters": {
+          "description": "The population parameters estimated. Every other one, and every parameter a network slot\nnames, is held at the parent's value.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "random_effect_blocks": {
+          "description": "The random-effect blocks whose covariance is estimated; the others are held.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "parameters",
+        "max_iterations"
+      ],
+      "type": "object"
+    },
+    "ReplaySelection": {
+      "additionalProperties": false,
+      "description": "The rule that chooses among scored candidates, in nats summed over the visible subjects.",
+      "properties": {
+        "minimum_gain": {
+          "description": "The least gain over the baseline that is worth a network.",
+          "format": "double",
+          "type": "number"
+        },
+        "tie_margin": {
+          "description": "Candidates this close to the best are tied: the fewest nonzero slots, then the lowest\npackage digest, is taken.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "minimum_gain",
+        "tie_margin"
+      ],
+      "type": "object"
+    },
+    "SubjectSplit": {
+      "additionalProperties": false,
+      "description": "Every subject of the events, in exactly one part.",
+      "properties": {
+        "hidden": {
+          "description": "Scored once, after the choice.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "train": {
+          "description": "Fitted.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "visible": {
+          "description": "Scored after each fit; what the choice is made on.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "train",
+        "visible",
+        "hidden"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.network-replay-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What every proposal is held to, fixed before the first one is read.",
+  "properties": {
+    "call_sites": {
+      "description": "The expressions a proposal may write.",
+      "items": {
+        "$ref": "#/$defs/CallSite"
+      },
+      "type": "array"
+    },
+    "fit": {
+      "$ref": "#/$defs/ReplayFit"
+    },
+    "limits": {
+      "$ref": "#/$defs/NetworkLimits"
+    },
+    "network": {
+      "description": "The one network a proposal may declare.",
+      "type": "string"
+    },
+    "parent_digest": {
+      "description": "The parent package's digest (`package_hash` of `mantra model check`).",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.network-replay-request/v1alpha1"
+    },
+    "scoring": {
+      "$ref": "#/$defs/HeldOutDensityRequest",
+      "description": "The density the visible and the hidden subjects are scored by."
+    },
+    "selection": {
+      "$ref": "#/$defs/ReplaySelection"
+    },
+    "split": {
+      "$ref": "#/$defs/SubjectSplit"
+    },
+    "trials": {
+      "description": "Attempts, whatever becomes of each.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "parent_digest",
+    "network",
+    "call_sites",
+    "limits",
+    "trials",
+    "split",
+    "fit",
+    "scoring",
+    "selection"
+  ],
+  "title": "MANTRA network replay request",
+  "type": "object"
+}

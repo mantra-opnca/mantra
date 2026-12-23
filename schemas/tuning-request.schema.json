@@ -521,6 +521,64 @@
         }
       ]
     },
+    "CallSite": {
+      "description": "Where an expression sits.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "individual_parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The derivative of a `generic_ode` state.",
+          "properties": {
+            "kind": {
+              "const": "derivative",
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An output port of the model's interface.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "output",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "CategoricalComparison": {
       "description": "The comparison [`Expression::CategoricalSelect`] applies between a categorical covariate's\nresolved label and a literal (issue #187, Stage 3). Only equality/inequality — a declared\nlabel set has no ordering, unlike [`SelectComparison`]'s numeric `gt`/`ge`.",
       "enum": [
@@ -4488,6 +4546,15 @@
       ],
       "type": "object"
     },
+    "LayerKind": {
+      "description": "A layer's kind. Only `dense` executes; the others are named so a model that declares one is\nrefused by name.",
+      "enum": [
+        "dense",
+        "dropout",
+        "batch_norm"
+      ],
+      "type": "string"
+    },
     "LinearAlgebraFunction": {
       "description": "Which matrix function an `Expression::LinearAlgebra` computes.",
       "oneOf": [
@@ -5498,6 +5565,175 @@
         }
       ]
     },
+    "NetworkAction": {
+      "oneOf": [
+        {
+          "const": "insert",
+          "description": "The model declares no network of this id.",
+          "type": "string"
+        },
+        {
+          "const": "replace",
+          "description": "The model declares one; it is replaced whole, and a parameter that only it read is removed.",
+          "type": "string"
+        }
+      ]
+    },
+    "NetworkCallSite": {
+      "additionalProperties": false,
+      "description": "An expression that calls the network.",
+      "properties": {
+        "expression": {
+          "$ref": "#/$defs/Expression",
+          "description": "The site's whole expression after the edit."
+        },
+        "site": {
+          "$ref": "#/$defs/CallSite"
+        }
+      },
+      "required": [
+        "site",
+        "expression"
+      ],
+      "type": "object"
+    },
+    "NetworkCheck": {
+      "additionalProperties": false,
+      "description": "The network's outputs at one point.",
+      "properties": {
+        "at": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Each input's value, in its declared unit.",
+          "type": "object"
+        },
+        "expect": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Outputs, each in its declared unit.",
+          "type": "object"
+        },
+        "tolerance": {
+          "description": "The largest absolute difference accepted, in the output's unit.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "at",
+        "expect",
+        "tolerance"
+      ],
+      "type": "object"
+    },
+    "NetworkDeclaration": {
+      "additionalProperties": false,
+      "description": "One declared network.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "initialization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NetworkInitialization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the parameter weights' initial values were drawn, if they were drawn by the recipe."
+        },
+        "inputs": {
+          "description": "The ordered inputs a call binds positionally.",
+          "items": {
+            "$ref": "#/$defs/NetworkInput"
+          },
+          "type": "array"
+        },
+        "layers": {
+          "description": "The layers in order; the last one's width is the number of outputs. One layer with an\nidentity activation is a linear map (zero hidden layers).",
+          "items": {
+            "$ref": "#/$defs/NetworkLayer"
+          },
+          "type": "array"
+        },
+        "outputs": {
+          "description": "One entry per unit of the last layer, in order.",
+          "items": {
+            "$ref": "#/$defs/NetworkOutput"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "inputs",
+        "layers",
+        "outputs"
+      ],
+      "type": "object"
+    },
+    "NetworkEdit": {
+      "additionalProperties": false,
+      "description": "One network inserted or replaced with its call sites (issue #447).",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/NetworkAction"
+        },
+        "base_digest": {
+          "description": "The SHA-256 of the canonical JSON of the package the edit was made against\n(`package_hash` of `mantra model check`). Another package is refused.",
+          "type": "string"
+        },
+        "calls": {
+          "description": "Every expression of the edited model that calls the network, each as it is to read.",
+          "items": {
+            "$ref": "#/$defs/NetworkCallSite"
+          },
+          "type": "array"
+        },
+        "checks": {
+          "description": "What the network returns at declared inputs. Required to tell a weight matrix from its\ncolumn-major reading wherever the two differ.",
+          "items": {
+            "$ref": "#/$defs/NetworkCheck"
+          },
+          "type": "array"
+        },
+        "network": {
+          "$ref": "#/$defs/NetworkDeclaration",
+          "description": "The whole declaration, every slot a constant or an existing parameter. A drawn network is\n`add_network`'s: an `initialization` is refused here."
+        },
+        "reads": {
+          "description": "What the call sites' expressions read: ids, and `time` or another clock by its operator.\nMust hold everything they read that the expressions they replace did not.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "shared_parameters": {
+          "description": "The parameters named by a slot and read anywhere else too (another slot, another network,\nan expression). Any other sharing is refused.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "base_digest",
+        "action",
+        "network",
+        "calls"
+      ],
+      "type": "object"
+    },
     "NetworkHiddenLayer": {
       "additionalProperties": false,
       "description": "One hidden layer of a network `add_network` writes (issue #56).",
@@ -5514,6 +5750,37 @@
       "required": [
         "width",
         "activation"
+      ],
+      "type": "object"
+    },
+    "NetworkInitialization": {
+      "additionalProperties": false,
+      "description": "The recipe a network's parameter weights were drawn from: the method, the seed, and the\nSHA-256 of the drawn values ([`initial_values`]), which a fit's later estimates never change.\nBiases are drawn as zero.",
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "method": {
+          "$ref": "#/$defs/InitializationMethod"
+        },
+        "output_gain": {
+          "description": "A factor on the output layer's draws (issue #103), so a network can start as a small\ncorrection to the model around it while its hidden units keep the method's scale (the\noutput layer drawn at the method's scale starts a network as a random function of order\none). Finite and non-negative; absent is 1, and keeps a package's bytes and hash.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "method",
+        "seed",
+        "digest"
       ],
       "type": "object"
     },
@@ -5541,6 +5808,53 @@
         "unit",
         "center",
         "scale"
+      ],
+      "type": "object"
+    },
+    "NetworkLayer": {
+      "additionalProperties": false,
+      "description": "One dense layer.",
+      "properties": {
+        "activation": {
+          "$ref": "#/$defs/Activation"
+        },
+        "bias": {
+          "description": "`width` slots, or none for a layer without bias.",
+          "items": {
+            "$ref": "#/$defs/WeightSlot"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/LayerKind"
+        },
+        "skip_from": {
+          "description": "An identity skip added after the activation: `0` is the input coordinates, `l` the output\nof layer `l` (1-based, an earlier layer), of the same width.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "weights": {
+          "description": "`width * fan_in` slots, row-major: unit `j`'s weight on input `k` is `j * fan_in + k`.",
+          "items": {
+            "$ref": "#/$defs/WeightSlot"
+          },
+          "type": "array"
+        },
+        "width": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "width",
+        "activation",
+        "weights"
       ],
       "type": "object"
     },
@@ -10185,6 +10499,24 @@
             "seed"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Inserts or replaces one network whose slots are stated, together with every expression\nthat calls it, against a named base package (issue #447). Refused whole, unlike the other\noperations, where the result does not compile.",
+          "properties": {
+            "edit": {
+              "$ref": "#/$defs/NetworkEdit"
+            },
+            "kind": {
+              "const": "apply_network",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "edit"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -10274,6 +10606,36 @@
         "symbol"
       ],
       "type": "object"
+    },
+    "WeightSlot": {
+      "description": "A weight or bias slot: a population parameter, or a declared constant (a frozen weight).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "constant": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "constant"
+          ],
+          "type": "object"
+        }
+      ]
     }
   },
   "$id": "mantra.tuning-request/v1alpha1",

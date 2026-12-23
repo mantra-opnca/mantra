@@ -519,6 +519,12 @@ pub enum TransformOperation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         output_gain: Option<f64>,
     },
+    /// Inserts or replaces one network whose slots are stated, together with every expression
+    /// that calls it, against a named base package (issue #447). Refused whole, unlike the other
+    /// operations, where the result does not compile.
+    ApplyNetwork {
+        edit: Box<crate::network_edit::NetworkEdit>,
+    },
 }
 
 /// A population parameter split into one parameter per mixture class.
@@ -561,6 +567,7 @@ impl TransformOperation {
             Self::AddPopulationMixture { .. } => "add_population_mixture",
             Self::RemovePopulationMixture { .. } => "remove_population_mixture",
             Self::AddNetwork { .. } => "add_network",
+            Self::ApplyNetwork { .. } => "apply_network",
             Self::AddOutput { .. } => "add_output",
             Self::RemoveOutput { .. } => "remove_output",
             Self::AddInput { .. } => "add_input",

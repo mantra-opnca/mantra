@@ -594,6 +594,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-fit --test iterative_two_stage`); `just iterative-two-stage` (about 6 s, run by `just validation`)"
   },
   {
+    "dir": "iwsp",
+    "evidence": "Issue #447 (research): a smoke of the scripted replay of programmed networks (`mantra propose-effect replay`) on 24 synthetic subjects: a script that reaches every outcome of a trial, the choice on visible subjects and one reading of the hidden ones. No evidence for a covariate effect, and no agent.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-effect-discovery --test network_replay`, over the same fixtures); the page by `just iwsp-replay`"
+  },
+  {
     "dir": "jobs",
     "evidence": "Detached jobs change no byte of a result (issue #189, Stage 2): a fit and a simulation run directly, as a job submitted from the CLI, under the workspace's off-screen monitor, from R and through a project step, every result file hashed and compared across modes.",
     "tier": "on demand",

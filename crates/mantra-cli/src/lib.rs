@@ -3707,7 +3707,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 135] = [
+        let cases: [(&str, &[&str]); 137] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4066,6 +4066,14 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "effect-refit-report.schema.json",
                 &["validation/sindy_effect_functions/fixtures/covariate.refit-report.json"],
+            ),
+            (
+                "network-replay-request.schema.json",
+                &["validation/iwsp/fixtures/replay.request.json"],
+            ),
+            (
+                "network-replay-report.schema.json",
+                &["validation/iwsp/reports/replay_smoke.json"],
             ),
             (
                 "causal-er-request.schema.json",
