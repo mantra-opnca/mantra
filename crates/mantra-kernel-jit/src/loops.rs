@@ -224,15 +224,22 @@ thread_local! {
     static WORKSPACE: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
 }
 
+/// Runs `run` with at least `size` numbers of this thread's own, whose values are left over.
+pub(crate) fn with_workspace<R>(size: usize, run: impl FnOnce(&mut [f64]) -> R) -> R {
+    WORKSPACE.with(|workspace| {
+        let mut workspace = workspace.borrow_mut();
+        if workspace.len() < size {
+            workspace.resize(size, 0.0);
+        }
+        run(&mut workspace)
+    })
+}
+
 impl RunnableProgram for CompiledLoops {
     fn run(&self, inputs: &[f64], outputs: &mut [f64]) -> bool {
         assert_eq!(inputs.len(), self.inputs, "the program's input count");
         assert_eq!(outputs.len(), self.outputs, "the program's output count");
-        WORKSPACE.with(|workspace| {
-            let mut workspace = workspace.borrow_mut();
-            if workspace.len() < self.workspace {
-                workspace.resize(self.workspace, 0.0);
-            }
+        with_workspace(self.workspace, |workspace| {
             let mut run = |block: &CompiledBlock, from: usize, to: usize| {
                 debug_assert_eq!(block.columns.len(), block.pointers.len());
                 // SAFETY: every load and store lies in its array at every iteration

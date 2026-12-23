@@ -419,7 +419,8 @@ A `generic_ode` tape is that case, and it is recorded the same way:
   fourth-order pass of a fit's default uncertainty, which walks the call with the weights held.
   A body longer than `BLOCK_OPERATIONS` is compiled in parts, because register allocation takes
   more than linear time; the parts of one iteration run before the next iteration starts, so what
-  they hand over takes one place for all iterations.
+  they hand over takes one place for all iterations. A program without loops is cut at the same
+  length, into functions run in turn; its values pass through a workspace whose places are reused.
 
 Compiled tapes hold the walk's bits on every `generic_ode` package of the repository and are
 faster in every solve that evaluates one (about 1.7x at the value and 1.25x at the first-order
