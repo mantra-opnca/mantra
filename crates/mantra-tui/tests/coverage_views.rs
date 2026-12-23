@@ -924,7 +924,7 @@ fn plot(
                 x_window: window,
             },
             &theme,
-        )
+        );
     })
 }
 

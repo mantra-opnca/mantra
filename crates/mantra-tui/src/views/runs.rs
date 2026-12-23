@@ -33,6 +33,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     };
     let block = panel("runs", Some(context), focused, theme);
     let inner_width = area.width.saturating_sub(4) as usize;
+    let mut heights: Vec<u16> = Vec::with_capacity(visible.len());
     let items: Vec<ListItem> = visible
         .iter()
         .map(|&index| {
@@ -112,6 +113,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
                     ),
                 ]));
             }
+            heights.push(lines.len() as u16);
             ListItem::new(lines)
         })
         .collect();
@@ -122,4 +124,15 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         .highlight_symbol(theme.glyph("▸ ", "> "));
     let mut state = ListState::default().with_selected(selected_position);
     frame.render_stateful_widget(list, area, &mut state);
+    // Where each listed run was drawn, from the offset the list settled on.
+    let mut rows = app.regions.run_rows.borrow_mut();
+    let bottom = area.bottom().saturating_sub(1);
+    let mut y = area.y + 1;
+    for (&index, &height) in visible.iter().zip(&heights).skip(state.offset()) {
+        if y >= bottom {
+            break;
+        }
+        rows.push((y, (y + height).min(bottom), index));
+        y += height;
+    }
 }

@@ -18,6 +18,17 @@ fn every_key_maps_to_its_action_and_a_release_or_a_mouse_event_to_none() {
     let table: Vec<(Event, Action)> = vec![
         (key(KeyCode::Char('c'), ctrl), Action::Quit),
         (key(KeyCode::Char('p'), ctrl), Action::FocusPalette),
+        (key(KeyCode::Char('a'), ctrl), Action::Home),
+        (key(KeyCode::Char('e'), ctrl), Action::End),
+        (key(KeyCode::Char('u'), ctrl), Action::KillLine),
+        (key(KeyCode::Char('w'), ctrl), Action::KillWord),
+        (key(KeyCode::Left, ctrl), Action::WordLeft),
+        (key(KeyCode::Right, KeyModifiers::ALT), Action::WordRight),
+        (key(KeyCode::Char('b'), KeyModifiers::ALT), Action::WordLeft),
+        (
+            key(KeyCode::Char('f'), KeyModifiers::ALT),
+            Action::WordRight,
+        ),
         (key(KeyCode::Tab, none), Action::FocusNext),
         (key(KeyCode::BackTab, none), Action::FocusPrev),
         (key(KeyCode::Up, none), Action::Up),
@@ -46,15 +57,33 @@ fn every_key_maps_to_its_action_and_a_release_or_a_mouse_event_to_none() {
     assert_eq!(action_for(key(KeyCode::Char('z'), ctrl)), None);
     assert_eq!(action_for(Event::FocusGained), None);
     assert_eq!(action_for(Event::FocusLost), None);
-    assert_eq!(
+    // The primary button and the wheel are actions at the pointer's cell; a move, a drag, a
+    // release and the other buttons are nothing.
+    let mouse = |kind| {
         action_for(Event::Mouse(MouseEvent {
-            kind: MouseEventKind::Down(MouseButton::Left),
-            column: 1,
-            row: 1,
+            kind,
+            column: 7,
+            row: 3,
             modifiers: none,
-        })),
-        None
+        }))
+    };
+    assert_eq!(
+        mouse(MouseEventKind::Down(MouseButton::Left)),
+        Some(Action::Click(7, 3))
     );
+    assert_eq!(mouse(MouseEventKind::ScrollUp), Some(Action::WheelUp(7, 3)));
+    assert_eq!(
+        mouse(MouseEventKind::ScrollDown),
+        Some(Action::WheelDown(7, 3))
+    );
+    for kind in [
+        MouseEventKind::Moved,
+        MouseEventKind::Drag(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+        MouseEventKind::Down(MouseButton::Right),
+    ] {
+        assert_eq!(mouse(kind), None, "{kind:?}");
+    }
 }
 
 #[test]

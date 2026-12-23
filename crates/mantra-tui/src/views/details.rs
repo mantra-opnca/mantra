@@ -1234,7 +1234,13 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     // A pane with more below than it shows says so, and how to reach it.
     let rows = area.height.saturating_sub(2) as usize;
     let width = area.width.saturating_sub(2).max(1) as usize;
-    let lines = super::wrap_lines(lines(app), width);
+    let mut lines = super::wrap_lines(lines(app), width);
+    *app.regions.details_text.borrow_mut() = super::text_of(&lines);
+    super::mark_matches(
+        &mut lines,
+        app.search_mark(crate::app::SearchTarget::Details),
+        &app.theme,
+    );
     let max_scroll = lines.len().saturating_sub(rows);
     app.scroll_max.details.set(max_scroll as u16);
     let scroll = (app.details_scroll as usize).min(max_scroll);
@@ -1257,4 +1263,5 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         .block(block)
         .scroll((scroll as u16, 0));
     frame.render_widget(paragraph, area);
+    super::scrollbar(frame, area, max_scroll, scroll, &app.theme);
 }

@@ -603,6 +603,40 @@ or `.html` for a figure with a 3-D scene whose plotset records the page), its by
 manifest. The terminal does not draw a 3-D scene: its panel says so, and the export is how to see one. The figure view is on the `v` ring once a figure is
 shown.
 
+## Paging, search, the mouse and the palette's line
+
+`PgUp` and `PgDn` move one page of the focused panel, a page being the rows that panel shows less
+one kept for context; `Home`/`End` and `g`/`G` are the first and the last row or line, in every
+list, table, text page and overlay (in the palette `g` is a letter). A table's corner says `row N
+of M`, and a pane whose text overflows carries a scrollbar on its right border.
+
+`/` searches the focused panel. In a table (events, simulated or residual records, the
+comparison's rows) it moves the cursor between the rows whose text holds what is typed; in a
+text pane (the details, a model, request or result page, the help) it scrolls between the lines
+that match and marks them, the current one reversed. The search is typed in the palette's box,
+which says `match N of M`; `Enter` or `↓` is the next match, `↑` the previous, `Esc` closes the
+search and leaves the panel where it is, and `Tab` closes it and moves on. Every other key is
+text while it is open. In the runs `/` is the run filter (`search TEXT`), as before; the
+monitor's progress records have no text search and say so. A search moves a cursor or a scroll
+offset and filters nothing: no row leaves a table.
+
+The mouse is on by default (`--no-mouse` starts without it; `mouse on|off`, or `mouse` to
+toggle). A click focuses the panel under it and selects what it is on: a run in the list (the
+`select` command, journaled with the source `mouse`), a table row, the plot marker whose x is
+nearest the column clicked, a palette suggestion (filled, never run) or a footer key hint (what
+its key does). The wheel scrolls what is under the pointer without moving the focus. A click
+outside the help or the diagnostic record closes it. While the workspace has the mouse the
+terminal's own text selection needs the terminal's modifier (often `Shift`; `Option` in macOS
+Terminal and iTerm2); `mouse off` gives it back. Mouse reporting is switched off on every exit,
+a panic included. A `--script` writes a click as `click:COLxROW` and the wheel as
+`wheel-up:COLxROW` and `wheel-down:COLxROW`.
+
+In the palette, `↑` with nothing typed recalls the commands run before, older each press, and
+`↓` comes back to the empty line (a command run twice in a row is one entry); `Ctrl+A` and
+`Ctrl+E` are the line's start and end, `Ctrl+U` deletes to the start, `Ctrl+W` deletes the word
+before the cursor, and `Ctrl` or `Alt` with `←` `→` (or `Alt+B`, `Alt+F`) move by word. A line
+longer than the box shows the part around the cursor.
+
 ## Keys and commands
 
 `Tab`/`Shift+Tab` cycle palette → runs → plot → events → details (in the palette, `Tab` first
@@ -622,7 +656,7 @@ touched), `M` the model's listing, then its map (arrows scroll it). The commands
 `request`, `set --FLAG [VALUE...]`, `unset --FLAG`, `submit [again] [--profile PATH]`, `sync`,
 `retrieve`, `project LEAF ARGS...`, `@TEXT` or `ask TEXT`, `accept N`, `reject N|all`, `agent`,
 `runs`, `events`, `plot observations|timeline|fit|
-simulation|residuals|shrinkage|result|next|prev`, `stage NAME|next|prev`, `details`, `monitor`, `subject ID|next|prev|all`,
+simulation|residuals|shrinkage|result|next|prev`, `stage NAME|next|prev`, `mouse [on|off]`, `details`, `monitor`, `subject ID|next|prev|all`,
 `endpoint NAME|next|prev|all`, `replicate N|next|prev|all`, `residual KIND [time|prediction]`, `curves record|trace`, `log`, `labels`,
 `window FROM TO|all`,
 `jobs [ROOT]`, `result`, `cancel`, `detach`, `mark [clear]`, `compare [with|estimates|spectrum|subjects|

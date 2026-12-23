@@ -22,6 +22,8 @@ const KEY: usize = 14;
 /// One row of the strip, with the subject it names where it names one.
 pub struct CompareRow {
     pub subject: Option<String>,
+    /// What the row is of (a parameter, an eigenvalue's index, a subject), for a search.
+    pub label: String,
     pub cells: Vec<Cell<'static>>,
 }
 
@@ -61,6 +63,7 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
                 let delta = other.and_then(|o| percent(o.estimate, parameter.estimate));
                 rows.push(CompareRow {
                     subject: None,
+                    label: app.shown(&parameter.id),
                     cells: vec![
                         Cell::from(app.shown(&parameter.id)),
                         Cell::from(fmt_num(parameter.estimate)),
@@ -81,6 +84,7 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
                 {
                     rows.push(CompareRow {
                         subject: None,
+                        label: app.shown(&parameter.id),
                         cells: vec![
                             Cell::from(app.shown(&parameter.id)),
                             dash(),
@@ -136,6 +140,7 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
             let rows = (0..a.len().max(b.len()))
                 .map(|i| CompareRow {
                     subject: None,
+                    label: i.to_string(),
                     cells: vec![
                         Cell::from(i.to_string()),
                         Cell::from(opt(a.get(i).map(|p| p.0))),
@@ -179,6 +184,7 @@ pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
                     };
                     CompareRow {
                         subject: Some(subject.clone()),
+                        label: subject.clone(),
                         cells: vec![
                             Cell::from(clip(&subject, 16)),
                             Cell::from(opt(a)),
@@ -292,6 +298,11 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         } else {
             theme.accent()
         });
+    app.regions.strip_rows.set(crate::app::RowSpan {
+        y: area.y + 2,
+        first: start,
+        count: end - start,
+    });
     let mut state = TableState::default().with_selected(Some(cursor - start));
     frame.render_stateful_widget(table, area, &mut state);
 }

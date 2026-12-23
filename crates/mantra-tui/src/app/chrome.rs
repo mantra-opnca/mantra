@@ -18,16 +18,19 @@ impl App {
             1 + suggestion_rows,
             self.status_lines(area.width as usize).len() as u16,
         );
+        self.regions.reset();
         self.render_header(frame, frame_layout.header);
         self.render_palette(frame, frame_layout.palette, suggestion_rows);
         let body = layout::body(frame_layout.body, self.focus.column());
         if let Some(navigator) = body.navigator {
+            self.regions.runs.set(navigator);
             views::runs::render(frame, navigator, self);
         }
         if let Some(main) = body.main {
             self.render_main(frame, main);
         }
         if let Some(inspector) = body.inspector {
+            self.regions.details.set(inspector);
             if self.view == MainView::Monitor
                 && self.selected_entry().and_then(|e| e.progress()).is_some()
             {
@@ -37,19 +40,31 @@ impl App {
                     self.focus == Focus::Details,
                     &self.theme,
                 );
-                let lines = views::wrap_lines(
+                let mut lines = views::wrap_lines(
                     views::monitor::inspector_lines(self),
                     inspector.width.saturating_sub(2) as usize,
+                );
+                *self.regions.details_text.borrow_mut() = views::text_of(&lines);
+                views::mark_matches(
+                    &mut lines,
+                    self.search_mark(SearchTarget::Details),
+                    &self.theme,
                 );
                 let max_scroll = lines
                     .len()
                     .saturating_sub(inspector.height.saturating_sub(2) as usize)
                     as u16;
                 self.scroll_max.details.set(max_scroll);
-                let paragraph = Paragraph::new(lines)
-                    .block(block)
-                    .scroll((self.details_scroll.min(max_scroll), 0));
+                let scroll = self.details_scroll.min(max_scroll);
+                let paragraph = Paragraph::new(lines).block(block).scroll((scroll, 0));
                 frame.render_widget(paragraph, inspector);
+                views::scrollbar(
+                    frame,
+                    inspector,
+                    max_scroll as usize,
+                    scroll as usize,
+                    &self.theme,
+                );
             } else {
                 views::details::render(frame, inspector, self);
             }
@@ -80,36 +95,45 @@ impl App {
             return;
         }
         if let MainView::Model(view) = self.view {
+            self.regions.plot.set(area);
             views::model::render(frame, area, self, view);
             return;
         }
         if self.view == MainView::Request {
+            self.regions.plot.set(area);
             views::request::render(frame, area, self);
             return;
         }
         if self.view == MainView::Agent {
+            self.regions.plot.set(area);
             views::agent::render(frame, area, self);
             return;
         }
         if self.view == MainView::Result {
+            self.regions.plot.set(area);
             views::stage::render(frame, area, self);
             return;
         }
         let (plot_area, strip) = layout::main_split(area);
+        self.regions.plot.set(plot_area);
+        self.regions.strip.set(strip);
         match self.plot_spec() {
-            Some(spec) => views::plot::render(
-                frame,
-                plot_area,
-                &spec,
-                views::plot::PlotOptions {
-                    // A spec that declares a log axis is drawn on one; `l` toggles it off.
-                    log_y: self.log_y != (spec.y.scale == AxisScale::Log10),
-                    cursor: self.plot_cursor_for(&spec),
-                    normalize_per_series: self.view == MainView::FitTrace,
-                    focused: self.focus == Focus::Plot,
-                    x_window: self.window_for(&spec),
-                },
-                &self.theme,
+            Some(spec) => self.regions.plot_geometry.set(
+                views::plot::render(
+                    frame,
+                    plot_area,
+                    &spec,
+                    views::plot::PlotOptions {
+                        // A spec that declares a log axis is drawn on one; `l` toggles it off.
+                        log_y: self.log_y != (spec.y.scale == AxisScale::Log10),
+                        cursor: self.plot_cursor_for(&spec),
+                        normalize_per_series: self.view == MainView::FitTrace,
+                        focused: self.focus == Focus::Plot,
+                        x_window: self.window_for(&spec),
+                    },
+                    &self.theme,
+                )
+                .map(|(canvas, x)| PlotGeometry { canvas, x }),
             ),
             None => {
                 let block = views::panel("plot", None, self.focus == Focus::Plot, &self.theme);
@@ -265,6 +289,35 @@ impl App {
             keys,
             (area.width as usize).saturating_sub(status.chars().count() + 2),
         );
+        // Each hint shown whole is a place to click: the same thing its key does.
+        self.regions.footer_y.set(area.y);
+        let mut column = area.x + 1;
+        let mut hints = self.regions.hints.borrow_mut();
+        for (part, hint) in keys.split(['│', '|']).zip([
+            Hint::Quit,
+            Hint::Help,
+            Hint::Palette,
+            Hint::NextPanel,
+            Hint::Back,
+            Hint::NextView,
+            Hint::Back,
+        ]) {
+            let width = part.chars().count() as u16;
+            let text = part.trim();
+            let known = match hint {
+                Hint::Quit => text == "q quit",
+                Hint::Help => text == "? help",
+                Hint::Palette => text == "Ctrl+P palette",
+                Hint::NextPanel => text == "Tab panel",
+                Hint::NextView => text == "v view",
+                Hint::Back => text == "Esc back",
+            };
+            if known {
+                hints.push((column, column + width, hint));
+            }
+            column += width + 1;
+        }
+        drop(hints);
         let status_span = Span::styled(status.clone(), theme.state(self.status_kind));
         let pad =
             (area.width as usize).saturating_sub(keys.chars().count() + status.chars().count() + 2);
@@ -302,7 +355,7 @@ impl App {
             key(format!("1 {} {SUGGESTION_ROWS}", g("…", "to")), "palette, its list shown and nothing typed: fill that row's command"),
             key(format!("{} {} j k", g("↑", "up"), g("↓", "down")), "move in a list, scroll the details or this help"),
             key("Esc".into(), "every subject while one is selected, else the palette (in the palette: clear, then leave)"),
-            key("/".into(), "search the runs"),
+            key("/".into(), "search the focused panel (rows or text); in the runs, filter them"),
             key("r".into(), "re-read every opened path"),
             key("q  Ctrl+C".into(), "quit; a running job is not touched"),
             Line::from(""),
@@ -337,6 +390,14 @@ impl App {
             key("compare with".into(), "compare the reference A with the selected run"),
             key("compare open B".into(), "one run of the pair on its own; C returns to the comparison where it was left"),
             key("report".into(), "a diagnostic record of this screen, to show someone what happened"),
+            Line::from(""),
+            Line::from(Span::styled("Search, paging, the mouse and the palette's line", theme.title())),
+            key("/".into(), "its rows (events, records, comparison) or its text (details, a model, request or result page, this help)"),
+            key("  in a search".into(), "type the text; Enter or down: next match, up: previous, Esc: close where it is"),
+            key("PgUp PgDn".into(), "a page of the focused panel, by its own height"),
+            key("Home End  g G".into(), "the first and the last row or line"),
+            key("mouse".into(), "click: focus a panel and select the run, row, plot marker, suggestion or footer key under it; wheel: scroll what is under the pointer. `mouse off` (or --no-mouse) leaves it to the terminal; while on, the terminal's own selection needs its modifier (often Shift; Option on macOS)"),
+            key("palette editing".into(), "up with nothing typed: the commands run before, older each press; Ctrl+A Ctrl+E: line start and end; Ctrl+U: delete to the start; Ctrl+W: delete a word; Ctrl or Alt with left and right: by word"),
             Line::from(""),
             Line::from(Span::styled("Commands", theme.title())),
         ]);
@@ -444,7 +505,13 @@ impl App {
 
     pub(super) fn render_help(&self, frame: &mut Frame, area: Rect) {
         let width = area.width.saturating_sub(2).clamp(1, 110);
-        let lines = self.help_lines(width.saturating_sub(2) as usize);
+        let mut lines = self.help_lines(width.saturating_sub(2) as usize);
+        *self.regions.help_text.borrow_mut() = views::text_of(&lines);
+        views::mark_matches(
+            &mut lines,
+            self.search_mark(SearchTarget::Help),
+            &self.theme,
+        );
         let visible = area.height.saturating_sub(4) as usize;
         let last = lines.len().saturating_sub(visible);
         self.scroll_max.help.set(last as u16);
@@ -498,6 +565,8 @@ impl App {
             Paragraph::new(lines).block(block).scroll((scroll, 0)),
             popup,
         );
+        self.regions.overlay.set(popup);
+        views::scrollbar(frame, popup, max_scroll as usize, scroll as usize, theme);
         max_scroll
     }
 }

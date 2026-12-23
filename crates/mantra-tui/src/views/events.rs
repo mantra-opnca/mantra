@@ -157,17 +157,27 @@ fn value_text(record: &EventRecord) -> String {
     }
 }
 
+/// A record's row as text, for a search over the table.
+pub fn row_text(record: &EventRecord) -> String {
+    format!(
+        "{} {} {} {} {} {}",
+        record.subject.0,
+        fmt_num(record.time),
+        record_state(record).0,
+        value_text(record),
+        record.endpoint.as_ref().map(|e| e.0.as_str()).unwrap_or(""),
+        record.source_row
+    )
+}
+
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let theme = &app.theme;
     let focused = app.focus == Focus::Events;
     let records = app.filtered_records();
+    let place = super::row_of(app.events_cursor, records.len());
     let context = match &app.subject {
-        Some(subject) => format!(
-            "subject {subject} {} {} records",
-            theme.glyph("·", "-"),
-            records.len()
-        ),
-        None => format!("{} records", records.len()),
+        Some(subject) => format!("subject {subject} {} {place}", theme.glyph("·", "-")),
+        None => place,
     };
     let block = panel("events", Some(context), focused, theme);
     if records.is_empty() {
@@ -228,6 +238,11 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         } else {
             theme.accent()
         });
+    app.regions.strip_rows.set(crate::app::RowSpan {
+        y: area.y + 2,
+        first: start,
+        count: end - start,
+    });
     let mut state = TableState::default().with_selected(Some(cursor - start));
     frame.render_stateful_widget(table, area, &mut state);
 }

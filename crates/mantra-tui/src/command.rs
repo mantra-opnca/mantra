@@ -117,6 +117,13 @@ pub const COMMANDS: &[CommandSpec] = &[
         requires_argument: false,
     },
     CommandSpec {
+        id: "mouse",
+        title: "mouse",
+        description: "turn the mouse on or off in the workspace; off, the terminal's own text selection works as it does anywhere",
+        argument: Some("on|off"),
+        requires_argument: false,
+    },
+    CommandSpec {
         id: "stage",
         title: "stage",
         description: "show one stage of a pipeline's result, by its id, under the pipeline's page",
@@ -428,6 +435,8 @@ pub struct Palette {
     pub suggestions: Vec<Suggestion>,
     pub selected: usize,
     pub history: Vec<String>,
+    /// The history entry the input shows while the arrows walk it; any edit leaves it.
+    pub history_at: Option<usize>,
     /// Rows beyond the commands, listed after them: opened artifacts and paths, set by the
     /// workspace before each `refresh`.
     pub extras: Vec<Suggestion>,
@@ -448,18 +457,21 @@ impl Palette {
             suggestions: Vec::new(),
             selected: 0,
             history: Vec::new(),
+            history_at: None,
             extras: Vec::new(),
             matcher: Matcher::new(Config::DEFAULT),
         }
     }
 
     pub fn insert(&mut self, c: char) {
+        self.history_at = None;
         self.input.insert(self.cursor, c);
         self.cursor += c.len_utf8();
     }
 
     pub fn paste(&mut self, text: &str) {
         let text: String = text.chars().filter(|c| !c.is_control()).collect();
+        self.history_at = None;
         self.input.insert_str(self.cursor, &text);
         self.cursor += text.len();
     }
@@ -509,6 +521,77 @@ impl Palette {
         self.input.clear();
         self.cursor = 0;
         self.selected = 0;
+        self.history_at = None;
+    }
+
+    /// Deletes from the line's start to the cursor.
+    pub fn kill_line(&mut self) {
+        self.input.drain(..self.cursor);
+        self.cursor = 0;
+        self.history_at = None;
+    }
+
+    /// Where the word before the cursor starts: past the blanks before the cursor, then past
+    /// the word's own characters.
+    fn word_start(&self) -> usize {
+        let before = &self.input[..self.cursor];
+        let trimmed = before.trim_end();
+        trimmed
+            .char_indices()
+            .rev()
+            .find(|(_, c)| c.is_whitespace())
+            .map(|(i, c)| i + c.len_utf8())
+            .unwrap_or(0)
+    }
+
+    /// Where the word at or after the cursor ends.
+    fn word_end(&self) -> usize {
+        let after = &self.input[self.cursor..];
+        let blanks = after.len() - after.trim_start().len();
+        after[blanks..]
+            .char_indices()
+            .find(|(_, c)| c.is_whitespace())
+            .map(|(i, _)| self.cursor + blanks + i)
+            .unwrap_or(self.input.len())
+    }
+
+    /// Deletes the word before the cursor.
+    pub fn kill_word(&mut self) {
+        let start = self.word_start();
+        self.input.drain(start..self.cursor);
+        self.cursor = start;
+        self.history_at = None;
+    }
+
+    pub fn word_left(&mut self) {
+        self.cursor = self.word_start();
+    }
+
+    pub fn word_right(&mut self) {
+        self.cursor = self.word_end();
+    }
+
+    /// Walks the history: `-1` to the entry before the one shown (the latest from an empty
+    /// line), `1` to the one after, and past the latest back to an empty line. False where
+    /// there is nothing that way.
+    pub fn recall(&mut self, step: isize) -> bool {
+        let next = match (self.history_at, step) {
+            (None, s) if s < 0 => self.history.len().checked_sub(1),
+            (None, _) => return false,
+            (Some(0), s) if s < 0 => return false,
+            (Some(at), s) if s < 0 => Some(at - 1),
+            (Some(at), _) if at + 1 < self.history.len() => Some(at + 1),
+            (Some(_), _) => None,
+        };
+        match next {
+            Some(at) => {
+                let text = self.history[at].clone();
+                self.set(&text);
+                self.history_at = Some(at);
+            }
+            None => self.clear(),
+        }
+        true
     }
 
     pub fn set(&mut self, text: &str) {
@@ -674,9 +757,11 @@ impl Palette {
     }
 
     pub fn remember(&mut self) {
-        if !self.input.trim().is_empty() {
+        // A command run twice in a row is one entry to walk past.
+        if !self.input.trim().is_empty() && self.history.last() != Some(&self.input) {
             self.history.push(self.input.clone());
         }
+        self.history_at = None;
     }
 }
 

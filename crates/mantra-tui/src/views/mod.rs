@@ -273,16 +273,30 @@ pub fn render_page(
     lines: Vec<Line<'static>>,
     app: &crate::app::App,
 ) {
-    let lines = wrap_lines(lines, area.width.saturating_sub(2) as usize);
+    let mut lines = wrap_lines(lines, area.width.saturating_sub(2) as usize);
     let visible = area.height.saturating_sub(2) as usize;
     let max_scroll = lines.len().saturating_sub(visible) as u16;
     app.scroll_max.page_rows.set(max_scroll);
     app.scroll_max.page_columns.set(0);
+    *app.regions.page_text.borrow_mut() = text_of(&lines);
+    mark_matches(
+        &mut lines,
+        app.search_mark(crate::app::SearchTarget::Page),
+        &app.theme,
+    );
+    let scroll = app.model_scroll.0.min(max_scroll);
     frame.render_widget(
         ratatui::widgets::Paragraph::new(lines)
             .block(block)
-            .scroll((app.model_scroll.0.min(max_scroll), 0)),
+            .scroll((scroll, 0)),
         area,
+    );
+    scrollbar(
+        frame,
+        area,
+        max_scroll as usize,
+        scroll as usize,
+        &app.theme,
     );
 }
 
@@ -305,4 +319,73 @@ pub fn empty_style() -> Style {
 
 pub fn blank_area(area: Rect) -> bool {
     area.width < 3 || area.height < 3
+}
+
+/// Where a table's cursor is among its rows, for the panel's corner.
+pub fn row_of(cursor: usize, count: usize) -> String {
+    if count == 0 {
+        "0 records".to_string()
+    } else {
+        format!("row {} of {count}", cursor.min(count - 1) + 1)
+    }
+}
+
+/// Marks the lines a search matches: the one it is on reversed, the others in the accent.
+pub fn mark_matches(
+    lines: &mut [Line<'static>],
+    mark: Option<(String, Option<usize>)>,
+    theme: &Theme,
+) {
+    let Some((query, current)) = mark else {
+        return;
+    };
+    for (index, line) in lines.iter_mut().enumerate() {
+        if !line.to_string().to_lowercase().contains(&query) {
+            continue;
+        }
+        let style = if current == Some(index) {
+            theme
+                .accent()
+                .add_modifier(ratatui::style::Modifier::REVERSED)
+        } else {
+            theme.accent()
+        };
+        for span in &mut line.spans {
+            span.style = style;
+        }
+    }
+}
+
+/// The plain text of each line, as a search reads a page.
+pub fn text_of(lines: &[Line<'static>]) -> Vec<String> {
+    lines.iter().map(Line::to_string).collect()
+}
+
+/// A scrollbar on the right border of `area`, drawn only where the content overflows.
+pub fn scrollbar(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    max_scroll: usize,
+    scroll: usize,
+    theme: &Theme,
+) {
+    if max_scroll == 0 || area.height < 4 {
+        return;
+    }
+    let bar =
+        ratatui::widgets::Scrollbar::new(ratatui::widgets::ScrollbarOrientation::VerticalRight)
+            .begin_symbol(None)
+            .end_symbol(None)
+            .track_symbol(Some(theme.glyph("│", "|")))
+            .thumb_symbol(theme.glyph("█", "#"))
+            .style(theme.dim());
+    let mut state = ratatui::widgets::ScrollbarState::new(max_scroll + 1).position(scroll);
+    frame.render_stateful_widget(
+        bar,
+        area.inner(ratatui::layout::Margin {
+            vertical: 1,
+            horizontal: 0,
+        }),
+        &mut state,
+    );
 }

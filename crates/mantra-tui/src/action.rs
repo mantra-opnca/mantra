@@ -20,6 +20,17 @@ pub enum Action {
     Escape,
     Backspace,
     Delete,
+    /// The palette's line editing: delete to the line's start, delete the word before the
+    /// cursor, move a word left or right.
+    KillLine,
+    KillWord,
+    WordLeft,
+    WordRight,
+    /// A press of the primary mouse button at a column and row of the screen.
+    Click(u16, u16),
+    /// A turn of the wheel with the pointer at a column and row.
+    WheelUp(u16, u16),
+    WheelDown(u16, u16),
     /// A printable character: typed into the palette, or a shortcut elsewhere.
     Char(char),
     /// A bracketed paste, one action however long.
@@ -54,6 +65,13 @@ impl Action {
             Self::Escape => "escape".into(),
             Self::Backspace => "backspace".into(),
             Self::Delete => "delete".into(),
+            Self::KillLine => "kill-line".into(),
+            Self::KillWord => "kill-word".into(),
+            Self::WordLeft => "word-left".into(),
+            Self::WordRight => "word-right".into(),
+            Self::Click(x, y) => format!("click:{x}x{y}"),
+            Self::WheelUp(x, y) => format!("wheel-up:{x}x{y}"),
+            Self::WheelDown(x, y) => format!("wheel-down:{x}x{y}"),
             Self::Tick => "tick".into(),
             Self::Char(',') => return None,
             Self::Char(c) => format!("char:{c}"),
@@ -84,6 +102,10 @@ impl Action {
             "escape" | "esc" => Self::Escape,
             "backspace" => Self::Backspace,
             "delete" => Self::Delete,
+            "kill-line" => Self::KillLine,
+            "kill-word" => Self::KillWord,
+            "word-left" => Self::WordLeft,
+            "word-right" => Self::WordRight,
             "tick" => Self::Tick,
             "wait-agent" => Self::WaitAgent(None),
             other => {
@@ -93,6 +115,17 @@ impl Action {
                     Self::WaitAgent(Some(rest.parse().ok()?))
                 } else if let Some(rest) = other.strip_prefix("type:") {
                     Self::Paste(rest.to_string())
+                } else if let Some((name, at)) = ["click:", "wheel-up:", "wheel-down:"]
+                    .iter()
+                    .find_map(|prefix| Some((*prefix, other.strip_prefix(prefix)?)))
+                {
+                    let (x, y) = at.split_once('x')?;
+                    let (x, y) = (x.parse().ok()?, y.parse().ok()?);
+                    match name {
+                        "click:" => Self::Click(x, y),
+                        "wheel-up:" => Self::WheelUp(x, y),
+                        _ => Self::WheelDown(x, y),
+                    }
                 } else {
                     let rest = other.strip_prefix("resize:")?;
                     let (w, h) = rest.split_once('x')?;

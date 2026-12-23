@@ -288,6 +288,19 @@ impl App {
                 self.help = true;
                 self.help_scroll = 0;
             }
+            // With nothing typed and no list shown, Up walks back through what was run; while
+            // an entry is shown the arrows keep walking.
+            Action::Up
+                if (self.palette.input.is_empty() && !self.palette_list
+                    || self.palette.history_at.is_some())
+                    && self.palette.recall(-1) =>
+            {
+                self.refresh_palette();
+            }
+            Action::Down if self.palette.history_at.is_some() => {
+                self.palette.recall(1);
+                self.refresh_palette();
+            }
             Action::Enter | Action::Up | Action::Down
                 if self.palette.input.trim().is_empty() && !self.palette_list =>
             {
@@ -343,6 +356,16 @@ impl App {
                 self.palette.delete();
                 self.refresh_palette();
             }
+            Action::KillLine => {
+                self.palette.kill_line();
+                self.refresh_palette();
+            }
+            Action::KillWord => {
+                self.palette.kill_word();
+                self.refresh_palette();
+            }
+            Action::WordLeft => self.palette.word_left(),
+            Action::WordRight => self.palette.word_right(),
             Action::Left => self.palette.left(),
             Action::Right => self.palette.right(),
             Action::Home => self.palette.cursor = 0,
@@ -375,11 +398,59 @@ impl App {
         let [input_area, suggestions_area] =
             Layout::vertical([Constraint::Length(1), Constraint::Length(suggestion_rows)])
                 .areas(inner);
+        self.regions.palette.set(area);
+        self.regions.suggestion_rows.set(RowSpan::default());
+        if let Some((typed, hint)) = self.search_line() {
+            // A panel's search is typed here, with where it stands beside it.
+            let width = input_area.width as usize;
+            let typed = clip(&typed, width.saturating_sub(1));
+            let used = typed.chars().count();
+            let hint = clip(&hint, width.saturating_sub(used + 2));
+            let pad = width.saturating_sub(used + hint.chars().count() + 1);
+            frame.render_widget(
+                Paragraph::new(Line::from(vec![
+                    Span::styled(typed, theme.accent()),
+                    Span::raw(" ".repeat(pad)),
+                    Span::styled(hint, theme.dim()),
+                ])),
+                input_area,
+            );
+            frame.set_cursor_position(Position::new(
+                (input_area.x + used as u16).min(input_area.right().saturating_sub(1)),
+                input_area.y,
+            ));
+            return;
+        }
+        // A line longer than the box shows the part around the cursor.
+        let room = (input_area.width as usize).saturating_sub(3).max(1);
+        let before = self.palette.input[..self.palette.cursor].chars().count();
+        let total = self.palette.input.chars().count();
+        let skipped = if total > room {
+            before.saturating_sub(room - 1).min(total - room)
+        } else {
+            0
+        };
+        let shown_input: String = self
+            .palette
+            .input
+            .chars()
+            .skip(skipped)
+            .take(room)
+            .collect();
         let mut spans = vec![
-            Span::styled("> ", theme.accent()),
-            Span::raw(self.palette.input.clone()),
+            Span::styled(
+                if skipped > 0 {
+                    theme.glyph("‹ ", "< ")
+                } else {
+                    "> "
+                },
+                theme.accent(),
+            ),
+            Span::raw(shown_input),
         ];
-        if !focused {
+        if total > room {
+            // No hint or ghost beside a line that fills the box.
+        } else if !focused {
             let back = match (self.subject.is_some(), theme.glyphs) {
                 (true, true) => " · Esc all subjects",
                 (true, false) => " - Esc all subjects",
@@ -393,10 +464,10 @@ impl App {
                     "up/down left/right scroll - set --FLAG VALUE - unset --FLAG - submit"
                 }
                 (Focus::Plot | Focus::Events, true) if matches!(self.view, MainView::Model(_)) => {
-                    "↑↓ ←→ scroll · Home top · M listing/map · v view"
+                    "↑↓ ←→ scroll · / search · Home top · M listing/map · v view"
                 }
                 (Focus::Plot | Focus::Events, false) if matches!(self.view, MainView::Model(_)) => {
-                    "up/down left/right scroll - Home top - M listing/map - v view"
+                    "up/down left/right scroll - / search - Home top - M listing/map - v view"
                 }
                 (Focus::Runs, true) => {
                     "↑↓ select · Enter details · / search · v view · n/p subject · q quit"
@@ -404,16 +475,18 @@ impl App {
                 (Focus::Runs, false) => {
                     "up/down select - Enter details - / search - v view - n/p subject - q quit"
                 }
-                (Focus::Events, true) => "↑↓ records · Enter select subject · n/p subject",
-                (Focus::Events, false) => "up/down records - Enter select subject - n/p subject",
+                (Focus::Events, true) => "↑↓ records · / search · Enter select subject · n/p subject",
+                (Focus::Events, false) => {
+                    "up/down records - / search - Enter select subject - n/p subject"
+                }
                 (Focus::Plot, true) => {
                     "←→ cursor · +/- zoom · </> pan · 0 reset · v view · o/t/f/s/e views · l log"
                 }
                 (Focus::Plot, false) => {
                     "left/right cursor - +/- zoom - </> pan - 0 reset - v view - o/t/f/s/e views - l log"
                 }
-                (Focus::Details, true) => "↑↓ scroll",
-                (Focus::Details, false) => "up/down scroll",
+                (Focus::Details, true) => "↑↓ PgUp PgDn scroll · / search · g G top and end",
+                (Focus::Details, false) => "up/down PgUp PgDn scroll - / search - g G top and end",
                 (Focus::Palette, _) => "",
             };
             let used: usize = 2 + self.palette.input.chars().count();
@@ -444,8 +517,7 @@ impl App {
         }
         frame.render_widget(Paragraph::new(Line::from(spans)), input_area);
         if focused {
-            let cursor_x =
-                input_area.x + 2 + self.palette.input[..self.palette.cursor].chars().count() as u16;
+            let cursor_x = input_area.x + 2 + (before - skipped) as u16;
             frame.set_cursor_position(Position::new(
                 cursor_x.min(input_area.right().saturating_sub(1)),
                 input_area.y,
@@ -504,6 +576,11 @@ impl App {
                     Line::from(spans)
                 })
                 .collect();
+            self.regions.suggestion_rows.set(RowSpan {
+                y: suggestions_area.y,
+                first,
+                count: lines.len(),
+            });
             frame.render_widget(Paragraph::new(lines), suggestions_area);
         }
     }

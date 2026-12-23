@@ -65,6 +65,57 @@ pub fn keys(app: &App) -> Vec<(&str, usize)> {
     Vec::new()
 }
 
+/// Every listed record as lower-cased text, for a search over the strip.
+pub fn texts(app: &App) -> Vec<String> {
+    let Some(entry) = app.selected_entry() else {
+        return Vec::new();
+    };
+    if let Some(report) = entry.simulation() {
+        return report
+            .records
+            .iter()
+            .filter(|r| {
+                app.subject.as_ref().is_none_or(|s| &r.subject.0 == s)
+                    && app.replicate.is_none_or(|k| r.replicate == k)
+            })
+            .map(|r| {
+                format!(
+                    "{} {} {} {} {} {} {}",
+                    r.replicate,
+                    r.subject.0,
+                    fmt_num(r.time),
+                    state_of(r.record_state).0,
+                    fmt_num(r.prediction),
+                    opt(r.simulated_observation),
+                    r.source_row
+                )
+                .to_lowercase()
+            })
+            .collect();
+    }
+    if let Some(report) = entry.diagnostics() {
+        return report
+            .residuals
+            .iter()
+            .filter(|r| app.subject.as_ref().is_none_or(|s| &r.subject.0 == s))
+            .map(|r| {
+                format!(
+                    "{} {} {} {} {} {} {}",
+                    r.subject.0,
+                    fmt_num(r.time),
+                    state_of(r.record_state).0,
+                    opt(r.observation),
+                    opt(r.pred),
+                    opt(r.ipred),
+                    r.source_row
+                )
+                .to_lowercase()
+            })
+            .collect();
+    }
+    Vec::new()
+}
+
 /// The rows of the selected artifact's records after the subject and replicate filters.
 pub fn rows(app: &App) -> (Vec<&'static str>, Vec<Constraint>, Vec<StripRow>) {
     rows_in(app, 0..usize::MAX)
@@ -193,12 +244,10 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     } else {
         "residual records"
     };
+    let place = super::row_of(app.events_cursor, count);
     let mut context = match &app.subject {
-        Some(subject) => format!(
-            "subject {subject} {} {count} records",
-            theme.glyph("·", "-"),
-        ),
-        None => format!("{count} records"),
+        Some(subject) => format!("subject {subject} {} {place}", theme.glyph("·", "-")),
+        None => place,
     };
     if let Some(k) = app.replicate {
         context = format!("replicate {k} {} {context}", theme.glyph("·", "-"));
@@ -225,6 +274,11 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         } else {
             theme.accent()
         });
+    app.regions.strip_rows.set(crate::app::RowSpan {
+        y: area.y + 2,
+        first: start,
+        count: end - start,
+    });
     let mut state = TableState::default().with_selected(Some(cursor - start));
     frame.render_stateful_widget(table, area, &mut state);
 }

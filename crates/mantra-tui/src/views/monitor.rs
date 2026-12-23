@@ -299,7 +299,8 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         bundle.and_then(|(e, _)| e.get("iterations").and_then(|i| i.as_array()).map(Vec::len));
     let figure = monitor_figure(progress);
     let spec = mantra_api::plot::flat(&figure);
-    super::plot::render(
+    app.regions.plot.set(plot_area);
+    let geometry = super::plot::render(
         frame,
         plot_area,
         &spec,
@@ -312,6 +313,9 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         },
         theme,
     );
+    app.regions
+        .plot_geometry
+        .set(geometry.map(|(canvas, x)| crate::app::PlotGeometry { canvas, x }));
     let records: Vec<&ProgressEvent> = tail.iterations.iter().collect();
     let shown = records
         .len()
@@ -367,6 +371,12 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         theme,
     ))
     .row_highlight_style(theme.accent().add_modifier(Modifier::REVERSED));
+    app.regions.strip.set(records_area);
+    app.regions.strip_rows.set(crate::app::RowSpan {
+        y: records_area.y + 2,
+        first: start,
+        count: shown,
+    });
     let mut state = TableState::default().with_selected(selected);
     frame.render_stateful_widget(table, records_area, &mut state);
 }

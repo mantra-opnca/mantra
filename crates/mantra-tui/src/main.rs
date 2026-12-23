@@ -3,7 +3,9 @@
 
 use anyhow::{Context, Result};
 use clap::Parser;
-use crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste};
+use crossterm::event::{
+    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+};
 use crossterm::execute;
 use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
@@ -59,6 +61,10 @@ struct Args {
     /// terminal harness, `tests/terminal.rs`).
     #[arg(long, hide = true)]
     panic_after: Option<usize>,
+    /// Leave the mouse to the terminal: no click or wheel is read, and text is selected as in
+    /// any program. `mouse on` in the palette turns it on.
+    #[arg(long)]
+    no_mouse: bool,
     /// A coding agent behind the palette (`@TEXT`): a command that reads a
     /// `mantra.ui-agent-request/v1alpha1` on stdin and answers with proposed commands, which run
     /// only when accepted. Also `MANTRA_UI_AGENT`; none by default.
@@ -70,10 +76,13 @@ struct Args {
 struct TerminalGuard;
 
 impl TerminalGuard {
-    fn enter() -> Result<Self> {
+    fn enter(mouse: bool) -> Result<Self> {
         enable_raw_mode().context("raw mode")?;
         let mut stdout = io::stdout();
         execute!(stdout, EnterAlternateScreen, EnableBracketedPaste).context("alternate screen")?;
+        if mouse {
+            execute!(stdout, EnableMouseCapture).context("mouse capture")?;
+        }
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
             restore_terminal();
@@ -94,7 +103,14 @@ fn restore_terminal() {
     }
     let _ = disable_raw_mode();
     let mut stdout = io::stdout();
-    let _ = execute!(stdout, DisableBracketedPaste, LeaveAlternateScreen);
+    // Switched off whether or not it was on: a terminal left reporting the mouse types escape
+    // sequences into the shell.
+    let _ = execute!(
+        stdout,
+        DisableMouseCapture,
+        DisableBracketedPaste,
+        LeaveAlternateScreen
+    );
     let _ = stdout.flush();
 }
 
@@ -163,6 +179,7 @@ fn main() -> Result<()> {
         );
     }
     app.project = args.project.clone();
+    app.mouse = !args.no_mouse;
     let mut measure = Measure {
         workload: paths.iter().map(|p| p.display().to_string()).collect(),
         ..Measure::default()
@@ -194,7 +211,7 @@ fn main() -> Result<()> {
             if !io::stdout().is_terminal() {
                 anyhow::bail!("stdout is not a terminal; use --headless WxH for an off-screen run");
             }
-            let _guard = TerminalGuard::enter()?;
+            let _guard = TerminalGuard::enter(app.mouse)?;
             let mut terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
             run_loop(
                 &mut terminal,
@@ -236,6 +253,7 @@ where
     measure.terminal_rows = size.height;
     app.handle(Action::Resize(size.width, size.height));
     let mut passes = 0usize;
+    let mut mouse_captured = app.mouse;
     loop {
         if app.quit || frames.is_some_and(|n| drawn >= n) {
             break;
@@ -292,6 +310,16 @@ where
                     }
                     drained += 1;
                 }
+            }
+            // `mouse on|off` takes effect at the terminal here.
+            if !headless && app.mouse != mouse_captured {
+                mouse_captured = app.mouse;
+                let mut stdout = io::stdout();
+                let _ = if mouse_captured {
+                    execute!(stdout, EnableMouseCapture)
+                } else {
+                    execute!(stdout, DisableMouseCapture)
+                };
             }
             // The diagnostic record's copy: the terminal's clipboard, where it accepts OSC 52.
             if let Some(text) = app.clipboard.take() {

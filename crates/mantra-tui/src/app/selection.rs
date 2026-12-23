@@ -374,8 +374,4 @@ impl App {
             _ => Ok(()),
         }
     }
-
-    pub(super) fn page(&self) -> isize {
-        (self.size.1 as isize / 3).max(5)
-    }
 }

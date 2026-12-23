@@ -348,6 +348,19 @@ impl App {
             "subject" => self.cmd_subject(argument),
             "endpoint" => self.cmd_endpoint(argument),
             "stage" => self.cmd_stage(argument),
+            "mouse" => {
+                self.mouse = match argument.trim() {
+                    "" => !self.mouse,
+                    "on" => true,
+                    "off" => false,
+                    other => return Err(format!("mouse: `{other}` is not on or off")),
+                };
+                Ok(if self.mouse {
+                    "mouse on: click selects, the wheel scrolls; the terminal's own selection needs its modifier (often Shift, Option on macOS)".into()
+                } else {
+                    "mouse off: the terminal selects text as it does anywhere".into()
+                })
+            }
             "curves" => self.cmd_curves(argument),
             "labels" => self.cmd_labels(),
             "log" => self.cmd_log(),

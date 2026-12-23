@@ -36,9 +36,14 @@ mod input;
 mod job_commands;
 mod modeling;
 mod palette;
+mod pointer;
 mod requests;
+mod searching;
 mod selection;
 mod viewing;
+
+pub(crate) use pointer::{Hint, PlotGeometry, Regions, RowSpan};
+pub use searching::{PanelSearch, SearchTarget};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Focus {
@@ -345,7 +350,8 @@ impl Default for ScrollMax {
 /// line said, kept so a confusing sequence can be reported and replayed (`report`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct JournalEntry {
-    /// `palette` (typed) or `key` (a shortcut or a contextual action).
+    /// `palette` (typed), `key` (a shortcut or a contextual action), `mouse` (a click) or
+    /// `agent` (an accepted proposal).
     pub source: &'static str,
     pub command: String,
     pub argument: String,
@@ -534,6 +540,12 @@ pub struct App {
     pub details_scroll: u16,
     /// The furthest each scroll offset can go, as the last frame measured it.
     pub(crate) scroll_max: ScrollMax,
+    /// Where the last frame drew what a click or a search reads.
+    pub(crate) regions: Regions,
+    /// The search open in a panel (`/`).
+    pub search: Option<PanelSearch>,
+    /// Whether the workspace takes the mouse; off, the terminal's own selection works.
+    pub mouse: bool,
     pub size: (u16, u16),
     pub version: &'static str,
 }
@@ -603,6 +615,9 @@ impl App {
             help_scroll: 0,
             details_scroll: 0,
             scroll_max: ScrollMax::default(),
+            regions: Regions::default(),
+            search: None,
+            mouse: true,
             size: (0, 0),
             version: env!("CARGO_PKG_VERSION"),
         };

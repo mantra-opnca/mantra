@@ -98,11 +98,17 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, view: ModelView) {
     };
     let visible = area.height.saturating_sub(2) as usize;
     let wraps = matches!(view, ModelView::Draft | ModelView::Output);
-    let lines = if wraps {
+    let mut lines = if wraps {
         super::wrap_lines(lines, width)
     } else {
         lines
     };
+    *app.regions.page_text.borrow_mut() = super::text_of(&lines);
+    super::mark_matches(
+        &mut lines,
+        app.search_mark(crate::app::SearchTarget::Page),
+        theme,
+    );
     let max_scroll = lines.len().saturating_sub(visible) as u16;
     let widest = lines.iter().map(Line::width).max().unwrap_or(0);
     let max_columns = widest.saturating_sub(width) as u16;
@@ -120,4 +126,5 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App, view: ModelView) {
         paragraph.scroll(scroll)
     };
     frame.render_widget(paragraph, area);
+    super::scrollbar(frame, area, max_scroll as usize, scroll.0 as usize, theme);
 }

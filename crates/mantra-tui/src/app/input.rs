@@ -30,6 +30,38 @@ impl App {
             self.wait_for_agent(limit.map(std::time::Duration::from_secs));
             return;
         }
+        if matches!(
+            action,
+            Action::Click(..) | Action::WheelUp(..) | Action::WheelDown(..)
+        ) {
+            if self.mouse {
+                self.handle_pointer(action);
+            }
+            return;
+        }
+        // A search takes the keys until it is closed; a key that leaves the panel closes it.
+        if self.search.is_some() {
+            if matches!(
+                action,
+                Action::Quit
+                    | Action::Resize(..)
+                    | Action::FocusNext
+                    | Action::FocusPrev
+                    | Action::FocusPalette
+            ) {
+                self.search = None;
+            } else {
+                self.handle_search(action);
+                return;
+            }
+        }
+        // `g` and `G` are the top and the end of whatever the keys scroll, as in a pager.
+        let typing = self.focus == Focus::Palette && !self.help && self.report.is_none();
+        let action = match action {
+            Action::Char('g') if !typing => Action::Home,
+            Action::Char('G') if !typing => Action::End,
+            other => other,
+        };
         if self.report.is_some() && !matches!(action, Action::Quit | Action::Resize(..)) {
             self.handle_report(action);
             return;
@@ -84,6 +116,7 @@ impl App {
                 Action::Escape | Action::Enter | Action::Char('?') | Action::Char('q') => {
                     self.help = false
                 }
+                Action::Char('/') => self.open_search(),
                 Action::Up | Action::Char('k') => {
                     self.help_scroll = self.help_scroll.saturating_sub(1)
                 }
@@ -216,9 +249,7 @@ impl App {
                 return true;
             }
             '/' => {
-                self.focus = Focus::Palette;
-                self.palette.set("search ");
-                self.refresh_palette();
+                self.open_search();
                 return true;
             }
             ':' => {

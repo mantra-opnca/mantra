@@ -176,7 +176,7 @@ fn a_diagnostics_report_opens_from_a_bundle_and_on_its_own_with_residual_and_axi
     let inspector = inspector_text(&app);
     assert!(inspector.contains("SUBJECT DIAGNOSTICS"), "{inspector}");
     assert!(inspector.contains("info. distance"), "{inspector}");
-    assert!(shown.contains("subject simple-03 - 8 records"), "{shown}");
+    assert!(shown.contains("subject simple-03 - row 1 of 8"), "{shown}");
     // A residual the report never produced is counted, not drawn.
     run(&mut app, "residual", "npde time");
     let spec = app.plot_spec().unwrap();

@@ -386,7 +386,15 @@ fn legend_rows<'a>(spec: &PlotSpec, width: usize, max_rows: usize, theme: &Theme
         .collect()
 }
 
-pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptions, theme: &Theme) {
+/// Draws the plot; returns its canvas and the data range across it, where it drew one, so a
+/// click on the canvas can be read as an x.
+pub fn render(
+    frame: &mut Frame,
+    area: Rect,
+    spec: &PlotSpec,
+    options: PlotOptions,
+    theme: &Theme,
+) -> Option<(Rect, (f64, f64))> {
     let context = spec
         .provenance
         .subject
@@ -400,7 +408,7 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
             Paragraph::new(Span::styled("too small for a plot", theme.dim())),
             inner,
         );
-        return;
+        return None;
     }
     if spec.series.iter().all(|s| s.points.is_empty()) {
         let text = if spec.notes.is_empty() {
@@ -409,7 +417,7 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
             spec.notes.join("; ")
         };
         frame.render_widget(Paragraph::new(Span::styled(text, theme.dim())), inner);
-        return;
+        return None;
     }
     // The legend takes up to three rows where the plot has the height, an entry never split,
     // and says how many series it could not list.
@@ -715,6 +723,7 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
             notes_area,
         );
     }
+    Some((canvas_area, x_range))
 }
 
 /// The lane labels of a timeline: each series' word on the row its lane is drawn at (the
