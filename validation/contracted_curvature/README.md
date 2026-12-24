@@ -99,6 +99,20 @@ processes of one iteration (process start and closing evaluation included):
 Ratio 0.00544; the rule asks for at most 0.5, so `rtr` reads the new Hessian.
 <!-- trust-region:end -->
 
+Both routes start from the same point with the same gradient, and both refuse the one trial step they
+try, because a subject cannot be evaluated there. So this times one gradient, Hessian, dense metric and
+trial, not a step taken.
+
+## Whole trust-region fits of ordinary models
+
+This part was added after the decision, has no rule and decides nothing. It asks what the route does for
+`rtr` on small models with no network, under its own Riemannian step and under the declared conventional
+one ([`docs/conventional-trust-region.md`](../../docs/conventional-trust-region.md), here with no box).
+"Factored" is the declared factored joint pass.
+
+<!-- conventional:start -->
+<!-- conventional:end -->
+
 ## Agreement
 
 Each entry is the largest difference between two matrices, over the largest entry of the other
