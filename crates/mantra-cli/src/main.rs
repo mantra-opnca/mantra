@@ -1,9 +1,29 @@
+use mantra_cli::outcome::{recorded, CommandOutcome, InvocationVariables};
+
 fn main() -> anyhow::Result<()> {
+    // First, while the process has one thread: the two variables a caller sets for this
+    // invocation alone (#463, #464).
+    let variables = InvocationVariables::take();
+    let file = variables.outcome_file()?;
+    let write = |outcome: &CommandOutcome| {
+        if let Some(file) = &file {
+            file.write(outcome);
+        }
+    };
+    let declared = variables
+        .frontend()
+        .inspect_err(|error| write(&CommandOutcome::of_error(error)))?;
     // Parsed through the attribution parser, so `--help` carries each method's credit (#427).
-    let cli = mantra_cli::attribution::try_parse_from(std::env::args_os())
-        .unwrap_or_else(|error| error.exit());
-    let exit = with_kernel_jit(|| mantra_cli::execute(cli, &mantra_cli::Terminal));
-    match exit? {
+    let cli =
+        mantra_cli::attribution::try_parse_from(std::env::args_os()).unwrap_or_else(|error| {
+            write(&CommandOutcome::of_parse(&error));
+            error.exit()
+        });
+    let (outcome, ended) = recorded(&mantra_cli::Terminal, declared, |frontend| {
+        with_kernel_jit(|| mantra_cli::execute(cli, frontend))
+    });
+    write(&outcome);
+    match ended.unwrap_or_else(|panic| std::panic::resume_unwind(panic))? {
         mantra_cli::Exit::Success => Ok(()),
         mantra_cli::Exit::Failure => std::process::exit(1),
     }

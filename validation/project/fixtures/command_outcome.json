@@ -1,0 +1,11 @@
+{
+  "schema_version": "mantra.command-outcome/v1alpha1",
+  "status": "partial",
+  "failures": {
+    "uncertainty_unavailable": 1
+  },
+  "warnings": [
+    "mantra fit: the parameter uncertainty is unavailable"
+  ],
+  "error": []
+}

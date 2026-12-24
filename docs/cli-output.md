@@ -237,6 +237,38 @@ is written first, so a run's last generation comes before its stop.
 command whose default result is a table, not JSON: it writes the decomposition's tables to stdout,
 and `--format json` writes the full report there or to `--output`.
 
+## The outcome record
+
+`MANTRA_OUTCOME=FILE` (issue #464) makes the `mantra` binary write how the invocation ended to
+`FILE`, so a caller reads a file and not stderr. It is a `mantra.command-outcome/v1alpha1` object
+([`schemas/command-outcome.schema.json`](../schemas/command-outcome.schema.json)):
+
+| `status` | The invocation |
+|---|---|
+| `success` | ran and wrote its result; also `--help` and `--version` |
+| `partial` | ran and wrote its result, and the result is incomplete: `failures` counts what the run captured by kind, or its run bundle is `partial` |
+| `failure` | ran and wrote its report, and the report says its subject failed: a bundle that does not verify (exit status 1), or a run bundle that is `failed` |
+| `error` | gave no result: a refused command line, an error or a panic; `error` holds the message and its causes, outermost first |
+
+`warnings` holds each warning as it is printed after `warning: `. The exit status and both streams
+are what they are without the variable. A file already at `FILE` is removed at the start, so one that
+is there afterwards is this run's; a path that cannot be written is refused before any work. No
+file means that the process was killed, or that it became another program (`mantra ui`).
+
+`MANTRA_FRONTEND` (issue #463) names the program that started the binary, as a JSON object with
+the strings `name`, `version` and `call`. A run bundle records it as `environment.frontend`, as it
+does for a language binding. It is not in `cli_args`, a report or a scientific hash. Anything else in the
+variable, or an empty `name` or `version`, is an error before any work.
+
+```sh
+MANTRA_OUTCOME=outcome.json MANTRA_FRONTEND='{"name": "my-tool", "version": "1.2", "call": "refit"}' \
+    mantra fit model.json events.json --bundle run
+```
+
+Both are for one invocation. The binary takes them out of its environment as it starts, so a
+detached job (`mantra job submit`) neither writes the file nor records the frontend. A binding that
+runs commands in process gets the same record from `mantra_cli::outcome::recorded`.
+
 ## Examples
 
 ```sh

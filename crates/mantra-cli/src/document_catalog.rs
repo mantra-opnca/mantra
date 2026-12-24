@@ -1259,6 +1259,12 @@ PFIM; issue #49)",
             jobs::REQUEST_PREVIEW_SCHEMA,
             "MANTRA request preview",
         ),
+        reg::<crate::outcome::CommandOutcome>(
+            Role::Output,
+            "command-outcome",
+            crate::outcome::COMMAND_OUTCOME_SCHEMA,
+            "MANTRA command outcome",
+        ),
         reg::<plot::Figure>(
             Role::Both,
             "plot-spec",

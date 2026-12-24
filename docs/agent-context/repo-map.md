@@ -551,6 +551,10 @@ crates/
                        (`progress/snapshot.rs`, #417: `mantra.status-snapshot/v1alpha1`, user-only
                        runtime directory, `SIGUSR1`/`SIGINFO` rewrite it, `--status-snapshot`), which
                        the interactive `mantra status` (`status_cli.rs`) lists and follows.
+                       `outcome.rs` (#463, #464, docs/cli-output.md "The outcome record"): how an
+                       invocation ended as `mantra.command-outcome/v1alpha1`, for a binding from
+                       `outcome::recorded` and from the binary under `MANTRA_OUTCOME`, and the caller's
+                       `MANTRA_FRONTEND`; both variables are taken out of the environment at the start.
                        `mantra project` (#288, `src/project_cli.rs`) is a command group whose leaves the spec
                        names `project init` etc.; `Ctx::write_bundle` is the one bundle-writing site and, under the
                        hidden `--record-run PROJECT --attempt ID` a submission injects, publishes the run as a

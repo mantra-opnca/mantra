@@ -31,6 +31,7 @@ pub mod jobs_cli;
 mod mie_be_cli;
 pub mod model_cli;
 mod nca_cli;
+pub mod outcome;
 pub mod plot_cli;
 mod posterior_cli;
 pub mod postre_cli;
@@ -3719,7 +3720,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 137] = [
+        let cases: [(&str, &[&str]); 138] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4209,6 +4210,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 &["validation/project/fixtures/jobs/request_preview.json"],
             ),
             (
+                "command-outcome.schema.json",
+                &["validation/project/fixtures/command_outcome.json"],
+            ),
+            (
                 "job-remote.schema.json",
                 &["validation/remote_execution/fixtures/job_remote.json"],
             ),
@@ -4402,6 +4407,9 @@ pub trait Frontend {
     fn warning(&self, message: &str);
     /// The environment a run bundle records.
     fn environment(&self) -> bundle::BundleEnvironment;
+    /// Told once, as a command ends without an error, what its result carries (issue #464):
+    /// [`outcome::recorded`] listens. The default ignores it.
+    fn completed(&self, _completion: &outcome::Completion) {}
     /// A line for a person that is neither the result nor a warning (issue #336: `mantra model
     /// --summary`). The binary prints it on stderr; the default drops it, so a binding's or the
     /// explorer's capture of a command is unchanged.
@@ -4727,6 +4735,7 @@ impl Ctx<'_> {
                 bundle::format_utc_rfc3339(std::time::SystemTime::now()),
             )
             .map_err(anyhow::Error::msg)?;
+            self.progress.bundle(published.manifest.status);
             self.progress
                 .artifact(&project.join(mantra_api::project::layout::manifest_path(
                     mantra_api::project::layout::RUNS_DIR,
@@ -4737,6 +4746,7 @@ impl Ctx<'_> {
         let manifest = builder
             .write_atomically(directory, overwrite)
             .map_err(anyhow::Error::msg)?;
+        self.progress.bundle(manifest.status);
         self.progress.artifact(directory);
         Ok(manifest)
     }
@@ -5260,6 +5270,9 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
         Ok(Exit::Failure) => progress::Outcome::Failed("the command reported a failure".into()),
         Err(error) => progress::Outcome::Failed(error.to_string()),
     });
+    if outcome.is_ok() {
+        frontend.completed(&reporter.completion());
+    }
     outcome
 }
 

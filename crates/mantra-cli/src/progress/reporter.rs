@@ -16,6 +16,7 @@ use super::options::{ProgressFormat, Verbosity};
 use super::render::{self, Line, Style};
 use super::resolve::{Resolved, Sink};
 use super::snapshot::{self, SnapshotWriter};
+use crate::bundle::RunBundleStatus;
 use mantra_api::exec::progress::{IterationSnapshot, Loop, Observer, SearchEvent, Unit};
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -522,6 +523,8 @@ pub struct SnapshotTarget {
 pub struct Reporter {
     running: Mutex<Option<Running>>,
     failures: Mutex<BTreeMap<String, u64>>,
+    /// The least complete status among the run bundles written (issue #464).
+    bundle: Mutex<Option<RunBundleStatus>>,
     on: bool,
 }
 
@@ -530,6 +533,7 @@ impl Reporter {
         Self {
             running: Mutex::new(None),
             failures: Mutex::new(BTreeMap::new()),
+            bundle: Mutex::new(None),
             on: false,
         }
     }
@@ -726,6 +730,7 @@ impl Reporter {
                 receiver,
             })),
             failures: Mutex::new(BTreeMap::new()),
+            bundle: Mutex::new(None),
             on: shows,
         }
     }
@@ -795,6 +800,28 @@ impl Reporter {
             if let Ok(mut failures) = self.failures.lock() {
                 *failures.entry(kind.to_string()).or_insert(0) += count as u64;
             }
+        }
+    }
+
+    /// Records the status of a run bundle just written.
+    pub fn bundle(&self, status: RunBundleStatus) {
+        let rank = |status| match status {
+            RunBundleStatus::Success => 0,
+            RunBundleStatus::Partial => 1,
+            RunBundleStatus::Failed => 2,
+        };
+        if let Ok(mut kept) = self.bundle.lock() {
+            if kept.is_none_or(|kept| rank(status) > rank(kept)) {
+                *kept = Some(status);
+            }
+        }
+    }
+
+    /// What a run that finished without error says of its result (issue #464).
+    pub fn completion(&self) -> crate::outcome::Completion {
+        crate::outcome::Completion {
+            failures: self.failures.lock().map(|f| f.clone()).unwrap_or_default(),
+            bundle: self.bundle.lock().map(|b| *b).unwrap_or_default(),
         }
     }
 
