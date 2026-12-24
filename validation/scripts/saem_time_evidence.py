@@ -57,7 +57,7 @@ def saem_request(schedule, seed):
 
 def mantra_command(binary, split, schedule, seed, threads, folder):
     request, output = Path(folder) / "saem.json", Path(folder) / "fit.json"
-    request.write_text(json.dumps(saem_request(schedule, seed)))
+    request.write_bytes(json.dumps(saem_request(schedule, seed)).encode())
     output.unlink(missing_ok=True)
     return output, [
         str(binary), "fit", str(STUDY / f"fixtures/split_{split:02d}.model.json"),
@@ -106,7 +106,7 @@ def run_nlmixr2(split, schedule, seed, threads):
     request |= {"nBurn": schedule[0], "nEm": schedule[1], "seed": seed, "cores": threads}
     with tempfile.TemporaryDirectory() as folder:
         source, target = Path(folder) / "request.json", Path(folder) / "result.json"
-        source.write_text(json.dumps(request))
+        source.write_bytes(json.dumps(request).encode())
         subprocess.run(["Rscript", str(ROOT / "validation/scripts/neural_published_nlmixr2.R"),
                         str(source), str(target)], check=True, capture_output=True, cwd=folder)
         result = json.loads(target.read_text())
@@ -231,7 +231,7 @@ def main():
     report["bytes_identical"] = {"fits": len(digests), "before_and_after": True,
                                  "threads": plan["threads"]}
     target = report_path(STUDY / "reports", "saem_time", args.mode)
-    target.write_text(json.dumps(report, indent=1) + "\n")
+    target.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(f"wrote {target.relative_to(ROOT)}")
 
 

@@ -179,10 +179,10 @@ def folder_for(code, where):
     where = Path(where)
     T.write({**view(track, truth), "proposal_format": FORMAT, "rules": RULES}, where / "view.json")
     command = where / "score"
-    command.write_text(
+    command.write_bytes((
         "#!/bin/sh\n# ./score PROPOSAL.json : spends one trial and prints its score or its code\n"
         f"MANTRA='{MANTRA}' IWSP_WORK='{WORK}' OPENBLAS_NUM_THREADS=1 exec '{sys.executable}' "
-        f"'{Path(__file__).resolve()}' propose {code} \"$1\"\n")
+        f"'{Path(__file__).resolve()}' propose {code} \"$1\"\n").encode())
     command.chmod(0o755)
 
 

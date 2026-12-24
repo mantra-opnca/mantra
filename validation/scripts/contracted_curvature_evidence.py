@@ -166,7 +166,7 @@ def kept(name, measure, head):
         saved = {"head": head["head"], "cells": {}}
     if name not in saved["cells"]:
         saved["cells"][name] = measure()
-        path.write_text(json.dumps(saved))
+        path.write_bytes(json.dumps(saved).encode())
     return saved["cells"][name]
 
 

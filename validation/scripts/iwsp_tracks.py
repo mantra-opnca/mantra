@@ -549,4 +549,4 @@ def trained_network(track, seed):
 
 def write(value, path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=1) + "\n")
+    path.write_bytes((json.dumps(value, indent=1) + "\n").encode())
