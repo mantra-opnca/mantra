@@ -329,6 +329,7 @@ impl<'a> PopulationContractedCurvature<'a> {
     }
 
     /// The whole matrix as its symmetric part, with the largest entry of what symmetry took off.
+    #[allow(clippy::needless_range_loop)] // two mirrored entries at a time
     pub fn matrix(&self) -> Result<(Vec<Vec<f64>>, f64)> {
         let all: Vec<usize> = (0..self.dimension()).collect();
         let mut matrix = self.columns(&all)?;

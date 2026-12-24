@@ -5431,6 +5431,8 @@ pub struct CompiledMammillaryLinear {
 /// The compiled component kernel: exactly one structural-component kind, resolved from the
 /// grammar's `StructuralComponent`. Matching on this exhaustively is the intended extension point
 /// for a future component kind — see `docs/architecture.md`.
+// One is held per plan, so its largest variant's size is no cost.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum CompiledComponent {
     OneCompartmentLinear(CompiledOneCompartment),

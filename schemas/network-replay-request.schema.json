@@ -177,7 +177,7 @@
     },
     "ReplayFit": {
       "additionalProperties": false,
-      "description": "The `LaplaceContinuous` fit of the baseline and of every candidate.",
+      "description": "The `LaplaceContinuous` fit of the baseline and of every candidate. With nothing named to\nestimate it is the fully specified control: every model is scored at the values it declares.",
       "properties": {
         "max_iterations": {
           "format": "uint",

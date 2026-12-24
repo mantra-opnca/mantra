@@ -759,6 +759,9 @@
   "contracted-curvature": {
    "class": "heavy"
   },
+  "contracted-curvature-trust-region": {
+   "class": "heavy"
+  },
   "neural-fit-scaling": {
    "class": "heavy"
   },

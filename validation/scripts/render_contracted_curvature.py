@@ -109,6 +109,18 @@ def decision_block(report):
               f"{report['time_limit_seconds'] // 60} minutes.")
 
 
+def trust_region_block(report):
+    names = {"contracted_adjoint": "contracted adjoint", "forward": "forward closure"}
+    rows = [[names[r], len(route["runs"]), seconds(route["median_seconds"]),
+             f"{max(x['peak_rss_bytes'] for x in route['runs']) / 2**20:.0f}",
+             f"{route['iteration']['objective']:.6f}" if route["iteration"] else
+             route["runs"][0]["outcome"]] for r, route in report["routes"].items()]
+    return (table(["Hessian", "runs", "one `mantra fit` of one iteration (s)", "peak (MiB)",
+                   "objective"], [":---"] + ["---:"] * 4, rows)
+            + f"\n\nRatio {report['ratio']:.3g}; the rule asks for at most 0.5, so `rtr` "
+              + ("reads the new Hessian." if report["wired"] else "does not read it."))
+
+
 def figure(report, path):
     import matplotlib
 
@@ -173,8 +185,9 @@ def main():
         return
     study = args.root / "validation/contracted_curvature"
     report = json.loads((study / "reports/contracted_curvature.json").read_text())
-    render(study / "README.md", {name: block(report) for name, block in blocks.items()},
-           args.check, COMMAND)
+    iteration = json.loads((study / "reports/trust_region_iteration.json").read_text())
+    render(study / "README.md", {name: block(report) for name, block in blocks.items()}
+           | {"trust-region": trust_region_block(iteration)}, args.check, COMMAND)
     if not args.check:
         figure(report, study / "assets/contracted-curvature.svg")
 

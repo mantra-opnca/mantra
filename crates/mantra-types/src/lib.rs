@@ -168,7 +168,7 @@ pub enum OdeGradientRealization {
     /// The `LaplaceContinuous` gradient of a plan with random effects (issue #455): one forward
     /// solve on the random effects' second-order jets and one backward sweep of its accepted steps
     /// that carries the log-determinant's third derivatives only as contracted with the held inverse
-    /// Hessian. Read only by `bfgs` and `lbfgs` (or a search polished by one), on a `generic_ode`
+    /// Hessian. Read only by `bfgs`, `lbfgs` and `rtr` (or a search polished by one), on a `generic_ode`
     /// under `tsit45_jet` or `vern7_jet`, and refused by name outside its envelope
     /// (`mantra_engine::contracted_adjoint::refusal`). It is the forward gradient on the same
     /// stepper to rounding, not its bits.

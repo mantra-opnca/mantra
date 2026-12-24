@@ -203,7 +203,8 @@ pub enum NetworkWeightTreatment {
     #[default]
     Conditional,
     /// The weights are parameters of the metric like any other: the full observed information,
-    /// refused by name where its closure is too large (`FULL_CLOSURE_SUBJECT_BYTES_LIMIT`).
+    /// refused by name where its closure is too large (`FULL_CLOSURE_SUBJECT_BYTES_LIMIT`). A fit
+    /// under `--ode-gradient contracted_adjoint` has it from that sweep, at any size (issue #455).
     Included,
 }
 

@@ -19,7 +19,7 @@ use mantra_manifolds::{
 };
 use mantra_model::MarginalApproximation;
 use mantra_model::{ExecutableModelPlan, MixtureWeights, ParameterDomain, RuntimePolicy};
-use mantra_types::{MantraError, ReductionOrder, Result};
+use mantra_types::{MantraError, OdeGradientRealization, ReductionOrder, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::metric_assembly::{add_relative_ridge, place_blocks};
@@ -282,6 +282,17 @@ pub struct PopulationMetricField<'a> {
     approximation: MarginalApproximation,
     finite_difference_step: f64,
     ridge: f64,
+}
+
+/// Whether a weight of one of the plan's networks is a coordinate, and not held.
+fn has_free_network_weights(model: &ExecutableModelPlan) -> bool {
+    let free = model.free_fixed_parameter_ids();
+    model
+        .model
+        .networks
+        .iter()
+        .flat_map(|network| network.parameters())
+        .any(|weight| free.contains(&weight))
 }
 
 /// [`PopulationMetricField::parameter_names`] of a plan alone: the labels of [`coordinates_of`]'s
@@ -1640,6 +1651,32 @@ impl<'a> PopulationMetricField<'a> {
                     .information
                     .values;
                 (closure.gradient.gradient.values, hessian)
+            }
+            ExperimentalMetricKind::ObservedLaplaceHessian
+                if policy.execution.ode_gradient == OdeGradientRealization::ContractedAdjoint
+                    && has_free_network_weights(candidate) =>
+            {
+                // The same Hessian by the declared realization (issue #455), whose cost does not
+                // stop it at a network's weights. A report conditional on them reads the closure.
+                let operator =
+                    mantra_information::contracted_curvature::PopulationContractedCurvature::new(
+                        candidate,
+                        self.population,
+                        policy,
+                        None,
+                    )?;
+                let gradient = operator.gradient();
+                if let Some(failure) = gradient.failed_subjects.first() {
+                    return Err(MantraError::Numerical(format!(
+                        "the contracted adjoint's observed Hessian: {} subject(s) failed, first {}",
+                        gradient.failed_subjects.len(),
+                        failure.0,
+                    )));
+                }
+                (
+                    gradient.gradient.gradient.values.clone(),
+                    operator.matrix()?.0,
+                )
             }
             ExperimentalMetricKind::ObservedLaplaceHessian => {
                 let (gradient, hessian) = population_laplace_nll_implicit_function_theorem_closure(

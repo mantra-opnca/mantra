@@ -240,11 +240,13 @@ fn refuse_contracted_adjoint(
             mantra_engine::contracted_adjoint::refused(&reason)
         )))
     };
-    if !matches!(reader, Some(OptimizerKind::Bfgs | OptimizerKind::Lbfgs)) {
+    if !matches!(
+        reader,
+        Some(OptimizerKind::Bfgs | OptimizerKind::Lbfgs | OptimizerKind::Rtr)
+    ) {
         return refuse(format!(
-            "it gives a gradient and no curvature, so only bfgs and lbfgs, which step on a \
-             gradient alone, read it (a population search reads it in a polish by one); {} would \
-             ignore it",
+            "only bfgs and lbfgs, which step on its gradient, and rtr, which steps on its Hessian \
+             too, read it (a population search reads it in a polish by one); {} would ignore it",
             optimizer.name()
         ));
     }

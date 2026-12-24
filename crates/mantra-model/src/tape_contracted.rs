@@ -132,6 +132,8 @@ impl<const K: usize> std::ops::Sub for Tangent<K> {
 
 impl<const K: usize> std::ops::Mul for Tangent<K> {
     type Output = Self;
+    // The product and quotient rules.
+    #[allow(clippy::suspicious_arithmetic_impl)]
     #[inline(always)]
     fn mul(self, other: Self) -> Self {
         self.zip(other, self.value * other.value, |a, b| {
@@ -142,6 +144,8 @@ impl<const K: usize> std::ops::Mul for Tangent<K> {
 
 impl<const K: usize> std::ops::Div for Tangent<K> {
     type Output = Self;
+    // The product and quotient rules.
+    #[allow(clippy::suspicious_arithmetic_impl)]
     #[inline(always)]
     fn div(self, other: Self) -> Self {
         let quotient = self.value / other.value;

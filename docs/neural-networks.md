@@ -392,12 +392,16 @@ thread has compiled it, with the walk's bits (issue #425, `docs/execution-contra
 envelope (network sizes, subjects, resources) is the evidence #103 records; no arbitrary-size
 fitting is claimed.
 
-**`contracted_adjoint` (issue #455, declared).** `--ode-gradient contracted_adjoint` gives `bfgs` and
-`lbfgs` the same gradient from one forward solve and one backward sweep per subject, whose integrated
+**`contracted_adjoint` (issue #455, declared).** `--ode-gradient contracted_adjoint` gives `bfgs`,
+`lbfgs` and `rtr` the same gradient from one forward solve and one backward sweep per subject, whose integrated
 system does not grow with the weights. It runs under `--generic-ode-solver-higher-order tsit45_jet` or
 `vern7_jet`, needs smooth activations (`relu` is refused by name) and equals `network_forward` on the
 same stepper to rounding. It is never chosen by `auto`. `docs/execution-contract.md` "The contracted
-adjoint gradient" states what it covers, and `validation/contracted_adjoint/` measures it.
+adjoint gradient" states what it covers, and `validation/contracted_adjoint/` measures it. The same
+sweep on tangents gives the observed Hessian (`validation/contracted_curvature/`), so `rtr` steps on
+it, and an uncertainty request with `network_weights: included` can be answered at network sizes where the forward closure is
+refused: declare `--ode-gradient contracted_adjoint` on the fit. The default report stays conditional
+on the weights.
 
 **Choosing a stepper for a neural ODE.** The default policy (`bdf`, with the jet stepper at the
 higher order) is implicit: it is the one to keep for a stiff system, and it is what every
@@ -405,7 +409,7 @@ equilibrated start needs. A network inside a non-stiff ODE is usually cheaper on
 declared at every order (`--generic-ode-solver-value-only`, `-first-order`, `-second-order` and
 `-higher-order`, each `vern7_jet` or `tsit45_jet`): there is no Newton matrix, the recorded program
 runs as flat arrays (#437), and the two adjoints become available (`checkpointed_adjoint` for a
-first-order stage such as variational EM, `contracted_adjoint` for a `bfgs` or `lbfgs` Laplace fit).
+first-order stage such as variational EM, `contracted_adjoint` for a `bfgs`, `lbfgs` or `rtr` Laplace fit).
 It is a declared choice, never made by `auto`, and a result names the stepper it ran on. An explicit
 pair on a stiff system takes very small steps and is the wrong choice there; nothing detects
 stiffness for it. `validation/neural_inference/` ran every arm on `vern7_jet`: at 337 weights the

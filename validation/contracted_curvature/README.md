@@ -45,6 +45,15 @@ Records a subject, at 125 weights and two random effects (decides nothing):
 <!-- records:start -->
 <!-- records:end -->
 
+## A trust-region iteration
+
+The protocol lets `rtr` read this Hessian only if one outer iteration, its dense metric included,
+takes at most half the time. Measured on 125 weights and two random effects, as whole `mantra fit`
+processes of one iteration (process start and closing evaluation included):
+
+<!-- trust-region:start -->
+<!-- trust-region:end -->
+
 ## Agreement
 
 Each entry is the largest difference between two matrices, over the largest entry of the other

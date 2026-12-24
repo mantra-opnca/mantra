@@ -201,7 +201,10 @@ fn it_is_the_derivative_of_the_gradient_and_needs_the_weight_s_tangent() {
             .zip(&far)
             .map(|(n, f)| (4.0 * n - f) / 3.0)
             .collect();
-        let exact = gap(&[curvature.apply(&direction).unwrap()], &[want.clone()]);
+        let exact = gap(
+            &[curvature.apply(&direction).unwrap()],
+            std::slice::from_ref(&want),
+        );
         let held = gap(
             &[curvature.with_held_weight().apply(&direction).unwrap()],
             &[want],
@@ -226,7 +229,12 @@ fn it_does_not_depend_on_the_threads() {
         let mut unit = vec![0.0; curvature.dimension()];
         unit[2] = 1.0;
         let action = curvature.apply(&unit).unwrap();
-        assert!(gap(&[action.clone()], &curvature.columns(&[2]).unwrap()) < 1e-12);
+        assert!(
+            gap(
+                std::slice::from_ref(&action),
+                &curvature.columns(&[2]).unwrap()
+            ) < 1e-12
+        );
         let bits: Vec<u64> = matrix
             .iter()
             .flatten()

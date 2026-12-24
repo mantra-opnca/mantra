@@ -69,7 +69,7 @@ use mantra_model::MarginalApproximation;
 use mantra_model::{
     EtaPredictorMode, ExecutableModelPlan, LogDetHessianModel, RtrCurvature, RuntimePolicy,
 };
-use mantra_types::{MantraError, Result};
+use mantra_types::{MantraError, OdeGradientRealization, Result};
 
 use crate::rbfgs::assemble_metric;
 #[cfg(test)]
@@ -147,6 +147,21 @@ pub(crate) fn full_gradient_and_hessian(
             closure.gradient.gradient.values,
             closure.hessian.information.values,
             closure.weight,
+        )
+    } else if policy.execution.ode_gradient == OdeGradientRealization::ContractedAdjoint {
+        // The declared contracted adjoint (issue #455): the same Hessian by its sweep on tangents.
+        let operator =
+            mantra_information::contracted_curvature::PopulationContractedCurvature::new(
+                &candidate, population, policy, cache,
+            )?;
+        let gradient = operator.gradient();
+        record_unconverged_closure_subjects(&gradient.unconverged_subjects);
+        record_damped_closure_subjects(&gradient.damped_subjects);
+        record_failed_closure_subjects(&gradient.failed_subjects);
+        (
+            gradient.gradient.gradient.values.clone(),
+            operator.matrix()?.0,
+            None,
         )
     } else {
         let (
@@ -495,7 +510,12 @@ pub(crate) fn full_gradient_and_hessian_action(
             approximation.objective_name()
         )));
     }
-    match policy.laplace_gradient_backend {
+    let backend = if policy.execution.ode_gradient == OdeGradientRealization::ContractedAdjoint {
+        mantra_model::LaplaceGradientBackend::FullImplicitClosure
+    } else {
+        policy.laplace_gradient_backend
+    };
+    match backend {
         mantra_model::LaplaceGradientBackend::Auto
         | mantra_model::LaplaceGradientBackend::FullImplicitClosure => {
             let (grad, hess) = full_gradient_and_hessian(

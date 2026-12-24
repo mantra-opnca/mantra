@@ -651,8 +651,17 @@ gradient on the same stepper to rounding, at any solver tolerance.
   ...}`, and `gradient_realization: contracted_adjoint` for a plan with networks. It is the same bits
   at every thread count. It is never chosen automatically, never a fallback, and a forward fit keeps
   its bytes.
-- **Who reads it.** `bfgs` and `lbfgs`, and a population search polished by one, under
-  `LaplaceContinuous`. The default uncertainty report still reads the forward closure's Hessian.
+- **Who reads it.** `bfgs`, `lbfgs` and `rtr`, and a population search polished by one, under
+  `LaplaceContinuous`. `rtr` also steps on its Hessian (below). The default uncertainty report, which
+  is conditional on a network's weights, still reads the forward closure's Hessian;
+  `network_weights: included` reads this one where a weight is free.
+- **The Hessian.** `mantra-information`'s `PopulationContractedCurvature` runs the gradient's own
+  program on dual numbers, one pass per coordinate: the random effects' Hessian, its factor, the
+  mode and the implicit vector carry their tangents, so the log-determinant's weight is
+  differentiated here and never held. It is the dense closure's matrix on the same stepper to
+  rounding, symmetric without being made so, and its cost a coordinate does not grow with a wider
+  jet. A subject whose pass fails is named, and the fit or report fails by that name.
+  `validation/contracted_curvature/` holds the predeclared comparison and its decision.
 - **What it covers.** One Gaussian subject-level random-effect block of at most six effects, one
   `generic_ode` on the integrator under `tsit45_jet` or `vern7_jet`, smooth dynamics and outputs, and
   continuous endpoints scored record by record; boluses, fixed-rate infusions and resets at recorded

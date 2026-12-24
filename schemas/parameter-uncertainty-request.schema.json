@@ -115,7 +115,7 @@
         },
         {
           "const": "included",
-          "description": "The weights are parameters of the metric like any other: the full observed information,\nrefused by name where its closure is too large (`FULL_CLOSURE_SUBJECT_BYTES_LIMIT`).",
+          "description": "The weights are parameters of the metric like any other: the full observed information,\nrefused by name where its closure is too large (`FULL_CLOSURE_SUBJECT_BYTES_LIMIT`). A fit\nunder `--ode-gradient contracted_adjoint` has it from that sweep, at any size (issue #455).",
           "type": "string"
         }
       ]

@@ -79,7 +79,7 @@ where
 /// Ends the process, by name, once its peak resident set passes `limit` bytes.
 fn cap_memory(limit: u64) {
     std::thread::spawn(move || loop {
-        if usage().1 as u64 > limit {
+        if usage().1 > limit {
             eprintln!("Error: over the memory limit of {limit} bytes");
             std::process::exit(3);
         }
@@ -114,7 +114,7 @@ impl Study {
         let mut lower = self.plan.omega_lower()?.to_vec();
         let (a, b) = self.plan.omega_free_coordinate_entries()[at - residual.len()];
         lower[a][b] = if a == b {
-            lower[a][b] * by.exp()
+            lower[a][b] * mantra_types::math::exp(by)
         } else {
             lower[a][b] + by
         };
@@ -133,7 +133,7 @@ impl Study {
         let count = self.columns.unwrap_or(dimension).min(dimension);
         let columns: Vec<usize> = (0..count).map(|i| i * dimension / count).collect();
         let mixed: Vec<f64> = (0..dimension)
-            .map(|i| (0.3 + 1.7 * i as f64).sin())
+            .map(|i| mantra_types::math::sin(0.3 + 1.7 * i as f64))
             .collect();
         let start = Instant::now();
         let mut setup = 0.0;

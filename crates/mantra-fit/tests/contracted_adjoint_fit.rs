@@ -4,7 +4,11 @@
 //! wherever the gradient would not be read.
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
-use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, GradientRealization, OptimizerKind};
+use mantra_fit::uncertainty::NetworkWeightTreatment;
+use mantra_fit::{
+    estimate_parameter_uncertainty, fit_with_optimizer, FitConfig, FitResult, GradientRealization,
+    OptimizerKind, ParameterUncertaintyRequest,
+};
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, LaplaceGradientBackend,
     MarginalApproximation, RuntimePolicy,
@@ -121,13 +125,12 @@ fn a_fit_that_would_not_read_the_contracted_gradient_is_refused_by_name() {
         error
     };
     for optimizer in [
-        OptimizerKind::Rtr,
         OptimizerKind::Rbfgs,
         OptimizerKind::Saem,
         OptimizerKind::Variational,
     ] {
         let error = refusal(optimizer, &contracted, &config());
-        assert!(error.contains("only bfgs and lbfgs"), "{error}");
+        assert!(error.contains("only bfgs and lbfgs, which"), "{error}");
     }
     let other = FitConfig {
         marginal_approximation: MarginalApproximation::LaplaceExpectedCurvatureContinuous,
@@ -147,4 +150,100 @@ fn a_fit_that_would_not_read_the_contracted_gradient_is_refused_by_name() {
     assert!(error.contains("factored joint pass"), "{error}");
     let error = changed(&|p| p.generic_ode_solver.higher_order = GenericOdeSolverMethod::Bdf);
     assert!(error.contains("higher-order method is Bdf"), "{error}");
+}
+
+/// `network_weights: included` reads the contracted adjoint's Hessian where the fit declares it: the
+/// closure's matrix on the same stepper. The default report, conditional on the weights, keeps its bytes.
+#[test]
+fn a_report_that_includes_the_weights_reads_the_declared_hessian() {
+    let (plan, population) = hybrid();
+    let package = load_model_package(
+        &std::fs::read(format!(
+            "{}/../../fixtures/neural_hybrid_ode.model.json",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap(),
+    )
+    .unwrap()
+    .package;
+    let mut contracted = policy(OdeGradientRealization::ContractedAdjoint);
+    contracted.generic_ode_solver.second_order = GenericOdeSolverMethod::Tsit45Jet;
+    let mut forward = contracted.clone();
+    forward.execution.ode_gradient = OdeGradientRealization::Forward;
+    let fit = fit_with_optimizer(
+        OptimizerKind::Lbfgs,
+        &plan,
+        &population,
+        &contracted,
+        &config(),
+    )
+    .unwrap();
+    let report = |policy: &RuntimePolicy, network_weights| {
+        estimate_parameter_uncertainty(
+            &package,
+            &fit,
+            &population,
+            policy,
+            &ParameterUncertaintyRequest {
+                network_weights,
+                ..ParameterUncertaintyRequest::default()
+            },
+        )
+        .unwrap()
+    };
+    let metric = |policy: &RuntimePolicy, weights| {
+        let report = report(policy, weights);
+        assert_eq!(
+            report.conditional_on_network_weights.is_some(),
+            weights == NetworkWeightTreatment::Conditional
+        );
+        report.metric_spectrum.unregularized_values.concat()
+    };
+    let ours = metric(&contracted, NetworkWeightTreatment::Included);
+    let closure = metric(&forward, NetworkWeightTreatment::Included);
+    assert_eq!(ours.len(), closure.len());
+    let weights: usize = package.scientific_model.networks[0].parameters().len();
+    assert!(
+        ours.len() > weights * weights,
+        "the weights are coordinates"
+    );
+    let largest = closure.iter().fold(0.0_f64, |a, b| a.max(b.abs()));
+    for (a, b) in ours.iter().zip(&closure) {
+        assert!((a - b).abs() < 1e-9 * largest, "{a} {b}");
+    }
+    assert_ne!(ours, closure, "the two routes are the same numbers' bits");
+    assert_eq!(
+        metric(&contracted, NetworkWeightTreatment::Conditional),
+        metric(&forward, NetworkWeightTreatment::Conditional)
+    );
+}
+
+/// `rtr` steps on the declared Hessian: the closure's steps on the same stepper.
+#[test]
+fn a_trust_region_steps_on_the_declared_hessian() {
+    let (plan, population) = hybrid();
+    let run = |ode_gradient, threads| {
+        let mut policy = policy(ode_gradient);
+        policy.generic_ode_solver.second_order = GenericOdeSolverMethod::Tsit45Jet;
+        policy.num_threads = threads;
+        fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy, &config()).unwrap()
+    };
+    let forward = run(OdeGradientRealization::Forward, None);
+    let contracted = run(OdeGradientRealization::ContractedAdjoint, None);
+    assert_eq!(
+        contracted.gradient_realization,
+        Some(GradientRealization::ContractedAdjoint)
+    );
+    assert!(forward.iterations.len() > 2);
+    assert_eq!(forward.iterations.len(), contracted.iterations.len());
+    for (a, b) in forward.iterations.iter().zip(&contracted.iterations) {
+        assert!(
+            (a.objective - b.objective).abs() < 1e-7 * a.objective.abs(),
+            "{} {}",
+            a.objective,
+            b.objective
+        );
+    }
+    let one = run(OdeGradientRealization::ContractedAdjoint, Some(1));
+    assert_eq!(bytes(&contracted), bytes(&one));
 }

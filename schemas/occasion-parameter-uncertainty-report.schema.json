@@ -1421,7 +1421,7 @@
         },
         {
           "const": "contracted_adjoint",
-          "description": "The `LaplaceContinuous` gradient of a plan with random effects (issue #455): one forward\nsolve on the random effects' second-order jets and one backward sweep of its accepted steps\nthat carries the log-determinant's third derivatives only as contracted with the held inverse\nHessian. Read only by `bfgs` and `lbfgs` (or a search polished by one), on a `generic_ode`\nunder `tsit45_jet` or `vern7_jet`, and refused by name outside its envelope\n(`mantra_engine::contracted_adjoint::refusal`). It is the forward gradient on the same\nstepper to rounding, not its bits.",
+          "description": "The `LaplaceContinuous` gradient of a plan with random effects (issue #455): one forward\nsolve on the random effects' second-order jets and one backward sweep of its accepted steps\nthat carries the log-determinant's third derivatives only as contracted with the held inverse\nHessian. Read only by `bfgs`, `lbfgs` and `rtr` (or a search polished by one), on a `generic_ode`\nunder `tsit45_jet` or `vern7_jet`, and refused by name outside its envelope\n(`mantra_engine::contracted_adjoint::refusal`). It is the forward gradient on the same\nstepper to rounding, not its bits.",
           "type": "string"
         }
       ]

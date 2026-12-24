@@ -5268,7 +5268,7 @@
         }
       ],
       "doc": "docs/execution-contract.md",
-      "variant": "A declared runtime realization (issue #455) of the single-level LaplaceContinuous gradient: one forward solve on the random effects' second-order jets and one backward sweep of its accepted steps, the log-determinant's third derivatives carried only as contracted with the held inverse Hessian. The identities were derived in MANTRA from the issue's statement, without the preprint's text; the adjoint is discrete, the transpose of the explicit stepper's own steps. Gradient only.",
+      "variant": "A declared runtime realization (issue #455) of the single-level LaplaceContinuous gradient: one forward solve on the random effects' second-order jets and one backward sweep of its accepted steps, the log-determinant's third derivatives carried only as contracted with the held inverse Hessian. The identities were derived in MANTRA from the issue's statement, without the preprint's text; the adjoint is discrete, the transpose of the explicit stepper's own steps. The observed Hessian is the same sweep on dual numbers, also derived in MANTRA, with the weight differentiated.",
       "credits": [
         {
           "key": "vandebeek2026",

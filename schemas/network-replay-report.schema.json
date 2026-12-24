@@ -583,7 +583,7 @@
     },
     "ReplayFit": {
       "additionalProperties": false,
-      "description": "The `LaplaceContinuous` fit of the baseline and of every candidate.",
+      "description": "The `LaplaceContinuous` fit of the baseline and of every candidate. With nothing named to\nestimate it is the fully specified control: every model is scored at the values it declares.",
       "properties": {
         "max_iterations": {
           "format": "uint",
@@ -786,7 +786,15 @@
       "$ref": "#/$defs/ReplayChoice"
     },
     "hidden": {
-      "$ref": "#/$defs/HiddenEvaluation"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HiddenEvaluation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Absent from a run that stopped at the choice: the hidden subjects were not read."
     },
     "maturity": {
       "type": "string"
@@ -836,8 +844,7 @@
     "attempts",
     "not_attempted",
     "choice",
-    "visible_trace_digest",
-    "hidden"
+    "visible_trace_digest"
   ],
   "title": "MANTRA network replay report",
   "type": "object"

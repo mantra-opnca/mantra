@@ -2835,11 +2835,13 @@ iwsp-replay:
 # it calls no language model. `just iwsp-tracks-smoke` runs one fresh cohort per cell and draws its figures.
 iwsp-tracks:
     cargo build --release -p mantra-cli
+    rm -rf target/iwsp
     MANTRA="$PWD/target/release/mantra" python3 validation/scripts/iwsp_study.py run --mode full --workers 6
     python3 validation/scripts/render_iwsp.py .
 
 iwsp-tracks-smoke:
     cargo build --release -p mantra-cli
+    rm -rf target/iwsp
     MANTRA="$PWD/target/release/mantra" python3 validation/scripts/iwsp_study.py run --mode smoke --workers 3
     python3 validation/scripts/render_iwsp.py . --mode smoke
 
@@ -3808,6 +3810,12 @@ contracted-adjoint:
 contracted-curvature:
     cargo build --profile heavy -p mantra-kernel-jit --example contracted_adjoint_cost
     python3 validation/scripts/contracted_curvature_evidence.py
+    python3 validation/scripts/render_contracted_curvature.py .
+
+# Issue #455: one trust-region iteration by the contracted Hessian and by the forward one (about 5 minutes and 4 GiB).
+contracted-curvature-trust-region:
+    cargo build --profile heavy -p mantra-cli
+    python3 validation/scripts/contracted_curvature_evidence.py --trust-region
     python3 validation/scripts/render_contracted_curvature.py .
 
 # Issue #455: whole fits of two conventional ODE models under the contracted adjoint and the other gradient routes,
