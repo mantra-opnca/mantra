@@ -1,6 +1,6 @@
 //! Tick positions and labels for a continuous scale.
 
-use mantra_plot_spec::Transform;
+use mantra_plot_spec::{DigitRule, NumberFormat, Transform};
 
 /// A step of 1, 2, 2.5 or 5 times a power of ten near `raw`.
 fn nice_step(raw: f64) -> f64 {
@@ -77,6 +77,15 @@ pub fn ticks(transform: Transform, lo: f64, hi: f64, target: usize) -> Vec<f64> 
     }
 }
 
+/// The decimals `value` needs: the fewest, up to six, at which it is itself to `tolerance`.
+fn decimals_of(value: f64, tolerance: f64) -> usize {
+    let off = |d: usize| {
+        let scaled = value * 10f64.powi(d as i32);
+        (scaled.round() - scaled).abs()
+    };
+    (0..6).find(|&d| off(d) <= tolerance).unwrap_or(6)
+}
+
 /// A tick label: fixed notation with the step's decimals, scientific beyond `1e5` or below
 /// `1e-3`.
 pub fn label(value: f64, step: Option<f64>) -> String {
@@ -88,29 +97,114 @@ pub fn label(value: f64, step: Option<f64>) -> String {
         let text = format!("{value:.1e}");
         return text.replace(".0e", "e");
     }
-    let decimals = match step {
-        Some(step) if step > 0.0 => {
-            let mut d = 0usize;
-            while d < 6
-                && ((step * 10f64.powi(d as i32)).round() - step * 10f64.powi(d as i32)).abs()
-                    > 1e-6
-            {
-                d += 1;
-            }
-            d
-        }
-        _ => {
-            let mut d = 0usize;
-            while d < 6
-                && ((value * 10f64.powi(d as i32)).round() - value * 10f64.powi(d as i32)).abs()
-                    > 1e-9 * magnitude.max(1.0)
-            {
-                d += 1;
-            }
-            d
-        }
+    format!("{value:.*}", step_decimals(value, step))
+}
+
+/// The decimals the default rule writes `value` with: the step's, or its own without one.
+fn step_decimals(value: f64, step: Option<f64>) -> usize {
+    match step {
+        Some(step) if step > 0.0 => decimals_of(step, 1e-6),
+        _ => decimals_of(value, 1e-9 * value.abs().max(1.0)),
+    }
+}
+
+/// The labels of one axis's ticks or one colour bar's values, in order, as `format` writes them.
+/// Where it would write two different values alike, every label takes the fewest more digits that
+/// tell them apart.
+pub fn labels(values: &[f64], step: Option<f64>, format: &NumberFormat) -> Vec<String> {
+    if format.is_default() {
+        return values.iter().map(|v| label(*v, step)).collect();
+    }
+    let written = |extra: usize| -> Vec<String> {
+        values
+            .iter()
+            .map(|v| formatted(*v, step, format, extra))
+            .collect()
     };
-    format!("{value:.decimals$}")
+    let distinct = |texts: &[String]| {
+        let mut seen = std::collections::BTreeMap::new();
+        texts
+            .iter()
+            .zip(values)
+            .all(|(text, value)| *seen.entry(text).or_insert(value) == value)
+    };
+    // Seventeen significant digits tell any two numbers apart.
+    (0..=17)
+        .map(written)
+        .find(|texts| distinct(texts))
+        .unwrap_or_else(|| written(17))
+}
+
+/// `value` as a declared format writes it, with `extra` digits more than it declares.
+fn formatted(value: f64, step: Option<f64>, format: &NumberFormat, extra: usize) -> String {
+    let magnitude = value.abs();
+    let counted = format.digits.map(|d| (d.rule, d.count as usize + extra));
+    let scientific = value != 0.0
+        && (magnitude < format.scientific_below || magnitude >= format.scientific_from);
+    let (mut number, exponent) = if scientific {
+        let decimals = match counted {
+            None => 1 + extra,
+            Some((DigitRule::Fixed, n)) => n,
+            Some((DigitRule::Significant, n)) => n.saturating_sub(1),
+        };
+        let text = format!("{value:.decimals$e}");
+        let (mantissa, exponent) = text.split_once('e').expect("an exponent is written");
+        (mantissa.to_string(), Some(exponent.to_string()))
+    } else {
+        let text = match counted {
+            None if value == 0.0 && format.trailing_zeros.is_none() => "0".to_string(),
+            None => format!("{value:.*}", step_decimals(value, step) + extra),
+            Some((DigitRule::Fixed, n)) => format!("{value:.n$}"),
+            Some((DigitRule::Significant, n)) => {
+                // Rounded to its digits first, so 9.96 to two is 10 and 1234 is 1200.
+                let digits = n.saturating_sub(1);
+                let rounded = format!("{value:.digits$e}");
+                let (_, exponent) = rounded.split_once('e').expect("an exponent is written");
+                let exponent: i64 = exponent.parse().expect("the exponent is an integer");
+                let decimals = (digits as i64 - exponent).max(0) as usize;
+                let rounded: f64 = rounded.parse().expect("a written number is read back");
+                format!("{rounded:.decimals$}")
+            }
+        };
+        (text, None)
+    };
+    let keeps_zeros = format
+        .trailing_zeros
+        .unwrap_or(format.digits.is_some() || !scientific);
+    if !keeps_zeros && number.contains('.') {
+        number.truncate(number.trim_end_matches('0').trim_end_matches('.').len());
+    }
+    // A value rounded to zero is written as zero, not as minus zero.
+    if !number.contains(|c: char| ('1'..='9').contains(&c)) {
+        number = number.trim_start_matches('-').to_string();
+    }
+    if !format.thousands.is_empty() {
+        number = grouped(&number, &format.thousands);
+    }
+    match exponent {
+        Some(e) => format!("{number}e{e}"),
+        None => number,
+    }
+}
+
+/// A written number with `separator` between groups of three digits before its decimal point.
+fn grouped(number: &str, separator: &str) -> String {
+    let (sign, rest) = match number.strip_prefix('-') {
+        Some(rest) => ("-", rest),
+        None => ("", number),
+    };
+    let (whole, decimals) = match rest.split_once('.') {
+        Some((whole, decimals)) => (whole, format!(".{decimals}")),
+        None => (rest, String::new()),
+    };
+    let mut out = String::from(sign);
+    for (i, digit) in whole.chars().enumerate() {
+        if i > 0 && (whole.len() - i).is_multiple_of(3) {
+            out.push_str(separator);
+        }
+        out.push(digit);
+    }
+    out + &decimals
 }
 
 #[cfg(test)]
@@ -130,6 +224,125 @@ mod tests {
         assert_eq!(label(250.0, Some(50.0)), "250");
         assert_eq!(label(2.5e-5, None), "2.5e-5");
         assert_eq!(label(1e6, None), "1e6");
+    }
+
+    fn format(json: &str) -> NumberFormat {
+        let format: NumberFormat = serde_json::from_str(json).unwrap();
+        assert_eq!(format.problems(), Vec::<String>::new(), "{json}");
+        format
+    }
+
+    /// A format, the axis's values, its tick step and the labels expected.
+    type Case = (
+        &'static str,
+        &'static [f64],
+        Option<f64>,
+        &'static [&'static str],
+    );
+
+    #[test]
+    fn a_declared_format_says_the_digits_the_notation_the_zeros_and_the_groups() {
+        let cases: [Case; 13] = [
+            ("{}", &[0.0, 2.5, 5.0], Some(2.5), &["0", "2.5", "5.0"]),
+            (
+                r#"{"trailing_zeros": true}"#,
+                &[0.0, 2.5, 5.0],
+                Some(2.5),
+                &["0.0", "2.5", "5.0"],
+            ),
+            (
+                r#"{"trailing_zeros": false}"#,
+                &[0.0, 2.5, 5.0],
+                Some(2.5),
+                &["0", "2.5", "5"],
+            ),
+            (
+                r#"{"digits": {"rule": "fixed", "count": 2}}"#,
+                &[0.0, 2.5, 1e6],
+                None,
+                &["0.00", "2.50", "1.00e6"],
+            ),
+            (
+                r#"{"digits": {"rule": "fixed", "count": 0}}"#,
+                &[10.0, 20.0],
+                None,
+                &["10", "20"],
+            ),
+            // Zeros before the point are never taken for trailing decimals.
+            (
+                r#"{"digits": {"rule": "fixed", "count": 0}, "trailing_zeros": false}"#,
+                &[10.0, 200.0],
+                None,
+                &["10", "200"],
+            ),
+            (
+                r#"{"digits": {"rule": "significant", "count": 2}}"#,
+                &[0.0123, 9.96, 1234.0],
+                None,
+                &["0.012", "10", "1200"],
+            ),
+            (
+                r#"{"digits": {"rule": "significant", "count": 3}, "trailing_zeros": false}"#,
+                &[0.5, 25.0, 1.25],
+                None,
+                &["0.5", "25", "1.25"],
+            ),
+            (
+                r#"{"scientific_from": 1e300, "thousands": ","}"#,
+                &[-1234567.5, 999.0, 1000.0],
+                None,
+                &["-1,234,567.5", "999", "1,000"],
+            ),
+            (
+                r#"{"scientific_from": 1000}"#,
+                &[500.0, 1000.0, 1500.0],
+                Some(500.0),
+                &["500", "1e3", "1.5e3"],
+            ),
+            (
+                r#"{"scientific_below": 0}"#,
+                &[1e-5, 2e-5],
+                Some(1e-5),
+                &["0.00001", "0.00002"],
+            ),
+            (
+                r#"{"scientific_below": 0.1}"#,
+                &[0.0, 0.05, 0.1],
+                Some(0.05),
+                &["0", "5e-2", "0.10"],
+            ),
+            (
+                r#"{"digits": {"rule": "fixed", "count": 1}}"#,
+                &[-0.01, 4.0],
+                None,
+                &["0.0", "4.0"],
+            ),
+        ];
+        for (json, values, step, expected) in cases {
+            assert_eq!(labels(values, step, &format(json)), expected, "{json}");
+        }
+    }
+
+    #[test]
+    fn two_values_of_one_axis_never_get_one_label() {
+        let whole = format(r#"{"digits": {"rule": "fixed", "count": 0}}"#);
+        // Every label takes the digit that tells 2 from 2.5, not those two alone.
+        assert_eq!(
+            labels(&[2.0, 2.5, 3.0], None, &whole),
+            ["2.0", "2.5", "3.0"]
+        );
+        assert_eq!(labels(&[2.0, 3.0], None, &whole), ["2", "3"]);
+        let one = format(r#"{"digits": {"rule": "significant", "count": 1}}"#);
+        assert_eq!(labels(&[110.0, 120.0], None, &one), ["110", "120"]);
+        assert_eq!(labels(&[1.10e6, 1.14e6], None, &one), ["1.10e6", "1.14e6"]);
+        // The default rule's six decimals are not enough here.
+        let plain = format(r#"{"scientific_below": 0}"#);
+        assert_eq!(
+            labels(&[1e-8, 2e-8], Some(1e-8), &plain),
+            ["0.00000001", "0.00000002"]
+        );
+        // One value written twice is one label twice, not a collision.
+        assert_eq!(labels(&[2.0, 2.0], None, &whole), ["2", "2"]);
     }
 
     #[test]

@@ -171,6 +171,7 @@ fn a_figure_is_shown_through_its_labels_in_fill_facets_panel_notes_and_annotatio
         breaks: None,
         steps: None,
         out_of_range: None,
+        numbers: None,
     });
     let (shown, _) = greek.display(&wrapped);
     match shown.facet.as_ref().unwrap() {

@@ -557,6 +557,8 @@ pub enum ProjectCommand {
     /// Checks a plotset document (`mantra.plotset/v1alpha1`) without recording it: the document
     /// itself, each plot's command lines against this binary's parser, and its theme and pinned
     /// sources against the project. Prints each problem by name and exits 1 when there is one.
+    /// Colour patches drawn over a base theme they were not set for are listed as `warnings`, which
+    /// change neither the verdict nor the exit.
     ValidatePlotset {
         #[arg(long)]
         project: PathBuf,
@@ -1516,14 +1518,21 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             let document = read_plotset(&plotset)?;
             let mut checked = crate::figure_cli::check_plotset(&document);
             if checked.valid {
-                if let Err(error) = project::figures::prepare_plotset(
+                match project::figures::prepare_plotset(
                     &store,
                     document,
                     None,
                     &recorder(ctx.frontend),
                 ) {
-                    checked.problems.push(error.to_string());
-                    checked.valid = false;
+                    Ok(prepared) => {
+                        checked.problems = crate::figure_cli::theme_problems(&store, &prepared);
+                        checked.valid = checked.problems.is_empty();
+                        checked.warnings = crate::figure_cli::plotset_warnings(&store, &prepared);
+                    }
+                    Err(error) => {
+                        checked.problems.push(error.to_string());
+                        checked.valid = false;
+                    }
                 }
             }
             print(ctx, &checked)?;
@@ -1552,9 +1561,18 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                 &recorder(ctx.frontend),
             )
             .map_err(anyhow::Error::msg)?;
+            let problems = crate::figure_cli::theme_problems(&store, &recorded);
+            anyhow::ensure!(
+                problems.is_empty(),
+                "the plotset is invalid: {}",
+                problems.join("; ")
+            );
             store
                 .record_plotset(&recorded)
                 .map_err(anyhow::Error::msg)?;
+            for warning in crate::figure_cli::plotset_warnings(&store, &recorded) {
+                ctx.frontend.warning(&warning);
+            }
             name_target(&store, name, RefKind::Plotset, &recorded.plotset_id)?;
             print(ctx, &recorded)?;
         }

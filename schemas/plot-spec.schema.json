@@ -152,6 +152,17 @@
                 "null"
               ]
             },
+            "numbers": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NumberFormat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How this colour bar's numbers are written, in place of the theme's `numbers` as a whole;\nabsent is the theme's."
+            },
             "out_of_range": {
               "anyOf": [
                 {
@@ -392,6 +403,41 @@
           "type": "string"
         }
       ]
+    },
+    "DigitRule": {
+      "description": "What a digit count counts.",
+      "oneOf": [
+        {
+          "const": "fixed",
+          "description": "Digits after the decimal point, 0 to 12.",
+          "type": "string"
+        },
+        {
+          "const": "significant",
+          "description": "Significant digits, 1 to 15.",
+          "type": "string"
+        }
+      ]
+    },
+    "Digits": {
+      "additionalProperties": false,
+      "description": "A digit count and what it counts: `{\"rule\": \"fixed\", \"count\": 2}` writes `2.50`,\n`{\"rule\": \"significant\", \"count\": 2}` writes `2.5`. In scientific notation both count the\ndigits of the part before the exponent.",
+      "properties": {
+        "count": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rule": {
+          "$ref": "#/$defs/DigitRule"
+        }
+      },
+      "required": [
+        "rule",
+        "count"
+      ],
+      "type": "object"
     },
     "DomainPolicy": {
       "description": "How an axis's or the colour scale's domain is set across frames.",
@@ -1407,6 +1453,47 @@
       ],
       "type": "object"
     },
+    "NumberFormat": {
+      "additionalProperties": false,
+      "description": "How the numbers of an axis's ticks and of a colour bar are written. The numbers inside a\nfigure's notes, forest rows and tile texts are words the builder wrote before a theme was\nchosen, and are not changed.\n\nTwo different values of one axis or colour bar never get one label: where the declared digits\nwould write two of them alike, every label of that axis takes the fewest more digits that tell\nthem apart.",
+      "properties": {
+        "digits": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Digits"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The digits written; absent is as many as the tick step needs (or the value, on a\nlogarithmic axis or a colour bar)."
+        },
+        "scientific_below": {
+          "default": 0.001,
+          "description": "A value whose size is below this is written in scientific notation (`2.5e-5`); absent is\n0.001, and 0 writes no small value so.",
+          "format": "double",
+          "type": "number"
+        },
+        "scientific_from": {
+          "default": 100000.0,
+          "description": "A value whose size is this or more is written in scientific notation (`1e6`); absent is\n100000, and 1e300 writes no large value so.",
+          "format": "double",
+          "type": "number"
+        },
+        "thousands": {
+          "description": "The one character written between groups of three digits before the decimal point, such as\n`,` or a space; absent or empty writes none.",
+          "type": "string"
+        },
+        "trailing_zeros": {
+          "description": "Whether zeros at the end of the decimals are written: `true` writes them always (`0.0`\nbeside `2.5`), `false` never (`5` beside `2.5`). Absent writes them beside a tick step's\ndecimals and declared digits, never on zero itself or before an exponent.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "OutOfRange": {
       "description": "What a continuous fill scale draws a value outside its limits as.",
       "oneOf": [
@@ -1891,6 +1978,17 @@
                 "array",
                 "null"
               ]
+            },
+            "numbers": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NumberFormat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How this axis's numbers are written, in place of the theme's `numbers` as a whole;\nabsent is the theme's."
             },
             "reverse": {
               "description": "Drawn high to low: on y, the scale's low end at the top (time running down a page).",

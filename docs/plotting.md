@@ -55,7 +55,7 @@ A figure is:
   and draws an interval that is not qualified dashed, so a ridged covariance interval never reads as a
   qualified one.
 - **scales** for x and y: `continuous` (label, unit, `linear`/`log10`/`sqrt` transform, declared limits
-  and breaks, `reverse` to draw it high to low: time running down a page) or `discrete` (label and level order, drawn from the origin: left to right on x, top to
+  and breaks, `numbers` for a number format of its own (section 4), `reverse` to draw it high to low: time running down a page) or `discrete` (label and level order, drawn from the origin: left to right on x, top to
   bottom on y).
 - **a facet**, optionally: `grid` (a row and/or a column variable) or `wrap` (one or more variables in
   a number of columns), each variable a category or text column with its level order, `fixed`,
@@ -1039,6 +1039,24 @@ concern so that patches combine: `validation/plotting/fixtures/themes/` has four
 draws four kinds of figure under the built-ins and under two combinations of them. A patch replaces
 an array whole (RFC 7396), so a patch to `roles` lists every role.
 
+**Number formats** (`numbers`, `mantra_plot_spec::NumberFormat`, issue #471) say how the numbers of
+tick labels, a 3-D scene's axes and a colour bar are written:
+
+| Member | Meaning | Absent |
+|---|---|---|
+| `digits` | `{"rule": "fixed", "count": 2}` (decimals, 0 to 12) or `{"rule": "significant", "count": 2}` (1 to 15) | as many decimals as the tick step, or the value, needs |
+| `scientific_below`, `scientific_from` | a size below the first, or at or above the second, is written `2.5e-5`; `0` and `1e300` turn each off | `0.001`, `100000` |
+| `trailing_zeros` | `true` keeps every zero (`0.0`), `false` keeps none (`5` beside `2.5`) | kept with a step's or declared decimals, never on zero itself or before an exponent |
+| `thousands` | one character between groups of three digits (`40,000`) | none |
+
+An axis or colour bar that needs its own takes `numbers` on its scale in the figure (`x`, `y`, `z` or
+`fill`), which stands in place of the theme's as a whole. Two different values of one axis never get
+one label: where the declared digits would write them alike, every label of that axis takes the fewest
+more digits that tell them apart. The numbers in notes, forest rows and tile texts are words the
+builder wrote before a theme was chosen, so a format does not change them, and the terminal does not
+read it. A theme or scale that declares no format does not write one: its digest, and the figure's
+bytes, are what they were.
+
 **Display labels** (`labels`, `mantra_plot_spec::labels`) write an id as it is read: `rule_sets`
 (`greek`: `omega_variance[ETA_CL]` as `ω²(CL)`, `omega_covariance[ETA_V,ETA_CL]` as `ω(V, CL)`, the
 occasion level's `pi_variance[KAPPA_CL]` as `π²(CL)` and the period level's `rho_variance[...]` as
@@ -1066,8 +1084,8 @@ to the figure's width. Hiding it (`footer.visible: false`) never removes the SVG
 The notes under the panels are the theme's `notes` setting: `full` (the default), `count` (one line, how
 many notes the metadata holds) or `hidden`; a figure meant only to be traced back to its source can take
 `{"notes": "hidden"}` and a footer of `figure_id` alone as patches. The theme's `titles` says which
-titles are drawn (issue #471): `{"titles": {"figure": false}}` leaves the figure's title off the canvas, for
-a figure set under a caption of its own, and `{"titles": {"axes": false}}` the x and y axis titles of a 2-D
+titles are drawn (issue #471): `{"titles": {"figure": false}}` leaves the figure's title off the canvas
+(and off an HTML page, whose document title still names it), for a figure set under a caption of its own, and `{"titles": {"axes": false}}` the x and y axis titles of a 2-D
 figure; a 3-D scene names its axes inside its own panel and is not affected. Absent, both are drawn, and a
 theme file does not write the default, so no recorded theme's digest moves. Every note is in the SVG's metadata
 (`notes`, beside `rendered_notes`) whatever is printed, and an unqualified interval stays dashed on the
@@ -1127,7 +1145,12 @@ content-addressed manifest:
 names one declared source, document or summary, a summary only after a check, every source and document
 read, names file-safe, the destination inside the project), each plot's command lines against the
 binary's own parser (a builder, never `render`, `validate`, `migrate` or `theme`; no `--output`, which
-the rendering gives), its theme against the project and its pinned sources' presence.
+the rendering gives), its theme against the project (each plot's resolved with its patches, so a member
+the theme does not have is refused here and not when it is drawn) and its pinned sources' presence. It also lists
+`warnings` (issue #471), which change neither the verdict nor the exit: colour patches (`colors`,
+`palette`) drawn over a base theme they were not set for, because a plot names a base of its own under
+the plotset's patches, or because a plotset changes the base and keeps the colour patches of the one it
+supersedes. `add-plotset` prints the same warnings on stderr.
 `mantra project add-plotset` records it.
 
 `mantra project render-plotset` materializes each run a plot reads, runs its check and its builder

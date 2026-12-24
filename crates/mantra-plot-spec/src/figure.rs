@@ -691,6 +691,10 @@ pub enum ColorScale {
         /// unmarked.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         out_of_range: Option<OutOfRange>,
+        /// How this colour bar's numbers are written, in place of the theme's `numbers` as a whole;
+        /// absent is the theme's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        numbers: Option<crate::NumberFormat>,
     },
     Discrete {
         /// The fill legend's title.
@@ -715,6 +719,15 @@ impl ColorScale {
             breaks: None,
             steps: None,
             out_of_range: None,
+            numbers: None,
+        }
+    }
+
+    /// The colour bar's own number format, if it declares one.
+    pub fn numbers(&self) -> Option<&crate::NumberFormat> {
+        match self {
+            Self::Continuous { numbers, .. } => numbers.as_ref(),
+            Self::Discrete { .. } => None,
         }
     }
 }
@@ -821,6 +834,10 @@ pub enum Scale {
         /// Drawn high to low: on y, the scale's low end at the top (time running down a page).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         reverse: bool,
+        /// How this axis's numbers are written, in place of the theme's `numbers` as a whole;
+        /// absent is the theme's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        numbers: Option<crate::NumberFormat>,
     },
     Discrete {
         /// The axis title.
@@ -840,6 +857,15 @@ impl Scale {
             limits: None,
             breaks: None,
             reverse: false,
+            numbers: None,
+        }
+    }
+
+    /// The scale's own number format, if it declares one.
+    pub fn numbers(&self) -> Option<&crate::NumberFormat> {
+        match self {
+            Self::Continuous { numbers, .. } => numbers.as_ref(),
+            Self::Discrete { .. } => None,
         }
     }
 

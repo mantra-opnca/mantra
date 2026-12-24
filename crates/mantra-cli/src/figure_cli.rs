@@ -83,6 +83,10 @@ pub struct PlotsetCheck {
     pub name: String,
     pub valid: bool,
     pub problems: Vec<String>,
+    /// What a valid plotset may not mean: a colour patch drawn over a base theme it was not set
+    /// against (issue #471). A warning changes neither `valid` nor the exit status.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
     /// Each plot's command lines, inputs as placeholders.
     pub plots: Vec<PlotLines>,
     /// The plots the plotset names and does not draw, each with its reason (issue #380).
@@ -204,9 +208,120 @@ pub fn check_plotset(plotset: &Plotset) -> PlotsetCheck {
         name: plotset.name.clone(),
         valid: problems.is_empty(),
         problems,
+        warnings: Vec::new(),
         plots,
         omitted: plotset.omitted.clone(),
     }
+}
+
+/// The colours a chain of merge patches sets, by member (`colors.text`, `palette.qualitative`):
+/// the last patch to name a member decides it. `null` removes the member, never restores the base's.
+fn patched_colours(patches: &[serde_json::Value]) -> BTreeMap<String, serde_json::Value> {
+    let mut out = BTreeMap::new();
+    for patch in patches {
+        for group in ["colors", "palette"] {
+            for (member, value) in patch
+                .get(group)
+                .and_then(serde_json::Value::as_object)
+                .into_iter()
+                .flatten()
+            {
+                let at = format!("{group}.{member}");
+                if value.is_null() {
+                    out.remove(&at);
+                } else {
+                    out.insert(at, value.clone());
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Where a prepared plotset draws colour patches over a base theme they were not set against: a
+/// plot with a base of its own under the plotset's patches, and a plotset that supersedes one,
+/// keeps its colour patches and changes the base. Every base is pinned, so a ref and the id it
+/// names are one base.
+pub fn plotset_warnings(store: &Store, plotset: &Plotset) -> Vec<String> {
+    let mut out = Vec::new();
+    let names = |colours: &[&String]| {
+        colours
+            .iter()
+            .map(|c| format!("`{c}`"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let shared = patched_colours(&plotset.theme.patches);
+    for (index, plot) in plotset.plots.iter().enumerate() {
+        let base = plotset.theme_base_of(plot);
+        if base == plotset.theme.base {
+            continue;
+        }
+        // A colour the plot's own patches set is the plot's.
+        let own: Vec<serde_json::Value> = plotset
+            .theme
+            .patches
+            .iter()
+            .chain(&plot.theme_patches)
+            .cloned()
+            .collect();
+        let drawn = patched_colours(&own);
+        let kept: Vec<&String> = shared
+            .iter()
+            .filter(|(at, value)| drawn.get(*at) == Some(value))
+            .map(|(at, _)| at)
+            .collect();
+        if !kept.is_empty() {
+            out.push(format!(
+                "plots[{index}] ({}): its own base theme `{base}` is drawn with the plotset's colour patches ({}), set for `{}`",
+                plot.name,
+                names(&kept),
+                plotset.theme.base
+            ));
+        }
+    }
+    let Some(earlier) = plotset
+        .supersedes
+        .as_ref()
+        .and_then(|id| store.plotset(id).ok())
+    else {
+        return out;
+    };
+    let carried = |at: &str,
+                   (old_base, old): (&str, &[serde_json::Value]),
+                   (base, new): (&str, &[serde_json::Value])| {
+        if old_base == base {
+            return None;
+        }
+        let old = patched_colours(old);
+        let new = patched_colours(new);
+        let kept: Vec<&String> = new
+            .iter()
+            .filter(|(at, value)| old.get(*at) == Some(value))
+            .map(|(at, _)| at)
+            .collect();
+        (!kept.is_empty()).then(|| {
+            format!(
+                "{at}: the colour patches kept from the plotset it supersedes ({}) were set for the base theme `{old_base}`, and the base is now `{base}`",
+                names(&kept)
+            )
+        })
+    };
+    out.extend(carried(
+        "theme.patches",
+        (&earlier.theme.base, &earlier.theme.patches),
+        (&plotset.theme.base, &plotset.theme.patches),
+    ));
+    for (index, plot) in plotset.plots.iter().enumerate() {
+        if let Some(before) = earlier.plot(&plot.name) {
+            out.extend(carried(
+                &format!("plots[{index}] ({}).theme_patches", plot.name),
+                (earlier.theme_base_of(before), &before.theme_patches),
+                (plotset.theme_base_of(plot), &plot.theme_patches),
+            ));
+        }
+    }
+    out
 }
 
 // ---- themes ------------------------------------------------------------------------------------
@@ -243,6 +358,17 @@ fn resolve_theme(
     // record's id.
     resolved.base = named.to_string();
     Ok(resolved)
+}
+
+/// Why the theme of each plot of a prepared plotset would be refused when it is drawn: a patch
+/// that names no theme member, or a value the theme does not take.
+pub fn theme_problems(store: &Store, plotset: &Plotset) -> Vec<String> {
+    plotset
+        .plots
+        .iter()
+        .filter_map(|plot| resolve_theme(store, plotset, plot, &[]).err())
+        .map(|e| e.to_string())
+        .collect()
 }
 
 /// A figure's resolved theme, read back from its object and held to its recorded digest.

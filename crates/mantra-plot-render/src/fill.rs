@@ -4,7 +4,9 @@
 //! palette in level order.
 
 use mantra_plot_spec::theme::{parse_hex, Theme};
-use mantra_plot_spec::{ColorScale, DataTable, Figure, Layer, OutOfRange, PaletteKind, Transform};
+use mantra_plot_spec::{
+    ColorScale, DataTable, Figure, Layer, NumberFormat, OutOfRange, PaletteKind, Transform,
+};
 
 pub struct Fills {
     scale: Option<ColorScale>,
@@ -19,6 +21,8 @@ pub struct Fills {
     out_of_range: Option<OutOfRange>,
     stops: Vec<[u8; 3]>,
     qualitative: Vec<String>,
+    /// How the colour bar's numbers are written: the scale's own format, or the theme's.
+    numbers: NumberFormat,
 }
 
 /// `colour` mixed a fraction `t` of the way toward `toward` (both `#rrggbb`); `colour` itself
@@ -101,6 +105,12 @@ impl Fills {
             out_of_range,
             stops: palette.iter().filter_map(|c| parse_hex(c)).collect(),
             qualitative: theme.palette.qualitative.clone(),
+            numbers: figure
+                .fill
+                .as_ref()
+                .and_then(ColorScale::numbers)
+                .unwrap_or(&theme.numbers)
+                .clone(),
         }
     }
 
@@ -222,6 +232,11 @@ impl Fills {
     /// The continuous range the colour bar labels: low, middle (where declared), high.
     pub fn range(&self) -> Option<(f64, Option<f64>, f64)> {
         (self.lo.is_finite() && self.hi.is_finite()).then_some((self.lo, self.mid, self.hi))
+    }
+
+    /// How the colour bar's numbers are written.
+    pub fn numbers(&self) -> &NumberFormat {
+        &self.numbers
     }
 
     /// A category's colour: the qualitative palette from its second entry, the first being the

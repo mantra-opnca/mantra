@@ -151,6 +151,7 @@ fn a_fill_needs_a_scale_of_its_kind_and_its_levels() {
         breaks: None,
         steps: None,
         out_of_range: None,
+        numbers: None,
     });
     assert!(figure.problems(&[]).is_empty());
     figure.layers[0].mapping.fill = Some("name".into());
@@ -395,6 +396,7 @@ fn a_fill_scale_declares_values_inside_its_transform_in_increasing_order() {
             breaks,
             steps,
             out_of_range: None,
+            numbers: None,
         });
         figure
     };

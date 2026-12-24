@@ -41,6 +41,7 @@ fn axis(spec: &Value) -> Scale {
         limits,
         breaks: None,
         reverse: spec["reverse"].as_bool().unwrap_or(false),
+        numbers: None,
     }
 }
 

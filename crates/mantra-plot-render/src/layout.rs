@@ -11,8 +11,8 @@ use mantra_plot_spec::theme::{
 };
 use mantra_plot_spec::{
     Aspect, ColorScale, ColumnValues, DataTable, Facet, FacetScales, Figure, Geom, GlyphDisplay,
-    GlyphOutcome, Layer, PanelKey, Qualification, ReferenceLine, Scale, SeriesRole, StepDirection,
-    Transform, VectorHead, VectorKind, VectorLength,
+    GlyphOutcome, Layer, NumberFormat, PanelKey, Qualification, ReferenceLine, Scale, SeriesRole,
+    StepDirection, Transform, VectorHead, VectorKind, VectorLength,
 };
 use std::collections::BTreeMap;
 
@@ -411,6 +411,7 @@ fn fitted_ticks(
     vertical: bool,
     extent: f64,
     size: f64,
+    numbers: &NumberFormat,
 ) -> Vec<(f64, String)> {
     let mut target = if vertical {
         (extent / 40.0).clamp(2.0, 8.0) as usize
@@ -418,7 +419,7 @@ fn fitted_ticks(
         (extent / 70.0).clamp(2.0, 10.0) as usize
     };
     loop {
-        let ticks = axis_ticks(scale, d, vertical, target);
+        let ticks = axis_ticks(scale, d, vertical, target, numbers);
         if matches!(scale, Scale::Discrete { .. }) || target <= 2 {
             return ticks;
         }
@@ -438,7 +439,13 @@ fn fitted_ticks(
 }
 
 /// The ticks of a domain: (pixel-free transformed position, label).
-fn axis_ticks(scale: &Scale, d: Domain, vertical: bool, target: usize) -> Vec<(f64, String)> {
+fn axis_ticks(
+    scale: &Scale,
+    d: Domain,
+    vertical: bool,
+    target: usize,
+    numbers: &NumberFormat,
+) -> Vec<(f64, String)> {
     match scale {
         Scale::Discrete { levels, .. } => levels
             .iter()
@@ -466,14 +473,15 @@ fn axis_ticks(scale: &Scale, d: Domain, vertical: bool, target: usize) -> Vec<(f
                 }
                 Transform::Log10 => None,
             };
-            values
+            let (places, shown): (Vec<f64>, Vec<f64>) = values
                 .into_iter()
                 .filter_map(|v| {
                     let t = transform.apply(v)?;
-                    (t >= d.lo - 1e-9 * d.span() && t <= d.hi + 1e-9 * d.span())
-                        .then(|| (t, ticks::label(v, step)))
+                    (t >= d.lo - 1e-9 * d.span() && t <= d.hi + 1e-9 * d.span()).then_some((t, v))
                 })
-                .collect()
+                .unzip();
+            let labels = ticks::labels(&shown, step, scale.numbers().unwrap_or(numbers));
+            places.into_iter().zip(labels).collect()
         }
     }
 }
@@ -1887,7 +1895,7 @@ pub(crate) struct BarLabels {
     /// Whether any level's label was moved off its tick (each then joined to it by a leader).
     pub displaced: bool,
     /// The declared levels left without a label: named in a rendered note, their ticks drawn.
-    pub unlabelled: Vec<f64>,
+    pub unlabelled: Vec<String>,
 }
 
 /// The nondecreasing sequence nearest `y` in least squares (pool adjacent violators).
@@ -1958,21 +1966,29 @@ pub(crate) fn bar_labels(
     let Some((lo, mid, hi)) = fills.range() else {
         return BarLabels::default();
     };
-    let candidates: Vec<(f64, f64, String)> = breaks
-        .map(|b| {
-            b.iter()
-                .map(|v| (fills.position(*v), *v, ticks::label(*v, None)))
-                .filter(|(p, _, _)| (0.0..=1.0).contains(p))
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut extra = vec![(0.0, lo), (1.0, hi)];
+    if let Some(m) = mid {
+        extra.push((fills.position(m), m));
+    }
+    // The limits and the midpoint are written with the levels, so no two of them read alike.
+    let placed: Vec<(f64, f64)> = breaks
+        .into_iter()
+        .flatten()
+        .map(|v| (fills.position(*v), *v))
+        .filter(|(p, _)| (0.0..=1.0).contains(p))
+        .chain(extra.iter().copied())
+        .collect();
+    let values: Vec<f64> = placed.iter().map(|(_, v)| *v).collect();
+    let mut texts = ticks::labels(&values, None, fills.numbers());
+    let extra_texts = texts.split_off(placed.len() - extra.len());
+    let candidates: Vec<(f64, String)> = placed.iter().map(|(p, _)| *p).zip(texts).collect();
     let mut out = BarLabels::default();
     for stride in 1..=candidates.len().max(1) {
         let chosen: Vec<usize> = (0..candidates.len()).step_by(stride).collect();
         let places: Vec<f64> = chosen.iter().map(|&i| candidates[i].0 * length).collect();
         let gaps: Vec<f64> = chosen
             .windows(2)
-            .map(|w| gap(&candidates[w[0]].2, &candidates[w[1]].2))
+            .map(|w| gap(&candidates[w[0]].1, &candidates[w[1]].1))
             .collect();
         let Some(at) = spread_labels(&places, &gaps, -ext, length + ext) else {
             continue;
@@ -1988,21 +2004,16 @@ pub(crate) fn bar_labels(
                 } else {
                     candidates[i].0
                 },
-                text: candidates[i].2.clone(),
+                text: candidates[i].1.clone(),
             })
             .collect();
         out.unlabelled = (0..candidates.len())
             .filter(|i| !chosen.contains(i))
-            .map(|i| candidates[i].1)
+            .map(|i| candidates[i].1.clone())
             .collect();
         break;
     }
-    let mut extra = vec![(0.0, lo), (1.0, hi)];
-    if let Some(m) = mid {
-        extra.push((fills.position(m), m));
-    }
-    for (p, v) in extra {
-        let text = ticks::label(v, None);
+    for ((p, _), text) in extra.into_iter().zip(extra_texts) {
         if out.labels.iter().any(|l| l.text == text) {
             continue;
         }
@@ -2023,11 +2034,10 @@ pub(crate) fn bar_labels(
 }
 
 /// The rendered note naming the declared levels a colour bar could not label, if any.
-fn unlabelled_note(unlabelled: &[f64]) -> Option<String> {
-    if unlabelled.is_empty() {
+fn unlabelled_note(levels: &[String]) -> Option<String> {
+    if levels.is_empty() {
         return None;
     }
-    let levels: Vec<String> = unlabelled.iter().map(|v| ticks::label(*v, None)).collect();
     let (noun, verb, pronoun) = if levels.len() == 1 {
         ("level", "is", "its tick is")
     } else {
@@ -2048,7 +2058,7 @@ fn vertical_bar(
     x: f64,
     body: f64,
     extras: BarExtras,
-) -> (Vec<Element>, Vec<f64>) {
+) -> (Vec<Element>, Vec<String>) {
     let ty = &theme.typography;
     let (breaks, steps, out_of_range) = extras;
     let (bar_w, height) = (14.0, 120.0);
@@ -2158,7 +2168,7 @@ fn horizontal_bar(
     bar_w: f64,
     bar_h: f64,
     extras: BarExtras,
-) -> (Vec<Element>, f64, Vec<f64>) {
+) -> (Vec<Element>, f64, Vec<String>) {
     let ty = &theme.typography;
     let (breaks, steps, out_of_range) = extras;
     let ext = if out_of_range == Some(mantra_plot_spec::OutOfRange::Extend) {
@@ -2261,7 +2271,7 @@ fn horizontal_bar(
 /// The fill scale's legend at (x, top): its title, then a swatch per level or a colour bar with
 /// its low, middle and high values.
 /// Also returns the declared levels its colour bar left unlabelled.
-fn fill_legend(fills: &Fills, theme: &Theme, x: f64, top: f64) -> (Vec<Element>, Vec<f64>) {
+fn fill_legend(fills: &Fills, theme: &Theme, x: f64, top: f64) -> (Vec<Element>, Vec<String>) {
     let ty = &theme.typography;
     let colors = &theme.colors;
     let Some(scale) = fills.scale() else {
@@ -2341,11 +2351,13 @@ fn fill_legend(fills: &Fills, theme: &Theme, x: f64, top: f64) -> (Vec<Element>,
             if let Some(m) = mid {
                 marks.push((m, height * (1.0 - fills.position(m))));
             }
-            for (value, dy) in marks {
+            let values: Vec<f64> = marks.iter().map(|m| m.0).collect();
+            let labels = ticks::labels(&values, None, fills.numbers());
+            for ((_, dy), label) in marks.into_iter().zip(&labels) {
                 out.push(text_el(
                     x + 20.0,
                     body + dy + text::ascent(ty.tick) * 0.35,
-                    &ticks::label(value, None),
+                    label,
                     ty.tick,
                     Anchor::Start,
                     &colors.text,
@@ -2414,7 +2426,7 @@ fn fill_legend_bottom(
     x: f64,
     top: f64,
     width: f64,
-) -> (Vec<Element>, f64, Vec<f64>) {
+) -> (Vec<Element>, f64, Vec<String>) {
     let ty = &theme.typography;
     let colors = &theme.colors;
     let Some(scale) = fills.scale() else {
@@ -2506,11 +2518,13 @@ fn fill_legend_bottom(
             if let Some(m) = mid {
                 marks.push((m, bar_w * fills.position(m), Anchor::Middle));
             }
-            for (value, dx, anchor) in marks {
+            let values: Vec<f64> = marks.iter().map(|m| m.0).collect();
+            let labels = ticks::labels(&values, None, fills.numbers());
+            for ((_, dx, anchor), label) in marks.into_iter().zip(&labels) {
                 out.push(text_el(
                     bar_x + dx,
                     bar_y + bar_h + text::ascent(ty.tick) + 2.0,
-                    &ticks::label(value, None),
+                    label,
                     ty.tick,
                     anchor,
                     &colors.text,
@@ -2883,7 +2897,24 @@ pub fn layout(
                 Some(u) => format!("{label} ({u})"),
                 None => label.clone(),
             };
-            text::width(&title, ty.legend, false).max(20.0 + 8.0 * ty.tick)
+            // A declared format can write wider numbers than the room kept for the default's.
+            let widest = match fills.range() {
+                Some((lo, mid, hi)) if !fills.numbers().is_default() => {
+                    let mut values = bar_extras(fills.scale().expect("a fill scale"))
+                        .and_then(|e| e.0.cloned())
+                        .unwrap_or_default();
+                    values.extend([lo, hi]);
+                    values.extend(mid);
+                    ticks::labels(&values, None, fills.numbers())
+                        .iter()
+                        .map(|l| text::width(l, ty.tick, false))
+                        .fold(0.0, f64::max)
+                }
+                _ => 0.0,
+            };
+            text::width(&title, ty.legend, false)
+                .max(20.0 + 8.0 * ty.tick)
+                .max(26.0 + widest)
         }
         Some(mantra_plot_spec::ColorScale::Discrete { label, levels }) => levels
             .iter()
@@ -2939,7 +2970,9 @@ pub fn layout(
     // 7.5 where 8 was).
     let y_ticks: Vec<Vec<(f64, String)>> = domains
         .iter()
-        .flat_map(|(_, yd)| (2..=8).map(|target| axis_ticks(&figure.y, *yd, true, target)))
+        .flat_map(|(_, yd)| {
+            (2..=8).map(|target| axis_ticks(&figure.y, *yd, true, target, &theme.numbers))
+        })
         .collect();
     let y_label_w = y_ticks
         .iter()
@@ -3195,11 +3228,11 @@ pub fn layout(
     // Ticks as many as each panel's size holds.
     let y_ticks: Vec<Vec<(f64, String)>> = domains
         .iter()
-        .map(|(_, yd)| fitted_ticks(&figure.y, *yd, true, panel_h, ty.tick))
+        .map(|(_, yd)| fitted_ticks(&figure.y, *yd, true, panel_h, ty.tick, &theme.numbers))
         .collect();
     let x_ticks: Vec<Vec<(f64, String)>> = domains
         .iter()
-        .map(|(xd, _)| fitted_ticks(&figure.x, *xd, false, panel_w, ty.tick))
+        .map(|(xd, _)| fitted_ticks(&figure.x, *xd, false, panel_w, ty.tick, &theme.numbers))
         .collect();
     let last_row_of_col = |c: usize| {
         grid.cells

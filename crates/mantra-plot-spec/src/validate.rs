@@ -856,6 +856,15 @@ pub fn field_grid_problem(table: &crate::DataTable, x: &str, y: &str) -> Option<
     None
 }
 
+/// Why a scale's own number format is not usable, if it is not.
+fn number_problems(path: &str, numbers: Option<&crate::NumberFormat>) -> Vec<FigureProblem> {
+    numbers
+        .into_iter()
+        .flat_map(crate::NumberFormat::problems)
+        .map(|p| problem(format!("{path}.numbers"), p))
+        .collect()
+}
+
 /// Why a continuous fill scale's declared values are not usable, if they are not.
 fn color_scale_problems(scale: &crate::ColorScale) -> Vec<FigureProblem> {
     let mut out = Vec::new();
@@ -865,11 +874,13 @@ fn color_scale_problems(scale: &crate::ColorScale) -> Vec<FigureProblem> {
         transform,
         breaks,
         steps,
+        numbers,
         ..
     } = scale
     else {
         return out;
     };
+    out.extend(number_problems("fill", numbers.as_ref()));
     let in_domain = |v: f64| transform.apply(v).is_some();
     if let Some([a, b]) = limits {
         if *transform != crate::Transform::Linear && !(in_domain(*a) && in_domain(*b)) {
@@ -1295,6 +1306,13 @@ impl Figure {
         }
         if let Some(scale) = &self.fill {
             out.extend(color_scale_problems(scale));
+        }
+        for (axis, scale) in [
+            ("x", Some(&self.x)),
+            ("y", Some(&self.y)),
+            ("z", self.z.as_ref()),
+        ] {
+            out.extend(number_problems(axis, scale.and_then(Scale::numbers)));
         }
         if let Some(aspect) = self.aspect {
             if self.scene.is_none() {

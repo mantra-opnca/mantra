@@ -345,6 +345,10 @@ pub struct Theme {
     /// Which titles are drawn; absent in a theme file is all of them.
     #[serde(default, skip_serializing_if = "Titles::is_default")]
     pub titles: Titles,
+    /// How the numbers of tick labels and colour bars are written, where a figure's scale does not
+    /// say; absent in a theme file is the renderer's own rule.
+    #[serde(default, skip_serializing_if = "crate::NumberFormat::is_default")]
+    pub numbers: crate::NumberFormat,
     /// A presentation mark drawn over the panels, never evidence of qualification.
     pub watermark: Watermark,
     /// How ids are written on the figure (`crate::labels`); absent substitutes nothing.
@@ -467,6 +471,7 @@ impl Theme {
             },
             notes: NotesDisplay::Full,
             titles: Titles::default(),
+            numbers: crate::NumberFormat::default(),
             watermark: Watermark {
                 text: None,
                 visible: true,
@@ -547,6 +552,12 @@ impl Theme {
                 self.schema_version
             ));
         }
+        out.extend(
+            self.numbers
+                .problems()
+                .into_iter()
+                .map(|p| format!("numbers.{p}")),
+        );
         let c = &self.colors;
         for (name, value) in [
             ("background", &c.background),

@@ -1037,6 +1037,7 @@ pub fn profile_figure(
         limits: None,
         breaks: None,
         reverse: false,
+        numbers: None,
     };
     let mut figure = Figure::new(title, x, value_scale(scale));
     builder::stamp(&mut figure, "covariate-effects");

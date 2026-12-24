@@ -94,6 +94,13 @@
     },
     "valid": {
       "type": "boolean"
+    },
+    "warnings": {
+      "description": "What a valid plotset may not mean: a colour patch drawn over a base theme it was not set\nagainst (issue #471). A warning changes neither `valid` nor the exit status.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
     }
   },
   "required": [

@@ -606,6 +606,152 @@ fn a_surface_plotset_records_its_html_page_and_a_copy_traces_back_to_it() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// Issue #471: a plot drawn under a base theme of its own, and the warnings on colour patches set
+/// for another base.
+#[test]
+fn a_plot_is_drawn_under_its_own_base_and_colour_patches_set_for_another_are_warned_of() {
+    let (dir, project) = project("own-base");
+    let p = s(&project);
+    let write = |name: &str, value: &Value| {
+        let path = dir.join(name);
+        fs::write(&path, value.to_string()).unwrap();
+        s(&path)
+    };
+    let dark = json_of(&["plot", "theme", "dark"]);
+    let ground = dark["colors"]["background"].as_str().unwrap().to_string();
+    let house = json_of(&[
+        "project",
+        "add-theme",
+        "--project",
+        &p,
+        "--base",
+        "dark",
+        "--name",
+        "house",
+    ]);
+    let mut plotset = json!({
+        "schema_version": "mantra.plotset/v1alpha1",
+        "name": "slides",
+        "theme": {"base": "light", "patches": [{"legend": "bottom"}]},
+        "formats": ["svg"],
+        "sources": {"fit": {"kind": "ref", "name": "fit"}},
+        "plots": [
+            {"name": "slide", "builder": "trace", "arguments": [{"source": "fit"}],
+             "theme_base": "house"},
+            {"name": "report", "builder": "trace", "arguments": [{"source": "fit"}]}
+        ]
+    });
+    let validate = |path: &str| json_of(&["project", "validate-plotset", "--project", &p, path]);
+    // A base of its own under patches that set no colour is nothing to warn of, and nothing is
+    // written for it.
+    let plain = write("plain.json", &plotset);
+    let checked = validate(&plain);
+    assert_eq!(checked["valid"], true, "{checked}");
+    assert!(checked.get("warnings").is_none(), "{checked}");
+    let recorded = json_of(&[
+        "project",
+        "add-plotset",
+        "--project",
+        &p,
+        &plain,
+        "--name",
+        "slides",
+    ]);
+    assert_eq!(recorded["plots"][0]["theme_base"], house["theme_id"]);
+    let exports = dir.join("exports");
+    let rendered = json_of(&[
+        "project",
+        "render-plotset",
+        "--project",
+        &p,
+        "slides",
+        "--export-dir",
+        &s(&exports),
+    ]);
+    assert_eq!(rendered["written"], 2, "{rendered}");
+    let svg = |plot: &str| fs::read_to_string(exports.join(format!("{plot}.svg"))).unwrap();
+    assert!(svg("slide").contains(&ground));
+    assert!(!svg("report").contains(&ground));
+    let slide = manifest(&[
+        "project",
+        "show",
+        "--project",
+        &p,
+        rendered["plots"][0]["figure_id"].as_str().unwrap(),
+    ]);
+    assert_eq!(slide["theme"]["base"], house["theme_id"]);
+
+    // The plotset's colour patch is drawn over the slide's dark base: a warning, still valid.
+    plotset["theme"]["patches"] = json!([{"colors": {"panel": "#F4F4F4", "text": "#101010"}}]);
+    let warned = validate(&write("coloured.json", &plotset));
+    assert_eq!(warned["valid"], true);
+    let warnings = warned["warnings"].as_array().unwrap();
+    assert_eq!(warnings.len(), 1, "{warned}");
+    let first = warnings[0].as_str().unwrap();
+    assert!(
+        first.starts_with("plots[0] (slide): its own base theme")
+            && first.contains("`colors.panel`, `colors.text`")
+            && first.ends_with("set for `light`"),
+        "{first}"
+    );
+    // A plot that sets those colours itself, or names the same base by its id, is not.
+    plotset["plots"][0]["theme_patches"] =
+        json!([{"colors": {"panel": "#202020", "text": "#EEEEEE"}}]);
+    let cleared = validate(&write("cleared.json", &plotset));
+    assert!(cleared.get("warnings").is_none(), "{cleared}");
+    plotset["plots"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("theme_patches");
+    plotset["theme"]["base"] = house["theme_id"].clone();
+    let same = validate(&write("same.json", &plotset));
+    assert!(same.get("warnings").is_none(), "{same}");
+
+    // A member the theme does not have is refused before anything is drawn, by both commands.
+    let mut unknown = plotset.clone();
+    unknown["plots"][1]["theme_patches"] = json!([{"numbers": {"digits": {"places": 2}}}]);
+    let unknown = write("unknown.json", &unknown);
+    let output = mantra(&["project", "validate-plotset", "--project", &p, &unknown]);
+    assert!(!output.status.success());
+    let checked: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(checked["valid"], false);
+    let problem = checked["problems"][0].as_str().unwrap();
+    assert!(
+        problem.starts_with("plot report: the theme is invalid") && problem.contains("places"),
+        "{problem}"
+    );
+    assert!(failure(&["project", "add-plotset", "--project", &p, &unknown]).contains("places"));
+
+    // A plotset that changes the base and keeps the colour patches of the one it supersedes.
+    plotset["theme"]["base"] = json!("light");
+    plotset["plots"].as_array_mut().unwrap().remove(0);
+    let light = json_of(&[
+        "project",
+        "add-plotset",
+        "--project",
+        &p,
+        &write("light.json", &plotset),
+    ]);
+    plotset["theme"]["base"] = json!("dark");
+    let output = mantra(&[
+        "project",
+        "add-plotset",
+        "--project",
+        &p,
+        &write("dark.json", &plotset),
+        "--supersedes",
+        light["plotset_id"].as_str().unwrap(),
+    ]);
+    assert!(output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    assert!(
+        stderr.contains("theme.patches: the colour patches kept from the plotset it supersedes")
+            && stderr.contains("the base theme `light`, and the base is now `dark`"),
+        "{stderr}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
 /// Issue #469's own steps: a simulation over parameter uncertainty is an attempt's run, and a
 /// plotset draws it.
 #[test]

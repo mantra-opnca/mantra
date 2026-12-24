@@ -287,6 +287,7 @@ pub fn surface(
         breaks: None,
         steps: None,
         out_of_range: None,
+        numbers: None,
     });
     figure.z = Some(axes.z);
     figure.scene = Some(request.scene.clone());

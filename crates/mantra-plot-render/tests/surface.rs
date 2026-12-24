@@ -437,6 +437,7 @@ fn declared_limits_cut_and_drop_triangles_and_say_so() {
             limits: Some([-0.5, 1.0]),
             breaks: None,
             reverse: false,
+            numbers: None,
         },
         Scale::continuous("y"),
         Scale::Continuous {
@@ -446,6 +447,7 @@ fn declared_limits_cut_and_drop_triangles_and_say_so() {
             limits: Some([0.0, 1.0]),
             breaks: None,
             reverse: false,
+            numbers: None,
         },
         camera(-60.0, 30.0, Projection::Orthographic),
     );
@@ -794,6 +796,7 @@ fn a_flat_surface_pads_its_height_and_declared_breaks_are_its_ticks() {
                 limits: None,
                 breaks: Some(vec![height - 0.125, height, height + 0.125]),
                 reverse: false,
+                numbers: None,
             },
             camera(-60.0, 30.0, Projection::Orthographic),
         );
@@ -860,6 +863,7 @@ fn a_triangle_without_three_fill_values_or_off_a_clipped_scale_is_left_unfilled(
         breaks: None,
         steps: None,
         out_of_range: Some(OutOfRange::Clip),
+        numbers: None,
     });
     let o = render(&fig).scenes[0].clone();
     assert!(o.triangles_unfilled > 0 && o.triangles_drawn > 0, "{o:?}");

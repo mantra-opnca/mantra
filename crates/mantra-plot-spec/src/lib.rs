@@ -13,6 +13,7 @@ mod figure;
 mod flat;
 pub mod labels;
 pub mod migrate;
+mod numbers;
 mod role;
 mod scene3d;
 mod series;
@@ -28,6 +29,7 @@ pub const SEGMENT_GROUP: &str = "segment_group";
 
 pub use figure::*;
 pub use labels::{AppliedLabel, DisplayLabels, LabelRule, Labeller};
+pub use numbers::{DigitRule, Digits, NumberFormat};
 pub use role::SeriesRole;
 pub use scene3d::*;
 pub use series::{Positions, RecordIdentity, SeriesData, SeriesInterval};

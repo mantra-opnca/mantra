@@ -680,6 +680,7 @@ pub fn censored_fraction_figure(summary: &VpcSummary, options: &VpcFigure) -> Op
             limits: Some([0.0, 1.0]),
             breaks: None,
             reverse: false,
+            numbers: None,
         },
     );
     builder::stamp(&mut figure, "vpc_censored_fraction");
