@@ -14,6 +14,18 @@ second-order method declared to the same stepper, because it otherwise takes oth
 ## Decision
 
 <!-- decision:start -->
+**go**
+
+| criterion | measured | verdict |
+|:---|:---|:---|
+| A1, the matrix-free operator within 1e-8 | worst 5.5e-11 | holds |
+| A2, the dense closure within 1e-8 | worst 1.7e-11 | holds |
+| A3, symmetric within 1e-9 | worst 3.1e-13 | holds |
+| time, at most half the fastest exact existing route | worst 0.0019; one ran in 1 of 4 deciding cells | holds |
+| time, at most the differences' | worst 0.039 | holds |
+| memory, at most the smallest exact route's, and under 2 GiB | peak 82 MiB | holds |
+
+4 threads, 5 rounds, build profile `heavy`. Load average 10 before and 6 after, on 14 cores. The two exact existing routes ran once each, in a process that ended itself at 8 GiB or was stopped at 20 minutes.
 <!-- decision:end -->
 
 ## Cost
@@ -26,6 +38,17 @@ route starts from the same converged conditional modes. The new route and the di
 in one process. Times are read as ratios: the machine was shared with other work.
 
 <!-- times:start -->
+| weights | random effects | coordinates | contracted adjoint, on tangents (s) | differences of the contracted gradient (s) | dense closure (s) | matrix-free operator (s) | over the differences | over the fastest exact existing route | one action (ms) | one gradient (ms) | decides |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---|
+| 41 | 1 | 48 | 0.0642 | 1.6 | 2.23 | 585 (scaled) | 0.040 | 0.029 | 7.96 | 3.52 | no |
+| 41 | 2 | 50 | 0.0965 | 1.95 | 5.72 | 678 (scaled) | 0.050 | 0.017 | 9.24 | 3.93 | no |
+| 41 | 4 | 57 | 0.178 | 4.42 | 35.4 | 1.06e+03 (scaled) | 0.040 | 0.005 | 13.4 | 5.34 | no |
+| 125 | 1 | 132 | 0.332 | 9.29 | 67.7 | over 8 GiB | 0.036 | 0.0049 | 15.6 | 6.93 | no |
+| 125 | 2 | 134 | 0.424 | 10.9 | 229 | over 8 GiB | 0.039 | 0.0019 | 17.6 | 7.24 | yes |
+| 125 | 4 | 141 | 0.765 | 22.7 | over 8 GiB | over 8 GiB | 0.033 | none ran | 24.5 | 9.64 | yes |
+| 394 | 1 | 401 | 2.36 | 70.3 | refused | over 8 GiB | 0.034 | none ran | 37.8 | 16.8 | no |
+| 394 | 2 | 403 | 3.04 | 81.7 | refused | over 8 GiB | 0.037 | none ran | 83.8 | 35.6 | yes |
+| 394 | 4 | 410 | 4.98 | 167 | refused | over 8 GiB | 0.030 | none ran | 57.2 | 21.3 | yes |
 <!-- times:end -->
 
 - **scaled**: the matrix-free operator was timed on its setup and two columns, and its whole matrix
@@ -38,11 +61,27 @@ in one process. Times are read as ratios: the machine was shared with other work
 Peak memory of a process that runs one route alone:
 
 <!-- memory:start -->
+| weights | random effects | contracted adjoint, on tangents (MiB) | differences of the contracted gradient (MiB) | dense closure (MiB) | matrix-free operator (MiB) |
+|---:|---:|---:|---:|---:|---:|
+| 41 | 1 | 25 | 20 | 213 | 719 |
+| 41 | 2 | 31 | 21 | 289 | 848 |
+| 41 | 4 | 44 | 22 | 644 | 873 |
+| 125 | 1 | 30 | 24 | 6939 | over 8 GiB |
+| 125 | 2 | 36 | 24 | 7531 | over 8 GiB |
+| 125 | 4 | 52 | 26 | over 8 GiB | over 8 GiB |
+| 394 | 1 | 59 | 57 | refused | over 8 GiB |
+| 394 | 2 | 62 | 54 | refused | over 8 GiB |
+| 394 | 4 | 82 | 58 | refused | over 8 GiB |
 <!-- memory:end -->
 
 Records a subject, at 125 weights and two random effects (decides nothing):
 
 <!-- records:start -->
+| records a subject | contracted adjoint (s) | differences (s) | ratio |
+|---:|---:|---:|---:|
+| 8 | 0.739 | 13.3 | 0.056 |
+| 16 | 0.416 | 10.1 | 0.040 |
+| 32 | 0.435 | 10.7 | 0.041 |
 <!-- records:end -->
 
 ## A trust-region iteration
@@ -52,6 +91,12 @@ takes at most half the time. Measured on 125 weights and two random effects, as 
 processes of one iteration (process start and closing evaluation included):
 
 <!-- trust-region:start -->
+| Hessian | runs | one `mantra fit` of one iteration (s) | peak (MiB) | objective |
+|:---|---:|---:|---:|---:|
+| contracted adjoint | 5 | 1.23 | 165 | 91.250535 |
+| forward closure | 1 | 227 | 5100 | 91.250535 |
+
+Ratio 0.00544; the rule asks for at most 0.5, so `rtr` reads the new Hessian.
 <!-- trust-region:end -->
 
 ## Agreement
@@ -60,6 +105,17 @@ Each entry is the largest difference between two matrices, over the largest entr
 route's.
 
 <!-- agreement:start -->
+| weights | random effects | matrix-free, two columns | matrix-free, a mixed direction | dense closure | differences | asymmetry of the matrix |
+|---:|---:|---:|---:|---:|---:|---:|
+| 41 | 1 | 2.9e-12 | 2.6e-13 | 4.6e-13 | 4.1e-08 | 1.6e-15 |
+| 41 | 2 | 1.9e-11 | 1.5e-13 | 2.8e-13 | 3.3e-08 | 7.3e-15 |
+| 41 | 4 | 5.5e-11 | 1.6e-11 | 1.7e-11 | 5.7e-06 | 3.1e-13 |
+| 125 | 1 | not run | not run | 7.6e-14 | 4.6e-06 | 2.5e-15 |
+| 125 | 2 | not run | not run | 7.1e-15 | 5.6e-06 | 4.5e-15 |
+| 125 | 4 | not run | not run | not run | 1.6e-04 | 2.4e-13 |
+| 394 | 1 | not run | not run | not run | 7.7e-06 | 1.9e-15 |
+| 394 | 2 | not run | not run | not run | 4.4e-08 | 4.5e-15 |
+| 394 | 4 | not run | not run | not run | 3.6e-06 | 1.3e-13 |
 <!-- agreement:end -->
 
 The oracle tests are in `crates/mantra-information/tests/contracted_curvature.rs`. They compare the

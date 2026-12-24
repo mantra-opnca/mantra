@@ -312,6 +312,13 @@
    ],
    "seconds": 402.5
   },
+  "contracted-curvature": {
+   "head": "5115860695bffb67965f4411e1377c01158c8f77",
+   "reports": [
+    "validation/contracted_curvature/reports/contracted_curvature.json"
+   ],
+   "seconds": 6641.2
+  },
   "contracted-curvature-trust-region": {
    "head": "4163bf13df5b8a0dd9af8468a236ffe7453f3e80",
    "reports": [

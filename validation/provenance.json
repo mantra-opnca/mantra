@@ -270,6 +270,12 @@
    "recipe": "contracted-adjoint",
    "working_tree_dirty": false
   },
+  "validation/contracted_curvature/reports/contracted_curvature.json": {
+   "finished": "2026-12-24T18:16:38Z",
+   "head": "5115860695bffb67965f4411e1377c01158c8f77",
+   "recipe": "contracted-curvature",
+   "working_tree_dirty": false
+  },
   "validation/contracted_curvature/reports/trust_region_iteration.json": {
    "finished": "2026-12-24T16:25:43Z",
    "head": "4163bf13df5b8a0dd9af8468a236ffe7453f3e80",
