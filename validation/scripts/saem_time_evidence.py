@@ -2,10 +2,11 @@
 """Issue #462: where `StochasticApproximationEm`'s time goes on a neural ODE with a random effect on
 every weight, before and after its cost work, beside nlmixr2's SAEM.
 
-Reads two of issue #448's splits (`validation/saem_time/fixtures`, the Theoph data under the source's
-network) and runs, one fit at a time: both schedules three times with each tool, a short schedule at
-1, 3, 4 and 8 threads, a sampled one-thread profile (macOS `sample`), and the residual SDs' path at
-three seeds. Every MANTRA fit is held to the earlier binary's bytes.
+Reads two of issue #448's splits (`validation/saem_time/splits`, the Theoph data under the source's
+network; not under a `fixtures/` folder, every model of which the kernel-program tests sweep) and
+runs, one fit at a time: both schedules three times with each tool, a short schedule at 1, 3, 4 and
+8 threads, a sampled one-thread profile (macOS `sample`), and the residual SDs' path at three
+seeds. Every MANTRA fit is held to the earlier binary's bytes.
 
     python3 validation/scripts/saem_time_evidence.py --before BINARY [--mode smoke|full]
 
@@ -34,6 +35,8 @@ from evidence_tier import add_mode_argument, report_path  # noqa: E402
 STUDY = ROOT / "validation/saem_time"
 BEFORE_REVISION = "1f82b4f07"
 THREADS = 4
+# A limit against a hang: the longest fit takes a few minutes, and one past it ends the study by name.
+FIT_LIMIT_SECONDS = 1200
 PLAN = {
     "full": {"schedules": [(120, 60), (300, 200)], "repeats": 3, "thread_schedule": (40, 20),
              "threads": [1, 3, 4, 8], "profile": (120, 60), "sample_seconds": 10,
@@ -57,11 +60,11 @@ def saem_request(schedule, seed):
 
 def mantra_command(binary, split, schedule, seed, threads, folder):
     request, output = Path(folder) / "saem.json", Path(folder) / "fit.json"
-    request.write_text(json.dumps(saem_request(schedule, seed)))
+    request.write_bytes(json.dumps(saem_request(schedule, seed)).encode())
     output.unlink(missing_ok=True)
     return output, [
-        str(binary), "fit", str(STUDY / f"fixtures/split_{split:02d}.model.json"),
-        str(STUDY / f"fixtures/split_{split:02d}.events.json"), "--generic-ode-solver-value-only",
+        str(binary), "fit", str(STUDY / f"splits/split_{split:02d}.model.json"),
+        str(STUDY / f"splits/split_{split:02d}.events.json"), "--generic-ode-solver-value-only",
         "tsit45_jet", "--generic-ode-rtol", "1e-6", "--optimizer", "saem", "--population-objective",
         "stochastic-approximation-em", "--saem-request", str(request), "--threads", str(threads),
         "--no-uncertainty", "--output", str(output)]
@@ -93,7 +96,7 @@ def run_mantra(binary, split, schedule, seed, threads):
         output, command = mantra_command(binary, split, schedule, seed, threads, folder)
         before = os.times()
         start = time.monotonic()
-        subprocess.run(command, check=True, capture_output=True)
+        subprocess.run(command, check=True, capture_output=True, timeout=FIT_LIMIT_SECONDS)
         seconds, after = time.monotonic() - start, os.times()
         digest, names, path = read_fit(output)
     return {"seconds": seconds, "digest": digest, "residual_names": names, "residual_path": path,
@@ -102,13 +105,14 @@ def run_mantra(binary, split, schedule, seed, threads):
 
 
 def run_nlmixr2(split, schedule, seed, threads):
-    request = json.loads((STUDY / f"fixtures/split_{split:02d}.nlmixr2.json").read_text())
+    request = json.loads((STUDY / f"splits/split_{split:02d}.nlmixr2.json").read_text())
     request |= {"nBurn": schedule[0], "nEm": schedule[1], "seed": seed, "cores": threads}
     with tempfile.TemporaryDirectory() as folder:
         source, target = Path(folder) / "request.json", Path(folder) / "result.json"
-        source.write_text(json.dumps(request))
+        source.write_bytes(json.dumps(request).encode())
         subprocess.run(["Rscript", str(ROOT / "validation/scripts/neural_published_nlmixr2.R"),
-                        str(source), str(target)], check=True, capture_output=True, cwd=folder)
+                        str(source), str(target)], check=True, capture_output=True, cwd=folder,
+                       timeout=FIT_LIMIT_SECONDS)
         result = json.loads(target.read_text())
     if result["status"] != "completed_schedule":
         raise SystemExit(f"nlmixr2 failed: {result.get('reason')}")
@@ -231,7 +235,7 @@ def main():
     report["bytes_identical"] = {"fits": len(digests), "before_and_after": True,
                                  "threads": plan["threads"]}
     target = report_path(STUDY / "reports", "saem_time", args.mode)
-    target.write_text(json.dumps(report, indent=1) + "\n")
+    target.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(f"wrote {target.relative_to(ROOT)}")
 
 

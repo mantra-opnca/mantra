@@ -166,6 +166,19 @@ Peak resident memory of one fit's process, over the same runs. nlmixr2's include
 | Neural ODE, nlmixr2 SAEM | 9 of 9 | 555 | 569 |
 <!-- result:end -->
 
+**Some training subjects have no Laplace term at these estimates, whichever tool made them.** The
+Hessian is not positive definite for 16 of the 79 subjects evaluated from MANTRA's SAEM fits, 15 of 80
+from nlmixr2's and 8 of 71 from the variational fits. In 9, 5 and none of those the mode search had
+stopped short, so the point read is not a mode and says less. At least one such subject sits in 16 of
+the 29 fits, whose Laplace or FOCE objective would then be undefined. That is one more reason why arm A
+compares held-out predictions and never objectives. Two subjects' searches passed ten minutes of
+processor time and count as not evaluated.
+
+**The starting network matters, and most for forecasts.** On split 2, MANTRA's SAEM forecasts differ
+tenfold between three starts; nlmixr2's differ up to fourfold (split 1) and the variational fits' up to
+fourfold (split 2). A single start is no measure of this model's accuracy under any of the three. Three
+starts on three splits show that the spread exists; they do not rank the tools.
+
 **The residual prior is not a fix.** We added it because two of arm A's SAEM fits stopped early. On
 ten new splits neither SAEM arm stopped early, both pass the rule, and the prior's errors are no lower
 than the plain fit's. Its fit of split 16 is useless at the higher doses, which the medians hide. Every
