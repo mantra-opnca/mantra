@@ -196,6 +196,13 @@
           ],
           "description": "The plot's own page; absent is the plotset's `size`."
         },
+        "theme_base": {
+          "description": "The plot's own base theme (issue #471), named as the plotset's `theme.base` is and pinned\nas it is; absent is the plotset's. The plotset's patches still apply to it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "theme_patches": {
           "description": "JSON merge patches applied after the plotset's own.",
           "items": true,

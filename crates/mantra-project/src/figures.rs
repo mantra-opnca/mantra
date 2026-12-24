@@ -319,6 +319,10 @@ pub struct PlotEntry {
     /// The builder's command line after its name (no `--output`): literal text and inputs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub arguments: Vec<PlotArgument>,
+    /// The plot's own base theme (issue #471), named as the plotset's `theme.base` is and pinned
+    /// as it is; absent is the plotset's. The plotset's patches still apply to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme_base: Option<String>,
     /// JSON merge patches applied after the plotset's own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub theme_patches: Vec<Value>,
@@ -598,6 +602,15 @@ impl Plotset {
             if let Some(size) = &plot.size {
                 out.extend(size.problems(&format!("{at}.size")));
             }
+            if plot
+                .theme_base
+                .as_deref()
+                .is_some_and(|b| b.trim().is_empty())
+            {
+                out.push(format!(
+                    "{at}.theme_base: a built-in theme or a theme record"
+                ));
+            }
             for patch in &plot.theme_patches {
                 if !patch.is_object() {
                     out.push(format!(
@@ -741,14 +754,15 @@ impl Plotset {
         if self.recorded_at.is_empty() || self.agent.is_none() {
             return Err("a recorded plotset has its time and agent".into());
         }
-        if Theme::built_in(&self.theme.base).is_none() {
-            IdKind::Theme.validate(&self.theme.base).map_err(|_| {
-                format!(
-                    "theme.base `{}` is neither a built-in ({}) nor a theme record's id",
-                    self.theme.base,
-                    Theme::BUILT_IN.join(", ")
-                )
-            })?;
+        for (at, base) in self.theme_bases() {
+            if Theme::built_in(base).is_none() {
+                IdKind::Theme.validate(base).map_err(|_| {
+                    format!(
+                        "{at} `{base}` is neither a built-in ({}) nor a theme record's id",
+                        Theme::BUILT_IN.join(", ")
+                    )
+                })?;
+            }
         }
         if let Some(earlier) = &self.supersedes {
             IdKind::Plotset.validate(earlier)?;
@@ -757,6 +771,22 @@ impl Plotset {
             }
         }
         Ok(())
+    }
+
+    /// Every base theme the plotset names with where it names it: its own, then each plot's.
+    pub fn theme_bases(&self) -> Vec<(String, &str)> {
+        let plots = self.plots.iter().enumerate().filter_map(|(i, plot)| {
+            let base = plot.theme_base.as_deref()?;
+            Some((format!("plots[{i}].theme_base"), base))
+        });
+        std::iter::once(("theme.base".to_string(), self.theme.base.as_str()))
+            .chain(plots)
+            .collect()
+    }
+
+    /// The base theme `plot` is drawn under: its own, else the plotset's.
+    pub fn theme_base_of<'a>(&'a self, plot: &'a PlotEntry) -> &'a str {
+        plot.theme_base.as_deref().unwrap_or(&self.theme.base)
     }
 
     /// The plot of this name.
@@ -781,17 +811,25 @@ pub fn prepare_plotset(
             problems.join("; ")
         )));
     }
-    if Theme::built_in(&plotset.theme.base).is_none() {
+    let pinned = |at: &str, base: &str| -> Result<String> {
+        if Theme::built_in(base).is_some() {
+            return Ok(base.to_string());
+        }
         let neither = || {
             invalid(format!(
-                "theme.base `{}` is neither a built-in ({}) nor a theme record of the project",
-                plotset.theme.base,
+                "{at} `{base}` is neither a built-in ({}) nor a theme record of the project",
                 Theme::BUILT_IN.join(", ")
             ))
         };
-        let id = store.resolve(&plotset.theme.base).map_err(|_| neither())?;
+        let id = store.resolve(base).map_err(|_| neither())?;
         store.theme(&id).map_err(|_| neither())?;
-        plotset.theme.base = id;
+        Ok(id)
+    };
+    plotset.theme.base = pinned("theme.base", &plotset.theme.base)?;
+    for (i, plot) in plotset.plots.iter_mut().enumerate() {
+        if let Some(base) = &plot.theme_base {
+            plot.theme_base = Some(pinned(&format!("plots[{i}].theme_base"), base)?);
+        }
     }
     for (name, rule) in &plotset.sources {
         match rule {
