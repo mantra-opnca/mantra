@@ -16,6 +16,11 @@ implementation of the same algorithm, so its estimates are not expected to match
 
 Each entry is the median of three repeats, with their range. "Before" is revision 1f82b4f07.
 
+**At four threads MANTRA now takes 0.60 of nlmixr2's time on the short schedule and 0.71 on the long
+one.** The earlier revision, timed again here, took 1.01 and 1.16. The issue had recorded 1.07 and 1.64,
+but its long fit ran on three threads and its short one on four. The earlier revision is about 1.3 times
+slower on three threads than on four (below), which accounts for most of the larger number.
+
 <!-- times:start -->
 | schedule | nlmixr2 (s) | MANTRA before (s) | MANTRA after (s) | ratio before | ratio after | ratio after, nlmixr2's start-up taken out |
 |:---|---:|---:|---:|---:|---:|---:|
@@ -36,6 +41,9 @@ on a short schedule, which is part of why the ratio moved with the schedule. The
 | 4 | 26.4 | 19.4 | 12.0 |
 | 8 | 26.6 | 14.1 | 7.4 |
 <!-- threads:end -->
+
+The lead depends on threads. On one, MANTRA still takes 1.4 times nlmixr2's time. nlmixr2's time did not
+change with the number of threads it was given.
 
 ## Where the time went
 
@@ -66,10 +74,12 @@ are held, and apart from recompiling, the M-step is about a hundredth of either 
 
 ## The proportional residual SD
 
-On this data MANTRA's proportional residual SD goes to zero where nlmixr2's usually does not. The issue
-suggested the averaging rule as the cause: MANTRA maximizes over all retained draws, and nlmixr2 averages
-each iteration's maximizer. **That is not the cause.** During burn-in both tools use the current
-iteration's draws alone, and MANTRA's SD is already near zero when burn-in ends.
+MANTRA's proportional residual SD ends at zero in every fit below. nlmixr2's stays near 0.09 on split 0 and
+is small, but not zero, on split 17. The issue suggested the averaging rule as the cause: MANTRA maximizes
+over all retained draws, and nlmixr2 averages each iteration's maximizer. **That cannot be the whole
+cause.** During burn-in both tools use the current iteration's draws alone, and in four of these six fits
+MANTRA's SD was at most 0.0005 when burn-in ended. In the other two it was 0.017 and 0.025, and reached
+zero during averaging.
 
 <!-- residual:start -->
 | split | tool | schedule | seed | additive, proportional SD at the end of burn-in | at the end |
