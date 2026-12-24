@@ -10615,7 +10615,8 @@ pub mod command_spec_types {
         pub default_values: Vec<String>,
         pub possible_values: Vec<String>,
         pub help: Option<String>,
-        /// For a path: the catalog keys of the documents it reads.
+        /// The catalog keys of the documents it reads: from a path, or for a `string` from its
+        /// text or `@FILE`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub documents: Option<Vec<String>>,
         /// For a path that is not a document: what it is.
@@ -10626,24 +10627,30 @@ pub mod command_spec_types {
 
 /// Each path argument's registered contracts (issue #384): `documents` lists the catalog keys it
 /// reads (`mantra document show --schema KEY` explains each), or `not_a_document` says what else
-/// the path is (an output, a directory, a result another command wrote, ...).
+/// the path is (an output, a directory, a result another command wrote, ...). An argument that
+/// takes a document as text (`project transform --op`, issue #468) has `documents` too.
 fn with_documents(command: &str, mut arguments: Vec<Value>) -> Vec<Value> {
     let Ok(catalog) = document_catalog::catalog() else {
         return arguments;
     };
     for argument in &mut arguments {
-        if argument["value_type"] != "path" {
-            continue;
-        }
+        let is_path = argument["value_type"] == "path";
         let id = argument["id"].as_str().unwrap_or_default().to_string();
         let keys: Vec<&str> = catalog
             .entries()
             .iter()
-            .filter(|entry| entry.consumers.iter().any(|c| c.matches(command, &id)))
+            .filter(|entry| {
+                entry.consumers.iter().any(|c| {
+                    // A `*` row is of paths; text that holds a document is named by its command.
+                    c.matches(command, &id) && (is_path || c.command != "*")
+                })
+            })
             .map(|entry| entry.key.as_str())
             .collect();
         if !keys.is_empty() {
             argument["documents"] = json!(keys);
+        } else if !is_path {
+            continue;
         } else if let Some(category) = document_adapters::not_a_document(command, &id) {
             argument["not_a_document"] = json!(category);
         }

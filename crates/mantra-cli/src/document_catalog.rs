@@ -177,6 +177,12 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             mantra_api::authoring::NETWORK_EDIT_SCHEMA,
             "MANTRA network edit",
         ),
+        reg::<Vec<mantra_api::authoring::TransformOperation>>(
+            Role::Input,
+            "transform-operations",
+            "mantra.transform-operations/v1alpha1",
+            "MANTRA transform operations",
+        ),
         reg::<mantra_api::effect_discovery::ReplayRequest>(
             Role::Input,
             "network-replay-request",

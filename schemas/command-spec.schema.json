@@ -15,7 +15,7 @@
           "type": "array"
         },
         "documents": {
-          "description": "For a path: the catalog keys of the documents it reads.",
+          "description": "The catalog keys of the documents it reads: from a path, or for a `string` from its\ntext or `@FILE`.",
           "items": {
             "type": "string"
           },

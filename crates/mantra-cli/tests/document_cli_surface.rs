@@ -1155,3 +1155,142 @@ fn a_deep_view_of_a_recursive_grammar_is_cut_off_by_size_and_says_so() {
     ]);
     assert!(!view.to_string().contains("size: the view holds"));
 }
+
+/// Issue #468: the operations `project transform --op` applies are a contract of their own: the
+/// kinds and each one's fields are shown, and a list is checked before a project sees it.
+#[test]
+fn transform_operations_are_shown_by_kind_and_checked_against_a_model() {
+    const MODEL: &str = "fixtures/one_compartment_oral.model.json";
+    let dir = scratch("transform-operations");
+    // Every kind the vocabulary has is an alternative of an item, found by its tag.
+    let item = ok(&[
+        "document",
+        "show",
+        "--schema",
+        "transform-operations",
+        "--at",
+        "/0",
+        "--format",
+        "json",
+    ]);
+    assert_eq!(
+        item["authoring"]["kind"], "generic",
+        "{}",
+        item["authoring"]
+    );
+    assert_eq!(item["node"]["alternatives"]["tag"], "kind");
+    let labels: Vec<&str> = item["node"]["alternatives"]["options"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["label"].as_str().unwrap())
+        .collect();
+    for kind in [
+        "set_initial",
+        "set_covariance",
+        "add_covariate_effect",
+        "json_patch",
+    ] {
+        assert!(labels.contains(&kind), "{kind} not in {labels:?}");
+    }
+    // The reader is named by the flag a command line takes, which is not the argument's id.
+    let lines = ok_text(&["document", "show", "--schema", "transform-operations"]);
+    assert_eq!(
+        lines[1],
+        "read by: mantra project transform --op, mantra model apply --op"
+    );
+    // One kind chosen shows its own fields.
+    let chosen = ok(&[
+        "document",
+        "show",
+        "--schema",
+        "transform-operations",
+        "--at",
+        "/0",
+        "--choose",
+        "/0=set_initial",
+        "--format",
+        "json",
+    ]);
+    let text = chosen["node"].to_string();
+    assert!(
+        text.contains("/0/parameter") && text.contains("/0/value"),
+        "{text}"
+    );
+
+    let check = |name: &str, operations: &Value| {
+        let path = dir.join(name);
+        fs::write(&path, operations.to_string()).unwrap();
+        mantra(&[
+            "document",
+            "check",
+            "--file",
+            s(&path),
+            "--schema",
+            "transform-operations",
+            "--context",
+            &format!("model={MODEL}"),
+        ])
+    };
+    let report = |output: &Output| -> Value { serde_json::from_slice(&output.stdout).unwrap() };
+    let before = fs::read(root().join(MODEL)).unwrap();
+    let raise = json!({"kind": "set_initial", "parameter": "CL", "value": 7.5});
+    let good = check("good.json", &json!([raise]));
+    assert!(good.status.success(), "{}", report(&good));
+
+    // The model refuses the second operation, and it is named by its place.
+    let refused = check(
+        "refused.json",
+        &json!([raise, {"kind": "set_initial", "parameter": "NOPE", "value": 1.0}]),
+    );
+    assert!(!refused.status.success());
+    let refused = report(&refused);
+    assert_eq!(
+        found(&refused, "context"),
+        pairs(&[("operation_refused", "/1")]),
+        "{refused}"
+    );
+    // A list that changes nothing is what `project transform` refuses too.
+    let model: Value = serde_json::from_slice(&before).unwrap();
+    let cl = model["scientific_model"]["parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "CL")
+        .unwrap()["value"]
+        .clone();
+    let same = check(
+        "same.json",
+        &json!([{"kind": "set_initial", "parameter": "CL", "value": cl}]),
+    );
+    assert!(!same.status.success(), "{}", report(&same));
+    // An empty list is refused with no model at hand, and once.
+    let empty = report(&check("empty.json", &json!([])));
+    assert_eq!(
+        found(&empty, "standalone"),
+        pairs(&[("operations_empty", "")]),
+        "{empty}"
+    );
+    assert!(found(&empty, "context").is_empty(), "{empty}");
+    // A field the operation does not have is a structural finding.
+    let typo = check(
+        "typo.json",
+        &json!([{"kind": "set_initial", "parameter": "CL", "valeu": 7.5}]),
+    );
+    assert!(!typo.status.success());
+    // Nothing is written to the model checked against.
+    assert_eq!(fs::read(root().join(MODEL)).unwrap(), before);
+
+    // The command that reads the list is found from the contract, and the contract from it.
+    let listed = ok(&[
+        "document",
+        "schemas",
+        "--consumer",
+        "project transform:operations",
+        "--format",
+        "json",
+    ]);
+    assert_eq!(listed["entries"].as_array().unwrap().len(), 1);
+    assert_eq!(listed["entries"][0]["key"], "transform-operations");
+    let _ = fs::remove_dir_all(&dir);
+}

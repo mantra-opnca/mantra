@@ -108,6 +108,10 @@ pub struct Consumer {
     pub command: String,
     /// The argument id as the spec names it (`request`, `spec`).
     pub argument: String,
+    /// The argument as a command line writes it (`--op`, `<SPEC>`), where that is not `--` and the
+    /// id. For text only; a client reads the spec's own flag by the id.
+    #[serde(skip)]
+    pub written: Option<String>,
 }
 
 impl Consumer {
@@ -117,7 +121,15 @@ impl Consumer {
         Self {
             command: command.into(),
             argument: argument.into(),
+            written: None,
         }
+    }
+
+    /// The argument as a command line writes it.
+    pub fn flag(&self) -> String {
+        self.written
+            .clone()
+            .unwrap_or_else(|| format!("--{}", self.argument.replace('_', "-")))
     }
 
     pub fn matches(&self, command: &str, argument: &str) -> bool {

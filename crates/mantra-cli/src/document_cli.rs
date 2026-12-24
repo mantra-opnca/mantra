@@ -1321,8 +1321,8 @@ fn schemas(
                     .consumers
                     .iter()
                     .map(|c| match c.command.as_str() {
-                        "*" => format!("every --{}", c.argument.replace('_', "-")),
-                        command => format!("{command} --{}", c.argument.replace('_', "-")),
+                        "*" => format!("every {}", c.flag()),
+                        command => format!("{command} {}", c.flag()),
                     })
                     .collect();
                 lines.push(format!(
@@ -1488,20 +1488,62 @@ mod tests {
         );
     }
 
+    /// An argument that takes a document as text, or as `@FILE`, names its contract too, and a
+    /// `*` row of path arguments never reaches a text argument of the same id (issue #468).
+    #[test]
+    fn a_text_argument_names_a_contract_only_under_its_own_command() {
+        let spec = crate::command_spec();
+        let mut found = Vec::new();
+        for command in spec["commands"].as_array().unwrap() {
+            for argument in command["arguments"].as_array().unwrap() {
+                if argument["value_type"] == "path" {
+                    continue;
+                }
+                assert!(argument.get("not_a_document").is_none(), "{argument}");
+                if let Some(documents) = argument.get("documents") {
+                    assert_eq!(documents, &serde_json::json!(["transform-operations"]));
+                    found.push(format!(
+                        "{} {}",
+                        command["name"].as_str().unwrap(),
+                        argument["id"].as_str().unwrap()
+                    ));
+                }
+            }
+        }
+        found.sort();
+        assert_eq!(
+            found,
+            ["model apply operations", "project transform operations"]
+        );
+    }
+
     /// Every association names a registered key and an argument the spec has, and every
     /// `NOT_A_DOCUMENT` row is used: neither table holds a stale row.
     #[test]
     fn association_tables_hold_no_stale_row() {
         let catalog = catalog().unwrap();
         let arguments = path_arguments();
+        let spec = crate::command_spec();
+        let takes_text = |command: &str, id: &str, key: &str| {
+            spec["commands"].as_array().unwrap().iter().any(|c| {
+                c["name"] == command
+                    && c["arguments"].as_array().unwrap().iter().any(|a| {
+                        a["id"] == id
+                            && a["documents"]
+                                .as_array()
+                                .is_some_and(|d| d.iter().any(|k| k == key))
+                    })
+            })
+        };
         for (key, consumers) in CONSUMERS {
             assert!(catalog.get(key).is_some(), "unregistered key {key}");
             for (command, argument) in *consumers {
                 assert!(
                     arguments
                         .iter()
-                        .any(|(c, a, _)| a == argument && (*command == "*" || c == command)),
-                    "{key}: no path argument {command} --{argument}"
+                        .any(|(c, a, _)| a == argument && (*command == "*" || c == command))
+                        || takes_text(command, argument, key),
+                    "{key}: no argument {command} --{argument}"
                 );
             }
         }
