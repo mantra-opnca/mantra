@@ -210,6 +210,57 @@ fn the_result_is_bitwise_the_same_at_every_thread_count_and_a_function_of_its_se
     assert_ne!(one, run(1, 12), "another seed");
 }
 
+/// Issue #462: the same on a neural ODE whose dynamics switch at instants that move with the random
+/// effects (rectifiers over time), from the package its timing study fits: 62 weights, each with an
+/// effect. Its iterations write values into the plan and gather the weights once a segment.
+/// Fails under state one worker's subjects leave for the next, which a linear model cannot show.
+#[test]
+fn a_neural_ode_with_moving_switches_is_bitwise_the_same_at_every_thread_count() {
+    let fixture = |name: &str| {
+        let root = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../validation/saem_time/fixtures"
+        );
+        std::fs::read(format!("{root}/split_00.{name}.json")).unwrap()
+    };
+    let plan = mantra_model::load_model_package(&fixture("model"))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    assert!(plan.has_moving_switches());
+    let events = mantra_data::load_event_document(&fixture("events")).unwrap();
+    let mut population = mantra_data::compile_event_document(&events.document).unwrap();
+    population.subjects.truncate(3);
+    let run = |count: usize| {
+        let rules = SaemPolicy {
+            seed: 5,
+            chains: 2,
+            prior_independence_proposals: 1,
+            random_walk_proposals: 1,
+            coordinate_walk_passes: 0,
+            adaptation_iterations: 2,
+            burn_in_iterations: 2,
+            accumulation_iterations: 2,
+            // The timing study's request: a few subjects support no marginal objective here.
+            marginal_evaluation: false,
+            stationarity_test: false,
+            ..SaemPolicy::default()
+        };
+        let mut policy = threads(count);
+        policy.generic_ode_solver.value_only = mantra_model::GenericOdeSolverMethod::Tsit45Jet;
+        policy.generic_ode_solver.tolerances.rtol = 1e-6;
+        let result = fit_saem(&plan, &population, &policy, &config(rules)).unwrap();
+        assert_eq!(result.iterations.len(), 4, "{:?}", result.stop);
+        let mut value = serde_json::to_value(&result).unwrap();
+        value.as_object_mut().unwrap().remove("execution");
+        serde_json::to_string(&value).unwrap()
+    };
+    let one = run(1);
+    assert_eq!(one, run(2), "two threads");
+    assert_eq!(one, run(3), "three threads");
+}
+
 #[test]
 fn a_pipeline_of_burn_in_then_accumulation_runs_as_two_stages_from_the_seed() {
     // A schedule with no averaging phase reports no score and is never converged; a second

@@ -1,0 +1,255 @@
+{
+ "schema": "mantra.saem-time-evidence/v1",
+ "issue": 462,
+ "mode": "smoke",
+ "head": "484b2888a949c8a000bc2bbb29cd8e10b70f6e68",
+ "working_tree_dirty": true,
+ "before_revision": "1f82b4f07",
+ "processors": 14,
+ "threads": 4,
+ "fits": [
+  {
+   "tool": "nlmixr2",
+   "schedule": [
+    4,
+    2
+   ],
+   "repeat": 0,
+   "seconds": 20.439
+  },
+  {
+   "tool": "before",
+   "schedule": [
+    4,
+    2
+   ],
+   "repeat": 0,
+   "seconds": 4.10033620800823,
+   "processor_seconds": 9.150000000000002
+  },
+  {
+   "tool": "after",
+   "schedule": [
+    4,
+    2
+   ],
+   "repeat": 0,
+   "seconds": 3.08450054214336,
+   "processor_seconds": 7.629999999999997
+  }
+ ],
+ "startup": [
+  15.374
+ ],
+ "scaling": [
+  {
+   "tool": "nlmixr2",
+   "threads": 1,
+   "schedule": [
+    4,
+    2
+   ],
+   "seconds": 20.616
+  },
+  {
+   "tool": "before",
+   "threads": 1,
+   "schedule": [
+    4,
+    2
+   ],
+   "seconds": 9.274031000211835
+  },
+  {
+   "tool": "after",
+   "threads": 1,
+   "schedule": [
+    4,
+    2
+   ],
+   "seconds": 4.489263124996796
+  },
+  {
+   "tool": "nlmixr2",
+   "threads": 4,
+   "schedule": [
+    4,
+    2
+   ],
+   "seconds": 14.076
+  },
+  {
+   "tool": "before",
+   "threads": 4,
+   "schedule": [
+    4,
+    2
+   ],
+   "seconds": 3.1463526249863207
+  },
+  {
+   "tool": "after",
+   "threads": 4,
+   "schedule": [
+    4,
+    2
+   ],
+   "seconds": 2.404063415946439
+  }
+ ],
+ "profiles": {
+  "before": {
+   "evaluating the network's right-hand side": 0.2752631578947368,
+   "gathering the network's weights": 0.2031578947368421,
+   "placing the switch times": 0.07947368421052632,
+   "recompiling the model": 0.15105263157894736,
+   "the rest of the sampler's solves": 0.2810526315789474,
+   "the rest of the M-step and driver": 0.01,
+   "samples": 1900
+  },
+  "after": {
+   "evaluating the network's right-hand side": 0.3757195185766614,
+   "gathering the network's weights": 0.10256410256410256,
+   "placing the switch times": 0.11616954474097331,
+   "recompiling the model": 0.0020931449502878076,
+   "the rest of the sampler's solves": 0.39665096807953953,
+   "the rest of the M-step and driver": 0.006802721088435374,
+   "samples": 1911
+  }
+ },
+ "residual": [
+  {
+   "tool": "nlmixr2",
+   "split": 0,
+   "seed": 1,
+   "schedule": [
+    4,
+    2
+   ],
+   "final": [
+    0.989170728001864,
+    0.0893088397840892
+   ]
+  },
+  {
+   "tool": "after",
+   "split": 0,
+   "seed": 1,
+   "schedule": [
+    4,
+    2
+   ],
+   "names": [
+    "SIGMA_ADD",
+    "SIGMA_PROP"
+   ],
+   "end_of_burn_in": [
+    0.5988912123823154,
+    0.0889349411568366
+   ],
+   "final": [
+    0.6219053234283025,
+    0.06439839009240564
+   ],
+   "path": [
+    [
+     0.5,
+     0.10000000000000002
+    ],
+    [
+     0.7029388586540655,
+     0.066761394278252
+    ],
+    [
+     0.7029216460611676,
+     0.06783397627305353
+    ],
+    [
+     0.5988912123823154,
+     0.0889349411568366
+    ],
+    [
+     0.6499407407425517,
+     0.06820771195119578
+    ],
+    [
+     0.6219053234283025,
+     0.06439839009240564
+    ]
+   ]
+  },
+  {
+   "tool": "nlmixr2",
+   "split": 17,
+   "seed": 1,
+   "schedule": [
+    4,
+    2
+   ],
+   "final": [
+    1.31084395365045,
+    0.152938714966501
+   ]
+  },
+  {
+   "tool": "after",
+   "split": 17,
+   "seed": 1,
+   "schedule": [
+    4,
+    2
+   ],
+   "names": [
+    "SIGMA_ADD",
+    "SIGMA_PROP"
+   ],
+   "end_of_burn_in": [
+    1.035993701803555,
+    0.002962716197772292
+   ],
+   "final": [
+    1.0479877745766388,
+    0.003806935505673222
+   ],
+   "path": [
+    [
+     0.5,
+     0.10000000000000002
+    ],
+    [
+     0.965024249675895,
+     0.04871484201600828
+    ],
+    [
+     1.0378560506942793,
+     0.012062408560789111
+    ],
+    [
+     1.035993701803555,
+     0.002962716197772292
+    ],
+    [
+     1.0037598608263778,
+     0.0007473076288579715
+    ],
+    [
+     1.0479877745766388,
+     0.003806935505673222
+    ]
+   ]
+  }
+ ],
+ "versions": {
+  "nlmixr2": "7.0.1",
+  "nlmixr2est": "7.0.2",
+  "rxode2": "5.1.6"
+ },
+ "bytes_identical": {
+  "fits": 2,
+  "before_and_after": true,
+  "threads": [
+   1,
+   4
+  ]
+ }
+}

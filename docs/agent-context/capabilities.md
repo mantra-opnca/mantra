@@ -110,7 +110,9 @@ average and `shifted` to re-centre it after each M-step, and the surrogate over 
 iterations' states with their averaging weights (`retained_iterations`; `surrogate::
 conditional_maximization` is the step both EM drivers take, and a draw costs it one second-order
 pass, or, where residual parameters alone are left to it, one value pass for the whole M-step:
-`mantra_engine::residual_term`, issue #448). That step first moves a residual scale out of zero where
+`mantra_engine::residual_term`, issue #448). An EM iteration writes its values into the plan
+without recompiling wherever `values_reach_three_fields` (#462, `at_written_values`, which every free
+chart setter takes; same bits, `validation/saem_time/`). That step first moves a residual scale out of zero where
 the surrogate falls and is concave in its logarithm (`ConditionalSurrogate::leave_zero`, #448): both
 derivatives vanish there with the scale's square, so no gradient test sees it. Without a marginal
 evaluation a population prior still acts and is recorded as `population_prior_alone`.

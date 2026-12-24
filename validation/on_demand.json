@@ -746,6 +746,10 @@
   "nested-period-recovery-smoke": {
    "class": "core"
   },
+  "saem-time": {
+   "class": "heavy",
+   "external": "R with nlmixr2, macOS sample, and a release mantra built at 1f82b4f07"
+  },
   "contracted-adjoint-conventional": {
    "class": "record"
   },

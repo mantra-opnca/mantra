@@ -1624,5 +1624,10 @@
   "script": "iwsp_replay.py",
   "args": [],
   "write": false
+ },
+ {
+  "script": "render_saem_time.py",
+  "args": [],
+  "write": true
  }
 ]

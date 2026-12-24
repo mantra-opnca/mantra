@@ -3771,6 +3771,15 @@ neural-fit-scaling:
     python3 validation/scripts/neural_fit_scaling_evidence.py
     python3 validation/scripts/render_neural_fit_scaling.py .
 
+# Issue #462: where SAEM's time goes on a neural ODE with an effect on every weight, before and after
+# its cost work, beside nlmixr2's SAEM (R with nlmixr2, macOS `sample`). Reads the earlier release
+# `mantra` from target/saem-before (built at 1f82b4f07; the page says how). One fit at a time, about
+# 50 minutes; leave the machine alone.
+saem-time:
+    cargo build --release -p mantra-cli --bin mantra
+    python3 validation/scripts/saem_time_evidence.py --mode full --before target/saem-before/target/release/mantra
+    python3 validation/scripts/render_saem_time.py .
+
 # Issue #455: the contracted adjoint against every existing gradient route for a neural ODE, as
 # validation/contracted_adjoint/protocol.json declares it: agreement, time by weights and random
 # effects, memory and the go rule. Built with the `heavy` profile. Run it on a clean tree
