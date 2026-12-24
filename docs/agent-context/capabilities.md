@@ -403,7 +403,8 @@ N_K - ln sum_A p`. It is never `LaplaceContinuous`. The pieces:
 - **Fitting.** `mantra-fit`'s `segmented_fit.rs` fits by an exact-Hessian trust region (`mantra fit
   --segmentation-request`). A fitted count law that reaches a face of its simplex refits on that face
   by its KKT condition (`segmented_count_face.rs`).
-- **Uncertainty and diagnostics.** The uncertainty is the observed Hessian's inverse. A collapsing
+- **Uncertainty and diagnostics.** The uncertainty is the observed Hessian's inverse, for a fitted
+  count law too (#458). A collapsing
   variance is named by the objective's empirical score information in chart units, since the
   objective has no expected information.
 - **The comparator.** `SegmentedIovProfileMap` selects each subject's segmentation; its uncertainty is

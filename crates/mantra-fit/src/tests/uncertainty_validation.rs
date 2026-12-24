@@ -238,6 +238,54 @@ fn a_fitted_result_may_differ_from_its_source_in_values_and_covariances_only() {
     );
 }
 
+/// A fitted count law (issue #458) is an estimate like Omega, inside its simplex or on a face; its
+/// kind, its length and the process around it are not.
+#[test]
+fn a_fitted_count_law_may_move_and_its_kind_length_and_bound_may_not() {
+    use mantra_model::{
+        InadmissibleCount, InferredOccasionProcess, RandomEffectLevel, SegmentCountLaw,
+        SegmentLocationLaw,
+    };
+    let with = |max_breakpoints: u32, count_law: SegmentCountLaw| {
+        let mut model = base();
+        model.random_effects[0].level =
+            RandomEffectLevel::InferredOccasion(InferredOccasionProcess {
+                max_breakpoints,
+                count_law,
+                location_law: SegmentLocationLaw::UniformOverAdmissibleCutSets,
+                inadmissible_count: InadmissibleCount::Error,
+            });
+        model
+    };
+    let fitted = |initial: &[f64]| SegmentCountLaw::TruncatedCategorical {
+        initial: initial.to_vec(),
+    };
+    let source = with(2, fitted(&[0.5, 0.3, 0.2]));
+    for law in [[0.634, 0.3, 0.066], [0.0, 0.0, 1.0]] {
+        validate_fit_structure(&source, &with(2, fitted(&law)), None).unwrap();
+    }
+    let fixed = |probabilities: &[f64]| SegmentCountLaw::Fixed {
+        probabilities: probabilities.to_vec(),
+    };
+    for (what, other) in [
+        ("kind", with(2, fixed(&[0.5, 0.3, 0.2]))),
+        ("length", with(2, fitted(&[0.6, 0.4]))),
+        ("max_breakpoints", with(3, fitted(&[0.5, 0.3, 0.2]))),
+    ] {
+        assert!(
+            message(validate_fit_structure(&source, &other, None).unwrap_err())
+                .starts_with("fit result differs from the supplied model package beyond"),
+            "{what}"
+        );
+    }
+    // A fixed law is not an estimate.
+    let source = with(2, fixed(&[0.5, 0.3, 0.2]));
+    assert!(
+        validate_fit_structure(&source, &with(2, fixed(&[0.4, 0.4, 0.2])), None).is_err(),
+        "a fixed law moved"
+    );
+}
+
 /// A held entry must come back exactly as declared: the fit is allowed to move values, and a held
 /// one not to.
 #[test]
