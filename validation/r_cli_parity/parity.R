@@ -1883,7 +1883,9 @@ parity_cases <- function() {
     case("commands", "commands",
       function(out) mantra::mantra_commands(),
       function(out) c("commands"),
-      report = "stdout"),
+      # Issue #465: the build's optional features. The binary links the kernel compiler and the R
+      # library does not, so this one key of the build record differs; the commit and tree do not.
+      report = "stdout", volatile = "features"),
     # Issue #427: the credited methods, one by name and the whole list as JSON.
     case("references", "references",
       function(out) mantra::mantra_references("npag"),

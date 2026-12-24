@@ -63,9 +63,10 @@ between two runs of the binary itself, so they declare those keys volatile. They
 their values removed, and so are their bundle artifacts' hashes. A `mantra model` case (issue #59)
 edits a committed fixture into each side's own directory, so the two keys of its report that name
 those paths, `model` and `output`, differ by construction and are masked the same way; the edited
-package itself is compared byte for byte. The table names every masked key, and
-`verify_r_cli_parity.py` fails if a masked key is anything but a wall-clock time or a model case's
-two path keys.
+package itself is compared byte for byte. `mantra commands` names its build (issue #465), whose
+`features` differ because the binary links the kernel compiler and the R library does not; the
+commit is compared. The table names every masked key, and `verify_r_cli_parity.py` fails if a masked
+key is anything but a wall-clock time, a model case's two path keys or that one.
 
 `validation/r_cli_parity/fixtures/` holds what no other study commits, written by
 `generate_fixtures.py`:

@@ -99,8 +99,9 @@ def main():
             return True
         return key == "wall_seconds" or key.endswith("_wall_seconds")
 
-    claim("only wall-clock keys are masked, and a case's own output-path keys",
+    claim("only wall-clock keys, a case's own output-path keys and the build's features are masked",
           all(wall_clock_key(case["command"], key) or key in own_path_keys(case["command"])
+              or (case["command"], key) == ("commands", "features")
               for case in cases for key in case["volatile_keys_removed"]))
     if failures:
         raise SystemExit("r_cli_parity claims that do not hold:\n  " + "\n  ".join(failures))
