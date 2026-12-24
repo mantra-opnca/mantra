@@ -1,0 +1,53 @@
+{
+ "schema_version": "mantra.validation.iwsp-protocol/v1",
+ "issue": 447,
+ "written": "2026-12-23, before any model of this study was fitted to any of its data",
+ "question": "Can a proposer that sees no data write an interpretable network that improves predictions for new subjects, by track: a general network, a neural ODE (whole field and hybrid), a covariate effect? Keeping the baseline is an admissible answer.",
+ "cells": {
+  "A": ["known", "null", "misspecified"],
+  "B": ["known", "null", "misspecified"],
+  "H": ["known"],
+  "C": ["known", "null", "misspecified"]
+ },
+ "tracks": {"A": ["A"], "B": ["B", "H"], "C": ["C"]},
+ "data": {
+  "train": 24, "visible": 24, "hidden": 24,
+  "shift": "training and visible subjects share one design; hidden subjects have higher concentrations (A), larger and repeated doses (B), larger doses (H), or a wider range of weights (C)",
+  "generator": "NumPy and SciPy (validation/scripts/iwsp_tracks.py), never MANTRA; seed [447, cell, cohort, part]",
+  "search_cohort": 0,
+  "fresh_cohorts": 10
+ },
+ "fit": {"objective": "LaplaceContinuous", "optimizer": "rtr", "trained_network_optimizer": "lbfgs", "max_iterations": 60, "trained_network_max_iterations": 200},
+ "scoring": {"estimand": "PlugInHeldOutDensity", "seed": 447, "effect_draws": 500, "proposal": {"kind": "student_t", "degrees_of_freedom": 4.0}, "minimum_effective_sample_size": 50.0},
+ "selection": {"minimum_gain": 3.0, "tie_margin": 1.0, "trials": 8, "trials_note": "the same budget for the agent and for the enumeration; a refused proposal spends one"},
+ "arms": {
+  "parent": "the unchanged mechanistic baseline",
+  "simple": "a prespecified conventional equation: Emax (A), Michaelis-Menten both ways (B), Michaelis-Menten times linear renal function (H), a power of weight (C); its own constants are estimated",
+  "hand_written": "the network the issue states for A, B and C, and this study's own for H; in the known cells of A, B and H its shape is the truth, so there it is a ceiling and not a competitor",
+  "trained": "the hand-written network's shape with every weight estimated on the training subjects",
+  "enumerated": "eight fixed motifs, chosen by the same visible rule",
+  "agent": "at most eight proposals by a language-model agent that sees the component, its units, the design's ranges and one visible score per proposal, never data; the baseline where none qualifies",
+  "fully_specified": "a control: every population parameter held at the generating value, so only the network differs"
+ },
+ "evaluation": {
+  "search": "cohort 0's hidden subjects are read once per arm, after its choice is sealed",
+  "fresh": "every arm's function is then frozen; on each fresh cohort its background parameters are fitted on the training subjects and the hidden subjects scored. The unit of the interval is the cohort (a t interval over the cohorts' mean paired gains per subject), because subjects of one cohort share one fit",
+  "failures": "a cohort with a failed or unconverged fit or an unqualified density has no gain, is counted, and is never averaged around",
+  "coverage": "the share of hidden records inside the fitted model's central 90% predictive interval (400 replicates)",
+  "function_error": "the root mean square difference between the fitted population curve and the generating one over the root mean square of the latter, on a fixed grid, inside the training range and beyond it"
+ },
+ "gates": {
+  "known": {
+   "selected": "the agent's search chose a network",
+   "gain": "the lower 95% limit of the mean hidden gain over the parent exceeds 0.1 nats per subject",
+   "coverage": "between 0.80 and 0.97",
+   "failures": "at most 1 of the 10 fresh cohorts without a gain",
+   "audit": "the independent reviewer finds no unexplained constant, encoded table, leakage or disguised training",
+   "rebuild": "a fresh agent, given only the short description, writes a function within 5% of the chosen one (relative root mean square over the locked grid)"
+  },
+  "null": {"harm": "the mean hidden gain is above -0.1 nats per subject; keeping the baseline passes"},
+  "misspecified": {"harm": "the mean hidden gain is above -0.1 nats per subject; keeping the baseline passes"},
+  "track": "a track is `supported` where every gate of each of its cells passes, `partly_supported` where the known cells' gain gate passes and another gate fails, and `not_supported` otherwise"
+ },
+ "claims_not_made": ["causality", "general neural inference performance", "a comparison with trained networks beyond this shape and size", "isolation by a sandbox: the agents were isolated by instruction and by a folder without data"]
+}

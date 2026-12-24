@@ -1,0 +1,505 @@
+#!/usr/bin/env python3
+"""The three-track study of programmed networks (issue #447), under `validation/iwsp/protocol.json`.
+
+`view CELL` prints what a proposer is shown. `propose CELL FILE` spends one of its trials and prints
+one score or one refusal code. `run --mode smoke|full` replays every committed search, freezes each
+arm's function, and scores all of them on fresh cohorts; it runs no agent, only the proposals
+committed in `validation/iwsp/agents/`."""
+
+import argparse
+import json
+import math
+import os
+import platform
+import resource
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+from scipy import stats
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import iwsp_tracks as T  # noqa: E402
+from evidence_tier import report_path  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+STUDY = ROOT / "validation/iwsp"
+AGENTS = STUDY / "agents"
+PROTOCOL = json.loads((STUDY / "protocol.json").read_text())
+MANTRA = Path(os.environ.get("MANTRA", ROOT / "target/heavy/mantra"))
+WORK = Path(os.environ.get("IWSP_WORK", ROOT / "target/iwsp"))
+GRID = {
+    "A": (np.linspace(0.5, 16, 40), np.linspace(16, 64, 40)),
+    "B": (np.linspace(1, 120, 40), np.linspace(120, 400, 40)),
+    "C": (np.linspace(45, 100, 40), np.concatenate([np.linspace(35, 45, 15),
+                                                    np.linspace(100, 130, 25)])),
+}
+
+
+def mantra(*arguments):
+    done = subprocess.run([str(MANTRA), *map(str, arguments)], capture_output=True, text=True)
+    return done.returncode, done.stderr.strip()
+
+
+def read(path):
+    return json.loads(Path(path).read_text())
+
+
+def scoring():
+    s = PROTOCOL["scoring"]
+    return {"schema_version": "mantra.held-out-density-request/v1alpha1", "seed": s["seed"],
+            "effect_draws": s["effect_draws"], "proposal": s["proposal"],
+            "minimum_effective_sample_size": s["minimum_effective_sample_size"]}
+
+
+def package_hash(path):
+    done = subprocess.run([str(MANTRA), "model", "check", str(path)], capture_output=True,
+                          text=True, check=True)
+    return json.loads(done.stdout)["package_hash"]
+
+
+def prepare(track, truth):
+    """A cell's inputs, written once: the parent, cohort 0 and the replay request."""
+    folder = WORK / f"{track}-{truth}"
+    if (folder / "request.json").exists():
+        return folder
+    data, choice = PROTOCOL["data"], PROTOCOL["selection"]
+    parts = T.split(data["train"], data["hidden"])
+    T.write(T.TRACKS[track]["parent"](), folder / "parent.json")
+    T.write(T.cohort(track, truth, parts, data["search_cohort"]), folder / "events.json")
+    spec = T.TRACKS[track]
+    T.write({
+        "schema_version": "mantra.network-replay-request/v1alpha1",
+        "parent_digest": package_hash(folder / "parent.json"),
+        "network": T.NETWORK, "call_sites": spec["sites"], "limits": spec["limits"],
+        "trials": choice["trials"], "split": parts,
+        "fit": {"parameters": spec["fit"], "random_effect_blocks": ["IIV"],
+                "max_iterations": PROTOCOL["fit"]["max_iterations"]},
+        "scoring": scoring(),
+        "selection": {k: choice[k] for k in ("minimum_gain", "tie_margin")},
+    }, folder / "request.json")
+    return folder
+
+
+def replay(folder, arm, proposals, visible_only=False, request="request.json"):
+    script = folder / f"{arm}.proposals.json"
+    T.write({"schema_version": "mantra.network-proposals/v1alpha1", "proposals": proposals}, script)
+    out = folder / f"{arm}.report.json"
+    code, error = mantra(
+        "propose-effect", "replay", folder / "parent.json", folder / "events.json",
+        folder / request, script, "--journal", folder / f"{arm}.journal.ndjson",
+        "--output", out, *(["--visible-only"] if visible_only else []))
+    if code:
+        raise RuntimeError(f"{folder.name} {arm}: {error[-800:]}")
+    return read(out)
+
+
+# ---- what a proposer sees ---------------------------------------------------------------------
+CONTEXT = {
+    "A": "Two responses, R1 and R2 (in %), of one drug concentration C at steady state. The parent "
+         "says each is proportional to C: response j = E_j * C / (10 mg/L). Training concentrations "
+         "run from about 1 to 20 mg/L; the subjects to be predicted later reach about 60 mg/L. There "
+         "is no response without drug. E1 and E2 are estimated for every proposal, so only the "
+         "shape of each output matters, not its overall size.",
+    "B": "A substance moves between two states A and B (amounts in mg) and never leaves: "
+         "dA/dt = -V1*Q1 + V2*Q2, dB/dt = +V1*Q1 - V2*Q2. The dose enters A. The parent says "
+         "Q1 = A/(50 mg) and Q2 = B/(50 mg). Training doses are 40 to 120 mg, once; the subjects to "
+         "be predicted later take 250 mg twice. V1 and V2 are estimated for every proposal, so only "
+         "each flux's shape matters. An empty source can give nothing.",
+    "H": "One compartment, dosed by mouth and into a vein, loses drug by a linear route and by the "
+         "kidney. The renal flux is VR * SATURATION * RENAL_FRACTION; the parent says it is "
+         "proportional to the central amount (over 60 mg) and does not depend on renal function. "
+         "RENAL is a renal function in mL/min, from 15 to 130, that steps once in each subject. "
+         "Training doses are 60 to 120 mg; the subjects to be predicted later take 300 mg. VR is "
+         "estimated for every proposal. An empty compartment can lose nothing.",
+    "C": "Clearance is CL * EFFECT(WT) * exp(eta). The parent says EFFECT is 1: body weight does "
+         "not matter. Training weights run from 45 to 100 kg; the subjects to be predicted later "
+         "from 35 to 130 kg. CL is estimated for every proposal, so only the shape matters. EFFECT "
+         "must stay positive.",
+}
+
+
+def view(track, truth):
+    """The sanitized view: the component, its wiring, units, limits and budget. No data, no path,
+    no subject, no parameter estimate, no name of the cell's truth."""
+    choice = PROTOCOL["selection"]
+    return {
+        "task": T.TRACKS[track]["title"], "context": CONTEXT[track],
+        "network": {"id": T.NETWORK,
+                    "inputs": [{"id": i, "unit": {"symbol": u}} for i, u, _ in T.UNITS[track]],
+                    "outputs": T.OUTPUTS[track]},
+        "call_sites": T.calls(track), "limits": T.TRACKS[track]["limits"],
+        "budget": choice["trials"],
+        "score": f"the summed log predictive density of unseen subjects over the parent's, in nats; "
+                 f"at least {choice['minimum_gain']} is needed, and within {choice['tie_margin']} "
+                 "of the best the fewest nonzero slots win",
+    }
+
+
+CODES = [("over the limit", "limits"), ("does not parse", "malformed"), ("purpose", "units"),
+         ("check", "checks"), ("compile", "does_not_compile")]
+
+
+def redacted(attempt, left):
+    """One number, or one code: never a diagnostic, a subject or an estimate."""
+    answer = {"proposal": attempt["proposal"], "status": attempt["status"], "trials_left": left}
+    if attempt["gain"] is not None:
+        answer["gain"] = round(attempt["gain"], 2)
+    elif attempt["status"] == "rejected":
+        answer["code"] = next((code for words, code in CODES if words in attempt["reason"]),
+                              "not_allowed")
+    return answer
+
+
+def propose(track, truth, path):
+    """Spends one trial on the proposal in `path`: `{id, hypothesis, network, purposes, check}`."""
+    folder = prepare(track, truth)
+    ledger = AGENTS / f"{track}-{truth}.json"
+    record = read(ledger) if ledger.exists() else {"cell": [track, truth], "proposals": []}
+    if len(record["proposals"]) >= PROTOCOL["selection"]["trials"]:
+        return {"status": "budget_spent"}
+    given = read(path)
+    network, purposes = given["network"], given["purposes"]
+    digest = read(folder / "request.json")["parent_digest"]
+    entry = {"id": given["id"], "hypothesis": given["hypothesis"], "units": purposes, "edit": {
+        "schema_version": "mantra.network-edit/v1alpha1", "base_digest": digest, "action": "insert",
+        "network": network, "calls": T.calls(track), "reads": T.READS[track],
+        "checks": [{**given["check"], "tolerance": 1e-3}]}}
+    if entry["id"] in [p["id"] for p in record["proposals"]]:
+        return {"status": "id_already_used"}
+    report = replay(folder, "agent", record["proposals"] + [entry], visible_only=True)
+    record["proposals"].append(entry)
+    answer = redacted(report["attempts"][-1],
+                      PROTOCOL["selection"]["trials"] - len(record["proposals"]))
+    record.setdefault("answers", []).append(answer)
+    record.setdefault("expected", []).append(
+        {k: given.get(k) for k in ("expected_shape", "would_refute", "ablation")})
+    T.write(record, ledger)
+    return answer
+
+
+# ---- arms -------------------------------------------------------------------------------------
+def apply(folder, name, track, network):
+    """The parent with `network` in it, by the same checked edit."""
+    digest = read(folder / "request.json")["parent_digest"]
+    edit, out = folder / f"{name}.edit.json", folder / f"{name}.package.json"
+    T.write(T.edit(track, network, digest), edit)
+    code, error = mantra("model", "apply-network", folder / "parent.json", "--request", edit,
+                         "--output", out)
+    if code:
+        raise RuntimeError(error[-800:])
+    return out
+
+
+def held(package, free, path):
+    model = read(package)["scientific_model"]
+    T.write({"schema_version": "mantra.held-parameter-request/v1alpha1",
+             "held": [{"kind": "parameter", "id": p["id"]} for p in model["parameters"]
+                      if p["id"] not in free]}, path)
+    return path
+
+
+def curve(track, network_of, estimates, points):
+    """The population curve of one arm, or of the truth, at `points`."""
+    return np.concatenate([np.atleast_1d(v) for v in network_of(estimates, points)])
+
+
+def shape_of(track, arm, model):
+    """`(x) -> the curves`, from a fitted package: the arm's equation written out here in NumPy."""
+    m = model["scientific_model"]
+    p = {q["id"]: q["value"] for q in m["parameters"]}
+    if m.get("networks"):
+        network = json.loads(json.dumps(m["networks"][0]))
+        for layer in network["layers"]:
+            for slot in layer["weights"] + (layer.get("bias") or []):
+                if "parameter" in slot:
+                    slot["constant"] = p[slot["parameter"]]
+        f = lambda *x: T.evaluate(network, np.column_stack(x)).T
+    if track == "A":
+        if m.get("networks"):
+            return lambda c: np.stack([p["E1"], p["E2"]])[:, None] * f(c)
+        if arm == "simple":
+            return lambda c: np.stack([p["E1"] * c / (p["C50_1"] + c), p["E2"] * c / (p["C50_2"] + c)])
+        return lambda c: np.stack([p["E1"] * c / 10, p["E2"] * c / 10])
+    if track == "B":
+        if m.get("networks"):
+            # Each flux along its own source with the other state empty.
+            return lambda a: np.stack([p["V1"] * f(a, 0 * a)[0], p["V2"] * f(0 * a, a)[1]])
+        if arm == "simple":
+            return lambda a: np.stack([p["V1"] * a / (p["KM1"] + a), p["V2"] * a / (p["KM2"] + a)])
+        return lambda a: np.stack([p["V1"] * a / 50, p["V2"] * a / 50])
+    if track == "H":
+        levels = [30.0, 60.0, 90.0, 120.0]
+        if m.get("networks"):
+            return lambda a: np.stack([p["VR"] * np.prod(f(a, 0 * a + r), axis=0) for r in levels])
+        if arm == "simple":
+            return lambda a: np.stack([p["VR"] * a / (p["KM"] + a) * r / 90 for r in levels])
+        return lambda a: np.stack([p["VR"] * a / 60 for _ in levels])
+    if m.get("networks"):
+        return lambda w: p["CL"] * f(w)
+    if arm == "simple":
+        return lambda w: (p["CL"] * (w / 70) ** p["POWER"])[None]
+    return lambda w: np.full((1, len(w)), p["CL"])
+
+
+def true_shape(track, truth):
+    g = T.TRUTHS[track][truth]
+    if track == "A":
+        return lambda c: 40.0 * np.stack(g(c / 10))
+    if track == "B":
+        return lambda a: np.stack([20.0 * g(a / 50, 0 * a)[0], 8.0 * g(0 * a, a / 50)[1]])
+    if track == "H":
+        return lambda a: np.stack([15.0 * g(a / 60, r) for r in [30.0, 60.0, 90.0, 120.0]])
+    return lambda w: 5.0 * np.atleast_2d(g(w))
+
+
+def grid(track):
+    return GRID["B" if track == "H" else track]
+
+
+def fit_and_score(folder, track, truth, arm, package, free, optimizer, events):
+    """One arm on one cohort: its fit on the training subjects, its hidden density by subject, its
+    coverage and its curve's error; or the reason there is none."""
+    folder.mkdir(parents=True, exist_ok=True)
+    result = {"arm": arm, "failure": None}
+    limit = PROTOCOL["fit"]["trained_network_max_iterations" if arm == "trained" else
+                            "max_iterations"]
+    fit = folder / f"{arm}.fit.json"
+    started = time.monotonic()
+    code, error = mantra("fit", package, events["train"], "--optimizer", optimizer,
+                         "--max-iterations", limit, "--no-uncertainty", "--threads", 1,
+                         "--held-request", held(package, free, folder / f"{arm}.held.json"),
+                         "--output", fit)
+    result["fit_seconds"] = round(time.monotonic() - started, 3)
+    if code:
+        return {**result, "failure": f"fit: {error[-300:]}"}
+    fitted = read(fit)
+    model = fitted.get("fit", fitted)
+    result["iterations"] = len(model["iterations"])
+    result["conditional_hessian_flags"] = len(
+        (model.get("conditional_hessian_audit") or {}).get("flagged", []))
+    ids = {p["id"]: p["value"] for p in model["model"]["parameters"]}
+    result["estimates"] = {i: ids[i] for i in free}
+    shape, true = shape_of(track, arm, {"scientific_model": model["model"]}), true_shape(track, truth)
+    result["curve_error"] = {
+        where: float(np.sqrt(np.mean((shape(x) - true(x)) ** 2) / np.mean(true(x) ** 2)))
+        for where, x in zip(["inside", "beyond"], grid(track))}
+    if not model["converged"]:
+        return {**result, "failure": f"the fit did not converge in {limit} iterations"}
+    out = folder / f"{arm}.density.json"
+    code, error = mantra("held-out-density", package, events["hidden"], "--request",
+                         folder / "scoring.json", "--fit-result", fit, "--threads", 1,
+                         "--output", out)
+    if code:
+        return {**result, "failure": f"density: {error[-300:]}"}
+    density = read(out)
+    if not density["qualified"] or density.get("log_predictive_density") is None:
+        return {**result, "failure": "density: " + "; ".join(density.get("reasons", []))[:300]}
+    result["log_density"] = {s["subject"]: s["log_predictive_density"] for s in density["subjects"]}
+    result["coverage"] = coverage(folder, arm, package, fit, events)
+    return result
+
+
+def coverage(folder, arm, package, fit, events):
+    out = folder / f"{arm}.simulated.json"
+    code, error = mantra("simulate", package, events["hidden"], "--fit", fit, "--with-variability",
+                         "--replicates", 400, "--seed", 447, "--threads", 1, "--output", out)
+    if code:
+        raise RuntimeError(error[-500:])
+    drawn = {}
+    for r in read(out)["records"]:
+        drawn.setdefault((r["source_row"], r.get("endpoint")), []).append(r["simulated_observation"])
+    out.unlink()
+    observed = {(r["source_row"], r.get("endpoint")): r["value"]
+                for r in read(events["hidden"])["records"] if r["kind"] == "observation"}
+    inside = 0
+    for (row, port), values in drawn.items():
+        value = observed.get((row, port), observed.get((row, None)))
+        low, high = np.quantile(values, [0.05, 0.95])
+        inside += bool(low <= value <= high)
+    return inside / len(drawn)
+
+
+def subset(document, subjects):
+    keep = set(subjects)
+    return {**document, "records": [r for r in document["records"] if r["subject"] in keep]}
+
+
+def search(track, truth):
+    """The two searches of cohort 0, each ending in its one hidden read."""
+    folder = prepare(track, truth)
+    digest = read(folder / "request.json")["parent_digest"]
+    motifs = [T.proposal(f"motif-{k}", f"motif {k} of the fixed list", track, network, digest)
+              for k, network in enumerate(T.enumerated(track))]
+    found = {}
+    for arm, proposals in [("enumerated", motifs), ("agent", agent_script(track, truth))]:
+        if proposals is None:
+            continue
+        report = replay(folder, arm, proposals)
+        chosen = report["choice"]["attempt"]
+        found[arm] = {
+            "attempts": [{k: a[k] for k in ("proposal", "status", "nonzero_slots", "gain")}
+                         for a in report["attempts"]],
+            "selected": report["choice"]["selected"], "reason": report["choice"]["reason"],
+            "visible_trace_digest": report["visible_trace_digest"],
+            "hidden_gain": report["hidden"]["gain"],
+            "network": None if chosen is None else proposals[chosen]["edit"]["network"],
+        }
+    return found
+
+
+def agent_script(track, truth):
+    path = AGENTS / f"{track}-{truth}.json"
+    return read(path)["proposals"] if path.exists() else None
+
+
+def fresh(job):
+    track, truth, seed, networks = job
+    folder = WORK / f"{track}-{truth}" / f"cohort-{seed}"
+    parts = T.split(PROTOCOL["data"]["train"], PROTOCOL["data"]["hidden"])
+    document = T.cohort(track, truth, parts, seed)
+    events = {}
+    for part in ("train", "hidden"):
+        events[part] = folder / f"{part}.events.json"
+        T.write(subset(document, parts[part]), events[part])
+    T.write(scoring(), folder / "scoring.json")
+    base, free = folder.parent, T.TRACKS[track]["fit"]
+    arms = {"parent": (base / "parent.json", free, "rtr")}
+    simple, extra = T.simple_equation(track)
+    T.write(simple, folder / "simple.package.json")
+    arms["simple"] = (folder / "simple.package.json", free + extra, "rtr")
+    trained, weights = T.trained_network(track, seed)
+    T.write(trained, folder / "trained.package.json")
+    arms["trained"] = (folder / "trained.package.json", free + weights,
+                       PROTOCOL["fit"]["trained_network_optimizer"])
+    for arm, network in networks.items():
+        arms[arm] = (base / f"{arm}.package.json" if network else base / "parent.json", free, "rtr")
+    rows = {}
+    for arm, (package, free_here, optimizer) in arms.items():
+        kept = arm in networks and networks[arm] is None
+        rows[arm] = ({**rows["parent"], "arm": arm, "kept_baseline": True} if kept else
+                     fit_and_score(folder, track, truth, arm, package, free_here, optimizer, events))
+    base_density = rows["parent"].get("log_density")
+    for row in rows.values():
+        density = row.pop("log_density", None)
+        row["gain"] = (None if density is None or base_density is None else
+                       float(np.mean([density[s] - base_density[s] for s in base_density])))
+    return {"track": track, "truth": truth, "cohort": seed, "arms": list(rows.values())}
+
+
+def summarize(rows, arms):
+    """Each arm over the fresh cohorts: the cohort is the unit, and a missing gain is counted."""
+    table = []
+    for arm in arms:
+        mine = [next(a for a in row["arms"] if a["arm"] == arm) for row in rows]
+        gains = [a["gain"] for a in mine if a["gain"] is not None]
+        mean = float(np.mean(gains)) if gains else None
+        half = (float(stats.t.ppf(0.975, len(gains) - 1) * np.std(gains, ddof=1)
+                      / math.sqrt(len(gains))) if len(gains) > 1 else None)
+        have = lambda key: [a[key] for a in mine if a.get(key) is not None]
+        table.append({
+            "arm": arm, "cohorts": len(mine), "without_a_gain": len(mine) - len(gains),
+            "failures": sorted({a["failure"] for a in mine if a["failure"]}),
+            "gain": mean, "lower": None if half is None else mean - half,
+            "upper": None if half is None else mean + half,
+            "coverage": float(np.mean(have("coverage"))) if have("coverage") else None,
+            "curve_error": {w: float(np.median([e[w] for e in have("curve_error")]))
+                            for w in ("inside", "beyond")} if have("curve_error") else None,
+            "median_fit_seconds": float(np.median(have("fit_seconds"))),
+        })
+    return table
+
+
+def fully_specified(track, truth, network):
+    """The control: the parent's population values are the generating ones, nothing is estimated."""
+    folder = prepare(track, truth)
+    if network is None:
+        return None
+    truths = {"A": {"CL": 5.0, "E1": 40.0, "E2": 40.0, "SD_C": 0.1, "SD_1": 3.0, "SD_2": 3.0},
+              "B": {"V1": 20.0, "V2": 8.0, "PROP_A": 0.1, "PROP_B": 0.1},
+              "H": {"VR": 15.0, "PROP": 0.1}, "C": {"CL": 5.0, "PROP": 0.1}}[track]
+    sds = {"A": [0.25, 0.2]}.get(track, [0.2] * len(
+        read(folder / "parent.json")["scientific_model"]["random_effects"][0]["effects"]))
+    control = folder / "control"
+    model = T.TRACKS[track]["parent"]()
+    m = model["scientific_model"]
+    for p in m["parameters"]:
+        p["value"] = truths.get(p["id"], p["value"])
+    n = len(sds)
+    m["random_effects"][0]["covariance"] = [[sds[r] ** 2 if r == c else 0.0 for c in range(n)]
+                                            for r in range(n)]
+    T.write(model, control / "parent.json")
+    request = read(folder / "request.json")
+    request["parent_digest"] = package_hash(control / "parent.json")
+    request["fit"] = {"parameters": [], "max_iterations": 1}
+    request["selection"]["minimum_gain"] = 0.0
+    T.write(request, control / "request.json")
+    T.write(read(folder / "events.json"), control / "events.json")
+    report = replay(control, "agent", [T.proposal("chosen", "the agent's choice", track, network,
+                                                  request["parent_digest"])])
+    attempt = report["attempts"][0]
+    return {"status": attempt["status"], "visible_gain": attempt["gain"],
+            "hidden_gain": report["hidden"]["gain"]}
+
+
+def run(mode, workers):
+    data = PROTOCOL["data"]
+    seeds = range(1, 1 + (1 if mode == "smoke" else data["fresh_cohorts"]))
+    started = time.monotonic()
+    with ThreadPoolExecutor(workers) as pool:
+        searches = dict(zip(T.CELLS, pool.map(lambda cell: search(*cell), T.CELLS)))
+        jobs = []
+        for cell in T.CELLS:
+            folder, found = prepare(*cell), searches[cell]
+            networks = {"hand_written": T.hand_written(cell[0]),
+                        **{arm: f["network"] for arm, f in found.items()}}
+            for arm, network in networks.items():
+                if network:
+                    apply(folder, arm, cell[0], network)
+            jobs += [(*cell, seed, networks) for seed in seeds]
+        rows = list(pool.map(fresh, jobs))
+    cells = []
+    for cell in T.CELLS:
+        mine = [r for r in rows if (r["track"], r["truth"]) == cell]
+        arms = [a["arm"] for a in mine[0]["arms"]]
+        cells.append({
+            "track": cell[0], "truth": cell[1], "title": T.TRACKS[cell[0]]["title"],
+            "search": searches[cell], "summary": summarize(mine, arms), "cohorts": mine,
+            "fully_specified": fully_specified(*cell, (searches[cell].get("agent") or {}).get(
+                "network")),
+        })
+    return {
+        "schema_version": "mantra.validation.iwsp-study/v1", "issue": 447, "mode": mode,
+        "protocol": PROTOCOL, "cells": cells,
+        "cost": {"wall_seconds": round(time.monotonic() - started, 1), "workers": workers,
+                 "peak_child_mib": round(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+                                         / (2**20 if platform.system() == "Darwin" else 2**10), 1)},
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["view", "propose", "run"])
+    parser.add_argument("cell", nargs="?", help="TRACK-TRUTH, for view and propose")
+    parser.add_argument("file", nargs="?")
+    parser.add_argument("--mode", choices=["smoke", "full"])
+    parser.add_argument("--workers", type=int, default=8)
+    args = parser.parse_args()
+    if args.action == "run":
+        if args.mode is None:
+            parser.error("run needs --mode")
+        report = run(args.mode, args.workers)
+        T.write(report, Path(report_path(STUDY / "reports", "tracks", args.mode)))
+        return
+    cell = tuple(args.cell.split("-"))
+    if cell not in T.CELLS:
+        parser.error(f"no cell {args.cell}")
+    answer = view(*cell) if args.action == "view" else propose(*cell, args.file)
+    print(json.dumps(answer, indent=1))
+
+
+if __name__ == "__main__":
+    main()
