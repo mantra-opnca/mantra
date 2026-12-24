@@ -2852,7 +2852,7 @@ fn adjoint_gradient_without_omega_reads(
 /// search left them, and whether the search converged. `model` holds the subject's covariates
 /// bound.
 #[allow(clippy::type_complexity)]
-fn adjoint_mode(
+pub(crate) fn adjoint_mode(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
@@ -4450,6 +4450,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_contracted(
             &free_positions,
             basis,
             policy,
+            false,
         )?;
         if parts.stop.len() != theta_dim {
             return Err(MantraError::Validation(format!(
@@ -4469,7 +4470,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_contracted(
             gradient,
             stop_gradient: parts.stop,
             ebe_sensitivity_correction: parts.correction,
-            adjoint: parts.mu,
+            adjoint: basis.eta(&parts.lambda),
             adjoint_solve_relative_residual: parts.adjoint_solve_relative_residual,
             converged,
             eta_hessian_damping: parts.eta_hessian_damping,
@@ -4608,7 +4609,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_network_reverse(
 /// and its batched sibling [`population_laplace_nll_implicit_adjoint_gradient_batched_cached`]
 /// (issue #229): identical to that function's own body, factored out so a batched multi-population
 /// dispatch cannot silently diverge from the single-population path.
-fn assemble_population_laplace_adjoint_gradient(
+pub(crate) fn assemble_population_laplace_adjoint_gradient(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     names: &[String],

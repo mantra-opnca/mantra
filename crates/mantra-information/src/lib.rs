@@ -31,6 +31,7 @@ pub use third_order_jet_memo::ThirdOrderJetMemo;
 
 pub mod checkpointed_adjoint;
 pub mod contracted_adjoint;
+pub mod contracted_curvature;
 mod population_conditional_nll_closure;
 pub mod subject_gradient;
 pub use population_conditional_nll_closure::{

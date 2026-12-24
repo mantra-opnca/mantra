@@ -26,44 +26,235 @@
 
 use super::*;
 
-/// A scalar the walk carries: its value and what it holds of its derivatives.
-pub trait SmoothJet: Copy {
-    const ZERO: Self;
+/// What the jets hold their entries in: `f64`, or [`Tangent`], a number with its derivative along
+/// each of a few directions. The same program run on tangents is the exact derivative of what it
+/// computes on `f64`: a sweep that gives a gradient then gives the Hessian's action (issue #455).
+pub trait SweepScalar:
+    Copy
+    + std::fmt::Debug
+    + PartialEq
+    + Send
+    + Sync
+    + std::ops::Add<Output = Self>
+    + std::ops::Sub<Output = Self>
+    + std::ops::Mul<Output = Self>
+    + std::ops::Div<Output = Self>
+    + std::ops::Neg<Output = Self>
+    + std::ops::AddAssign
+{
+    /// Whether it carries a tangent; a function's next derivative is then needed.
+    const MOVES: bool;
+    const LANES: usize;
     fn constant(value: f64) -> Self;
-    fn value(&self) -> f64;
+    fn value(self) -> f64;
+    fn times(self, factor: f64) -> Self;
+    /// Zero with every tangent.
+    fn is_zero(self) -> bool;
+    fn is_finite(self) -> bool;
+    fn tangent(self, lane: usize) -> f64;
+    /// `value`, moving with each of `through` at the rate beside it.
+    fn moving(value: f64, through: &[(f64, Self)]) -> Self;
+    fn from_tangents(value: f64, tangent: impl FnMut(usize) -> f64) -> Self;
+
+    /// The sum, from the zero `f64`'s own `Sum` starts at.
+    fn sum(terms: impl Iterator<Item = Self>) -> Self {
+        terms.fold(Self::constant(-0.0), |sum, term| sum + term)
+    }
+}
+
+impl SweepScalar for f64 {
+    const MOVES: bool = false;
+    const LANES: usize = 0;
+    #[inline(always)]
+    fn constant(value: f64) -> Self {
+        value
+    }
+    #[inline(always)]
+    fn value(self) -> f64 {
+        self
+    }
+    #[inline(always)]
+    fn times(self, factor: f64) -> Self {
+        self * factor
+    }
+    #[inline(always)]
+    fn is_zero(self) -> bool {
+        self == 0.0
+    }
+    #[inline(always)]
+    fn is_finite(self) -> bool {
+        self.is_finite()
+    }
+    fn tangent(self, _: usize) -> f64 {
+        0.0
+    }
+    #[inline(always)]
+    fn moving(value: f64, _: &[(f64, Self)]) -> Self {
+        value
+    }
+    fn from_tangents(value: f64, _: impl FnMut(usize) -> f64) -> Self {
+        value
+    }
+}
+
+/// A number and its derivatives along `K` directions.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Tangent<const K: usize> {
+    pub value: f64,
+    pub along: [f64; K],
+}
+
+impl<const K: usize> Tangent<K> {
+    #[inline(always)]
+    fn zip(self, other: Self, value: f64, f: impl Fn(f64, f64) -> f64) -> Self {
+        Self {
+            value,
+            along: std::array::from_fn(|k| f(self.along[k], other.along[k])),
+        }
+    }
+}
+
+impl<const K: usize> std::ops::Add for Tangent<K> {
+    type Output = Self;
+    #[inline(always)]
+    fn add(self, other: Self) -> Self {
+        self.zip(other, self.value + other.value, |a, b| a + b)
+    }
+}
+
+impl<const K: usize> std::ops::Sub for Tangent<K> {
+    type Output = Self;
+    #[inline(always)]
+    fn sub(self, other: Self) -> Self {
+        self.zip(other, self.value - other.value, |a, b| a - b)
+    }
+}
+
+impl<const K: usize> std::ops::Mul for Tangent<K> {
+    type Output = Self;
+    #[inline(always)]
+    fn mul(self, other: Self) -> Self {
+        self.zip(other, self.value * other.value, |a, b| {
+            a * other.value + self.value * b
+        })
+    }
+}
+
+impl<const K: usize> std::ops::Div for Tangent<K> {
+    type Output = Self;
+    #[inline(always)]
+    fn div(self, other: Self) -> Self {
+        let quotient = self.value / other.value;
+        self.zip(other, quotient, |a, b| (a - quotient * b) / other.value)
+    }
+}
+
+impl<const K: usize> std::ops::Neg for Tangent<K> {
+    type Output = Self;
+    #[inline(always)]
+    fn neg(self) -> Self {
+        self.times(-1.0)
+    }
+}
+
+impl<const K: usize> std::ops::AddAssign for Tangent<K> {
+    #[inline(always)]
+    fn add_assign(&mut self, other: Self) {
+        *self = *self + other;
+    }
+}
+
+impl<const K: usize> SweepScalar for Tangent<K> {
+    const MOVES: bool = true;
+    const LANES: usize = K;
+    #[inline(always)]
+    fn constant(value: f64) -> Self {
+        Self {
+            value,
+            along: [0.0; K],
+        }
+    }
+    #[inline(always)]
+    fn value(self) -> f64 {
+        self.value
+    }
+    #[inline(always)]
+    fn times(self, factor: f64) -> Self {
+        Self {
+            value: self.value * factor,
+            along: self.along.map(|a| a * factor),
+        }
+    }
+    #[inline(always)]
+    fn is_zero(self) -> bool {
+        self.value == 0.0 && self.along.iter().all(|a| *a == 0.0)
+    }
+    fn is_finite(self) -> bool {
+        self.value.is_finite() && self.along.iter().all(|a| a.is_finite())
+    }
+    fn tangent(self, lane: usize) -> f64 {
+        self.along[lane]
+    }
+    #[inline(always)]
+    fn moving(value: f64, through: &[(f64, Self)]) -> Self {
+        let mut out = Self::constant(value);
+        for (rate, x) in through {
+            for (out, x) in out.along.iter_mut().zip(&x.along) {
+                *out += rate * x;
+            }
+        }
+        out
+    }
+    fn from_tangents(value: f64, tangent: impl FnMut(usize) -> f64) -> Self {
+        Self {
+            value,
+            along: std::array::from_fn(tangent),
+        }
+    }
+}
+
+/// A scalar the walk carries: its value and what it holds of its derivatives in the random
+/// effects, each entry a [`SweepScalar`].
+pub trait SmoothJet: Copy {
+    type Scalar: SweepScalar;
+    fn zero() -> Self;
+    fn constant(value: Self::Scalar) -> Self;
+    fn value(&self) -> Self::Scalar;
     /// `self += factor * other`.
     fn add_scaled(&mut self, factor: f64, other: &Self);
+    /// [`Self::add_scaled`] by a factor that carries no derivative in the random effects.
+    fn add_product(&mut self, factor: Self::Scalar, other: &Self);
     fn multiply(&self, other: &Self) -> Self;
     /// `phi(self)` from `[phi, phi', phi'', phi''']` at the value.
-    fn unary(&self, outer: &[f64; 4]) -> Self;
+    fn unary(&self, outer: &[Self::Scalar; 4]) -> Self;
     /// `f(self, other)` from `f`'s derivatives at the values.
-    fn binary(&self, other: &Self, f: &BinaryJet) -> Self;
+    fn binary(&self, other: &Self, f: &BinaryJet<Self::Scalar>) -> Self;
 }
 
 /// A function of two arguments with its derivatives through third order.
-type BinaryJet = HigherOrderFixed<2, 4, 0>;
+type BinaryJet<T> = HigherOrderFixed<2, 4, 0, T>;
 
 /// Value, gradient and Hessian over `Q` random effects; `S = 1 + Q + Q (Q + 1) / 2`, the Hessian
 /// by its upper triangle row by row.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct EtaJet<const Q: usize, const S: usize>(pub [f64; S]);
+pub struct EtaJet<const Q: usize, const S: usize, T = f64>(pub [T; S]);
 
-impl<const Q: usize, const S: usize> EtaJet<Q, S> {
+impl<const Q: usize, const S: usize, T: SweepScalar> EtaJet<Q, S, T> {
     const SHAPE: () = assert!(S == 1 + Q + Q * (Q + 1) / 2);
 
     /// The coordinate `index` itself, at `value`.
-    pub fn coordinate(value: f64, index: usize) -> Self {
+    pub fn coordinate(value: T, index: usize) -> Self {
         let mut jet = Self::constant(value);
-        jet.0[1 + index] = 1.0;
+        jet.0[1 + index] = T::constant(1.0);
         jet
     }
 
-    pub fn gradient(&self) -> &[f64] {
+    pub fn gradient(&self) -> &[T] {
         &self.0[1..=Q]
     }
 
     /// Calls `visit(a, b, entry)` for the Hessian's entries `a <= b`.
-    pub fn for_each_second(&self, mut visit: impl FnMut(usize, usize, f64)) {
+    pub fn for_each_second(&self, mut visit: impl FnMut(usize, usize, T)) {
         let mut at = 1 + Q;
         for a in 0..Q {
             for b in a..Q {
@@ -74,31 +265,43 @@ impl<const Q: usize, const S: usize> EtaJet<Q, S> {
     }
 }
 
-impl<const Q: usize, const S: usize> SmoothJet for EtaJet<Q, S> {
-    const ZERO: Self = Self([0.0; S]);
+impl<const Q: usize, const S: usize, T: SweepScalar> SmoothJet for EtaJet<Q, S, T> {
+    type Scalar = T;
 
-    fn constant(value: f64) -> Self {
+    #[inline(always)]
+    fn zero() -> Self {
+        Self([T::constant(0.0); S])
+    }
+
+    fn constant(value: T) -> Self {
         let () = Self::SHAPE;
-        let mut jet = Self::ZERO;
+        let mut jet = Self::zero();
         jet.0[0] = value;
         jet
     }
 
-    fn value(&self) -> f64 {
+    fn value(&self) -> T {
         self.0[0]
     }
 
     #[inline]
     fn add_scaled(&mut self, factor: f64, other: &Self) {
         for (a, b) in self.0.iter_mut().zip(&other.0) {
-            *a += factor * b;
+            *a += b.times(factor);
+        }
+    }
+
+    #[inline]
+    fn add_product(&mut self, factor: T, other: &Self) {
+        for (a, b) in self.0.iter_mut().zip(&other.0) {
+            *a += factor * *b;
         }
     }
 
     #[inline]
     fn multiply(&self, other: &Self) -> Self {
         let (x, y) = (&self.0, &other.0);
-        let mut out = [0.0; S];
+        let mut out = [T::constant(0.0); S];
         for i in 0..S {
             out[i] = x[0] * y[i] + y[0] * x[i];
         }
@@ -114,9 +317,9 @@ impl<const Q: usize, const S: usize> SmoothJet for EtaJet<Q, S> {
     }
 
     #[inline]
-    fn unary(&self, outer: &[f64; 4]) -> Self {
+    fn unary(&self, outer: &[T; 4]) -> Self {
         let x = &self.0;
-        let mut out = [0.0; S];
+        let mut out = [T::constant(0.0); S];
         for i in 0..S {
             out[i] = outer[1] * x[i];
         }
@@ -131,9 +334,9 @@ impl<const Q: usize, const S: usize> SmoothJet for EtaJet<Q, S> {
         Self(out)
     }
 
-    fn binary(&self, other: &Self, f: &BinaryJet) -> Self {
+    fn binary(&self, other: &Self, f: &BinaryJet<T>) -> Self {
         let (x, y) = (&self.0, &other.0);
-        let mut out = [0.0; S];
+        let mut out = [T::constant(0.0); S];
         for i in 0..S {
             out[i] = f.d1[0] * x[i] + f.d1[1] * y[i];
         }
@@ -154,57 +357,69 @@ impl<const Q: usize, const S: usize> SmoothJet for EtaJet<Q, S> {
 /// `[v, l, d_1, .., d_K]` with `C = K + 2`: the value, the summed second derivative along the
 /// directions, and the derivative along each. Also the shape of a cotangent.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ContractedJet<const C: usize>(pub [f64; C]);
+pub struct ContractedJet<const C: usize, T = f64>(pub [T; C]);
 
 /// Where [`ContractedJet`] holds the summed second derivative, and its first direction.
 pub const CONTRACTED_SECOND: usize = 1;
 pub const CONTRACTED_DIRECTIONS: usize = 2;
 
 #[inline]
-fn directions<const C: usize>(a: &[f64; C], b: &[f64; C]) -> f64 {
-    let mut sum = 0.0;
+fn directions<const C: usize, T: SweepScalar>(a: &[T; C], b: &[T; C]) -> T {
+    let mut sum = T::constant(0.0);
     for j in CONTRACTED_DIRECTIONS..C {
         sum += a[j] * b[j];
     }
     sum
 }
 
-impl<const C: usize> SmoothJet for ContractedJet<C> {
-    const ZERO: Self = Self([0.0; C]);
+impl<const C: usize, T: SweepScalar> SmoothJet for ContractedJet<C, T> {
+    type Scalar = T;
 
-    fn constant(value: f64) -> Self {
-        let mut jet = Self::ZERO;
+    #[inline(always)]
+    fn zero() -> Self {
+        Self([T::constant(0.0); C])
+    }
+
+    fn constant(value: T) -> Self {
+        let mut jet = Self::zero();
         jet.0[0] = value;
         jet
     }
 
-    fn value(&self) -> f64 {
+    fn value(&self) -> T {
         self.0[0]
     }
 
     #[inline]
     fn add_scaled(&mut self, factor: f64, other: &Self) {
         for (a, b) in self.0.iter_mut().zip(&other.0) {
-            *a += factor * b;
+            *a += b.times(factor);
+        }
+    }
+
+    #[inline]
+    fn add_product(&mut self, factor: T, other: &Self) {
+        for (a, b) in self.0.iter_mut().zip(&other.0) {
+            *a += factor * *b;
         }
     }
 
     #[inline]
     fn multiply(&self, other: &Self) -> Self {
         let (x, y) = (&self.0, &other.0);
-        let mut out = [0.0; C];
+        let mut out = [T::constant(0.0); C];
         for i in 0..C {
             out[i] = x[0] * y[i] + y[0] * x[i];
         }
         out[0] = x[0] * y[0];
-        out[1] += 2.0 * directions(x, y);
+        out[1] += directions(x, y).times(2.0);
         Self(out)
     }
 
     #[inline]
-    fn unary(&self, outer: &[f64; 4]) -> Self {
+    fn unary(&self, outer: &[T; 4]) -> Self {
         let x = &self.0;
-        let mut out = [0.0; C];
+        let mut out = [T::constant(0.0); C];
         for i in 0..C {
             out[i] = outer[1] * x[i];
         }
@@ -213,76 +428,80 @@ impl<const C: usize> SmoothJet for ContractedJet<C> {
         Self(out)
     }
 
-    fn binary(&self, other: &Self, f: &BinaryJet) -> Self {
+    fn binary(&self, other: &Self, f: &BinaryJet<T>) -> Self {
         let (x, y) = (&self.0, &other.0);
-        let mut out = [0.0; C];
+        let mut out = [T::constant(0.0); C];
         for i in 0..C {
             out[i] = f.d1[0] * x[i] + f.d1[1] * y[i];
         }
         out[0] = f.value;
         out[1] += f.d2[0][0] * directions(x, x)
-            + 2.0 * f.d2[0][1] * directions(x, y)
+            + f.d2[0][1].times(2.0) * directions(x, y)
             + f.d2[1][1] * directions(y, y);
         Self(out)
     }
 }
 
-impl<const C: usize> ContractedJet<C> {
+impl<const C: usize, T: SweepScalar> ContractedJet<C, T> {
+    pub fn is_zero(&self) -> bool {
+        self.0.iter().all(|entry| entry.is_zero())
+    }
+
     /// The cotangent of one factor where its product with `other` has the cotangent `out`.
     #[inline]
     fn pull_factor(other: &Self, out: &Self) -> Self {
         let (y, o) = (&other.0, &out.0);
-        let mut back = [0.0; C];
+        let mut back = [T::constant(0.0); C];
         for i in 0..C {
             back[i] = y[0] * o[i];
         }
         back[0] += directions(y, o) + y[1] * o[1];
         for j in CONTRACTED_DIRECTIONS..C {
-            back[j] += 2.0 * o[1] * y[j];
+            back[j] += o[1].times(2.0) * y[j];
         }
         Self(back)
     }
 
     /// The cotangent of `self` where `phi(self)` has the cotangent `out`.
     #[inline]
-    fn pull_unary(&self, outer: &[f64; 4], out: &Self) -> Self {
+    fn pull_unary(&self, outer: &[T; 4], out: &Self) -> Self {
         let (x, o) = (&self.0, &out.0);
-        let mut back = [0.0; C];
+        let mut back = [T::constant(0.0); C];
         for i in 0..C {
             back[i] = outer[1] * o[i];
         }
         back[0] += outer[2] * (directions(x, o) + o[1] * x[1]) + outer[3] * o[1] * directions(x, x);
         for j in CONTRACTED_DIRECTIONS..C {
-            back[j] += 2.0 * outer[2] * o[1] * x[j];
+            back[j] += outer[2].times(2.0) * o[1] * x[j];
         }
         Self(back)
     }
 }
 
 /// The cotangents of both arguments of `f` where its value has the cotangent `out`.
-fn pull_binary<const C: usize>(
-    arguments: [&ContractedJet<C>; 2],
-    f: &BinaryJet,
-    out: &ContractedJet<C>,
-) -> [ContractedJet<C>; 2] {
+fn pull_binary<const C: usize, T: SweepScalar>(
+    arguments: [&ContractedJet<C, T>; 2],
+    f: &BinaryJet<T>,
+    out: &ContractedJet<C, T>,
+) -> [ContractedJet<C, T>; 2] {
     let o = &out.0;
     let x = arguments.map(|jet| &jet.0);
     let square = |m: usize, n: usize| directions(x[m], x[n]);
     std::array::from_fn(|u| {
-        let mut back = [0.0; C];
+        let mut back = [T::constant(0.0); C];
         for i in 0..C {
             back[i] = f.d1[u] * o[i];
         }
         for (m, argument) in x.iter().enumerate() {
             back[0] += f.d2[u][m] * (directions(argument, o) + o[1] * argument[1]);
             for j in CONTRACTED_DIRECTIONS..C {
-                back[j] += 2.0 * o[1] * f.d2[u][m] * argument[j];
+                back[j] += o[1].times(2.0) * f.d2[u][m] * argument[j];
             }
         }
         // `f_u00 |x|^2 + 2 f_u01 <x, y> + f_u11 |y|^2`; the order-3 slots are 000, 001, 011, 111.
         back[0] += o[1]
             * (f.d3[u] * square(0, 0)
-                + 2.0 * f.d3[u + 1] * square(0, 1)
+                + f.d3[u + 1].times(2.0) * square(0, 1)
                 + f.d3[u + 2] * square(1, 1));
         ContractedJet(back)
     })
@@ -320,13 +539,13 @@ fn expit_outer(x: f64) -> [f64; 4] {
 }
 
 /// `op`, which reads its operands from slots `0..`, on the fixed carrier's coordinates.
-fn probe<const M: usize, const P3: usize>(
+fn probe<const M: usize, const P3: usize, const P4: usize>(
     op: &TapeOp,
     at: [f64; M],
-) -> Result<HigherOrderFixed<M, P3, 0>> {
-    let operands: [HigherOrderFixed<M, P3, 0>; M] =
+) -> Result<HigherOrderFixed<M, P3, P4>> {
+    let operands: [HigherOrderFixed<M, P3, P4>; M] =
         std::array::from_fn(|i| HigherOrderFixed::coordinate(at[i], i));
-    let none: &[HigherOrderFixed<M, P3, 0>] = &[];
+    let none: &[HigherOrderFixed<M, P3, P4>] = &[];
     let leaves = TapeLeaves::Slices {
         fixed: none,
         random: none,
@@ -360,11 +579,65 @@ impl Unary {
                 [r, -r * r, 2.0 * r * r * r, -6.0 * r * r * r * r]
             }
             Self::Probed(op) => {
-                let jet = probe::<1, 1>(op, [x])?;
+                let jet = probe::<1, 1, 0>(op, [x])?;
                 [jet.value, jet.d1[0], jet.d2[0][0], jet.d3[0]]
             }
         })
     }
+
+    /// `phi''''` at `x`, from `outer`, the derivatives below it.
+    fn fourth(&self, x: f64, outer: &[f64; 4]) -> Result<f64> {
+        Ok(match self {
+            Self::Exp => outer[0],
+            Self::Tanh => 8.0 * outer[0] * outer[1] * (2.0 - 3.0 * outer[0] * outer[0]),
+            Self::Expit => outer[2] * (1.0 - 12.0 * outer[1]),
+            Self::Softplus => outer[2] * (1.0 - 6.0 * outer[2]),
+            Self::Reciprocal => 24.0 * outer[0].powi(5),
+            Self::Probed(op) => probe::<1, 1, 1>(op, [x])?.d4[0],
+        })
+    }
+
+    /// [`Self::outer`] at `x`, each derivative moving with it.
+    #[inline]
+    fn outer_at<T: SweepScalar>(&self, x: T) -> Result<[T; 4]> {
+        let outer = self.outer(x.value())?;
+        if !T::MOVES {
+            return Ok(outer.map(T::constant));
+        }
+        let fourth = self.fourth(x.value(), &outer)?;
+        let next = [outer[1], outer[2], outer[3], fourth];
+        Ok(std::array::from_fn(|k| {
+            T::moving(outer[k], &[(next[k], x)])
+        }))
+    }
+}
+
+/// `op`'s derivatives through third order at `at`, each moving with both arguments.
+fn binary_at<T: SweepScalar>(op: &TapeOp, at: [T; 2]) -> Result<BinaryJet<T>> {
+    let values = [at[0].value(), at[1].value()];
+    if !T::MOVES {
+        let f = probe::<2, 4, 0>(op, values)?;
+        return Ok(HigherOrderFixed {
+            value: T::constant(f.value),
+            d1: f.d1.map(T::constant),
+            d2: f.d2.map(|row| row.map(T::constant)),
+            d3: f.d3.map(T::constant),
+            d4: [],
+        });
+    }
+    let f = probe::<2, 4, 5>(op, values)?;
+    // Moving an argument appends its index: slot `s` of an order counts the second argument's.
+    let moving =
+        |value: f64, next: [f64; 2]| T::moving(value, &[(next[0], at[0]), (next[1], at[1])]);
+    Ok(HigherOrderFixed {
+        value: moving(f.value, f.d1),
+        d1: std::array::from_fn(|a| moving(f.d1[a], f.d2[a])),
+        d2: std::array::from_fn(|a| {
+            std::array::from_fn(|b| moving(f.d2[a][b], [f.d3[a + b], f.d3[a + b + 1]]))
+        }),
+        d3: std::array::from_fn(|s| moving(f.d3[s], [f.d4[s], f.d4[s + 1]])),
+        d4: [],
+    })
 }
 
 type Slot = u32;
@@ -707,15 +980,15 @@ impl ContractedTape {
             let operation = &self.operations[slot];
             let get = |at: &Slot| &slots[*at as usize];
             let value = match operation {
-                Operation::Constant(value) => J::constant(*value),
+                Operation::Constant(value) => J::constant(J::Scalar::constant(*value)),
                 Operation::Fixed(_) | Operation::Random(_) | Operation::State(_) => leaf(operation),
                 Operation::Sum { terms, pairs } => {
-                    let mut sum = J::ZERO;
+                    let mut sum = J::zero();
                     for term in &self.terms[terms.clone()] {
                         sum.add_scaled(1.0, get(term));
                     }
                     for (factor, moving) in &self.pairs[pairs.clone()] {
-                        sum.add_scaled(get(factor).value(), get(moving));
+                        sum.add_product(get(factor).value(), get(moving));
                     }
                     sum
                 }
@@ -725,23 +998,23 @@ impl ContractedTape {
                     out
                 }
                 Operation::Negate(a) => {
-                    let mut out = J::ZERO;
+                    let mut out = J::zero();
                     out.add_scaled(-1.0, get(a));
                     out
                 }
                 Operation::Scale(factor, a) => {
-                    let mut out = J::ZERO;
-                    out.add_scaled(get(factor).value(), get(a));
+                    let mut out = J::zero();
+                    out.add_product(get(factor).value(), get(a));
                     out
                 }
                 Operation::Multiply(a, b) => get(a).multiply(get(b)),
                 Operation::Unary(unary, a) => {
                     let a = get(a);
-                    a.unary(&unary.outer(a.value())?)
+                    a.unary(&unary.outer_at(a.value())?)
                 }
                 Operation::Binary(op, a, b) => {
                     let (a, b) = (get(a), get(b));
-                    a.binary(b, &probe::<2, 4>(op, [a.value(), b.value()])?)
+                    a.binary(b, &binary_at(op, [a.value(), b.value()])?)
                 }
             };
             slots[slot] = value;
@@ -753,16 +1026,16 @@ impl ContractedTape {
     /// segment's [`Self::stage`]s.
     pub fn begin<J: SmoothJet>(
         &self,
-        fixed: &[f64],
+        fixed: &[J::Scalar],
         random: &[J],
         slots: &mut Vec<J>,
     ) -> Result<()> {
         slots.clear();
-        slots.resize(self.operations.len(), J::ZERO);
+        slots.resize(self.operations.len(), J::zero());
         self.walk(0..self.first_stage, slots, |operation| match operation {
             Operation::Fixed(index) => J::constant(fixed[*index]),
             Operation::Random(index) => random[*index],
-            _ => J::ZERO,
+            _ => J::zero(),
         })
     }
 
@@ -773,7 +1046,7 @@ impl ContractedTape {
             slots,
             |operation| match operation {
                 Operation::State(index) => state[*index],
-                _ => J::ZERO,
+                _ => J::zero(),
             },
         )
     }
@@ -782,17 +1055,17 @@ impl ContractedTape {
         slots[self.outputs[index] as usize]
     }
 
-    fn pull<const C: usize>(
+    fn pull<const C: usize, T: SweepScalar>(
         &self,
         range: std::ops::Range<usize>,
-        slots: &[ContractedJet<C>],
-        back: &mut [ContractedJet<C>],
-        mut leaf: impl FnMut(&Operation, &ContractedJet<C>),
+        slots: &[ContractedJet<C, T>],
+        back: &mut [ContractedJet<C, T>],
+        mut leaf: impl FnMut(&Operation, &ContractedJet<C, T>),
     ) -> Result<()> {
         let get = |at: &Slot| &slots[*at as usize];
         for slot in range.rev() {
             let out = back[slot];
-            if out.0.iter().all(|entry| *entry == 0.0) {
+            if out.is_zero() {
                 continue;
             }
             match &self.operations[slot] {
@@ -808,7 +1081,7 @@ impl ContractedTape {
                         let weight = get(factor).value();
                         back[*factor as usize]
                             .add_scaled(1.0, &ContractedJet::pull_factor(get(moving), &out));
-                        back[*moving as usize].add_scaled(weight, &out);
+                        back[*moving as usize].add_product(weight, &out);
                     }
                 }
                 Operation::Subtract(a, b) => {
@@ -820,7 +1093,7 @@ impl ContractedTape {
                     let weight = get(factor).value();
                     back[*factor as usize]
                         .add_scaled(1.0, &ContractedJet::pull_factor(get(a), &out));
-                    back[*a as usize].add_scaled(weight, &out);
+                    back[*a as usize].add_product(weight, &out);
                 }
                 Operation::Multiply(a, b) => {
                     let (x, y) = (get(a), get(b));
@@ -833,12 +1106,12 @@ impl ContractedTape {
                 }
                 Operation::Unary(unary, a) => {
                     let x = get(a);
-                    let pulled = x.pull_unary(&unary.outer(x.value())?, &out);
+                    let pulled = x.pull_unary(&unary.outer_at(x.value())?, &out);
                     back[*a as usize].add_scaled(1.0, &pulled);
                 }
                 Operation::Binary(op, a, b) => {
                     let (x, y) = (get(a), get(b));
-                    let f = probe::<2, 4>(op, [x.value(), y.value()])?;
+                    let f = binary_at(op, [x.value(), y.value()])?;
                     let [to_a, to_b] = pull_binary([x, y], &f, &out);
                     back[*a as usize].add_scaled(1.0, &to_a);
                     back[*b as usize].add_scaled(1.0, &to_b);
@@ -849,22 +1122,22 @@ impl ContractedTape {
     }
 
     /// Clears the cotangents of a segment.
-    pub fn begin_pull<const C: usize>(&self, back: &mut Vec<ContractedJet<C>>) {
+    pub fn begin_pull<const C: usize, T: SweepScalar>(&self, back: &mut Vec<ContractedJet<C, T>>) {
         back.clear();
-        back.resize(self.operations.len(), ContractedJet::ZERO);
+        back.resize(self.operations.len(), ContractedJet::zero());
     }
 
     /// Sweeps one stage back from the outputs' cotangents: adds the state leaves' cotangents to
     /// `state`, and leaves what reaches the segment's own operations in `back` until
     /// [`Self::end_pull`]. `slots` holds the stage's walk.
-    pub fn pull_stage<const C: usize>(
+    pub fn pull_stage<const C: usize, T: SweepScalar>(
         &self,
-        slots: &[ContractedJet<C>],
-        outputs: &[ContractedJet<C>],
-        back: &mut [ContractedJet<C>],
-        state: &mut [ContractedJet<C>],
+        slots: &[ContractedJet<C, T>],
+        outputs: &[ContractedJet<C, T>],
+        back: &mut [ContractedJet<C, T>],
+        state: &mut [ContractedJet<C, T>],
     ) -> Result<()> {
-        back[self.first_stage..].fill(ContractedJet::ZERO);
+        back[self.first_stage..].fill(ContractedJet::zero());
         for (&slot, cotangent) in self.outputs.iter().zip(outputs) {
             back[slot as usize].add_scaled(1.0, cotangent);
         }
@@ -882,12 +1155,12 @@ impl ContractedTape {
 
     /// Sweeps the segment's own operations back once, adding the fixed and random leaves'
     /// cotangents to `fixed` and `random`.
-    pub fn end_pull<const C: usize>(
+    pub fn end_pull<const C: usize, T: SweepScalar>(
         &self,
-        slots: &[ContractedJet<C>],
-        back: &mut [ContractedJet<C>],
-        fixed: &mut [ContractedJet<C>],
-        random: &mut [ContractedJet<C>],
+        slots: &[ContractedJet<C, T>],
+        back: &mut [ContractedJet<C, T>],
+        fixed: &mut [ContractedJet<C, T>],
+        random: &mut [ContractedJet<C, T>],
     ) -> Result<()> {
         self.pull(
             0..self.first_stage,
@@ -1008,7 +1281,7 @@ mod tests {
             }
         }
         let reciprocal = Unary::Reciprocal.outer(-1.7).unwrap();
-        let power = probe::<2, 4>(&TapeOp::Divide(0, 1), [1.0, -1.7]).unwrap();
+        let power = probe::<2, 4, 0>(&TapeOp::Divide(0, 1), [1.0, -1.7]).unwrap();
         for (a, b) in reciprocal
             .iter()
             .zip([power.value, power.d1[1], power.d2[1][1], power.d3[3]])
@@ -1067,9 +1340,9 @@ mod tests {
         };
         let mut back = Vec::new();
         tape.begin_pull(&mut back);
-        let mut to_state = [ContractedJet::ZERO; 1];
-        let mut to_fixed = [ContractedJet::ZERO; 2];
-        let mut to_random = [ContractedJet::ZERO; 1];
+        let mut to_state = [ContractedJet::zero(); 1];
+        let mut to_fixed = [ContractedJet::zero(); 2];
+        let mut to_random = [ContractedJet::zero(); 1];
         tape.pull_stage(&slots, &weights, &mut back, &mut to_state)
             .unwrap();
         tape.end_pull(&slots, &mut back, &mut to_fixed, &mut to_random)

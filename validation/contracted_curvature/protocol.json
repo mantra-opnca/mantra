@@ -15,7 +15,7 @@
   "envelope": "the gradient's, with the gradient's refusals by the same names",
   "accuracy": {
     "A1_action": "at every cell where it runs, the action equals the existing matrix-free action's on the same stepper and tolerances within 1e-8 of the action's largest entry, for basis and random mixed directions over fixed, residual and Omega coordinates together",
-    "A2_dense": "on the smallest network the assembled matrix equals the dense closure's within 1e-8 of its largest entry",
+    "A2_dense": "on the smallest network the assembled matrix equals the dense closure's within 1e-8 of its largest entry, the second-order method declared to the same stepper (clarified before any measurement: the dense closure takes its second derivatives with that method, whose steps are otherwise others)",
     "A3_symmetry": "the assembled matrix is symmetric within 1e-9 of its largest entry, measured before it is symmetrized",
     "A4_oracle": "tests hold it to central differences of a gradient whose modes are solved again from the prior mean",
     "A5_weight": "a test shows that the same program with the tangent of the log-determinant's weight dropped misses that oracle",

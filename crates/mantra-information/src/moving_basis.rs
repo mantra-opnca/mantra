@@ -756,6 +756,40 @@ impl MovingBasis {
         Ok(out)
     }
 
+    /// `dB` along `direction`, a move over the chart coordinates.
+    pub(crate) fn factor_along(&self, direction: &[f64]) -> Vec<Vec<f64>> {
+        let mut out = vec![vec![0.0; self.latent]; self.factor.len()];
+        for (coordinate, by) in direction.iter().enumerate() {
+            if *by != 0.0 {
+                for (row, column, value) in self.factor_first_derivative(coordinate) {
+                    out[row][column] += value * by;
+                }
+            }
+        }
+        out
+    }
+
+    /// Adds `sum_b direction_b <N, d2B/dc_a dc_b>` to each `out[a]`: what
+    /// [`Self::contract_chart_derivative`] at a held `N` moves by along the chart.
+    pub(crate) fn add_chart_second_derivative(
+        &self,
+        n: &[Vec<f64>],
+        direction: &[f64],
+        out: &mut [f64],
+    ) {
+        for (a, out) in out.iter_mut().enumerate() {
+            for (b, by) in direction.iter().enumerate() {
+                // Only a dependent entry (issue #209) mixes two coordinates.
+                if *by == 0.0 || (a != b && self.dependent.is_empty()) {
+                    continue;
+                }
+                for (row, column, value) in self.factor_second_derivative(a, b) {
+                    *out += n[row][column] * value * by;
+                }
+            }
+        }
+    }
+
     /// The gradient of `(theta, c, w) -> f(theta, B(c) w)` over `[theta (theta_count); c; w]` from
     /// `gradient`, that of `f` over `[theta; eta]`: the first order of [`Self::compose`] with no
     /// jet, for a caller that needs no second derivative (a posterior sampler's leapfrog step,

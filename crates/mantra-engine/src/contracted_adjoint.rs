@@ -15,6 +15,10 @@
 //! decisions read the state's values alone, so the value-only solve finds the same steps at every
 //! derivative order; the pass repeats them on the jets and differentiates that repetition.
 //!
+//! The pass is written over a [`SweepScalar`]: run on [`Tangent`]s it is its own exact derivative
+//! along a few directions ([`ContractedAdjoint::pass_along`]), from which `mantra-information`'s
+//! `contracted_curvature` takes the observed Hessian's action. Nothing in it is written twice.
+//!
 //! What the pass does not cover is refused by name ([`refusal`]), never passed to another route.
 
 use std::collections::BTreeMap;
@@ -23,8 +27,8 @@ use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
     CompiledOdeComponent, ContractedJet, ContractedTape, DualNumber, EtaJet, ExecutableModelPlan,
     ForwardValue, GenericOdeBackendChoice, GenericOdeSolverMethod, GenericOdeSolverPolicy,
-    GradingPolicy, HigherOrderDual, LikelihoodFamily, ResidualError, SmoothJet,
-    CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
+    GradingPolicy, HigherOrderDual, LikelihoodFamily, ResidualError, SmoothJet, SweepScalar,
+    Tangent, CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
@@ -251,21 +255,21 @@ impl ContractedWork {
 /// The pass's result over `[fixed; residual; eta]`, the fixed and residual coordinates on their
 /// charts.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ContractedAdjointPass {
+pub struct ContractedAdjointPass<T = f64> {
     /// `g`.
     pub observation_nll: f64,
     /// `dg/dx`.
-    pub direct: Vec<f64>,
+    pub direct: Vec<T>,
     /// `d (g + 1/2 sum_j d^2 g[D_j, D_j]) / dx` with the directions held.
-    pub stop: Vec<f64>,
+    pub stop: Vec<T>,
     /// `D_j (dg/dx)`, by coordinate and direction.
-    pub mixed: Vec<Vec<f64>>,
+    pub mixed: Vec<Vec<T>>,
     pub work: ContractedWork,
 }
 
 /// The directions of the contraction from the random effects' Hessian of `g`: one column per
 /// latent direction, by random effect and direction.
-pub type Directions<'a> = dyn FnMut(&[Vec<f64>]) -> Result<Vec<Vec<f64>>> + 'a;
+pub type Directions<'a, T = f64> = dyn FnMut(&[Vec<T>]) -> Result<Vec<Vec<T>>> + 'a;
 
 impl ContractedAdjoint {
     pub fn new(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> Result<Self> {
@@ -286,15 +290,55 @@ impl ContractedAdjoint {
         solver: GenericOdeSolverPolicy,
         directions: &mut Directions<'_>,
     ) -> Result<ContractedAdjointPass> {
-        let solve = Solve {
-            tapes: &self.tapes,
+        self.pass_on(model, subject, eta.to_vec(), &[], solver, directions)
+    }
+
+    /// [`Self::pass`] and its derivatives along `K` directions at once: `along_theta` by the
+    /// coordinates of `[fixed; residual]` on their charts, and `eta` with its own tangents. The
+    /// directions the caller returns carry theirs, so the contraction's weight moves with the
+    /// point. The accepted steps are the point's, as everywhere a derivative is taken.
+    pub fn pass_along<const K: usize>(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: Vec<Tangent<K>>,
+        along_theta: &[[f64; K]],
+        solver: GenericOdeSolverPolicy,
+        directions: &mut Directions<'_, Tangent<K>>,
+    ) -> Result<ContractedAdjointPass<Tangent<K>>> {
+        let theta = model.fixed_parameter_ids.len() + model.residual_parameter_count();
+        if along_theta.len() != theta {
+            return Err(MantraError::Validation(format!(
+                "a direction over {} parameter coordinates where the plan has {theta}",
+                along_theta.len()
+            )));
+        }
+        let steps: Vec<Tangent<K>> = along_theta
+            .iter()
+            .map(|&along| Tangent { value: 0.0, along })
+            .collect();
+        self.pass_on(model, subject, eta, &steps, solver, directions)
+    }
+
+    fn pass_on<T: SweepScalar>(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: Vec<T>,
+        steps: &[T],
+        solver: GenericOdeSolverPolicy,
+        directions: &mut Directions<'_, T>,
+    ) -> Result<ContractedAdjointPass<T>> {
+        let solve = Solve::new(
+            &self.tapes,
             model,
             subject,
             eta,
+            steps,
             solver,
-            sweep: Sweep::Contracted,
-        };
-        match eta.len() {
+            Sweep::Contracted,
+        )?;
+        match solve.eta.len() {
             1 => solve.run::<1, 3, 3>(directions),
             2 => solve.run::<2, 6, 4>(directions),
             3 => solve.run::<3, 10, 5>(directions),
@@ -344,14 +388,15 @@ impl ExplicitAdjoint {
         eta: &[f64],
         solver: GenericOdeSolverPolicy,
     ) -> Result<(f64, Vec<f64>)> {
-        let solve = Solve {
-            tapes: &self.tapes,
+        let solve = Solve::new(
+            &self.tapes,
             model,
             subject,
-            eta,
+            eta.to_vec(),
+            &[],
             solver,
-            sweep: Sweep::Gradient,
-        };
+            Sweep::Gradient,
+        )?;
         let pass = solve.run::<0, 1, 2>(&mut |_| Ok(Vec::new()))?;
         Ok((pass.observation_nll, pass.stop))
     }
@@ -389,34 +434,73 @@ struct Timeline {
 
 /// One accepted step on the jets: the state it starts from and its stage derivatives, by stage
 /// and compartment.
-struct Step<const Q: usize, const S: usize> {
+struct Step<const Q: usize, const S: usize, T> {
     start: f64,
     end: f64,
     length: f64,
-    state: Vec<EtaJet<Q, S>>,
-    stages: Vec<EtaJet<Q, S>>,
+    state: Vec<EtaJet<Q, S, T>>,
+    stages: Vec<EtaJet<Q, S, T>>,
 }
 
 /// One record's likelihood through third order in the prediction, and mixed with each of its
 /// endpoint's residual parameters.
-struct ScoredRecord<const Q: usize, const S: usize> {
-    state: Vec<EtaJet<Q, S>>,
-    prediction: EtaJet<Q, S>,
+struct ScoredRecord<const Q: usize, const S: usize, T> {
+    state: Vec<EtaJet<Q, S, T>>,
+    prediction: EtaJet<Q, S, T>,
     leaves: usize,
-    f1: f64,
-    f2: f64,
-    f3: f64,
+    f1: T,
+    f2: T,
+    f3: T,
     /// The residual parameter's index, `F_s`, `F_ps` and `F_pps`.
-    residual: Vec<(usize, [f64; 3])>,
+    residual: Vec<(usize, [T; 3])>,
 }
 
-struct Solve<'a> {
+struct Solve<'a, T> {
     tapes: &'a Tapes,
     model: &'a ExecutableModelPlan,
     subject: &'a SubjectEvents,
-    eta: &'a [f64],
+    eta: Vec<T>,
+    eta_values: Vec<f64>,
+    /// What each coordinate of `[fixed; residual]` moves by, on its chart: zero with its tangents,
+    /// or empty where nothing moves.
+    steps: &'a [T],
+    /// The fixed effects that move, by id: the leaves' values are otherwise the timeline's.
+    moving: BTreeMap<SemanticId, T>,
     solver: GenericOdeSolverPolicy,
     sweep: Sweep,
+}
+
+/// `dp/dx` and `d2p/dx2` of every coordinate `x` of `[fixed; residual]`.
+fn chart_slopes(model: &ExecutableModelPlan) -> Result<Vec<(f64, f64)>> {
+    let scale = |position: usize| model.chart_scale.as_ref().map_or(1.0, |s| s[position]);
+    let parameters: BTreeMap<&SemanticId, _> = model
+        .model
+        .parameters
+        .iter()
+        .map(|parameter| (&parameter.id, parameter))
+        .collect();
+    let mut slopes = Vec::new();
+    for id in &model.fixed_parameter_ids {
+        let parameter = parameters.get(id).ok_or_else(|| {
+            MantraError::Validation(format!("the plan has no parameter `{}`", id.0))
+        })?;
+        let (first, second, ..) = parameter.domain.coordinate_derivatives(parameter.value);
+        slopes.push((first, second));
+    }
+    slopes.extend(
+        model
+            .residual_chart_derivatives()
+            .into_iter()
+            .map(|chart| (chart.0, chart.1)),
+    );
+    Ok(slopes
+        .into_iter()
+        .enumerate()
+        .map(|(x, (first, second))| {
+            let scale = scale(x);
+            (scale * first, scale * scale * second)
+        })
+        .collect())
 }
 
 fn weights_at(beta: &[Vec<f64>], theta: f64) -> Vec<f64> {
@@ -444,10 +528,10 @@ fn combine<J: SmoothJet>(y: &[J], stages: &[J], weights: &[f64], h: f64) -> Vec<
 }
 
 /// The transpose of [`combine`]: the result's cotangent into `y`'s and the stages'.
-fn pull_combine<const C: usize>(
-    out: &[ContractedJet<C>],
-    y: &mut [ContractedJet<C>],
-    stages: &mut [ContractedJet<C>],
+fn pull_combine<const C: usize, T: SweepScalar>(
+    out: &[ContractedJet<C, T>],
+    y: &mut [ContractedJet<C, T>],
+    stages: &mut [ContractedJet<C, T>],
     weights: &[f64],
     h: f64,
 ) {
@@ -464,71 +548,69 @@ fn pull_combine<const C: usize>(
     }
 }
 
-fn is_zero<const C: usize>(cotangents: &[ContractedJet<C>]) -> bool {
-    cotangents
-        .iter()
-        .all(|jet| jet.0.iter().all(|entry| *entry == 0.0))
+fn is_zero<const C: usize, T: SweepScalar>(cotangents: &[ContractedJet<C, T>]) -> bool {
+    cotangents.iter().all(ContractedJet::is_zero)
 }
 
 /// The directions' contraction of a second-order jet.
-struct Contraction<const Q: usize, const C: usize> {
+struct Contraction<const Q: usize, const C: usize, T> {
     /// `d[a][j]`, and `sum_j d[a][j] d[b][j]`.
-    d: [[f64; Q]; Q],
-    square: [[f64; Q]; Q],
+    d: [[T; Q]; Q],
+    square: [[T; Q]; Q],
 }
 
-impl<const Q: usize, const C: usize> Contraction<Q, C> {
+impl<const Q: usize, const C: usize, T: SweepScalar> Contraction<Q, C, T> {
     /// Fewer directions than random effects (a replicated covariance block) leave the rest zero.
-    fn of(directions: &[Vec<f64>]) -> Result<Self> {
+    fn of(directions: &[Vec<T>]) -> Result<Self> {
         if directions.len() != Q || directions.iter().any(|row| row.len() > Q) {
             return Err(MantraError::Validation(
                 "the contracted adjoint's directions do not match its random effects".into(),
             ));
         }
-        let mut d = [[0.0; Q]; Q];
+        let mut d = [[T::constant(0.0); Q]; Q];
         for (row, given) in d.iter_mut().zip(directions) {
             row[..given.len()].copy_from_slice(given);
         }
         let square = std::array::from_fn(|a| {
-            std::array::from_fn(|b| (0..Q).map(|j| d[a][j] * d[b][j]).sum())
+            std::array::from_fn(|b| T::sum((0..Q).map(|j| d[a][j] * d[b][j])))
         });
         Ok(Self { d, square })
     }
 
-    fn of_jet<const S: usize>(&self, jet: &EtaJet<Q, S>) -> ContractedJet<C> {
+    fn of_jet<const S: usize>(&self, jet: &EtaJet<Q, S, T>) -> ContractedJet<C, T> {
         let mut out = ContractedJet::constant(jet.value());
         for (gradient, d) in jet.gradient().iter().zip(&self.d) {
             for (j, d) in d.iter().enumerate() {
-                out.0[CONTRACTED_DIRECTIONS + j] += gradient * d;
+                out.0[CONTRACTED_DIRECTIONS + j] += *gradient * *d;
             }
         }
         jet.for_each_second(|a, b, entry| {
             let times = if a == b { 1.0 } else { 2.0 };
-            out.0[CONTRACTED_SECOND] += times * self.square[a][b] * entry;
+            out.0[CONTRACTED_SECOND] += self.square[a][b].times(times) * entry;
         });
         out
     }
 
-    fn of_jets<const S: usize>(&self, jets: &[EtaJet<Q, S>]) -> Vec<ContractedJet<C>> {
+    fn of_jets<const S: usize>(&self, jets: &[EtaJet<Q, S, T>]) -> Vec<ContractedJet<C, T>> {
         jets.iter().map(|jet| self.of_jet(jet)).collect()
     }
 }
 
 /// The cotangents of the plan's leaves, by id.
-struct LeafCotangents<const C: usize> {
-    fixed: BTreeMap<SemanticId, ContractedJet<C>>,
-    random: BTreeMap<SemanticId, ContractedJet<C>>,
+struct LeafCotangents<const C: usize, T> {
+    fixed: BTreeMap<SemanticId, ContractedJet<C, T>>,
+    random: BTreeMap<SemanticId, ContractedJet<C, T>>,
 }
 
-impl<const C: usize> LeafCotangents<C> {
+impl<const C: usize, T: SweepScalar> LeafCotangents<C, T> {
     fn end(
         &mut self,
         tape: &ContractedTape,
-        slots: &[ContractedJet<C>],
-        back: &mut [ContractedJet<C>],
+        slots: &[ContractedJet<C, T>],
+        back: &mut [ContractedJet<C, T>],
     ) -> Result<()> {
-        let mut fixed = vec![ContractedJet::ZERO; tape.fixed_leaves().len()];
-        let mut random = vec![ContractedJet::ZERO; tape.random_leaves().len()];
+        let mut fixed = vec![ContractedJet::zero(); tape.fixed_leaves().len()];
+        let mut random = vec![ContractedJet::zero(); tape.random_leaves().len()];
         tape.end_pull(slots, back, &mut fixed, &mut random)?;
         for (ids, given, into) in [
             (tape.fixed_leaves(), &fixed, &mut self.fixed),
@@ -547,7 +629,42 @@ impl<const C: usize> LeafCotangents<C> {
     }
 }
 
-impl Solve<'_> {
+impl<'a, T: SweepScalar> Solve<'a, T> {
+    fn new(
+        tapes: &'a Tapes,
+        model: &'a ExecutableModelPlan,
+        subject: &'a SubjectEvents,
+        eta: Vec<T>,
+        steps: &'a [T],
+        solver: GenericOdeSolverPolicy,
+        sweep: Sweep,
+    ) -> Result<Self> {
+        let mut moving = BTreeMap::new();
+        if T::MOVES {
+            // The leaves of a solve hold the plan's own values (`seed_fixed_and_random`).
+            let (values, _) = model.seed_fixed_and_random(&vec![0.0; model.eta_ids.len()]);
+            let slopes = chart_slopes(model)?;
+            for ((id, step), (slope, _)) in model.fixed_parameter_ids.iter().zip(steps).zip(slopes)
+            {
+                let value = values.get(id).ok_or_else(|| {
+                    MantraError::Validation(format!("the plan has no parameter `{}`", id.0))
+                })?;
+                moving.insert(id.clone(), T::moving(value.value, &[(slope, *step)]));
+            }
+        }
+        Ok(Self {
+            tapes,
+            model,
+            subject,
+            eta_values: eta.iter().map(|eta| eta.value()).collect(),
+            eta,
+            steps,
+            moving,
+            solver,
+            sweep,
+        })
+    }
+
     fn failure(&self, message: &str) -> MantraError {
         MantraError::Numerical(format!(
             "subject {}: the {} {message}",
@@ -579,7 +696,7 @@ impl Solve<'_> {
             },
         )?;
         let mut fixed: BTreeMap<SemanticId, ForwardValue> = model
-            .seed_fixed_and_random(self.eta)
+            .seed_fixed_and_random(&self.eta_values)
             .0
             .into_iter()
             .map(|(id, value)| (id, ForwardValue::constant(value.value, 0)))
@@ -752,7 +869,7 @@ impl Solve<'_> {
         Ok(watch.accepted.into_iter().map(|step| step.time).collect())
     }
 
-    fn walk_dynamics<J: SmoothJet>(
+    fn walk_dynamics<J: SmoothJet<Scalar = T>>(
         &self,
         state: &[J],
         order: &[usize],
@@ -764,13 +881,13 @@ impl Solve<'_> {
         self.tapes.dynamics.stage(&leaves, slots)?;
         for (index, (out, rate)) in out.iter_mut().zip(rates).enumerate() {
             *out = self.tapes.dynamics.output(index, slots);
-            out.add_scaled(1.0, &J::constant(*rate));
+            out.add_scaled(1.0, &J::constant(T::constant(*rate)));
         }
         Ok(())
     }
 
     /// What `endpoint` observes of `state`, with the walk it was read from.
-    fn read<J: SmoothJet>(
+    fn read<J: SmoothJet<Scalar = T>>(
         &self,
         tape: &ContractedTape,
         compartments: &[SemanticId],
@@ -786,7 +903,7 @@ impl Solve<'_> {
         Ok(tape.output(0, slots))
     }
 
-    fn begin<J: SmoothJet>(
+    fn begin<J: SmoothJet<Scalar = T>>(
         &self,
         tape: &ContractedTape,
         leaves: &BTreeMap<SemanticId, ForwardValue>,
@@ -796,14 +913,15 @@ impl Solve<'_> {
         let unbound = |id: &SemanticId| {
             MantraError::Validation(format!("the leaf `{}` has no value in this solve", id.0))
         };
-        let fixed: Vec<f64> = tape
+        let fixed: Vec<T> = tape
             .fixed_leaves()
             .iter()
-            .map(|id| {
-                leaves
+            .map(|id| match self.moving.get(id) {
+                Some(moving) => Ok(*moving),
+                None => leaves
                     .get(id)
-                    .map(|value| value.value)
-                    .ok_or_else(|| unbound(id))
+                    .map(|value| T::constant(value.value))
+                    .ok_or_else(|| unbound(id)),
             })
             .collect::<Result<_>>()?;
         let random: Vec<J> = tape
@@ -818,12 +936,12 @@ impl Solve<'_> {
     fn score<const Q: usize, const S: usize>(
         &self,
         record: &mut Prediction,
-        prediction: EtaJet<Q, S>,
-        state: Vec<EtaJet<Q, S>>,
+        prediction: EtaJet<Q, S, T>,
+        state: Vec<EtaJet<Q, S, T>>,
         leaves: usize,
-        sigma: &[f64],
-    ) -> Result<Option<(f64, ScoredRecord<Q, S>)>> {
-        record.prediction = prediction.value();
+        sigma: &[T],
+    ) -> Result<Option<(f64, ScoredRecord<Q, S, T>)>> {
+        record.prediction = prediction.value().value();
         let endpoint = &self.model.endpoints[record.endpoint];
         let range = endpoint.residual_range.clone();
         let width = 1 + range.len();
@@ -831,7 +949,7 @@ impl Solve<'_> {
             HigherOrderDual::seeded_coordinate_through_order(
                 value,
                 width,
-                3,
+                if T::MOVES { 4 } else { 3 },
                 0,
                 GradingPolicy::Dense,
                 index,
@@ -842,16 +960,30 @@ impl Solve<'_> {
         let sigma_duals: Vec<HigherOrderDual> = range
             .clone()
             .enumerate()
-            .map(|(i, parameter)| seed(sigma[parameter], 1 + i))
+            .map(|(i, parameter)| seed(sigma[parameter].value(), 1 + i))
             .collect();
         let Some(f) = crate::record_nll_dual(
             record,
             &endpoint.residual,
-            &seed(prediction.value(), 0),
+            &seed(record.prediction, 0),
             &sigma_duals,
         )?
         else {
             return Ok(None);
+        };
+        // A derivative of `F` moves with each of its arguments at the next order's.
+        let moving = |value: f64, next: &dyn Fn(usize) -> f64| {
+            if !T::MOVES {
+                return T::constant(value);
+            }
+            let mut through = vec![(next(0), prediction.value())];
+            through.extend(
+                range
+                    .clone()
+                    .enumerate()
+                    .map(|(i, parameter)| (next(1 + i), sigma[parameter])),
+            );
+            T::moving(value, &through)
         };
         Ok(Some((
             f.value,
@@ -859,14 +991,18 @@ impl Solve<'_> {
                 state,
                 prediction,
                 leaves,
-                f1: f.d1[0],
-                f2: f.d2.get(0, 0),
-                f3: f.d3[[0, 0, 0]],
+                f1: moving(f.d1[0], &|u| f.d2.get(0, u)),
+                f2: moving(f.d2.get(0, 0), &|u| f.d3[[0, 0, u]]),
+                f3: moving(f.d3[[0, 0, 0]], &|u| f.d4[[0, 0, 0, u]]),
                 residual: range
+                    .clone()
                     .enumerate()
                     .map(|(i, parameter)| {
                         let s = 1 + i;
-                        (parameter, [f.d1[s], f.d2.get(0, s), f.d3[[0, 0, s]]])
+                        let first = moving(f.d1[s], &|u| f.d2.get(s, u));
+                        let mixed = moving(f.d2.get(0, s), &|u| f.d3[[0, s, u]]);
+                        let third = moving(f.d3[[0, 0, s]], &|u| f.d4[[0, 0, s, u]]);
+                        (parameter, [first, mixed, third])
                     })
                     .collect(),
             },
@@ -876,8 +1012,8 @@ impl Solve<'_> {
     #[allow(clippy::too_many_lines)]
     fn run<const Q: usize, const S: usize, const C: usize>(
         &self,
-        directions: &mut Directions<'_>,
-    ) -> Result<ContractedAdjointPass> {
+        directions: &mut Directions<'_, T>,
+    ) -> Result<ContractedAdjointPass<T>> {
         const { assert!(C == Q + CONTRACTED_DIRECTIONS) };
         let model = self.model;
         let ode = ode::generic_ode_kernel(model)?;
@@ -887,21 +1023,30 @@ impl Solve<'_> {
         let mut timeline = self.timeline(ode)?;
         let dynamics = &self.tapes.dynamics;
         let order = state_order(dynamics, compartments)?;
-        let sigma: Vec<f64> = model
+        let fixed_count = model.fixed_parameter_ids.len();
+        let slopes = chart_slopes(model)?;
+        let sigma: Vec<T> = model
             .residual_parameter_values()
             .into_iter()
-            .map(|(_, value)| value)
+            .enumerate()
+            .map(|(index, (_, value))| {
+                let x = fixed_count + index;
+                match self.steps.get(x) {
+                    Some(step) => T::moving(value, &[(slopes[x].0, *step)]),
+                    None => T::constant(value),
+                }
+            })
             .collect();
         let values: BTreeMap<SemanticId, ForwardValue> = model
             .eta_ids
             .iter()
-            .zip(self.eta)
+            .zip(&self.eta_values)
             .map(|(id, &eta)| (id.clone(), ForwardValue::constant(eta, 0)))
             .collect();
-        let random: BTreeMap<SemanticId, EtaJet<Q, S>> = model
+        let random: BTreeMap<SemanticId, EtaJet<Q, S, T>> = model
             .eta_ids
             .iter()
-            .zip(self.eta)
+            .zip(&self.eta)
             .enumerate()
             .map(|(index, (id, &eta))| {
                 // The gradient's sweep carries no direction.
@@ -917,19 +1062,19 @@ impl Solve<'_> {
 
         // Forward: the declared stepper's steps on the random effects' second-order jets.
         let mut observation_nll = 0.0;
-        let mut hessian = vec![vec![0.0; Q]; Q];
+        let mut hessian = vec![vec![T::constant(0.0); Q]; Q];
         // The declared initial and reset amounts with their first derivatives, which the gradient's
         // sweep closes on; the contracted sweep refused a plan that declares any.
-        let initial = crate::initial_state::first_order(model, self.subject, self.eta)?;
+        let initial = crate::initial_state::first_order(model, self.subject, &self.eta_values)?;
         let amount = |amounts: &[Option<ForwardValue>], index: usize| {
             let declared = amounts.get(index).and_then(Option::as_ref);
-            EtaJet::<Q, S>::constant(declared.map_or(0.0, |amount| amount.value))
+            EtaJet::<Q, S, T>::constant(T::constant(declared.map_or(0.0, |amount| amount.value)))
         };
-        let mut state: Vec<EtaJet<Q, S>> = (0..n)
+        let mut state: Vec<EtaJet<Q, S, T>> = (0..n)
             .map(|index| amount(initial.at_start(), index))
             .collect();
-        let mut steps: Vec<Vec<Step<Q, S>>> = Vec::with_capacity(timeline.spans.len());
-        let mut scored: Vec<Option<ScoredRecord<Q, S>>> =
+        let mut steps: Vec<Vec<Step<Q, S, T>>> = Vec::with_capacity(timeline.spans.len());
+        let mut scored: Vec<Option<ScoredRecord<Q, S, T>>> =
             timeline.records.iter().map(|_| None).collect();
         let mut slots = Vec::new();
         let mut read_slots = Vec::new();
@@ -937,7 +1082,7 @@ impl Solve<'_> {
             let mut taken = Vec::new();
             match span {
                 Span::Bolus { index, amount } => {
-                    state[*index].add_scaled(1.0, &EtaJet::constant(*amount))
+                    state[*index].add_scaled(1.0, &EtaJet::constant(T::constant(*amount)))
                 }
                 Span::Reset {
                     indices,
@@ -964,7 +1109,7 @@ impl Solve<'_> {
                             ode,
                             &timeline.leaves[*leaves],
                             &values,
-                            state.iter().map(SmoothJet::value).collect(),
+                            state.iter().map(|jet| jet.value().value()).collect(),
                             rates,
                             *base,
                             later,
@@ -1044,29 +1189,34 @@ impl Solve<'_> {
                 row[0][b] = other[a];
             }
         }
-        if !observation_nll.is_finite() || hessian.iter().flatten().any(|h| !h.is_finite()) {
+        if !observation_nll.is_finite()
+            || hessian
+                .iter()
+                .flatten()
+                .any(|h| !SweepScalar::is_finite(*h))
+        {
             return Err(self.failure("met a non-finite conditional objective or Hessian"));
         }
 
         // Backward: the transpose of those steps on the contracted jets.
-        let contraction = Contraction::<Q, C>::of(&directions(&hessian)?)?;
-        let random: BTreeMap<SemanticId, ContractedJet<C>> = random
+        let contraction = Contraction::<Q, C, T>::of(&directions(&hessian)?)?;
+        let random: BTreeMap<SemanticId, ContractedJet<C, T>> = random
             .iter()
             .map(|(id, jet)| (id.clone(), contraction.of_jet(jet)))
             .collect();
-        let mut leaf = LeafCotangents::<C> {
+        let mut leaf = LeafCotangents::<C, T> {
             fixed: BTreeMap::new(),
             random: BTreeMap::new(),
         };
-        let mut residual = vec![ContractedJet::<C>::ZERO; sigma.len()];
-        let mut bar = vec![ContractedJet::<C>::ZERO; n];
+        let mut residual = vec![ContractedJet::<C, T>::zero(); sigma.len()];
+        let mut bar = vec![ContractedJet::<C, T>::zero(); n];
         // What the declared amounts add over `[fixed; eta]`.
-        let mut from_amounts = vec![0.0; model.fixed_parameter_ids.len() + model.eta_ids.len()];
+        let mut from_amounts = vec![T::constant(0.0); fixed_count + model.eta_ids.len()];
         let mut close =
-            |bar: &[ContractedJet<C>], amounts: &[Option<ForwardValue>], index: usize| {
+            |bar: &[ContractedJet<C, T>], amounts: &[Option<ForwardValue>], index: usize| {
                 if let Some(amount) = amounts.get(index).and_then(Option::as_ref) {
                     for (sum, slope) in from_amounts.iter_mut().zip(&amount.derivatives) {
-                        *sum += bar[index].value() * slope;
+                        *sum += bar[index].value().times(*slope);
                     }
                 }
             };
@@ -1083,7 +1233,7 @@ impl Solve<'_> {
                     let restored = initial.at_reset(*time, assignment.as_deref());
                     for &index in indices {
                         close(&bar, restored, index);
-                        bar[index] = ContractedJet::ZERO;
+                        bar[index] = ContractedJet::zero();
                     }
                     continue;
                 }
@@ -1096,7 +1246,8 @@ impl Solve<'_> {
                 } => (*base, targets, reads, *leaves, rates),
             };
             // Each target's cotangent, from the record read there.
-            let mut arriving: Vec<Option<Vec<ContractedJet<C>>>> = Vec::with_capacity(reads.len());
+            let mut arriving: Vec<Option<Vec<ContractedJet<C, T>>>> =
+                Vec::with_capacity(reads.len());
             for read in reads {
                 let record = read.and_then(|read| Some((read, scored[read].as_ref()?)));
                 arriving.push(match record {
@@ -1117,11 +1268,11 @@ impl Solve<'_> {
                 self.begin(dynamics, &timeline.leaves[leaves], &random, &mut slots)?;
                 dynamics.begin_pull(&mut back);
                 // What the next step hands back: its first stage is this one's last.
-                let mut handed: Option<Vec<ContractedJet<C>>> = None;
+                let mut handed: Option<Vec<ContractedJet<C, T>>> = None;
                 let mut target = targets.len();
                 for (index, step) in taken.iter().enumerate().rev() {
-                    let mut start_bar = vec![ContractedJet::ZERO; n];
-                    let mut stage_bar = vec![ContractedJet::ZERO; n * tableau.stages];
+                    let mut start_bar = vec![ContractedJet::zero(); n];
+                    let mut stage_bar = vec![ContractedJet::zero(); n * tableau.stages];
                     if let Some(handed) = handed.take() {
                         let last = n * (tableau.stages - 1);
                         stage_bar[last..].copy_from_slice(&handed);
@@ -1167,13 +1318,13 @@ impl Solve<'_> {
                             continue;
                         }
                         let point = combine(&state, &stages, &tableau.a[stage], step.length);
-                        let mut out = vec![ContractedJet::ZERO; n];
+                        let mut out = vec![ContractedJet::zero(); n];
                         self.walk_dynamics(&point, &order, rates, &mut slots, &mut out)?;
-                        let mut leaves_bar = vec![ContractedJet::ZERO; order.len()];
+                        let mut leaves_bar = vec![ContractedJet::zero(); order.len()];
                         dynamics.pull_stage(&slots, own, &mut back, &mut leaves_bar)?;
                         work.backward_walks += 1;
                         work.backward_state_equations += (2 * n * C) as u64;
-                        let mut point_bar = vec![ContractedJet::ZERO; n];
+                        let mut point_bar = vec![ContractedJet::zero(); n];
                         for (&index, given) in order.iter().zip(&leaves_bar) {
                             point_bar[index].add_scaled(1.0, given);
                         }
@@ -1200,8 +1351,8 @@ impl Solve<'_> {
         for index in 0..n {
             close(&bar, initial.at_start(), index);
         }
-        let mut pass = self.gather(observation_nll, &leaf, &residual, work)?;
-        let (fixed, eta) = from_amounts.split_at(model.fixed_parameter_ids.len());
+        let mut pass = self.gather(observation_nll, &leaf, &residual, &slopes, work)?;
+        let (fixed, eta) = from_amounts.split_at(fixed_count);
         let eta_at = pass.stop.len() - eta.len();
         let (on_fixed, on_eta) = pass.stop.split_at_mut(eta_at);
         for (sum, own) in on_fixed
@@ -1209,9 +1360,13 @@ impl Solve<'_> {
             .zip(fixed)
             .chain(on_eta.iter_mut().zip(eta))
         {
-            *sum += own;
+            *sum += *own;
         }
-        if pass.stop.iter().any(|entry| !entry.is_finite()) {
+        if pass
+            .stop
+            .iter()
+            .any(|entry| !SweepScalar::is_finite(*entry))
+        {
             return Err(self.failure("gave a non-finite derivative"));
         }
         Ok(pass)
@@ -1223,20 +1378,20 @@ impl Solve<'_> {
         tableau: &ExplicitTableau,
         start: f64,
         end: f64,
-        state: Vec<EtaJet<Q, S>>,
-        previous: Option<&Step<Q, S>>,
+        state: Vec<EtaJet<Q, S, T>>,
+        previous: Option<&Step<Q, S, T>>,
         order: &[usize],
         rates: &[f64],
-        slots: &mut [EtaJet<Q, S>],
+        slots: &mut [EtaJet<Q, S, T>],
         work: &mut ContractedWork,
-    ) -> Result<Step<Q, S>> {
+    ) -> Result<Step<Q, S, T>> {
         let n = state.len();
         let length = end - start;
         let mut stages = Vec::with_capacity(n * tableau.stages);
         if let Some(previous) = previous.filter(|_| tableau.first_same_as_last) {
             stages.extend_from_slice(&previous.stages[n * (tableau.stages - 1)..]);
         }
-        let mut out = vec![EtaJet::ZERO; n];
+        let mut out = vec![EtaJet::zero(); n];
         for stage in stages.len() / n..tableau.stages {
             let point = combine(&state, &stages, &tableau.a[stage], length);
             self.walk_dynamics(&point, order, rates, slots, &mut out)?;
@@ -1259,25 +1414,25 @@ impl Solve<'_> {
     fn pull_record<const Q: usize, const S: usize, const C: usize>(
         &self,
         endpoint: usize,
-        record: &ScoredRecord<Q, S>,
-        contraction: &Contraction<Q, C>,
-        random: &BTreeMap<SemanticId, ContractedJet<C>>,
+        record: &ScoredRecord<Q, S, T>,
+        contraction: &Contraction<Q, C, T>,
+        random: &BTreeMap<SemanticId, ContractedJet<C, T>>,
         leaves: &BTreeMap<SemanticId, ForwardValue>,
         compartments: &[SemanticId],
-        leaf: &mut LeafCotangents<C>,
-        residual: &mut [ContractedJet<C>],
-    ) -> Result<Vec<ContractedJet<C>>> {
+        leaf: &mut LeafCotangents<C, T>,
+        residual: &mut [ContractedJet<C, T>],
+    ) -> Result<Vec<ContractedJet<C, T>>> {
         let x = contraction.of_jet(&record.prediction).0;
         let along = &x[CONTRACTED_DIRECTIONS..];
-        let square: f64 = along.iter().map(|d| d * d).sum();
+        let square = T::sum(along.iter().map(|d| *d * *d));
         // The cotangent of an argument `u` of the likelihood `F(p, s)`: `F_u` and its
         // derivatives along the prediction `p`.
-        let cotangent = |f: [f64; 3]| {
-            let mut out = [0.0; C];
-            out[0] = f[0] + 0.5 * (f[1] * x[CONTRACTED_SECOND] + f[2] * square);
-            out[CONTRACTED_SECOND] = 0.5 * f[0];
+        let cotangent = |f: [T; 3]| {
+            let mut out = [T::constant(0.0); C];
+            out[0] = f[0] + (f[1] * x[CONTRACTED_SECOND] + f[2] * square).times(0.5);
+            out[CONTRACTED_SECOND] = f[0].times(0.5);
             for (out, d) in out[CONTRACTED_DIRECTIONS..].iter_mut().zip(along) {
-                *out = f[1] * d;
+                *out = f[1] * *d;
             }
             ContractedJet(out)
         };
@@ -1285,7 +1440,7 @@ impl Solve<'_> {
             residual[*parameter].add_scaled(1.0, &cotangent(*f));
         }
         let given = cotangent([record.f1, record.f2, record.f3]);
-        let mut state_bar = vec![ContractedJet::ZERO; record.state.len()];
+        let mut state_bar = vec![ContractedJet::zero(); record.state.len()];
         match &self.tapes.readouts[endpoint] {
             None => state_bar[observed_compartment(self.model, endpoint)?] = given,
             Some(tape) => {
@@ -1294,7 +1449,7 @@ impl Solve<'_> {
                 self.read(tape, compartments, leaves, random, &state, &mut slots)?;
                 tape.begin_pull(&mut back);
                 let order = state_order(tape, compartments)?;
-                let mut bar = vec![ContractedJet::ZERO; order.len()];
+                let mut bar = vec![ContractedJet::zero(); order.len()];
                 tape.pull_stage(&slots, &[given], &mut back, &mut bar)?;
                 leaf.end(tape, &slots, &mut back)?;
                 for (index, bar) in order.into_iter().zip(&bar) {
@@ -1305,48 +1460,45 @@ impl Solve<'_> {
         Ok(state_bar)
     }
 
-    /// The leaves' cotangents as derivatives in the plan's coordinates.
+    /// The leaves' cotangents as derivatives in the plan's coordinates, whose `slopes` are
+    /// [`chart_slopes`].
     fn gather<const C: usize>(
         &self,
         observation_nll: f64,
-        leaf: &LeafCotangents<C>,
-        residual: &[ContractedJet<C>],
+        leaf: &LeafCotangents<C, T>,
+        residual: &[ContractedJet<C, T>],
+        slopes: &[(f64, f64)],
         work: ContractedWork,
-    ) -> Result<ContractedAdjointPass> {
+    ) -> Result<ContractedAdjointPass<T>> {
         let model = self.model;
-        let scale = |position: usize| model.chart_scale.as_ref().map_or(1.0, |s| s[position]);
         let p = model.fixed_parameter_ids.len();
-        let mut coordinates: Vec<ContractedJet<C>> = Vec::new();
-        let parameters: BTreeMap<&SemanticId, _> = model
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| (&parameter.id, parameter))
-            .collect();
-        let mut push = |given: Option<&ContractedJet<C>>, slope: f64| {
-            let mut out = ContractedJet::ZERO;
+        let mut coordinates: Vec<ContractedJet<C, T>> = Vec::new();
+        let slope = |x: usize| {
+            let (first, second) = slopes[x];
+            match self.steps.get(x) {
+                Some(step) => T::moving(first, &[(second, *step)]),
+                None => T::constant(first),
+            }
+        };
+        let mut push = |given: Option<&ContractedJet<C, T>>, slope: T| {
+            let mut out = ContractedJet::zero();
             if let Some(given) = given {
-                out.add_scaled(slope, given);
+                out.add_product(slope, given);
             }
             coordinates.push(out);
         };
         for (index, id) in model.fixed_parameter_ids.iter().enumerate() {
-            let parameter = parameters.get(id).ok_or_else(|| {
-                MantraError::Validation(format!("the plan has no parameter `{}`", id.0))
-            })?;
-            let (slope, ..) = parameter.domain.coordinate_derivatives(parameter.value);
-            push(leaf.fixed.get(id), scale(index) * slope);
+            push(leaf.fixed.get(id), slope(index));
         }
-        let chart = model.residual_chart_derivatives();
-        for (index, (given, chart)) in residual.iter().zip(&chart).enumerate() {
-            push(Some(given), scale(p + index) * chart.0);
+        for (index, given) in residual.iter().enumerate() {
+            push(Some(given), slope(p + index));
         }
         for id in &model.eta_ids {
-            push(leaf.random.get(id), 1.0);
+            push(leaf.random.get(id), T::constant(1.0));
         }
         if coordinates
             .iter()
-            .any(|jet| jet.0.iter().any(|entry| !entry.is_finite()))
+            .any(|jet| jet.0.iter().any(|entry| !SweepScalar::is_finite(*entry)))
         {
             return Err(self.failure("gave a non-finite derivative"));
         }
@@ -1354,7 +1506,7 @@ impl Solve<'_> {
             observation_nll,
             direct: coordinates
                 .iter()
-                .map(|jet| 2.0 * jet.0[CONTRACTED_SECOND])
+                .map(|jet| jet.0[CONTRACTED_SECOND].times(2.0))
                 .collect(),
             stop: coordinates.iter().map(|jet| jet.0[0]).collect(),
             mixed: coordinates
