@@ -219,7 +219,7 @@ fn a_neural_ode_with_moving_switches_is_bitwise_the_same_at_every_thread_count()
     let fixture = |name: &str| {
         let root = concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../validation/saem_time/fixtures"
+            "/../../validation/saem_time/splits"
         );
         std::fs::read(format!("{root}/split_00.{name}.json")).unwrap()
     };

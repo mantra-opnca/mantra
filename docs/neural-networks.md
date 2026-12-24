@@ -239,7 +239,7 @@ scripted list of such edits. Nothing here proposes a network.
 There is no time limit on an attempt, only `max_iterations`: a clock would make the trace depend on
 the machine. [`validation/iwsp/`](../validation/iwsp/README.md) holds the evidence: ten
 agents' networks on three tracks, better than the parent where it was wrong and no better than a fixed
-list of eight motifs.
+list of eight networks.
 
 ## Compilation
 

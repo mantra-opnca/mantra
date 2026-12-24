@@ -20,7 +20,7 @@ from readme_blocks import render, table  # noqa: E402
 
 COMMAND = "python3 validation/scripts/render_iwsp.py"
 ARMS = {"parent": "mechanistic parent", "simple": "simple equation", "trained": "trained network",
-        "hand_written": "hand-written network", "enumerated": "enumerated motif",
+        "hand_written": "hand-written network", "enumerated": "best of a fixed list",
         "agent": "agent's network"}
 AXES = {"A": "concentration (mg/L)", "B": "amount in the source (mg)",
         "H": "central amount (mg)", "C": "body weight (kg)"}

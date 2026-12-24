@@ -2,10 +2,11 @@
 """Issue #462: where `StochasticApproximationEm`'s time goes on a neural ODE with a random effect on
 every weight, before and after its cost work, beside nlmixr2's SAEM.
 
-Reads two of issue #448's splits (`validation/saem_time/fixtures`, the Theoph data under the source's
-network) and runs, one fit at a time: both schedules three times with each tool, a short schedule at
-1, 3, 4 and 8 threads, a sampled one-thread profile (macOS `sample`), and the residual SDs' path at
-three seeds. Every MANTRA fit is held to the earlier binary's bytes.
+Reads two of issue #448's splits (`validation/saem_time/splits`, the Theoph data under the source's
+network; not under a `fixtures/` folder, every model of which the kernel-program tests sweep) and
+runs, one fit at a time: both schedules three times with each tool, a short schedule at 1, 3, 4 and
+8 threads, a sampled one-thread profile (macOS `sample`), and the residual SDs' path at three
+seeds. Every MANTRA fit is held to the earlier binary's bytes.
 
     python3 validation/scripts/saem_time_evidence.py --before BINARY [--mode smoke|full]
 
@@ -60,8 +61,8 @@ def mantra_command(binary, split, schedule, seed, threads, folder):
     request.write_bytes(json.dumps(saem_request(schedule, seed)).encode())
     output.unlink(missing_ok=True)
     return output, [
-        str(binary), "fit", str(STUDY / f"fixtures/split_{split:02d}.model.json"),
-        str(STUDY / f"fixtures/split_{split:02d}.events.json"), "--generic-ode-solver-value-only",
+        str(binary), "fit", str(STUDY / f"splits/split_{split:02d}.model.json"),
+        str(STUDY / f"splits/split_{split:02d}.events.json"), "--generic-ode-solver-value-only",
         "tsit45_jet", "--generic-ode-rtol", "1e-6", "--optimizer", "saem", "--population-objective",
         "stochastic-approximation-em", "--saem-request", str(request), "--threads", str(threads),
         "--no-uncertainty", "--output", str(output)]
@@ -102,7 +103,7 @@ def run_mantra(binary, split, schedule, seed, threads):
 
 
 def run_nlmixr2(split, schedule, seed, threads):
-    request = json.loads((STUDY / f"fixtures/split_{split:02d}.nlmixr2.json").read_text())
+    request = json.loads((STUDY / f"splits/split_{split:02d}.nlmixr2.json").read_text())
     request |= {"nBurn": schedule[0], "nEm": schedule[1], "seed": seed, "cores": threads}
     with tempfile.TemporaryDirectory() as folder:
         source, target = Path(folder) / "request.json", Path(folder) / "result.json"

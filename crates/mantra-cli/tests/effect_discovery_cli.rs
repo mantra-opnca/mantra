@@ -456,9 +456,12 @@ fn replay_writes_the_report_the_journal_and_the_chosen_package() {
     assert_eq!(first, run("second.json"));
     let report: Value = serde_json::from_slice(&first).unwrap();
     assert_eq!(report["attempts"].as_array().unwrap().len(), 9);
-    // Header, baseline and one line per attempt, however often it is read.
+    // Header, baseline, one line per attempt and the seal written before the hidden subjects are
+    // read, however often the replay runs.
     let journal = fs::read_to_string(work.join("journal.ndjson")).unwrap();
-    assert_eq!(journal.lines().count(), 11);
+    assert_eq!(journal.lines().count(), 12);
+    let last = journal.lines().last().unwrap();
+    assert!(last.contains("sealed"), "{last}");
     let selected = json(&work.join("selected.model.json"));
     assert_eq!(selected["scientific_model"]["networks"][0]["id"], "SIZE");
 }

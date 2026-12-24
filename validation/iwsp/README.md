@@ -24,9 +24,9 @@ that file's, unchanged.
   onto the same data, lost up to 271 nats per subject.
 - **A fails on its misspecified cell.** The agent's network scored best on the search cohort and then did not
   beat the parent on new subjects (-4.46, interval -10.65 to 1.73): it left the second response
-  straight, and the truth levels off. Eight fixed motifs gave 19.81 there.
+  straight, and the truth levels off. The best of eight fixed networks gave 19.81 there.
 - **B fails only the audit**, on a proposal the agent did not choose (below).
-- **The agent was not better than the list of eight motifs.** The two intervals overlap in every known cell, and in B both
+- **The agent was not better than a fixed list of eight networks.** The two intervals overlap in every known cell, and in B both
   found the same network. The agent did better in C misspecified, the list in A and B misspecified.
 
 
@@ -55,7 +55,7 @@ Table: mean hidden gain per subject over the parent, with its 95% interval; in b
 of ten that gave no gain (a failed or unconverged fit, or an unqualified density).
 
 <!-- gains:start -->
-| cell | simple equation | trained network | hand-written network | enumerated motif | agent's network |
+| cell | simple equation | trained network | hand-written network | best of a fixed list | agent's network |
 |:---|---:|---:|---:|---:|---:|
 | A, known | 45.79 [42.50, 49.07] | none (9 without) | 54.06 [49.29, 58.83] | 43.38 [38.53, 48.24] | 47.69 [43.64, 51.73] |
 | A, null | -14.25 [-32.97, 4.48] (1 without) | none (10 without) | -271.44 [-337.69, -205.19] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] |
@@ -85,7 +85,7 @@ Lines are medians over the ten cohorts, bands their 5th to 95th percentiles.
 ![Track B's trajectories and flux field](assets/iwsp-dynamics.svg)
 
 Track B's known cell under the hidden design (250 mg twice), at the median estimates of the ten
-cohorts. The parent's error grows with the second dose. The motif and the agent chose the same network
+cohorts. The parent's error grows with the second dose. The fixed list and the agent chose the same network
 here, so their lines coincide.
 
 Table: coverage of the central 90% predictive interval, and the relative root mean square error of
@@ -98,61 +98,61 @@ the population curve.
 | A, known | simple equation | 0.85 | 0.049 | 0.215 | 0.38 |
 | A, known | trained network | 0.85 | 0.033 | 0.120 | 2.68 |
 | A, known | hand-written network | 0.88 | 0.035 | 0.035 | 0.32 |
-| A, known | enumerated motif | 0.84 | 0.036 | 0.152 | 0.28 |
+| A, known | best of a fixed list | 0.84 | 0.036 | 0.152 | 0.28 |
 | A, known | agent's network | 0.86 | 0.043 | 0.172 | 0.43 |
 | A, null | mechanistic parent | 0.89 | 0.036 | 0.036 | 0.31 |
 | A, null | simple equation | 0.88 | 0.040 | 0.049 | 0.77 |
 | A, null | trained network | none | 0.036 | 0.061 | 2.74 |
 | A, null | hand-written network | 0.56 | 0.145 | 0.652 | 0.31 |
-| A, null | enumerated motif | 0.89 | 0.036 | 0.036 | 0.31 |
+| A, null | best of a fixed list | 0.89 | 0.036 | 0.036 | 0.31 |
 | A, null | agent's network | 0.89 | 0.036 | 0.036 | 0.31 |
 | A, misspecified | mechanistic parent | 0.55 | 0.353 | 2.909 | 0.30 |
 | A, misspecified | simple equation | 0.57 | 0.112 | 1.036 | 0.49 |
 | A, misspecified | trained network | 0.78 | 0.056 | 0.424 | 5.31 |
 | A, misspecified | hand-written network | 0.71 | 0.213 | 0.900 | 0.35 |
-| A, misspecified | enumerated motif | 0.70 | 0.095 | 0.717 | 0.29 |
+| A, misspecified | best of a fixed list | 0.70 | 0.095 | 0.717 | 0.29 |
 | A, misspecified | agent's network | 0.58 | 0.070 | 1.048 | 0.39 |
 | B, known | mechanistic parent | 0.30 | 0.266 | 2.260 | 0.28 |
 | B, known | simple equation | 0.80 | 0.103 | 0.320 | 3.86 |
 | B, known | trained network | 0.87 | 0.149 | 0.215 | 8.76 |
 | B, known | hand-written network | 0.89 | 0.036 | 0.036 | 1.42 |
-| B, known | enumerated motif | 0.89 | 0.036 | 0.036 | 1.44 |
+| B, known | best of a fixed list | 0.89 | 0.036 | 0.036 | 1.44 |
 | B, known | agent's network | 0.89 | 0.036 | 0.036 | 1.41 |
 | B, null | mechanistic parent | 0.88 | 0.043 | 0.043 | 0.28 |
 | B, null | simple equation | 0.86 | 0.052 | 0.114 | 5.09 |
 | B, null | trained network | 0.78 | 0.667 | 0.620 | 18.04 |
 | B, null | hand-written network | 0.38 | 0.252 | 0.710 | 1.25 |
-| B, null | enumerated motif | 0.88 | 0.043 | 0.043 | 0.28 |
+| B, null | best of a fixed list | 0.88 | 0.043 | 0.043 | 0.28 |
 | B, null | agent's network | 0.88 | 0.043 | 0.043 | 0.28 |
 | B, misspecified | mechanistic parent | 0.62 | 0.503 | 2.575 | 0.28 |
 | B, misspecified | simple equation | 0.77 | 0.323 | 0.678 | 2.75 |
 | B, misspecified | trained network | 0.82 | 0.642 | 0.856 | 11.04 |
 | B, misspecified | hand-written network | 0.60 | 0.464 | 0.787 | 1.36 |
-| B, misspecified | enumerated motif | 0.86 | 0.158 | 0.407 | 1.39 |
+| B, misspecified | best of a fixed list | 0.86 | 0.158 | 0.407 | 1.39 |
 | B, misspecified | agent's network | 0.37 | 0.136 | 1.624 | 1.37 |
 | H, known | mechanistic parent | 0.91 | 0.634 | 1.127 | 0.13 |
 | H, known | simple equation | 0.96 | 0.309 | 0.251 | 1.02 |
 | H, known | trained network | 0.90 | 0.059 | 0.143 | 11.88 |
 | H, known | hand-written network | 0.90 | 0.046 | 0.046 | 1.33 |
-| H, known | enumerated motif | 0.91 | 0.135 | 0.135 | 1.41 |
+| H, known | best of a fixed list | 0.91 | 0.135 | 0.135 | 1.41 |
 | H, known | agent's network | 0.93 | 0.186 | 0.186 | 0.97 |
 | C, known | mechanistic parent | 0.87 | 0.263 | 0.335 | 0.05 |
 | C, known | simple equation | 0.81 | 0.106 | 0.415 | 0.10 |
 | C, known | trained network | 0.87 | 0.106 | 0.160 | 0.11 |
 | C, known | hand-written network | 0.88 | 0.135 | 0.171 | 0.07 |
-| C, known | enumerated motif | 0.89 | 0.015 | 0.015 | 0.07 |
+| C, known | best of a fixed list | 0.89 | 0.015 | 0.015 | 0.07 |
 | C, known | agent's network | 0.89 | 0.044 | 0.022 | 0.06 |
 | C, null | mechanistic parent | 0.87 | 0.015 | 0.015 | 0.06 |
 | C, null | simple equation | 0.86 | 0.033 | 0.049 | 0.08 |
 | C, null | trained network | 0.86 | 0.034 | 0.051 | 0.09 |
 | C, null | hand-written network | 0.87 | 0.137 | 0.188 | 0.08 |
-| C, null | enumerated motif | 0.87 | 0.015 | 0.015 | 0.06 |
+| C, null | best of a fixed list | 0.87 | 0.015 | 0.015 | 0.06 |
 | C, null | agent's network | 0.87 | 0.015 | 0.015 | 0.06 |
 | C, misspecified | mechanistic parent | 0.83 | 0.101 | 0.292 | 0.08 |
 | C, misspecified | simple equation | 0.83 | 0.107 | 0.314 | 0.12 |
 | C, misspecified | trained network | 0.83 | 0.104 | 0.285 | 0.13 |
 | C, misspecified | hand-written network | 0.80 | 0.184 | 0.450 | 0.08 |
-| C, misspecified | enumerated motif | 0.83 | 0.101 | 0.292 | 0.08 |
+| C, misspecified | best of a fixed list | 0.83 | 0.101 | 0.292 | 0.08 |
 | C, misspecified | agent's network | 0.88 | 0.099 | 0.201 | 0.10 |
 <!-- shapes:end -->
 
@@ -160,31 +160,35 @@ the population curve.
 
 ![Visible gain by trial](assets/iwsp-searches.svg)
 
-The agent and the enumeration of eight fixed motifs had the same budget and the same selection rule.
+The agent and the fixed list had the same budget and the same selection rule. The list is eight
+networks per track, written before the study by its author: one tanh form and one wiring, differing
+only in a few constants. It does not learn from its results and is not symbolic regression, which
+was not an arm here. Its author also wrote the simulated truths, and in track B its first entry is
+the true network, so a tie there is a tie at the ceiling.
 
 <!-- searches:start -->
 | cell | search | trials | outcomes | best visible gain (nats) | chose | hidden gain, read once (nats) |
 |:---|:---|---:|:---|---:|:---|---:|
 | A, known | agent's network | 8 | accepted 7, insufficient gain 1 | 94.89 | r2_later | 1514.88 |
-| A, known | enumerated motif | 8 | accepted 7, insufficient gain 1 | 88.84 | motif-0 | 1402.53 |
+| A, known | best of a fixed list | 8 | accepted 7, insufficient gain 1 | 88.84 | motif-0 | 1402.53 |
 | A, null | agent's network | 8 | insufficient gain 8 | -1.99 | the baseline | none |
-| A, null | enumerated motif | 8 | insufficient gain 8 | -1.99 | the baseline | none |
+| A, null | best of a fixed list | 8 | insufficient gain 8 | -1.99 | the baseline | none |
 | A, misspecified | agent's network | 8 | accepted 7, insufficient gain 1 | 164.46 | r1partfall_r2lin | 72.07 |
-| A, misspecified | enumerated motif | 8 | accepted 6, insufficient gain 2 | 128.74 | motif-5 | 432.50 |
+| A, misspecified | best of a fixed list | 8 | accepted 6, insufficient gain 2 | 128.74 | motif-5 | 432.50 |
 | B, known | agent's network | 8 | accepted 8 | 42.86 | satA50B50 | 214.36 |
-| B, known | enumerated motif | 8 | accepted 7, insufficient gain 1 | 42.86 | motif-0 | 214.36 |
+| B, known | best of a fixed list | 8 | accepted 7, insufficient gain 1 | 42.86 | motif-0 | 214.36 |
 | B, null | agent's network | 8 | insufficient gain 7, rejected 1 | -0.30 | the baseline | none |
-| B, null | enumerated motif | 8 | insufficient gain 8 | 1.26 | the baseline | none |
+| B, null | best of a fixed list | 8 | insufficient gain 8 | 1.26 | the baseline | none |
 | B, misspecified | agent's network | 8 | accepted 7, insufficient gain 1 | 19.00 | t4_q2sat15 | 61.33 |
-| B, misspecified | enumerated motif | 8 | accepted 2, insufficient gain 6 | 18.42 | motif-6 | 119.00 |
+| B, misspecified | best of a fixed list | 8 | accepted 2, insufficient gain 6 | 18.42 | motif-6 | 119.00 |
 | H, known | agent's network | 8 | accepted 8 | 189.11 | sat-60-w22 | 169.47 |
-| H, known | enumerated motif | 8 | accepted 8 | 242.32 | motif-3 | 176.18 |
+| H, known | best of a fixed list | 8 | accepted 8 | 242.32 | motif-3 | 176.18 |
 | C, known | agent's network | 8 | accepted 8 | 14.47 | steep_sigmoid | 16.08 |
-| C, known | enumerated motif | 8 | accepted 4, insufficient gain 4 | 15.06 | motif-2 | 16.93 |
+| C, known | best of a fixed list | 8 | accepted 4, insufficient gain 4 | 15.06 | motif-2 | 16.93 |
 | C, null | agent's network | 7 | insufficient gain 7 | 1.34 | the baseline | none |
-| C, null | enumerated motif | 8 | insufficient gain 8 | 0.93 | the baseline | none |
+| C, null | best of a fixed list | 8 | insufficient gain 8 | 0.93 | the baseline | none |
 | C, misspecified | agent's network | 8 | accepted 1, insufficient gain 7 | 3.97 | drop85 | 10.18 |
-| C, misspecified | enumerated motif | 8 | insufficient gain 8 | 1.70 | the baseline | none |
+| C, misspecified | best of a fixed list | 8 | insufficient gain 8 | 1.70 | the baseline | none |
 <!-- searches:end -->
 
 ## What each unit is worth
