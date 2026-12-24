@@ -543,7 +543,10 @@ run, by owner decision; the scripted transcripts are the evidence.
 - **The replay.** `mantra-effect-discovery`'s `replay.rs`: a scripted list of edits under a trial
   budget, fitted as `LaplaceContinuous` on training subjects and chosen by `PlugInHeldOutDensity`
   on visible ones. Every attempt is journaled and counted, a candidate with a failed subject has no
-  score, and hidden subjects are read once after the choice. Bitwise thread-invariant.
+  score, and hidden subjects are read once after the choice. A script may grow between
+  `--visible-only` runs (never change what was spent); the journal is sealed before the hidden read
+  and then takes nothing. With nothing to estimate it is the fully specified control. Bitwise
+  thread-invariant.
 - **Not built.** No agent, no hub contract, and no evidence study; `validation/iwsp/` is a smoke.
 
 **Method credits** (issue #427, `docs/references/README.md`, `mantra-cli`'s `attribution.rs`,

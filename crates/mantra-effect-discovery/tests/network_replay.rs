@@ -26,6 +26,7 @@ struct Case {
     proposals: NetworkProposals,
     policy: RuntimePolicy,
     journal: PathBuf,
+    visible_only: bool,
 }
 
 fn case(name: &str) -> Case {
@@ -45,6 +46,7 @@ fn case(name: &str) -> Case {
             .unwrap(),
         policy: RuntimePolicy::default(),
         journal: dir.join("journal.ndjson"),
+        visible_only: false,
     }
 }
 
@@ -56,6 +58,7 @@ impl Case {
                 events: &self.events,
                 policy: &self.policy,
                 journal: &self.journal,
+                visible_only: self.visible_only,
             },
             &self.request,
             &self.proposals,
@@ -156,7 +159,8 @@ fn every_trial_is_spent_and_kept_with_its_reason() {
         assert_eq!(before.id, after.id);
         assert_eq!(before.value != after.value, free, "{}", before.id.0);
     }
-    assert!(report.hidden.selected.is_some() && report.hidden.gain.is_some());
+    let hidden = report.hidden.as_ref().unwrap();
+    assert!(hidden.selected.is_some() && hidden.gain.is_some());
 }
 
 #[test]
@@ -192,6 +196,86 @@ fn an_interrupted_replay_goes_on_from_its_journal_and_spends_no_trial_twice() {
     other.refused("the outcomes of other inputs");
 }
 
+/// A script that grows one proposal at a time, each run stopping at the choice, ends in the bytes
+/// of the script run whole; what is already spent may not be rewritten, dropped or reordered, and
+/// nothing is tried once the hidden subjects were read.
+#[test]
+fn a_script_grows_until_the_hidden_subjects_are_read() {
+    let whole = case("grown-whole");
+    let expected = whole.run().unwrap();
+    let script = whole.proposals.proposals.clone();
+    let mut grown = case("grown");
+    grown.visible_only = true;
+    for count in 1..=script.len() {
+        grown.proposals.proposals = script[..count].to_vec();
+        let report = grown.run().unwrap().report;
+        assert!(report.hidden.is_none());
+        let tried = count.min(grown.request.trials);
+        assert_eq!(report.attempts, expected.report.attempts[..tried]);
+    }
+    let open = grown.journal();
+    assert!(!open.contains("sealed"));
+
+    let spent = "a script may only grow";
+    grown.proposals.proposals[1].hypothesis += ", again";
+    grown.refused(spent);
+    grown.proposals.proposals = script[..3].to_vec();
+    grown.refused(spent);
+    grown.proposals.proposals = script.clone();
+    grown.proposals.proposals.swap(0, 2);
+    grown.refused(spent);
+    assert_eq!(grown.journal(), open);
+
+    grown.proposals.proposals = script.clone();
+    grown.visible_only = false;
+    assert_eq!(bytes(&grown.run().unwrap()), bytes(&expected));
+    assert_eq!(grown.journal(), whole.journal());
+
+    let mut late = case("grown-late");
+    late.proposals.proposals.truncate(2);
+    late.run().unwrap();
+    late.proposals.proposals = script;
+    late.refused("sealed after 2 trials");
+    late.visible_only = true;
+    late.refused("sealed after 2 trials");
+}
+
+/// With nothing to estimate every model is scored at the values it declares: the density the
+/// library gives that package itself, and no other value moves.
+#[test]
+fn a_fully_specified_control_scores_the_declared_values() {
+    let mut case = case("control");
+    case.request.fit.parameters.clear();
+    case.request.fit.random_effect_blocks.clear();
+    case.request.selection.minimum_gain = 0.0;
+    case.proposals.proposals.truncate(3);
+    let outcome = case.run().unwrap();
+    let report = &outcome.report;
+    let fit = report.baseline.fit.as_ref().unwrap();
+    assert!(fit.converged && fit.estimates.is_empty());
+    let mut events = case.events.clone();
+    events
+        .records
+        .retain(|record| case.request.split.visible.contains(&record.subject.0));
+    let visible = mantra_data::compile_event_document(&events).unwrap();
+    let alone = mantra_fit::posterior_sampling::held_out_density(
+        &case.parent.compile().unwrap(),
+        &visible,
+        &case.policy,
+        mantra_fit::posterior_sampling::HeldOutParameters::Point,
+        &case.request.scoring,
+    )
+    .unwrap();
+    let scored = report.baseline.visible.as_ref().unwrap();
+    assert_eq!(scored.log_predictive_density, alone.log_predictive_density);
+    if let Some(selected) = &outcome.selected {
+        for parameter in &case.parent.scientific_model.parameters {
+            assert!(selected.scientific_model.parameters.contains(parameter));
+        }
+    }
+    assert!(report.attempts.iter().any(|attempt| attempt.gain.is_some()));
+}
+
 #[test]
 fn hidden_subjects_change_nothing_seen_before_the_choice() {
     let reference = case("hidden-reference");
@@ -204,14 +288,12 @@ fn hidden_subjects_change_nothing_seen_before_the_choice() {
     assert_eq!(moved.attempts, expected.attempts);
     assert_eq!(moved.choice, expected.choice);
     assert_eq!(hidden.journal(), reference.journal());
+    let (moved, before) = (moved.hidden.unwrap(), expected.hidden.as_ref().unwrap());
     assert_ne!(
-        moved.hidden.baseline.log_predictive_density,
-        expected.hidden.baseline.log_predictive_density
+        moved.baseline.log_predictive_density,
+        before.baseline.log_predictive_density
     );
-    assert_ne!(
-        moved.hidden.event_fingerprint,
-        expected.hidden.event_fingerprint
-    );
+    assert_ne!(moved.event_fingerprint, before.event_fingerprint);
 
     // The visible subjects do change it: the comparison above can fail.
     let mut visible = case("visible-moved");
@@ -247,8 +329,9 @@ fn with_no_eligible_candidate_the_baseline_is_kept_and_said_to_be() {
     assert_eq!(report.attempts[0].status, AttemptStatus::InsufficientGain);
     assert_eq!(report.choice.selected, None);
     assert!(report.choice.reason.contains("the baseline is retained"));
-    assert!(outcome.selected.is_none() && report.hidden.selected.is_none());
-    assert!(report.hidden.baseline.log_predictive_density.is_some());
+    let hidden = report.hidden.as_ref().unwrap();
+    assert!(outcome.selected.is_none() && hidden.selected.is_none());
+    assert!(hidden.baseline.log_predictive_density.is_some());
 }
 
 #[test]

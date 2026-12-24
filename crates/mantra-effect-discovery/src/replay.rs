@@ -8,7 +8,9 @@
 //! candidate with an unconverged fit, a failed subject or an unqualified density has no score, so
 //! no sum over the subjects that happened to work is ever compared. The hidden subjects are read
 //! once, after the choice is frozen, and nothing computed from them enters the journal, its
-//! fingerprint or the trace. Attempts run in order; the fits and densities inside one fan out over
+//! fingerprint or the trace. Until then a run may stop at the choice ([`ReplayInputs::visible_only`])
+//! and a later one go on with more proposals after those the journal holds; the journal is sealed
+//! before the hidden subjects are read, and a sealed one takes no further attempt. Attempts run in order; the fits and densities inside one fan out over
 //! subjects through `mantra_exec`, so the report is the same bits at any thread count.
 
 use crate::samples::canonical_digest;
@@ -79,7 +81,8 @@ pub struct SubjectSplit {
     pub hidden: Vec<String>,
 }
 
-/// The `LaplaceContinuous` fit of the baseline and of every candidate.
+/// The `LaplaceContinuous` fit of the baseline and of every candidate. With nothing named to
+/// estimate it is the fully specified control: every model is scored at the values it declares.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ReplayFit {
@@ -240,7 +243,9 @@ pub struct ReplayReport {
     /// The digest of the baseline, the attempts and the choice: everything seen before the hidden
     /// subjects were read.
     pub visible_trace_digest: String,
-    pub hidden: HiddenEvaluation,
+    /// Absent from a run that stopped at the choice: the hidden subjects were not read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hidden: Option<HiddenEvaluation>,
 }
 
 pub struct ReplayInputs<'a> {
@@ -249,6 +254,8 @@ pub struct ReplayInputs<'a> {
     pub policy: &'a RuntimePolicy,
     /// The NDJSON journal, resumed where it exists.
     pub journal: &'a Path,
+    /// Stop at the choice, with the hidden subjects unread and the journal open to more proposals.
+    pub visible_only: bool,
 }
 
 pub struct ReplayOutcome {
@@ -265,12 +272,19 @@ struct Entry {
     baseline: Option<(Evaluation, Option<String>)>,
     attempt: Option<Attempt>,
     fitted: Option<ScientificModel>,
+    /// The visible trace's digest the journal was closed at, before the hidden subjects were read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sealed: Option<String>,
 }
 
+const SEAL_KEY: &str = "sealed";
 const BASELINE_KEY: &str = "baseline";
 
 impl Entry {
     fn key(&self) -> String {
+        if self.sealed.is_some() {
+            return SEAL_KEY.into();
+        }
         self.attempt
             .as_ref()
             .map_or(BASELINE_KEY.into(), |a| a.attempt.to_string())
@@ -678,6 +692,41 @@ fn choose(attempts: &[Attempt], rule: &ReplaySelection) -> ReplayChoice {
     }
 }
 
+/// Holds a script to the attempts the journal already spent: each one's proposal is where it was,
+/// unchanged, and a sealed journal's script is the whole of what it was sealed with.
+fn check_script(
+    journal: &Checkpoint<Entry>,
+    request: &ReplayRequest,
+    proposals: &NetworkProposals,
+) -> Result<()> {
+    let script = &proposals.proposals;
+    let mut spent = 0;
+    while let Some(attempt) = journal
+        .completed(&spent.to_string())
+        .and_then(|entry| entry.attempt)
+    {
+        match script.get(spent) {
+            Some(proposal) if canonical_digest(proposal) == attempt.proposal_digest => spent += 1,
+            found => {
+                return Err(invalid(format!(
+                    "the journal spent trial {spent} on proposal {:?}, and the script's is {}: a \
+                     script may only grow",
+                    attempt.proposal,
+                    found.map_or("missing".into(), |p| format!("another, {:?}", p.id)),
+                )))
+            }
+        }
+    }
+    let asked = script.len().min(request.trials);
+    if journal.completed(SEAL_KEY).is_some() && asked > spent {
+        return Err(invalid(format!(
+            "the journal was sealed after {spent} trials, when the hidden subjects were read; no \
+             proposal is tried after that"
+        )));
+    }
+    Ok(())
+}
+
 /// Runs `proposals` in order under `request`, resuming the journal where it exists.
 pub fn replay(
     inputs: &ReplayInputs<'_>,
@@ -720,11 +769,11 @@ pub fn replay(
     let bound = fingerprint(&[
         env!("CARGO_PKG_VERSION").as_bytes(),
         canonical_digest(request).as_bytes(),
-        canonical_digest(proposals).as_bytes(),
         visible_event_fingerprint.as_bytes(),
         &json(&policy)?,
     ]);
     let journal = Checkpoint::open(inputs.journal, Some(&bound), Entry::key)?;
+    check_script(&journal, request, proposals)?;
     // A finished entry is what the journal says it is, whether this run wrote it or an earlier one.
     let settle = |key: &str, compute: &dyn Fn() -> Entry| -> Result<Entry> {
         if let Some(done) = journal.completed(key) {
@@ -742,6 +791,7 @@ pub fn replay(
             baseline: Some((done.evaluation, done.failure.map(|(_, why)| why))),
             attempt: None,
             fitted: done.fitted,
+            sealed: None,
         }
     })?;
     let (baseline, failure) = first
@@ -771,12 +821,6 @@ pub fn replay(
     let choice = choose(&attempts, &request.selection);
     let visible_trace_digest = canonical_digest(&(&baseline, &attempts, &choice));
 
-    // The choice is frozen: the hidden subjects are read from here on.
-    let hidden_events = events_of(inputs.events, &split.hidden.iter().collect::<Vec<_>>())?;
-    let hidden_population = compile_event_document(&hidden_events)?;
-    let mut at = inputs.parent.clone();
-    at.scientific_model = baseline_model;
-    let hidden_baseline = request.score(&at, &hidden_population, inputs.policy)?;
     let selected = choice.attempt.map(|index| {
         let mut package = inputs.parent.clone();
         package.scientific_model = fitted[index]
@@ -784,6 +828,50 @@ pub fn replay(
             .expect("an accepted attempt holds its fitted model");
         package
     });
+    let report = |hidden: Option<HiddenEvaluation>, score_estimand: String| ReplayReport {
+        schema_version: REPLAY_REPORT_SCHEMA.into(),
+        maturity: MATURITY.into(),
+        objective_name: mantra_model::quadrature::LAPLACE_CONTINUOUS_NAME.into(),
+        score_estimand,
+        request: request.clone(),
+        proposals_digest: canonical_digest(proposals),
+        visible_event_fingerprint: visible_event_fingerprint.clone(),
+        baseline: baseline.clone(),
+        not_attempted: proposals
+            .proposals
+            .iter()
+            .skip(request.trials)
+            .map(|p| p.id.clone())
+            .collect(),
+        attempts: attempts.clone(),
+        choice: choice.clone(),
+        visible_trace_digest: visible_trace_digest.clone(),
+        hidden,
+    };
+    let estimand = baseline
+        .visible
+        .as_ref()
+        .map(|visible| visible.estimand.clone())
+        .unwrap_or_default();
+    if inputs.visible_only {
+        return Ok(ReplayOutcome {
+            report: report(None, estimand),
+            selected,
+        });
+    }
+    settle(SEAL_KEY, &|| Entry {
+        baseline: None,
+        attempt: None,
+        fitted: None,
+        sealed: Some(visible_trace_digest.clone()),
+    })?;
+
+    // The choice is frozen: the hidden subjects are read from here on.
+    let hidden_events = events_of(inputs.events, &split.hidden.iter().collect::<Vec<_>>())?;
+    let hidden_population = compile_event_document(&hidden_events)?;
+    let mut at = inputs.parent.clone();
+    at.scientific_model = baseline_model;
+    let hidden_baseline = request.score(&at, &hidden_population, inputs.policy)?;
     let hidden_selected = selected
         .as_ref()
         .map(|package| request.score(package, &hidden_population, inputs.policy))
@@ -796,31 +884,15 @@ pub fn replay(
         .zip(qualified(&hidden_baseline))
         .map(|(candidate, base)| candidate - base);
     Ok(ReplayOutcome {
-        report: ReplayReport {
-            schema_version: REPLAY_REPORT_SCHEMA.into(),
-            maturity: MATURITY.into(),
-            objective_name: mantra_model::quadrature::LAPLACE_CONTINUOUS_NAME.into(),
-            score_estimand: hidden_baseline.estimand.clone(),
-            request: request.clone(),
-            proposals_digest: canonical_digest(proposals),
-            visible_event_fingerprint,
-            baseline,
-            not_attempted: proposals
-                .proposals
-                .iter()
-                .skip(request.trials)
-                .map(|p| p.id.clone())
-                .collect(),
-            attempts,
-            choice,
-            visible_trace_digest,
-            hidden: HiddenEvaluation {
+        report: report(
+            Some(HiddenEvaluation {
                 event_fingerprint: semantic_fingerprint(&hidden_events)?,
                 baseline: hidden_baseline,
                 selected: hidden_selected,
                 gain,
-            },
-        },
+            }),
+            estimand,
+        ),
         selected,
     })
 }
@@ -853,6 +925,7 @@ fn attempt_one(
         baseline: None,
         attempt: Some(attempt),
         fitted,
+        sealed: None,
     };
     let admitted = request
         .admit(parent, proposal)

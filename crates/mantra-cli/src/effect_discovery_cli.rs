@@ -155,7 +155,9 @@ pub enum ProposeEffectCommand {
     /// `mantra.network-edit/v1alpha1` is applied, the parameters the request frees are fitted on
     /// the training subjects as `LaplaceContinuous` by `rtr`, and the visible subjects are scored
     /// by `PlugInHeldOutDensity`. Every attempt spends a trial and is kept with its reason; the
-    /// hidden subjects are scored once, after the choice. Proposes nothing itself.
+    /// hidden subjects are scored once, after the choice, and no proposal is tried after that. A
+    /// request that estimates nothing scores every model at its declared values. Proposes nothing
+    /// itself.
     Replay {
         #[command(flatten)]
         runtime: RuntimePolicyArgs,
@@ -170,6 +172,10 @@ pub enum ProposeEffectCommand {
         /// from it and spends no attempt twice; another request's journal is refused.
         #[arg(long)]
         journal: PathBuf,
+        /// Stop at the choice: the hidden subjects are not read, and a later run given the journal
+        /// goes on with the proposals added to the script. Reading them seals the journal.
+        #[arg(long)]
+        visible_only: bool,
         /// Where the chosen package is written, at its training estimates. Nothing is written
         /// where the baseline is retained.
         #[arg(long)]
@@ -472,6 +478,7 @@ pub(crate) fn run(
             request,
             proposals,
             journal,
+            visible_only,
             selected,
             output,
         } => {
@@ -491,6 +498,7 @@ pub(crate) fn run(
                         events: &document,
                         policy: &policy,
                         journal: &journal,
+                        visible_only,
                     },
                     &request,
                     &proposals,

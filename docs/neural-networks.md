@@ -224,8 +224,17 @@ scripted list of such edits. Nothing here proposes a network.
 - The hidden subjects are read once, after the choice, at the training estimates. The attempts are
   computed from events that do not hold them, so no change to them moves `visible_trace_digest`.
 - The journal is appended to after each attempt. A run given it again goes on from it; one made for
-  another request, script, parent, visible data or runtime policy is refused. The thread count is
-  no part of that, and the report is the same bytes at any.
+  another request, parent, visible data or runtime policy is refused. The thread count is no part of
+  that, and the report is the same bytes at any.
+- `--visible-only` stops at the choice: the report has no `hidden` part, and the script may grow. A
+  later run tries what was added after the attempts the journal holds, and refuses a script that
+  changed, dropped or reordered one of those. This is how a proposer sees a score before its next
+  proposal.
+- The journal is sealed before the hidden subjects are read. A sealed journal takes no further
+  attempt, so no proposal can be made with a hidden result in view.
+- With `fit.parameters` and `fit.random_effect_blocks` empty, nothing is estimated: the **fully
+  specified control**, every model scored at the values it declares. It reports the same
+  `PlugInHeldOutDensity` as `mantra held-out-density` does at that package's values.
 
 There is no time limit on an attempt, only `max_iterations`: a clock would make the trace depend on
 the machine. `validation/iwsp/` holds a smoke replay on synthetic subjects.
