@@ -113,6 +113,7 @@ mod transit_absorption;
 mod tsit45_jet;
 pub mod unit_boundary;
 pub mod variability;
+pub mod virtual_population;
 mod zero_order_elimination;
 pub mod zero_variance;
 
