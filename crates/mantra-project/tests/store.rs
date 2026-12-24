@@ -1665,3 +1665,118 @@ fn a_filtered_view_whose_source_object_is_gone_does_not_rederive() {
     );
     assert!(!rederived.valid);
 }
+
+/// Issue #467: the projects under a directory, with a store's own directories and archives never
+/// taken for projects, and one that does not open listed with the reason.
+#[test]
+fn projects_are_found_under_a_directory_and_what_is_not_one_is_not() {
+    let dir = scratch("find");
+    let outer = dir.join("trials/outer");
+    let (store, ..) = populated(&outer);
+    // Nested in a project, outside its own directories.
+    init(&outer.join("analyses/nested"));
+    // Copies of a `project.json` where a store keeps its own files, and in an archive.
+    let stray = fs::read(outer.join("project.json")).unwrap();
+    for own in [
+        "objects/x",
+        "jobs/job-1/project",
+        "steps/s/input",
+        "cache/derived/d",
+        "index/i",
+        "manifests/x",
+    ] {
+        fs::create_dir_all(outer.join(own)).unwrap();
+        fs::write(outer.join(own).join("project.json"), &stray).unwrap();
+    }
+    export_archive(
+        &store,
+        &dir.join("trials/archived"),
+        &ExportOptions::default(),
+        &recorder(),
+    )
+    .unwrap();
+    assert!(dir.join("trials/archived/project.json").is_file());
+    // Outside a project those names are ordinary directories.
+    init(&dir.join("jobs/plain"));
+    // A later layout, with a field this version does not know, and a file that is not JSON.
+    let later = dir.join("later");
+    fs::create_dir_all(&later).unwrap();
+    fs::write(
+        later.join("project.json"),
+        serde_json::json!({
+            "schema_version": "mantra.project/v1alpha1", "project_id": "proj-x", "name": "later",
+            "layout_version": 99, "new_field": true
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let broken = dir.join("broken");
+    fs::create_dir_all(&broken).unwrap();
+    fs::write(broken.join("project.json"), "{").unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&outer, dir.join("link")).unwrap();
+
+    let found = find_projects(&dir, None).unwrap();
+    assert_eq!(found.schema_version, PROJECT_FIND_SCHEMA);
+    let paths: Vec<_> = found
+        .projects
+        .iter()
+        .map(|p| p.path.strip_prefix(&dir).unwrap().to_str().unwrap())
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            "broken",
+            "jobs/plain",
+            "later",
+            "trials/outer",
+            "trials/outer/analyses/nested"
+        ]
+    );
+    assert!(found.unread.is_empty());
+
+    let first = &found.projects[3];
+    assert!(first.opens && first.reason.is_none());
+    assert_eq!(first.name.as_deref(), Some("store-test"));
+    assert_eq!(first.layout_version, Some(1));
+    assert_eq!(
+        first.refs_generation,
+        Some(store.refs().unwrap().generation)
+    );
+    let counts = first.manifests.as_ref().unwrap();
+    // Every kind `project ls` lists, with its count, none left out where it is zero.
+    for (_, listing, kind_dir) in store::manifest_kinds() {
+        assert_eq!(counts[listing], store.list_ids(kind_dir).unwrap().len());
+    }
+    assert_eq!(counts.len(), store::manifest_kinds().count());
+    assert_eq!((counts["revisions"], counts["figures"]), (1, 0));
+    // The generation is the names' own: a change of a name raises it.
+    store
+        .update_refs(None, |refs| {
+            refs.clear();
+        })
+        .unwrap();
+    let again = find_projects(&outer, Some(0)).unwrap();
+    assert_eq!(again.projects.len(), 1);
+    assert_eq!(
+        again.projects[0].refs_generation,
+        first.refs_generation.map(|g| g + 1)
+    );
+
+    let later = &found.projects[2];
+    assert_eq!((later.opens, later.layout_version), (false, Some(99)));
+    assert_eq!(later.project_id.as_deref(), Some("proj-x"));
+    assert!(later.reason.as_ref().unwrap().contains("layout version 99"));
+    // Unknown is null, never a count of zero.
+    assert!(later.manifests.is_none() && later.refs_generation.is_none());
+    assert!(!found.projects[0].opens && found.projects[0].name.is_none());
+
+    // The depth counts directories below the one given.
+    let shallow = |depth| find_projects(&dir, Some(depth)).unwrap().projects.len();
+    assert_eq!((shallow(0), shallow(1), shallow(2)), (0, 2, 4));
+    assert!(find_projects(&dir.join("absent"), None)
+        .unwrap_err()
+        .to_string()
+        .contains("absent"));
+    let _ = fs::remove_dir_all(&dir);
+}

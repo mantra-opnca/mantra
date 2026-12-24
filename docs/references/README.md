@@ -491,6 +491,7 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `project record-attempt` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project materialize` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project verify` |  | modeling-project store operations (records, comparisons, decisions, figures) |
+| `project find` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project ls` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project compare` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project decide` |  | modeling-project store operations (records, comparisons, decisions, figures) |

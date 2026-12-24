@@ -1289,6 +1289,12 @@ PFIM; issue #49)",
             project::FIGURE_SCHEMA,
             "MANTRA figure",
         ),
+        reg::<project::ProjectFind>(
+            Role::Output,
+            "project-find",
+            project::PROJECT_FIND_SCHEMA,
+            "MANTRA projects under a directory",
+        ),
         reg::<project::figures::FigureList>(
             Role::Output,
             "figure-list",

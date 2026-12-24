@@ -1,0 +1,130 @@
+{
+  "$defs": {
+    "FoundProject": {
+      "additionalProperties": false,
+      "description": "One project. What its `project.json` does not say is null.",
+      "properties": {
+        "layout_version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "manifests": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Manifests by kind, under the names `mantra project ls --kind` takes, a kind with none\nincluded; null where the project does not open.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "opens": {
+          "description": "Whether this version of MANTRA opens it.",
+          "type": "boolean"
+        },
+        "path": {
+          "description": "The project's directory, `root` joined with the way to it.",
+          "type": "string"
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "Why it does not.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "refs_generation": {
+          "description": "The generation of `refs.json`, which every change of a name raises; null where the project\ndoes not open.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "opens"
+      ],
+      "type": "object"
+    },
+    "UnreadDirectory": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "reason"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.project-find/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The projects under a directory (`mantra project find`).",
+  "properties": {
+    "max_depth": {
+      "description": "How many directories below `root` were searched; absent is all of them.",
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "projects": {
+      "description": "Every project found, by path.",
+      "items": {
+        "$ref": "#/$defs/FoundProject"
+      },
+      "type": "array"
+    },
+    "root": {
+      "description": "The directory searched, as it was given.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.project-find/v1alpha1"
+    },
+    "unread": {
+      "description": "Directories that could not be read, each with the reason: a project below one is not\nlisted.",
+      "items": {
+        "$ref": "#/$defs/UnreadDirectory"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "root",
+    "projects"
+  ],
+  "title": "MANTRA projects under a directory",
+  "type": "object"
+}

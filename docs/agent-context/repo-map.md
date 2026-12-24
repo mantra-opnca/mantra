@@ -226,7 +226,10 @@ crates/
                        (`validation/covariate_plotset`, `tests/covariate_plotset_cli.rs`), and `starter-kinds`
                        lists the kinds and inputs from the one table the starters refuse by; a rendering's
                        `--bind` (#466) is recorded in `plotset.bindings`, part of what makes a figure
-                       current, so each set of bindings has its own line of figures
+                       current, so each set of bindings has its own line of figures;
+                       `find.rs` (#467, `project find`) lists the projects under a directory, never
+                       searching a store's own directories or an archive; a new store directory is added
+                       to its `STORE_DIRS`
   mantra-plot-spec     `mantra.plot-spec/v1alpha2` (#87, docs/plotting.md): tables with record identity, layers
                        (geometry, mapping, role, recorded stat, interval definition with its qualification),
                        scales, facets, notes, provenance, versioned extensions refused by name; v1alpha1 a

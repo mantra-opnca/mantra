@@ -182,6 +182,20 @@ reachability from refs, comparisons, decisions and active job leases, has a dry 
 payload another reference still needs, and records what it removed as a seventh payload state,
 **collected** (section 18).
 
+**Finding projects (issue #467).** `mantra project find DIR [--max-depth N]` lists the projects at and
+under a directory as a `mantra.project-find/v1alpha1`, by path, so that a frontend does not encode this
+layout. Each has its path, id, name and layout version, the generation of `refs.json` (which every
+change of a name raises) and the count of every manifest kind, under the names `project ls --kind`
+takes.
+
+- A project's own directories (`objects`, `manifests`, `jobs`, `steps`, `index`, `cache`) are not
+  searched. Any other directory inside it is, so a nested project is found.
+- An archive also holds a `project.json`; a directory with an `archive.json` is skipped whole.
+  Symbolic links are not followed.
+- A project of another layout, or one whose files do not read, is listed with `opens: false`, the reason
+  and what its `project.json` says; its generation and counts are null, never zero.
+- A directory that cannot be read is listed under `unread`, since a project below it is not found.
+
 ## 9. The copyable step directory
 
 An external project manager, or a plain recursive copy, duplicates a

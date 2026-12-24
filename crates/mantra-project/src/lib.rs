@@ -16,6 +16,7 @@ pub mod comparison;
 pub mod correction;
 pub mod decision;
 pub mod figures;
+pub mod find;
 pub mod fingerprint;
 pub mod fixtures;
 pub mod gc;
@@ -52,6 +53,7 @@ pub use figures::{
     FigureManifest, Lifecycle, Plotset, ThemeRecord, FIGURE_LIST_SCHEMA, FIGURE_SCHEMA,
     PLOTSET_SCHEMA, THEME_RECORD_SCHEMA,
 };
+pub use find::{find_projects, FoundProject, ProjectFind, PROJECT_FIND_SCHEMA};
 pub use fingerprint::{analysis_fingerprint, ResolvedAnalysis, FINGERPRINT_PREFIX};
 pub use gc::{collect, plan_collection, GcOptions, GcReport, PROJECT_GC_SCHEMA};
 pub use identity::{content_id, Digest, IdKind};

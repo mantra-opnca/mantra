@@ -315,6 +315,18 @@ pub enum ProjectCommand {
         #[arg(long)]
         rederive: bool,
     },
+    /// Lists the projects at and under a directory (`mantra.project-find/v1alpha1`): each one's
+    /// path, id, name, layout version, refs generation and counts of manifests by kind. A
+    /// project's own directories (objects, manifests, jobs, steps) are not searched, others inside
+    /// it are; archives and symbolic links are skipped. A project this version does not open is
+    /// listed with the reason, and does not change the exit.
+    Find {
+        /// The directory to search.
+        dir: PathBuf,
+        /// How many directories below DIR to search (0: DIR alone); all of them when absent.
+        #[arg(long)]
+        max_depth: Option<usize>,
+    },
     /// Lists the project: its identity, its refs and every manifest by kind.
     Ls {
         #[arg(long)]
@@ -767,6 +779,7 @@ impl ProjectCommand {
             Self::RecordAttempt { .. } => "project-record-attempt",
             Self::Materialize { .. } => "project-materialize",
             Self::Verify { .. } => "project-verify",
+            Self::Find { .. } => "project-find",
             Self::Ls { .. } => "project-ls",
             Self::Show { .. } => "project-show",
             Self::Artifact { .. } => "project-artifact",
@@ -1746,6 +1759,10 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             if !report.valid {
                 return Ok(Exit::Failure);
             }
+        }
+        ProjectCommand::Find { dir, max_depth } => {
+            let found = project::find_projects(&dir, max_depth).map_err(anyhow::Error::msg)?;
+            print(ctx, &found)?;
         }
         ProjectCommand::Ls { project, kind } => {
             let store = open(&project)?;

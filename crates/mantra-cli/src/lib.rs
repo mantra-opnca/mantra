@@ -10933,6 +10933,7 @@ mod tests {
             "project materialize",
             "project verify",
             "project ls",
+            "project find",
             "project show",
             "project compare",
             "project decide",
