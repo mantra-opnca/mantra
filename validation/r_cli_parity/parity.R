@@ -1820,6 +1820,14 @@ parity_cases <- function() {
       function(out) mantra::mantra_project_ls(project = store),
       function(out) c("project", "ls", "--project", store),
       report = "stdout"),
+    case("project find", "project find",
+      function(out) mantra::mantra_project_find(dir = dirname(store), max_depth = 2),
+      function(out) c("project", "find", dirname(store), "--max-depth", "2"),
+      report = "stdout"),
+    case("project starter-kinds", "project starter-kinds",
+      function(out) mantra::mantra_project_starter_kinds(),
+      function(out) c("project", "starter-kinds"),
+      report = "stdout"),
     case("project show", "project show",
       function(out) mantra::mantra_project_show(project = store, id = "base", payloads = TRUE),
       function(out) c("project", "show", "--project", store, "base", "--payloads"),
@@ -2059,7 +2067,7 @@ run_parity <- function(root, cli) {
   stateful_project <- setdiff(
     commands[startsWith(commands, "project ")],
     c("project ls", "project show", "project verify", "project runs", "project lineage",
-      "project stale", "project extract")
+      "project stale", "project extract", "project find", "project starter-kinds")
   )
   stateful_jobs <- setdiff(commands[startsWith(commands, "job ")], c("job list", "job status"))
   left_out <- c("schema", commands[interactive], stateful_project, stateful_jobs,
