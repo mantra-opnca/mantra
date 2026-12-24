@@ -164,13 +164,35 @@ pub fn validate_population_size(
 /// Whether a request moves no parameter: the importance-sampling evaluation, and a trained
 /// encoder read with no iterations. Such a request has a value for any number of subjects, so
 /// [`validate_population_size`] is not asked of it, by its stage or by a request's preview.
-pub fn moves_no_parameter(optimizer: crate::OptimizerKind, config: &FitConfig) -> bool {
+pub(crate) fn moves_no_parameter(optimizer: crate::OptimizerKind, config: &FitConfig) -> bool {
     let reads_an_encoder = config
         .variational
         .as_ref()
         .is_some_and(|rules| rules.iterations == 0);
     optimizer == crate::OptimizerKind::ImportanceSampling
         || (optimizer == crate::OptimizerKind::Variational && reads_an_encoder)
+}
+
+/// Whether [`validate_population_size`] is asked of this request, by its stage and by its preview
+/// alike. Beside the requests that move no parameter it is not asked of a SAEM stage that
+/// evaluates no marginal objective, nor of a variational run whose Omega is diagonal: neither
+/// steps on an objective that falls without bound as a variance goes to zero, and a diagonal
+/// Omega's variances are each estimated from every subject (issue #448's 62 variances over eight
+/// subjects). A variational run with a free covariance is still asked.
+pub fn asks_population_size(
+    optimizer: crate::OptimizerKind,
+    config: &FitConfig,
+    initial: &ExecutableModelPlan,
+) -> bool {
+    use crate::OptimizerKind;
+    let sampled_only = optimizer == OptimizerKind::Saem
+        && config
+            .saem
+            .as_ref()
+            .is_some_and(|rules| !rules.marginal_evaluation);
+    let diagonal_bound = optimizer == OptimizerKind::Variational
+        && initial.omega_coordinate_dimension() == initial.omega_free_dimension();
+    !(moves_no_parameter(optimizer, config) || sampled_only || diagonal_bound)
 }
 
 impl<'a> FitRunContext<'a> {

@@ -600,9 +600,11 @@ fn starts(
     policy.retain_conditional_covariance = true;
     policy.capture_subject_failures = true;
     policy.retry_captured_subjects = true;
-    let evaluation = crate::run_context::FitRunContext::start(plan, population, &policy, config)?
-        .evaluation
-        .clone();
+    // It moves nothing: the stage has asked the population's size already.
+    let evaluation =
+        crate::run_context::FitRunContext::start_evaluation(plan, population, &policy, config)?
+            .evaluation
+            .clone();
     let mut failures = Vec::new();
     let mut found = Vec::with_capacity(population.subjects.len());
     for subject in &population.subjects {
@@ -709,8 +711,8 @@ fn fit_in_region(
     }
     let rules = config.variational.clone().unwrap_or_default();
     rules.validate(k)?;
-    // A trained encoder read for new subjects moves nothing, and takes any number of them.
-    if !crate::run_context::moves_no_parameter(OptimizerKind::Variational, config) {
+    // Not asked of a trained encoder read for new subjects, nor of a diagonal Omega.
+    if crate::run_context::asks_population_size(OptimizerKind::Variational, config, initial) {
         crate::run_context::validate_population_size(initial, population, config)?;
     }
     let uses_closed_form = matches!(

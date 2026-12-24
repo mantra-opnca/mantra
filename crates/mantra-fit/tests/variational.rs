@@ -637,3 +637,37 @@ fn a_request_that_cannot_run_is_refused_by_name() {
     })
     .contains("closed-form Omega update"));
 }
+
+/// Each variance of a diagonal Omega is estimated from every subject, so fewer subjects than
+/// effects can be fitted (issue #448's 62 variances over eight subjects); a free covariance over as
+/// few is still refused.
+#[test]
+fn a_diagonal_omega_is_fitted_from_fewer_subjects_than_it_has_effects() {
+    let correlated = plan(LMM_MODEL);
+    let mut one = lmm_data(4).1;
+    one.subjects.truncate(1);
+    let rules = VariationalPolicy {
+        iterations: 3,
+        ..VariationalPolicy::default()
+    };
+    let run = |plan: &mantra_model::ExecutableModelPlan| {
+        fit_variational(
+            plan,
+            &one,
+            &RuntimePolicy::default(),
+            &config(rules.clone()),
+        )
+    };
+    let error = run(&correlated).unwrap_err().to_string();
+    assert!(error.contains("only 1 subjects"), "{error}");
+
+    let mut model = correlated.model.clone();
+    let block = &mut model.random_effects[0];
+    (block.covariance[0][1], block.covariance[1][0]) = (0.0, 0.0);
+    block.structure = Some(mantra_model::CovarianceStructure::BlockDiagonal {
+        blocks: block.effects.iter().map(|e| vec![e.clone()]).collect(),
+    });
+    let result = run(&model.compile().unwrap()).unwrap();
+    assert_eq!(result.posteriors.len(), 1);
+    assert!(result.objective.is_some_and(f64::is_finite));
+}
