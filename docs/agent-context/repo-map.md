@@ -223,7 +223,10 @@ crates/
                        docs/plotting.md section 6; `validation/plotsets`); `starter-plotset --kind
                        fit-diagnostics|covariate-frem|covariate-search` (#380) writes a plotset from the
                        project's runs and lists what the inputs cannot supply in `omitted`, never silently
-                       (`validation/covariate_plotset`, `tests/covariate_plotset_cli.rs`)
+                       (`validation/covariate_plotset`, `tests/covariate_plotset_cli.rs`), and `starter-kinds`
+                       lists the kinds and inputs from the one table the starters refuse by; a rendering's
+                       `--bind` (#466) is recorded in `plotset.bindings`, part of what makes a figure
+                       current, so each set of bindings has its own line of figures
   mantra-plot-spec     `mantra.plot-spec/v1alpha2` (#87, docs/plotting.md): tables with record identity, layers
                        (geometry, mapping, role, recorded stat, interval definition with its qualification),
                        scales, facets, notes, provenance, versioned extensions refused by name; v1alpha1 a

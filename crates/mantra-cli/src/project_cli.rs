@@ -602,7 +602,15 @@ pub enum ProjectCommand {
         /// Record new figures even where nothing changed.
         #[arg(long)]
         force: bool,
+        /// Read a source of the plotset from another run in this rendering (repeatable). The
+        /// figures record it, and supersede only figures of the same plot under the same bindings.
+        #[arg(long = "bind", value_name = "SOURCE=RUN|ATTEMPT|REF")]
+        bindings: Vec<String>,
     },
+    /// Lists the kinds of starter plotset (`mantra.starter-kinds/v1alpha1`): the figures each
+    /// draws, the inputs `starter-plotset --kind` reads for it, which of them it needs, the
+    /// plotset source each is bound to and the plotset's default name.
+    StarterKinds {},
     /// Writes a starter plotset from runs of the project (each an attempt, run or ref name).
     /// `fit-diagnostics` (the default): the diagnostic figures a fit's run holds the artifacts
     /// for, and with `--simulation` and `--vpc-request` a VPC. `covariate-frem`: a FREM report's
@@ -780,6 +788,7 @@ impl ProjectCommand {
             Self::ValidatePlotset { .. } => "project-validate-plotset",
             Self::AddPlotset { .. } => "project-add-plotset",
             Self::RenderPlotset { .. } => "project-render-plotset",
+            Self::StarterKinds {} => "project-starter-kinds",
             Self::StarterPlotset { .. } => "project-starter-plotset",
             Self::Figures { .. } => "project-figures",
             Self::FigureStatus { .. } => "project-figure-status",
@@ -1583,8 +1592,10 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             theme_patch,
             export_dir,
             force,
+            bindings,
         } => {
             let store = open(&project)?;
+            let bindings = crate::figure_cli::parse_bindings(&store, &bindings)?;
             let id = store.resolve(&plotset).map_err(anyhow::Error::msg)?;
             let theme_patches = theme_patch
                 .iter()
@@ -1603,6 +1614,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                     theme_patches,
                     export_dir,
                     force,
+                    bindings,
                 },
                 &recorder(ctx.frontend),
             )?;
@@ -1611,6 +1623,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                 return Ok(Exit::Failure);
             }
         }
+        ProjectCommand::StarterKinds {} => print(ctx, &crate::figure_cli::starter_kinds())?,
         ProjectCommand::StarterPlotset {
             project,
             kind,
@@ -1625,20 +1638,13 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             plotset_name,
             output,
         } => {
-            use crate::figure_cli::{StarterInputs, StarterKind};
+            use crate::figure_cli::StarterInputs;
             let store = open(&project)?;
             let request: Option<serde_json::Value> = match &vpc_request {
                 Some(path) => Some(super::read_json(path)?),
                 None => None,
             };
-            let plotset_name = plotset_name.unwrap_or_else(|| {
-                match kind {
-                    StarterKind::FitDiagnostics => "diagnostics",
-                    StarterKind::CovariateFrem => "covariates-frem",
-                    StarterKind::CovariateSearch => "covariates-search",
-                }
-                .to_string()
-            });
+            let plotset_name = plotset_name.unwrap_or_else(|| kind.plotset_name().to_string());
             let plotset = crate::figure_cli::starter_plotset(
                 &store,
                 &plotset_name,

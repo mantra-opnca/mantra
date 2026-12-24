@@ -1307,6 +1307,12 @@ PFIM; issue #49)",
             figure_cli::PLOTSET_RENDER_SCHEMA,
             "MANTRA plotset rendering",
         ),
+        reg_unread::<figure_cli::StarterKinds>(
+            Role::Output,
+            "starter-kinds",
+            figure_cli::STARTER_KINDS_SCHEMA,
+            "MANTRA starter plotset kinds",
+        ),
         reg_unread::<figure_cli::FigureVerification>(
             Role::Output,
             "figure-verification",

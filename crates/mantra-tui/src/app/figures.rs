@@ -93,6 +93,7 @@ impl App {
                     theme_patches: Vec::new(),
                     export_dir: None,
                     force: false,
+                    bindings: Default::default(),
                 },
                 &self.recorder(),
             )
@@ -104,8 +105,13 @@ impl App {
         }
         let mut entries = Vec::new();
         for plot in &plotset.plots {
-            let current = project::figures::current_figure(&store, &plotset.name, &plot.name)
-                .map_err(|e| format!("plotset: {e}"))?;
+            let current = project::figures::current_figure(
+                &store,
+                &plotset.name,
+                &plot.name,
+                &Default::default(),
+            )
+            .map_err(|e| format!("plotset: {e}"))?;
             entries.push((plot.name.clone(), current.map(|f| f.figure_id)));
         }
         let status = self.show_figure(FigureState {

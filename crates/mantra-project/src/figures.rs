@@ -921,6 +921,11 @@ pub struct FigurePlot {
     pub plotset_id: String,
     pub plotset_name: String,
     pub plot: String,
+    /// The sources the rendering bound to another run than the plotset's rule gives
+    /// (`render-plotset --bind`, issue #466), each by the rule it was bound with; only those this
+    /// plot reads. A plot has one line of figures per set of bindings.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bindings: BTreeMap<String, SourceRule>,
 }
 
 /// The theme a figure was drawn under, resolved through its patches.
@@ -1160,22 +1165,23 @@ pub fn superseded_by(figures: &[FigureManifest]) -> BTreeMap<String, Vec<String>
     out
 }
 
-/// The current figure of a plot: the most recently recorded figure of a plot of that name in a
-/// plotset of that name that no figure supersedes.
+/// The current figure of a plot under `bindings`: the most recently recorded figure of a plot of
+/// that name, in a plotset of that name, drawn under the same source bindings (none: the
+/// plotset's own sources), that no figure supersedes.
 pub fn current_figure(
     store: &Store,
     plotset_name: &str,
     plot: &str,
+    bindings: &BTreeMap<String, SourceRule>,
 ) -> Result<Option<FigureManifest>> {
     let figures = all_figures(store)?;
     let later = superseded_by(&figures);
     Ok(figures
         .into_iter()
         .filter(|f| {
-            f.plotset
-                .as_ref()
-                .is_some_and(|p| p.plotset_name == plotset_name && p.plot == plot)
-                && !later.contains_key(&f.figure_id)
+            f.plotset.as_ref().is_some_and(|p| {
+                p.plotset_name == plotset_name && p.plot == plot && p.bindings == *bindings
+            }) && !later.contains_key(&f.figure_id)
         })
         .max_by(|a, b| {
             (a.recorded_at.as_str(), a.figure_id.as_str())
@@ -1235,6 +1241,23 @@ pub fn figure_of_bytes(
         }
     }
     Ok(None)
+}
+
+/// The rule a binding's text means (`--bind SOURCE=RUN|ATTEMPT|REF`): a run by its `run-` id, a
+/// ref by its name, an attempt otherwise. A ref stays a ref, so a later rendering under the same
+/// binding follows it; anything the project does not hold is refused by name.
+pub fn binding_rule(store: &Store, source: &str, text: &str) -> Result<SourceRule> {
+    let rule = if text.starts_with("run-") {
+        SourceRule::Run { run: text.into() }
+    } else if store.refs()?.refs.contains_key(text) {
+        SourceRule::Ref { name: text.into() }
+    } else {
+        SourceRule::Attempt {
+            attempt: text.into(),
+        }
+    };
+    resolve_source(store, source, &rule)?;
+    Ok(rule)
 }
 
 /// Resolves a source rule to the run it reads now: a pinned run or attempt as it is, a ref to
@@ -1388,6 +1411,9 @@ pub struct FigureRow {
     pub plotset: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plot: Option<String>,
+    /// The sources the figure's rendering bound to other runs (`render-plotset --bind`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bindings: BTreeMap<String, SourceRule>,
     pub lifecycle: Lifecycle,
     pub recorded_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1429,6 +1455,11 @@ pub fn figure_list(store: &Store, all: bool) -> Result<FigureList> {
             builder: f.builder.clone(),
             plotset: f.plotset.as_ref().map(|p| p.plotset_name.clone()),
             plot: f.plotset.as_ref().map(|p| p.plot.clone()),
+            bindings: f
+                .plotset
+                .as_ref()
+                .map(|p| p.bindings.clone())
+                .unwrap_or_default(),
             lifecycle: f.lifecycle,
             recorded_at: f.recorded_at.clone(),
             supersedes: f.supersedes.clone(),

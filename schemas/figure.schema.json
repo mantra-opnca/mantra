@@ -147,6 +147,13 @@
       "additionalProperties": false,
       "description": "The plotset and plot a figure was drawn for.",
       "properties": {
+        "bindings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SourceRule"
+          },
+          "description": "The sources the rendering bound to another run than the plotset's rule gives\n(`render-plotset --bind`, issue #466), each by the rule it was bound with; only those this\nplot reads. A plot has one line of figures per set of bindings.",
+          "type": "object"
+        },
         "plot": {
           "type": "string"
         },

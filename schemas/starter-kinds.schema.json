@@ -1,0 +1,95 @@
+{
+  "$defs": {
+    "StarterInput": {
+      "description": "One input of a starter plotset, as `mantra project starter-plotset` takes it.",
+      "properties": {
+        "description": {
+          "description": "What it is.",
+          "type": "string"
+        },
+        "flag": {
+          "description": "The flag that gives it (`--fit`).",
+          "type": "string"
+        },
+        "required": {
+          "description": "Whether the starter is refused without it. An optional input's figures are otherwise\nlisted in the plotset's `omitted`.",
+          "type": "boolean"
+        },
+        "source": {
+          "description": "The plotset source the run is bound to, which `render-plotset --bind` names; absent for an\ninput that is a document.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "together_with": {
+          "description": "Flags given with it or not at all.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "flag",
+        "required",
+        "description"
+      ],
+      "type": "object"
+    },
+    "StarterKindEntry": {
+      "description": "One kind of starter plotset and what it is written from.",
+      "properties": {
+        "default": {
+          "description": "Whether it is the kind without `--kind`.",
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/StarterInput"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "description": "The value `--kind` takes.",
+          "type": "string"
+        },
+        "plotset_name": {
+          "description": "The plotset's name without `--plotset-name`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "default",
+        "description",
+        "plotset_name",
+        "inputs"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.starter-kinds/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "`mantra project starter-kinds`: every starter plotset with the inputs it reads.",
+  "properties": {
+    "kinds": {
+      "items": {
+        "$ref": "#/$defs/StarterKindEntry"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.starter-kinds/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "kinds"
+  ],
+  "title": "MANTRA starter plotset kinds",
+  "type": "object"
+}

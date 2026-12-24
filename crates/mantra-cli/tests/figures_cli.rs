@@ -841,3 +841,279 @@ fn a_plotset_draws_a_simulation_over_parameter_uncertainty() {
     assert_eq!(rendered["written"], 3, "{rendered}");
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// Issue #466: one recorded plotset drawn on other runs, each set of bindings with a line of
+/// figures of its own.
+#[test]
+fn a_plotset_bound_to_another_run_keeps_its_own_line_of_figures() {
+    let (dir, project) = project("bind");
+    let p = s(&project);
+    let golden = root().join("validation/plotting/fixtures/golden_bundle");
+    let other = dir.join("other-simulation");
+    let output = mantra(&[
+        "simulate",
+        &s(&golden.join("model/package.json")),
+        &s(&golden.join("events.json")),
+        "--fit",
+        &s(&golden),
+        "--replicates",
+        "20",
+        "--seed",
+        "466",
+        "--bundle",
+        &s(&other),
+    ]);
+    assert!(output.status.success());
+    let attempt = json_of(&[
+        "project",
+        "record-attempt",
+        "--project",
+        &p,
+        "--bundle",
+        &s(&other),
+        "--name",
+        "other",
+    ]);
+    let mut plotset = json!({
+        "schema_version": "mantra.plotset/v1alpha1",
+        "name": "shelf",
+        "formats": ["svg"],
+        "sources": {
+            "fit": {"kind": "ref", "name": "fit"},
+            "sim": {"kind": "ref", "name": "sim"}
+        },
+        "plots": [
+            {"name": "simulated", "builder": "simulation", "arguments": [{"source": "sim"}]},
+            {"name": "trace", "builder": "trace", "arguments": [{"source": "fit"}]}
+        ]
+    });
+    let record = |document: &Value, name: &str| {
+        let path = dir.join(format!("{name}.json"));
+        fs::write(&path, document.to_string()).unwrap();
+        json_of(&[
+            "project",
+            "add-plotset",
+            "--project",
+            &p,
+            &s(&path),
+            "--name",
+            name,
+        ]);
+    };
+    record(&plotset, "shelf");
+    let render = |extra: &[&str]| {
+        let mut args = vec!["project", "render-plotset", "--project", &p, "shelf"];
+        args.extend_from_slice(extra);
+        json_of(&args)
+    };
+    let shown = |id: &Value| manifest(&["project", "show", "--project", &p, id.as_str().unwrap()]);
+
+    let own = render(&[]);
+    assert_eq!(own["written"], 2, "{own}");
+    let own_figure = shown(&own["plots"][0]["figure_id"]);
+    // A figure of the plotset's own sources says nothing of bindings, so recorded ids hold.
+    assert!(own_figure["plotset"].get("bindings").is_none());
+
+    // Bound, only the plot that reads the source is another figure, and it supersedes nothing.
+    let bound = render(&["--bind", "sim=other"]);
+    assert_eq!(
+        (&bound["written"], &bound["unchanged"]),
+        (&json!(1), &json!(1)),
+        "{bound}"
+    );
+    assert!(bound["plots"][0]
+        .get("supersedes")
+        .is_none_or(Value::is_null));
+    let bound_id = bound["plots"][0]["figure_id"].clone();
+    let figure = shown(&bound_id);
+    assert_eq!(
+        figure["plotset"]["bindings"],
+        json!({"sim": {"kind": "ref", "name": "other"}})
+    );
+    assert_ne!(
+        figure["sources"][0]["run_id"], own_figure["sources"][0]["run_id"],
+        "{figure}"
+    );
+
+    // Neither rendering disturbs the other's current figures.
+    assert_eq!(render(&[])["unchanged"], 2);
+    assert_eq!(render(&["--bind", "sim=other"])["unchanged"], 2);
+    // The plotset's own rule given again is no binding.
+    assert_eq!(render(&["--bind", "sim=sim"])["unchanged"], 2);
+    // The same run by its attempt is another rule, with a line of its own.
+    let id = attempt["attempt_id"].as_str().unwrap();
+    let by_attempt = render(&["--bind", &format!("sim={id}")]);
+    assert_eq!(by_attempt["written"], 1, "{by_attempt}");
+
+    // Drawn again, a bound figure supersedes the figure of its own bindings alone.
+    let again = render(&["--bind", "sim=other", "--plot", "simulated", "--force"]);
+    assert_eq!(again["plots"][0]["supersedes"], bound_id, "{again}");
+    let listed = json_of(&["project", "figures", "--project", &p]);
+    let current: Vec<&Value> = listed["figures"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["plot"] == "simulated")
+        .collect();
+    assert_eq!(current.len(), 3, "{listed}");
+    assert_eq!(
+        current
+            .iter()
+            .filter(|f| f.get("bindings").is_none())
+            .count(),
+        1,
+        "{listed}"
+    );
+    // A move forward keeps the bindings.
+    let moved = json_of(&[
+        "project",
+        "figure-status",
+        "--project",
+        &p,
+        again["plots"][0]["figure_id"].as_str().unwrap(),
+        "--to",
+        "reviewed",
+    ]);
+    assert_eq!(moved["plotset"]["bindings"], figure["plotset"]["bindings"]);
+    let verified = json_of(&["project", "verify-figure", "--project", &p]);
+    assert_eq!(verified["valid"], true, "{verified}");
+
+    // Every refusal names what is wrong, and draws nothing.
+    let refused = |bind: &[&str]| {
+        let mut args = vec!["project", "render-plotset", "--project", &p, "shelf"];
+        for b in bind {
+            args.extend_from_slice(&["--bind", b]);
+        }
+        failure(&args)
+    };
+    let text = refused(&["simulation=other"]);
+    assert!(
+        text.contains("declares no source `simulation` to bind (it has fit, sim)"),
+        "{text}"
+    );
+    assert!(refused(&["sim=other", "sim=sim"]).contains("names the source `sim` twice"));
+    assert!(refused(&["sim"]).contains("is not SOURCE=RUN|ATTEMPT|REF"));
+    assert!(refused(&["sim=nowhere"]).contains("nowhere"));
+
+    // A plotset with a destination of its own is never overwritten by a bound rendering.
+    plotset["name"] = json!("placed");
+    plotset["destination"] = json!("figures");
+    record(&plotset, "placed");
+    let text = failure(&[
+        "project",
+        "render-plotset",
+        "--project",
+        &p,
+        "placed",
+        "--bind",
+        "sim=other",
+    ]);
+    assert!(text.contains("give --export-dir"), "{text}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Issue #466: the starter kinds with the inputs each reads, and the starters' own refusals read
+/// from the same table.
+#[test]
+fn the_starter_kinds_are_listed_with_the_inputs_the_starters_hold_to() {
+    let listed = json_of(&["project", "starter-kinds"]);
+    assert_eq!(listed["schema_version"], "mantra.starter-kinds/v1alpha1");
+    let kinds = listed["kinds"].as_array().unwrap();
+    let names: Vec<&str> = kinds.iter().map(|k| k["kind"].as_str().unwrap()).collect();
+    assert_eq!(
+        names,
+        ["fit-diagnostics", "covariate-frem", "covariate-search"]
+    );
+    let defaults: Vec<&Value> = kinds.iter().map(|k| &k["plotset_name"]).collect();
+    assert_eq!(
+        defaults,
+        ["diagnostics", "covariates-frem", "covariates-search"]
+    );
+    assert_eq!(kinds[0]["default"], true);
+
+    let (dir, project) = project("kinds");
+    let p = s(&project);
+    let every = [
+        "--fit",
+        "--simulation",
+        "--vpc-request",
+        "--frem-report",
+        "--search",
+        "--refit",
+        "--refit-simulation",
+        "--full-model",
+    ];
+    let request = s(&root().join("validation/vpc/fixtures/requests/vpc.json"));
+    for kind in kinds {
+        let name = kind["kind"].as_str().unwrap();
+        assert!(!kind["description"].as_str().unwrap().is_empty());
+        let inputs = kind["inputs"].as_array().unwrap();
+        let flags: Vec<&str> = inputs.iter().map(|i| i["flag"].as_str().unwrap()).collect();
+        let start = [
+            "project",
+            "starter-plotset",
+            "--project",
+            &p,
+            "--kind",
+            name,
+        ];
+        // Without its required input a starter is refused by the flag the table marks.
+        let required: Vec<&str> = inputs
+            .iter()
+            .filter(|i| i["required"] == true)
+            .map(|i| i["flag"].as_str().unwrap())
+            .collect();
+        assert_eq!(required.len(), 1);
+        let text = failure(&start);
+        assert!(
+            text.contains(&format!("a `{name}` starter needs {}", required[0])),
+            "{text}"
+        );
+        // A flag the table does not list is refused; one it lists is not refused for that.
+        for flag in every {
+            let mut args = start.to_vec();
+            for given in [flag, required[0]] {
+                if !args.contains(&given) {
+                    args.extend_from_slice(&[given, "nowhere"]);
+                }
+            }
+            if flag.contains("simulation") {
+                args.extend_from_slice(&["--vpc-request", &request]);
+            }
+            if flag == "--vpc-request" {
+                let at = args.iter().position(|a| *a == flag).unwrap();
+                args[at + 1] = &request;
+            }
+            let text = failure(&args);
+            assert_eq!(
+                text.contains(&format!("{flag} is not read by a `{name}` starter")),
+                !flags.contains(&flag),
+                "{name} {flag}: {text}"
+            );
+        }
+    }
+
+    // The source an input names is the source the starter writes, so `--bind` can name it.
+    let plotset = json_of(&[
+        "project",
+        "starter-plotset",
+        "--project",
+        &p,
+        "--fit",
+        "fit",
+        "--simulation",
+        "sim",
+        "--vpc-request",
+        &request,
+    ]);
+    let written: Vec<&String> = plotset["sources"].as_object().unwrap().keys().collect();
+    let mut named: Vec<&str> = kinds[0]["inputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|i| i.get("source").and_then(Value::as_str))
+        .collect();
+    named.sort_unstable();
+    assert_eq!(written, named);
+    let _ = fs::remove_dir_all(&dir);
+}

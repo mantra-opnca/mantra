@@ -1166,6 +1166,16 @@ supersedes it. A plot that cannot be drawn is reported `failed` with its reason,
 placeholder, and the others are drawn; the exit is 1 when one failed. `--export-dir` (or the plotset's
 destination) also writes each export as `<plot>.<svg|png>`.
 
+`render-plotset --bind SOURCE=RUN|ATTEMPT|REF` (repeatable, issue #466) reads a source of the plotset
+from another run in that rendering, so one recorded plotset serves several runs. Each figure records the
+bindings of the sources its plot reads (`plotset.bindings`, absent where there are none, listed by
+`figures`), and they are part of what makes a figure current: a rendering supersedes, or finds
+unchanged, only the plot's figure under the same bindings. A binding is compared as it was given, so a
+ref stays a ref and a later rendering follows it, and the same run named by its attempt is another
+binding. The plotset's own rule given again is no binding. A source the plotset does not declare, or one
+bound twice, is refused, and so is a bound rendering of a plotset that has a destination without an
+`--export-dir`, since it would replace the plotset's own files.
+
 A figure moves forward only, draft to reviewed to final (`mantra project figure-status FIGURE --to
 reviewed|final --note ...`): the move draws the figure again under the new state, whose footer and
 watermark change, and records it as a figure superseding the one moved. A move backward, or of a figure
@@ -1185,7 +1195,10 @@ supersession.
 `mantra project starter-plotset --kind K` writes a plotset from runs the project holds, each named by
 attempt, run or ref. A plot whose inputs are absent is not left out silently: it is an entry of the
 plotset's `omitted` with the reason, repeated by `validate-plotset` and by `render-plotset` (as a
-warning and in its report).
+warning and in its report). `mantra project starter-kinds` (`mantra.starter-kinds/v1alpha1`) lists the
+kinds, each with its default plotset name and its inputs: the flag, whether it is required, the plotset
+source it becomes (the name `--bind` takes) and the flags it goes with. The starters' own refusals read
+the same table.
 
 | `--kind` | Inputs | Plots |
 |---|---|---|

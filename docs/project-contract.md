@@ -719,7 +719,10 @@ shown by `project show`, verified by `project verify` (a figure's objects resolv
 states, its runs, plotset and superseded figure present; a plotset's pinned runs and attempts, theme
 record and superseded plotset present) and carried by an archive. A plotset records the theme record it
 names by id, never by name; a source rule that is a query (`ref`, `latest`) is resolved only when the
-plotset is rendered, and the figure records the run it gave.
+plotset is rendered, and the figure records the run it gave. A
+rendering may read a source from another run (`render-plotset --bind`, issue #466): the figure's
+`plotset.bindings` then holds that rule under the source's name, part of its id and absent otherwise, so an
+earlier figure keeps its id. A figure is current among those of its plotset, plot and bindings.
 
 Nothing in a figure is overwritten. A new rendering of a plot that changed, or a lifecycle move
 (draft, reviewed, final; forward only), is a new figure whose `supersedes` names the one before, which

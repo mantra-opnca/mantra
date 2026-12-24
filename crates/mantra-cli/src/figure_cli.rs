@@ -29,6 +29,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub const PLOTSET_RENDER_SCHEMA: &str = "mantra.plotset-render/v1alpha1";
+pub const STARTER_KINDS_SCHEMA: &str = "mantra.starter-kinds/v1alpha1";
 pub const PLOTSET_CHECK_SCHEMA: &str = "mantra.plotset-check/v1alpha1";
 pub const FIGURE_VERIFICATION_SCHEMA: &str = "mantra.figure-verification/v1alpha1";
 pub const FIGURE_RESOLUTION_SCHEMA: &str = "mantra.figure-resolution/v1alpha1";
@@ -479,6 +480,29 @@ pub struct RenderOptions {
     pub export_dir: Option<PathBuf>,
     /// Record a new figure even where the current one shows the same thing the same way.
     pub force: bool,
+    /// Sources read from another run in this rendering, by name; the plotset's rule otherwise.
+    pub bindings: BTreeMap<String, figures::SourceRule>,
+}
+
+/// The `--bind SOURCE=RUN|ATTEMPT|REF` entries as rules. A source bound twice or an entry with no
+/// `=` is refused; whether the plotset declares the source is `render_plotset`'s to say.
+pub fn parse_bindings(
+    store: &Store,
+    entries: &[String],
+) -> Result<BTreeMap<String, figures::SourceRule>> {
+    let mut out = BTreeMap::new();
+    for entry in entries {
+        let (source, target) = entry
+            .split_once('=')
+            .filter(|(source, target)| !source.is_empty() && !target.is_empty())
+            .ok_or_else(|| anyhow!("--bind `{entry}` is not SOURCE=RUN|ATTEMPT|REF"))?;
+        let rule =
+            figures::binding_rule(store, source, target).map_err(|e| anyhow!("--bind: {e}"))?;
+        if out.insert(source.to_string(), rule).is_some() {
+            bail!("--bind names the source `{source}` twice");
+        }
+    }
+    Ok(out)
 }
 
 #[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
@@ -763,9 +787,14 @@ fn render_plot(
         .cloned()
         .collect();
     let mut sources = BTreeMap::new();
+    let mut bindings = BTreeMap::new();
     for name in source_names(&all_arguments) {
-        let resolved = figures::resolve_source(store, &name, &plotset.sources[&name])
-            .map_err(anyhow::Error::msg)?;
+        let bound = options.bindings.get(&name);
+        if let Some(rule) = bound {
+            bindings.insert(name.clone(), rule.clone());
+        }
+        let rule = bound.unwrap_or(&plotset.sources[&name]);
+        let resolved = figures::resolve_source(store, &name, rule).map_err(anyhow::Error::msg)?;
         sources.insert(name, resolved);
     }
     rendering.sources = sources.values().cloned().collect();
@@ -868,8 +897,8 @@ fn render_plot(
     let comparisons: Vec<ComparisonStanding> =
         figures::comparison_standings(store, &attempts).map_err(anyhow::Error::msg)?;
     let defaults = RenderSettings::default();
-    let current =
-        figures::current_figure(store, &plotset.name, &plot.name).map_err(anyhow::Error::msg)?;
+    let current = figures::current_figure(store, &plotset.name, &plot.name, &bindings)
+        .map_err(anyhow::Error::msg)?;
     let mut figure = FigureManifest {
         schema_version: FIGURE_SCHEMA.into(),
         figure_id: String::new(),
@@ -879,6 +908,7 @@ fn render_plot(
             plotset_id: plotset.plotset_id.clone(),
             plotset_name: plotset.name.clone(),
             plot: plot.name.clone(),
+            bindings,
         }),
         sources: resolved_sources,
         arguments: placeholders(&plot.arguments),
@@ -998,6 +1028,43 @@ pub fn render_plotset(
     let checked = check_plotset(&plotset);
     if !checked.valid {
         bail!("the plotset is invalid: {}", checked.problems.join("; "));
+    }
+    for source in options.bindings.keys() {
+        if !plotset.sources.contains_key(source) {
+            bail!(
+                "plotset {} declares no source `{source}` to bind (it has {})",
+                plotset.name,
+                plotset
+                    .sources
+                    .keys()
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        }
+    }
+    // A binding that says what the plotset says is no binding: the figures are the plotset's own.
+    let options = &RenderOptions {
+        plots: options.plots.clone(),
+        theme_patches: options.theme_patches.clone(),
+        export_dir: options.export_dir.clone(),
+        force: options.force,
+        bindings: options
+            .bindings
+            .iter()
+            .filter(|(source, rule)| plotset.sources[*source] != **rule)
+            .map(|(source, rule)| (source.clone(), rule.clone()))
+            .collect(),
+    };
+    if let (None, Some(destination), false) = (
+        &options.export_dir,
+        &plotset.destination,
+        options.bindings.is_empty(),
+    ) {
+        bail!(
+            "plotset {} writes its own figures to `{destination}`; give --export-dir so that a rendering with --bind does not replace them",
+            plotset.name
+        );
     }
     let destination = match (&options.export_dir, &plotset.destination) {
         (Some(dir), _) => Some(dir.clone()),
@@ -1679,19 +1746,224 @@ impl<'a> Starter<'a> {
     }
 }
 
-fn needed<'i>(value: &'i Option<String>, kind: &str, flag: &str) -> Result<&'i str> {
-    value
-        .as_deref()
-        .ok_or_else(|| anyhow!("a `{kind}` starter needs {flag}"))
+/// One input of a starter plotset, as `mantra project starter-plotset` takes it.
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
+pub struct StarterInput {
+    /// The flag that gives it (`--fit`).
+    pub flag: String,
+    /// Whether the starter is refused without it. An optional input's figures are otherwise
+    /// listed in the plotset's `omitted`.
+    pub required: bool,
+    /// The plotset source the run is bound to, which `render-plotset --bind` names; absent for an
+    /// input that is a document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// What it is.
+    pub description: String,
+    /// Flags given with it or not at all.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub together_with: Vec<String>,
 }
 
-fn unused(inputs: &[(&Option<String>, &str)], kind: &str) -> Result<()> {
-    for (value, flag) in inputs {
-        if value.is_some() {
-            bail!("{flag} is not read by a `{kind}` starter");
+/// One kind of starter plotset and what it is written from.
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
+pub struct StarterKindEntry {
+    /// The value `--kind` takes.
+    pub kind: String,
+    /// Whether it is the kind without `--kind`.
+    pub default: bool,
+    pub description: String,
+    /// The plotset's name without `--plotset-name`.
+    pub plotset_name: String,
+    pub inputs: Vec<StarterInput>,
+}
+
+/// `mantra project starter-kinds`: every starter plotset with the inputs it reads.
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
+pub struct StarterKinds {
+    /// Always `mantra.starter-kinds/v1alpha1`.
+    pub schema_version: String,
+    pub kinds: Vec<StarterKindEntry>,
+}
+
+/// A row of the starters' input table: the flag, the plotset source it binds, whether it is
+/// required, what it is and the flags it goes with.
+type InputRow = (
+    &'static str,
+    Option<&'static str>,
+    bool,
+    &'static str,
+    &'static [&'static str],
+);
+
+impl StarterKind {
+    /// The value `--kind` takes.
+    fn word(self) -> &'static str {
+        match self {
+            Self::FitDiagnostics => "fit-diagnostics",
+            Self::CovariateFrem => "covariate-frem",
+            Self::CovariateSearch => "covariate-search",
         }
     }
-    Ok(())
+
+    /// The plotset's name where none is given.
+    pub fn plotset_name(self) -> &'static str {
+        match self {
+            Self::FitDiagnostics => "diagnostics",
+            Self::CovariateFrem => "covariates-frem",
+            Self::CovariateSearch => "covariates-search",
+        }
+    }
+
+    /// The inputs the starter reads: the one table its refusals and `starter-kinds` both read.
+    fn inputs(self) -> &'static [InputRow] {
+        match self {
+            Self::FitDiagnostics => &[
+                ("--fit", Some("fit"), true, "the fit the figures diagnose", &[]),
+                (
+                    "--simulation",
+                    Some("simulation"),
+                    false,
+                    "a simulation of the fit (`simulate --fit`), for its VPC",
+                    &["--vpc-request"],
+                ),
+                (
+                    "--vpc-request",
+                    None,
+                    false,
+                    "the VPC request, kept in the plotset as a document",
+                    &["--simulation"],
+                ),
+            ],
+            Self::CovariateFrem => &[
+                (
+                    "--frem-report",
+                    Some("frem"),
+                    true,
+                    "the run `mantra frem report --bundle` wrote",
+                    &[],
+                ),
+                (
+                    "--fit",
+                    Some("fit"),
+                    false,
+                    "the response model's fit whose stratified VPC stands beside the FREM analysis",
+                    &["--simulation", "--vpc-request"],
+                ),
+                (
+                    "--simulation",
+                    Some("simulation"),
+                    false,
+                    "a simulation of `--fit`, for its VPC",
+                    &["--fit", "--vpc-request"],
+                ),
+                (
+                    "--vpc-request",
+                    None,
+                    false,
+                    "the stratified VPC request, kept in the plotset as a document",
+                    &["--fit", "--simulation"],
+                ),
+            ],
+            Self::CovariateSearch => &[
+                (
+                    "--search",
+                    Some("search"),
+                    true,
+                    "the run of a search, a stepwise search, a score screen, a LASSO or a projection",
+                    &[],
+                ),
+                ("--fit", Some("base"), false, "the search's base model's fit", &[]),
+                ("--refit", Some("refit"), false, "the selected model's fit", &[]),
+                (
+                    "--full-model",
+                    Some("full_model"),
+                    false,
+                    "the run `mantra postre full-model --bundle` wrote",
+                    &[],
+                ),
+                (
+                    "--simulation",
+                    Some("base_simulation"),
+                    false,
+                    "a simulation of the base model's fit, for the matched VPC",
+                    &["--fit", "--refit", "--refit-simulation", "--vpc-request"],
+                ),
+                (
+                    "--refit-simulation",
+                    Some("refit_simulation"),
+                    false,
+                    "a simulation of the selected model's fit on the same events, for the matched VPC",
+                    &["--fit", "--refit", "--simulation", "--vpc-request"],
+                ),
+                (
+                    "--vpc-request",
+                    None,
+                    false,
+                    "the matched VPC's request, kept in the plotset as a document",
+                    &["--fit", "--refit", "--simulation", "--refit-simulation"],
+                ),
+            ],
+        }
+    }
+}
+
+pub fn starter_kinds() -> StarterKinds {
+    use clap::ValueEnum;
+    StarterKinds {
+        schema_version: STARTER_KINDS_SCHEMA.into(),
+        kinds: StarterKind::value_variants()
+            .iter()
+            .map(|kind| StarterKindEntry {
+                kind: kind.word().into(),
+                default: *kind == StarterKind::FitDiagnostics,
+                description: kind
+                    .to_possible_value()
+                    .and_then(|v| v.get_help().map(ToString::to_string))
+                    .unwrap_or_default(),
+                plotset_name: kind.plotset_name().into(),
+                inputs: kind
+                    .inputs()
+                    .iter()
+                    .map(|(flag, source, required, description, with)| StarterInput {
+                        flag: (*flag).into(),
+                        required: *required,
+                        source: source.map(str::to_string),
+                        description: (*description).into(),
+                        together_with: with.iter().map(|f| (*f).to_string()).collect(),
+                    })
+                    .collect(),
+            })
+            .collect(),
+    }
+}
+
+impl StarterInputs {
+    /// Refuses a run a `kind` starter does not read, and one it cannot be written without.
+    fn check(&self, kind: StarterKind) -> Result<()> {
+        let given = [
+            ("--fit", self.fit.is_some()),
+            ("--simulation", self.simulation.is_some()),
+            ("--vpc-request", self.vpc_request.is_some()),
+            ("--frem-report", self.frem_report.is_some()),
+            ("--search", self.search.is_some()),
+            ("--refit", self.refit.is_some()),
+            ("--refit-simulation", self.refit_simulation.is_some()),
+            ("--full-model", self.full_model.is_some()),
+        ];
+        let read = kind.inputs();
+        for (flag, supplied) in given {
+            if supplied && !read.iter().any(|row| row.0 == flag) {
+                bail!("{flag} is not read by a `{}` starter", kind.word());
+            }
+        }
+        for (flag, supplied) in given {
+            if !supplied && read.iter().any(|row| row.0 == flag && row.2) {
+                bail!("a `{}` starter needs {flag}", kind.word());
+            }
+        }
+        Ok(())
+    }
 }
 
 /// The stratifying covariate of a VPC request, where it declares one.
@@ -1707,6 +1979,7 @@ pub fn starter_plotset(
     kind: StarterKind,
     inputs: StarterInputs,
 ) -> Result<Plotset> {
+    inputs.check(kind)?;
     match kind {
         StarterKind::FitDiagnostics => fit_diagnostics_starter(store, name, inputs),
         StarterKind::CovariateFrem => covariate_frem_starter(store, name, inputs),
@@ -1719,18 +1992,7 @@ pub fn starter_plotset(
 /// the population prediction, their QQ plot, shrinkage, the fit trace, and from an uncertainty
 /// report the forest, correlations and metric spectrum.
 fn fit_diagnostics_starter(store: &Store, name: &str, inputs: StarterInputs) -> Result<Plotset> {
-    const KIND: &str = "fit-diagnostics";
-    unused(
-        &[
-            (&inputs.frem_report, "--frem-report"),
-            (&inputs.search, "--search"),
-            (&inputs.refit, "--refit"),
-            (&inputs.refit_simulation, "--refit-simulation"),
-            (&inputs.full_model, "--full-model"),
-        ],
-        KIND,
-    )?;
-    let fit = needed(&inputs.fit, KIND, "--fit")?;
+    let fit = inputs.fit.as_deref().unwrap_or_default();
     let mut starter = Starter::new(store);
     let command = starter.source("fit", fit)?.command.clone();
     if command != "fit" {
@@ -1832,17 +2094,7 @@ fn observed_correlation(starter: &mut Starter<'_>, source: &str) {
 }
 
 fn covariate_frem_starter(store: &Store, name: &str, inputs: StarterInputs) -> Result<Plotset> {
-    const KIND: &str = "covariate-frem";
-    unused(
-        &[
-            (&inputs.search, "--search"),
-            (&inputs.refit, "--refit"),
-            (&inputs.refit_simulation, "--refit-simulation"),
-            (&inputs.full_model, "--full-model"),
-        ],
-        KIND,
-    )?;
-    let frem = needed(&inputs.frem_report, KIND, "--frem-report")?;
+    let frem = inputs.frem_report.as_deref().unwrap_or_default();
     let mut starter = Starter::new(store);
     starter.source("frem", frem)?;
     let Some(report) = starter.artifact("frem", &[crate::frem_cli::FREM_REPORT_KIND]) else {
@@ -1983,9 +2235,7 @@ fn covariate_frem_starter(store: &Store, name: &str, inputs: StarterInputs) -> R
 }
 
 fn covariate_search_starter(store: &Store, name: &str, inputs: StarterInputs) -> Result<Plotset> {
-    const KIND: &str = "covariate-search";
-    unused(&[(&inputs.frem_report, "--frem-report")], KIND)?;
-    let search = needed(&inputs.search, KIND, "--search")?;
+    let search = inputs.search.as_deref().unwrap_or_default();
     let mut starter = Starter::new(store);
     starter.source("search", search)?;
     const PATHS: &[&str] = &[

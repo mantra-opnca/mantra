@@ -510,6 +510,7 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `project validate-plotset` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project add-plotset` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project render-plotset` |  | modeling-project store operations (records, comparisons, decisions, figures) |
+| `project starter-kinds` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project starter-plotset` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project figures` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project figure-status` |  | modeling-project store operations (records, comparisons, decisions, figures) |

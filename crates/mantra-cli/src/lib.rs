@@ -10945,6 +10945,7 @@ mod tests {
             "project extract",
             "project lineage",
             "project stale",
+            "project starter-kinds",
         ] {
             assert!(names.contains(&leaf), "{leaf} missing from {names:?}");
         }
