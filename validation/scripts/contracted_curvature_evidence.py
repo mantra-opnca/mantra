@@ -93,8 +93,9 @@ def cell(tier, hidden, etas, threads, rounds, subjects, records, exact):
                    "--rounds", rounds, limit=ALTERNATED_LIMIT_SECONDS)
         if both["outcome"] != "ran":
             raise SystemExit(f"{tier}, {len(etas)} effects: {both['outcome']}")
-        alone = {r: run(files, [r], threads, "--rounds", 0)
-                 for r in ("hessian_contracted", "hessian_differences")}
+        # For the peak memory of a route alone; the differences take minutes a pass, so one pass.
+        alone = {r: run(files, [r], threads, "--rounds", 0, *only)
+                 for r, only in (("hessian_contracted", ()), ("hessian_differences", ("--single",)))}
         action = run(files, ["action_contracted", "contracted"], threads, "--rounds", rounds)
         free = dense = {"outcome": "not asked for"}
         if exact:

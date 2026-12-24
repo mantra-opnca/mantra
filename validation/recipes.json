@@ -312,6 +312,27 @@
    ],
    "seconds": 402.5
   },
+  "contracted-curvature": {
+   "head": "5115860695bffb67965f4411e1377c01158c8f77",
+   "reports": [
+    "validation/contracted_curvature/reports/contracted_curvature.json"
+   ],
+   "seconds": 6641.2
+  },
+  "contracted-curvature-conventional": {
+   "head": "2724b566793de0876b1116d1f0045f489a41ccb4",
+   "reports": [
+    "validation/contracted_curvature/reports/conventional_models.json"
+   ],
+   "seconds": 120.5
+  },
+  "contracted-curvature-trust-region": {
+   "head": "4163bf13df5b8a0dd9af8468a236ffe7453f3e80",
+   "reports": [
+    "validation/contracted_curvature/reports/trust_region_iteration.json"
+   ],
+   "seconds": 1172.0
+  },
   "covariance-replication": {
    "head": "481abee47e03ce715093116454c278642b030291",
    "reports": [
@@ -1676,6 +1697,13 @@
    ],
    "seconds": 10520.7
   },
+  "neural-published-additions": {
+   "head": "4cad6c5107dada3bedec179b172a3bc3d6c10802",
+   "reports": [
+    "validation/neural_published/reports/neural_published.json"
+   ],
+   "seconds": 4847.9
+  },
   "neural-published-confirmation": {
    "head": "e09a25b6a5b09eca5ec45304f4ac1274887f80b8",
    "reports": [
@@ -2068,6 +2096,13 @@
     "validation/saem/reports/schedules.json"
    ],
    "seconds": 2266.4
+  },
+  "saem-time": {
+   "head": "89d36102189d85cd6dc5a2249ad1fdc107dd8ddf",
+   "reports": [
+    "validation/saem_time/reports/saem_time.json"
+   ],
+   "seconds": 2680.7
   },
   "sbml-test-suite": {
    "head": "94599c141025da499d302fee62ffb0a60be4720b",

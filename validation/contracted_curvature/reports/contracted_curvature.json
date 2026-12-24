@@ -1,0 +1,718 @@
+{
+ "schema": "mantra.contracted-curvature-evidence/v1",
+ "issue": 455,
+ "provenance": {
+  "head": "5115860695bffb67965f4411e1377c01158c8f77",
+  "working_tree_dirty": false
+ },
+ "preview": false,
+ "build_profile": "heavy",
+ "threads": 4,
+ "rounds": 5,
+ "memory_limit_gib": 8,
+ "time_limit_seconds": 1200,
+ "load_average": {
+  "before": [
+   10.3369140625,
+   11.42626953125,
+   11.7685546875
+  ],
+  "after": [
+   5.7060546875,
+   10.0703125,
+   11.2138671875
+  ],
+  "cores": 14
+ },
+ "cells": [
+  {
+   "tier": "w41",
+   "hidden": [
+    10
+   ],
+   "weights": 41,
+   "random_effects": 1,
+   "records": 8,
+   "subjects": 8,
+   "coordinates": 48,
+   "routes": {
+    "contracted": {
+     "outcome": "ran",
+     "seconds": [
+      0.070030333,
+      0.064210375,
+      0.069652584,
+      0.06346675,
+      0.062894958
+     ],
+     "median_seconds": 0.064210375,
+     "scaled": false,
+     "peak_rss_bytes": 26083328,
+     "asymmetry": 1.623376250579001e-15,
+     "action_seconds": 0.007956333,
+     "gradient_seconds": 0.003517333
+    },
+    "differences": {
+     "outcome": "ran",
+     "seconds": [
+      1.6133275,
+      1.5920977079999998,
+      1.601685667,
+      1.607574875,
+      1.5942717499999999
+     ],
+     "median_seconds": 1.601685667,
+     "scaled": false,
+     "peak_rss_bytes": 21200896,
+     "gap": 4.108156318195383e-08
+    },
+    "matrix_free": {
+     "outcome": "ran",
+     "median_seconds": 585.1096360570001,
+     "scaled": true,
+     "setup_seconds": 10.422362041,
+     "seconds_a_column": 11.972651542000001,
+     "peak_rss_bytes": 753532928,
+     "columns_gap": 2.8515767237218024e-12,
+     "mixed_outcome": "ran",
+     "mixed_gap": 2.6228342292007846e-13
+    },
+    "dense": {
+     "outcome": "ran",
+     "median_seconds": 2.225625291,
+     "scaled": false,
+     "peak_rss_bytes": 223232000,
+     "gap": 4.612242043636124e-13
+    }
+   },
+   "ratio_to_differences": 0.04033067485579221,
+   "fastest_exact": "dense",
+   "ratio_to_exact": 0.028850487662794987,
+   "memory_ratio": 0.1168440366972477
+  },
+  {
+   "tier": "w41",
+   "hidden": [
+    10
+   ],
+   "weights": 41,
+   "random_effects": 2,
+   "records": 8,
+   "subjects": 8,
+   "coordinates": 50,
+   "routes": {
+    "contracted": {
+     "outcome": "ran",
+     "seconds": [
+      0.096479583,
+      0.100682542,
+      0.09946075,
+      0.096535583,
+      0.095715583
+     ],
+     "median_seconds": 0.096535583,
+     "scaled": false,
+     "peak_rss_bytes": 32882688,
+     "asymmetry": 7.250250567339652e-15,
+     "action_seconds": 0.0092385,
+     "gradient_seconds": 0.003929708
+    },
+    "differences": {
+     "outcome": "ran",
+     "seconds": [
+      1.9497961670000001,
+      1.966860791,
+      1.9357482080000001,
+      1.934121625,
+      2.017439958
+     ],
+     "median_seconds": 1.9497961670000001,
+     "scaled": false,
+     "peak_rss_bytes": 21823488,
+     "gap": 3.3427247903057964e-08
+    },
+    "matrix_free": {
+     "outcome": "ran",
+     "median_seconds": 678.165632167,
+     "scaled": true,
+     "setup_seconds": 12.170341542,
+     "seconds_a_column": 13.319905812500002,
+     "peak_rss_bytes": 889421824,
+     "columns_gap": 1.912578294454448e-11,
+     "mixed_outcome": "ran",
+     "mixed_gap": 1.474536038643096e-13
+    },
+    "dense": {
+     "outcome": "ran",
+     "median_seconds": 5.715565125,
+     "scaled": false,
+     "peak_rss_bytes": 302563328,
+     "gap": 2.8229110043509274e-13
+    }
+   },
+   "ratio_to_differences": 0.049911847193167075,
+   "fastest_exact": "dense",
+   "ratio_to_exact": 0.016889945419001764,
+   "memory_ratio": 0.10868034873016733
+  },
+  {
+   "tier": "w41",
+   "hidden": [
+    10
+   ],
+   "weights": 41,
+   "random_effects": 4,
+   "records": 8,
+   "subjects": 8,
+   "coordinates": 57,
+   "routes": {
+    "contracted": {
+     "outcome": "ran",
+     "seconds": [
+      0.184601458,
+      0.177864208,
+      0.173047833,
+      0.184230542,
+      0.17704975
+     ],
+     "median_seconds": 0.177864208,
+     "scaled": false,
+     "peak_rss_bytes": 46579712,
+     "asymmetry": 3.127382757389689e-13,
+     "action_seconds": 0.013437917,
+     "gradient_seconds": 0.005337125
+    },
+    "differences": {
+     "outcome": "ran",
+     "seconds": [
+      4.468694917,
+      4.397075667,
+      4.46603925,
+      4.422173667,
+      4.399672959
+     ],
+     "median_seconds": 4.422173667,
+     "scaled": false,
+     "peak_rss_bytes": 22757376,
+     "gap": 5.678439842351391e-06
+    },
+    "matrix_free": {
+     "outcome": "ran",
+     "median_seconds": 1057.949395435,
+     "scaled": true,
+     "setup_seconds": 14.544820666,
+     "seconds_a_column": 18.305343417,
+     "peak_rss_bytes": 915456000,
+     "columns_gap": 5.549414833679582e-11,
+     "mixed_outcome": "ran",
+     "mixed_gap": 1.561831030576114e-11
+    },
+    "dense": {
+     "outcome": "ran",
+     "median_seconds": 35.427138375,
+     "scaled": false,
+     "peak_rss_bytes": 675315712,
+     "gap": 1.7254271053758228e-11
+    }
+   },
+   "ratio_to_differences": 0.04045056793879367,
+   "fastest_exact": "dense",
+   "ratio_to_exact": 0.005020563786927654,
+   "memory_ratio": 0.06897471978261924
+  },
+  {
+   "tier": "w125",
+   "hidden": [
+    8,
+    10
+   ],
+   "weights": 125,
+   "random_effects": 1,
+   "records": 8,
+   "subjects": 8,
+   "coordinates": 132,
+   "routes": {
+    "contracted": {
+     "outcome": "ran",
+     "seconds": [
+      0.327692791,
+      0.363668292,
+      0.331692708,
+      0.3992145,
+      0.330800208
+     ],
+     "median_seconds": 0.331692708,
+     "scaled": false,
+     "peak_rss_bytes": 31555584,
+     "asymmetry": 2.474325425670532e-15,
+     "action_seconds": 0.015556667,
+     "gradient_seconds": 0.006928833
+    },
+    "differences": {
+     "outcome": "ran",
+     "seconds": [
+      9.215838875,
+      9.221102792,
+      9.287581333,
+      9.668612959,
+      9.501722666
+     ],
+     "median_seconds": 9.287581333,
+     "scaled": false,
+     "peak_rss_bytes": 25264128,
+     "gap": 4.585149607523592e-06
+    },
+    "matrix_free": {
+     "outcome": "over 8 GiB"
+    },
+    "dense": {
+     "outcome": "ran",
+     "median_seconds": 67.658422167,
+     "scaled": false,
+     "peak_rss_bytes": 7276183552,
+     "gap": 7.613309002063755e-14
+    }
+   },
+   "ratio_to_differences": 0.03571357236156329,
+   "fastest_exact": "dense",
+   "ratio_to_exact": 0.004902459995021599,
+   "memory_ratio": 0.004336831771008077
+  },
+  {
+   "tier": "w125",
+   "hidden": [
+    8,
+    10
+   ],
+   "weights": 125,
+   "random_effects": 2,
+   "records": 8,
+   "subjects": 8,
+   "coordinates": 134,
+   "routes": {
+    "contracted": {
+     "outcome": "ran",
+     "seconds": [
+      0.419884,
+      0.417614709,
+      0.432345292,
+      0.424046458,
+      0.4267295
+     ],
+     "median_seconds": 0.424046458,
+     "scaled": false,
+     "peak_rss_bytes": 37453824,
+     "asymmetry": 4.495653986435938e-15,
+     "action_seconds": 0.0176415,
+     "gradient_seconds": 0.007240917
+    },
+    "differences": {
+     "outcome": "ran",
+     "seconds": [
+      11.019023958,
+      10.930083333,
+      10.914220333,
+      10.915140459,
+      11.002938208
+     ],
+     "median_seconds": 10.930083333,
+     "scaled": false,
+     "peak_rss_bytes": 25690112,
+     "gap": 5.628037687815511e-06
+    },
+    "matrix_free": {
+     "outcome": "over 8 GiB"
+    },
+    "dense": {
+     "outcome": "ran",
+     "median_seconds": 228.553028708,
+     "scaled": false,
+     "peak_rss_bytes": 7896743936,
+     "gap": 7.129826244113244e-15
+    }
+   },
+   "ratio_to_differences": 0.038783231527169185,
+   "fastest_exact": "dense",
+   "ratio_to_exact": 0.0018553526085264133,
+   "memory_ratio": 0.0047429452320536785
+  },
+  {
+   "tier": "w125",
+   "hidden": [
+    8,
+    10
+   ],
+   "weights": 125,
+   "random_effects": 4,
+   "records": 8,
+   "subjects": 8,
+   "coordinates": 141,
+   "routes": {
+    "contracted": {
+     "outcome": "ran",
+     "seconds": [
+      0.709855708,
+      0.768747584,
+      0.764854458,
+      0.748843917,
+      0.773044416
+     ],
+     "median_seconds": 0.764854458,
+     "scaled": false,
+     "peak_rss_bytes": 54394880,
+     "asymmetry": 2.4289436793740964e-13,
+     "action_seconds": 0.024526083,
+     "gradient_seconds": 0.009637291
+    },
+    "differences": {
+     "outcome": "ran",
+     "seconds": [
+      22.859233875,
+      22.588806208,
+      22.95972475,
+      22.698249917,
+      22.697826084
+     ],
+     "median_seconds": 22.698249917,
+     "scaled": false,
+     "peak_rss_bytes": 27787264,
+     "gap": 0.00015741731582915536
+    },
+    "matrix_free": {
+     "outcome": "over 8 GiB"
+    },
+    "dense": {
+     "outcome": "over 8 GiB"
+    }
+   },
+   "ratio_to_differences": 0.03331287575649181
+  },
+  {
+   "tier": "w394",
+   "hidden": [
+    17,
+    18
+   ],
+   "weights": 394,
+   "random_effects": 1,
+   "records": 8,
+   "subjects": 8,
+   "coordinates": 401,
+   "routes": {
+    "contracted": {
+     "outcome": "ran",
+     "seconds": [
+      2.370698334,
+      2.371731958,
+      2.358961542,
+      2.360225125,
+      2.358513792
+     ],
+     "median_seconds": 2.360225125,
+     "scaled": false,
+     "peak_rss_bytes": 62291968,
+     "asymmetry": 1.919693480748907e-15,
+     "action_seconds": 0.037790084,
+     "gradient_seconds": 0.016771459
+    },
+    "differences": {
+     "outcome": "ran",
+     "seconds": [
+      70.240080834,
+      70.3786525,
+      70.336146208,
+      70.364655375,
+      70.345287417
+     ],
+     "median_seconds": 70.345287417,
+     "scaled": false,
+     "peak_rss_bytes": 59719680,
+     "gap": 7.731643073032926e-06
+    },
+    "matrix_free": {
+     "outcome": "over 8 GiB"
+    },
+    "dense": {
+     "outcome": "Error: Validation(\"the full implicit-function-theorem closure would hold about 1.1 GiB per subject (471 order-4 carriers of 320801 entries over 400 coordinates: one per fixed effect, one per each of 8 individual definitions, and 64), above its limit of 512 MiB (FULL_CLOSURE_SUBJECT_BYTES_LIMIT); a network's weights are fitted with the scalable gradients (docs/neural-networks.md), whose observed-information uncertainty this closure would give is not available at this size\")"
+    }
+   },
+   "ratio_to_differences": 0.03354276536169278
+  },
+  {
+   "tier": "w394",
+   "hidden": [
+    17,
+    18
+   ],
+   "weights": 394,
+   "random_effects": 2,
+   "records": 8,
+   "subjects": 8,
+   "coordinates": 403,
+   "routes": {
+    "contracted": {
+     "outcome": "ran",
+     "seconds": [
+      3.044153208,
+      3.001591708,
+      3.001502166,
+      4.845400917,
+      4.924705458
+     ],
+     "median_seconds": 3.044153208,
+     "scaled": false,
+     "peak_rss_bytes": 65208320,
+     "asymmetry": 4.546426013445869e-15,
+     "action_seconds": 0.083810458,
+     "gradient_seconds": 0.035635042
+    },
+    "differences": {
+     "outcome": "ran",
+     "seconds": [
+      81.698650083,
+      84.705331125,
+      80.154121709,
+      81.003603625,
+      105.49332675
+     ],
+     "median_seconds": 81.698650083,
+     "scaled": false,
+     "peak_rss_bytes": 56344576,
+     "gap": 4.3706790783013206e-08
+    },
+    "matrix_free": {
+     "outcome": "over 8 GiB"
+    },
+    "dense": {
+     "outcome": "Error: Validation(\"the full implicit-function-theorem closure would hold about 2.0 GiB per subject (471 order-4 carriers of 563005 entries over 401 coordinates: one per fixed effect, one per each of 8 individual definitions, and 64), above its limit of 512 MiB (FULL_CLOSURE_SUBJECT_BYTES_LIMIT); a network's weights are fitted with the scalable gradients (docs/neural-networks.md), whose observed-information uncertainty this closure would give is not available at this size\")"
+    }
+   },
+   "ratio_to_differences": 0.037446635332079
+  },
+  {
+   "tier": "w394",
+   "hidden": [
+    17,
+    18
+   ],
+   "weights": 394,
+   "random_effects": 4,
+   "records": 8,
+   "subjects": 8,
+   "coordinates": 410,
+   "routes": {
+    "contracted": {
+     "outcome": "ran",
+     "seconds": [
+      4.968654,
+      4.983237583,
+      4.9005525,
+      5.635964042,
+      7.478764
+     ],
+     "median_seconds": 4.983237583,
+     "scaled": false,
+     "peak_rss_bytes": 86376448,
+     "asymmetry": 1.2711162162265567e-13,
+     "action_seconds": 0.057178709,
+     "gradient_seconds": 0.021326541
+    },
+    "differences": {
+     "outcome": "ran",
+     "seconds": [
+      166.480078333,
+      167.014335583,
+      187.108692667,
+      195.277927875,
+      167.463914125
+     ],
+     "median_seconds": 167.463914125,
+     "scaled": false,
+     "peak_rss_bytes": 61194240,
+     "gap": 3.601638614601213e-06
+    },
+    "matrix_free": {
+     "outcome": "over 8 GiB"
+    },
+    "dense": {
+     "outcome": "Error: Validation(\"the full implicit-function-theorem closure would hold about 4.5 GiB per subject (471 order-4 carriers of 1292038 entries over 403 coordinates: one per fixed effect, one per each of 8 individual definitions, and 64), above its limit of 512 MiB (FULL_CLOSURE_SUBJECT_BYTES_LIMIT); a network's weights are fitted with the scalable gradients (docs/neural-networks.md), whose observed-information uncertainty this closure would give is not available at this size\")"
+    }
+   },
+   "ratio_to_differences": 0.02983718472791525
+  }
+ ],
+ "records": [
+  {
+   "tier": "w125",
+   "hidden": [
+    8,
+    10
+   ],
+   "weights": 125,
+   "random_effects": 2,
+   "records": 8,
+   "subjects": 8,
+   "coordinates": 134,
+   "routes": {
+    "contracted": {
+     "outcome": "ran",
+     "seconds": [
+      0.738733084,
+      1.122720416,
+      0.915739166,
+      0.461048291,
+      0.472427792
+     ],
+     "median_seconds": 0.738733084,
+     "scaled": false,
+     "peak_rss_bytes": 37027840,
+     "asymmetry": 4.495653986435938e-15,
+     "action_seconds": 0.0229105,
+     "gradient_seconds": 0.010235625
+    },
+    "differences": {
+     "outcome": "ran",
+     "seconds": [
+      13.266590166,
+      15.006961916,
+      13.257641958,
+      11.734424584,
+      11.301211291
+     ],
+     "median_seconds": 13.257641958,
+     "scaled": false,
+     "peak_rss_bytes": 25624576,
+     "gap": 5.628037687815511e-06
+    },
+    "matrix_free": {
+     "outcome": "not asked for"
+    },
+    "dense": {
+     "outcome": "not asked for"
+    }
+   },
+   "ratio_to_differences": 0.05568371938504941
+  },
+  {
+   "tier": "w125",
+   "hidden": [
+    8,
+    10
+   ],
+   "weights": 125,
+   "random_effects": 2,
+   "records": 16,
+   "subjects": 8,
+   "coordinates": 134,
+   "routes": {
+    "contracted": {
+     "outcome": "ran",
+     "seconds": [
+      0.505421,
+      0.429906583,
+      0.41621775,
+      0.39998175,
+      0.400635791
+     ],
+     "median_seconds": 0.41621775,
+     "scaled": false,
+     "peak_rss_bytes": 37437440,
+     "asymmetry": 2.961647182094524e-15,
+     "action_seconds": 0.016062125,
+     "gradient_seconds": 0.00673625
+    },
+    "differences": {
+     "outcome": "ran",
+     "seconds": [
+      11.750282041,
+      11.524340375,
+      10.069262042,
+      10.034846292,
+      10.049350959
+     ],
+     "median_seconds": 10.069262042,
+     "scaled": false,
+     "peak_rss_bytes": 25706496,
+     "gap": 5.3863402344625135e-08
+    },
+    "matrix_free": {
+     "outcome": "not asked for"
+    },
+    "dense": {
+     "outcome": "not asked for"
+    }
+   },
+   "ratio_to_differences": 0.03986683245858764
+  },
+  {
+   "tier": "w125",
+   "hidden": [
+    8,
+    10
+   ],
+   "weights": 125,
+   "random_effects": 2,
+   "records": 32,
+   "subjects": 8,
+   "coordinates": 134,
+   "routes": {
+    "contracted": {
+     "outcome": "ran",
+     "seconds": [
+      0.441637042,
+      0.439660292,
+      0.435115542,
+      0.423205875,
+      0.428119458
+     ],
+     "median_seconds": 0.435115542,
+     "scaled": false,
+     "peak_rss_bytes": 37076992,
+     "asymmetry": 1.788641250008587e-15,
+     "action_seconds": 0.017749916,
+     "gradient_seconds": 0.007269375
+    },
+    "differences": {
+     "outcome": "ran",
+     "seconds": [
+      10.778504167,
+      10.680559458,
+      10.674534708,
+      10.631737208,
+      10.681916708
+     ],
+     "median_seconds": 10.680559458,
+     "scaled": false,
+     "peak_rss_bytes": 26394624,
+     "gap": 1.2257374808094806e-06
+    },
+    "matrix_free": {
+     "outcome": "not asked for"
+    },
+    "dense": {
+     "outcome": "not asked for"
+    }
+   },
+   "ratio_to_differences": 0.04076201482336311
+  }
+ ],
+ "decision": {
+  "parts": {
+   "A1_action": true,
+   "A2_dense": true,
+   "A3_symmetry": true,
+   "time_exact": true,
+   "time_differences": true,
+   "memory": true
+  },
+  "worst_action_gap": 5.549414833679582e-11,
+  "worst_dense_gap": 1.7254271053758228e-11,
+  "worst_asymmetry": 3.127382757389689e-13,
+  "worst_ratio_to_exact": 0.0018553526085264133,
+  "deciding_cells": 4,
+  "deciding_cells_with_an_exact_route": 1,
+  "worst_ratio_to_differences": 0.038783231527169185,
+  "peak_rss_bytes": 86376448,
+  "verdict": "go"
+ }
+}

@@ -192,7 +192,8 @@
   "args": [],
   "write": true,
   "needs": [
-   "validation/contracted_curvature/reports/contracted_curvature.json"
+   "validation/contracted_curvature/reports/contracted_curvature.json",
+   "validation/contracted_curvature/reports/conventional_models.json"
   ]
  },
  {

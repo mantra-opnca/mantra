@@ -76,10 +76,33 @@ where
     Ok(argument(args, name).map_or(Ok(default), |v| v.parse())?)
 }
 
-/// Ends the process, by name, once its peak resident set passes `limit` bytes.
+/// The process's memory on macOS with its compressed and swapped pages, which leave the resident
+/// set on a loaded machine and still get the process killed; zero elsewhere.
+fn footprint() -> u64 {
+    #[cfg(target_os = "macos")]
+    {
+        let mut info = std::mem::MaybeUninit::<libc::rusage_info_v4>::zeroed();
+        // SAFETY: proc_pid_rusage writes the structure its flavor names into the pointer.
+        let info = unsafe {
+            libc::proc_pid_rusage(
+                libc::getpid(),
+                libc::RUSAGE_INFO_V4,
+                info.as_mut_ptr().cast::<libc::rusage_info_t>(),
+            );
+            info.assume_init()
+        };
+        info.ri_phys_footprint
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        0
+    }
+}
+
+/// Ends the process, by name, once its peak resident set or its footprint passes `limit` bytes.
 fn cap_memory(limit: u64) {
     std::thread::spawn(move || loop {
-        if usage().1 > limit {
+        if usage().1.max(footprint()) > limit {
             eprintln!("Error: over the memory limit of {limit} bytes");
             std::process::exit(3);
         }

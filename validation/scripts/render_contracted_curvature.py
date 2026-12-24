@@ -121,6 +121,28 @@ def trust_region_block(report):
               + ("reads the new Hessian." if report["wired"] else "does not read it."))
 
 
+def conventional_block(report):
+    rows = []
+    for case, step in dict.fromkeys((r["case"], r["step"]) for r in report["rows"]):
+        found = {r["route"]: r for r in report["rows"] if (r["case"], r["step"]) == (case, step)}
+        time = {route: row["wall_seconds"] for route, row in found.items()}
+        ours, same = time["contracted vern7_jet"], [
+            v for route, v in time.items() if route.endswith("vern7_jet")
+            and not route.startswith("contracted")]
+        objectives = [row["objective"] for row in found.values()]
+        rows.append([f"`{case}`", step,
+                     *(f"{1000 * time[r]:.0f} ({found[r]['iterations']})" for r in found),
+                     f"{ours / min(same):.2f}", f"{ours / time['default']:.2f}",
+                     f"{max(objectives) - min(objectives):.1e}"])
+    shape = "; ".join(f"`{c}`: {s['structural_parameters']} structural parameters, "
+                      f"{s['random_effects']} random effects" for c, s in report["cases"].items())
+    return (f"{shape}. Load average {report['load_average_at_start'][0]:.0f} at the start.\n\n"
+            "Median milliseconds of a whole fit (iterations):\n\n"
+            + table(["model", "trust-region step", *found, "contracted over the fastest forward "
+                     "route on `vern7_jet`", "contracted over the default",
+                     "largest difference in objective"], [":---", ":---"] + ["---:"] * 7, rows))
+
+
 def figure(report, path):
     import matplotlib
 
@@ -186,8 +208,10 @@ def main():
     study = args.root / "validation/contracted_curvature"
     report = json.loads((study / "reports/contracted_curvature.json").read_text())
     iteration = json.loads((study / "reports/trust_region_iteration.json").read_text())
+    models = json.loads((study / "reports/conventional_models.json").read_text())
     render(study / "README.md", {name: block(report) for name, block in blocks.items()}
-           | {"trust-region": trust_region_block(iteration)}, args.check, COMMAND)
+           | {"trust-region": trust_region_block(iteration),
+              "conventional": conventional_block(models)}, args.check, COMMAND)
     if not args.check:
         figure(report, study / "assets/contracted-curvature.svg")
 

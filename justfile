@@ -3818,6 +3818,13 @@ contracted-curvature-trust-region:
     cargo build --profile heavy -p mantra-cli
     python3 validation/scripts/contracted_curvature_evidence.py --trust-region
 
+# Issue #455: whole `rtr` fits of the same two conventional ODE models by the contracted Hessian and the forward
+# routes, under the Riemannian and the conventional trust-region step, one thread (about 2 minutes).
+contracted-curvature-conventional:
+    cargo build --profile heavy -p mantra-cli
+    python3 validation/scripts/contracted_curvature_conventional.py .
+    python3 validation/scripts/render_contracted_curvature.py .
+
 # Issue #455: whole fits of two conventional ODE models under the contracted adjoint and the other gradient routes,
 # one thread, beside FeRx in the same sitting (about 5 minutes; needs the FeRx harness built and a quiet machine).
 contracted-adjoint-conventional:

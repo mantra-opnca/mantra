@@ -384,7 +384,8 @@ def additions_figure(found, assets, colours):
     left.set_yscale("symlog", linthresh=1)
     left.set_xticks(sorted({r["split"] for r in found["curvature"]}))
     left.set(xlabel="split", ylabel="smallest eigenvalue, prior-whitened Hessian")
-    left.legend(fontsize=8)
+    left.set_ylim(-5000, 5)
+    left.legend(fontsize=8, ncols=2, loc="upper center", bbox_to_anchor=(0.5, -0.13))
     splits = sorted({r["split"] for r in found["starts"]})
     for k, arm in enumerate(ADDED):
         for r in found["starts"]:
