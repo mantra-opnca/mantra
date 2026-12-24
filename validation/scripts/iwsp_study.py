@@ -32,10 +32,10 @@ PROTOCOL = json.loads((STUDY / "protocol.json").read_text())
 MANTRA = Path(os.environ.get("MANTRA", ROOT / "target/heavy/mantra"))
 WORK = Path(os.environ.get("IWSP_WORK", ROOT / "target/iwsp"))
 GRID = {
-    "A": (np.linspace(0.5, 16, 40), np.linspace(16, 64, 40)),
-    "B": (np.linspace(1, 120, 40), np.linspace(120, 400, 40)),
-    "C": (np.linspace(45, 100, 40), np.concatenate([np.linspace(35, 45, 15),
-                                                    np.linspace(100, 130, 25)])),
+    "A": (np.linspace(0.5, 16, 40), np.linspace(17, 64, 40)),
+    "B": (np.linspace(1, 120, 40), np.linspace(125, 400, 40)),
+    "C": (np.linspace(45, 100, 40), np.concatenate([np.linspace(35, 44.5, 15),
+                                                    np.linspace(101, 130, 25)])),
 }
 
 
@@ -248,11 +248,6 @@ def held(package, free, path):
     return path
 
 
-def curve(track, network_of, estimates, points):
-    """The population curve of one arm, or of the truth, at `points`."""
-    return np.concatenate([np.atleast_1d(v) for v in network_of(estimates, points)])
-
-
 def shape_of(track, arm, model):
     """`(x) -> the curves`, from a fitted package: the arm's equation written out here in NumPy."""
     m = model["scientific_model"]
@@ -333,6 +328,7 @@ def fit_and_score(folder, track, truth, arm, package, free, optimizer, events):
     result["curve_error"] = {
         where: float(np.sqrt(np.mean((shape(x) - true(x)) ** 2) / np.mean(true(x) ** 2)))
         for where, x in zip(["inside", "beyond"], grid(track))}
+    result["curve"] = shape(np.sort(np.concatenate(grid(track)))).tolist()
     if not model["converged"]:
         return {**result, "failure": f"the fit did not converge in {limit} iterations"}
     out = folder / f"{arm}.density.json"
@@ -403,8 +399,9 @@ def agent_script(track, truth):
 
 
 def fresh(job):
-    track, truth, seed, networks = job
-    folder = WORK / f"{track}-{truth}" / f"cohort-{seed}"
+    """One fresh cohort: every arm fitted and scored, or with `only` the parent and `networks`."""
+    track, truth, seed, networks, *only = job
+    folder = WORK / f"{track}-{truth}" / f"{'ablation' if only else 'cohort'}-{seed}"
     parts = T.split(PROTOCOL["data"]["train"], PROTOCOL["data"]["hidden"])
     document = T.cohort(track, truth, parts, seed)
     events = {}
@@ -414,13 +411,14 @@ def fresh(job):
     T.write(scoring(), folder / "scoring.json")
     base, free = folder.parent, T.TRACKS[track]["fit"]
     arms = {"parent": (base / "parent.json", free, "rtr")}
-    simple, extra = T.simple_equation(track)
-    T.write(simple, folder / "simple.package.json")
-    arms["simple"] = (folder / "simple.package.json", free + extra, "rtr")
-    trained, weights = T.trained_network(track, seed)
-    T.write(trained, folder / "trained.package.json")
-    arms["trained"] = (folder / "trained.package.json", free + weights,
-                       PROTOCOL["fit"]["trained_network_optimizer"])
+    if not only:
+        simple, extra = T.simple_equation(track)
+        T.write(simple, folder / "simple.package.json")
+        arms["simple"] = (folder / "simple.package.json", free + extra, "rtr")
+        trained, weights = T.trained_network(track, seed)
+        T.write(trained, folder / "trained.package.json")
+        arms["trained"] = (folder / "trained.package.json", free + weights,
+                           PROTOCOL["fit"]["trained_network_optimizer"])
     for arm, network in networks.items():
         arms[arm] = (base / f"{arm}.package.json" if network else base / "parent.json", free, "rtr")
     rows = {}
@@ -456,6 +454,44 @@ def summarize(rows, arms):
                             for w in ("inside", "beyond")} if have("curve_error") else None,
             "median_fit_seconds": float(np.median(have("fit_seconds"))),
         })
+        curves = [a.pop("curve") for a in mine if "curve" in a]
+        if curves:
+            low, middle, high = np.quantile(curves, [0.05, 0.5, 0.95], axis=0)
+            table[-1]["curve"] = {k: np.round(v, 5).tolist() for k, v in
+                                  [("low", low), ("median", middle), ("high", high)]}
+    return table
+
+
+def without(network, layer, unit):
+    """`network` with one unit silenced: its output reaches nothing, or is zero in the last layer."""
+    cut = json.loads(json.dumps(network))
+    if layer + 1 < len(cut["layers"]):
+        after = cut["layers"][layer + 1]
+        fan_in = cut["layers"][layer]["width"]
+        for row in range(after["width"]):
+            after["weights"][row * fan_in + unit] = {"constant": 0.0}
+        return cut
+    mine = cut["layers"][layer]
+    fan_in = len(mine["weights"]) // mine["width"]
+    for k in range(fan_in):
+        mine["weights"][unit * fan_in + k] = {"constant": 0.0}
+    if mine.get("bias"):
+        mine["bias"][unit] = {"constant": 0.0}
+    return cut
+
+
+def ablate(track, truth, network, pool):
+    """What each unit is worth: the background refitted without it, on the first three cohorts."""
+    folder, cuts = prepare(track, truth), {"whole": network}
+    for l, layer in enumerate(network["layers"]):
+        for u in range(layer["width"]):
+            cuts[f"without_{l + 1}_{u}"] = without(network, l, u)
+    for arm, cut in cuts.items():
+        apply(folder, arm, track, cut)
+    rows = list(pool.map(fresh, [(track, truth, seed, cuts, True) for seed in (1, 2, 3)]))
+    table = summarize(rows, list(cuts))
+    for row in table:
+        row.pop("curve", None)
     return table
 
 
@@ -507,6 +543,9 @@ def run(mode, workers):
                     apply(folder, arm, cell[0], network)
             jobs += [(*cell, seed, networks) for seed in seeds]
         rows = list(pool.map(fresh, jobs))
+        chosen = {cell: (found.get("agent") or {}).get("network") for cell, found in searches.items()}
+        ablations = {cell: ablate(*cell, network, pool) for cell, network in chosen.items()
+                     if network and mode == "full"}
     cells = []
     for cell in T.CELLS:
         mine = [r for r in rows if (r["track"], r["truth"]) == cell]
@@ -514,8 +553,11 @@ def run(mode, workers):
         cells.append({
             "track": cell[0], "truth": cell[1], "title": T.TRACKS[cell[0]]["title"],
             "search": searches[cell], "summary": summarize(mine, arms), "cohorts": mine,
-            "fully_specified": fully_specified(*cell, (searches[cell].get("agent") or {}).get(
-                "network")),
+            "ablation": ablations.get(cell),
+            "fully_specified": fully_specified(*cell, chosen[cell]),
+            "true_curve": np.round(true_shape(*cell)(np.sort(np.concatenate(grid(cell[0])))),
+                                   5).tolist(),
+            "grid": np.sort(np.concatenate(grid(cell[0]))).tolist(),
         })
     return {
         "schema_version": "mantra.validation.iwsp-study/v1", "issue": 447, "mode": mode,
