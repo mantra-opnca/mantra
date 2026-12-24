@@ -21,6 +21,7 @@ pub enum DigitRule {
 #[serde(deny_unknown_fields)]
 pub struct Digits {
     pub rule: DigitRule,
+    /// How many digits: after the decimal point under `fixed`, in all under `significant`.
     pub count: u8,
 }
 

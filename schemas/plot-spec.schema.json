@@ -424,6 +424,7 @@
       "description": "A digit count and what it counts: `{\"rule\": \"fixed\", \"count\": 2}` writes `2.50`,\n`{\"rule\": \"significant\", \"count\": 2}` writes `2.5`. In scientific notation both count the\ndigits of the part before the exponent.",
       "properties": {
         "count": {
+          "description": "How many digits: after the decimal point under `fixed`, in all under `significant`.",
           "format": "uint8",
           "maximum": 255,
           "minimum": 0,
