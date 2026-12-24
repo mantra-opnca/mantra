@@ -97,6 +97,32 @@
       ],
       "type": "object"
     },
+    "BuildIdentity": {
+      "additionalProperties": false,
+      "description": "The build a binary or a library is.",
+      "properties": {
+        "commit": {
+          "description": "The full hash of the commit it was built from, or `unknown`.",
+          "type": "string"
+        },
+        "features": {
+          "description": "The enabled features of the `mantra-cli` crate, sorted.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tree": {
+          "$ref": "#/$defs/TreeState"
+        }
+      },
+      "required": [
+        "commit",
+        "tree",
+        "features"
+      ],
+      "type": "object"
+    },
     "CommandEntry": {
       "additionalProperties": false,
       "description": "One subcommand.",
@@ -200,6 +226,26 @@
           "type": "string"
         }
       ]
+    },
+    "TreeState": {
+      "description": "The state of the files a build read against its commit.",
+      "oneOf": [
+        {
+          "const": "clean",
+          "description": "Every file the build read is the commit's own.",
+          "type": "string"
+        },
+        {
+          "const": "modified",
+          "description": "One of them is not.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "Built without git, or outside a repository that tracks the source.",
+          "type": "string"
+        }
+      ]
     }
   },
   "$id": "mantra.command-spec/v1alpha1",
@@ -207,6 +253,10 @@
   "additionalProperties": false,
   "description": "The command catalog.",
   "properties": {
+    "build": {
+      "$ref": "#/$defs/BuildIdentity",
+      "description": "The build it was read from."
+    },
     "commands": {
       "description": "Every subcommand; a group's leaves by two words (`project init`).",
       "items": {
@@ -224,6 +274,10 @@
     "schema_version": {
       "const": "mantra.command-spec/v1alpha1"
     },
+    "surface": {
+      "description": "`sha256:<hex>` of the command surface: each command's name, result and arguments (id,\nflag, position, action, arity, type, defaults, accepted values), and none of the help,\ncredits, version or build. Two builds with one digest take the same command lines.",
+      "type": "string"
+    },
     "version": {
       "description": "The `mantra` version the catalog was read from.",
       "type": "string"
@@ -232,6 +286,8 @@
   "required": [
     "schema_version",
     "version",
+    "build",
+    "surface",
     "global",
     "commands"
   ],

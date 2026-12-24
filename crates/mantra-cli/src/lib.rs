@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 pub mod aggregate_cli;
 pub mod attribution;
 mod benchmark_fit_cli;
+pub mod build_identity;
 mod causal_er_cli;
 pub mod decomposition_cli;
 mod design_mie_be_cli;
@@ -2658,7 +2659,9 @@ enum Command {
     /// Prints the command catalog as JSON (`mantra.command-spec/v1alpha1`, issue #430): the
     /// global flags, then every subcommand (a group's leaves by two words) with its
     /// positionals and flags, their action, arity, defaults, accepted values, value type, help
-    /// and the documents a path reads. Read from the parser itself; the R package generates its
+    /// and the documents a path reads. `build` names the commit, the state of its tree and the
+    /// features the binary was built with, and `surface` is a digest of the commands and
+    /// arguments alone (`mantra --version --verbose` prints both). Read from the parser itself; the R package generates its
     /// functions from the same catalog, and an adapter can list MANTRA's commands from it.
     Commands,
     /// Credit for the published methods MANTRA implements (issue #427,
@@ -10567,10 +10570,13 @@ pub fn command_spec() -> Value {
             commands.push(entry(command.get_name().to_string(), command));
         }
     }
+    let global = arguments(&root, true);
     json!({
         "schema_version": COMMAND_SPEC_SCHEMA,
         "version": env!("CARGO_PKG_VERSION"),
-        "global": arguments(&root, true),
+        "build": build_identity::BuildIdentity::of_this_build(),
+        "surface": build_identity::surface_digest(&global, &commands),
+        "global": global,
         "commands": commands,
     })
 }
@@ -10592,6 +10598,12 @@ pub mod command_spec_types {
         pub schema_version: String,
         /// The `mantra` version the catalog was read from.
         pub version: String,
+        /// The build it was read from.
+        pub build: crate::build_identity::BuildIdentity,
+        /// `sha256:<hex>` of the command surface: each command's name, result and arguments (id,
+        /// flag, position, action, arity, type, defaults, accepted values), and none of the help,
+        /// credits, version or build. Two builds with one digest take the same command lines.
+        pub surface: String,
         /// The global flags every command takes.
         pub global: Vec<ArgumentSpec>,
         /// Every subcommand; a group's leaves by two words (`project init`).

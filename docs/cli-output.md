@@ -269,6 +269,23 @@ Both are for one invocation. The binary takes them out of its environment as it 
 detached job (`mantra job submit`) neither writes the file nor records the frontend. A binding that
 runs commands in process gets the same record from `mantra_cli::outcome::recorded`.
 
+## Which build this is
+
+`mantra --version --verbose` (issue #465) prints, below the version line that `--version` prints
+alone, and `mantra commands` carries as `build` and `surface`:
+
+- `commit`: the full hash of the commit the binary was built from;
+- `tree`: `clean` where the files the build read are that commit's own (the sources and manifests
+  of `mantra-cli` and the crates it depends on, the workspace manifest and lock file and
+  `docs/references`), else `modified`;
+- `features`: the enabled features of the `mantra-cli` crate;
+- `surface`: a SHA-256 of the commands and their arguments (names, flags, positions, arity, types,
+  defaults, accepted values), and of none of the help, credits, version or build. Two builds with
+  one digest take the same command lines, so a caller that caches the catalog keys it by this.
+
+A build without git, or outside a repository that tracks the source, says `unknown` for `commit`
+and `tree`. No result, report, bundle or hash reads any of the four.
+
 ## Examples
 
 ```sh

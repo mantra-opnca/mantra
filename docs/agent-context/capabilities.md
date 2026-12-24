@@ -567,7 +567,10 @@ snippet or memory. `tests/attribution.rs` holds the two files consistent, every 
 value of each method-selecting flag (`--optimizer`, `--population-objective`, `--eta-optimizer`,
 ...) credited or excluded, each surface's help carrying its credits and the README its rendering.
 `mantra commands` (issue #430, `mantra.command-spec/v1alpha1`) prints `command_spec()`, the
-parser's own listing that the R package generates its functions from.
+parser's own listing that the R package generates its functions from. `build` (commit, tree state,
+features; `mantra-cli/build.rs`, `unknown` without git) and `surface`, a digest of the commands and
+arguments alone, say which binary it is, as `mantra --version --verbose` does (#465,
+`build_identity.rs`); no result, bundle or hash reads them.
 
 **QSP calibration across a protocol's experiments** (issue #329, slices 1 to 4 and part of 5,
 `docs/qsp.md`, `docs/qsp-vpop.md`, `mantra-qsp`, `mantra qsp

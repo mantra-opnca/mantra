@@ -52,6 +52,34 @@ fn commands_prints_the_parsers_catalog() {
     assert!(names.contains(&"references") && names.contains(&"structural-identifiability"));
 }
 
+/// `mantra --version --verbose` says which build the binary is (issue #465), as `mantra commands`
+/// does, and `--version` alone prints the one line it always has.
+#[test]
+fn the_verbose_version_is_the_catalogs_build() {
+    let spec = mantra_cli::command_spec();
+    let build = &spec["build"];
+    let version = spec["version"].as_str().unwrap();
+    assert_eq!(stdout(&["--version"]), format!("mantra {version}\n"));
+    let expected = format!(
+        "mantra {version}\ncommit: {}\ntree: {}\nfeatures: {}\nsurface: {}\n",
+        build["commit"].as_str().unwrap(),
+        build["tree"].as_str().unwrap(),
+        if cfg!(feature = "kernel-jit") {
+            "kernel-jit"
+        } else {
+            "none"
+        },
+        spec["surface"].as_str().unwrap()
+    );
+    for args in [["--version", "--verbose"], ["-v", "-V"]] {
+        assert_eq!(stdout(&args), expected);
+    }
+    // Known in a repository, `unknown` out of one, and never anything else.
+    let commit = build["commit"].as_str().unwrap();
+    let hash = commit.len() >= 40 && commit.chars().all(|c| c.is_ascii_hexdigit());
+    assert!(hash || (commit == "unknown" && build["tree"] == "unknown"));
+}
+
 /// `mantra references` renders the method credits as text, JSON, BibTeX or the references
 /// README; the README takes no query, and refuses one by name.
 #[test]
