@@ -324,6 +324,53 @@ impl RhsProgram<mantra_model::HigherOrderDual> for HigherOrderProgram {
     }
 }
 
+/// Looks ids up in an id-keyed map, in one pass over the map where they come in its order (issue
+/// #462). A segment gathers every leaf of its tape again, and one search per leaf, each comparing
+/// long names that share a prefix, was a fifth of a network model's sampling time;
+/// [`ExecutableModelPlan::ode_tape_leaf_order`] gives the order. Any order of ids gives what
+/// `BTreeMap::get` gives.
+pub(crate) struct LeafCursor<'a, T> {
+    map: &'a BTreeMap<SemanticId, T>,
+    next: std::iter::Peekable<std::collections::btree_map::Range<'a, SemanticId, T>>,
+}
+
+impl<'a, T> LeafCursor<'a, T> {
+    pub(crate) fn new(map: &'a BTreeMap<SemanticId, T>) -> Self {
+        Self {
+            map,
+            next: map.range::<SemanticId, _>(..).peekable(),
+        }
+    }
+
+    pub(crate) fn get(&mut self, id: &SemanticId) -> Option<&'a T> {
+        /// Entries no leaf reads that are stepped over before the map is searched.
+        const STEPS: usize = 4;
+        for _ in 0..STEPS {
+            let Some((key, value)) = self.next.peek() else {
+                return self.map.get(id);
+            };
+            match (*key).cmp(id) {
+                std::cmp::Ordering::Equal => return Some(value),
+                std::cmp::Ordering::Less => self.next.next(),
+                // Past it: absent, or an id out of order.
+                std::cmp::Ordering::Greater => return self.map.get(id),
+            };
+        }
+        self.next = self.map.range(id..).peekable();
+        self.next
+            .peek()
+            .and_then(|(key, value)| (*key == id).then_some(*value))
+    }
+
+    /// The lookup as a function of the id, each value read by `read`.
+    pub(crate) fn reading<U>(
+        mut self,
+        read: impl Fn(&T) -> U + 'a,
+    ) -> impl FnMut(&SemanticId) -> Option<U> + 'a {
+        move |id| self.get(id).map(&read)
+    }
+}
+
 /// The leaves of a model's right-hand side tape for one drive of the jet stepper, resolved once:
 /// the fixed and random leaves as slices in the tape's own order
 /// ([`ExecutableModelPlan::ode_tape_leaf_ids`]) and where each state leaf sits among the
@@ -366,8 +413,8 @@ impl<T: DualNumber> JetRhsLeaves<T> {
         Self::resolve_from(
             plan,
             compartments,
-            |id| fixed.get(id).cloned(),
-            |id| random.get(id).cloned(),
+            LeafCursor::new(fixed).reading(T::clone),
+            LeafCursor::new(random).reading(T::clone),
             continuous,
             dimension,
         )
@@ -378,8 +425,8 @@ impl<T: DualNumber> JetRhsLeaves<T> {
     pub(crate) fn resolve_from(
         plan: &ExecutableModelPlan,
         compartments: &[SemanticId],
-        fixed: impl Fn(&SemanticId) -> Option<T>,
-        random: impl Fn(&SemanticId) -> Option<T>,
+        mut fixed: impl FnMut(&SemanticId) -> Option<T>,
+        mut random: impl FnMut(&SemanticId) -> Option<T>,
         continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
         dimension: usize,
     ) -> Option<Self> {
@@ -393,15 +440,19 @@ impl<T: DualNumber> JetRhsLeaves<T> {
                     .map(|interpolator| (slot, interpolator.clone()))
             })
             .collect();
-        let slice = |value: &dyn Fn(&SemanticId) -> Option<T>, ids: &[SemanticId]| {
-            ids.iter()
-                .map(|id| {
-                    value(id).or_else(|| {
-                        // An unset dose-input slot is no input (issue #197).
-                        mantra_model::is_dose_input_slot(id).then(|| T::constant(0.0, dimension))
-                    })
-                })
-                .collect::<Option<Vec<T>>>()
+        let (fixed_order, random_order) = plan.ode_tape_leaf_order()?;
+        let slice = |value: &mut dyn FnMut(&SemanticId) -> Option<T>,
+                     ids: &[SemanticId],
+                     order: &[usize]| {
+            let mut slots: Vec<Option<T>> = ids.iter().map(|_| None).collect();
+            for &slot in order {
+                let id = &ids[slot];
+                slots[slot] = value(id).or_else(|| {
+                    // An unset dose-input slot is no input (issue #197).
+                    mantra_model::is_dose_input_slot(id).then(|| T::constant(0.0, dimension))
+                });
+            }
+            slots.into_iter().collect::<Option<Vec<T>>>()
         };
         let state_compartment = state_ids
             .iter()
@@ -415,9 +466,9 @@ impl<T: DualNumber> JetRhsLeaves<T> {
             && state_compartment.iter().copied().eq(0..compartments.len());
         Some(Self {
             program: None,
-            fixed: slice(&fixed, fixed_ids)?,
+            fixed: slice(&mut fixed, fixed_ids, fixed_order)?,
             continuous,
-            random: slice(&random, random_ids)?,
+            random: slice(&mut random, random_ids, random_order)?,
             fusion: std::cell::RefCell::new(mantra_model::NetworkFusion::new()),
             state_compartment: if in_order {
                 Vec::new()
@@ -1520,6 +1571,31 @@ mod tests {
     /// Issue #17, stage 5: the right-hand side through the leaves resolved once is the right-hand
     /// side through the id-keyed maps, to the bit, whether the tape's state leaves are the
     /// compartments in order or not; and a tape that reads a leaf the maps lack is left to the maps.
+    /// Issue #462: in tape order, in reverse, repeated, and at ids the map does not hold, a cursor
+    /// gives what the map gives. Fails under a cursor that skips an entry after a miss or takes the
+    /// entry after an absent id for it.
+    #[test]
+    fn a_leaf_cursor_gives_what_the_map_gives_in_any_order() {
+        let id = |k: usize| SemanticId(format!("NET_L1_W{k}"));
+        let map: BTreeMap<SemanticId, f64> = (0..40)
+            .filter(|k| k % 7 != 3)
+            .map(|k| (id(k), k as f64))
+            .collect();
+        let sorted: Vec<SemanticId> = map.keys().cloned().collect();
+        let orders: [Vec<SemanticId>; 4] = [
+            (0..45).map(id).collect(),
+            (0..45).rev().map(id).collect(),
+            sorted.iter().chain(&sorted).cloned().collect(),
+            (0..200).map(|k| id(k * 17 % 45)).collect(),
+        ];
+        for order in &orders {
+            let mut cursor = LeafCursor::new(&map);
+            for id in order {
+                assert_eq!(cursor.get(id), map.get(id), "{}", id.0);
+            }
+        }
+    }
+
     #[test]
     fn the_jet_right_hand_side_through_resolved_leaves_is_the_one_through_the_maps() {
         use mantra_model::ForwardValue;

@@ -32,7 +32,7 @@ use crate::explicit_flat::{ExplicitTableau, FlatJet, FlatOutcome, FlatRhs};
 use crate::kernel_program::tape_program::TapeProgram;
 use crate::rodas4::MIN_RELATIVE_STEP;
 use crate::rodas4_jet::{
-    evaluate_jet_rhs_into, HigherOrderProgram, JetRhsLeaves, LeafProgram, RhsProgram,
+    evaluate_jet_rhs_into, HigherOrderProgram, JetRhsLeaves, LeafCursor, LeafProgram, RhsProgram,
 };
 use crate::telemetry;
 
@@ -639,8 +639,8 @@ fn has_transit(plan: &ExecutableModelPlan) -> bool {
 fn drive_entries<T: FlatJet>(
     plan: &ExecutableModelPlan,
     compartments: &[SemanticId],
-    fixed: impl Fn(&SemanticId) -> Option<T>,
-    random: impl Fn(&SemanticId) -> Option<T>,
+    mut fixed: impl FnMut(&SemanticId) -> Option<T>,
+    random: impl FnMut(&SemanticId) -> Option<T>,
     continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     infusion_rates: &[f64],
     y0: &[T],
@@ -729,8 +729,8 @@ fn drive_flat_first<T: FlatJet>(
         match drive_entries(
             plan,
             compartments,
-            |id| fixed.get(id).cloned(),
-            |id| random.get(id).cloned(),
+            LeafCursor::new(fixed).reading(T::clone),
+            LeafCursor::new(random).reading(T::clone),
             continuous,
             infusion_rates,
             &y0,
@@ -1052,8 +1052,8 @@ fn drive_converted<T: DualNumber, F: FlatJet + FlatCarrier<f64> + 'static>(
         match drive_entries(
             plan,
             compartments,
-            |id| fixed.get(id).map(&to),
-            |id| random.get(id).map(&to),
+            LeafCursor::new(fixed).reading(&to),
+            LeafCursor::new(random).reading(&to),
             continuous,
             infusion_rates,
             &start,

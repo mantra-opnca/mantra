@@ -12962,6 +12962,18 @@ matrix_exponential_values family instead (see issue #37)"
         }
     }
 
+    /// The positions of [`Self::ode_tape_leaf_ids`]' fixed leaves and random leaves in the order
+    /// of their ids (issue #462).
+    pub fn ode_tape_leaf_order(&self) -> Option<(&[usize], &[usize])> {
+        match &self.kernel {
+            CompiledComponent::GenericOde(kernel) if kernel.algebraic.is_none() => {
+                let [fixed, random] = &kernel.tape.leaf_order;
+                Some((fixed, random))
+            }
+            _ => None,
+        }
+    }
+
     /// Whether a `generic_ode` tape calls a network: the higher-order walk fuses such calls
     /// ([`NetworkFusion`]).
     pub fn ode_tape_has_network_calls(&self) -> bool {
@@ -16035,6 +16047,9 @@ pub(crate) struct GenericOdeTape {
     fixed_leaves: Vec<SemanticId>,
     random_leaves: Vec<SemanticId>,
     state_leaves: Vec<SemanticId>,
+    /// The positions of `fixed_leaves` and of `random_leaves` in the order of their ids (issue
+    /// #462): a caller holding id-keyed maps gathers every leaf in one pass over each.
+    leaf_order: [Vec<usize>; 2],
     /// The slot of every individual-parameter definition the tape lowered.
     individual_slots: BTreeMap<SemanticId, usize>,
     /// The network calls lowered into the tape, each where a carrier that evaluates a call in
@@ -16508,10 +16523,17 @@ fn build_generic_ode_tape(
             }
         };
     }
+    let by_id = |leaves: &[SemanticId]| -> Vec<usize> {
+        let mut order: Vec<usize> = (0..leaves.len()).collect();
+        order.sort_by(|&a, &b| leaves[a].cmp(&leaves[b]));
+        order
+    };
+    let leaf_order = [by_id(&fixed_leaves), by_id(&random_leaves)];
     Ok(GenericOdeTape {
         ops,
         output_slot,
         select_branch_starts,
+        leaf_order,
         fixed_leaves,
         random_leaves,
         state_leaves,

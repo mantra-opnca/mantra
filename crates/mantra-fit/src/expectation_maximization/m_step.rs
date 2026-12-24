@@ -35,6 +35,9 @@ pub struct PopulationMove {
 pub struct ClosedFormUpdate {
     /// The plan with the new mu-referenced population values and the new Omega.
     pub plan: ExecutableModelPlan,
+    /// The plan with the new population values and the E-step's Omega: the surrogate's base
+    /// (issue #307).
+    pub base: ExecutableModelPlan,
     /// Each subject's whitened shift of its points (in the statistics' basis), in the statistics'
     /// subject order: the effects move as `z -> z - shift_i` so that every individual parameter
     /// stays where the E-step found it.
@@ -554,6 +557,7 @@ pub(crate) fn closed_form_m_step_with_prior(
     let updated = with_values.with_free_omega_factor(&free_factor)?;
     Ok(ClosedFormUpdate {
         plan: updated,
+        base: with_values,
         shift,
         moves,
         unmoved,

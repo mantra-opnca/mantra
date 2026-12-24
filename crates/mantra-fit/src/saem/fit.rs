@@ -448,20 +448,8 @@ impl Driver<'_> {
         let refused = |record: &mut SaemIteration, detail: String| {
             record.refusal = Some(detail);
         };
-        let base = match crate::expectation_maximization::m_step::with_fixed_values(
-            &model,
-            &closed.values,
-        ) {
-            Ok(base) => base,
-            Err(error) => {
-                refused(&mut record, crate::result::rejection_detail(&error));
-                self.statistics = Some(statistics);
-                self.trace.push(record);
-                return Ok(Some(SaemStop::MStepFailed));
-            }
-        };
         let maximized = match surrogate::conditional_maximization(
-            base,
+            closed.base.clone(),
             self.population,
             self.policy,
             points,

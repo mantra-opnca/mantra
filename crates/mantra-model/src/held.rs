@@ -1457,7 +1457,7 @@ impl ExecutableModelPlan {
     pub fn with_free_fixed_coordinates(&self, coordinates: &[f64]) -> Result<Self> {
         let mut model = self.model.clone();
         self.write_free_fixed_coordinates(&mut model, coordinates)?;
-        self.recompile_carrying(model)
+        self.at_written_values(model)
     }
 
     /// Writes `coordinates` (one per free fixed parameter) into `model`'s declared values: the
@@ -1510,7 +1510,7 @@ impl ExecutableModelPlan {
     pub fn with_free_residual_log_coordinates(&self, coordinates: &[f64]) -> Result<Self> {
         let mut model = self.model.clone();
         self.write_free_residual_log_coordinates(&mut model, coordinates)?;
-        self.recompile_carrying(model)
+        self.at_written_values(model)
     }
 
     /// Writes `coordinates` (one per free residual parameter) into `model`'s declared values: the

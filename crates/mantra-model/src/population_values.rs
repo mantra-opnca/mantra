@@ -9,7 +9,8 @@
 //! endpoint's residual values, for every plan [`ExecutableModelPlan::values_reach_three_fields`]
 //! accepts; there the new plan is the old body with those three written and checked as
 //! compilation checks them (each domain, the covariance, the kernel's values at `eta = 0`), and every
-//! other plan is recompiled once. `tests/population_values.rs`
+//! other plan is recompiled once. The free chart setters take the same write, one block each
+//! (issue #462): an EM step sets the blocks apart, about nine times an iteration. `tests/population_values.rs`
 //! holds the result equal to a full recompile, field by field, on every fixture.
 
 use std::collections::BTreeMap;
@@ -42,6 +43,24 @@ impl ExecutableModelPlan {
         if !self.values_reach_three_fields() {
             return self.recompile_carrying(model);
         }
+        self.with_values_written(model)
+    }
+
+    /// This plan at the values one chart setter wrote into `model` (issue #462): without a
+    /// recompile where values reach three fields only, else recompiled. A value the write refuses
+    /// goes to the compiler, whose refusal is the one a caller reads.
+    pub(crate) fn at_written_values(&self, model: crate::ScientificModel) -> Result<Self> {
+        if self.values_reach_three_fields() {
+            if let Ok(plan) = self.with_values_written(model.clone()) {
+                return Ok(plan);
+            }
+        }
+        self.recompile_carrying(model)
+    }
+
+    /// The old body with `model`'s values written into the fields that hold them, checked as
+    /// compilation checks them. Only for a plan [`Self::values_reach_three_fields`] accepts.
+    fn with_values_written(&self, model: crate::ScientificModel) -> Result<Self> {
         // What compilation checks of values: each parameter in its domain, the subject block's
         // covariance and factor.
         let mut values = BTreeMap::new();

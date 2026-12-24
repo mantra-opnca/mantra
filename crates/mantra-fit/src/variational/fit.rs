@@ -14,7 +14,6 @@ use super::{
     PosteriorFamily, PosteriorStart, VariationalPolicy, VariationalSchedule,
 };
 use crate::bfgs::QuasiNewton;
-use crate::expectation_maximization::m_step::with_fixed_values;
 use crate::expectation_maximization::{
     closed_form_m_step, LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure,
     SufficientStatistics,
@@ -389,8 +388,7 @@ impl Driver<'_> {
         let order = self.objective.policy.execution.reduction();
         let update = SufficientStatistics::accumulate(&sets, basis.factor(), order)
             .and_then(|statistics| closed_form_m_step(&plan, &statistics, &self.design, order))?;
-        let moved = with_fixed_values(&plan, &update.values)?
-            .with_free_omega_factor(&update.free_factor)?;
+        let moved = update.plan;
         let whitening = subject_whitening(&moved)?;
         // `w_new = M (w - shift)` with `M = L_new^-1 L_old`.
         let mut map = vec![vec![0.0; k]; k];

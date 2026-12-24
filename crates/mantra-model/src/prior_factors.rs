@@ -281,7 +281,7 @@ impl ExecutableModelPlan {
     pub fn with_free_omega_factor(&self, free_lower: &[Vec<f64>]) -> Result<Self> {
         let mut model = self.model.clone();
         self.write_free_omega_factor(&mut model, free_lower)?;
-        self.recompile_carrying(model)
+        self.at_written_values(model)
     }
 
     /// Writes Omega from its free factor into `model`: the write [`Self::with_free_omega_factor`]

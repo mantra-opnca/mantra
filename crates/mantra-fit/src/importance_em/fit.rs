@@ -411,13 +411,6 @@ impl Driver<'_> {
                 Err(error) => return refuse(record, crate::result::rejection_detail(&error)),
             };
         record.population_moves = closed.moves.clone();
-        let base = match crate::expectation_maximization::m_step::with_fixed_values(
-            &model,
-            &closed.values,
-        ) {
-            Ok(base) => base,
-            Err(error) => return refuse(record, crate::result::rejection_detail(&error)),
-        };
         // The surrogate's points: every weighted point in latent units, moved with the closed
         // form's means so that each individual parameter stays where the E-step drew it.
         let surrogate_points = || -> Vec<Vec<SurrogatePoint>> {
@@ -447,7 +440,7 @@ impl Driver<'_> {
         let outcome = match self.rules.conditional_maximization {
             ConditionalMaximizationMethod::TrustRegion => {
                 crate::expectation_maximization::surrogate::conditional_maximization(
-                    base,
+                    closed.base.clone(),
                     self.population,
                     self.policy,
                     surrogate_points(),
@@ -472,7 +465,7 @@ impl Driver<'_> {
                     })
                     .collect();
                 crate::expectation_maximization::first_order_maximization::conditional_maximization(
-                    base,
+                    closed.base.clone(),
                     self.population,
                     self.policy,
                     &draws,

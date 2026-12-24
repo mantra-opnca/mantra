@@ -264,19 +264,8 @@ impl Driver<'_> {
                 SubjectLatentSet::Failed(_) => Vec::new(),
             })
             .collect();
-        let base = match crate::expectation_maximization::m_step::with_fixed_values(
-            &model,
-            &closed.values,
-        ) {
-            Ok(base) => base,
-            Err(error) => {
-                record.refusal = Some(crate::result::rejection_detail(&error));
-                self.trace.push(record);
-                return Ok(Some(IterativeTwoStageStop::MStepFailed));
-            }
-        };
         let maximized = match crate::expectation_maximization::surrogate::conditional_maximization(
-            base,
+            closed.base.clone(),
             self.population,
             self.policy,
             points,

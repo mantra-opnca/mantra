@@ -1,6 +1,7 @@
-//! `with_free_population_values` (issue #304) against the three chart setters it stands for,
-//! chained as a fitter chains them: on every fixture and validation package that compiles, at
-//! several points around its values, the two plans are equal field by field, or both refused.
+//! `with_free_population_values` (issue #304) and the three chart setters it stands for (issue
+//! #462), chained as a fitter chains them, against the compiler: on every fixture and validation
+//! package that compiles, at several points around its values, each plan written is the plan its own
+//! model compiles to, field by field, and the two are equal or both refused.
 //!
 //! Fails under: a value the fast path leaves stale in a compiled field (the plan's two copies of a
 //! value diverging), a check of values compilation makes and the fast path skips, or a plan the
@@ -81,10 +82,22 @@ fn the_fast_path_is_the_recompiled_plan_on_every_fixture() {
             let full = chained(&plan, &fixed, &residual, lower.as_deref());
             let quick = plan.with_free_population_values(&fixed, &residual, lower.as_deref());
             match (&full, &quick) {
-                (Ok(a), Ok(b)) => assert!(a == b, "{}: step {step}", path.display()),
+                (Ok(a), Ok(b)) => {
+                    assert!(a == b, "{}: step {step}", path.display());
+                    // The setters write values too, so equality with them alone would not see a
+                    // field both leave stale: the compiler's own plan is the oracle.
+                    let compiled = plan.with_model_values(b.model.clone()).unwrap_or_else(|e| {
+                        panic!("{}: step {step}: compiler refused {e}", path.display())
+                    });
+                    assert!(
+                        b == &compiled,
+                        "{}: step {step}: recompiled",
+                        path.display()
+                    );
+                }
                 (Err(_), Err(_)) => refused += 1,
                 _ => panic!(
-                    "{}: step {step}: recompiled {:?}, fast {:?}",
+                    "{}: step {step}: one block at a time {:?}, at once {:?}",
                     path.display(),
                     full.as_ref().err(),
                     quick.as_ref().err()
