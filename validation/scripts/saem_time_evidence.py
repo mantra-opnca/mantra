@@ -35,6 +35,8 @@ from evidence_tier import add_mode_argument, report_path  # noqa: E402
 STUDY = ROOT / "validation/saem_time"
 BEFORE_REVISION = "1f82b4f07"
 THREADS = 4
+# A limit against a hang: the longest fit takes a few minutes, and one past it ends the study by name.
+FIT_LIMIT_SECONDS = 1200
 PLAN = {
     "full": {"schedules": [(120, 60), (300, 200)], "repeats": 3, "thread_schedule": (40, 20),
              "threads": [1, 3, 4, 8], "profile": (120, 60), "sample_seconds": 10,
@@ -94,7 +96,7 @@ def run_mantra(binary, split, schedule, seed, threads):
         output, command = mantra_command(binary, split, schedule, seed, threads, folder)
         before = os.times()
         start = time.monotonic()
-        subprocess.run(command, check=True, capture_output=True)
+        subprocess.run(command, check=True, capture_output=True, timeout=FIT_LIMIT_SECONDS)
         seconds, after = time.monotonic() - start, os.times()
         digest, names, path = read_fit(output)
     return {"seconds": seconds, "digest": digest, "residual_names": names, "residual_path": path,
@@ -109,7 +111,8 @@ def run_nlmixr2(split, schedule, seed, threads):
         source, target = Path(folder) / "request.json", Path(folder) / "result.json"
         source.write_bytes(json.dumps(request).encode())
         subprocess.run(["Rscript", str(ROOT / "validation/scripts/neural_published_nlmixr2.R"),
-                        str(source), str(target)], check=True, capture_output=True, cwd=folder)
+                        str(source), str(target)], check=True, capture_output=True, cwd=folder,
+                       timeout=FIT_LIMIT_SECONDS)
         result = json.loads(target.read_text())
     if result["status"] != "completed_schedule":
         raise SystemExit(f"nlmixr2 failed: {result.get('reason')}")

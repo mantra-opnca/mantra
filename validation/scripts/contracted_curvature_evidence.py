@@ -33,7 +33,7 @@ STUDY = ROOT / "validation/contracted_curvature"
 MEMORY_LIMIT_GIB = 8
 TIME_LIMIT_SECONDS = 1200
 # The process that alternates the new route with the differences: a limit against a hang alone.
-ALTERNATED_LIMIT_SECONDS = 4 * 3600
+ALTERNATED_LIMIT_SECONDS = 5400
 METHOD = "tsit45_jet"
 RECORDS = (8, 16, 32)
 
