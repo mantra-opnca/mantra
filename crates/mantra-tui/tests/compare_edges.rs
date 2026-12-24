@@ -329,6 +329,23 @@ fn the_workspace_shows_missing_reports_extra_parameters_failed_subjects_audits_a
     app.focus = Focus::Events;
     app.handle(Action::Down);
     app.handle(Action::Enter);
+    // A search on the strip reads the comparison's own rows, and Enter on an estimate, which
+    // names no subject, selects nothing.
+    run(&mut app, "compare", "estimates");
+    draw(&mut app, &mut terminal);
+    app.focus = Focus::Events;
+    app.handle(Action::Char('/'));
+    for c in "ka".chars() {
+        app.handle(Action::Char(c));
+    }
+    assert!(app.status.starts_with("`ka`: match "), "{}", app.status);
+    app.handle(Action::Escape);
+    let before = app.subject.clone();
+    app.handle(Action::Enter);
+    assert_eq!(app.status, "this row names no subject: nothing to select");
+    assert_eq!(app.subject, before);
+    run(&mut app, "compare", "subjects");
+    app.focus = Focus::Events;
     // `v` from the last comparison view goes on to the run's own views (its model, then its
     // observations); the comparison stays and `compare` brings it back.
     app.handle(Action::Char('v'));

@@ -271,3 +271,57 @@ fn a_record_time_must_be_a_real_number_before_the_document_compiles() {
         "{error}"
     );
 }
+
+/// A document cannot write one on another record; a caller building records can, and compiling
+/// them refuses it by the record's own row.
+#[test]
+fn only_an_observation_class_record_carries_record_values() {
+    let mut observed = record(1, 1.0, json!({"kind": "observation", "value": 2.0}));
+    observed["record_values"] = json!({"sd": 0.1});
+    let mut written = document(vec![record(0, 0.0, dose(json!({}))), observed]);
+    written["record_values"] = json!([{
+        "id": "sd",
+        "value": {"type": "numeric", "unit": "mg/L", "lower": 0.0},
+        "missingness": {"policy": "forbidden"}
+    }]);
+    let mut loaded = load(&written).unwrap().document;
+    let row = |document: &mantra_data::CanonicalEventDocument, wanted: bool| {
+        let is = |r: &&mantra_data::EventRecord| r.event.is_observation() == wanted;
+        document.records.iter().position(|r| is(&r)).unwrap()
+    };
+    let (dose_row, observed_row) = (row(&loaded, false), row(&loaded, true));
+    mantra_data::compile_event_document(&loaded).unwrap();
+    loaded.records[dose_row].record_values = loaded.records[observed_row].record_values.clone();
+    let error = mantra_data::compile_event_document(&loaded)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(
+            "source row 0: only an observed, censored, missing or excluded observation carries \
+             record values"
+        ),
+        "{error}"
+    );
+}
+
+/// A kernel that keeps one route's doses whole still has the other route's lowered to actions
+/// (issue #259).
+#[test]
+fn a_dose_of_a_route_that_is_not_lowered_stays_as_written() {
+    let mut oral = dose(json!({}));
+    oral["administration"] = json!("extravascular");
+    let mut bolus = dose(json!({}));
+    bolus["administration"] = json!("iv");
+    let loaded = load(&document(vec![record(0, 0.0, oral), record(1, 1.0, bolus)])).unwrap();
+    let population = mantra_data::compile_event_document(&loaded.document).unwrap();
+    let subject = &population.subjects[0];
+    let iv = |route| matches!(route, mantra_data::DoseAdministration::Iv);
+    let lowered = mantra_data::lower_doses_where(subject, iv).unwrap();
+    assert_eq!(lowered.events[0], subject.events[0]);
+    assert!(matches!(
+        lowered.events[1].event,
+        mantra_data::EventKind::BolusDose { .. }
+    ));
+    assert!(!mantra_data::is_lowered_where(subject, iv));
+    assert!(mantra_data::is_lowered_where(&lowered, iv));
+}

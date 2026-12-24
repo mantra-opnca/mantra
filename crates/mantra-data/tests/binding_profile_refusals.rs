@@ -249,3 +249,77 @@ fn a_unit_conversion_must_agree_with_its_own_units() {
         },
     );
 }
+
+#[test]
+fn columns_that_mean_something_only_together_are_declared_together() {
+    assert_refused("are bound together or not at all (issue #318)", |v| {
+        v["columns"]["addl"] = json!("ADDL")
+    });
+    assert_refused(
+        "observation-unit column requires nonempty observation_units",
+        |v| v["columns"]["observation_unit"] = json!("DVU"),
+    );
+    let micrograms = json!({"source_unit": "ug/L", "canonical_unit": "mg/L", "factor": 0.001});
+    assert_refused(
+        "observation_units require an observation-unit column",
+        |v| v["observation_units"] = json!({"ug/L": micrograms}),
+    );
+    assert_refused("observation_units cannot contain an empty code", |v| {
+        v["columns"]["observation_unit"] = json!("DVU");
+        v["observation_units"] = json!({" ": micrograms});
+    });
+    // A document has one concentration unit, whatever unit each row was reported in.
+    assert_refused(
+        "observation unit 'ng/mL' converts to `ug/L`, not to the canonical concentration unit `mg/L`",
+        |v| {
+            v["columns"]["observation_unit"] = json!("DVU");
+            v["observation_units"] =
+                json!({"ng/mL": {"source_unit": "ng/mL", "canonical_unit": "ug/L", "factor": 1.0}});
+        },
+    );
+}
+
+#[test]
+fn a_calendar_an_anchor_and_a_state_start_say_what_they_need() {
+    assert_refused(
+        "a calendar binding needs a timestamp format (issue #303)",
+        |v| {
+            v["calendar"] = json!({"origin_column": "FIRST", "time_zone": "UTC", "format": " ",
+                                    "ambiguous": "reject"})
+        },
+    );
+    assert_refused(
+        "an anchor column binding names its column and its series (issue #303)",
+        |v| v["anchor_columns"] = json!([{"column": " ", "series": "BIRTH"}]),
+    );
+    let fixed = |time: f64| json!({"rule": "fixed", "time": time});
+    assert_refused(
+        "a state-start rule and a state_start EVID class both say where a subject's state begins",
+        |v| {
+            v["event_codes"]["9"] = json!("state_start");
+            v["state_start"] = fixed(0.0);
+        },
+    );
+    assert_refused(
+        "a negative state-start time needs a declared timeline",
+        |v| v["state_start"] = fixed(-1.0),
+    );
+}
+
+#[test]
+fn a_previous_schema_profile_may_not_declare_the_newer_rules() {
+    assert_refused(
+        "event_priorities.infusion requires mantra.data-binding/v1alpha2 (issue #406)",
+        |v| {
+            v["schema_version"] = json!("mantra.data-binding/v1alpha1");
+            v["event_priorities"] = json!({"infusion": 1});
+        },
+    );
+    assert_refused(
+        "observation units and a state-start rule require mantra.data-binding/v1alpha2",
+        |v| {
+            v["schema_version"] = json!("mantra.data-binding/v1alpha1");
+            v["state_start"] = json!({"rule": "earliest_record"});
+        },
+    );
+}

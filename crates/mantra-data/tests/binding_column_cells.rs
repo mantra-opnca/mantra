@@ -430,6 +430,30 @@ fn a_dose_tag_column_reads_declared_levels_on_dose_rows() {
         &tagged(json!({"level_codes": {"C": "capsule"}})),
         "dose tag column 'FORM' maps code 'C' to undeclared level 'capsule'",
     );
+
+    // A declared missing state beside the levels, and never one of them.
+    let missing = |state: &str| {
+        tagged(json!({
+            "declaration": {"id": "formulation", "levels": ["tablet", "solution"],
+                            "missingness": {"policy": "explicit_states", "states": [state]}},
+            "missing_codes": {"U": state}
+        }))
+    };
+    let document = bound(bind(
+        &missing("not_recorded"),
+        &format!("{HEADER},FORM\ns1,0,1,100,,1,0,,0,U\n"),
+    ));
+    let EventKind::Dose { tags, .. } = &document.records[0].event else {
+        panic!("a dose: {:?}", document.records[0]);
+    };
+    assert_eq!(
+        serde_json::to_value(tags).unwrap(),
+        json!({"formulation": {"missing": "not_recorded"}})
+    );
+    assert_failed(
+        &bind(&missing("tablet"), &format!("{HEADER},FORM\n{DOSE},U\n")),
+        "collides with a declared level",
+    );
 }
 
 fn with_covariate(binding: Value) -> Value {
@@ -1030,4 +1054,67 @@ fn every_one_of_the_four_unit_conversions_is_checked() {
     let mut value = base();
     value["units"]["amount"] = json!({"source_unit": "mg", "canonical_unit": "h", "factor": 1.0});
     assert_profile_refused(&value, "amount conversion `mg` -> `h`: ");
+}
+
+#[test]
+fn a_unit_code_no_row_unit_declares_is_refused_and_a_declared_one_converts() {
+    let mut value = base();
+    value["columns"]["observation_unit"] = json!("DVU");
+    value["observation_units"] =
+        json!({"ug/L": {"source_unit": "ug/L", "canonical_unit": "mg/L", "factor": 0.001}});
+    let csv = |code: &str| format!("{HEADER},DVU\n{DOSE},\ns1,1,0,,250,0,0,,1,{code}\n");
+    let document = bound(bind(&value, &csv("ug/L")));
+    assert!(matches!(
+        document.records[1].event,
+        EventKind::Observation { value, .. } if value == 0.25
+    ));
+    assert_failed(
+        &bind(&value, &csv("ng/dL")),
+        "unsupported observation unit code 'ng/dL'",
+    );
+}
+
+/// The state start is read in TIME's source unit, after every row: a time that does not convert
+/// fails the binding, and a subject's earliest record of any class is the one a rule reads.
+#[test]
+fn a_state_start_rule_reads_the_earliest_record_and_converts_a_fixed_time() {
+    let mut value = base();
+    value["timeline"] = json!({"origin": {"name": "first_dose"}});
+    value["state_start"] = json!({"rule": "earliest_record"});
+    let csv = format!("{HEADER}\n{DOSE}\ns1,-2,0,,1.0,0,0,,1\n");
+    let starts: Vec<f64> = bound(bind(&value, &csv))
+        .records
+        .iter()
+        .filter(|record| matches!(record.event, EventKind::StateStart { .. }))
+        .map(|record| record.time)
+        .collect();
+    assert_eq!(starts, [-2.0]);
+    value["units"]["time"] = json!({"source_unit": "d", "canonical_unit": "h", "factor": 24.0});
+    value["units"]["rate"] =
+        json!({"source_unit": "mg/h", "canonical_unit": "mg/h", "factor": 1.0});
+    value["state_start"] = json!({"rule": "fixed", "time": -1e308});
+    assert_failed(&bind(&value, &csv), "state-start time");
+    // A profile built in memory can hold a time that is no number.
+    let mut endless = profile(&value);
+    endless.state_start = Some(mantra_data::StateStartRule::Fixed {
+        time: f64::INFINITY,
+    });
+    assert!(endless
+        .validate()
+        .unwrap_err()
+        .to_string()
+        .contains("a fixed state-start time must be finite"));
+}
+
+#[test]
+fn a_measured_covariate_or_record_value_column_must_be_numeric() {
+    let levels = json!({"id": "GRADE",
+                        "value": {"type": "categorical", "levels": ["low", "high"]},
+                        "missingness": {"policy": "forbidden"}});
+    let unit = json!({"source_unit": "kg", "canonical_unit": "kg", "factor": 1.0});
+    for role in ["measurement_columns", "record_value_columns"] {
+        let mut value = base();
+        value[role] = json!([{"column": "GRADE", "declaration": levels, "unit_conversion": unit}]);
+        assert_profile_refused(&value, "must be numeric");
+    }
 }

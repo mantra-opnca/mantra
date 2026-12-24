@@ -246,6 +246,10 @@ fn each_document_record_names_its_own_state() {
             "censored",
         ),
         (json!({"kind": "reset", "compartments": []}), "reset"),
+        (
+            json!({"kind": "aggregate_observation", "value": 1.0, "statistics": {"n": 8.0}}),
+            "aggregate",
+        ),
     ] {
         let mut record = json!({"subject": "s1", "time": 0.0, "order": null, "source_row": 0});
         for (key, value) in body.as_object().unwrap() {
@@ -254,4 +258,14 @@ fn each_document_record_names_its_own_state() {
         let record: EventRecord = serde_json::from_value(record).unwrap();
         assert_eq!(event_state(&record.event), state);
     }
+}
+
+#[test]
+fn a_value_with_no_canonical_json_has_no_hash() {
+    let keyed_by_pairs = std::collections::BTreeMap::from([((1, 2), 3)]);
+    let error = mantra_data::canonical_hash(&keyed_by_pairs).unwrap_err();
+    assert!(
+        matches!(error, mantra_types::MantraError::Serialization(_)),
+        "{error}"
+    );
 }

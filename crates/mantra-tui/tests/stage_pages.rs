@@ -1016,3 +1016,92 @@ fn a_stage_or_pipeline_file_that_is_not_one_is_listed_invalid_with_the_readers_r
     );
     assert_eq!(app.opened[0].status_word(), "invalid");
 }
+
+#[test]
+fn a_stage_that_gave_no_result_is_refused_by_what_became_of_it() {
+    let pipeline = read(&results().recovery.join("pipeline-result.json"));
+    let mut app = open(&results().recovery.join("pipeline-result.json"));
+    assert!(app
+        .run_command("stage", "its")
+        .unwrap()
+        .contains("stage its: IterativeTwoStageGaussian"));
+    assert!(app
+        .run_command("stage", "prev")
+        .unwrap()
+        .contains("stage laplace"));
+    assert_eq!(
+        app.run_command("stage", "saem").unwrap_err(),
+        "stage: no stage `saem`; the pipeline's stages that ran: its, laplace"
+    );
+    let cost = pipeline["stages"][0]["outcome"]["result"]["header"]["cost"].clone();
+    for (name, outcome, expected) in [
+        (
+            "stage-not-run.json",
+            json!({"kind": "not_run", "reason": "stage its failed"}),
+            "stage: `laplace` has no result: it was not run (stage its failed)",
+        ),
+        (
+            "stage-failed.json",
+            json!({"kind": "failed", "message": "the fit refused its start", "cost": cost}),
+            "stage: `laplace` has no result: it failed (the fit refused its start)",
+        ),
+    ] {
+        let mut other = pipeline.clone();
+        other["stages"][1]["outcome"] = outcome;
+        other.as_object_mut().unwrap().remove("authoritative_stage");
+        let mut app = open(&edited(name, &other));
+        assert_eq!(app.run_command("stage", "laplace").unwrap_err(), expected);
+    }
+}
+
+#[test]
+fn an_artifact_with_no_stage_says_so_on_the_result_page() {
+    let mut app = open(&root().join(MODEL));
+    app.view = MainView::Result;
+    has(
+        &page(&mut app),
+        "no stage or pipeline result in the selected artifact",
+    );
+}
+
+/// A job whose command was a stage ends with that stage's own objective and state word, never
+/// a fit's.
+#[test]
+fn an_ended_job_names_the_stage_it_ran() {
+    let id = "fit-20261116-120000-0007";
+    let dir = results().dir.join("jobs").join(id);
+    let bundle = results().dir.join("job-bundle");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(&bundle).unwrap();
+    std::fs::copy(&results().its, bundle.join("stage-result.json")).unwrap();
+    for (name, value) in [
+        (
+            "request.json",
+            json!({
+                "schema_version": "mantra.job-request/v1alpha1", "job_id": id,
+                "created_at": "2026-11-16T12:00:00Z", "argv": ["mantra", "fit", "m.json", "e.json"],
+                "cwd": "/", "result": {"kind": "bundle", "path": bundle.display().to_string()},
+                "submitted_by": {"frontend": "test", "pid": 1, "hostname": "elsewhere"}
+            }),
+        ),
+        (
+            "exit.json",
+            json!({
+                "schema_version": "mantra.job-exit/v1alpha1", "ended_at": "2026-11-16T12:01:00Z",
+                "outcome": {"kind": "exited", "code": 0}, "cancelled": false, "result_present": true
+            }),
+        ),
+    ] {
+        std::fs::write(dir.join(name), serde_json::to_vec(&value).unwrap()).unwrap();
+    }
+    std::fs::write(dir.join("progress.jsonl"), "").unwrap();
+    let app = open(&dir);
+    let text = mantra_tui::views::monitor::inspector_lines(&app)
+        .iter()
+        .map(|line| line.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    has(&text, "IterativeTwoStageGaussian");
+    has(&text, "iterative two-stage recovery");
+    has(&text, "`result` opens it");
+}

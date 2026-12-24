@@ -1745,3 +1745,77 @@ fn a_measurement_is_reported_as_a_declared_value_and_each_row_keeps_one_record_o
     assert_eq!(counts.rows_by_rule, before.rows_by_rule);
     assert_eq!(counts.source_rows, before.source_rows);
 }
+
+/// An interval whose end is the reading's own start is a point, and is read as one.
+#[test]
+fn an_interval_that_ends_where_it_starts_is_a_point() {
+    let retained = |case: Case| {
+        case.ask("/retained_columns/3", json!({"column": "ADTM"}))
+            .ask("/retained_columns/4", json!({"column": "AENDTM"}))
+    };
+    let reading = retained(
+        Case::load("single")
+            .column("ADTM", ".")
+            .column("AENDTM", "."),
+    )
+    .cell(2, "ADTM", "2021-03-02T08:58")
+    .cell(2, "AENDTM", "2021-03-02T08:58");
+    assert_eq!(
+        reading.bound().records.len(),
+        Case::load("single").bound().records.len()
+    );
+    let interval = reading.cell(2, "AENDTM", "2021-03-02T09:58");
+    let refusal = only_refusal(&interval);
+    assert_eq!(
+        (refusal.rule, refusal.row),
+        (AdppkRule::IntervalCollection, Some(2))
+    );
+}
+
+/// A code declared both true and false is refused before any row, under the flag's own column.
+#[test]
+fn a_flag_whose_codes_contradict_each_other_refuses_the_request() {
+    let both = json!({"true_values": ["1"], "false_values": ["1", "0"]});
+    for (case, named) in [
+        (
+            Case::load("single").ask("/observations/missing_flag/codes", both.clone()),
+            "missing_flag 'MDV'",
+        ),
+        (
+            Case::load("single").ask(
+                "/imputation_flags",
+                json!([{"column": "EXCLF", "applies_to": "AVAL", "codes": both}]),
+            ),
+            "imputation flag 'EXCLF'",
+        ),
+    ] {
+        let refusal = only_refusal(&case);
+        assert_eq!(refusal.rule, AdppkRule::RequestInvalid);
+        assert!(refusal.message.contains(named), "{}", refusal.message);
+    }
+}
+
+#[test]
+fn a_source_that_is_not_a_rectangular_text_table_is_malformed() {
+    let case = Case::load("single");
+    let request = serde_json::to_vec(&case.request).unwrap();
+    let mut ragged = case.source();
+    ragged.extend_from_slice(b"\nDEMO-101,DEMO-101-001");
+    let mut not_text = b"\xff\xfe,".to_vec();
+    not_text.extend(case.source());
+    for (source, expect) in [
+        (
+            ragged,
+            format!("malformed CSV at data row {}: ", case.rows.len()),
+        ),
+        (not_text, "malformed CSV header: ".to_string()),
+    ] {
+        let outcome = import_request_bytes(&request, &source, None);
+        assert!(outcome.document.is_none());
+        let [refusal] = outcome.report.refusals.as_slice() else {
+            panic!("one refusal: {:#?}", outcome.report.refusals);
+        };
+        assert_eq!(refusal.rule, AdppkRule::SourceMalformed);
+        assert!(refusal.message.starts_with(&expect), "{}", refusal.message);
+    }
+}
