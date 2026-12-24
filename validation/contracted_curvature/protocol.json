@@ -1,0 +1,42 @@
+{
+  "schema": "mantra.contracted-curvature-protocol/v1",
+  "issue": 455,
+  "declared": "2026-12-23",
+  "scope": "The observed Hessian, and its action, of single-level LaplaceContinuous in the free population chart, as one more realization beside the dense closure and the matrix-free action. The gradient by the same sweep was decided in validation/contracted_adjoint and is only its input here.",
+  "question": "For a generic_ode whose right-hand side holds a network with many weights, does an exact tangent of the contracted adjoint sweep give the observed Hessian to the digits of the existing exact routes, in less time and no more memory, where those routes run, and at a usable cost where they do not?",
+  "mathematics": {
+    "source": "derived here; the preprint (doi 10.64898/2026.12.17.774778) could not be fetched and was not read",
+    "functional": "F(x, w) = Q_x + 1/2 <H^-1, H_x> - lambda' Q_wx with H = Q_ww and H lambda = d_w (1/2 log det H), all at (x, w); the population gradient is F(x, w(x)) at the conditional mode w(x)",
+    "action": "d/de F(x + e v, w + e u) at e = 0 with u = -H^-1 Q_wx v, by running the gradient's own program on dual numbers: H, its factor, the directions D = B V and lambda all carry their tangents, so the log-determinant weight is differentiated and not held",
+    "mode_tangent": "read from the gradient's mixed derivatives D_j (dg/dx), so one action needs no solve beyond its own pass",
+    "differentiation": "discrete: the tangent of the transpose of the accepted steps, whose decisions read the state's value alone; the convention of the existing matrix-free action on the same stepper"
+  },
+  "stop_rule_of_the_refactor": "the sweep is made generic over its scalar; if one bit of the existing gradient moves, or its time rises by more than 3% on the w394 q2 cell (median of five alternated rounds against the binary before the change), the change is taken back and a no-go is recorded",
+  "envelope": "the gradient's, with the gradient's refusals by the same names",
+  "accuracy": {
+    "A1_action": "at every cell where it runs, the action equals the existing matrix-free action's on the same stepper and tolerances within 1e-8 of the action's largest entry, for basis and random mixed directions over fixed, residual and Omega coordinates together",
+    "A2_dense": "on the smallest network the assembled matrix equals the dense closure's within 1e-8 of its largest entry",
+    "A3_symmetry": "the assembled matrix is symmetric within 1e-9 of its largest entry, measured before it is symmetrized",
+    "A4_oracle": "tests hold it to central differences of a gradient whose modes are solved again from the prior mean",
+    "A5_weight": "a test shows that the same program with the tangent of the log-determinant's weight dropped misses that oracle",
+    "A6_threads": "the bytes are equal at 1, 2 and 8 threads, on failed subjects too"
+  },
+  "workload": "validation/contracted_adjoint/protocol.json's: networks of 41, 125 and 394 weights, 1, 2 and 4 random effects, correlated Omega, 8 subjects; and, deciding nothing, 8, 16 and 32 records a subject at 125 weights and 2 effects",
+  "routes": {
+    "contracted": "tsit45_jet, one direction a pass and the block of directions the code takes for a whole matrix",
+    "matrix_free": "PopulationLaplaceHessianVectorOperator on tsit45_jet, where one application stays under 8 GiB",
+    "dense": "the dense closure on tsit45_jet, where its own size guard admits it",
+    "differences": "central differences of the contracted gradient, each point's modes searched from the base point's: inexact, two gradients and two mode searches a column, and the cheapest thing a user could do without this"
+  },
+  "measurement": {
+    "time": "from modes already found, a whole population matrix in the free chart, 4 threads, five alternated rounds, medians of within-round ratios; a route's matrix above ten minutes is measured on a declared subset of columns and scaled, and marked as scaled",
+    "memory": "peak resident set of a process that runs one route alone",
+    "machine": "shared with other work; times are read as ratios only"
+  },
+  "decision": {
+    "deciding_cells": "at least 100 weights and at least 2 random effects",
+    "go": "all of: (agreement) A1, A2 and A3 hold; (time) in every deciding cell the whole matrix takes at most half the time of the fastest exact existing route that runs there, and no more than the differences route; (memory) no more than the smallest exact existing route's peak where one runs, and under 2 GiB everywhere",
+    "no_go": "anything else; the record is kept, and the code only if it is small and fenced",
+    "wiring": "on go, the uncertainty report's network_weights: included reads it under --ode-gradient contracted_adjoint. rtr reads it only if its measured time per iteration on one deciding cell falls by at least half, its dense metric included; otherwise the refusal stays and says why"
+  }
+}
