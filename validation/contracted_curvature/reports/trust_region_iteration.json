@@ -1,0 +1,79 @@
+{
+ "schema": "mantra.contracted-curvature-trust-region/v1",
+ "issue": 455,
+ "provenance": {
+  "head": "4163bf13df5b8a0dd9af8468a236ffe7453f3e80",
+  "working_tree_dirty": false
+ },
+ "weights": 125,
+ "random_effects": 2,
+ "threads": 4,
+ "routes": {
+  "contracted_adjoint": {
+   "runs": [
+    {
+     "outcome": "ran",
+     "seconds": 1.3363297500181943,
+     "peak_rss_bytes": 153206784
+    },
+    {
+     "outcome": "ran",
+     "seconds": 1.2207759998273104,
+     "peak_rss_bytes": 150011904
+    },
+    {
+     "outcome": "ran",
+     "seconds": 1.2667994590010494,
+     "peak_rss_bytes": 161218560
+    },
+    {
+     "outcome": "ran",
+     "seconds": 1.2348634591326118,
+     "peak_rss_bytes": 173506560
+    },
+    {
+     "outcome": "ran",
+     "seconds": 1.2178176660090685,
+     "peak_rss_bytes": 152502272
+    }
+   ],
+   "iteration": {
+    "objective": 91.25053537816225,
+    "gradient_norm": 4.019501709001866,
+    "evaluations": {
+     "objective": 2,
+     "trial": 1,
+     "gradient": 1,
+     "metric": 1
+    },
+    "rejection_reason": "candidate-evaluation-error"
+   },
+   "median_seconds": 1.2348634591326118
+  },
+  "forward": {
+   "runs": [
+    {
+     "outcome": "ran",
+     "seconds": 226.95913745905273,
+     "peak_rss_bytes": 5347229696
+    }
+   ],
+   "iteration": {
+    "objective": 91.25053537816225,
+    "gradient_norm": 4.019501709005732,
+    "evaluations": {
+     "objective": 2,
+     "trial": 1,
+     "gradient": 1,
+     "metric": 1
+    },
+    "rejection_reason": "candidate-evaluation-error"
+   },
+   "median_seconds": 226.95913745905273
+  }
+ },
+ "ratio": 0.005440906556826345,
+ "forward_finished": true,
+ "rule": "at most half the forward iteration's time",
+ "wired": true
+}
