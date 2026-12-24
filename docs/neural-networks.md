@@ -237,7 +237,9 @@ scripted list of such edits. Nothing here proposes a network.
   `PlugInHeldOutDensity` as `mantra held-out-density` does at that package's values.
 
 There is no time limit on an attempt, only `max_iterations`: a clock would make the trace depend on
-the machine. `validation/iwsp/` holds a smoke replay on synthetic subjects.
+the machine. [`validation/iwsp/`](../validation/iwsp/README.md) holds the evidence: ten
+agents' networks on three tracks, better than the parent where it was wrong and no better than a fixed
+list of eight motifs.
 
 ## Compilation
 
