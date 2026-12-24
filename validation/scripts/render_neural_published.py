@@ -237,6 +237,8 @@ def full_figures(report, assets):
     plt.close(figure)
     if "baaz" in report:
         arm_b_figure(report, assets)
+    if "additions" in report:
+        additions_figure(report["additions"], assets, colours)
 
 
 ARM_B = {"pooled_median_absolute_prediction_error": "Median absolute error (mg/L)",
@@ -362,6 +364,89 @@ def conventional_block(report):
             "encoder.\n"]
 
 
+ADDED = ("mantra_saem", "all_effects", "nlmixr2_saem")
+
+
+def additions_figure(found, assets, colours):
+    """Left: each training subject's smallest prior-whitened eigenvalue. Right: error by start."""
+    import dashboard_style as style
+    import matplotlib.pyplot as plt
+
+    figure, (left, right) = plt.subplots(1, 2, figsize=(13, 4.6), width_ratios=(1.25, 1))
+    for k, arm in enumerate(ADDED):
+        rows = [r for r in found["curvature"] if r["fit"] == arm and "smallest" in r]
+        for settled, marker in ((True, "o"), (False, "x")):
+            mine = [r for r in rows if r["mode_converged"] is settled]
+            left.plot([r["split"] + (k - 1) * 0.22 for r in mine], [r["smallest"] for r in mine], marker,
+                      ms=5, color=colours[arm], ls="",
+                      label=ARMS[arm] + ("" if settled else ", mode search stopped short") if mine else None)
+    left.axhline(found["flag_below"], color=style.TEXT_MUTED, ls=":", lw=1.2, label="flagged below")
+    left.set_yscale("symlog", linthresh=1)
+    left.set_xticks(sorted({r["split"] for r in found["curvature"]}))
+    left.set(xlabel="split", ylabel="smallest eigenvalue, prior-whitened Hessian")
+    left.legend(fontsize=8)
+    splits = sorted({r["split"] for r in found["starts"]})
+    for k, arm in enumerate(ADDED):
+        for r in found["starts"]:
+            score = r["scores"].get(arm, {})
+            if "primary" not in score:
+                continue
+            for evaluation, marker in (("primary", "o"), ("secondary", "^")):
+                x = 2 * splits.index(r["split"]) + (evaluation == "secondary") + (k - 1) * 0.22
+                right.plot(x, score[evaluation]["mse"], marker, ms=7 if r["recorded_start"] else 5,
+                           color=colours[arm], mfc=colours[arm] if r["recorded_start"] else "none")
+    right.set_yscale("log")
+    right.set_xticks(range(2 * len(splits)), [f"split {s}\n{w}" for s in splits for w in ("typical", "forecast")],
+                     fontsize=8)
+    right.set_ylabel("held-out MSE, (mg/L)²")
+    ink = style.TEXT_LIGHT
+    right.legend(handles=[plt.Line2D([], [], color=ink, marker="o", ls="", label="arm A's recorded start"),
+                          plt.Line2D([], [], color=ink, marker="o", ls="", mfc="none", label="another start")],
+                 fontsize=8)
+    figure.tight_layout()
+    figure.savefig(asset_path(assets, "additions", "png", "full"), dpi=130, bbox_inches="tight")
+    plt.close(figure)
+
+
+def additions_block(report):
+    """The conditional Hessians, the starts and the memory: added after arm A's result."""
+    found, flags, memory, spread = report["additions"], [], [], []
+    for arm in ADDED:
+        rows = [r for r in found["curvature"] if r["fit"] == arm]
+        known = [r["smallest"] for r in rows if "smallest" in r]
+        flags.append([ARMS[arm], len(rows), sum("reason" in r for r in rows),
+                      sum(not r.get("mode_converged", True) for r in rows),
+                      sum(0 < v < found["flag_below"] for v in known), sum(v <= 0 for v in known),
+                      number(min(known)) if known else "none", number(float(np.median(known))) if known else "none"])
+        fits = [r["fits"][arm] for r in found["starts"] if arm in r["fits"]]
+        peaks = [f["peak_rss_bytes"] / 2**20 for f in fits if f.get("peak_rss_bytes")]
+        memory.append([ARMS[arm], f"{len(peaks)} of {len(found['starts'])}",
+                       number(float(np.median(peaks))) if peaks else "none", number(max(peaks)) if peaks else "none"])
+        for split in sorted({r["split"] for r in found["starts"]}):
+            mine = [r for r in found["starts"] if r["split"] == split]
+            for evaluation, label in EVALUATIONS.items():
+                errors = [r["scores"][arm][evaluation]["mse"] for r in mine if evaluation in r["scores"].get(arm, {})]
+                spread.append([ARMS[arm], split, label, f"{len(errors)} of {len(mine)}",
+                               *((number(min(errors)), number(max(errors)), number(max(errors) / min(errors)))
+                                 if errors else ("none",) * 3)])
+    return ["### Arm A: conditional Hessians, other starts and memory\n",
+            f"**Added after arm A's result was known, with no rule attached.** Computed at {describe(found)}.\n",
+            "A fit's marginal approximations need each subject's conditional Hessian to be positive definite at its "
+            "mode. The number is its smallest eigenvalue in the coordinates where the prior is the identity: 1 where "
+            f"the data say nothing, flagged by MANTRA's fitters below {found['flag_below']}, no Laplace term at or below "
+            "0. It is computed here in NumPy at the recorded estimates, one row per split and training subject. The "
+            "networks' units are ReLU, so the Hessian exists between their kinks.\n",
+            table(["Fit", "Subjects", "Not evaluated", "Mode search stopped short", "Flagged", "Not positive definite",
+                   "Smallest", "Median"], flags),
+            f"\n![Conditional curvature and starts](assets/{asset_name('additions', 'png', 'full')})\n",
+            f"Three starting networks on each of the splits {', '.join(str(s) for s in sorted({r['split'] for r in found['starts']}))}: "
+            "arm A's own and two new draws of the starting weights, every algorithm's own seed unchanged.\n",
+            table(["Fit", "Split", "Evaluation", "Scored", "Lowest MSE", "Highest MSE", "Highest over lowest"], spread),
+            "\nPeak resident memory of one fit's process, over the same runs. nlmixr2's includes R and the compiling "
+            "of its model.\n",
+            table(["Fit", "Measured", "Median (MiB)", "Largest (MiB)"], memory), ""]
+
+
 def full_block(report, plan):
     runs, found, rule = report["runs"], report["verdict"], plan["arm_a"]["rule"]
     middle = lambda values: number(float(np.median(values))) if len(values) else "none"  # noqa: E731
@@ -421,6 +506,8 @@ def full_block(report, plan):
                   f"![Arm B, observed against predicted](assets/{asset_name('arm_b_predictions', 'png', 'full')})\n"]
     if "conventional" in report:
         parts += conventional_block(report)
+    if "additions" in report:
+        parts += additions_block(report)
     return "\n".join(parts)
 
 

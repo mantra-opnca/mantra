@@ -798,6 +798,9 @@
   "neural-published-confirmation": {
    "class": "heavy"
   },
+  "neural-published-additions": {
+   "class": "heavy"
+  },
   "neural-published-conventional": {
    "class": "record"
   },

@@ -3913,6 +3913,13 @@ neural-published-confirmation:
     python3 validation/scripts/neural_published_evidence.py --mode full --only confirmation --workers 3
     python3 validation/scripts/render_neural_published.py . --mode full
 
+# Issue #448: arm A's conditional Hessians, three starts on three splits and each fit's peak memory (about 2.5 h on
+# macOS; needs R with nlmixr2). The rest of the report stays as recorded.
+neural-published-additions:
+    cargo build --release -p mantra-cli
+    OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python3 validation/scripts/neural_published_evidence.py --mode full --only additions --workers 3
+    python3 validation/scripts/render_neural_published.py . --mode full
+
 # Issue #448: a two-compartment model on arm B's 100 splits (under a minute; needs R for the data).
 neural-published-conventional:
     cargo build --release -p mantra-cli
