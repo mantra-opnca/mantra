@@ -119,6 +119,51 @@ By the declared rule a value agrees when the article's lies in the interval, or 
 | EB-VAE, the authors' code | 0.508 | 0.846 |
 
 The two-compartment model has the lower median error in 84 of 100 splits. The splits share twelve subjects, so they are not independent. The two-compartment model reads a held-out subject's earlier observations through its conditional mode, the EB-VAE through its encoder.
+
+### Arm A: conditional Hessians, other starts and memory
+
+**Added after arm A's result was known, with no rule attached.** Computed at `4cad6c5107`.
+
+A fit's marginal approximations need each subject's conditional Hessian to be positive definite at its mode. The number is its smallest eigenvalue in the coordinates where the prior is the identity: 1 where the data say nothing, flagged by MANTRA's fitters below 0.3, no Laplace term at or below 0. It is computed here in NumPy at the recorded estimates, one row per split and training subject. The networks' units are ReLU, so the Hessian exists between their kinks.
+
+| Fit | Subjects | Not evaluated | Mode search stopped short | Flagged | Not positive definite | Smallest | Median |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Neural ODE, MANTRA SAEM | 80 | 1 | 25 | 5 | 16 | -90.9 | 0.749 |
+| Neural ODE, MANTRA variational EM | 72 | 1 | 0 | 1 | 8 | -4.86 | 0.906 |
+| Neural ODE, nlmixr2 SAEM | 80 | 0 | 5 | 1 | 15 | -1.28e+03 | 0.965 |
+
+![Conditional curvature and starts](assets/additions.png)
+
+Three starting networks on each of the splits 0, 1, 2: arm A's own and two new draws of the starting weights, every algorithm's own seed unchanged.
+
+| Fit | Split | Evaluation | Scored | Lowest MSE | Highest MSE | Highest over lowest |
+|---|---:|---:|---:|---:|---:|---:|
+| Neural ODE, MANTRA SAEM | 0 | Typical prediction | 3 of 3 | 1.34 | 1.64 | 1.22 |
+| Neural ODE, MANTRA SAEM | 0 | Forecast from early samples | 3 of 3 | 0.184 | 0.214 | 1.16 |
+| Neural ODE, MANTRA SAEM | 1 | Typical prediction | 3 of 3 | 3.67 | 4.55 | 1.24 |
+| Neural ODE, MANTRA SAEM | 1 | Forecast from early samples | 3 of 3 | 0.414 | 0.642 | 1.55 |
+| Neural ODE, MANTRA SAEM | 2 | Typical prediction | 3 of 3 | 1.37 | 5.11 | 3.73 |
+| Neural ODE, MANTRA SAEM | 2 | Forecast from early samples | 3 of 3 | 0.269 | 2.63 | 9.79 |
+| Neural ODE, MANTRA variational EM | 0 | Typical prediction | 3 of 3 | 1.42 | 1.97 | 1.39 |
+| Neural ODE, MANTRA variational EM | 0 | Forecast from early samples | 3 of 3 | 0.477 | 1.68 | 3.52 |
+| Neural ODE, MANTRA variational EM | 1 | Typical prediction | 3 of 3 | 3.36 | 4.25 | 1.26 |
+| Neural ODE, MANTRA variational EM | 1 | Forecast from early samples | 3 of 3 | 0.933 | 2 | 2.15 |
+| Neural ODE, MANTRA variational EM | 2 | Typical prediction | 3 of 3 | 1.55 | 2.22 | 1.43 |
+| Neural ODE, MANTRA variational EM | 2 | Forecast from early samples | 3 of 3 | 0.212 | 0.873 | 4.12 |
+| Neural ODE, nlmixr2 SAEM | 0 | Typical prediction | 3 of 3 | 1.34 | 1.63 | 1.21 |
+| Neural ODE, nlmixr2 SAEM | 0 | Forecast from early samples | 3 of 3 | 0.301 | 0.434 | 1.44 |
+| Neural ODE, nlmixr2 SAEM | 1 | Typical prediction | 3 of 3 | 3.8 | 4.09 | 1.07 |
+| Neural ODE, nlmixr2 SAEM | 1 | Forecast from early samples | 3 of 3 | 0.472 | 1.84 | 3.9 |
+| Neural ODE, nlmixr2 SAEM | 2 | Typical prediction | 3 of 3 | 1.53 | 3.13 | 2.04 |
+| Neural ODE, nlmixr2 SAEM | 2 | Forecast from early samples | 3 of 3 | 0.384 | 1.09 | 2.83 |
+
+Peak resident memory of one fit's process, over the same runs. nlmixr2's includes R and the compiling of its model.
+
+| Fit | Measured | Median (MiB) | Largest (MiB) |
+|---|---:|---:|---:|
+| Neural ODE, MANTRA SAEM | 9 of 9 | 78.7 | 80.6 |
+| Neural ODE, MANTRA variational EM | 9 of 9 | 112 | 121 |
+| Neural ODE, nlmixr2 SAEM | 9 of 9 | 555 | 569 |
 <!-- result:end -->
 
 **The residual prior is not a fix.** We added it because two of arm A's SAEM fits stopped early. On
