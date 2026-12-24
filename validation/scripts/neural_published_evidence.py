@@ -68,9 +68,15 @@ def split(ids, number):
     return sorted(order[:TRAIN]), sorted(order[TRAIN:])
 
 
+def peak_of(path):
+    """The peak resident bytes `/usr/bin/time -l` wrote (macOS), or None."""
+    lines = [line.split() for line in path.read_text().splitlines()] if path.exists() else []
+    return next((int(w[0]) for w in lines if "maximum resident set size" in " ".join(w)), None)
+
+
 class Mantra:
-    def __init__(self, binary, folder):
-        self.binary, self.folder = str(binary), Path(folder)
+    def __init__(self, binary, folder, memory=False):
+        self.binary, self.folder, self.memory = str(binary), Path(folder), memory
         self.folder.mkdir(parents=True, exist_ok=True)
 
     def write(self, name, document):
@@ -81,7 +87,8 @@ class Mantra:
     def call(self, argv, timeout):
         start = time.monotonic()
         try:
-            done = subprocess.run([self.binary, *argv], capture_output=True, text=True,
+            timed = ["/usr/bin/time", "-l", "-o", str(self.folder / "time.txt")] if self.memory else []
+            done = subprocess.run([*timed, self.binary, *argv], capture_output=True, text=True,
                                   timeout=timeout)
         except subprocess.TimeoutExpired:
             return None, f"stopped at the {timeout} s limit", time.monotonic() - start
@@ -107,6 +114,8 @@ class Mantra:
              "--no-uncertainty", "--threads", str(threads), *options], timeout)
         entry = {"name": name, "options": [o for o in options if "/" not in o], "seconds": seconds,
                  "subjects": len(subjects)}
+        if self.memory:
+            entry["peak_rss_bytes"] = peak_of(self.folder / "time.txt")
         if error:
             return entry | {"status": "failed", "reason": error}
         (self.folder / f"{name}.fit.json").write_bytes(json.dumps(document).encode())
@@ -136,7 +145,7 @@ def estimates(document):
     return {"parameters": {p["id"]: p["value"] for p in model["parameters"]}, "omega": omega}
 
 
-def nlmixr2(folder, name, values, random, subjects, settings, timeout):
+def nlmixr2(folder, name, values, random, subjects, settings, timeout, memory=False):
     """The exact ReLU model in nlmixr2, a different tool standing in for Monolix."""
     request = {"values": dict(zip(reference.NAMES, map(float, values), strict=True)),
                "random": list(random), "predict": [{"id": 1, "dose": 4.4, "time": t} for t in TIMES],
@@ -147,9 +156,10 @@ def nlmixr2(folder, name, values, random, subjects, settings, timeout):
     source, target = Path(folder) / f"{name}.request.json", Path(folder) / f"{name}.result.json"
     source.write_bytes(json.dumps(request).encode())
     target.unlink(missing_ok=True)
-    start = time.monotonic()
+    start, note = time.monotonic(), Path(folder) / "time.txt"
+    timed = ["/usr/bin/time", "-l", "-o", str(note)] if memory else []
     try:
-        done = subprocess.run(["Rscript", str(ROOT / "validation/scripts/neural_published_nlmixr2.R"),
+        done = subprocess.run([*timed, "Rscript", str(ROOT / "validation/scripts/neural_published_nlmixr2.R"),
                                str(source), str(target)], capture_output=True, text=True,
                               timeout=timeout)
         reason = done.stderr.strip()[-600:]
@@ -157,7 +167,7 @@ def nlmixr2(folder, name, values, random, subjects, settings, timeout):
         reason = f"stopped at the {timeout} s limit"
     if not target.exists():
         return {"status": "failed", "reason": reason, "seconds": time.monotonic() - start}
-    return json.loads(target.read_text())
+    return json.loads(target.read_text()) | ({"peak_rss_bytes": peak_of(note)} if memory else {})
 
 
 # ------------------------------------------------------------------ scoring
@@ -661,6 +671,100 @@ def confirmation(args):
                               "verdict": verdict(runs, arm["rule"], ("mantra_saem_prior", "mantra_saem"))}
 
 
+def curvature_of(task):
+    """The smallest eigenvalue, at one training subject's conditional mode, of the Hessian of its
+    conditional objective in the coordinates where the prior is the identity: MANTRA's own audit
+    statistic (`conditional_hessian_audit`), here in NumPy from central differences of the gradient."""
+    split_number, name, subject, values, sds, sigmas = task
+    sd = np.array(list(sds.values()))
+    where = [reference.NAMES.index(n) for n in sds]
+    scale = SCALE if name != "nlmixr2_saem" else None
+    row = {"split": split_number, "fit": name, "subject": subject["id"]}
+    try:
+        eta, _, converged = reference.conditional_mode(values, sds, *sigmas, subject, "relu", scale)
+
+        def gradient(x):
+            full = np.array(values, float)
+            full[where] += sd * x
+            c, dc = reference.predict_with_sensitivities(full, subject["dose"], subject["times"],
+                                                         "relu", scale)
+            v, r = sigmas[0]**2 + (sigmas[1] * c)**2, c - np.asarray(subject["values"], float)
+            return ((r / v + sigmas[1]**2 * c / v * (1 - r**2 / v)) @ dc)[where] * sd + x
+
+        at, h = eta / sd, 1e-4
+        columns = [(gradient(at + h * e) - gradient(at - h * e)) / (2 * h) for e in np.eye(len(sd))]
+        hessian = np.array(columns)
+        return row | {"mode_converged": converged, "smallest": float(np.linalg.eigvalsh(
+            (hessian + hessian.T) / 2)[0]), "asymmetry": float(np.abs(hessian - hessian.T).max()
+                                                               / np.abs(hessian).max())}
+    except (ArithmeticError, ValueError) as error:
+        return row | {"reason": str(error)}
+
+
+def start_of(task):
+    """One start of one split: arm A's four fits of the network from the starting weights of
+    `weights_seed`, the algorithms' own seeds unchanged, each fit's peak memory measured."""
+    binary, number, weights_seed, budget, subjects = task
+    folder = WORK / f"starts/split_{number:02d}_start_{weights_seed}"
+    train, held = split(sorted(subjects), number)
+    training, testing = ([subjects[i] for i in group] for group in (train, held))
+    seed, limit, threads = number + 1, budget["seconds"], budget["threads"]
+    mantra, values = Mantra(binary, folder, True), reference.initial_values(weights_seed)
+    fits = {"population": mantra.fit("population", models.scalar_package(values, "relu"), training,
+                                     [*ADJOINT, "--max-iterations", str(budget["population"])], limit,
+                                     True, threads)}
+    pooled = fits["population"].get("estimates", {}).get("parameters")
+    if pooled:
+        saem = {"nBurn": budget["saem"][0], "nEm": budget["saem"][1], "seed": seed, "cores": threads}
+        fits["nlmixr2_saem"] = nlmixr2(folder, "saem", [pooled[n] for n in reference.NAMES],
+                                       reference.NAMES, training, saem | RESIDUAL_START, limit, True)
+        fits["mantra_saem"] = fit_saem(mantra, pooled, training, budget["saem"], seed, limit, threads)
+        fits["all_effects"] = fit_all_effects(mantra, pooled, training, budget["variational"], seed,
+                                              limit, threads, "relu")
+    scores = {}
+    for name, scorer in scorers(fits, "relu").items():
+        try:
+            scores[name] = score(scorer, testing)
+        except (ArithmeticError, ValueError) as error:
+            scores[name] = {"status": "failed", "reason": str(error)}
+    kept = ("status", "stop", "reason", "seconds", "peak_rss_bytes", "objective", "iterations", "estimates")
+    return {"split": number, "weights_seed": weights_seed, "recorded_start": weights_seed == seed,
+            "fits": {n: {k: f[k] for k in kept if k in f} for n, f in fits.items()}, "scores": scores}
+
+
+def additions(args):
+    """Added after arm A's result, with no rule: the conditional Hessians at its recorded estimates,
+    and three starting points on its first three splits, with each fit's peak memory."""
+    budget = json.loads((STUDY / "predeclared.json").read_text())["arm_a"]["budget"]
+    recorded = json.loads(report_path(STUDY / "reports", "neural_published", "full").read_text())["runs"]
+    subjects = {s["id"]: s for s in theoph()}
+    tasks = []
+    for run in recorded:
+        for name in ("mantra_saem", "all_effects", "nlmixr2_saem"):
+            fit = run["fits"][name]
+            if "estimates" not in fit or (name == "nlmixr2_saem" and fit["status"] != "completed_schedule"):
+                continue
+            theirs = name == "nlmixr2_saem"
+            p = fit["estimates"] if theirs else fit["estimates"]["parameters"]
+            omega = fit["omega"] if theirs else fit["estimates"]["omega"]
+            sds = {n: omega[("eta_" if theirs else "ETA_") + n] ** 0.5 for n in reference.NAMES}
+            sigmas = (p["add_sd"], p["prop_sd"]) if theirs else (p["SIGMA_ADD"], p["SIGMA_PROP"])
+            tasks += [(run["split"], name, subjects[i], [p[n] for n in reference.NAMES], sds, sigmas)
+                      for i in run["train"]]
+    numbers, offsets = (0, 1, 2), (0, 100, 200)
+    if args.quick:
+        tasks, numbers, offsets = tasks[::60], (0,), (100,)
+        budget = budget | {"saem": [20, 10], "variational": 20, "population": 20}
+    start = time.monotonic()
+    with concurrent.futures.ProcessPoolExecutor(args.workers) as pool:
+        starts = list(pool.map(start_of, [(args.mantra, n, n + 1 + o, budget, subjects)
+                                          for n in numbers for o in offsets]))
+    with concurrent.futures.ProcessPoolExecutor(3 * args.workers) as pool:
+        curvature = list(pool.map(curvature_of, tasks))
+    return stamp({}, ROOT) | {"starts": starts, "curvature": curvature, "flag_below": 0.3,
+                              "budget": budget, "seconds": time.monotonic() - start}
+
+
 def conventional_split(task):
     """The two-compartment model on one of arm B's splits: [observed, predicted] of the hidden records,
     in the order arm B's predictions have, or the reason there is none."""
@@ -714,8 +818,10 @@ def main():
     parser.add_argument("--baaz-run", help="the directory of its finished run")
     parser.add_argument("--only-baaz", action="store_true",
                         help="full: add arm B to the recorded report and leave arm A as it was recorded")
-    parser.add_argument("--only", choices=("confirmation", "conventional"),
+    parser.add_argument("--only", choices=("confirmation", "conventional", "additions"),
                         help="full: run one later section and leave the rest of the report as recorded")
+    parser.add_argument("--quick", action="store_true",
+                        help="with --only additions: one short start and a few subjects, printed and not recorded")
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
     if args.only_baaz:
@@ -727,7 +833,11 @@ def main():
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     if args.only:
         path = report_path(STUDY / "reports", "neural_published", "full")
-        found = {"confirmation": confirmation, "conventional": conventional}[args.only](args)
+        found = {"confirmation": confirmation, "conventional": conventional,
+                 "additions": additions}[args.only](args)
+        if args.quick:
+            print(json.dumps(found, indent=1))
+            return
         report = json.loads(path.read_text()) | {args.only: found}
         path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
         print(path)
