@@ -319,6 +319,13 @@
    ],
    "seconds": 6641.2
   },
+  "contracted-curvature-conventional": {
+   "head": "2724b566793de0876b1116d1f0045f489a41ccb4",
+   "reports": [
+    "validation/contracted_curvature/reports/conventional_models.json"
+   ],
+   "seconds": 120.5
+  },
   "contracted-curvature-trust-region": {
    "head": "4163bf13df5b8a0dd9af8468a236ffe7453f3e80",
    "reports": [

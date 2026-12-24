@@ -111,6 +111,16 @@ one ([`docs/conventional-trust-region.md`](../../docs/conventional-trust-region.
 "Factored" is the declared factored joint pass.
 
 <!-- conventional:start -->
+`mm_oral_ode`: 4 structural parameters, 2 random effects; `warfarin_ode_laplace`: 3 structural parameters, 3 random effects. Load average 4 at the start.
+
+Median milliseconds of a whole fit (iterations):
+
+| model | trust-region step | default | forward vern7_jet | factored vern7_jet | contracted vern7_jet | contracted over the fastest forward route on `vern7_jet` | contracted over the default | largest difference in objective |
+|:---|:---|---:|---:|---:|---:|---:|---:|---:|
+| `mm_oral_ode` | riemannian | 4637 (21) | 1617 (21) | 838 (21) | 951 (21) | 1.13 | 0.21 | 8.7e-07 |
+| `mm_oral_ode` | conventional | 2031 (8) | 805 (8) | 488 (8) | 525 (8) | 1.08 | 0.26 | 8.7e-07 |
+| `warfarin_ode_laplace` | riemannian | 3766 (28) | 2259 (28) | 512 (28) | 1045 (28) | 2.04 | 0.28 | 2.7e-08 |
+| `warfarin_ode_laplace` | conventional | 1782 (12) | 1079 (12) | 325 (12) | 540 (12) | 1.66 | 0.30 | 2.7e-08 |
 <!-- conventional:end -->
 
 ## Agreement

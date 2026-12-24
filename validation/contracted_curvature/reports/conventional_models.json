@@ -1,0 +1,321 @@
+{
+ "schema": "mantra.contracted-curvature-conventional/v1",
+ "issue": 455,
+ "threads": 1,
+ "build_profile": "heavy",
+ "load_average_at_start": [
+  4.45263671875,
+  8.97216796875,
+  10.73193359375
+ ],
+ "cases": {
+  "mm_oral_ode": {
+   "structural_parameters": 4,
+   "random_effects": 2
+  },
+  "warfarin_ode_laplace": {
+   "structural_parameters": 3,
+   "random_effects": 3
+  }
+ },
+ "rows": [
+  {
+   "case": "mm_oral_ode",
+   "step": "riemannian",
+   "route": "default",
+   "wall_seconds": 4.637444749940187,
+   "iterations": 21,
+   "converged": true,
+   "objective": -59.47881271475387,
+   "output_sha256": "ae68f9883654b6cbd83b232e443e43f0cb3cdb67e7dfa095e0c81b3fcb5748ce",
+   "result_without_lane_counts_sha256": "83728936bdc71fabee460cd435d5d95bd0b5fef080fb764acf042f2ad996edc6",
+   "passes_in_lanes": 0,
+   "walls": [
+    4.735984375001863,
+    4.637444749940187,
+    4.626364666968584
+   ]
+  },
+  {
+   "case": "mm_oral_ode",
+   "step": "riemannian",
+   "route": "forward vern7_jet",
+   "wall_seconds": 1.6167656248435378,
+   "iterations": 21,
+   "converged": true,
+   "objective": -59.478811848824066,
+   "output_sha256": "711977f4e2a7bc26966d8bb07295f37a41c97de716cacd476334a37071f64e80",
+   "result_without_lane_counts_sha256": "7537bffa6239e4078ed53410ad7f7f7e0cf2a1ae063dd5454c5660369da1cc6e",
+   "passes_in_lanes": 0,
+   "walls": [
+    1.6279285000637174,
+    1.5729438338894397,
+    1.5442176659125835,
+    1.628704208880663,
+    1.6167656248435378
+   ]
+  },
+  {
+   "case": "mm_oral_ode",
+   "step": "riemannian",
+   "route": "factored vern7_jet",
+   "wall_seconds": 0.8384286670479923,
+   "iterations": 21,
+   "converged": true,
+   "objective": -59.478811848986496,
+   "output_sha256": "bc430d5546f23acd6f23883c39679e033dd26ba89c3d5f3a661d21645f8bf20a",
+   "result_without_lane_counts_sha256": "f5b1dded2bad117ba5a48d7258437058ab892f278fe3469040b3740bebd6c477",
+   "passes_in_lanes": 0,
+   "walls": [
+    0.8347590840421617,
+    0.8399220409337431,
+    0.8261902090162039,
+    0.8384286670479923,
+    0.8397453748621047
+   ]
+  },
+  {
+   "case": "mm_oral_ode",
+   "step": "riemannian",
+   "route": "contracted vern7_jet",
+   "wall_seconds": 0.9507935829460621,
+   "iterations": 21,
+   "converged": true,
+   "objective": -59.47881184897994,
+   "output_sha256": "074349183a26d69500a6bd0d215bbb95287a902bb23c55fa1e0e5cc06131ecb8",
+   "result_without_lane_counts_sha256": "a14beda3182dae8e7e80315301740101f5a9df73db660dd22c3079e30e72cc47",
+   "passes_in_lanes": 0,
+   "walls": [
+    0.9487809580750763,
+    0.9468772921245545,
+    0.9507935829460621,
+    0.9543286671396345,
+    0.9587826249189675
+   ]
+  },
+  {
+   "case": "mm_oral_ode",
+   "step": "conventional",
+   "route": "default",
+   "wall_seconds": 2.031220291974023,
+   "iterations": 8,
+   "converged": true,
+   "objective": -59.4788127153099,
+   "output_sha256": "6b5af8f44103bb5451d4336929fd82e2b5b53536fcf8921ac5f526a804fe716f",
+   "result_without_lane_counts_sha256": "cb139fa1c70eb3e2c43e1fc2f02fa9c27821ea25c7ea77f1667680aca29acd10",
+   "passes_in_lanes": 0,
+   "walls": [
+    2.031220291974023,
+    2.0426459999289364,
+    2.0212702909484506
+   ]
+  },
+  {
+   "case": "mm_oral_ode",
+   "step": "conventional",
+   "route": "forward vern7_jet",
+   "wall_seconds": 0.8048220828641206,
+   "iterations": 8,
+   "converged": true,
+   "objective": -59.478811849001765,
+   "output_sha256": "a8032a8215112815f5ae315cf549c56cd239de8df8dacbf3d066403e32130232",
+   "result_without_lane_counts_sha256": "98ca10fa5f758129dd210160d1e8a1a0218f9b74530591b12fa8355037e1e1e6",
+   "passes_in_lanes": 0,
+   "walls": [
+    0.8064510829281062,
+    0.814364500110969,
+    0.7920112910214812,
+    0.7873972088564187,
+    0.8048220828641206
+   ]
+  },
+  {
+   "case": "mm_oral_ode",
+   "step": "conventional",
+   "route": "factored vern7_jet",
+   "wall_seconds": 0.487981541082263,
+   "iterations": 8,
+   "converged": true,
+   "objective": -59.478811849002184,
+   "output_sha256": "1a4ed25b407c81649533e792a6f594f3bf450581cc0b240ba19b437652046782",
+   "result_without_lane_counts_sha256": "210350b2d0f03e48c1a6a738488a3ae2d1326d403691b0bcdd19c8cb50e57876",
+   "passes_in_lanes": 0,
+   "walls": [
+    0.4955165002029389,
+    0.48947708308696747,
+    0.48772808304056525,
+    0.4862562499474734,
+    0.487981541082263
+   ]
+  },
+  {
+   "case": "mm_oral_ode",
+   "step": "conventional",
+   "route": "contracted vern7_jet",
+   "wall_seconds": 0.5247875829227269,
+   "iterations": 8,
+   "converged": true,
+   "objective": -59.478811849015564,
+   "output_sha256": "c47fd4504d387108491a220789ba031e6260403d4baebaaf5aa40a7972101777",
+   "result_without_lane_counts_sha256": "e0817eb369cdef1a1d70636f54623f395fe246c00642a4afb413e81d33aadf47",
+   "passes_in_lanes": 0,
+   "walls": [
+    0.5248140841722488,
+    0.5329754999838769,
+    0.5218940831255168,
+    0.5247875829227269,
+    0.5241636249702424
+   ]
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "step": "riemannian",
+   "route": "default",
+   "wall_seconds": 3.7659578330349177,
+   "iterations": 28,
+   "converged": true,
+   "objective": -43.37273699009735,
+   "output_sha256": "9514d0eb0f9f670dc822b88eaeb959c8a986680fd601bcbcb9dfd467a0c69966",
+   "result_without_lane_counts_sha256": "ea8dea747b05701d16b7ed95159f5b1ed81ce8400cb907561543c670753253d0",
+   "passes_in_lanes": 0,
+   "walls": [
+    3.7659578330349177,
+    3.7709196659270674,
+    3.706542917061597
+   ]
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "step": "riemannian",
+   "route": "forward vern7_jet",
+   "wall_seconds": 2.2594356660265476,
+   "iterations": 28,
+   "converged": true,
+   "objective": -43.37273696327902,
+   "output_sha256": "8a705bb33da52c0440cb56d5e981d301ad78dc46df2672f922faae0c53d60598",
+   "result_without_lane_counts_sha256": "496684c66dc7c80b661856e4483901767d151ab3566102d0e2dcf416399b5d6e",
+   "passes_in_lanes": 0,
+   "walls": [
+    2.3599972499068826,
+    2.2594356660265476,
+    2.2386980841401964
+   ]
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "step": "riemannian",
+   "route": "factored vern7_jet",
+   "wall_seconds": 0.512083875015378,
+   "iterations": 28,
+   "converged": true,
+   "objective": -43.372736963278705,
+   "output_sha256": "f998b9ba7934b7acc6c355212bcd168f51d897628dd9c22d35bbbd832842385b",
+   "result_without_lane_counts_sha256": "c785078adfbda583d2729877580931639b4b32479451904a552c3e94457c894c",
+   "passes_in_lanes": 0,
+   "walls": [
+    0.5121454170439392,
+    0.5099238329567015,
+    0.5275712080765516,
+    0.512083875015378,
+    0.5088077089749277
+   ]
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "step": "riemannian",
+   "route": "contracted vern7_jet",
+   "wall_seconds": 1.0453236252069473,
+   "iterations": 28,
+   "converged": true,
+   "objective": -43.372736963278456,
+   "output_sha256": "310dbfe2e81a6d3fb525ae4eaa7582eaa0fcc4ad072a9230440aef6f9af3f8ed",
+   "result_without_lane_counts_sha256": "a6646d586b3afdbfae57c8ce9da981806c2a0fb801be1bdb4e0b33e5e03dad20",
+   "passes_in_lanes": 0,
+   "walls": [
+    1.0300523329060525,
+    1.0594634998124093,
+    1.036574041005224,
+    1.0527045829221606,
+    1.0453236252069473
+   ]
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "step": "conventional",
+   "route": "default",
+   "wall_seconds": 1.7822388331405818,
+   "iterations": 12,
+   "converged": true,
+   "objective": -43.37273700498185,
+   "output_sha256": "f31bb8e4e89e787fc05a02fa02e08f6fb0b0dc17f7488e10c678931c00e2e03b",
+   "result_without_lane_counts_sha256": "5f8c52a4046bc3eedd6fc36629098919f2bdcda07092b91cc36506af09770f7b",
+   "passes_in_lanes": 0,
+   "walls": [
+    1.7768349580001086,
+    1.77207350009121,
+    1.7850269589107484,
+    1.7857177499681711,
+    1.7822388331405818
+   ]
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "step": "conventional",
+   "route": "forward vern7_jet",
+   "wall_seconds": 1.079225542023778,
+   "iterations": 12,
+   "converged": true,
+   "objective": -43.372736977996155,
+   "output_sha256": "d4239a1dbbae81a40afc48b91fe7f8d0b88a64b543e83ce603c4db3ddaa3dc3e",
+   "result_without_lane_counts_sha256": "42580400a616a59c5714471e7746a747d2c35429ca21f77428600907a8ecebd5",
+   "passes_in_lanes": 0,
+   "walls": [
+    1.1215580829884857,
+    1.0704623751807958,
+    1.0775708749424666,
+    1.079225542023778,
+    1.0840621669776738
+   ]
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "step": "conventional",
+   "route": "factored vern7_jet",
+   "wall_seconds": 0.3249270829837769,
+   "iterations": 12,
+   "converged": true,
+   "objective": -43.37273697799624,
+   "output_sha256": "ce7639ae274130d5245080d86018d12f5fde7423fc7d29228b68fbd303383378",
+   "result_without_lane_counts_sha256": "6e94cfa48bd1517607780b36b7a0cb2e9c742c83117abc385902918f4859993c",
+   "passes_in_lanes": 0,
+   "walls": [
+    0.3249270829837769,
+    0.3226880831643939,
+    0.3288165000267327,
+    0.3237814998719841,
+    0.3303288340102881
+   ]
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "step": "conventional",
+   "route": "contracted vern7_jet",
+   "wall_seconds": 0.5399648749735206,
+   "iterations": 12,
+   "converged": true,
+   "objective": -43.37273697799597,
+   "output_sha256": "a02f918b58701b7ed53e6deb20e25f008e61971eacc1ff2262299c276bef15f9",
+   "result_without_lane_counts_sha256": "5efa190826e3b303751f42db0e06e6d2154c7573e1c9622670767469cd3e1e54",
+   "passes_in_lanes": 0,
+   "walls": [
+    0.537361458176747,
+    0.5390831669792533,
+    0.5399648749735206,
+    0.5586784170009196,
+    0.5405461250338703
+   ]
+  }
+ ],
+ "head": "2724b566793de0876b1116d1f0045f489a41ccb4",
+ "working_tree_dirty": false
+}
