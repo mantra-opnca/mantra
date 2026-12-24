@@ -30,42 +30,42 @@
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | base | true cuts | 2 / 2 | +5% | +4% | -1% | +2% | – | 2 | 1.00 | 1.00 |
 | base | segmented, law fixed | 2 / 2 | +5% | +5% | +10% | -7% | – | 2 | 1.00 | 1.00 |
-| base | segmented, law fitted | 2 / 2 | +5% | +6% | +1% | +10% | 1 | 0 | – | – |
+| base | segmented, law fitted | 2 / 2 | +5% | +6% | +1% | +10% | 1 | 2 | 1.00 | 0.50 |
 | base | profile/MAP | 2 / 2 | +7% | +5% | -92% | +91% | – | 0 | – | – |
 | base | no IOV | 2 / 2 | +3% | +30% | +93% | – | – | 2 | 1.00 | – |
 | base | smooth trend | 2 / 2 | +7% | +14% | +139% | – | – | 2 | 1.00 | – |
 | strong change | true cuts | 2 / 2 | +13% | -3% | -71% | -31% | – | 1 | 1.00 | 0.00 |
 | strong change | segmented, law fixed | 2 / 2 | +13% | -5% | -17% | -41% | – | 2 | 1.00 | 1.00 |
-| strong change | segmented, law fitted | 2 / 2 | +13% | -5% | -53% | -32% | 0 | 0 | – | – |
+| strong change | segmented, law fitted | 2 / 2 | +13% | -5% | -53% | -32% | 0 | 2 | 1.00 | 0.50 |
 | strong change | profile/MAP | 2 / 2 | +14% | -4% | -100% | -18% | – | 0 | – | – |
 | strong change | no IOV | 2 / 2 | +10% | +63% | +194% | – | – | 2 | 1.00 | – |
 | strong change | smooth trend | 2 / 2 | +6% | +37% | +262% | – | – | 2 | 1.00 | – |
 | no change | true cuts | 2 / 2 | +5% | -3% | +15% | +15% | – | 0 | – | – |
 | no change | segmented, law fixed | 2 / 2 | +5% | -4% | +128% | -98% | – | 2 | 1.00 | 0.50 |
-| no change | segmented, law fitted | 2 / 2 | +5% | -3% | +16% | +14% | 2 | 0 | – | – |
+| no change | segmented, law fitted | 2 / 2 | +5% | -3% | +16% | +14% | 2 | 1 | 1.00 | 1.00 |
 | no change | profile/MAP | 2 / 2 | +5% | -4% | +48% | -19% | – | 0 | – | – |
 | no change | no IOV | 2 / 2 | +5% | -3% | +130% | – | – | 2 | 1.00 | – |
 | no change | smooth trend | 2 / 2 | +6% | -5% | +132% | – | – | 2 | 1.00 | – |
 | beyond Kmax | true cuts | 2 / 2 | +5% | -6% | +56% | -3% | – | 2 | 1.00 | 1.00 |
 | beyond Kmax | segmented, law fixed | 2 / 2 | +8% | +2% | -5% | +15% | – | 2 | 1.00 | 1.00 |
-| beyond Kmax | segmented, law fitted | 2 / 2 | +8% | +1% | +7% | +5% | 0 | 0 | – | – |
+| beyond Kmax | segmented, law fitted | 2 / 2 | +8% | +1% | +7% | +5% | 0 | 2 | 1.00 | 1.00 |
 | beyond Kmax | no IOV | 2 / 2 | -2% | +154% | +244% | – | – | 2 | 1.00 | – |
-| beyond Kmax | Kmax 3, law fitted | 2 / 2 | +7% | -6% | +17% | +5% | 0 | 0 | – | – |
+| beyond Kmax | Kmax 3, law fitted | 2 / 2 | +7% | -6% | +17% | +5% | 0 | 1 | 1.00 | 1.00 |
 | censored | true cuts | 2 / 2 | +4% | +3% | -44% | -18% | – | 0 | – | – |
 | censored | segmented, law fixed | 2 / 2 | +3% | +1% | -31% | -24% | – | 2 | 1.00 | 1.00 |
-| censored | segmented, law fitted | 2 / 2 | +3% | +1% | -25% | -30% | 0 | 0 | – | – |
+| censored | segmented, law fitted | 2 / 2 | +3% | +1% | -25% | -30% | 0 | 2 | 1.00 | 1.00 |
 | censored | no IOV | 2 / 2 | +4% | +41% | +13% | – | – | 2 | 1.00 | – |
 | irregular | true cuts | 2 / 2 | -2% | +5% | +11% | +30% | – | 2 | 1.00 | 1.00 |
 | irregular | segmented, law fixed | 2 / 2 | -1% | +5% | +18% | +25% | – | 2 | 1.00 | 1.00 |
-| irregular | segmented, law fitted | 2 / 2 | -2% | +6% | -28% | +77% | 0 | 0 | – | – |
+| irregular | segmented, law fitted | 2 / 2 | -2% | +6% | -28% | +77% | 0 | 2 | 1.00 | 0.50 |
 | irregular | no IOV | 2 / 2 | -1% | +42% | +125% | – | – | 2 | 1.00 | – |
 | small cohort | true cuts | 2 / 2 | -4% | +0% | -44% | +16% | – | 2 | 1.00 | 1.00 |
 | small cohort | segmented, law fixed | 2 / 2 | -6% | +1% | -53% | +22% | – | 2 | 1.00 | 1.00 |
-| small cohort | segmented, law fitted | 2 / 2 | -6% | +1% | -56% | +23% | 0 | 0 | – | – |
+| small cohort | segmented, law fitted | 2 / 2 | -6% | +1% | -56% | +23% | 0 | 2 | 0.50 | 1.00 |
 | small cohort | no IOV | 2 / 2 | -4% | +41% | +42% | – | – | 2 | 1.00 | – |
 | high error | true cuts | 2 / 2 | -0% | -7% | -5% | +33% | – | 2 | 1.00 | 1.00 |
 | high error | segmented, law fixed | 2 / 2 | -1% | -8% | +37% | +2% | – | 2 | 1.00 | 1.00 |
-| high error | segmented, law fitted | 2 / 2 | -1% | -8% | +18% | +22% | 0 | 0 | – | – |
+| high error | segmented, law fitted | 2 / 2 | -1% | -8% | +18% | +22% | 0 | 2 | 1.00 | 1.00 |
 | high error | no IOV | 2 / 2 | -1% | +1% | +119% | – | – | 2 | 1.00 | – |
 <!-- arms:end -->
 

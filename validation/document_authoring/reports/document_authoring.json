@@ -1619,6 +1619,7 @@
           "* --events",
           "vpc --reference-events",
           "mie-be --scenario",
+          "generate-events --resample-from",
           "* --grouping-events"
         ],
         "fields": 122,
@@ -1845,6 +1846,26 @@
         ],
         "fields": 336,
         "described_fields": 151
+      },
+      {
+        "key": "transform-operations",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone",
+          "context"
+        ],
+        "context": [
+          "model"
+        ],
+        "consumers": [
+          "project transform --operations",
+          "model apply --operations"
+        ],
+        "fields": 1237,
+        "described_fields": 608
       },
       {
         "key": "network-replay-request",
@@ -3682,8 +3703,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 20,
-        "described_fields": 9
+        "fields": 23,
+        "described_fields": 10
       },
       {
         "key": "data-view",
@@ -3812,8 +3833,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 42,
-        "described_fields": 22
+        "fields": 47,
+        "described_fields": 27
       },
       {
         "key": "bibliography",
@@ -4259,6 +4280,52 @@
         "described_fields": 31
       },
       {
+        "key": "command-outcome",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 5,
+        "described_fields": 5
+      },
+      {
+        "key": "virtual-population-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone",
+          "context"
+        ],
+        "context": [
+          "model"
+        ],
+        "consumers": [
+          "generate-events --request",
+          "project add-data --request"
+        ],
+        "fields": 69,
+        "described_fields": 48
+      },
+      {
+        "key": "virtual-population-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 46,
+        "described_fields": 20
+      },
+      {
         "key": "plot-spec",
         "role": "both",
         "authoring": "generic",
@@ -4276,8 +4343,8 @@
           "plot migrate --spec",
           "plot frames --spec"
         ],
-        "fields": 258,
-        "described_fields": 258
+        "fields": 272,
+        "described_fields": 272
       },
       {
         "key": "plot-theme",
@@ -4292,8 +4359,8 @@
         "consumers": [
           "project add-theme --theme"
         ],
-        "fields": 70,
-        "described_fields": 70
+        "fields": 81,
+        "described_fields": 81
       },
       {
         "key": "plot-render",
@@ -4318,8 +4385,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 81,
-        "described_fields": 79
+        "fields": 92,
+        "described_fields": 90
       },
       {
         "key": "plotset",
@@ -4338,8 +4405,8 @@
           "project validate-plotset --plotset",
           "project add-plotset --plotset"
         ],
-        "fields": 56,
-        "described_fields": 56
+        "fields": 58,
+        "described_fields": 58
       },
       {
         "key": "figure",
@@ -4351,8 +4418,21 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 83,
-        "described_fields": 53
+        "fields": 84,
+        "described_fields": 54
+      },
+      {
+        "key": "project-find",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 15,
+        "described_fields": 10
       },
       {
         "key": "figure-list",
@@ -4364,8 +4444,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 16,
-        "described_fields": 4
+        "fields": 25,
+        "described_fields": 13
       },
       {
         "key": "plotset-check",
@@ -4375,8 +4455,8 @@
         "layers": [],
         "context": [],
         "consumers": [],
-        "fields": 13,
-        "described_fields": 7
+        "fields": 14,
+        "described_fields": 8
       },
       {
         "key": "plotset-render",
@@ -4388,6 +4468,17 @@
         "consumers": [],
         "fields": 40,
         "described_fields": 18
+      },
+      {
+        "key": "starter-kinds",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [],
+        "context": [],
+        "consumers": [],
+        "fields": 12,
+        "described_fields": 9
       },
       {
         "key": "figure-verification",
@@ -4408,8 +4499,8 @@
         "layers": [],
         "context": [],
         "consumers": [],
-        "fields": 13,
-        "described_fields": 4
+        "fields": 22,
+        "described_fields": 13
       },
       {
         "key": "vpc-request",
@@ -4667,8 +4758,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 3286,
-        "described_fields": 1835
+        "fields": 3287,
+        "described_fields": 1836
       },
       {
         "key": "fit-stage-request",
@@ -4749,8 +4840,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 3235,
-        "described_fields": 1808
+        "fields": 3236,
+        "described_fields": 1809
       },
       {
         "key": "first-order-evaluation",
@@ -5051,86 +5142,86 @@
       {
         "keyword": "$defs",
         "supported": true,
-        "nodes": 243,
-        "entries": 243
+        "nodes": 249,
+        "entries": 249
       },
       {
         "keyword": "$id",
         "supported": true,
-        "nodes": 249,
-        "entries": 249
+        "nodes": 255,
+        "entries": 255
       },
       {
         "keyword": "$ref",
         "supported": true,
-        "nodes": 12942,
-        "entries": 243
+        "nodes": 13414,
+        "entries": 249
       },
       {
         "keyword": "$schema",
         "supported": true,
-        "nodes": 249,
-        "entries": 249
+        "nodes": 255,
+        "entries": 255
       },
       {
         "keyword": "additionalProperties",
         "supported": true,
-        "nodes": 10768,
-        "entries": 242
+        "nodes": 11238,
+        "entries": 247
       },
       {
         "keyword": "anyOf",
         "supported": true,
-        "nodes": 2600,
-        "entries": 167
+        "nodes": 2684,
+        "entries": 171
       },
       {
         "keyword": "const",
         "supported": true,
-        "nodes": 10540,
-        "entries": 246
+        "nodes": 10950,
+        "entries": 252
       },
       {
         "keyword": "default",
         "supported": true,
-        "nodes": 1425,
-        "entries": 110
+        "nodes": 1444,
+        "entries": 111
       },
       {
         "keyword": "description",
         "supported": true,
-        "nodes": 27339,
-        "entries": 249
+        "nodes": 28117,
+        "entries": 255
       },
       {
         "keyword": "enum",
         "supported": true,
-        "nodes": 1051,
-        "entries": 168
+        "nodes": 1079,
+        "entries": 170
       },
       {
         "keyword": "format",
         "supported": true,
-        "nodes": 10964,
-        "entries": 225
+        "nodes": 11125,
+        "entries": 230
       },
       {
         "keyword": "format:double",
         "supported": true,
-        "nodes": 7159,
-        "entries": 191
+        "nodes": 7274,
+        "entries": 194
       },
       {
         "keyword": "format:int32",
         "supported": true,
-        "nodes": 55,
-        "entries": 36
+        "nodes": 56,
+        "entries": 37
       },
       {
         "keyword": "format:int64",
         "supported": true,
-        "nodes": 11,
-        "entries": 11
+        "nodes": 12,
+        "entries": 12
       },
       {
         "keyword": "format:int8",
@@ -5141,8 +5232,8 @@
       {
         "keyword": "format:uint",
         "supported": true,
-        "nodes": 3000,
-        "entries": 179
+        "nodes": 3026,
+        "entries": 183
       },
       {
         "keyword": "format:uint16",
@@ -5153,26 +5244,26 @@
       {
         "keyword": "format:uint32",
         "supported": true,
-        "nodes": 175,
-        "entries": 57
+        "nodes": 183,
+        "entries": 59
       },
       {
         "keyword": "format:uint64",
         "supported": true,
-        "nodes": 533,
-        "entries": 116
+        "nodes": 539,
+        "entries": 121
       },
       {
         "keyword": "format:uint8",
         "supported": true,
-        "nodes": 20,
-        "entries": 13
+        "nodes": 24,
+        "entries": 17
       },
       {
         "keyword": "items",
         "supported": true,
-        "nodes": 5065,
-        "entries": 234
+        "nodes": 5182,
+        "entries": 240
       },
       {
         "keyword": "maxItems",
@@ -5183,8 +5274,8 @@
       {
         "keyword": "maximum",
         "supported": true,
-        "nodes": 31,
-        "entries": 17
+        "nodes": 35,
+        "entries": 21
       },
       {
         "keyword": "minItems",
@@ -5195,14 +5286,14 @@
       {
         "keyword": "minimum",
         "supported": true,
-        "nodes": 3739,
-        "entries": 209
+        "nodes": 3783,
+        "entries": 214
       },
       {
         "keyword": "oneOf",
         "supported": true,
-        "nodes": 2660,
-        "entries": 213
+        "nodes": 2757,
+        "entries": 217
       },
       {
         "keyword": "patternProperties",
@@ -5219,26 +5310,26 @@
       {
         "keyword": "properties",
         "supported": true,
-        "nodes": 11392,
-        "entries": 249
+        "nodes": 11846,
+        "entries": 255
       },
       {
         "keyword": "required",
         "supported": true,
-        "nodes": 11082,
-        "entries": 249
+        "nodes": 11523,
+        "entries": 255
       },
       {
         "keyword": "title",
         "supported": true,
-        "nodes": 278,
-        "entries": 249
+        "nodes": 284,
+        "entries": 255
       },
       {
         "keyword": "type",
         "supported": true,
-        "nodes": 52356,
-        "entries": 249
+        "nodes": 53962,
+        "entries": 255
       },
       {
         "keyword": "unevaluatedProperties",

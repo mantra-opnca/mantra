@@ -57,9 +57,9 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | affine | 35 |
 | affine, with constant input | 43 |
-| not affine | 90 |
+| not affine | 92 |
 | does not compile | 3 |
-| **total** | 171 |
+| **total** | 173 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -70,7 +70,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | nonlinear operation on the state | 6 |
 | coefficient reads a smooth covariate | 10 |
 | transit input | 9 |
-| term reads the event time | 21 |
+| term reads the event time | 23 |
 <!-- generated:affine-survey-reasons:end -->
 
 ![Survey of checked-in generic_ode packages](assets/affine_survey.svg)
@@ -233,6 +233,8 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/saddle_reset/fixtures/ode_symmetric.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/saddle_reset/fixtures/ode_tied.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/saddle_reset/fixtures/ode_truth.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
+| `validation/saem_time/splits/split_00.model.json` | 2 | not affine | term reads the event time in dDepot/dt; term reads the event time in dCentral/dt |
+| `validation/saem_time/splits/split_17.model.json` | 2 | not affine | term reads the event time in dDepot/dt; term reads the event time in dCentral/dt |
 | `validation/segmented_iov/fixtures/linear_level.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
 | `validation/segmented_iov/fixtures/linear_slope.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
 | `validation/segmented_iov/fixtures/michaelis_menten.model.json` | 1 | not affine | state in a denominator in dCentral/dt |

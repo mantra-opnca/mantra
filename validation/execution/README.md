@@ -53,7 +53,7 @@ control patch if it no longer applies to the baseline's source. Each move, with 
 gate's cases differed and why, is in the History section at the end of this page.
 
 <!-- generated:invariance:begin -->
-Baseline `c17c5a82b3` against `84e8eec36c`: **371 of 371 cases identical**.
+Baseline `1f82b4f072` against `d6c0874155`: **371 of 371 cases identical**.
 
 Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `9a46f19496`): **161 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
@@ -1749,7 +1749,7 @@ How to read it:
   kernel that reads an absorption history step through the document's own records, and a subject
   with no declared-value record is that stream as it stands. The row counts every subject that would
   be, whichever model it is fitted with, and most are fitted with a model that asks for the lowered
-  stream. It is 232 of 292 fixtures and 4,811 of 7,081 subjects; of the 2,270 subjects that are not,
+  stream. It is 232 of 294 fixtures and 4,811 of 7,097 subjects; of the 2,286 subjects that are not,
   600 are the virtual population of `validation/pediatric_ads`, each subject of which carries
   covariate values.
 <!-- r-pediatric:end -->

@@ -355,17 +355,17 @@ The matrix comes from `mantra document schemas --format json`.
 | Role | Built here | Built by another command | Read only | Refused | Entries |
 |---|---:|---:|---:|---:|---:|
 | both | 5 | 1 | 1 | 0 | 7 |
-| input | 76 | 0 | 0 | 0 | 76 |
+| input | 78 | 0 | 0 | 0 | 78 |
 | legacy | 0 | 0 | 3 | 0 | 3 |
-| output | 0 | 0 | 130 | 0 | 130 |
+| output | 0 | 0 | 134 | 0 | 134 |
 | record | 0 | 0 | 26 | 0 | 26 |
 | stream_header | 0 | 0 | 3 | 0 | 3 |
 | stream_row | 0 | 0 | 4 | 0 | 4 |
-| all | 81 | 1 | 167 | 0 | 249 |
+| all | 83 | 1 | 171 | 0 | 255 |
 <!-- coverage-summary:end -->
 
 <!-- descriptions:start -->
-Of the 81 contracts built here, 17 describe every field. Over all 249 contracts, 26232 of 47169 fields carry a description.
+Of the 83 contracts built here, 17 describe every field. Over all 255 contracts, 26998 of 48621 fields carry a description.
 <!-- descriptions:end -->
 
 The contracts that are inputs. "Owner layers" lists the checks the contract's owner adds after
@@ -385,7 +385,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `model-package` | both | by `mantra model` | typed, owner_reader | none | `* --model`; `* --model-a`; `* --model-b`; `frem construct --package`; `benchmark-fit --start-package`; `reduce limit --reduced-package`; `postre decide --exported-model`; `* --grouping-model` | 771 of 1383 |
 | `model-composition` | input | generic | typed | none | `* --composition` | 243 of 324 |
 | `composition-stage` | input | generic | typed | none | `compose-stage --request` | 3 of 4 |
-| `events` | both | generic | typed, owner_reader, standalone | none | `* --events`; `vpc --reference-events`; `mie-be --scenario`; `* --grouping-events` | 79 of 122 |
+| `events` | both | generic | typed, owner_reader, standalone | none | `* --events`; `vpc --reference-events`; `mie-be --scenario`; `generate-events --resample-from`; `* --grouping-events` | 79 of 122 |
 | `data-binding` | input | generic | typed, standalone, context | data, unit_definitions | `bind-data --binding`; `project add-data --binding` | 156 of 156 |
 | `adppk-import` | input | generic | typed, standalone, context | data, unit_definitions | `bind-data --adppk-request` | 225 of 252 |
 | `identifiability-request` | input | generic | typed | none | `identifiability --request` | 50 of 74 |
@@ -394,6 +394,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `effect-proposal-request` | input | generic | typed | none | `propose-effect propose --request` | 26 of 54 |
 | `effect-refit-request` | input | generic | typed | none | `propose-effect refit --request` | 9 of 27 |
 | `network-edit` | input | generic | typed | none | `model apply-network --request` | 151 of 336 |
+| `transform-operations` | input | generic | typed, standalone, context | model | `project transform --operations`; `model apply --operations` | 608 of 1237 |
 | `network-replay-request` | input | generic | typed | none | `propose-effect replay --request` | 30 of 37 |
 | `network-proposals` | input | generic | typed | none | `propose-effect replay --proposals` | 156 of 345 |
 | `population-description` | input | generic | typed | none | `* --population` | 20 of 39 |
@@ -449,9 +450,10 @@ The `execution` layer is never run here; only the consumer runs.
 | `frem-prediction-request` | input | generic | typed | none | `frem predict --request` | 5 of 8 |
 | `screening-catalog` | input | generic | typed | none | none | 7 of 19 |
 | `execution-profile` | input | generic | typed | none | `* --profile` | 27 of 31 |
-| `plot-spec` | both | generic | typed, owner_reader, standalone, migrate | none | `plot render --spec`; `plot validate --spec`; `plot migrate --spec`; `plot frames --spec` | 258 of 258 |
-| `plot-theme` | both | generic | typed, standalone | none | `project add-theme --theme` | 70 of 70 |
-| `plotset` | both | generic | typed, standalone, context | project | `project validate-plotset --plotset`; `project add-plotset --plotset` | 56 of 56 |
+| `virtual-population-request` | input | generic | typed, standalone, context | model | `generate-events --request`; `project add-data --request` | 48 of 69 |
+| `plot-spec` | both | generic | typed, owner_reader, standalone, migrate | none | `plot render --spec`; `plot validate --spec`; `plot migrate --spec`; `plot frames --spec` | 272 of 272 |
+| `plot-theme` | both | generic | typed, standalone | none | `project add-theme --theme` | 81 of 81 |
+| `plotset` | both | generic | typed, standalone, context | project | `project validate-plotset --plotset`; `project add-plotset --plotset` | 58 of 58 |
 | `vpc-request` | input | generic | typed, standalone, context | model, events | `vpc --request`; `project starter-plotset --vpc-request` | 74 of 74 |
 | `categorical-vpc-request` | input | generic | typed, standalone, context | model, events | `vpc --request`; `project starter-plotset --vpc-request` | 62 of 62 |
 | `state-occupancy-vpc-request` | input | generic | typed, standalone, context | model, events | `vpc --request`; `project starter-plotset --vpc-request` | 39 of 39 |
@@ -467,7 +469,7 @@ The `execution` layer is never run here; only the consumer runs.
 <!-- coverage-authorable:end -->
 
 <!-- coverage-rest:start -->
-<details><summary>The 167 read-only contracts</summary>
+<details><summary>The 171 read-only contracts</summary>
 
 | Contract | Role | Why it is not built here | Owner layers | Described fields |
 |---|---|---|---|---:|
@@ -563,7 +565,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `project` | record | a command keeps it | typed | 4 of 7 |
 | `project-refs` | record | a command keeps it | typed | 2 of 5 |
 | `model-revision` | record | a command keeps it | typed | 652 of 1309 |
-| `data-artifact` | record | a command keeps it | typed | 9 of 20 |
+| `data-artifact` | record | a command keeps it | typed | 10 of 23 |
 | `data-view` | record | a command keeps it | typed | 13 of 29 |
 | `analysis` | record | a command keeps it | typed | 10 of 18 |
 | `attempt` | record | a command keeps it | typed | 25 of 49 |
@@ -573,7 +575,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `pipeline-submission` | record | a command keeps it | typed | 5 of 5 |
 | `project-pipeline-run` | output | a command writes it | typed | 6 of 15 |
 | `project-show` | output | a command writes it | typed | 5 of 5 |
-| `command-spec` | output | a command writes it | typed | 22 of 42 |
+| `command-spec` | output | a command writes it | typed | 27 of 47 |
 | `bibliography` | record | a command keeps it | typed | 25 of 25 |
 | `method-attribution` | record | a command keeps it | typed | 28 of 28 |
 | `references` | output | a command writes it | typed | 46 of 46 |
@@ -599,14 +601,18 @@ The `execution` layer is never run here; only the consumer runs.
 | `job-remote` | record | a command keeps it | typed | 20 of 22 |
 | `site-check` | output | a command writes it | typed | 3 of 15 |
 | `request-preview` | output | a command writes it | typed | 31 of 40 |
+| `command-outcome` | output | a command writes it | typed | 5 of 5 |
+| `virtual-population-report` | output | a command writes it | typed | 20 of 46 |
 | `plot-render` | output | a command writes it | typed | 28 of 44 |
-| `theme-record` | record | a command keeps it | typed | 79 of 81 |
-| `figure` | record | a command keeps it | typed | 53 of 83 |
-| `figure-list` | output | a command writes it | typed | 4 of 16 |
-| `plotset-check` | output | a command writes it | schema only | 7 of 13 |
+| `theme-record` | record | a command keeps it | typed | 90 of 92 |
+| `figure` | record | a command keeps it | typed | 54 of 84 |
+| `project-find` | output | a command writes it | typed | 10 of 15 |
+| `figure-list` | output | a command writes it | typed | 13 of 25 |
+| `plotset-check` | output | a command writes it | schema only | 8 of 14 |
 | `plotset-render` | output | a command writes it | schema only | 18 of 40 |
+| `starter-kinds` | output | a command writes it | schema only | 9 of 12 |
 | `figure-verification` | output | a command writes it | schema only | 2 of 11 |
-| `figure-resolution` | output | a command writes it | schema only | 4 of 13 |
+| `figure-resolution` | output | a command writes it | schema only | 13 of 22 |
 | `vpc-summary` | output | a command writes it | typed | 111 of 177 |
 | `categorical-vpc-summary` | output | a command writes it | typed | 91 of 160 |
 | `state-occupancy-vpc-summary` | output | a command writes it | typed | 53 of 75 |
@@ -614,11 +620,11 @@ The `execution` layer is never run here; only the consumer runs.
 | `composite-score-report` | output | a command writes it | typed | 14 of 29 |
 | `derived-metric-vpc-summary` | output | a command writes it | typed | 463 of 598 |
 | `nca-check-summary` | output | a command writes it | typed | 56 of 102 |
-| `fit-pipeline-result` | output | a command writes it | typed | 1835 of 3286 |
+| `fit-pipeline-result` | output | a command writes it | typed | 1836 of 3287 |
 | `tuning-plan` | output | a command writes it | typed | 28 of 58 |
 | `tuning-inventory` | output | a command writes it | typed | 33 of 63 |
 | `tuning-report` | output | a command writes it | typed | 33 of 56 |
-| `stage-result` | output | a command writes it | typed | 1808 of 3235 |
+| `stage-result` | output | a command writes it | typed | 1809 of 3236 |
 | `first-order-evaluation` | output | a command writes it | typed | 26 of 88 |
 | `objective-decomposition-report` | output | a command writes it | typed | 89 of 191 |
 | `model-map` | output | a command writes it | typed | 30 of 46 |
@@ -648,38 +654,38 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 <!-- vocabulary:start -->
 | Keyword | Supported | Schema nodes | Contracts |
 |---|---|---:|---:|
-| `$defs` | yes | 243 | 243 |
-| `$id` | yes | 249 | 249 |
-| `$ref` | yes | 12942 | 243 |
-| `$schema` | yes | 249 | 249 |
-| `additionalProperties` | yes | 10768 | 242 |
-| `anyOf` | yes | 2600 | 167 |
-| `const` | yes | 10540 | 246 |
-| `default` | yes | 1425 | 110 |
-| `description` | yes | 27339 | 249 |
-| `enum` | yes | 1051 | 168 |
-| `format` | yes | 10964 | 225 |
-| `format:double` | yes | 7159 | 191 |
-| `format:int32` | yes | 55 | 36 |
-| `format:int64` | yes | 11 | 11 |
+| `$defs` | yes | 249 | 249 |
+| `$id` | yes | 255 | 255 |
+| `$ref` | yes | 13414 | 249 |
+| `$schema` | yes | 255 | 255 |
+| `additionalProperties` | yes | 11238 | 247 |
+| `anyOf` | yes | 2684 | 171 |
+| `const` | yes | 10950 | 252 |
+| `default` | yes | 1444 | 111 |
+| `description` | yes | 28117 | 255 |
+| `enum` | yes | 1079 | 170 |
+| `format` | yes | 11125 | 230 |
+| `format:double` | yes | 7274 | 194 |
+| `format:int32` | yes | 56 | 37 |
+| `format:int64` | yes | 12 | 12 |
 | `format:int8` | yes | 7 | 4 |
-| `format:uint` | yes | 3000 | 179 |
+| `format:uint` | yes | 3026 | 183 |
 | `format:uint16` | yes | 4 | 2 |
-| `format:uint32` | yes | 175 | 57 |
-| `format:uint64` | yes | 533 | 116 |
-| `format:uint8` | yes | 20 | 13 |
-| `items` | yes | 5065 | 234 |
+| `format:uint32` | yes | 183 | 59 |
+| `format:uint64` | yes | 539 | 121 |
+| `format:uint8` | yes | 24 | 17 |
+| `items` | yes | 5182 | 240 |
 | `maxItems` | yes | 147 | 54 |
-| `maximum` | yes | 31 | 17 |
+| `maximum` | yes | 35 | 21 |
 | `minItems` | yes | 147 | 54 |
-| `minimum` | yes | 3739 | 209 |
-| `oneOf` | yes | 2660 | 213 |
+| `minimum` | yes | 3783 | 214 |
+| `oneOf` | yes | 2757 | 217 |
 | `patternProperties` | yes | 9 | 5 |
 | `prefixItems` | yes | 59 | 24 |
-| `properties` | yes | 11392 | 249 |
-| `required` | yes | 11082 | 249 |
-| `title` | yes | 278 | 249 |
-| `type` | yes | 52356 | 249 |
+| `properties` | yes | 11846 | 255 |
+| `required` | yes | 11523 | 255 |
+| `title` | yes | 284 | 255 |
+| `type` | yes | 53962 | 255 |
 | `unevaluatedProperties` | yes | 2 | 2 |
 | `uniqueItems` | yes | 1 | 1 |
 <!-- vocabulary:end -->

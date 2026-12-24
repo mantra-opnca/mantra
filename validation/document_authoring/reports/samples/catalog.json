@@ -285,6 +285,41 @@
       "described_fields": 151
     },
     {
+      "key": "transform-operations",
+      "schema_id": "mantra.transform-operations/v1alpha1",
+      "title": "MANTRA transform operations",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "alloc::vec::Vec<mantra_authoring::operations::TransformOperation>",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": true,
+        "migrate": false
+      },
+      "context": [
+        {
+          "name": "model",
+          "description": "the model package the operations would apply to, in memory, held to what `project transform` holds a revision to: the result compiles and differs"
+        }
+      ],
+      "consumers": [
+        {
+          "command": "project transform",
+          "argument": "operations"
+        },
+        {
+          "command": "model apply",
+          "argument": "operations"
+        }
+      ],
+      "fields": 1237,
+      "described_fields": 608
+    },
+    {
       "key": "network-replay-request",
       "schema_id": "mantra.network-replay-request/v1alpha1",
       "title": "MANTRA network replay request",
@@ -1833,6 +1868,41 @@
       "described_fields": 27
     },
     {
+      "key": "virtual-population-request",
+      "schema_id": "mantra.virtual-population-request/v1alpha1",
+      "title": "MANTRA virtual population request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_engine::virtual_population::VirtualPopulationRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": true,
+        "migrate": false
+      },
+      "context": [
+        {
+          "name": "model",
+          "description": "the model the events are for: it is given every covariate it reads with a compatible type and unit, accepts each dose and declares each endpoint"
+        }
+      ],
+      "consumers": [
+        {
+          "command": "generate-events",
+          "argument": "request"
+        },
+        {
+          "command": "project add-data",
+          "argument": "request"
+        }
+      ],
+      "fields": 69,
+      "described_fields": 48
+    },
+    {
       "key": "vpc-request",
       "schema_id": "mantra.vpc-request/v1alpha1",
       "title": "MANTRA visual predictive check request",
@@ -2198,116 +2268,116 @@
     {
       "keyword": "$defs",
       "supported": true,
-      "nodes": 74,
-      "entries": 74
+      "nodes": 76,
+      "entries": 76
     },
     {
       "keyword": "$id",
       "supported": true,
-      "nodes": 76,
-      "entries": 76
+      "nodes": 78,
+      "entries": 78
     },
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 3926,
-      "entries": 74
+      "nodes": 4368,
+      "entries": 76
     },
     {
       "keyword": "$schema",
       "supported": true,
-      "nodes": 76,
-      "entries": 76
+      "nodes": 78,
+      "entries": 78
     },
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 3456,
-      "entries": 76
+      "nodes": 3889,
+      "entries": 78
     },
     {
       "keyword": "anyOf",
       "supported": true,
-      "nodes": 802,
-      "entries": 53
+      "nodes": 876,
+      "entries": 55
     },
     {
       "keyword": "const",
       "supported": true,
-      "nodes": 3694,
-      "entries": 74
+      "nodes": 4075,
+      "entries": 76
     },
     {
       "keyword": "default",
       "supported": true,
-      "nodes": 644,
-      "entries": 48
+      "nodes": 653,
+      "entries": 49
     },
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 8165,
-      "entries": 76
+      "nodes": 8805,
+      "entries": 78
     },
     {
       "keyword": "enum",
       "supported": true,
-      "nodes": 347,
-      "entries": 57
+      "nodes": 375,
+      "entries": 59
     },
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 2537,
-      "entries": 70
+      "nodes": 2661,
+      "entries": 72
     },
     {
       "keyword": "format:double",
       "supported": true,
-      "nodes": 1812,
-      "entries": 68
+      "nodes": 1912,
+      "entries": 70
     },
     {
       "keyword": "format:int32",
       "supported": true,
-      "nodes": 19,
-      "entries": 11
+      "nodes": 20,
+      "entries": 12
     },
     {
       "keyword": "format:int64",
       "supported": true,
-      "nodes": 2,
-      "entries": 2
+      "nodes": 3,
+      "entries": 3
     },
     {
       "keyword": "format:uint",
       "supported": true,
-      "nodes": 540,
-      "entries": 55
+      "nodes": 551,
+      "entries": 57
     },
     {
       "keyword": "format:uint32",
       "supported": true,
-      "nodes": 41,
-      "entries": 15
+      "nodes": 48,
+      "entries": 16
     },
     {
       "keyword": "format:uint64",
       "supported": true,
-      "nodes": 119,
-      "entries": 38
+      "nodes": 122,
+      "entries": 40
     },
     {
       "keyword": "format:uint8",
       "supported": true,
-      "nodes": 4,
-      "entries": 3
+      "nodes": 5,
+      "entries": 4
     },
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 999,
-      "entries": 71
+      "nodes": 1098,
+      "entries": 73
     },
     {
       "keyword": "maxItems",
@@ -2318,8 +2388,8 @@
     {
       "keyword": "maximum",
       "supported": true,
-      "nodes": 4,
-      "entries": 3
+      "nodes": 5,
+      "entries": 4
     },
     {
       "keyword": "minItems",
@@ -2330,38 +2400,38 @@
     {
       "keyword": "minimum",
       "supported": true,
-      "nodes": 704,
-      "entries": 58
+      "nodes": 726,
+      "entries": 60
     },
     {
       "keyword": "oneOf",
       "supported": true,
-      "nodes": 897,
-      "entries": 69
+      "nodes": 986,
+      "entries": 71
     },
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 3738,
-      "entries": 76
+      "nodes": 4159,
+      "entries": 78
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 3620,
-      "entries": 76
+      "nodes": 4033,
+      "entries": 78
     },
     {
       "keyword": "title",
       "supported": true,
-      "nodes": 83,
-      "entries": 76
+      "nodes": 85,
+      "entries": 78
     },
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 14217,
-      "entries": 76
+      "nodes": 15633,
+      "entries": 78
     },
     {
       "keyword": "uniqueItems",

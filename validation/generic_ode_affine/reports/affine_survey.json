@@ -2252,6 +2252,48 @@
       ]
     },
     {
+      "path": "validation/saem_time/splits/split_00.model.json",
+      "model": "low-dimensional-neural-ode-relu",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Depot",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/saem_time/splits/split_17.model.json",
+      "model": "low-dimensional-neural-ode-relu",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Depot",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/segmented_iov/fixtures/linear_level.model.json",
       "model": "segmented-iov-exact-linear-level",
       "compartments": 1,

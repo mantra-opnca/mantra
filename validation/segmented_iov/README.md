@@ -188,6 +188,12 @@ Bias is the mean relative error over replicates. Coverage is the share of qualif
 
 What the table shows:
 
+- **The zeros under "Qualified Wald" for the fitted-law rows are out of date.** This table was
+  recorded before #458, when the uncertainty of a fit with a fitted count law was refused. Such a fit
+  now reports it, and the smoke run shows it (`README.smoke.md`). The estimates did not move there.
+  The coverage of those intervals over 100 replicates has not been measured. Where nothing
+  separates `omega^2` from `pi^2`, an interval can be qualified and still far too wide to use: one
+  "no change" smoke fit has standard errors above 370 on both log scales.
 - **With the count law fixed, the segmented fit tracks the fit that is told the cuts.** Its
   `omega^2` and `pi^2` biases are within 5 points of the true-cuts arm's in the base and strong
   scenarios. Wald coverage of `log CL` is 0.90 to 0.96 in every arm, the true-cuts arm included
