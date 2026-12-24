@@ -199,6 +199,20 @@ pub struct InputArgument {
     /// The summary one of the plot's named `checks` wrote, by its name (issue #380).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary_of: Option<String>,
+    /// Written before the path as `LABEL=PATH`, for a flag that takes one (`plot ridgeline
+    /// --source`); absent is the path alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
+impl InputArgument {
+    /// `text` as the command line has it: after the label and `=` where the input has one.
+    pub fn labelled(&self, text: String) -> String {
+        match &self.label {
+            Some(label) => format!("{label}={text}"),
+            None => text,
+        }
+    }
 }
 
 /// One argument of a plot's command line: literal text, or an input.
@@ -212,8 +226,16 @@ pub enum PlotArgument {
 impl PlotArgument {
     /// The argument as a figure records it: text as it is, an input by its placeholder
     /// (`<source:fit>`, `<source:fit/model>`, `<document:vpc_request>`, `<summary>`), so the record
-    /// names no path of the machine that rendered it.
+    /// names no path of the machine that rendered it. A labelled input keeps its label
+    /// (`LABEL=<source:fit>`).
     pub fn placeholder(&self) -> String {
+        match self {
+            Self::Input(input) => input.labelled(self.unlabelled()),
+            Self::Text(text) => text.clone(),
+        }
+    }
+
+    fn unlabelled(&self) -> String {
         match self {
             Self::Text(text) => text.clone(),
             Self::Input(InputArgument {
@@ -482,6 +504,13 @@ fn argument_problems(
         }
         if input.part.is_some() && input.source.is_none() {
             out.push(format!("{at}: `part` belongs to a source"));
+        }
+        if input
+            .label
+            .as_ref()
+            .is_some_and(|label| label.is_empty() || label.contains('='))
+        {
+            out.push(format!("{at}: a label is not empty and holds no `=`"));
         }
         if let Some(source) = &input.source {
             if !plotset.sources.contains_key(source) {

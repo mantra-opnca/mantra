@@ -1119,7 +1119,8 @@ content-addressed manifest:
   and its arguments. An argument is literal text or an input: `{"source": "fit"}` (a run's bundle
   directory, or `"part": "model"` or `"events"` for its files), `{"document": "vpc_request"}` (one of the
   plotset's inline documents written to a file) or `{"summary": true}` (what the plot's check wrote). A
-  plot may run a check first, `mantra vpc` or `mantra nca-check` with its own arguments, and draw its
+  `label` beside any of them writes `LABEL=PATH`, which `ridgeline`'s `--source` takes (issue #469):
+  `{"source": "sim", "label": "with uncertainty"}`. A plot may run a check first, `mantra vpc` or `mantra nca-check` with its own arguments, and draw its
   summary. A plot that compares checks declares `checks` instead, each with a `name`, and reads each
   summary as `{"summary_of": NAME}` (issue #380; a plot has `check` or `checks`, never both, the names
   are file-safe and unique, and every named summary is read). A plotset may also list `omitted` plots

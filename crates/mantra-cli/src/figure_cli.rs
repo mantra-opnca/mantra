@@ -658,7 +658,7 @@ fn command_line(
 ) -> Result<Vec<String>> {
     let mut out = Vec::new();
     for argument in arguments {
-        out.push(match argument {
+        let text = match argument {
             PlotArgument::Text(text) => text.clone(),
             PlotArgument::Input(InputArgument {
                 source: Some(source),
@@ -688,6 +688,10 @@ fn command_line(
                 .ok_or_else(|| anyhow!("a summary is read before a check wrote one"))?
                 .display()
                 .to_string(),
+        };
+        out.push(match argument {
+            PlotArgument::Input(input) => input.labelled(text),
+            PlotArgument::Text(_) => text,
         });
     }
     Ok(out)

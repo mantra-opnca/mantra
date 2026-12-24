@@ -68,6 +68,13 @@
             "null"
           ]
         },
+        "label": {
+          "description": "Written before the path as `LABEL=PATH`, for a flag that takes one (`plot ridgeline\n--source`); absent is the path alone.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "part": {
           "anyOf": [
             {

@@ -806,10 +806,15 @@ fn a_plotset_draws_a_simulation_over_parameter_uncertainty() {
         "uncertain",
     ]);
     let plotset = dir.join("plotset.json");
-    let plots: Vec<Value> = ["envelope", "trajectories", "simulation"]
+    let mut plots: Vec<Value> = ["envelope", "trajectories", "simulation"]
         .iter()
         .map(|b| json!({"name": b, "builder": b, "arguments": [{"source": "sim"}]}))
         .collect();
+    plots.push(json!({
+        "name": "ridgeline",
+        "builder": "ridgeline",
+        "arguments": ["--source", {"source": "sim", "label": "uncertain"}, "--design-records"]
+    }));
     fs::write(
         &plotset,
         json!({
@@ -838,7 +843,26 @@ fn a_plotset_draws_a_simulation_over_parameter_uncertainty() {
         &p,
         "uncertain-plots",
     ]);
-    assert_eq!(rendered["written"], 3, "{rendered}");
+    assert_eq!(rendered["written"], 4, "{rendered}");
+    let ridgeline = manifest(&[
+        "project",
+        "show",
+        "--project",
+        &p,
+        rendered["plots"][3]["figure_id"].as_str().unwrap(),
+    ]);
+    assert_eq!(
+        ridgeline["arguments"],
+        json!(["--source", "uncertain=<source:sim>", "--design-records"])
+    );
+    // A label the flag could not read back is refused before the plotset is recorded.
+    let mut unreadable: Value = serde_json::from_slice(&fs::read(&plotset).unwrap()).unwrap();
+    unreadable["plots"][3]["arguments"][1]["label"] = json!("a=b");
+    fs::write(&plotset, unreadable.to_string()).unwrap();
+    assert!(
+        failure(&["project", "add-plotset", "--project", &p, &s(&plotset)])
+            .contains("holds no `=`")
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
