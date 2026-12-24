@@ -3813,10 +3813,10 @@ contracted-curvature:
     python3 validation/scripts/render_contracted_curvature.py .
 
 # Issue #455: one trust-region iteration by the contracted Hessian and by the forward one (about 5 minutes and 4 GiB).
+# The page reads this report and `contracted-curvature`'s: run this first, or `just render` after it.
 contracted-curvature-trust-region:
     cargo build --profile heavy -p mantra-cli
     python3 validation/scripts/contracted_curvature_evidence.py --trust-region
-    python3 validation/scripts/render_contracted_curvature.py .
 
 # Issue #455: whole fits of two conventional ODE models under the contracted adjoint and the other gradient routes,
 # one thread, beside FeRx in the same sitting (about 5 minutes; needs the FeRx harness built and a quiet machine).

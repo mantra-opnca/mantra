@@ -552,7 +552,12 @@ run, by owner decision; the scripted transcripts are the evidence.
   `--visible-only` runs (never change what was spent); the journal is sealed before the hidden read
   and then takes nothing. With nothing to estimate it is the fully specified control. Bitwise
   thread-invariant.
-- **Not built.** No agent, no hub contract, and no evidence study; `validation/iwsp/` is a smoke.
+- **Evidence.** `validation/iwsp/` (`just on-demand iwsp-tracks`, recorded agents' proposals, no
+  model call): three tracks, ten cells, ten fresh cohorts each. Track C supported, A and B partly:
+  the chosen networks beat the parent wherever it was wrong in a way they can hold, kept the baseline
+  in the null cells, and were not better than a fixed list of eight motifs. The hub's component view
+  and typed proposals live in the agents submodule. Agents were isolated by instruction, never by a
+  sandbox.
 
 **Method credits** (issue #427, `docs/references/README.md`, `mantra-cli`'s `attribution.rs`,
 `mantra references [METHOD|KEY] [--format text|json|bibtex|markdown]`). Two checked-in records:

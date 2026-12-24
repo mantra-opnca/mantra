@@ -144,6 +144,12 @@
     "runs": "`just on-demand contracted-adjoint`"
   },
   {
+    "dir": "contracted_curvature",
+    "evidence": "The observed Laplace Hessian by the contracted adjoint, run on tangents (issue #455), under a protocol fixed before the code: its agreement with the matrix-free operator, the dense closure and differences of the gradient, and its time and peak memory against each at 11 to 981 weights, one to four random effects and three record counts; and one trust-region iteration by it and by the forward closure.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-information --test contracted_curvature`, `cargo test -p mantra-fit --test contracted_adjoint_fit`); `just contracted-curvature-trust-region` (about 5 minutes), then `just contracted-curvature` (about 2 h)"
+  },
+  {
     "dir": "conventional_trust_region",
     "evidence": "rtr's declared conventional (Coleman-Li) trust-region step (issue #413): every iteration of the analytic box-constrained traces (Rosenbrock with its optimum cut off, a nonnegative least squares with unequal units) replayed by an independent NumPy implementation; rtr with and without the step on the single-level fixture and on each latent structure's acceptance cohort, which reach the same optimum; a side that cuts the optimum off, holding the coordinate there and naming it estimate_at_declared_bound; the same bytes at 1, 2 and 8 threads.",
     "tier": "every commit",
@@ -601,9 +607,9 @@
   },
   {
     "dir": "iwsp",
-    "evidence": "Issue #447 (research): a smoke of the scripted replay of programmed networks (`mantra propose-effect replay`) on 24 synthetic subjects: a script that reaches every outcome of a trial, the choice on visible subjects and one reading of the hidden ones. No evidence for a covariate effect, and no agent.",
+    "evidence": "Issue #447 (research): networks written by language-model agents that saw a component's description and one score per proposal, never data. Three tracks (a two-output concentration-response, a neural ODE with a hybrid renal flux, a weight effect), each with a learnable, a null and a misspecified truth, ten fresh cohorts per cell scored under a shifted design, against a simple equation, a trained network, a hand-written one and a list of eight motifs with the same budget. Track C supported, A and B in part; no better than the motifs. The smoke page replays a script through every outcome of a trial.",
     "tier": "on demand",
-    "runs": "Tests every commit (`cargo test -p mantra-effect-discovery --test network_replay`, over the same fixtures); the page by `just iwsp-replay`"
+    "runs": "Tests every commit (`cargo test -p mantra-effect-discovery --test network_replay`); `just iwsp-tracks` (about 10 minutes after the build, from the recorded proposals: no model is called); the smoke page by `just iwsp-replay`"
   },
   {
     "dir": "jobs",
@@ -853,9 +859,9 @@
   },
   {
     "dir": "neural_published",
-    "evidence": "Two published theophylline neural ODEs (issue #448), prepared and not yet run as a study: the low-dimensional neural ODE's equations in MANTRA and nlmixr2 against an exact piecewise solution with wrong-equation controls, short fits, the cost of its random effects, a rehearsal of the scoring on simulated subjects, and a two-split pilot of the EB-VAE authors' own code with its metrics recomputed; the source ledger and a draft plan (predeclared.json).",
+    "evidence": "Two published theophylline neural ODEs (issue #448) refitted on their own data under a rule fixed first: MANTRA's SAEM and variational EM against nlmixr2's SAEM and a two-compartment model on ten splits of held-out subjects, a confirmation on ten new splits, the EB-VAE authors' own code with its metrics recomputed, and a pilot of a published ADC network. The full data set of that last paper was not reconstructed.",
     "tier": "on demand",
-    "runs": "`just neural-published-smoke` (about 15 minutes; needs R with nlmixr2)"
+    "runs": "`just neural-published-smoke` (about 15 minutes; needs R with nlmixr2); the recorded parts by the `neural-published-*` recipes (hours)"
   },
   {
     "dir": "neural_roughness",
@@ -1216,6 +1222,12 @@
     "evidence": "The SAEM reference stage, the importance-sampling evaluation and the Louis information (issue #54): the conditional sampler against exact Gaussian posteriors; the importance-sampling evaluation against the closed-form marginal likelihood (exact to rounding with the exact posterior as proposal) and against 15-node quadrature, and as the second stage of a SAEM pipeline; the stage against the exact maximum-likelihood estimate of a linear Gaussian model over seeds and schedules, and against LaplaceContinuous and adaptive Gauss-Hermite fits of a nonlinear model; the Louis information against the exact observed information, with its Monte Carlo error's calibration and what the latent centering buys, and against the Laplace and adaptive Gauss-Hermite observed Hessians; all bitwise the same at every thread count. On demand: the stage's distance from the quadrature fit over seeds, step exponents and schedules, and nlmixr2's SAEM on the same data.",
     "tier": "every commit",
     "runs": "Tests every commit (`cargo test -p mantra-fit --test saem`, `--test importance_sampling`, `--test stochastic_parallel_invariance`, `-p mantra-engine --test conditional_sampler`); `just saem` (about 40 s, run by `just validation`); `just on-demand saem-schedules` (about an hour); `just on-demand saem-nlmixr2` (needs R with nlmixr2)"
+  },
+  {
+    "dir": "saem_time",
+    "evidence": "Where SAEM's time goes on a neural ODE with 62 random effects (issue #462): whole fits at two schedules before and after the cost work, beside nlmixr2 with its compile time apart, the share of each phase by sampled stacks, and the scaling with threads. Every fit gives the earlier binary's bytes.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-fit`); `just saem-time` (about 50 minutes, one fit at a time; needs R with nlmixr2 and macOS)"
   },
   {
     "dir": "sbml_exchange",
