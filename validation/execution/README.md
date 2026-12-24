@@ -113,7 +113,7 @@ fixture at three levels. Dose amounts and observed values are lane data at every
 part of a signature.
 
 <!-- generated:census-summary:begin -->
-291 event fixtures found, 1 of them unreadable by design or by a load error (listed in the report), 164 with at least 8 subjects. Over those 164, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
+293 event fixtures found, 1 of them unreadable by design or by a load error (listed in the report), 164 with at least 8 subjects. Over those 164, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
 
 | Level | Subjects agree on | 2 lanes | 4 lanes | 8 lanes | Fixtures at least 99% laned at 2 lanes |
 |---|---|---:|---:|---:|---:|
@@ -623,14 +623,14 @@ section is the regenerated total.
 | The counts below | `mantra-fit`: `tests/plan_binding.rs`, compared with the committed report by `just check` | none: counts |
 
 <!-- generated:prepared-counters:begin -->
-One fit of each model (rtr, 8 iterations, 2 threads unless the row says otherwise). A cell `a to b` is the count with only the plan shared (the first step below), then the count now. A fit now ends with the conditional-Hessian audit (issue #271) and searches each mode from the prior mean too (issue #392), which bind each subject again; and a mode search's passes bind each subject once per kernel program rather than once per evaluation (issue #425), so a covariate model whose subjects run in a program binds fewer times than it did (the numeric one); one whose subjects do not (the categorical one) binds the earlier count plus one per subject for each of the two closing passes.
+One fit of each model (rtr, 8 iterations, 2 threads unless the row says otherwise). A cell `a to b` is the count with only the plan shared (the first step below), then the count now. A fit now ends with the conditional-Hessian audit (issue #271) and searches each mode from the prior mean too (issue #392), which bind each subject again; and a mode search's passes bind each subject once per kernel program rather than once per evaluation (issue #425), so a covariate model whose subjects run in a program binds fewer times than it did (the numeric one); one whose subjects do not (the categorical one) binds the earlier count plus one per subject for each of the two closing passes. A parameter point is now written into the compiled plan as values (issue #462), which the last column counts now; the earlier step did not count them.
 
-| Model | Subjects | Subject bindings | Plan bodies copied | Model compilations | Scans of what the plan reads |
-|---|---:|---:|---:|---:|---:|
-| numeric covariate (validation/covariates) | 60 | 8,206 to 5,400 | 0 to 0 | 2,211 to 36 | 2,229 to 37 |
-| categorical covariate (validation/categorical_covariates, sex) | 60 | 2,580 to 2,700 | 2,580 to 34 | 1,968 to 32 | 3,185 to 67 |
-| no covariate (validation/basic) | 8 | 0 to 0 | 0 to 0 | 301 to 32 | 317 to 33 |
-| occasion model, 4 iterations (validation/iov_lumped_eta) | 50 | 0 to 0 | 0 to 0 | 10,516 to 226 | 2,505 to 55 |
+| Model | Subjects | Subject bindings | Plan bodies copied | Model compilations | Scans of what the plan reads | Values written |
+|---|---:|---:|---:|---:|---:|---:|
+| numeric covariate (validation/covariates) | 60 | 8,206 to 5,400 | 0 to 0 | 2,211 to 0 | 2,229 to 1 | 53 |
+| categorical covariate (validation/categorical_covariates, sex) | 60 | 2,580 to 2,700 | 2,580 to 34 | 1,968 to 0 | 3,185 to 35 | 48 |
+| no covariate (validation/basic) | 8 | 0 to 0 | 0 to 0 | 301 to 0 | 317 to 1 | 47 |
+| occasion model, 4 iterations (validation/iov_lumped_eta) | 50 | 0 to 0 | 0 to 0 | 10,516 to 226 | 2,505 to 55 | 0 |
 <!-- generated:prepared-counters:end -->
 
 How to read it:
@@ -662,6 +662,9 @@ change. The bindings are identical in both, as they must be: the fits compute th
 Since issue #434 a fit writes each trial point once (`with_free_population_values`), where each
 block's setter compiled the package again, which cut the compilations of the single-level fits by
 another factor of two to three; the occasion fitter's count is unchanged.
+
+Issue #462 went the rest of the way: a new point writes its values into the compiled plan, so the
+single-level fits no longer compile at all (the occasion fitter still does), and only a copied body is scanned again.
 
 ### One function for each repeated shape
 
@@ -1722,12 +1725,12 @@ already the stream, read them where they are.
   reads the subject the same way, where it used to copy the records for the pass.
 
 <!-- generated:streams-in-place:begin -->
-The subjects of the 290 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
+The subjects of the 292 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
 
 | Stream | Asked for by | Subjects that are it as they stand | Their records | Fixtures where every subject is |
 |---|---|---:|---:|---:|
-| every dose lowered | every kernel but those below | 290 of 7,074 | 3,604 of 146,322 | 18 of 290 |
-| doses kept whole | a model that resolves doses at execution; an absorption history | 4,811 of 7,074 | 110,675 of 146,322 | 232 of 290 |
+| every dose lowered | every kernel but those below | 290 of 7,081 | 3,604 of 146,392 | 18 of 292 |
+| doses kept whole | a model that resolves doses at execution; an absorption history | 4,811 of 7,081 | 110,675 of 146,392 | 232 of 292 |
 <!-- generated:streams-in-place:end -->
 
 How to read it:
@@ -1946,11 +1949,11 @@ shared routine. They also return how many passes a lane pass computed, so a call
 what a request for lanes amounted to.
 
 <!-- generated:lane-capabilities:begin -->
-The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 605 checked-in models that compile (24 of 629 are invalid on purpose) placed in their rows: 428 of them (71%) are plans of a kernel with a lane form.
+The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 607 checked-in models that compile (24 of 631 are invalid on purpose) placed in their rows: 429 of them (71%) are plans of a kernel with a lane form.
 
 | Kernel | Plans | Lane passes | Dose records a lane pass executes | Checked-in models |
 |---|---|---|---|---:|
-| `one_compartment_linear` | all | runs on the lane loop | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop` | 273 |
+| `one_compartment_linear` | all | runs on the lane loop | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop` | 274 |
 | `mammillary_linear` | central dosing, depots, and route sets of those | runs on the lane loop | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop`, `extravascular_infusion_start`, `extravascular_infusion_stop` | 138 |
 | `mammillary_linear` | an absorption model | no lane form: each read-out sums over a dose history | none | 10 |
 | `mammillary_linear` | more peripherals than the analytical kernel solves (the matrix-exponential backend) | no lane form: a backend compilation infers (the matrix exponential past three peripherals, issue #92, or for a generic_ode proved affine, issue #139) runs the scalar loop | none | 1 |
@@ -1959,7 +1962,7 @@ The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 6
 | `transit_absorption_linear` | all | no lane form: each read-out sums over a dose history | none | 5 |
 | `matrix_exponential` | all | runs on the lane loop; a closure takes its fourth-order pass in lanes and not its second-order pass, which was measured slower in lanes (section 11) | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop`, `extravascular_infusion_start`, `extravascular_infusion_stop` | 13 |
 | `generic_ode` | integrated (not proved affine in its state, or kept on the integrator) | no lane form on the lane loop: an adaptive integrator (stage 5). Under `tsit45_jet` or `vern7_jet` a directly dosed one's second-order passes at a subject's points run as lanes of the explicit pairs' own lane drive, each lane on its own steps (issue #437, `validation/ode_solver_cost`) | none | 104 |
-| `generic_ode` | proved affine in its state (the matrix-exponential backend, issue #139) | no lane form: a backend compilation infers (the matrix exponential past three peripherals, issue #92, or for a generic_ode proved affine, issue #139) runs the scalar loop | none | 57 |
+| `generic_ode` | proved affine in its state (the matrix-exponential backend, issue #139) | no lane form: a backend compilation infers (the matrix exponential past three peripherals, issue #92, or for a generic_ode proved affine, issue #139) runs the scalar loop | none | 58 |
 
 For a kernel on the lane loop:
 

@@ -618,7 +618,8 @@ def prepared_counters_block(report, before):
         rows.append([row["workload"], row["subjects"]]
                     + [f"{old[key]:,} to {row[key]:,}"
                        for key in ("covariate_plan_binds", "plan_body_copies", "plan_compiles",
-                                   "plan_data_read_scans")])
+                                   "plan_data_read_scans")]
+                    + [f"{row['plan_value_updates']:,}"])
     return "\n".join([
         f"One fit of each model ({report['fit']} unless the row says otherwise). A cell `a to b` "
         f"is the count with only the plan shared (the first step below), then the count now. A fit "
@@ -627,11 +628,13 @@ def prepared_counters_block(report, before):
         f"bind each subject once per kernel program rather than once per evaluation (issue #425), "
         f"so a covariate model whose subjects run in a program binds fewer times than it did "
         f"(the numeric one); one whose subjects do not (the categorical one) binds the earlier "
-        f"count plus one per subject for each of the two closing passes.",
+        f"count plus one per subject for each of the two closing passes. A parameter point is now "
+        f"written into the compiled plan as values (issue #462), which the last column counts "
+        f"now; the earlier step did not count them.",
         "",
         table(["Model", "Subjects", "Subject bindings", "Plan bodies copied",
-               "Model compilations", "Scans of what the plan reads"],
-              ["---", "---:", "---:", "---:", "---:", "---:"], rows),
+               "Model compilations", "Scans of what the plan reads", "Values written"],
+              ["---", "---:", "---:", "---:", "---:", "---:", "---:"], rows),
     ])
 
 

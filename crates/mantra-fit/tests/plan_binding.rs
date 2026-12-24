@@ -80,9 +80,10 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
         "body copies must not scale with subject binds: {numeric:?}"
     );
     // Whether the model reads a covariate is asked several times on every bind and answered
-    // from one scan per body: the scans follow the compiled bodies, not the binds.
+    // from one scan per body: the scans follow the bodies (the starting plan's, and each one a
+    // fit compiles or copies; a value written in place keeps its body), not the binds.
     assert!(
-        numeric.plan_data_read_scans < 2 * numeric.plan_compiles,
+        numeric.plan_data_read_scans <= 1 + numeric.plan_compiles + numeric.plan_body_copies,
         "{numeric:?}"
     );
     assert!(numeric.plan_data_read_scans < numeric.covariate_plan_binds);
@@ -123,16 +124,17 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
     let (_, plain) = counted(|| fit(&plain_plan, &plain_population));
     assert_eq!(plain.covariate_plan_binds, 0);
 
-    // A fit recompiles its model at each candidate parameter point and at each point its
-    // metric differences, never per subject: the same number of iterations on 60 subjects and
-    // on 8 compiles a similar number of times. (The residual block of the metric used to
-    // recompile the perturbed plan inside its loop over subjects: 2,211 against 301 here.)
+    // A fit writes its model's values (or recompiles it) at each candidate parameter point and at
+    // each point its metric differences, never per subject: the same number of iterations on 60
+    // subjects and on 8 does so a similar number of times. (The residual block of the metric used
+    // to recompile the perturbed plan inside its loop over subjects: 2,211 against 301 here.)
     assert!(plain_population.subjects.len() * 7 < numeric_population.subjects.len());
+    let points = |t: &ExecutionTelemetry| t.plan_compiles + t.plan_value_updates;
+    assert!(points(&plain) > 0, "{plain:?}");
     assert!(
-        numeric.plan_compiles < 2 * plain.plan_compiles,
-        "compilations must not scale with subjects: {numeric:?} against {plain:?}"
+        points(&numeric) < 2 * points(&plain),
+        "parameter points must not scale with subjects: {numeric:?} against {plain:?}"
     );
-    assert!(numeric.plan_data_read_scans < 2 * plain.plan_data_read_scans);
 
     // An occasion fit differences the log-determinant term in every coordinate of theta. The
     // plans at theta plus and minus the step are shared by the subjects of an evaluation.
@@ -162,10 +164,10 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
         )
         .unwrap()
     });
-    // Fewer compilations in the whole fit than ten per subject; rebuilding the plans for every
-    // subject cost 10,516 here.
+    // Fewer parameter points written or compiled in the whole fit than ten per subject;
+    // rebuilding the plans for every subject cost 10,516 here.
     assert!(
-        occasion.plan_compiles < 10 * occasion_population.subjects.len() as u64,
+        points(&occasion) < 10 * occasion_population.subjects.len() as u64,
         "{occasion:?}"
     );
 
@@ -214,6 +216,7 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
             "closing_prior_mean_binds": closing_prior_mean_binds,
             "plan_body_copies": snapshot.plan_body_copies,
             "plan_compiles": snapshot.plan_compiles,
+            "plan_value_updates": snapshot.plan_value_updates,
             "plan_data_read_scans": snapshot.plan_data_read_scans,
         })
     };
