@@ -5781,6 +5781,10 @@
       "reason": "binds a tabular data file to an event document; data plumbing"
     },
     {
+      "command": "generate-events",
+      "reason": "draws covariates from declared textbook laws, redrawn within their bounds; no published method"
+    },
+    {
       "command": "validate-data",
       "reason": "checks an event document against its contract"
     },

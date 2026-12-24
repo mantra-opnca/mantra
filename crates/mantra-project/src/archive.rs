@@ -235,7 +235,11 @@ pub fn export_archive(
     let mut data_payloads = BTreeSet::new();
     for id in store.list_ids(DATA_DIR)? {
         let data = store.data(&id)?;
-        if matches!(data.kind, DataKind::CanonicalEvents | DataKind::SourceCsv) {
+        // A population's report names the source subjects a resample drew.
+        if matches!(
+            data.kind,
+            DataKind::CanonicalEvents | DataKind::SourceCsv | DataKind::VirtualPopulationReport
+        ) {
             data_payloads.insert(data.payload.hex.clone());
         }
     }

@@ -73,8 +73,15 @@ pub enum ProjectCommand {
         source: Option<PathBuf>,
         #[arg(long)]
         binding: Option<PathBuf>,
+        /// The report the events came with: the binding's beside `--source` and `--binding`, or
+        /// `generate-events`' beside `--request`.
         #[arg(long)]
         report: Option<PathBuf>,
+        /// The `mantra.virtual-population-request/v1alpha1` that `mantra generate-events` made the
+        /// events from, recorded with its `--report` as where they came from. The report has to
+        /// be of this request and these events.
+        #[arg(long, requires = "report", conflicts_with_all = ["source", "binding"])]
+        request: Option<PathBuf>,
         /// A name for the view in `refs.json`.
         #[arg(long)]
         name: Option<String>,
@@ -1014,20 +1021,24 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             source,
             binding,
             report,
+            request,
             name,
         } => {
             let store = open(&project)?;
             let recorder = recorder(ctx.frontend);
-            let derived_from = match (source, binding, report) {
+            let read =
+                |path: &Path| fs::read(path).with_context(|| format!("read {}", path.display()));
+            let bytes = read(&events)?;
+            let derived_from = match (source, binding, &report) {
                 (Some(source), Some(binding), Some(report)) => {
                     let mut ids = Vec::new();
                     for (path, kind) in [
-                        (source, DataKind::SourceCsv),
-                        (binding, DataKind::BindingProfile),
+                        (&source, DataKind::SourceCsv),
+                        (&binding, DataKind::BindingProfile),
                         (report, DataKind::BindingReport),
                     ] {
                         let artifact =
-                            project::register_data_file(&store, &path, kind, None, &recorder)
+                            project::register_data_file(&store, path, kind, None, &recorder)
                                 .map_err(anyhow::Error::msg)?;
                         ids.push(artifact.data_id);
                     }
@@ -1037,16 +1048,29 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                         report: ids[2].clone(),
                     })
                 }
-                _ => None,
+                (None, None, None) => None,
+                (None, None, Some(_)) if request.is_some() => None,
+                _ => anyhow::bail!(
+                    "--report is given beside --source and --binding, or beside --request, and \
+                     --binding beside --source: alone it would be recorded nowhere"
+                ),
             };
-            let bytes = fs::read(&events).with_context(|| format!("read {}", events.display()))?;
-            let artifact = project::register_data(
-                &store,
-                &bytes,
-                DataKind::CanonicalEvents,
-                derived_from,
-                &recorder,
-            )
+            let artifact = match (&request, &report) {
+                (Some(request), Some(report)) => project::register_generated_events(
+                    &store,
+                    &bytes,
+                    &read(request)?,
+                    &read(report)?,
+                    &recorder,
+                ),
+                _ => project::register_data(
+                    &store,
+                    &bytes,
+                    DataKind::CanonicalEvents,
+                    derived_from,
+                    &recorder,
+                ),
+            }
             .map_err(anyhow::Error::msg)?;
             let view =
                 project::register_whole_view(&store, &artifact).map_err(anyhow::Error::msg)?;

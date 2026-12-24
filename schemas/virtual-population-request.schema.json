@@ -1,0 +1,686 @@
+{
+  "$defs": {
+    "CanonicalEventUnits": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "type": "string"
+        },
+        "concentration": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "time",
+        "amount",
+        "concentration"
+      ],
+      "type": "object"
+    },
+    "CovariateCorrelation": {
+      "additionalProperties": false,
+      "description": "A correlation of normal and log-normal covariates (or `by_level` ones whose every source is\none), on the normal scale and before truncation. A subject's values are drawn again together\nuntil all are within their bounds.",
+      "properties": {
+        "covariates": {
+          "description": "The covariates' ids, in the matrix's order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "matrix": {
+          "description": "Symmetric and positive definite, with a unit diagonal.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "covariates",
+        "matrix"
+      ],
+      "type": "object"
+    },
+    "CovariateDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared time-invariant covariate (issue #60, Stage 1): a per-subject value declared once,\nnever read as \"whatever column happens to sit at an event time\". Exactly one\n[`EventKind::CovariateValue`](crate::EventKind::CovariateValue) record per subject supplies\nit (or an explicit declared missing state, when `missingness` admits one) — never zero,\nnever more than one.\n\n`value` is [`DeclaredValueType::Numeric`] (read by a `covariate` expression leaf as a number)\nor [`DeclaredValueType::Categorical`] (read by a `categorical_select`/`categorical_condition`\nexpression, issue #187 Stage 3, resolved by substitution rather than as a runtime leaf).\n`Marker` is rejected: a time-invariant marker is a contradiction, and meaningful marker\nsemantics reduce to missing-covariate branching, which this project has not built (issue\n#187's Stage 3 comment) — rejected rather than accepted-but-unusable, matching\n[`SummaryStatisticDeclaration`].",
+      "properties": {
+        "id": {
+          "description": "The covariate's id, nonempty and unique among the document's covariates; a model's\n`covariate` or categorical leaf names it.",
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "CovariateSource": {
+      "description": "Where a covariate's values come from. A normal or log-normal draw outside the declared bounds\nis drawn again, so its law is the declared one truncated to them.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A normal law; `mean` and `sd` are those before truncation.",
+          "properties": {
+            "kind": {
+              "const": "normal",
+              "type": "string"
+            },
+            "mean": {
+              "format": "double",
+              "type": "number"
+            },
+            "sd": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "mean",
+            "sd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A log-normal law: the logarithm is normal with mean `ln(median)` and standard deviation\n`log_sd`, before truncation.",
+          "properties": {
+            "kind": {
+              "const": "log_normal",
+              "type": "string"
+            },
+            "log_sd": {
+              "format": "double",
+              "type": "number"
+            },
+            "median": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "median",
+            "log_sd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A uniform law over `lower` to `upper`, which lie within the declared bounds.",
+          "properties": {
+            "kind": {
+              "const": "uniform",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One of the declared levels, by its probability. Every level is given one (zero is a\nprobability) and they sum to one.",
+          "properties": {
+            "kind": {
+              "const": "categorical",
+              "type": "string"
+            },
+            "probabilities": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "probabilities"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The same value for every subject.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/SeriesValue"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "No draw: the `n` subjects of each group take the midpoints of `n` equal parts of the\nrange, `lower + (upper - lower) (i - 1/2) / n`, in the order of their ids' numbers.",
+          "properties": {
+            "kind": {
+              "const": "even_spread",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "over": {
+              "$ref": "#/$defs/SpreadGroup"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper",
+            "over"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The subject's arm: the declared levels are the arm ids.",
+          "properties": {
+            "kind": {
+              "const": "arm",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A source per level of a categorical covariate declared earlier in the list (weight by sex,\nor by an `arm` covariate). Every level has one, each `normal`, `log_normal`, `uniform`,\n`categorical` or `fixed`.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "by_level",
+              "type": "string"
+            },
+            "sources": {
+              "additionalProperties": {
+                "$ref": "#/$defs/CovariateSource"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate",
+            "sources"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The value of a subject drawn with replacement from an existing event document\n(`--resample-from`). Every `resampled` covariate of a subject comes from the same drawn\nsubject, so their observed joint distribution is kept, missing states included. The\ndocument declares the covariate exactly as here.",
+          "properties": {
+            "kind": {
+              "const": "resampled",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DeclaredValueType": {
+      "description": "The value carried by each record of a declared event series.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The record's occurrence is the information; it carries no value.",
+          "properties": {
+            "type": {
+              "const": "marker",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value from a declared, finite set of levels.",
+          "properties": {
+            "levels": {
+              "description": "The admissible levels: nonempty, unique, nonblank labels.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": {
+              "const": "categorical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "levels"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A finite number in a declared canonical unit, optionally restricted to a closed interval.\nA value outside the declared bounds is an error, never clamped.",
+          "properties": {
+            "lower": {
+              "description": "The inclusive lower bound, finite and below `upper`. Absent, no lower bound.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": {
+              "const": "numeric",
+              "type": "string"
+            },
+            "unit": {
+              "description": "The canonical UCUM unit the values are carried in.",
+              "type": "string"
+            },
+            "upper": {
+              "description": "The inclusive upper bound, finite and above `lower`. Absent, no upper bound.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "unit"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DoseAdministration": {
+      "description": "The scientific administration route of a canonical dose. Whether an IV dose is\ninstantaneous or finite-duration is determined by its common amount/rate/duration\nfields, not by a different event kind.",
+      "enum": [
+        "iv",
+        "extravascular"
+      ],
+      "type": "string"
+    },
+    "MissingnessDeclaration": {
+      "description": "How a missing value is represented. There is no default: a declaration must say whether\nmissingness is impossible or which explicit missing states records may carry.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "forbidden",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "explicit_states",
+              "type": "string"
+            },
+            "states": {
+              "description": "The missing states a record may carry in place of a value: nonempty, unique, nonblank\nlabels.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "policy",
+            "states"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SampleSide": {
+      "enum": [
+        "before",
+        "after"
+      ],
+      "type": "string"
+    },
+    "SamplingTimes": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The times, increasing.",
+          "properties": {
+            "kind": {
+              "const": "listed",
+              "type": "string"
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "times"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`start`, `start + step`, ... up to `end`, as `simulate --sample-grid START:END:STEP`.",
+          "properties": {
+            "end": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "grid",
+              "type": "string"
+            },
+            "start": {
+              "format": "double",
+              "type": "number"
+            },
+            "step": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "start",
+            "end",
+            "step"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SeriesValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "A series record's value as written on the wire: a level (string) or a number."
+    },
+    "SpreadGroup": {
+      "description": "The subjects an even spread is taken over.",
+      "oneOf": [
+        {
+          "const": "arm",
+          "description": "Each arm spans the range.",
+          "type": "string"
+        },
+        {
+          "const": "population",
+          "description": "The arms together span it, in the order they are listed.",
+          "type": "string"
+        }
+      ]
+    },
+    "VirtualArm": {
+      "additionalProperties": false,
+      "description": "One arm. Its subjects are named `<id>-1`, `<id>-2`, ...",
+      "properties": {
+        "dosing": {
+          "description": "The doses of every subject of the arm; an empty list is an arm that is given none.",
+          "items": {
+            "$ref": "#/$defs/VirtualRegimen"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "The arm's id, nonempty and unique.",
+          "type": "string"
+        },
+        "sampling": {
+          "description": "The scheduled samples of every subject of the arm, each written as a missing observation.\nAbsent, the events hold no sample (`simulate --sample-grid` adds a grid of its own).",
+          "items": {
+            "$ref": "#/$defs/VirtualSampling"
+          },
+          "type": "array"
+        },
+        "subjects": {
+          "description": "How many subjects the arm has, at least one.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "subjects",
+        "dosing"
+      ],
+      "type": "object"
+    },
+    "VirtualCovariate": {
+      "additionalProperties": false,
+      "description": "A covariate as the events declare it, and where each subject's value comes from.",
+      "properties": {
+        "declaration": {
+          "$ref": "#/$defs/CovariateDeclaration",
+          "description": "The declaration written into the events: id, type, unit, bounds or levels, missingness."
+        },
+        "source": {
+          "$ref": "#/$defs/CovariateSource"
+        }
+      },
+      "required": [
+        "declaration",
+        "source"
+      ],
+      "type": "object"
+    },
+    "VirtualRegimen": {
+      "additionalProperties": false,
+      "description": "A dose, or a series of equal doses.",
+      "properties": {
+        "administration": {
+          "$ref": "#/$defs/DoseAdministration"
+        },
+        "amount": {
+          "description": "The amount of each dose. With `rate` or `duration` it is an infusion (or a finite\nabsorption), and two of the three give the third, as on any dose record.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "doses": {
+          "description": "How many doses are given, at least one.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "duration": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "interval": {
+          "description": "The time between doses: required with more than one dose, refused with one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rate": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "start": {
+          "description": "The time of the first dose.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "administration",
+        "start",
+        "doses"
+      ],
+      "type": "object"
+    },
+    "VirtualSampling": {
+      "additionalProperties": false,
+      "description": "The sampling times of one endpoint.",
+      "properties": {
+        "at_dose_time": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SampleSide"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether a sample at the time of a dose is taken before or after it. Required where one is,\nand refused where none is."
+        },
+        "endpoint": {
+          "description": "The model endpoint sampled. It may be left out only for a model with one endpoint.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "placeholder_value": {
+          "description": "Without it each sample is a missing observation. With it each is an observation of this\nvalue, for a reader that moves observations and reads no value (`design-sampling`). It is\ndata of nobody: a fit would read it as measured.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "times": {
+          "$ref": "#/$defs/SamplingTimes"
+        }
+      },
+      "required": [
+        "times"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.virtual-population-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A request for the events of a virtual population. Covariates that change over time, event\nseries, dose tags, resets and record values are outside it.",
+  "properties": {
+    "arms": {
+      "description": "The arms, each with its subjects, dosing and sampling.",
+      "items": {
+        "$ref": "#/$defs/VirtualArm"
+      },
+      "type": "array"
+    },
+    "correlation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CovariateCorrelation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The correlation of some of the normal and log-normal covariates. Absent, every covariate\nis drawn on its own."
+    },
+    "covariates": {
+      "description": "The covariates each subject carries, one value each.",
+      "items": {
+        "$ref": "#/$defs/VirtualCovariate"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.virtual-population-request/v1alpha1"
+    },
+    "seed": {
+      "description": "The seed of every draw.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "units": {
+      "$ref": "#/$defs/CanonicalEventUnits",
+      "description": "The units of the events: every time, amount, rate and duration below is in them."
+    }
+  },
+  "required": [
+    "schema_version",
+    "seed",
+    "units",
+    "arms"
+  ],
+  "title": "MANTRA virtual population request",
+  "type": "object"
+}

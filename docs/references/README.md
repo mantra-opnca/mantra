@@ -460,6 +460,7 @@ Commands, and values of method-selecting flags, that run no published method of 
 | Command | Value | Why |
 | --- | --- | --- |
 | `bind-data` |  | binds a tabular data file to an event document; data plumbing |
+| `generate-events` |  | draws covariates from declared textbook laws, redrawn within their bounds; no published method |
 | `validate-data` |  | checks an event document against its contract |
 | `compose` |  | composes model packages (MANTRA's grammar operation) |
 | `compose-rebind-events` |  | rebinds an event document to a composed package |

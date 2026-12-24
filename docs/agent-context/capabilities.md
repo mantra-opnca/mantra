@@ -791,6 +791,21 @@ score's id and `score_digest`.
 - **Evidence.** `mantra-reference`'s `composite_score.rs` (hand enumeration),
   `validation/composite_scores/`, `examples/models/irt-adas-cog-reduced`.
 
+**Virtual population events** (issue #470, `docs/virtual-population-events.md`,
+`mantra generate-events`, `mantra-engine`'s `virtual_population.rs`): a
+`mantra.virtual-population-request/v1alpha1` (arms with dosing and sampling, covariates by law, by
+level, resampled, fixed, by arm or evenly spread, with a correlation of normal scores) becomes an
+ordinary event document and a report. Each draw has its own `KeyedRng` stream `(seed, subject,
+covariate)`, so nothing else in the request moves it; the code draws serially and has no thread
+path. A law is redrawn until within the declared bounds, never clamped, and the count refused is
+reported; a subject's correlated covariates are redrawn together. `resampled` covariates come from
+one source subject whole. Samples are missing observations, unless the request declares a
+`placeholder_value` for `design-sampling`, which refuses them; the report counts those. With `--model` the
+request is held to every covariate read (type and unit), each dose's route and each endpoint;
+`document check --context model=` runs the same `validate_against`. Time-varying covariates are
+outside the contract. `project add-data --request --report` records both (`generated_from`), after
+holding the report's request hash and events fingerprint to the files.
+
 **Differential-equation classes beyond the ODE** (issue #22,
 `docs/differential-equation-classes.md`, the capability matrix; evidence of the spikes in
 `validation/differential_classes/`). Four first production slices, each on the model's one

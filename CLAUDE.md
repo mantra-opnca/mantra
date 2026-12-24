@@ -127,6 +127,8 @@ Analysis requests and research capabilities:
   shown, checked by layer and built by typed operations or guided entry; never run, never defaulted.
 - **CDISC ADPPK import** (#428, `docs/adppk-import.md`, `mantra bind-data --adppk-request`): a declared
   request expanded into an ordinary binding; states by one table; conformance never evaluated.
+- **Virtual population events** (#470, `docs/virtual-population-events.md`, `mantra generate-events`):
+  arms, dosing, sampling and covariate sources to an ordinary event document; draws keyed per subject.
 - **Method credits** (#427, `docs/references/README.md`, `mantra references`): a new or changed
   method updates `docs/references/methods.json` and `bibliography.json` in the same commit; only
   credits checked in the text are shown, and `tests/attribution.rs` fails on an unmapped surface.

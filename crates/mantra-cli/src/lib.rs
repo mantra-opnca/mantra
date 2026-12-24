@@ -210,6 +210,7 @@ impl Command {
     fn invocation(&self) -> (&'static str, bool) {
         match self {
             Command::BindData { output, .. } => ("bind-data", output.is_none()),
+            Command::GenerateEvents { output, .. } => ("generate-events", output.is_none()),
             Command::ValidateData { output, .. } => ("validate-data", output.is_none()),
             Command::InspectModel { output, .. } => ("inspect-model", output.is_none()),
             Command::SpatialRefinement { output, .. } => ("spatial-refinement", output.is_none()),
@@ -1178,6 +1179,31 @@ enum Command {
         /// Where the normalized CSV that profile binds is written; its row k is the source's row k.
         #[arg(long, requires = "adppk_request")]
         normalized_output: Option<PathBuf>,
+    },
+    /// Generates the events of a virtual population from a declared request (issue #470,
+    /// `docs/virtual-population-events.md`): arms of subjects with their dosing and sampling, and
+    /// covariates drawn from a distribution (by the level of another, or correlated), resampled
+    /// as whole subjects, fixed, or spread evenly over a range. The events are an ordinary event
+    /// document, read by `simulate`, `design` and every other command; the report has the seed,
+    /// the generator and each covariate's realised summary. Each draw is keyed by the seed, the
+    /// subject and the covariate, so the same request gives the same events everywhere. Whatever
+    /// the request leaves open is refused, never defaulted.
+    GenerateEvents {
+        /// The `mantra.virtual-population-request/v1alpha1`.
+        request: PathBuf,
+        /// The model the events are for: every covariate it reads has to be supplied with a
+        /// compatible type and unit, and it has to accept each dose and declare each endpoint.
+        #[arg(long)]
+        model: Option<PathBuf>,
+        /// The event document whose subjects the `resampled` covariates are drawn from.
+        #[arg(long)]
+        resample_from: Option<PathBuf>,
+        /// Where the events are written; stdout without it.
+        #[arg(long)]
+        output: Option<PathBuf>,
+        /// Where the `mantra.virtual-population-report/v1alpha1` is written.
+        #[arg(long)]
+        report_output: Option<PathBuf>,
     },
     /// Validates a canonical event document and prints it compiled: the population per subject,
     /// every record in its total order with its state (dose, observed, censored, missing,
@@ -3369,6 +3395,45 @@ fn bind_adppk(
     ctx.write_json(document, outputs.events)
 }
 
+/// `generate-events` (issue #470).
+fn generate_events(
+    ctx: &Ctx<'_>,
+    request: &Path,
+    model: Option<&Path>,
+    resample_from: Option<&Path>,
+    output: Option<&Path>,
+    report_output: Option<&Path>,
+) -> Result<()> {
+    use engine::virtual_population::{generate_events, CheckedModel, VirtualPopulationRequest};
+    let request: VirtualPopulationRequest = read_json(request)?;
+    let model = model
+        .map(|path| -> Result<_> {
+            let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
+            let package = model::load_model_package(&bytes)
+                .map_err(anyhow::Error::msg)?
+                .package;
+            let checked = CheckedModel {
+                id: package.scientific_model.id.0.clone(),
+                semantic_hash: package.semantic_hash().map_err(anyhow::Error::msg)?,
+            };
+            Ok((package.compile().map_err(anyhow::Error::msg)?, checked))
+        })
+        .transpose()?;
+    let source = resample_from.map(load_events).transpose()?;
+    let made = generate_events(
+        &request,
+        model
+            .as_ref()
+            .map(|(plan, checked)| (plan, checked.clone())),
+        source.as_ref().map(|loaded| &loaded.document),
+    )
+    .map_err(anyhow::Error::msg)?;
+    if let Some(path) = report_output {
+        ctx.write_json(&made.report, Some(path))?;
+    }
+    ctx.write_json(&made.events, output)
+}
+
 fn load_events(path: &Path) -> Result<data::EventLoadResult> {
     let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
     data::load_event_document(&bytes).map_err(anyhow::Error::msg)
@@ -3723,7 +3788,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 138] = [
+        let cases: [(&str, &[&str]); 140] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4215,6 +4280,14 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "command-outcome.schema.json",
                 &["validation/project/fixtures/command_outcome.json"],
+            ),
+            (
+                "virtual-population-request.schema.json",
+                &["crates/mantra-cli/tests/fixtures/virtual_population.request.json"],
+            ),
+            (
+                "virtual-population-report.schema.json",
+                &["crates/mantra-cli/tests/fixtures/virtual_population.report.json"],
             ),
             (
                 "job-remote.schema.json",
@@ -5305,6 +5378,22 @@ fn run(
         preview,
     };
     match cli.command {
+        Command::GenerateEvents {
+            request,
+            model,
+            resample_from,
+            output,
+            report_output,
+        } => {
+            generate_events(
+                ctx,
+                &request,
+                model.as_deref(),
+                resample_from.as_deref(),
+                output.as_deref(),
+                report_output.as_deref(),
+            )?;
+        }
         Command::BindData {
             source,
             binding,

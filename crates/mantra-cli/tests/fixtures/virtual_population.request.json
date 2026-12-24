@@ -1,0 +1,64 @@
+{
+  "schema_version": "mantra.virtual-population-request/v1alpha1",
+  "seed": 20261223,
+  "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+  "arms": [
+    {
+      "id": "single",
+      "subjects": 40,
+      "dosing": [
+        {"administration": "extravascular", "amount": 100.0, "start": 0.0, "doses": 1}
+      ],
+      "sampling": [
+        {"times": {"kind": "listed", "times": [0.5, 1.0, 2.0, 4.0, 8.0, 24.0]}}
+      ]
+    },
+    {
+      "id": "daily",
+      "subjects": 40,
+      "dosing": [
+        {"administration": "extravascular", "amount": 100.0, "start": 0.0, "doses": 5, "interval": 24.0}
+      ],
+      "sampling": [
+        {"times": {"kind": "grid", "start": 24.0, "end": 120.0, "step": 24.0}, "at_dose_time": "before"}
+      ]
+    }
+  ],
+  "covariates": [
+    {
+      "declaration": {
+        "id": "SEX",
+        "value": {"type": "categorical", "levels": ["F", "M"]},
+        "missingness": {"policy": "forbidden"}
+      },
+      "source": {"kind": "categorical", "probabilities": {"F": 0.5, "M": 0.5}}
+    },
+    {
+      "declaration": {
+        "id": "WT",
+        "value": {"type": "numeric", "unit": "kg", "lower": 40.0, "upper": 140.0},
+        "missingness": {"policy": "forbidden"}
+      },
+      "source": {
+        "kind": "by_level",
+        "covariate": "SEX",
+        "sources": {
+          "F": {"kind": "log_normal", "median": 65.0, "log_sd": 0.18},
+          "M": {"kind": "log_normal", "median": 80.0, "log_sd": 0.18}
+        }
+      }
+    },
+    {
+      "declaration": {
+        "id": "AGE",
+        "value": {"type": "numeric", "unit": "a", "lower": 18.0, "upper": 75.0},
+        "missingness": {"policy": "forbidden"}
+      },
+      "source": {"kind": "normal", "mean": 45.0, "sd": 14.0}
+    }
+  ],
+  "correlation": {
+    "covariates": ["WT", "AGE"],
+    "matrix": [[1.0, 0.3], [0.3, 1.0]]
+  }
+}

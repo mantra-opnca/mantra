@@ -1,0 +1,383 @@
+{
+  "$defs": {
+    "ArmReport": {
+      "additionalProperties": false,
+      "description": "One arm's design as written.",
+      "properties": {
+        "doses_per_subject": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "placeholders_per_subject": {
+          "description": "How many of those samples have the request's `placeholder_value`, which nobody measured.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "samples_per_subject": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "subjects",
+        "doses_per_subject",
+        "samples_per_subject"
+      ],
+      "type": "object"
+    },
+    "CheckedModel": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "semantic_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "semantic_hash"
+      ],
+      "type": "object"
+    },
+    "CorrelationReport": {
+      "additionalProperties": false,
+      "description": "A correlation block, declared and realised.",
+      "properties": {
+        "covariates": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "declared": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "realised": {
+          "description": "The Pearson correlation of the subjects' standard normal scores, after truncation (within\neach level for a `by_level` covariate); absent under two subjects.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "covariates",
+        "declared"
+      ],
+      "type": "object"
+    },
+    "CovariateReport": {
+      "additionalProperties": false,
+      "description": "One covariate's realised values.",
+      "properties": {
+        "by_arm": {
+          "description": "By arm, in the arms' order; with one arm it is `summary`.",
+          "items": {
+            "$ref": "#/$defs/CovariateSummary"
+          },
+          "type": "array"
+        },
+        "draws_out_of_bounds": {
+          "description": "Draws outside the declared bounds, drawn again: a correlation block's are counted together\nand shown on each of its covariates.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "description": "The source's kind.",
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/CovariateSummary"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "draws_out_of_bounds",
+        "summary",
+        "by_arm"
+      ],
+      "type": "object"
+    },
+    "CovariateSummary": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "maximum": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "mean": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "median": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "minimum": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "missing": {
+              "description": "The subjects with a missing state.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "p05": {
+              "description": "Type 7 quantiles.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "p95": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sd": {
+              "description": "The sample standard deviation; absent under two values.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": {
+              "const": "numeric",
+              "type": "string"
+            },
+            "values": {
+              "description": "The subjects with a value.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "type",
+            "values",
+            "missing"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "counts": {
+              "additionalProperties": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "description": "How many subjects have each declared level.",
+              "type": "object"
+            },
+            "missing": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "categorical",
+              "type": "string"
+            },
+            "values": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "type",
+            "values",
+            "missing",
+            "counts"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ResamplingReport": {
+      "additionalProperties": false,
+      "description": "Where the `resampled` covariates came from.",
+      "properties": {
+        "drawn": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Each virtual subject's source subject.",
+          "type": "object"
+        },
+        "events_fingerprint": {
+          "description": "The semantic fingerprint of the document drawn from.",
+          "type": "string"
+        },
+        "source_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "events_fingerprint",
+        "source_subjects",
+        "drawn"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.virtual-population-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What a request gave: the seed, the generator and the realised population.",
+  "properties": {
+    "arms": {
+      "items": {
+        "$ref": "#/$defs/ArmReport"
+      },
+      "type": "array"
+    },
+    "correlation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CorrelationReport"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "covariate_units_not_compared": {
+      "description": "Covariates that model reads without stating a unit (an input port states one): the\ndeclared unit of each could not be compared.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "covariates": {
+      "items": {
+        "$ref": "#/$defs/CovariateReport"
+      },
+      "type": "array"
+    },
+    "events_fingerprint": {
+      "description": "The semantic fingerprint of the events the report describes.",
+      "type": "string"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CheckedModel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The model the request was checked against; absent where none was given."
+    },
+    "records": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "request_hash": {
+      "description": "The canonical hash of the request.",
+      "type": "string"
+    },
+    "resampled": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResamplingReport"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rng_algorithm": {
+      "type": "string"
+    },
+    "rng_streams": {
+      "description": "What each random stream is keyed by.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.virtual-population-report/v1alpha1"
+    },
+    "seed": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "subjects": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "request_hash",
+    "seed",
+    "rng_algorithm",
+    "rng_streams",
+    "events_fingerprint",
+    "subjects",
+    "records",
+    "arms",
+    "covariates"
+  ],
+  "title": "MANTRA virtual population report",
+  "type": "object"
+}

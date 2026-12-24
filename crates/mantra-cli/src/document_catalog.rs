@@ -1265,6 +1265,18 @@ PFIM; issue #49)",
             crate::outcome::COMMAND_OUTCOME_SCHEMA,
             "MANTRA command outcome",
         ),
+        reg::<engine::virtual_population::VirtualPopulationRequest>(
+            Role::Input,
+            "virtual-population-request",
+            engine::virtual_population::VIRTUAL_POPULATION_REQUEST_SCHEMA,
+            "MANTRA virtual population request",
+        ),
+        reg::<engine::virtual_population::VirtualPopulationReport>(
+            Role::Output,
+            "virtual-population-report",
+            engine::virtual_population::VIRTUAL_POPULATION_REPORT_SCHEMA,
+            "MANTRA virtual population report",
+        ),
         reg::<plot::Figure>(
             Role::Both,
             "plot-spec",

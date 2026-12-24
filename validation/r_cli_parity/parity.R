@@ -25,6 +25,7 @@
 parity_cases <- function() {
   fx <- "fixtures"
   adppk <- file.path("validation", "adppk_binding", "fixtures")
+  cli_fx <- file.path("crates", "mantra-cli", "tests", "fixtures")
   basic <- "validation/basic/fixtures"
   uncertainty <- "validation/geometric_uncertainty"
   effect <- "validation/sindy_effect_functions/fixtures"
@@ -168,6 +169,15 @@ parity_cases <- function() {
         "--resolved-binding-output", file.path(out, "resolved.binding.json"),
         "--normalized-output", file.path(out, "normalized.csv")),
       files = c("binding-report.json", "import-report.json", "resolved.binding.json", "normalized.csv")),
+    # The events of a virtual population from its declared request (issue #470).
+    case("generate-events", "generate-events",
+      function(out) mantra::mantra_generate_events(file.path(cli_fx, "virtual_population.request.json"),
+        model = file.path(fx, "neural_covariate.model.json"),
+        report_output = file.path(out, "population-report.json")),
+      function(out) c("generate-events", file.path(cli_fx, "virtual_population.request.json"),
+        "--model", file.path(fx, "neural_covariate.model.json"),
+        "--report-output", file.path(out, "population-report.json")),
+      files = "population-report.json"),
     case("validate-data", "validate-data",
       function(out) mantra::mantra_validate_data(file.path(fx, "one_compartment_oral.events.v1alpha1.json")),
       function(out) c("validate-data", file.path(fx, "one_compartment_oral.events.v1alpha1.json"))),

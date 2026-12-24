@@ -68,6 +68,9 @@ crates/
                        installs a back end; the `mantra` binary installs both; a tape with network
                        calls as loops over the weights, `mantra-model`'s `tape_loops` recording and
                        `lanes::looped` fold);
+                       `virtual_population` (#470, docs/virtual-population-events.md): the events of a declared
+                       request's arms and covariates, every draw keyed `(seed, subject, covariate)`, and
+                       its report; `mantra generate-events` (not `mantra-qsp`'s VPops);
                        `residual_term` (#448): a subject's records differentiated in the residual
                        parameters alone at held predictions, the M-step's where nothing else moves;
                        `contracted_adjoint` (#455): the declared contracted-adjoint pass of one subject,

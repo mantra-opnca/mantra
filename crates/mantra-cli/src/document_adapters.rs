@@ -54,6 +54,7 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("*", "events"),
             ("vpc", "reference_events"),
             ("mie-be", "scenario"),
+            ("generate-events", "resample_from"),
             // The events a figure's grouping reads covariates and doses from (#441).
             ("*", "grouping_events"),
         ],
@@ -63,6 +64,13 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         &[("bind-data", "binding"), ("project add-data", "binding")],
     ),
     ("adppk-import", &[("bind-data", "adppk_request")]),
+    (
+        "virtual-population-request",
+        &[
+            ("generate-events", "request"),
+            ("project add-data", "request"),
+        ],
+    ),
     ("unit-definitions", &[("*", "unit_definitions")]),
     ("held-parameter-request", &[("*", "held_request")]),
     (
@@ -541,6 +549,7 @@ pub(crate) fn attach(entry: &mut Entry) {
         "events" => events(entry),
         "data-binding" => data_binding(entry),
         "adppk-import" => adppk_import(entry),
+        "virtual-population-request" => virtual_population_request(entry),
         "vpc-request" => vpc_family(entry, |v| {
             Ok(DesignOwned::Continuous(serde_json::from_value(v.clone())?))
         }),
@@ -811,6 +820,59 @@ fn adppk_import(entry: &mut Entry) {
                 )
             })
             .collect())
+    }));
+}
+
+fn virtual_population_request(entry: &mut Entry) {
+    use engine::virtual_population::VirtualPopulationRequest;
+    entry.context = vec![ContextRole::new(
+        "model",
+        "the model the events are for: it is given every covariate it reads with a compatible \
+         type and unit, accepts each dose and declares each endpoint",
+    )];
+    entry.owner.standalone = Some(Box::new(|value| {
+        let Ok(request) = serde_json::from_value::<VirtualPopulationRequest>(value.clone()) else {
+            return Vec::new();
+        };
+        match request.validate() {
+            Ok(()) => Vec::new(),
+            Err(e) => vec![owner_message(
+                "virtual_population_invalid",
+                Layer::Standalone,
+                &e.to_string(),
+            )],
+        }
+    }));
+    entry.owner.context = Some(Box::new(|value, context| {
+        let request = serde_json::from_value::<VirtualPopulationRequest>(value.clone())
+            .map_err(|e| e.to_string())?;
+        let Some(path) = supplied(context, "model") else {
+            return Ok(Vec::new());
+        };
+        let plan = model::load_model_package(&read_supplied(path)?)
+            .and_then(|loaded| loaded.package.compile());
+        let plan = match plan {
+            Ok(plan) => plan,
+            Err(e) => return Ok(vec![unreadable("model", e)]),
+        };
+        Ok(match request.validate_against(&plan) {
+            Ok(()) => engine::virtual_population::covariate_units_not_compared(&plan)
+                .into_iter()
+                .map(|id| {
+                    Diagnostic::notice(
+                        "covariate_unit_not_compared",
+                        Layer::Context,
+                        "",
+                        format!("the model reads covariate `{id}` and states no unit for it"),
+                    )
+                })
+                .collect(),
+            Err(e) => vec![owner_message(
+                "virtual_population_not_for_model",
+                Layer::Context,
+                &e.to_string(),
+            )],
+        })
     }));
 }
 

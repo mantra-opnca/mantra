@@ -77,3 +77,11 @@ document written before them reads as before (the fields are absent); a binary f
 cannot read a document that carries them, since the evaluation types refuse unknown fields. The
 variability diagnostic's derived moments (`natural_mean`, `natural_variance`, ...) read `null` as
 `NaN`, so a fit whose moment overflowed reads back.
+
+## Virtual population events (issue #470)
+
+- New: `mantra.virtual-population-request/v1alpha1` and `mantra.virtual-population-report/v1alpha1`
+  (`docs/virtual-population-events.md`).
+- `mantra.data-artifact/v1alpha1` gains the kinds `virtual_population_request` and
+  `virtual_population_report` and an optional `generated_from`: additive, so a recorded artifact
+  stays valid; a binary from before them cannot read an artifact that carries them.
