@@ -5,11 +5,14 @@ fixed before any agent runs. The data come from NumPy and SciPy here, never from
 import copy
 import json
 import math
+import threading
 
 import numpy as np
 from scipy.integrate import solve_ivp
 
 NETWORK = "N"
+# SciPy's LSODA keeps its state in one place, so one thread at a time draws a cohort.
+LSODA = threading.Lock()
 EVENTS = "mantra.events/v1alpha5"
 
 
@@ -365,7 +368,8 @@ def cohort(track, truth, parts, seed):
     cell = CELLS.index((track, truth))
     for place, part in enumerate(["train", "visible", "hidden"]):
         rng = np.random.default_rng([447, cell, seed, place])
-        spec["cohort"](TRUTHS[track][truth], parts[part], part == "hidden", rng, rec)
+        with LSODA:
+            spec["cohort"](TRUTHS[track][truth], parts[part], part == "hidden", rng, rec)
     return rec.document
 
 
