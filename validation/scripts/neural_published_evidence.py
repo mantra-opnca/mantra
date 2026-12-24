@@ -15,6 +15,7 @@ import csv
 import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -671,15 +672,25 @@ def confirmation(args):
                               "verdict": verdict(runs, arm["rule"], ("mantra_saem_prior", "mantra_saem"))}
 
 
+CURVATURE_SECONDS = 600
+
+
+def out_of_time(*_):
+    raise TimeoutError(f"stopped at the limit of {CURVATURE_SECONDS} s of processor time")
+
+
 def curvature_of(task):
     """The smallest eigenvalue, at one training subject's conditional mode, of the Hessian of its
     conditional objective in the coordinates where the prior is the identity: MANTRA's own audit
-    statistic (`conditional_hessian_audit`), here in NumPy from central differences of the gradient."""
+    statistic (`conditional_hessian_audit`), here in NumPy from central differences of the gradient. A subject past `CURVATURE_SECONDS`
+    of processor time is a row with that reason."""
     split_number, name, subject, values, sds, sigmas = task
     sd = np.array(list(sds.values()))
     where = [reference.NAMES.index(n) for n in sds]
     scale = SCALE if name != "nlmixr2_saem" else None
     row = {"split": split_number, "fit": name, "subject": subject["id"]}
+    signal.signal(signal.SIGPROF, out_of_time)
+    signal.setitimer(signal.ITIMER_PROF, CURVATURE_SECONDS)
     try:
         eta, _, converged = reference.conditional_mode(values, sds, *sigmas, subject, "relu", scale)
 
@@ -697,8 +708,10 @@ def curvature_of(task):
         return row | {"mode_converged": converged, "smallest": float(np.linalg.eigvalsh(
             (hessian + hessian.T) / 2)[0]), "asymmetry": float(np.abs(hessian - hessian.T).max()
                                                                / np.abs(hessian).max())}
-    except (ArithmeticError, ValueError) as error:
+    except (ArithmeticError, ValueError, TimeoutError) as error:
         return row | {"reason": str(error)}
+    finally:
+        signal.setitimer(signal.ITIMER_PROF, 0)
 
 
 def start_of(task):
@@ -756,12 +769,17 @@ def additions(args):
         tasks, numbers, offsets = tasks[::60], (0,), (100,)
         budget = budget | {"saem": [20, 10], "variational": 20, "population": 20}
     start = time.monotonic()
+    with concurrent.futures.ProcessPoolExecutor(3 * args.workers) as pool:
+        curvature = []
+        for row in pool.map(curvature_of, tasks):
+            curvature.append(row)
+            if "reason" in row or len(curvature) % 30 == 0:
+                print(f"curvature {len(curvature)} of {len(tasks)}: {row}", flush=True)
     with concurrent.futures.ProcessPoolExecutor(args.workers) as pool:
         starts = list(pool.map(start_of, [(args.mantra, n, n + 1 + o, budget, subjects)
                                           for n in numbers for o in offsets]))
-    with concurrent.futures.ProcessPoolExecutor(3 * args.workers) as pool:
-        curvature = list(pool.map(curvature_of, tasks))
     return stamp({}, ROOT) | {"starts": starts, "curvature": curvature, "flag_below": 0.3,
+                              "curvature_seconds": CURVATURE_SECONDS,
                               "budget": budget, "seconds": time.monotonic() - start}
 
 
