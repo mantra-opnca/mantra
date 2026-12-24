@@ -506,6 +506,23 @@
       ],
       "type": "object"
     },
+    "Titles": {
+      "additionalProperties": false,
+      "description": "Which titles are drawn on the canvas. A figure set under a caption of its own can leave its\ntitle out, and small multiples their axis titles. The title stays in the SVG's metadata\nwhatever is drawn, as a hidden footer's fields do.",
+      "properties": {
+        "axes": {
+          "default": true,
+          "description": "Whether the x and y axis titles of a 2-D figure are drawn beside the panels; absent is\n`true`. A 3-D scene names its axes inside its own panel and is not affected.",
+          "type": "boolean"
+        },
+        "figure": {
+          "default": true,
+          "description": "Whether the figure's title is drawn above the panels; absent is `true`.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
     "Typography": {
       "additionalProperties": false,
       "properties": {
@@ -670,6 +687,10 @@
     "spacing": {
       "$ref": "#/$defs/Spacing",
       "description": "The figure's margin, the gaps between its parts and the marker size."
+    },
+    "titles": {
+      "$ref": "#/$defs/Titles",
+      "description": "Which titles are drawn; absent in a theme file is all of them."
     },
     "typography": {
       "$ref": "#/$defs/Typography",
