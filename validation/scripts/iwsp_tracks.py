@@ -233,8 +233,7 @@ def cohort_a(shape, subjects, shifted, rng, rec):
 def solve(field, start, jumps, times):
     """`field` integrated between the jumps, read at `times` (each after any jump at its instant)."""
     y, t, out = np.array(start, dtype=float), 0.0, {}
-    stops = sorted({time for time, _ in jumps} | {times[-1]})
-    for stop, following in zip([0.0] + stops, stops + [None]):
+    for stop in sorted({time for time, _ in jumps} | {times[-1]}):
         if stop > t:
             wanted = [u for u in times if t < u <= stop]
             run = solve_ivp(field, (t, stop), y, method="LSODA", rtol=1e-9, atol=1e-10,
@@ -246,8 +245,6 @@ def solve(field, start, jumps, times):
         for time, change in jumps:
             if time == stop:
                 y = y + np.asarray(change)
-        if following is None:
-            break
     return np.array([out[u] for u in times])
 
 

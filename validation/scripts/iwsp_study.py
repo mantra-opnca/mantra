@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The three-track study of programmed networks (issue #447), under `validation/iwsp/protocol.json`.
 
-`view CELL` prints what a proposer is shown. `propose CELL FILE` spends one of its trials and prints
+`folder CODE DIR` writes what a proposer is given. `propose CODE FILE` spends one of its trials and prints
 one score or one refusal code. `run --mode smoke|full` replays every committed search, freezes each
 arm's function, and scores all of them on fresh cohorts; it runs no agent, only the proposals
 committed in `validation/iwsp/agents/`."""
@@ -91,7 +91,7 @@ def replay(folder, arm, proposals, visible_only=False, request="request.json"):
     code, error = mantra(
         "propose-effect", "replay", folder / "parent.json", folder / "events.json",
         folder / request, script, "--journal", folder / f"{arm}.journal.ndjson",
-        "--output", out, *(["--visible-only"] if visible_only else []))
+        "--threads", 1, "--output", out, *(["--visible-only"] if visible_only else []))
     if code:
         raise RuntimeError(f"{folder.name} {arm}: {error[-800:]}")
     return read(out)
@@ -137,6 +137,52 @@ def view(track, truth):
                  f"at least {choice['minimum_gain']} is needed, and within {choice['tie_margin']} "
                  "of the best the fewest nonzero slots win",
     }
+
+
+# A proposer is told a code, since a cell's own name says whether there is anything to find.
+CELL_CODES = {f"cell-{k:02d}": T.CELLS[i] for k, i in
+              enumerate(np.random.default_rng(447).permutation(len(T.CELLS)))}
+FORMAT = {
+    "id": "a short name, not used before",
+    "hypothesis": "one or two sentences: the shape, and why it makes sense",
+    "network": {
+        "id": "N", "inputs": [{"id": "...", "unit": {"symbol": "..."}, "center": 0.0, "scale": 1.0}],
+        "layers": [{"kind": "dense", "width": 1, "activation": "tanh | expit | softplus | identity",
+                    "weights": [{"constant": 1.0}], "bias": [{"constant": 0.0}]}],
+        "outputs": [{"id": "...", "unit": {"symbol": "1"}, "transform": "identity | positive",
+                     "offset": 0.0, "scale": 1.0}]},
+    "purposes": [{"layer": 1, "unit": 0, "purpose": "what this unit is for"}],
+    "check": {"at": {"INPUT": 1.0}, "expect": {"OUTPUT": 0.76159}},
+    "expected_shape": "what the function does at its ends and at its reference",
+    "would_refute": "what observation would show it wrong",
+    "ablation": "what is lost when each unit is removed",
+}
+RULES = [
+    "Every input and output of the view must be declared, with its id and unit, in the view's order.",
+    "Each input is read as (x - center) / scale. Weights are row-major: one row of inputs per unit. "
+    "`bias` is optional. The last layer has one unit per output. An output is offset + scale * h, or "
+    "offset + scale * softplus(h) where `transform` is `positive`.",
+    "`purposes` holds one entry per unit of every layer (layers from 1, units from 0).",
+    "`check` states every output at one point where each input is away from its center, worked out by "
+    "you from your own network, to 1e-3.",
+    "Every weight is a constant you can explain. No table of values, no constant whose origin you "
+    "cannot say.",
+]
+
+
+def folder_for(code, where):
+    """A proposer's folder: the view, the format and one command. No data, and no path but the
+    command's own."""
+    track, truth = CELL_CODES[code]
+    prepare(track, truth)
+    where = Path(where)
+    T.write({**view(track, truth), "proposal_format": FORMAT, "rules": RULES}, where / "view.json")
+    command = where / "score"
+    command.write_text(
+        "#!/bin/sh\n# ./score PROPOSAL.json : spends one trial and prints its score or its code\n"
+        f"MANTRA='{MANTRA}' IWSP_WORK='{WORK}' OPENBLAS_NUM_THREADS=1 exec '{sys.executable}' "
+        f"'{Path(__file__).resolve()}' propose {code} \"$1\"\n")
+    command.chmod(0o755)
 
 
 CODES = [("over the limit", "limits"), ("does not parse", "malformed"), ("purpose", "units"),
@@ -311,15 +357,15 @@ def coverage(folder, arm, package, fit, events):
         raise RuntimeError(error[-500:])
     drawn = {}
     for r in read(out)["records"]:
-        drawn.setdefault((r["source_row"], r.get("endpoint")), []).append(r["simulated_observation"])
+        drawn.setdefault(r["source_row"], []).append(r["simulated_observation"])
     out.unlink()
-    observed = {(r["source_row"], r.get("endpoint")): r["value"]
+    # A cohort's rows are numbered once, so a row is a record.
+    observed = {r["source_row"]: r["value"]
                 for r in read(events["hidden"])["records"] if r["kind"] == "observation"}
     inside = 0
-    for (row, port), values in drawn.items():
-        value = observed.get((row, port), observed.get((row, None)))
+    for row, values in drawn.items():
         low, high = np.quantile(values, [0.05, 0.95])
-        inside += bool(low <= value <= high)
+        inside += bool(low <= observed[row] <= high)
     return inside / len(drawn)
 
 
@@ -482,8 +528,8 @@ def run(mode, workers):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["view", "propose", "run"])
-    parser.add_argument("cell", nargs="?", help="TRACK-TRUTH, for view and propose")
+    parser.add_argument("action", choices=["folder", "propose", "run"])
+    parser.add_argument("cell", nargs="?", help="a cell's code, for folder and propose")
     parser.add_argument("file", nargs="?")
     parser.add_argument("--mode", choices=["smoke", "full"])
     parser.add_argument("--workers", type=int, default=8)
@@ -494,10 +540,16 @@ def main():
         report = run(args.mode, args.workers)
         T.write(report, Path(report_path(STUDY / "reports", "tracks", args.mode)))
         return
-    cell = tuple(args.cell.split("-"))
-    if cell not in T.CELLS:
+    if args.cell not in CELL_CODES:
         parser.error(f"no cell {args.cell}")
-    answer = view(*cell) if args.action == "view" else propose(*cell, args.file)
+    if args.action == "folder":
+        folder_for(args.cell, args.file)
+        return
+    try:
+        answer = propose(*CELL_CODES[args.cell], args.file)
+    except (KeyError, TypeError, ValueError) as error:
+        # Nothing was spent: the file is not a proposal yet.
+        answer = {"status": "not_a_proposal", "missing_or_malformed": str(error)[:120]}
     print(json.dumps(answer, indent=1))
 
 
