@@ -2097,6 +2097,13 @@
    ],
    "seconds": 2266.4
   },
+  "saem-time": {
+   "head": "89d36102189d85cd6dc5a2249ad1fdc107dd8ddf",
+   "reports": [
+    "validation/saem_time/reports/saem_time.json"
+   ],
+   "seconds": 2680.7
+  },
   "sbml-test-suite": {
    "head": "94599c141025da499d302fee62ffb0a60be4720b",
    "reports": [
