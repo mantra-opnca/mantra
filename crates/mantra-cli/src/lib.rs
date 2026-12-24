@@ -10506,7 +10506,8 @@ pub fn command_spec() -> Value {
                 // `status` reads this machine's runs (issue #417).
                 || name == "status",
             // What stdout is (issue #59): `report` (one JSON document), `model` (an editing arm
-            // of `mantra model`, whose report names the package it wrote) or `text`.
+            // of `mantra model`, whose report names the package it wrote), `text`, `file` (the
+            // report of a command that writes `--output`) or `artifact` (a stored file's bytes).
             "result": model_cli::result_kind(&name),
             "arguments": with_documents(&name, arguments(command, false)),
             // The verified credits of the methods it runs (issue #427), for a binding's help.
@@ -10876,6 +10877,8 @@ mod tests {
         }
         assert_eq!(kind("model show"), "text");
         assert_eq!(kind("plot render"), "file");
+        assert_eq!(kind("project export-figure"), "file");
+        assert_eq!(kind("project artifact"), "artifact");
         // A command that writes a document or archive at `--output` and prints its report.
         for leaf in [
             "exchange sbml-import",

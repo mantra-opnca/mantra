@@ -965,7 +965,8 @@ impl ModelCommand {
 /// What a command's stdout is, for a binding (issue #59): `model` for an editing arm of
 /// `mantra model`, whose report names the package it wrote and which R wraps as a model it can
 /// pass on; `text` for `model show`, whose default output is not JSON; `file` for `plot render`,
-/// which writes the file `--output` names and prints its record; `report` for everything
+/// which writes the file `--output` names and prints its record; `artifact` for `project
+/// artifact`, whose output is a stored file's exact bytes, JSON or not; `report` for everything
 /// else, one JSON document.
 pub fn result_kind(command: &str) -> &'static str {
     match command {
@@ -974,7 +975,10 @@ pub fn result_kind(command: &str) -> &'static str {
         | "model templates" => "report",
         // `plot render` writes the image it is given with `--output` and prints its rendering
         // record (issue #87): `--output` is not the report's destination.
-        "plot render" => "file",
+        // `project export-figure` does the same with a recorded figure.
+        "plot render" | "project export-figure" => "file",
+        // The bytes of one stored artifact, whatever its format.
+        "project artifact" => "artifact",
         // The document leaves that write a document at `--output` print their report (issue
         // #384); `schemas` and `show` print text unless `--format json`.
         "document export" | "document migrate" | "document build" => "file",
