@@ -1340,6 +1340,12 @@
   },
   "iwsp-replay": {
    "class": "record"
+  },
+  "iwsp-tracks": {
+   "class": "heavy"
+  },
+  "iwsp-tracks-smoke": {
+   "class": "record"
   }
  }
 }

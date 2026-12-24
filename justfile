@@ -2831,6 +2831,18 @@ iwsp-replay:
     cargo build -p mantra-cli --bin mantra
     python3 validation/scripts/iwsp_replay.py .
 
+# Issue #447: the three programmed-network tracks from the agents' recorded proposals (validation/iwsp/README.md);
+# it calls no language model. `just iwsp-tracks-smoke` runs one fresh cohort per cell and draws its figures.
+iwsp-tracks:
+    cargo build --release -p mantra-cli
+    MANTRA="$PWD/target/release/mantra" python3 validation/scripts/iwsp_study.py run --mode full --workers 6
+    python3 validation/scripts/render_iwsp.py .
+
+iwsp-tracks-smoke:
+    cargo build --release -p mantra-cli
+    MANTRA="$PWD/target/release/mantra" python3 validation/scripts/iwsp_study.py run --mode smoke --workers 3
+    python3 validation/scripts/render_iwsp.py . --mode smoke
+
 # Prior-aware design and posterior decisions (issue #383, validation/bayesian_design/README.smoke.md),
 # the every-commit slice: the Gaussian oracle in full, six matrix cells at 6 replicates, the design
 # ranking against prior strength, one sampled cell at 4 replicates and thread invariance. About a minute;

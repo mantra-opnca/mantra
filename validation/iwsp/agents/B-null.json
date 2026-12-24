@@ -1,0 +1,2304 @@
+{
+ "cell": [
+  "B",
+  "null"
+ ],
+ "proposals": [
+  {
+   "id": "satA",
+   "hypothesis": "A's exit is carrier-limited: Q1=tanh(A/100 mg) saturates near the training doses; Q2 stays B/50 mg (a tanh read in its linear range).",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "saturating exit from A"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "near-linear exit from B"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "flux shape out of A"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "flux shape out of B"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "1ce0d72d4bb9b6801922463030eaaa63b703f247a12b7841ef00922b858de5ed",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "A",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 100.0
+      },
+      {
+       "id": "B",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 1000.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 20.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "Q1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "Q2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "A"
+      },
+      "expression": {
+       "op": "add",
+       "args": [
+        {
+         "op": "negate",
+         "arg": {
+          "op": "multiply",
+          "args": [
+           {
+            "op": "individual",
+            "id": "V1_i"
+           },
+           {
+            "op": "network",
+            "network": "N",
+            "output": "Q1",
+            "inputs": [
+             {
+              "op": "state",
+              "id": "A"
+             },
+             {
+              "op": "state",
+              "id": "B"
+             }
+            ]
+           }
+          ]
+         }
+        },
+        {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "individual",
+           "id": "V2_i"
+          },
+          {
+           "op": "network",
+           "network": "N",
+           "output": "Q2",
+           "inputs": [
+            {
+             "op": "state",
+             "id": "A"
+            },
+            {
+             "op": "state",
+             "id": "B"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "B"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V1_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q1",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V2_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q2",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "A": 60.0,
+       "B": 40.0
+      },
+      "expect": {
+       "Q1": 0.53705,
+       "Q2": 0.799574
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "satB",
+   "hypothesis": "The return from B is carrier-limited: Q2=tanh(B/50 mg), Q1 stays A/50 mg (a tanh read in its linear range).",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "near-linear exit from A"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "saturating exit from B"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "flux shape out of A"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "flux shape out of B"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "1ce0d72d4bb9b6801922463030eaaa63b703f247a12b7841ef00922b858de5ed",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "A",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 1000.0
+      },
+      {
+       "id": "B",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 50.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 20.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "Q1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "Q2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "A"
+      },
+      "expression": {
+       "op": "add",
+       "args": [
+        {
+         "op": "negate",
+         "arg": {
+          "op": "multiply",
+          "args": [
+           {
+            "op": "individual",
+            "id": "V1_i"
+           },
+           {
+            "op": "network",
+            "network": "N",
+            "output": "Q1",
+            "inputs": [
+             {
+              "op": "state",
+              "id": "A"
+             },
+             {
+              "op": "state",
+              "id": "B"
+             }
+            ]
+           }
+          ]
+         }
+        },
+        {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "individual",
+           "id": "V2_i"
+          },
+          {
+           "op": "network",
+           "network": "N",
+           "output": "Q2",
+           "inputs": [
+            {
+             "op": "state",
+             "id": "A"
+            },
+            {
+             "op": "state",
+             "id": "B"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "B"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V1_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q1",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V2_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q2",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "A": 60.0,
+       "B": 40.0
+      },
+      "expect": {
+       "Q1": 1.198562,
+       "Q2": 0.664037
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sigA",
+   "hypothesis": "A's exit is cooperative: a sigmoid in A with midpoint 50 mg (the parent's scale) and width 50 mg, shifted to be zero at A=0; B's exit stays linear.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "sigmoid exit from A, midpoint 50 mg"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "near-linear exit from B"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "flux shape out of A"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "flux shape out of B"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "1ce0d72d4bb9b6801922463030eaaa63b703f247a12b7841ef00922b858de5ed",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "A",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 50.0
+      },
+      {
+       "id": "B",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 1000.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": -1.0
+        },
+        {
+         "constant": 0.0
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 20.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0.7615941559557649
+        },
+        {
+         "constant": 0.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "Q1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "Q2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "A"
+      },
+      "expression": {
+       "op": "add",
+       "args": [
+        {
+         "op": "negate",
+         "arg": {
+          "op": "multiply",
+          "args": [
+           {
+            "op": "individual",
+            "id": "V1_i"
+           },
+           {
+            "op": "network",
+            "network": "N",
+            "output": "Q1",
+            "inputs": [
+             {
+              "op": "state",
+              "id": "A"
+             },
+             {
+              "op": "state",
+              "id": "B"
+             }
+            ]
+           }
+          ]
+         }
+        },
+        {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "individual",
+           "id": "V2_i"
+          },
+          {
+           "op": "network",
+           "network": "N",
+           "output": "Q2",
+           "inputs": [
+            {
+             "op": "state",
+             "id": "A"
+            },
+            {
+             "op": "state",
+             "id": "B"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "B"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V1_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q1",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V2_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q2",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "A": 60.0,
+       "B": 40.0
+      },
+      "expect": {
+       "Q1": 0.958969,
+       "Q2": 0.799574
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sigA100",
+   "hypothesis": "As sigA, with the midpoint doubled to 100 mg at the same 50 mg width: more convex over the training range, to tell cooperativity from saturation.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "sigmoid exit from A, midpoint 100 mg"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "near-linear exit from B"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "flux shape out of A"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "flux shape out of B"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "1ce0d72d4bb9b6801922463030eaaa63b703f247a12b7841ef00922b858de5ed",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "A",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 50.0
+      },
+      {
+       "id": "B",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 1000.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": -2.0
+        },
+        {
+         "constant": 0.0
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 20.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0.9640275800758169
+        },
+        {
+         "constant": 0.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "Q1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "Q2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "A"
+      },
+      "expression": {
+       "op": "add",
+       "args": [
+        {
+         "op": "negate",
+         "arg": {
+          "op": "multiply",
+          "args": [
+           {
+            "op": "individual",
+            "id": "V1_i"
+           },
+           {
+            "op": "network",
+            "network": "N",
+            "output": "Q1",
+            "inputs": [
+             {
+              "op": "state",
+              "id": "A"
+             },
+             {
+              "op": "state",
+              "id": "B"
+             }
+            ]
+           }
+          ]
+         }
+        },
+        {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "individual",
+           "id": "V2_i"
+          },
+          {
+           "op": "network",
+           "network": "N",
+           "output": "Q2",
+           "inputs": [
+            {
+             "op": "state",
+             "id": "A"
+            },
+            {
+             "op": "state",
+             "id": "B"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "B"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V1_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q1",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V2_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q2",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "A": 60.0,
+       "B": 40.0
+      },
+      "expect": {
+       "Q1": 0.299991,
+       "Q2": 0.799574
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "carrier",
+   "hypothesis": "One shared carrier serves both directions: Q1=tanh((A+B)/100 mg)-tanh(B/100 mg), Q2=tanh((A+B)/100 mg)-tanh(A/100 mg), so each state competes with the other's exit and both saturate.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "total occupancy of the carrier"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "occupancy by A alone"
+    },
+    {
+     "layer": 1,
+     "unit": 2,
+     "purpose": "occupancy by B alone"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "flux shape out of A"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "flux shape out of B"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "1ce0d72d4bb9b6801922463030eaaa63b703f247a12b7841ef00922b858de5ed",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "A",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 100.0
+      },
+      {
+       "id": "B",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 100.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 3,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": -1.0
+        },
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": -1.0
+        },
+        {
+         "constant": 0.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "Q1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "Q2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "A"
+      },
+      "expression": {
+       "op": "add",
+       "args": [
+        {
+         "op": "negate",
+         "arg": {
+          "op": "multiply",
+          "args": [
+           {
+            "op": "individual",
+            "id": "V1_i"
+           },
+           {
+            "op": "network",
+            "network": "N",
+            "output": "Q1",
+            "inputs": [
+             {
+              "op": "state",
+              "id": "A"
+             },
+             {
+              "op": "state",
+              "id": "B"
+             }
+            ]
+           }
+          ]
+         }
+        },
+        {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "individual",
+           "id": "V2_i"
+          },
+          {
+           "op": "network",
+           "network": "N",
+           "output": "Q2",
+           "inputs": [
+            {
+             "op": "state",
+             "id": "A"
+            },
+            {
+             "op": "state",
+             "id": "B"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "B"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V1_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q1",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V2_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q2",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "A": 60.0,
+       "B": 40.0
+      },
+      "expect": {
+       "Q1": 0.381645,
+       "Q2": 0.224545
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sigB",
+   "hypothesis": "The return from B is cooperative: a sigmoid in B with midpoint 50 mg and width 50 mg, shifted to be zero at B=0 (the mirror of sigA); A's exit stays linear.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "near-linear exit from A"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "sigmoid exit from B, midpoint 50 mg"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "flux shape out of A"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "flux shape out of B"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "1ce0d72d4bb9b6801922463030eaaa63b703f247a12b7841ef00922b858de5ed",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "A",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 1000.0
+      },
+      {
+       "id": "B",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 50.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": -1.0
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 20.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.7615941559557649
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "Q1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "Q2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "A"
+      },
+      "expression": {
+       "op": "add",
+       "args": [
+        {
+         "op": "negate",
+         "arg": {
+          "op": "multiply",
+          "args": [
+           {
+            "op": "individual",
+            "id": "V1_i"
+           },
+           {
+            "op": "network",
+            "network": "N",
+            "output": "Q1",
+            "inputs": [
+             {
+              "op": "state",
+              "id": "A"
+             },
+             {
+              "op": "state",
+              "id": "B"
+             }
+            ]
+           }
+          ]
+         }
+        },
+        {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "individual",
+           "id": "V2_i"
+          },
+          {
+           "op": "network",
+           "network": "N",
+           "output": "Q2",
+           "inputs": [
+            {
+             "op": "state",
+             "id": "A"
+            },
+            {
+             "op": "state",
+             "id": "B"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "B"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V1_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q1",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V2_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q2",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "A": 60.0,
+       "B": 40.0
+      },
+      "expect": {
+       "Q1": 1.198562,
+       "Q2": 0.564219
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "inhB",
+   "hypothesis": "B slows A's exit without any self-saturation: Q1=A/50 plus the interaction tanh((A+B)/50)-tanh(A/50)-tanh(B/50), which is zero on both axes and negative between them; Q2 stays linear.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "total, for the A-B interaction"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "removes the interaction at B=0"
+    },
+    {
+     "layer": 1,
+     "unit": 2,
+     "purpose": "removes the interaction at A=0"
+    },
+    {
+     "layer": 1,
+     "unit": 3,
+     "purpose": "near-linear exit from A"
+    },
+    {
+     "layer": 1,
+     "unit": 4,
+     "purpose": "near-linear exit from B"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "flux shape out of A"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "flux shape out of B"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "1ce0d72d4bb9b6801922463030eaaa63b703f247a12b7841ef00922b858de5ed",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "A",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 50.0
+      },
+      {
+       "id": "B",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 50.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 5,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.05
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.05
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": -1.0
+        },
+        {
+         "constant": -1.0
+        },
+        {
+         "constant": 20.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 20.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "Q1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "Q2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "A"
+      },
+      "expression": {
+       "op": "add",
+       "args": [
+        {
+         "op": "negate",
+         "arg": {
+          "op": "multiply",
+          "args": [
+           {
+            "op": "individual",
+            "id": "V1_i"
+           },
+           {
+            "op": "network",
+            "network": "N",
+            "output": "Q1",
+            "inputs": [
+             {
+              "op": "state",
+              "id": "A"
+             },
+             {
+              "op": "state",
+              "id": "B"
+             }
+            ]
+           }
+          ]
+         }
+        },
+        {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "individual",
+           "id": "V2_i"
+          },
+          {
+           "op": "network",
+           "network": "N",
+           "output": "Q2",
+           "inputs": [
+            {
+             "op": "state",
+             "id": "A"
+            },
+            {
+             "op": "state",
+             "id": "B"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "B"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V1_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q1",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V2_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q2",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "A": 60.0,
+       "B": 40.0
+      },
+      "expect": {
+       "Q1": 0.664898,
+       "Q2": 0.799574
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "inhBs",
+   "hypothesis": "B slows A's exit with little self-saturation: Q1=softplus(1+(A-B)/50)-softplus(1-B/50), Q2=B/50. inhB asked the same question with one layer too wide.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "exit from A, slowed as B grows"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "makes Q1 zero when A is empty"
+    },
+    {
+     "layer": 1,
+     "unit": 2,
+     "purpose": "linear exit from B: bias 10 keeps the softplus on its straight arm"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "flux shape out of A"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "flux shape out of B"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "1ce0d72d4bb9b6801922463030eaaa63b703f247a12b7841ef00922b858de5ed",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "A",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 50.0
+      },
+      {
+       "id": "B",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 50.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 3,
+       "activation": "softplus",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": -1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": -1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 10.0
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": -1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": -10.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "Q1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "Q2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "A"
+      },
+      "expression": {
+       "op": "add",
+       "args": [
+        {
+         "op": "negate",
+         "arg": {
+          "op": "multiply",
+          "args": [
+           {
+            "op": "individual",
+            "id": "V1_i"
+           },
+           {
+            "op": "network",
+            "network": "N",
+            "output": "Q1",
+            "inputs": [
+             {
+              "op": "state",
+              "id": "A"
+             },
+             {
+              "op": "state",
+              "id": "B"
+             }
+            ]
+           }
+          ]
+         }
+        },
+        {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "individual",
+           "id": "V2_i"
+          },
+          {
+           "op": "network",
+           "network": "N",
+           "output": "Q2",
+           "inputs": [
+            {
+             "op": "state",
+             "id": "A"
+            },
+            {
+             "op": "state",
+             "id": "B"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "B"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V1_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q1",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "V2_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "Q2",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "A"
+           },
+           {
+            "op": "state",
+            "id": "B"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "A": 60.0,
+       "B": 40.0
+      },
+      "expect": {
+       "Q1": 0.822279,
+       "Q2": 0.80002
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  }
+ ],
+ "answers": [
+  {
+   "proposal": "satA",
+   "status": "insufficient_gain",
+   "trials_left": 7,
+   "gain": -3.37
+  },
+  {
+   "proposal": "satB",
+   "status": "insufficient_gain",
+   "trials_left": 6,
+   "gain": -7.32
+  },
+  {
+   "proposal": "sigA",
+   "status": "insufficient_gain",
+   "trials_left": 5,
+   "gain": -0.3
+  },
+  {
+   "proposal": "sigA100",
+   "status": "insufficient_gain",
+   "trials_left": 4,
+   "gain": -53.5
+  },
+  {
+   "proposal": "carrier",
+   "status": "insufficient_gain",
+   "trials_left": 3,
+   "gain": -5.43
+  },
+  {
+   "proposal": "sigB",
+   "status": "insufficient_gain",
+   "trials_left": 2,
+   "gain": -5.47
+  },
+  {
+   "proposal": "inhB",
+   "status": "rejected",
+   "trials_left": 1,
+   "code": "limits"
+  },
+  {
+   "proposal": "inhBs",
+   "status": "insufficient_gain",
+   "trials_left": 0,
+   "gain": -14.07
+  }
+ ],
+ "expected": [
+  {
+   "expected_shape": "both zero at an empty source; Q1 rises with slope 1/100 mg and levels at 1 above about 200 mg; Q2 is about B/50",
+   "would_refute": "no gain: A's exit does not saturate over 40 to 120 mg",
+   "ablation": "without unit 0 nothing leaves A; without unit 1 nothing returns"
+  },
+  {
+   "expected_shape": "both zero at an empty source; Q1 about A/50; Q2 levels at 1 above about 100 mg",
+   "would_refute": "no gain: B's exit does not saturate",
+   "ablation": "without unit 0 nothing leaves A; without unit 1 nothing returns"
+  },
+  {
+   "expected_shape": "Q1 is 0 at A=0 (bias tanh(1) cancels the unit), steepest at 50 mg, levels at 1.76; Q2 about B/50",
+   "would_refute": "no gain: A's exit is not cooperative",
+   "ablation": "without unit 0 nothing leaves A; without unit 1 nothing returns"
+  },
+  {
+   "expected_shape": "Q1 is 0 at A=0, steepest at 100 mg, levels at 1.96; Q2 about B/50",
+   "would_refute": "a lower score than sigA: the exit is not that convex",
+   "ablation": "without unit 0 nothing leaves A; without unit 1 nothing returns"
+  },
+  {
+   "expected_shape": "Q1 is exactly 0 at A=0 and Q2 at B=0; each is about source/100 mg at low amounts and falls as the other state fills the carrier",
+   "would_refute": "no gain: the two directions do not compete for one carrier",
+   "ablation": "without unit 0 fluxes lose their source; without unit 1 Q2 is nonzero at B=0; without unit 2 Q1 is nonzero at A=0"
+  },
+  {
+   "expected_shape": "Q1 about A/50; Q2 is 0 at B=0, steepest at 50 mg, levels at 1.76",
+   "would_refute": "no gain: B's exit is not cooperative, as satB says it does not saturate",
+   "ablation": "without unit 0 nothing leaves A; without unit 1 nothing returns"
+  },
+  {
+   "expected_shape": "Q1 is A/50 at B=0, 0 at A=0 for every B, about half of A/50 at A=B=40; never negative",
+   "would_refute": "no gain: A's exit does not depend on B",
+   "ablation": "without units 0 to 2 the parent returns; without 3 or 4 a linear exit is lost"
+  },
+  {
+   "expected_shape": "Q1 is 0 at A=0 for every B, near-linear in A with final slope 1/50 mg, and falls as B rises; Q2 is B/50 (bias 10 is cancelled at the output)",
+   "would_refute": "no gain: B does not slow A's exit",
+   "ablation": "without unit 0 nothing leaves A; without unit 1 an empty A still gives; without unit 2 nothing returns"
+  }
+ ]
+}

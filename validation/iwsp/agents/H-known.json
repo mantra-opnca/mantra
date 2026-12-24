@@ -1,0 +1,1626 @@
+{
+ "cell": [
+  "H",
+  "known"
+ ],
+ "proposals": [
+  {
+   "id": "tanh-tanh",
+   "hypothesis": "The renal flux is capacity limited: linear in the central amount near zero and flat well above 60 mg, the parent's own scale. It also rises in proportion to renal function at low function and levels off near the healthy value of about 100 mL/min.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "saturation of the renal flux in the central amount, zero at an empty compartment"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "rise of the renal flux with renal function, zero at no function"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "8d56a1fadb63200c70a262fa951f3fcea89dd7b2177f2ae6a6be2404410bb27a",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "CENTRAL",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 60.0
+      },
+      {
+       "id": "RENAL",
+       "unit": {
+        "symbol": "mL/min"
+       },
+       "center": 0.0,
+       "scale": 100.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "SATURATION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "RENAL_FRACTION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "Central"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "subtract",
+        "left": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "fixed",
+           "id": "KA"
+          },
+          {
+           "op": "state",
+           "id": "Depot"
+          }
+         ]
+        },
+        "right": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "divide",
+           "numerator": {
+            "op": "fixed",
+            "id": "CLNR"
+           },
+           "denominator": {
+            "op": "fixed",
+            "id": "V"
+           }
+          },
+          {
+           "op": "state",
+           "id": "Central"
+          }
+         ]
+        }
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "VR_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "SATURATION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "RENAL_FRACTION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [
+     "RENAL"
+    ],
+    "checks": [
+     {
+      "at": {
+       "CENTRAL": 60.0,
+       "RENAL": 50.0
+      },
+      "expect": {
+       "SATURATION": 0.761594,
+       "RENAL_FRACTION": 0.462117
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sigmoid-renal",
+   "hypothesis": "The renal flux saturates in the amount; renal function acts as a threshold centred at 60 mL/min, the usual boundary of impaired function, with a 30 mL/min width (one clinical stage).",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "saturation of the renal flux in the central amount, zero at an empty compartment"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "rise of the renal flux with renal function, zero at no function"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "8d56a1fadb63200c70a262fa951f3fcea89dd7b2177f2ae6a6be2404410bb27a",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "CENTRAL",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 60.0
+      },
+      {
+       "id": "RENAL",
+       "unit": {
+        "symbol": "mL/min"
+       },
+       "center": 60.0,
+       "scale": 30.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "SATURATION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "RENAL_FRACTION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.5,
+       "scale": 0.5
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "Central"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "subtract",
+        "left": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "fixed",
+           "id": "KA"
+          },
+          {
+           "op": "state",
+           "id": "Depot"
+          }
+         ]
+        },
+        "right": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "divide",
+           "numerator": {
+            "op": "fixed",
+            "id": "CLNR"
+           },
+           "denominator": {
+            "op": "fixed",
+            "id": "V"
+           }
+          },
+          {
+           "op": "state",
+           "id": "Central"
+          }
+         ]
+        }
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "VR_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "SATURATION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "RENAL_FRACTION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [
+     "RENAL"
+    ],
+    "checks": [
+     {
+      "at": {
+       "CENTRAL": 60.0,
+       "RENAL": 50.0
+      },
+      "expect": {
+       "SATURATION": 0.761594,
+       "RENAL_FRACTION": 0.339244
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sigmoid-steep",
+   "hypothesis": "Same threshold at 60 mL/min, half the width (15 mL/min): tests whether the step in renal function acts as a switch.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "saturation of the renal flux in the central amount, zero at an empty compartment"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "rise of the renal flux with renal function, zero at no function"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "8d56a1fadb63200c70a262fa951f3fcea89dd7b2177f2ae6a6be2404410bb27a",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "CENTRAL",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 60.0
+      },
+      {
+       "id": "RENAL",
+       "unit": {
+        "symbol": "mL/min"
+       },
+       "center": 60.0,
+       "scale": 15.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "SATURATION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "RENAL_FRACTION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.5,
+       "scale": 0.5
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "Central"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "subtract",
+        "left": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "fixed",
+           "id": "KA"
+          },
+          {
+           "op": "state",
+           "id": "Depot"
+          }
+         ]
+        },
+        "right": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "divide",
+           "numerator": {
+            "op": "fixed",
+            "id": "CLNR"
+           },
+           "denominator": {
+            "op": "fixed",
+            "id": "V"
+           }
+          },
+          {
+           "op": "state",
+           "id": "Central"
+          }
+         ]
+        }
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "VR_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "SATURATION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "RENAL_FRACTION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [
+     "RENAL"
+    ],
+    "checks": [
+     {
+      "at": {
+       "CENTRAL": 60.0,
+       "RENAL": 50.0
+      },
+      "expect": {
+       "SATURATION": 0.761594,
+       "RENAL_FRACTION": 0.208609
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sat-30",
+   "hypothesis": "Width 22 mL/min lies between the two widths tried (geometric mean); the saturation scale is halved to 30 mg, testing whether the flux levels off well within the training doses.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "saturation of the renal flux in the central amount, zero at an empty compartment"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "rise of the renal flux with renal function, zero at no function"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "8d56a1fadb63200c70a262fa951f3fcea89dd7b2177f2ae6a6be2404410bb27a",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "CENTRAL",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 30.0
+      },
+      {
+       "id": "RENAL",
+       "unit": {
+        "symbol": "mL/min"
+       },
+       "center": 60.0,
+       "scale": 22.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "SATURATION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "RENAL_FRACTION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.5,
+       "scale": 0.5
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "Central"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "subtract",
+        "left": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "fixed",
+           "id": "KA"
+          },
+          {
+           "op": "state",
+           "id": "Depot"
+          }
+         ]
+        },
+        "right": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "divide",
+           "numerator": {
+            "op": "fixed",
+            "id": "CLNR"
+           },
+           "denominator": {
+            "op": "fixed",
+            "id": "V"
+           }
+          },
+          {
+           "op": "state",
+           "id": "Central"
+          }
+         ]
+        }
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "VR_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "SATURATION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "RENAL_FRACTION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [
+     "RENAL"
+    ],
+    "checks": [
+     {
+      "at": {
+       "CENTRAL": 60.0,
+       "RENAL": 50.0
+      },
+      "expect": {
+       "SATURATION": 0.964028,
+       "RENAL_FRACTION": 0.287186
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "two-scale-sat",
+   "hypothesis": "Saturation approaches its ceiling gradually, as a carrier obeying Michaelis-Menten does, rather than abruptly like one tanh: equal parts of a 30 mg and a 150 mg tanh, half and 2.5 times the 60 mg scale. Renal threshold is unchanged at 60 with width 22 mL/min.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "early saturation at 30 mg"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "late saturation at 150 mg"
+    },
+    {
+     "layer": 1,
+     "unit": 2,
+     "purpose": "renal threshold at 60 mL/min"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "equal mean of the two saturating parts, zero when empty"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "passes the renal threshold to its output"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "8d56a1fadb63200c70a262fa951f3fcea89dd7b2177f2ae6a6be2404410bb27a",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "CENTRAL",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 30.0
+      },
+      {
+       "id": "RENAL",
+       "unit": {
+        "symbol": "mL/min"
+       },
+       "center": 60.0,
+       "scale": 22.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 3,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.2
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 0.5
+        },
+        {
+         "constant": 0.5
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "SATURATION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "RENAL_FRACTION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.5,
+       "scale": 0.5
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "Central"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "subtract",
+        "left": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "fixed",
+           "id": "KA"
+          },
+          {
+           "op": "state",
+           "id": "Depot"
+          }
+         ]
+        },
+        "right": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "divide",
+           "numerator": {
+            "op": "fixed",
+            "id": "CLNR"
+           },
+           "denominator": {
+            "op": "fixed",
+            "id": "V"
+           }
+          },
+          {
+           "op": "state",
+           "id": "Central"
+          }
+         ]
+        }
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "VR_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "SATURATION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "RENAL_FRACTION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [
+     "RENAL"
+    ],
+    "checks": [
+     {
+      "at": {
+       "CENTRAL": 60.0,
+       "RENAL": 50.0
+      },
+      "expect": {
+       "SATURATION": 0.671988,
+       "RENAL_FRACTION": 0.287186
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sat-60-w22",
+   "hypothesis": "One tanh at the 60 mg scale with the intermediate 22 mL/min threshold width: separates the effect of the width from that of the gradual saturation, with fewer weights.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "saturation of the renal flux in the central amount, zero at an empty compartment"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "rise of the renal flux with renal function, zero at no function"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "8d56a1fadb63200c70a262fa951f3fcea89dd7b2177f2ae6a6be2404410bb27a",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "CENTRAL",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 60.0
+      },
+      {
+       "id": "RENAL",
+       "unit": {
+        "symbol": "mL/min"
+       },
+       "center": 60.0,
+       "scale": 22.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "SATURATION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "RENAL_FRACTION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.5,
+       "scale": 0.5
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "Central"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "subtract",
+        "left": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "fixed",
+           "id": "KA"
+          },
+          {
+           "op": "state",
+           "id": "Depot"
+          }
+         ]
+        },
+        "right": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "divide",
+           "numerator": {
+            "op": "fixed",
+            "id": "CLNR"
+           },
+           "denominator": {
+            "op": "fixed",
+            "id": "V"
+           }
+          },
+          {
+           "op": "state",
+           "id": "Central"
+          }
+         ]
+        }
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "VR_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "SATURATION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "RENAL_FRACTION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [
+     "RENAL"
+    ],
+    "checks": [
+     {
+      "at": {
+       "CENTRAL": 60.0,
+       "RENAL": 50.0
+      },
+      "expect": {
+       "SATURATION": 0.761594,
+       "RENAL_FRACTION": 0.287186
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sat-80-w22",
+   "hypothesis": "Saturation scale raised by a third to 80 mg, the other side of 60 from the 30 mg already tried, to bracket the scale.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "saturation of the renal flux in the central amount, zero at an empty compartment"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "rise of the renal flux with renal function, zero at no function"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "8d56a1fadb63200c70a262fa951f3fcea89dd7b2177f2ae6a6be2404410bb27a",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "CENTRAL",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 80.0
+      },
+      {
+       "id": "RENAL",
+       "unit": {
+        "symbol": "mL/min"
+       },
+       "center": 60.0,
+       "scale": 22.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "SATURATION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "RENAL_FRACTION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.5,
+       "scale": 0.5
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "Central"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "subtract",
+        "left": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "fixed",
+           "id": "KA"
+          },
+          {
+           "op": "state",
+           "id": "Depot"
+          }
+         ]
+        },
+        "right": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "divide",
+           "numerator": {
+            "op": "fixed",
+            "id": "CLNR"
+           },
+           "denominator": {
+            "op": "fixed",
+            "id": "V"
+           }
+          },
+          {
+           "op": "state",
+           "id": "Central"
+          }
+         ]
+        }
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "VR_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "SATURATION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "RENAL_FRACTION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [
+     "RENAL"
+    ],
+    "checks": [
+     {
+      "at": {
+       "CENTRAL": 60.0,
+       "RENAL": 50.0
+      },
+      "expect": {
+       "SATURATION": 0.635149,
+       "RENAL_FRACTION": 0.287186
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "center-55",
+   "hypothesis": "Threshold moved to 55 mL/min, midway between the 50 and 60 mL/min boundaries both used for moderate impairment, to test the centre, the one constant not yet varied.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "saturation of the renal flux in the central amount, zero at an empty compartment"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "rise of the renal flux with renal function, zero at no function"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "8d56a1fadb63200c70a262fa951f3fcea89dd7b2177f2ae6a6be2404410bb27a",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "CENTRAL",
+       "unit": {
+        "symbol": "mg"
+       },
+       "center": 0.0,
+       "scale": 60.0
+      },
+      {
+       "id": "RENAL",
+       "unit": {
+        "symbol": "mL/min"
+       },
+       "center": 55.0,
+       "scale": 22.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 0.0
+        },
+        {
+         "constant": 1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "SATURATION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "RENAL_FRACTION",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.5,
+       "scale": 0.5
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "derivative",
+       "state": "Central"
+      },
+      "expression": {
+       "op": "subtract",
+       "left": {
+        "op": "subtract",
+        "left": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "fixed",
+           "id": "KA"
+          },
+          {
+           "op": "state",
+           "id": "Depot"
+          }
+         ]
+        },
+        "right": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "divide",
+           "numerator": {
+            "op": "fixed",
+            "id": "CLNR"
+           },
+           "denominator": {
+            "op": "fixed",
+            "id": "V"
+           }
+          },
+          {
+           "op": "state",
+           "id": "Central"
+          }
+         ]
+        }
+       },
+       "right": {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "individual",
+          "id": "VR_i"
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "SATURATION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         },
+         {
+          "op": "network",
+          "network": "N",
+          "output": "RENAL_FRACTION",
+          "inputs": [
+           {
+            "op": "state",
+            "id": "Central"
+           },
+           {
+            "op": "covariate",
+            "id": "RENAL"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "reads": [
+     "RENAL"
+    ],
+    "checks": [
+     {
+      "at": {
+       "CENTRAL": 60.0,
+       "RENAL": 50.0
+      },
+      "expect": {
+       "SATURATION": 0.761594,
+       "RENAL_FRACTION": 0.388281
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  }
+ ],
+ "answers": [
+  {
+   "proposal": "tanh-tanh",
+   "status": "accepted",
+   "trials_left": 7,
+   "gain": 97.97
+  },
+  {
+   "proposal": "sigmoid-renal",
+   "status": "accepted",
+   "trials_left": 6,
+   "gain": 185.23
+  },
+  {
+   "proposal": "sigmoid-steep",
+   "status": "accepted",
+   "trials_left": 5,
+   "gain": 178.82
+  },
+  {
+   "proposal": "sat-30",
+   "status": "accepted",
+   "trials_left": 4,
+   "gain": 178.33
+  },
+  {
+   "proposal": "two-scale-sat",
+   "status": "accepted",
+   "trials_left": 3,
+   "gain": 189.04
+  },
+  {
+   "proposal": "sat-60-w22",
+   "status": "accepted",
+   "trials_left": 2,
+   "gain": 189.11
+  },
+  {
+   "proposal": "sat-80-w22",
+   "status": "accepted",
+   "trials_left": 1,
+   "gain": 184.49
+  },
+  {
+   "proposal": "center-55",
+   "status": "accepted",
+   "trials_left": 0,
+   "gain": 152.51
+  }
+ ],
+ "expected": [
+  {
+   "expected_shape": "SATURATION is 0 at 0 mg, 0.76 at 60 mg and 1 at 300 mg; RENAL_FRACTION is 0 at 0, 0.15 at 15, 0.76 at 100 and 0.86 at 130 mL/min.",
+   "would_refute": "A flux that keeps growing in proportion to the amount, or that does not change when renal function steps.",
+   "ablation": "Without unit 0 or unit 1 the product is zero and the renal flux is lost; with either replaced by a constant, the saturation or the renal dependence is lost."
+  },
+  {
+   "expected_shape": "SATURATION is 0 at 0 mg, 0.76 at 60 and 1.00 at 300 mg; RENAL_FRACTION is 0.02 at 0, 0.05 at 15, 0.50 at 60, 0.94 at 100 and 0.99 at 130 mL/min.",
+   "would_refute": "A flux that keeps growing in proportion to the amount, or that does not change when renal function steps.",
+   "ablation": "Without unit 0 or unit 1 the product is zero and the renal flux is lost; with either replaced by a constant, the saturation or the renal dependence is lost."
+  },
+  {
+   "expected_shape": "SATURATION is 0 at 0 mg, 0.76 at 60 and 1.00 at 300 mg; RENAL_FRACTION is 0.00 at 0, 0.00 at 15, 0.50 at 60, 1.00 at 100 and 1.00 at 130 mL/min.",
+   "would_refute": "A flux that keeps growing in proportion to the amount, or that does not change when renal function steps.",
+   "ablation": "Without unit 0 or unit 1 the product is zero and the renal flux is lost; with either replaced by a constant, the saturation or the renal dependence is lost."
+  },
+  {
+   "expected_shape": "SATURATION is 0 at 0 mg, 0.96 at 60 and 1.00 at 300 mg; RENAL_FRACTION is 0.00 at 0, 0.02 at 15, 0.50 at 60, 0.97 at 100 and 1.00 at 130 mL/min.",
+   "would_refute": "A flux that keeps growing in proportion to the amount, or that does not change when renal function steps.",
+   "ablation": "Without unit 0 or unit 1 the product is zero and the renal flux is lost; with either replaced by a constant, the saturation or the renal dependence is lost."
+  },
+  {
+   "expected_shape": "SATURATION is 0 at 0, 0.67 at 60, 0.83 at 120 and 0.98 at 300 mg; RENAL_FRACTION is 0.02 at 15, 0.5 at 60 and 1.00 at 130 mL/min.",
+   "would_refute": "A flux that keeps growing in proportion to the amount, or that does not change when renal function steps.",
+   "ablation": "Without layer 1 unit 0 the low-amount curvature is lost; without unit 1 the slow approach is lost; without unit 2 the renal dependence is lost; without either layer 2 unit its output is constant."
+  },
+  {
+   "expected_shape": "SATURATION is 0 at 0 mg, 0.76 at 60 and 1.00 at 300 mg; RENAL_FRACTION is 0.00 at 0, 0.02 at 15, 0.50 at 60, 0.97 at 100 and 1.00 at 130 mL/min.",
+   "would_refute": "A flux that keeps growing in proportion to the amount, or that does not change when renal function steps.",
+   "ablation": "Without unit 0 or unit 1 the product is zero and the renal flux is lost; with either replaced by a constant, the saturation or the renal dependence is lost."
+  },
+  {
+   "expected_shape": "SATURATION is 0 at 0 mg, 0.64 at 60 and 1.00 at 300 mg; RENAL_FRACTION is 0.00 at 0, 0.02 at 15, 0.50 at 60, 0.97 at 100 and 1.00 at 130 mL/min.",
+   "would_refute": "A flux that keeps growing in proportion to the amount, or that does not change when renal function steps.",
+   "ablation": "Without unit 0 or unit 1 the product is zero and the renal flux is lost; with either replaced by a constant, the saturation or the renal dependence is lost."
+  },
+  {
+   "expected_shape": "SATURATION is 0 at 0 mg, 0.76 at 60 and 1.00 at 300 mg; RENAL_FRACTION is 0.01 at 0, 0.03 at 15, 0.61 at 60, 0.98 at 100 and 1.00 at 130 mL/min.",
+   "would_refute": "A flux that keeps growing in proportion to the amount, or that does not change when renal function steps.",
+   "ablation": "Without unit 0 or unit 1 the product is zero and the renal flux is lost; with either replaced by a constant, the saturation or the renal dependence is lost."
+  }
+ ]
+}

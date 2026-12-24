@@ -1,0 +1,1469 @@
+{
+ "cell": [
+  "A",
+  "known"
+ ],
+ "proposals": [
+  {
+   "id": "both_sat15",
+   "hypothesis": "Both responses rise linearly from zero and saturate, with a tanh scale of 15 mg/L inside the training range.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "shared saturation with scale 15 mg/L"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 10.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 0.6666666666666666
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1
+        },
+        {
+         "constant": 1
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 10.0
+      },
+      "expect": {
+       "R1": 0.582783,
+       "R2": 0.582783
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "r2_fast",
+   "hypothesis": "R1 keeps the 15 mg/L saturation; R2 saturates twice as early, at 7.5 mg/L, to learn whether the two responses have separate scales.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "R1 saturation, 15 mg/L"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "R2 saturation, 7.5 mg/L"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 10.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 0.6666666666666666
+        },
+        {
+         "constant": 1.3333333333333333
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 1
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 10.0
+      },
+      "expect": {
+       "R1": 0.582783,
+       "R2": 0.870062
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "r1_fast",
+   "hypothesis": "R2 keeps the 15 mg/L saturation; R1 saturates at 7.5 mg/L: the mirror of the previous trial.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "R1 saturation, 7.5 mg/L"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "R2 saturation, 15 mg/L"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 10.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.3333333333333333
+        },
+        {
+         "constant": 0.6666666666666666
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 1
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 10.0
+      },
+      "expect": {
+       "R1": 0.870062,
+       "R2": 0.582783
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "r2_sigmoid",
+   "hypothesis": "R1 keeps the 15 mg/L saturation (as 2*expit-1); R2 is sigmoidal, with midpoint 10 mg/L and width 4 mg/L, so it starts slowly.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "R1 saturation, tanh scale 15 mg/L"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "R2 sigmoid, midpoint 10, width 4 mg/L"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 10.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "expit",
+       "weights": [
+        {
+         "constant": 1.3333333333333333
+        },
+        {
+         "constant": 2.5
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0
+        },
+        {
+         "constant": -2.5
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 2
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 1
+        }
+       ],
+       "bias": [
+        {
+         "constant": -1
+        },
+        {
+         "constant": -0.07585818002124355
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 10.0
+      },
+      "expect": {
+       "R1": 0.582783,
+       "R2": 0.424142
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "r2_emax",
+   "hypothesis": "R1 keeps the 15 mg/L tanh; R2 is hyperbolic (Emax-like, EC50 near 10 mg/L), made of an early and a late saturation in equal parts, so it bends early yet still rises beyond 20 mg/L.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "R1 saturation, 15 mg/L"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "early part of R2, 8 mg/L"
+    },
+    {
+     "layer": 1,
+     "unit": 2,
+     "purpose": "late part of R2, 40 mg/L"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 10.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 3,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 0.6666666666666666
+        },
+        {
+         "constant": 1.25
+        },
+        {
+         "constant": 0.25
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 1
+        },
+        {
+         "constant": 1
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 10.0
+      },
+      "expect": {
+       "R1": 0.582783,
+       "R2": 1.093202
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "r1_sigmoid",
+   "hypothesis": "R2 keeps the hyperbolic shape; R1 is sigmoidal, midpoint 10 mg/L and tanh width 8 mg/L, so it starts slowly (cooperative response).",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "R1 sigmoid, midpoint 10, tanh width 8 mg/L"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "early part of R2, 8 mg/L"
+    },
+    {
+     "layer": 1,
+     "unit": 2,
+     "purpose": "late part of R2, 40 mg/L"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 10.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 3,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.25
+        },
+        {
+         "constant": 1.25
+        },
+        {
+         "constant": 0.25
+        }
+       ],
+       "bias": [
+        {
+         "constant": -1.25
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 0
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 1
+        },
+        {
+         "constant": 1
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0.8482836399575129
+        },
+        {
+         "constant": 0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 10.0
+      },
+      "expect": {
+       "R1": 0.848284,
+       "R2": 1.093202
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "both_emax",
+   "hypothesis": "Both responses share one hyperbolic (Emax-like, EC50 near 10 mg/L) shape, made of an early and a late saturation in equal parts.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "early bend, 8 mg/L"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "slow tail, 40 mg/L"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 10.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.25
+        },
+        {
+         "constant": 0.25
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1
+        },
+        {
+         "constant": 1
+        },
+        {
+         "constant": 1
+        },
+        {
+         "constant": 1
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 10.0
+      },
+      "expect": {
+       "R1": 1.093202,
+       "R2": 1.093202
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "r2_later",
+   "hypothesis": "R1 keeps the hyperbola with EC50 near 10 mg/L; R2, which tolerated early saturation less, gets twice the slow tail, a hyperbola with EC50 near 20 mg/L.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "early bend, 8 mg/L"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "slow tail, 40 mg/L"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 10.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.25
+        },
+        {
+         "constant": 0.25
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1
+        },
+        {
+         "constant": 1
+        },
+        {
+         "constant": 1
+        },
+        {
+         "constant": 2
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 10.0
+      },
+      "expect": {
+       "R1": 1.093202,
+       "R2": 1.338121
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  }
+ ],
+ "answers": [
+  {
+   "proposal": "both_sat15",
+   "status": "accepted",
+   "trials_left": 7,
+   "gain": 73.51
+  },
+  {
+   "proposal": "r2_fast",
+   "status": "accepted",
+   "trials_left": 6,
+   "gain": 56.11
+  },
+  {
+   "proposal": "r1_fast",
+   "status": "accepted",
+   "trials_left": 5,
+   "gain": 62.03
+  },
+  {
+   "proposal": "r2_sigmoid",
+   "status": "accepted",
+   "trials_left": 4,
+   "gain": 12.98
+  },
+  {
+   "proposal": "r2_emax",
+   "status": "accepted",
+   "trials_left": 3,
+   "gain": 75.02
+  },
+  {
+   "proposal": "r1_sigmoid",
+   "status": "insufficient_gain",
+   "trials_left": 2,
+   "gain": -14.43
+  },
+  {
+   "proposal": "both_emax",
+   "status": "accepted",
+   "trials_left": 1,
+   "gain": 92.27
+  },
+  {
+   "proposal": "r2_later",
+   "status": "accepted",
+   "trials_left": 0,
+   "gain": 94.89
+  }
+ ],
+ "expected": [
+  {
+   "expected_shape": "0 at C=0, near linear below 8 mg/L, plateau 1 above 40 mg/L",
+   "would_refute": "responses that keep rising in proportion to C",
+   "ablation": "without the unit there is no response"
+  },
+  {
+   "expected_shape": "both 0 at C=0; R2 flat above 20, R1 above 40 mg/L",
+   "would_refute": "R2 still rising above 15 mg/L",
+   "ablation": "each unit is the whole of one response"
+  },
+  {
+   "expected_shape": "both 0 at C=0; R1 flat above 20, R2 above 40 mg/L",
+   "would_refute": "R1 still rising above 15 mg/L",
+   "ablation": "each unit is the whole of one response"
+  },
+  {
+   "expected_shape": "both 0 at C=0 (biases cancel each unit there); R2 slow below 5 mg/L, both flat above 40 mg/L",
+   "would_refute": "R2 already strong at 2 to 5 mg/L",
+   "ablation": "each unit is the whole of one response"
+  },
+  {
+   "expected_shape": "both 0 at C=0; R1 flat above 40, R2 still rising to 60 mg/L",
+   "would_refute": "R2 flat above 20 mg/L",
+   "ablation": "unit 0: R1; unit 1: the early bend of R2; unit 2: its slow tail"
+  },
+  {
+   "expected_shape": "both 0 at C=0 (R1 bias tanh(1.25) cancels its unit there); R1 flat above 30, R2 still rising to 60 mg/L",
+   "would_refute": "R1 already strong at 2 to 5 mg/L",
+   "ablation": "unit 0: R1; unit 1: the early bend of R2; unit 2: its slow tail"
+  },
+  {
+   "expected_shape": "both 0 at C=0, half of the plateau near 10 mg/L, still rising to 60 mg/L",
+   "would_refute": "R1 flat above 20 mg/L",
+   "ablation": "unit 0: the early bend; unit 1: the slow tail"
+  },
+  {
+   "expected_shape": "both 0 at C=0; from 20 to 60 mg/L R1 rises by about 31%, R2 by about 47%",
+   "would_refute": "R2 as flat as R1 above 20 mg/L",
+   "ablation": "unit 0: the early bend; unit 1: the slow tail, larger in R2"
+  }
+ ]
+}

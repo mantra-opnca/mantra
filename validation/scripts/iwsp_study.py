@@ -7,6 +7,7 @@ arm's function, and scores all of them on fresh cohorts; it runs no agent, only 
 committed in `validation/iwsp/agents/`."""
 
 import argparse
+import importlib.util
 import json
 import math
 import os
@@ -495,6 +496,23 @@ def ablate(track, truth, network, pool):
     return table
 
 
+def rebuild_error(track, network):
+    """How far the function rebuilt from the agent's short description is from the network it
+    describes: the relative root mean square over a grid of the design's whole range."""
+    path = AGENTS / "rebuilt" / f"{track}.py"
+    if network is None or not path.exists():
+        return None
+    spec = importlib.util.spec_from_file_location(f"rebuilt_{track}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    amounts, renal = np.linspace(0, 300, 25), np.linspace(15, 130, 25)
+    points = {"A": [[c] for c in np.linspace(0.5, 60, 60)], "C": [[w] for w in np.linspace(35, 130, 60)],
+              "B": [[a, b] for a in amounts for b in amounts],
+              "H": [[a, r] for a in amounts for r in renal]}[track]
+    chosen, rebuilt = np.array(T.evaluate(network, points)), np.array([module.f(*p) for p in points])
+    return float(np.sqrt(np.mean((rebuilt - chosen) ** 2) / np.mean(chosen**2)))
+
+
 def fully_specified(track, truth, network):
     """The control: the parent's population values are the generating ones, nothing is estimated."""
     folder = prepare(track, truth)
@@ -554,6 +572,7 @@ def run(mode, workers):
             "track": cell[0], "truth": cell[1], "title": T.TRACKS[cell[0]]["title"],
             "search": searches[cell], "summary": summarize(mine, arms), "cohorts": mine,
             "ablation": ablations.get(cell),
+            "rebuild_error": rebuild_error(cell[0], chosen[cell]) if cell[1] == "known" else None,
             "fully_specified": fully_specified(*cell, chosen[cell]),
             "true_curve": np.round(true_shape(*cell)(np.sort(np.concatenate(grid(cell[0])))),
                                    5).tolist(),

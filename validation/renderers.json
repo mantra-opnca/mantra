@@ -1629,6 +1629,14 @@
   ]
  },
  {
+  "script": "render_iwsp.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/iwsp/reports/tracks.json"
+  ]
+ },
+ {
   "script": "iwsp_replay.py",
   "args": [],
   "write": false

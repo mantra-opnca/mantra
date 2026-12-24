@@ -1,0 +1,1438 @@
+{
+ "cell": [
+  "A",
+  "null"
+ ],
+ "proposals": [
+  {
+   "id": "sat1_lin2",
+   "hypothesis": "R1 saturates with a scale of 15 mg/L, inside the training range; R2 stays proportional, to isolate R1.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "saturating rise, linear below about 7 mg/L, flat above about 30"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "nearly linear carrier (scale 1000 mg/L, far above 60)"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 1.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 0.06666666666666667
+        },
+        {
+         "constant": 0.001
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1.5
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 100
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 20.0
+      },
+      "expect": {
+       "R1": 1.3050924926140077,
+       "R2": 1.9997333759930933
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "lin1_sat2",
+   "hypothesis": "R2 saturates with a scale of 15 mg/L; R1 stays proportional, to isolate R2.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "nearly linear carrier (scale 1000 mg/L, far above 60)"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "saturating rise, linear below about 7 mg/L, flat above about 30"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 1.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 0.001
+        },
+        {
+         "constant": 0.06666666666666667
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 100
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 1.5
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 20.0
+      },
+      "expect": {
+       "R1": 1.9997333759930933,
+       "R2": 1.3050924926140077
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "convex1_lin2",
+   "hypothesis": "R1 is convex: half the proportional slope at low C, the full slope above about 10 mg/L, as for a response with a soft threshold; the other output stays proportional.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "nearly linear carrier (scale 1000 mg/L, far above 60)"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "takes away half of the low-concentration slope, over 10 mg/L"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 1.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 0.001
+        },
+        {
+         "constant": 0.1
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 100
+        },
+        {
+         "constant": -0.5
+        },
+        {
+         "constant": 100
+        },
+        {
+         "constant": 0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 20.0
+      },
+      "expect": {
+       "R1": 1.5177195859551849,
+       "R2": 1.9997333759930933
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "lin1_convex2",
+   "hypothesis": "R2 is convex: half the proportional slope at low C, the full slope above about 10 mg/L, as for a response with a soft threshold; the other output stays proportional.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "nearly linear carrier (scale 1000 mg/L, far above 60)"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "takes away half of the low-concentration slope, over 10 mg/L"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 1.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 0.001
+        },
+        {
+         "constant": 0.1
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 100
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 100
+        },
+        {
+         "constant": -0.5
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 20.0
+      },
+      "expect": {
+       "R1": 1.9997333759930933,
+       "R2": 1.5177195859551849
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "mild_both",
+   "hypothesis": "Both responses share a mild saturation with a scale of 40 mg/L, so near proportional in training and bending only in the extrapolation range.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "saturating rise, linear below about 20 mg/L"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 1.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 0.025
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 4
+        },
+        {
+         "constant": 4
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 20.0
+      },
+      "expect": {
+       "R1": 1.848468629040039,
+       "R2": 1.848468629040039
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sigmoid1_lin2",
+   "hypothesis": "R1 is an S curve centred at 10 mg/L, the middle of the training range: slow start, steep middle, plateau above about 25; the other output stays proportional.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "nearly linear carrier (scale 1000 mg/L, far above 60)"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "S curve centred at 10 mg/L with a width of 8 mg/L"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 1.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 0.001
+        },
+        {
+         "constant": 0.125
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0
+        },
+        {
+         "constant": -1.25
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 0
+        },
+        {
+         "constant": 1.2
+        },
+        {
+         "constant": 100
+        },
+        {
+         "constant": 0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 1.0179403679490153
+        },
+        {
+         "constant": 0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 20.0
+      },
+      "expect": {
+       "R1": 2.0358807358980306,
+       "R2": 1.9997333759930933
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "lin1_sigmoid2",
+   "hypothesis": "R2 is an S curve centred at 10 mg/L, the middle of the training range: slow start, steep middle, plateau above about 25; the other output stays proportional.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "nearly linear carrier (scale 1000 mg/L, far above 60)"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "S curve centred at 10 mg/L with a width of 8 mg/L"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 1.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 0.001
+        },
+        {
+         "constant": 0.125
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0
+        },
+        {
+         "constant": -1.25
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 100
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 0
+        },
+        {
+         "constant": 1.2
+        }
+       ],
+       "bias": [
+        {
+         "constant": 0
+        },
+        {
+         "constant": 1.0179403679490153
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 20.0
+      },
+      "expect": {
+       "R1": 1.9997333759930933,
+       "R2": 2.0358807358980306
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "early_both",
+   "hypothesis": "Both responses are proportional plus a small high-affinity part that is complete by about 6 mg/L, the opposite deviation to an S curve.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "nearly linear carrier (scale 1000 mg/L, far above 60)"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "small early part, scale 3 mg/L, 15 percent of the proportional response at 10 mg/L"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "R1 readout"
+    },
+    {
+     "layer": 2,
+     "unit": 1,
+     "purpose": "R2 readout"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "bdb6b110ea31b0449064976722113dcf6e62f6e9043057e3c66a78c49a057693",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "C",
+       "unit": {
+        "symbol": "mg/L"
+       },
+       "center": 0.0,
+       "scale": 1.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 0.001
+        },
+        {
+         "constant": 0.3333333333333333
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 100
+        },
+        {
+         "constant": 0.15
+        },
+        {
+         "constant": 100
+        },
+        {
+         "constant": 0.15
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "R1",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      },
+      {
+       "id": "R2",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP1"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E1_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R1",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "site": {
+       "kind": "output",
+       "id": "RESP2"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "individual",
+         "id": "E2_i"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "R2",
+         "inputs": [
+          {
+           "op": "individual",
+           "id": "CSS_i"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [],
+    "checks": [
+     {
+      "at": {
+       "C": 20.0
+      },
+      "expect": {
+       "R1": 2.1497328901148425,
+       "R2": 2.1497328901148425
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  }
+ ],
+ "answers": [
+  {
+   "proposal": "sat1_lin2",
+   "status": "insufficient_gain",
+   "trials_left": 7,
+   "gain": -35.82
+  },
+  {
+   "proposal": "lin1_sat2",
+   "status": "insufficient_gain",
+   "trials_left": 6,
+   "gain": -19.59
+  },
+  {
+   "proposal": "convex1_lin2",
+   "status": "insufficient_gain",
+   "trials_left": 5,
+   "gain": -20.78
+  },
+  {
+   "proposal": "lin1_convex2",
+   "status": "insufficient_gain",
+   "trials_left": 4,
+   "gain": -16.21
+  },
+  {
+   "proposal": "mild_both",
+   "status": "insufficient_gain",
+   "trials_left": 3,
+   "gain": -1.99
+  },
+  {
+   "proposal": "sigmoid1_lin2",
+   "status": "insufficient_gain",
+   "trials_left": 2,
+   "gain": -31.29
+  },
+  {
+   "proposal": "lin1_sigmoid2",
+   "status": "insufficient_gain",
+   "trials_left": 1,
+   "gain": -22.63
+  },
+  {
+   "proposal": "early_both",
+   "status": "insufficient_gain",
+   "trials_left": 0,
+   "gain": -14.06
+  }
+ ],
+ "expected": [
+  {
+   "expected_shape": "zero at C=0; R1 levels off at 1.5, R2 is C/10 throughout",
+   "would_refute": "a score at or below zero: R1 does not saturate",
+   "ablation": "without unit 0 R1 vanishes; without unit 1 R2 vanishes"
+  },
+  {
+   "expected_shape": "zero at C=0; R2 levels off at 1.5, R1 is C/10 throughout",
+   "would_refute": "a score at or below zero: R2 does not saturate",
+   "ablation": "without unit 0 R1 vanishes; without unit 1 R2 vanishes"
+  },
+  {
+   "expected_shape": "zero at C=0; R1 starts at slope 0.05 and approaches C/10 - 0.5; the other is C/10",
+   "would_refute": "a score at or below zero: R1 is not convex",
+   "ablation": "without unit 0 the rise is lost; without unit 1 the output is proportional"
+  },
+  {
+   "expected_shape": "zero at C=0; R2 starts at slope 0.05 and approaches C/10 - 0.5; the other is C/10",
+   "would_refute": "a score at or below zero: R2 is not convex",
+   "ablation": "without unit 0 the rise is lost; without unit 1 the output is proportional"
+  },
+  {
+   "expected_shape": "zero at C=0, about C/10 up to 20 mg/L, 3.6 at 60 mg/L, plateau 4",
+   "would_refute": "a score below zero: the plateau is not reached that late, or the curve is sigmoid",
+   "ablation": "without unit 0 both responses vanish"
+  },
+  {
+   "expected_shape": "zero at C=0 because the output bias cancels 1.2 tanh(-10/8); R1 about 1 at 10 mg/L, plateau 2.2; the other is C/10",
+   "would_refute": "a score at or below zero: no S curve in R1",
+   "ablation": "without either unit one output is flat"
+  },
+  {
+   "expected_shape": "zero at C=0 because the output bias cancels 1.2 tanh(-10/8); R2 about 1 at 10 mg/L, plateau 2.2; the other is C/10",
+   "would_refute": "a score at or below zero: no S curve in R2",
+   "ablation": "without either unit one output is flat"
+  },
+  {
+   "expected_shape": "zero at C=0, slope 0.15 at the start, C/10 + 0.15 above about 6 mg/L",
+   "would_refute": "a score at or below zero: no early part, proportional is adequate",
+   "ablation": "without unit 0 no growth at high C; without unit 1 it is the parent"
+  }
+ ]
+}

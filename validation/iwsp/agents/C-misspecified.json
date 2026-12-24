@@ -1,0 +1,908 @@
+{
+ "cell": [
+  "C",
+  "misspecified"
+ ],
+ "proposals": [
+  {
+   "id": "lin075",
+   "hypothesis": "Tangent at 70 kg of the allometric power law with exponent 0.75: clearance rises with body size slightly less than proportionally.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "slope of relative clearance per 70 kg of body weight"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 0.0,
+       "scale": 70.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 0.75
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.25,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 105.0
+      },
+      "expect": {
+       "EFFECT": 1.375
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sat50",
+   "hypothesis": "Clearance grows with size in small people and levels off in heavy ones, since added weight is mostly fat: tanh of weight over 50 kg.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "the change of relative clearance with body weight"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 0.0,
+       "scale": 50.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 100.0
+      },
+      "expect": {
+       "EFFECT": 0.964028
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "lin025",
+   "hypothesis": "A weak linear rise, one third of the allometric slope, to learn whether the overall trend with weight is positive at all.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "slope of relative clearance per 70 kg of body weight"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 0.0,
+       "scale": 70.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 0.25
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.75,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 105.0
+      },
+      "expect": {
+       "EFFECT": 1.125
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "linm04",
+   "hypothesis": "The two rising lines lost density almost in proportion to slope, so the trend may be negative: a line falling 0.4 per 70 kg, which stays positive to 245 kg.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "slope of relative clearance per 70 kg of body weight"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 0.0,
+       "scale": 70.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": -0.4
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 1.4,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 105.0
+      },
+      "expect": {
+       "EFFECT": 0.8
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "fall70",
+   "hypothesis": "Clearance falls from an upper plateau in light people to a lower one in heavy people, centred at the 70 kg reference: the falling line gained less than its slope promised, as it would if the fall levels off.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "the change of relative clearance with body weight"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 70.0,
+       "scale": 15.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": -1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 1.0,
+       "scale": 0.2
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 90.0
+      },
+      "expect": {
+       "EFFECT": 0.825988
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "drop90",
+   "hypothesis": "Clearance does not depend on weight up to the usual adult range and drops in heavy people, to 0.6 of its value: a smooth step at 90 kg, between the 70 kg reference and the 100 kg end of training, 5 kg wide.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "the change of relative clearance with body weight"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 90.0,
+       "scale": 5.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "expit",
+       "weights": [
+        {
+         "constant": -1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.6,
+       "scale": 0.4
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 110.0
+      },
+      "expect": {
+       "EFFECT": 0.607194
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "drop80",
+   "hypothesis": "The same step as drop90 but earlier and shallower: the falls that began at 70 kg cost in light people only, so the drop may start just above the reference and end near 0.7.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "the change of relative clearance with body weight"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 80.0,
+       "scale": 5.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "expit",
+       "weights": [
+        {
+         "constant": -1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.7,
+       "scale": 0.3
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 100.0
+      },
+      "expect": {
+       "EFFECT": 0.705396
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "drop85",
+   "hypothesis": "A sharp threshold midway between the 80 and 90 kg steps with the shallower drop: clearance is flat below 85 kg and 0.7 of that above, testing whether sharpness rather than place limits the gain.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "the change of relative clearance with body weight"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 85.0,
+       "scale": 2.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "expit",
+       "weights": [
+        {
+         "constant": -1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.7,
+       "scale": 0.3
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 105.0
+      },
+      "expect": {
+       "EFFECT": 0.700014
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  }
+ ],
+ "answers": [
+  {
+   "proposal": "lin075",
+   "status": "insufficient_gain",
+   "trials_left": 7,
+   "gain": -8.1
+  },
+  {
+   "proposal": "sat50",
+   "status": "insufficient_gain",
+   "trials_left": 6,
+   "gain": -3.59
+  },
+  {
+   "proposal": "lin025",
+   "status": "insufficient_gain",
+   "trials_left": 5,
+   "gain": -2.48
+  },
+  {
+   "proposal": "linm04",
+   "status": "insufficient_gain",
+   "trials_left": 4,
+   "gain": 1.73
+  },
+  {
+   "proposal": "fall70",
+   "status": "insufficient_gain",
+   "trials_left": 3,
+   "gain": 0.74
+  },
+  {
+   "proposal": "drop90",
+   "status": "insufficient_gain",
+   "trials_left": 2,
+   "gain": 2.03
+  },
+  {
+   "proposal": "drop80",
+   "status": "insufficient_gain",
+   "trials_left": 1,
+   "gain": 2.25
+  },
+  {
+   "proposal": "drop85",
+   "status": "accepted",
+   "trials_left": 0,
+   "gain": 3.97
+  }
+ ],
+ "expected": [
+  {
+   "expected_shape": "straight line, 0.25 at zero weight, 1.0 at 70 kg, 0.625 at 35 kg, 1.643 at 130 kg; positive for every weight",
+   "would_refute": "clearance flat in weight, or flat above or below some weight",
+   "ablation": "without the unit the effect is a constant and weight does not matter"
+  },
+  {
+   "expected_shape": "values 0.604 at 35 kg, 0.716 at 45 kg, 0.885 at 70 kg, 0.964 at 100 kg, 0.989 at 130 kg",
+   "would_refute": "clearance changing with weight in another direction or place than stated",
+   "ablation": "without the unit the effect is a constant and weight does not matter"
+  },
+  {
+   "expected_shape": "straight line, 0.75 at zero weight, 1.0 at 70 kg, 0.875 at 35 kg, 1.214 at 130 kg; positive for every weight",
+   "would_refute": "clearance flat in weight, or flat above or below some weight",
+   "ablation": "without the unit the effect is a constant and weight does not matter"
+  },
+  {
+   "expected_shape": "straight line, 1.4 at zero weight, 0.9999999999999999 at 70 kg, 1.200 at 35 kg, 0.657 at 130 kg; positive for every weight",
+   "would_refute": "clearance flat in weight, or flat above or below some weight",
+   "ablation": "without the unit the effect is a constant and weight does not matter"
+  },
+  {
+   "expected_shape": "values 1.196 at 35 kg, 1.186 at 45 kg, 1.000 at 70 kg, 0.807 at 100 kg, 0.800 at 130 kg",
+   "would_refute": "clearance changing with weight in another direction or place than stated",
+   "ablation": "without the unit the effect is a constant and weight does not matter"
+  },
+  {
+   "expected_shape": "values 1.000 at 35 kg, 1.000 at 45 kg, 0.993 at 70 kg, 0.648 at 100 kg, 0.600 at 130 kg",
+   "would_refute": "clearance changing with weight in another direction or place than stated",
+   "ablation": "without the unit the effect is a constant and weight does not matter"
+  },
+  {
+   "expected_shape": "values 1.000 at 35 kg, 1.000 at 45 kg, 0.964 at 70 kg, 0.705 at 100 kg, 0.700 at 130 kg",
+   "would_refute": "clearance changing with weight in another direction or place than stated",
+   "ablation": "without the unit the effect is a constant and weight does not matter"
+  },
+  {
+   "expected_shape": "values 1.000 at 35 kg, 1.000 at 45 kg, 1.000 at 70 kg, 0.700 at 100 kg, 0.700 at 130 kg",
+   "would_refute": "clearance changing with weight in another direction or place than stated",
+   "ablation": "without the unit the effect is a constant and weight does not matter"
+  }
+ ]
+}

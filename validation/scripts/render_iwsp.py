@@ -64,7 +64,7 @@ def gates(cell, audits):
         "coverage": agent["coverage"] is not None and 0.80 <= agent["coverage"] <= 0.97,
         "failures": agent["without_a_gain"] <= 1,
         "audit": None if "findings" not in audit else not audit["findings"],
-        "rebuild": None if "rebuild_error" not in audit else audit["rebuild_error"] <= 0.05,
+        "rebuild": None if cell.get("rebuild_error") is None else cell["rebuild_error"] <= 0.05,
     }
 
 
@@ -197,8 +197,8 @@ def functions(report, path):
         plt.Line2D([], [], color=colour[a], lw=1.8, ls=s, label=ARMS[a])
         for a, s in [("parent", ":"), ("enumerated", "--"), ("agent", "-")]] + [
         plt.Rectangle((0, 0), 1, 1, color=d.GRID_COLOR, label="training range")]
-    fig.legend(handles=lines, loc="upper center", ncols=5, fontsize=9.5, bbox_to_anchor=(0.5, 1.025))
-    fig.tight_layout(rect=(0, 0, 1, 0.985))
+    fig.legend(handles=lines, loc="upper center", ncols=5, fontsize=9.5, bbox_to_anchor=(0.5, 1.02))
+    fig.tight_layout()
     save(fig, path)
 
 
@@ -222,6 +222,9 @@ def gains(report, path):
             ax.plot(row["gain"], y, "o", color=colour[arm], ms=5)
     ax.axvline(0, color=d.TEXT_MUTED, lw=1)
     ax.set_xscale("symlog", linthresh=0.5)
+    ticks = [-100, -10, -1, 0, 1, 10, 100]
+    ax.set_xticks(ticks, [str(t) for t in ticks])
+    ax.minorticks_off()
     ax.set_yticks(range(len(cells)), [name(c) for c in cells])
     ax.set_ylim(len(cells) - 0.5, -0.5)
     ax.set_xlabel("mean hidden gain per subject over the mechanistic parent (nats, symmetric log); "
@@ -270,7 +273,8 @@ def searches(report, path):
 
 
 def dynamics(report, path):
-    """Track B under the hidden design: the two amounts over time for the known truth."""
+    """Track B under the hidden design: the two amounts over time for the known truth, and the
+    net flux over both amounts."""
     import matplotlib.pyplot as plt
     d, colour = style()
     cell = next(c for c in report["cells"] if (c["track"], c["truth"]) == ("B", "known"))
@@ -290,12 +294,25 @@ def dynamics(report, path):
         f = lambda a, b: T.evaluate(network, [[a, b]])[0]
         return lambda a, b: v1 * f(a, b)[0], lambda a, b: v2 * f(a, b)[1]
 
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.2), sharex=True)
-    true = path_of(lambda a, b: 20 * np.tanh(a / 50), lambda a, b: 8 * np.tanh(b / 50))
+    fig, axes = plt.subplots(1, 3, figsize=(16, 4.4))
+    truth = (lambda a, b: 20 * np.tanh(a / 50), lambda a, b: 8 * np.tanh(b / 50))
+    true = path_of(*truth)
+    # The field: both amounts move by the one net flux, so its level lines are the whole field.
+    side, levels, field = np.linspace(0, 350, 36), [-4, 0, 4, 8, 12, 16], axes[2]
+
+    def level_lines(fluxes, shade, dash, width):
+        net = [[fluxes[0](a, b) - fluxes[1](a, b) for a in side] for b in side]
+        lines = field.contour(side, side, net, levels=levels, colors=[shade], linestyles=dash,
+                              linewidths=width)
+        return lines
+
     for arm in ("parent", "enumerated", "agent"):
         if arm != "parent" and arm not in cell["search"]:
             continue
-        y = path_of(*fitted(arm))
+        fluxes = fitted(arm)
+        y = path_of(*fluxes)
+        if arm != "enumerated":
+            level_lines(fluxes, colour[arm], ":" if arm == "parent" else "-", 1.8)
         for ax, column in zip(axes, y.T):
             ax.plot(times, column, color=colour[arm], lw=2,
                     ls={"parent": ":", "enumerated": "--"}.get(arm, "-"), label=ARMS[arm])
@@ -303,6 +320,10 @@ def dynamics(report, path):
         ax.plot(times, column, color=d.TEXT_LIGHT, lw=1.1, label="truth")
         ax.set_ylabel(f"amount in {state} (mg)")
         ax.set_xlabel("time (h)")
+    field.clabel(level_lines(truth, d.TEXT_LIGHT, "-", 1.1), fmt="%d mg/h", fontsize=7.5)
+    field.set_xlabel("amount in A (mg)")
+    field.set_ylabel("amount in B (mg)")
+    field.set_title("net flux from A to B, level lines", fontsize=9.5, loc="left")
     axes[0].legend(fontsize=9)
     fig.tight_layout()
     save(fig, path)

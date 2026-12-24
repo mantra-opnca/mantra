@@ -1,0 +1,830 @@
+{
+ "cell": [
+  "C",
+  "null"
+ ],
+ "proposals": [
+  {
+   "id": "tangent075",
+   "hypothesis": "Clearance rises with weight along the tangent at 70 kg of the allometric law (WT/70)^0.75, since flow and metabolic capacity scale with body size.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "relative change of clearance per relative change of weight from 70 kg, the allometric exponent 0.75"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 70.0,
+       "scale": 70.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 0.75
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 1.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 105.0
+      },
+      "expect": {
+       "EFFECT": 1.375
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "tangent025",
+   "hypothesis": "Clearance rises with weight only weakly with weight: a third of the allometric slope, to learn whether a linear trend has the right sign and was only too steep.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "relative change of clearance per relative change of weight from 70 kg, a third of 0.75"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 70.0,
+       "scale": 70.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 0.25
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 1.0,
+       "scale": 1.0
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 105.0
+      },
+      "expect": {
+       "EFFECT": 1.125
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "fall_tanh",
+   "hypothesis": "Two linear trials fit a parabola in the slope whose best value is negative (about -1 per 70 kg), so clearance per subject falls with weight here; a bounded fall keeps EFFECT positive outside the training range.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "bounded fall around 70 kg; 30 kg is the half-width of the training range, 0.4 over 30 kg gives a slope near -1 per 70 kg"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 70.0,
+       "scale": 30.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": -1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 1.0,
+       "scale": 0.4
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 100.0
+      },
+      "expect": {
+       "EFFECT": 0.69536
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "hump",
+   "hypothesis": "Neither a rise nor a fall gains, so the effect may turn round: clearance highest near 70 kg and lower at both ends, as in small and in obese subjects with reduced function.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "rise centred at 55 kg, one scale below the reference"
+    },
+    {
+     "layer": 1,
+     "unit": 1,
+     "purpose": "fall centred at 85 kg, the mirror image"
+    },
+    {
+     "layer": 2,
+     "unit": 0,
+     "purpose": "difference of the two steps, a symmetric hump"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 70.0,
+       "scale": 15.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 2,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": 1.0
+        }
+       ],
+       "bias": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": -1.0
+        }
+       ]
+      },
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "identity",
+       "weights": [
+        {
+         "constant": 1.0
+        },
+        {
+         "constant": -1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.6,
+       "scale": 0.3
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 85.0
+      },
+      "expect": {
+       "EFFECT": 0.88921
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "late_fall",
+   "hypothesis": "The losses of the rise, the fall and the hump together point to a modest effect that is flat at low weight and lower at high weight, as if heavy subjects had reduced clearance.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "step down from 1 to 0.7 centred at 85 kg, the hump's falling side, 10 kg wide so it is over within the training range"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 85.0,
+       "scale": 10.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": -1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.85,
+       "scale": 0.15
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 95.0
+      },
+      "expect": {
+       "EFFECT": 0.73576
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "mid_fall",
+   "hypothesis": "The step down at 85 kg gained a little, less than needed. The same step moved one width lower, to 75 kg, tests whether the fall starts nearer the typical weight.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "step down from 1 to 0.7 centred at 75 kg, near the middle of the training range, 10 kg wide so it is over within the training range"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 75.0,
+       "scale": 10.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": -1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.85,
+       "scale": 0.15
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 85.0
+      },
+      "expect": {
+       "EFFECT": 0.73576
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "later_fall",
+   "hypothesis": "Moving the step from 85 to 75 kg lost gain, so the fall may lie higher and be sharper: the same drop, centred at 90 kg and half as wide.",
+   "units": [
+    {
+     "layer": 1,
+     "unit": 0,
+     "purpose": "step down from 1 to 0.7 centred at 90 kg, 5 kg wide so it is over within the training range"
+    }
+   ],
+   "edit": {
+    "schema_version": "mantra.network-edit/v1alpha1",
+    "base_digest": "b0ee36ae756e66e12cba436a1509999a4440cc852cc21f781871950b590957d8",
+    "action": "insert",
+    "network": {
+     "id": "N",
+     "inputs": [
+      {
+       "id": "WT",
+       "unit": {
+        "symbol": "kg"
+       },
+       "center": 90.0,
+       "scale": 5.0
+      }
+     ],
+     "layers": [
+      {
+       "kind": "dense",
+       "width": 1,
+       "activation": "tanh",
+       "weights": [
+        {
+         "constant": -1.0
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "id": "EFFECT",
+       "unit": {
+        "symbol": "1"
+       },
+       "transform": "identity",
+       "offset": 0.85,
+       "scale": 0.15
+      }
+     ]
+    },
+    "calls": [
+     {
+      "site": {
+       "kind": "individual_parameter",
+       "id": "CL_i"
+      },
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "network",
+         "network": "N",
+         "output": "EFFECT",
+         "inputs": [
+          {
+           "op": "covariate",
+           "id": "WT"
+          }
+         ]
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "reads": [
+     "WT"
+    ],
+    "checks": [
+     {
+      "at": {
+       "WT": 95.0
+      },
+      "expect": {
+       "EFFECT": 0.73576
+      },
+      "tolerance": 0.001
+     }
+    ]
+   }
+  }
+ ],
+ "answers": [
+  {
+   "proposal": "tangent075",
+   "status": "insufficient_gain",
+   "trials_left": 7,
+   "gain": -10.78
+  },
+  {
+   "proposal": "tangent025",
+   "status": "insufficient_gain",
+   "trials_left": 6,
+   "gain": -3.04
+  },
+  {
+   "proposal": "fall_tanh",
+   "status": "insufficient_gain",
+   "trials_left": 5,
+   "gain": -3.01
+  },
+  {
+   "proposal": "hump",
+   "status": "insufficient_gain",
+   "trials_left": 4,
+   "gain": -1.84
+  },
+  {
+   "proposal": "late_fall",
+   "status": "insufficient_gain",
+   "trials_left": 3,
+   "gain": 1.34
+  },
+  {
+   "proposal": "mid_fall",
+   "status": "insufficient_gain",
+   "trials_left": 2,
+   "gain": 0.08
+  },
+  {
+   "proposal": "later_fall",
+   "status": "insufficient_gain",
+   "trials_left": 1,
+   "gain": 1.24
+  }
+ ],
+ "expected": [
+  {
+   "expected_shape": "1 at 70 kg, 0.625 at 35 kg, 1.643 at 130 kg, a straight line that stays positive (0.25 at zero)",
+   "would_refute": "no gain over a constant, or a better score for a flat or saturating curve",
+   "ablation": "without the unit EFFECT is 1, the parent"
+  },
+  {
+   "expected_shape": "1 at 70 kg, 0.875 at 35 kg, 1.214 at 130 kg, a straight line that stays positive (0.75 at zero)",
+   "would_refute": "no gain over a constant, or a better score for a flat or saturating curve",
+   "ablation": "without the unit EFFECT is 1, the parent"
+  },
+  {
+   "expected_shape": "1 at 70 kg, 1.33 at 35 kg, 0.61 at 130 kg, bounded by 1.4 and 0.6",
+   "would_refute": "a gain below zero, which would mean a non-monotone effect made the linear trials fail",
+   "ablation": "without the unit EFFECT is 1, the parent"
+  },
+  {
+   "expected_shape": "about 1.06 at 70 kg, 0.72 at 45 kg and 0.67 at 100 kg, 0.6 at both far ends",
+   "would_refute": "a clearly negative gain, which would favour the mirror image, a trough",
+   "ablation": "without unit 0 only a fall is left, without unit 1 only a rise; both alone were already refuted"
+  },
+  {
+   "expected_shape": "1 at 35 to 60 kg, 0.99 at 70 kg, 0.85 at 85 kg, 0.7 at 110 kg and beyond",
+   "would_refute": "a negative gain, which would leave no smooth weight effect of useful size",
+   "ablation": "without the unit EFFECT is constant, the parent"
+  },
+  {
+   "expected_shape": "1 at 35 to 50 kg, 0.92 at 70 kg, 0.85 at 75 kg, 0.7 at 100 kg and beyond",
+   "would_refute": "a gain below that of the step at 85 kg",
+   "ablation": "without the unit EFFECT is constant, the parent"
+  },
+  {
+   "expected_shape": "1 at 35 to 75 kg, 0.96 at 85 kg, 0.85 at 90 kg, 0.7 at 100 kg and beyond",
+   "would_refute": "a gain below that of the step at 85 kg",
+   "ablation": "without the unit EFFECT is constant, the parent"
+  }
+ ]
+}
