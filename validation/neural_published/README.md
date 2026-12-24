@@ -201,6 +201,12 @@ EB-VAE is smaller here. This arm says nothing about MANTRA, which has no part in
 The arms are not compared with each other: they hide different records from different numbers of
 subjects.
 
+**nlmixr2's arm carries a defect since fixed.** nlmixr2est 7.0.2 samples the random effects of a `combined2`
+model under the `combined1` error ([nlmixr2est #912](https://github.com/nlmixr2/nlmixr2est/issues/912), closed as
+fixed after that release). That raises its proportional residual SD
+([`saem_time`](../saem_time/README.md), "The proportional residual SD"). What it does to the held-out
+errors above was not measured, and the arm was not refitted.
+
 ## Sources
 
 [`sources.json`](sources.json) lists each file with its address, licence and SHA-256, what was read,

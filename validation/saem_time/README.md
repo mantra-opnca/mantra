@@ -45,6 +45,10 @@ on a short schedule, which is part of why the ratio moved with the schedule. The
 The lead depends on threads. On one, MANTRA still takes 1.4 times nlmixr2's time. nlmixr2's time did not
 change with the number of threads it was given.
 
+These are times of nlmixr2est 7.0.2. The current release, 7.2.1, was not part of the study. In a rough trial
+on a busy machine it started several seconds faster and otherwise took about as long, so the last column
+of the first table is the one to carry over to it.
+
 ## Where the time went
 
 Stacks sampled on one thread give each phase's share. The seconds are that share of the long schedule's
@@ -96,8 +100,18 @@ zero during averaging.
 | 17 | MANTRA | 120+60 | 3 | 0.562, 0.0251 | 0.566, 0.0000 |
 <!-- residual:end -->
 
-nlmixr2's own value depends on the schedule. What separates the two tools is not established, and no
-option was added.
+**Part of the difference is a known defect in the nlmixr2est used here, 7.0.2.** For a `combined2` error its
+SAEM samples the random effects under `a + b|f|` and then updates `a` and `b` under `sqrt(a^2 + b^2 f^2)`
+([nlmixr2est #912](https://github.com/nlmixr2/nlmixr2est/issues/912), closed as fixed after that release).
+On three simulated data sets this put its proportional SD about 11% above its own FOCEI's, and correcting
+that one formula brought the two together. On split 0, over three seeds, the correction took nlmixr2's
+proportional SD from 0.09 to 0.10 down to 0.025 to 0.05. These were side checks and are not in the
+report.
+
+What is left of the difference is not explained. MANTRA's step is not trapped at zero: in
+`a_residual_scale_caught_near_zero_reaches_the_estimate_of_an_ordinary_start`
+(`crates/mantra-fit/tests/saem.rs`) it recovers a true 0.15 from a start at almost zero. Whether zero is
+the maximum of the likelihood on these splits was not checked. No option was added.
 
 ## Reproduce
 
