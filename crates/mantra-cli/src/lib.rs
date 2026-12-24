@@ -2251,7 +2251,10 @@ enum Command {
         /// `--uncertainty-draws`.
         #[arg(long)]
         uncertainty_d_ofv: bool,
-        /// Skip the uncertainty step: the result's `uncertainty` is null.
+        /// Leave the parameter uncertainty out of the result: `uncertainty` is null, or, for a
+        /// first-order fit, absent with `uncertainty_not_requested` saying why. A stage that
+        /// computes no parameter uncertainty (iterative two-stage, SAEM, importance sampling,
+        /// variational, posterior sampling, NPAG) is the same with and without it.
         #[arg(long)]
         no_uncertainty: bool,
         /// Issue #199: holds selected structural/residual parameters or whole/diagonal-sub-block
@@ -2490,8 +2493,9 @@ enum Command {
         /// A `mantra.held-parameter-request/v1alpha1` document, applied to every stage.
         #[arg(long)]
         held_request: Option<PathBuf>,
-        /// Skip the uncertainty of the authoritative stage, which is otherwise computed for that
-        /// stage alone.
+        /// Leave out every parameter uncertainty: the authoritative stage's, which is otherwise
+        /// computed for that stage alone, and each first-order stage's own, whose result then
+        /// says why in `uncertainty_not_requested`.
         #[arg(long)]
         no_uncertainty: bool,
         #[arg(long)]
@@ -3365,6 +3369,9 @@ fn load_events(path: &Path) -> Result<data::EventLoadResult> {
     let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
     data::load_event_document(&bytes).map_err(anyhow::Error::msg)
 }
+
+/// What a first-order result records in place of its uncertainty under the flag (issue #475).
+const NO_UNCERTAINTY_REASON: &str = "the run asked for no parameter uncertainty (--no-uncertainty)";
 
 /// The `--population-objective` values a population evaluation takes (issue #305): the
 /// evaluable objectives of the one catalog (issue #339).
@@ -8982,6 +8989,8 @@ fn run(
                         held: held_request_document.as_ref(),
                         uncertainty: if iterative {
                             "none: a recovery stage computes no parameter uncertainty".to_string()
+                        } else if no_uncertainty {
+                            "none (--no-uncertainty)".to_string()
                         } else {
                             "the same law's Fisher information, in the stage result".to_string()
                         },
@@ -9013,6 +9022,9 @@ fn run(
                     )
                 })
                 .map_err(anyhow::Error::msg)?;
+                if no_uncertainty {
+                    stage.omit_own_uncertainty(NO_UNCERTAINTY_REASON);
+                }
                 let failures = stage.header.standing.failed_subjects;
                 ctx.progress.failures("failed_subjects", failures);
                 if let Some(ref bundle_dir) = bundle {
@@ -9528,6 +9540,13 @@ fn run(
                 })
                 .map_err(anyhow::Error::msg)?
             };
+            if no_uncertainty {
+                for stage in &mut result.stages {
+                    if let fit::pipeline::StageOutcome::Ran { result } = &mut stage.outcome {
+                        result.omit_own_uncertainty(NO_UNCERTAINTY_REASON);
+                    }
+                }
+            }
             let uncertainty_request_document = (!no_uncertainty)
                 .then(|| parameter_uncertainty_request(None, None, false))
                 .transpose()?;

@@ -60,7 +60,8 @@ conditional mode and differentiated through it (residual variance at the populat
 through the one linearized-law builder (`mantra-information`'s `linearization.rs`, the caller
 declaring point and residual term); a fit of either law is a final estimate of that named law, its
 covariance the inverse of the same law's Fisher information over every block, Pi's and Rho's
-included (`first_order/uncertainty.rs`, #319), the
+included (`first_order/uncertainty.rs`, #319; `--no-uncertainty` leaves it out and records
+`uncertainty_not_requested`, #475), the
 conditional law's also with its modes and audit, and never an estimate of a marginal objective. `mantra fit-pipeline` (`mantra-fit`'s
 `pipeline.rs`, `docs/fit-pipeline.md`) runs ordered stages, each starting from exactly what the shared
 estimate transfer (`mantra_model::estimate_transfer`, also behind `project transfer`) writes into the

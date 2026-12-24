@@ -2819,9 +2819,11 @@ fn drive_pipeline(
         let stage_file = work.join(format!("stage-{}.json", stage.id));
         write_json_atomically(&stage_file, &StageFitRequest::of(stage))?;
         let mut arguments = analysis.arguments.clone();
-        // The default uncertainty is computed for the final stage alone, and never for a
-        // first-order stage, which has none.
+        // The default uncertainty is computed for the final stage alone. A first-order stage's own
+        // comes with its result and is kept, as `fit-pipeline` keeps it, unless the analysis
+        // itself declares --no-uncertainty (issue #475).
         if (index != last || !stage.optimizer.fits_marginal_objective())
+            && stage.optimizer != mantra_api::fit::OptimizerKind::FullFisherRaoTrustRegion
             && !arguments.iter().any(|a| a == "--no-uncertainty")
         {
             arguments.push("--no-uncertainty".into());
