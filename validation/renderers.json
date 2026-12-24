@@ -188,6 +188,14 @@
   ]
  },
  {
+  "script": "render_contracted_curvature.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/contracted_curvature/reports/contracted_curvature.json"
+  ]
+ },
+ {
   "script": "render_neural_fit_scaling.py",
   "args": [],
   "write": true,

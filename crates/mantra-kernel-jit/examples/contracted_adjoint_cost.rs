@@ -6,8 +6,14 @@
 //! ```text
 //! contracted_adjoint_cost --model M --events E --draws D
 //!     --routes contracted:tsit45_jet,network_forward:vern7_jet,direct:tsit45_jet,...
-//!     [--rounds N] [--threads T] [--rtol R --atol A] [--walked]
+//!     [--single] [--memory-limit-gib G] [--rounds N] [--threads T] [--rtol R --atol A] [--walked] [--columns N]
 //! ```
+//!
+//! `hessian_contracted`, `hessian_matrix_free`, `hessian_dense` and `hessian_differences` give the
+//! observed Hessian instead (`validation/contracted_curvature/protocol.json`), column after
+//! column, or `--columns N` evenly spaced columns of it, with the seconds each spent before its
+//! first column. `action_contracted` and `action_matrix_free` are one
+//! direction that mixes every coordinate.
 //!
 //! The observations are the model's own predictions at `draws[subject].eta` plus
 //! `draws[subject].residual` times the residual standard deviation `--sigma`. A run of one route
@@ -19,10 +25,13 @@ use std::time::Instant;
 use mantra_data::{compile_event_document, load_event_document, EventKind, SegmentedPopulation};
 use mantra_engine::kernel_program::{higher_order_steps, higher_order_tapes};
 use mantra_engine::{telemetry, SubjectModeCache};
+use mantra_information::contracted_curvature::PopulationContractedCurvature;
 use mantra_information::{
     population_laplace_nll_implicit_adjoint_gradient_cached_shared,
     population_laplace_nll_implicit_adjoint_gradient_contracted,
     population_laplace_nll_implicit_adjoint_gradient_network_forward,
+    population_laplace_nll_implicit_function_theorem_closure_cached, HessianVectorScope,
+    MatrixFreeOperator, PopulationLaplaceHessianVectorOperator,
 };
 use mantra_kernel_jit::Cranelift;
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
@@ -67,13 +76,158 @@ where
     Ok(argument(args, name).map_or(Ok(default), |v| v.parse())?)
 }
 
+/// Ends the process, by name, once its peak resident set passes `limit` bytes.
+fn cap_memory(limit: u64) {
+    std::thread::spawn(move || loop {
+        if usage().1 as u64 > limit {
+            eprintln!("Error: over the memory limit of {limit} bytes");
+            std::process::exit(3);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    });
+}
+
 struct Study {
     plan: ExecutableModelPlan,
     population: SegmentedPopulation,
     policy: RuntimePolicy,
+    /// How many evenly spaced columns of a Hessian to take; every one where it is `None`.
+    columns: Option<usize>,
+    /// Whether [`cap_memory`] watches this process.
+    capped: bool,
 }
 
 impl Study {
+    /// The plan moved by `by` along the free chart's coordinate `at`.
+    fn moved(&self, at: usize, by: f64) -> Fallible<ExecutableModelPlan> {
+        let mut fixed = self.plan.fixed_log_coordinates();
+        let mut residual = self.plan.residual_log_coordinates();
+        if at < fixed.len() {
+            fixed[at] += by;
+            return Ok(self.plan.with_fixed_log_coordinates(&fixed)?);
+        }
+        let at = at - fixed.len();
+        if at < residual.len() {
+            residual[at] += by;
+            return Ok(self.plan.with_residual_log_coordinates(&residual)?);
+        }
+        let mut lower = self.plan.omega_lower()?.to_vec();
+        let (a, b) = self.plan.omega_free_coordinate_entries()[at - residual.len()];
+        lower[a][b] = if a == b {
+            lower[a][b] * by.exp()
+        } else {
+            lower[a][b] + by
+        };
+        Ok(self.plan.with_omega_factor(&lower)?)
+    }
+
+    /// The observed Hessian by `kind`, its columns end to end, or `None` for a gradient route.
+    fn hessian(
+        &self,
+        kind: &str,
+        policy: &RuntimePolicy,
+        cache: Option<&SubjectModeCache>,
+    ) -> Fallible<Option<(Vec<f64>, Option<Value>)>> {
+        let (plan, population) = (&self.plan, &self.population);
+        let dimension = mantra_information::theta_parameter_names(plan).len();
+        let count = self.columns.unwrap_or(dimension).min(dimension);
+        let columns: Vec<usize> = (0..count).map(|i| i * dimension / count).collect();
+        let mixed: Vec<f64> = (0..dimension)
+            .map(|i| (0.3 + 1.7 * i as f64).sin())
+            .collect();
+        let start = Instant::now();
+        let mut setup = 0.0;
+        let rows = match kind {
+            "hessian_contracted" => {
+                let operator = PopulationContractedCurvature::new(plan, population, policy, cache)?;
+                setup = start.elapsed().as_secs_f64();
+                operator.columns(&columns)?
+            }
+            "action_contracted" => {
+                let operator = PopulationContractedCurvature::new(plan, population, policy, cache)?;
+                setup = start.elapsed().as_secs_f64();
+                vec![operator.apply(&mixed)?]
+            }
+            "hessian_matrix_free" | "action_matrix_free" => {
+                // Its passes hold jets quadratic in the fixed effects, many at once: at 394 weights
+                // one run took all of a machine's memory. Above this size only under a cap.
+                const MOST_FIXED_EFFECTS: usize = 60;
+                if plan.fixed_parameter_ids.len() > MOST_FIXED_EFFECTS && !self.capped {
+                    return Err(format!(
+                        "hessian_matrix_free is not run above {MOST_FIXED_EFFECTS} fixed effects \
+                         without --memory-limit-gib"
+                    )
+                    .into());
+                }
+                let operator = PopulationLaplaceHessianVectorOperator::new_with_scope(
+                    plan,
+                    population,
+                    policy,
+                    cache,
+                    HessianVectorScope::JointClosureOrder,
+                )?;
+                setup = start.elapsed().as_secs_f64();
+                if kind == "action_matrix_free" {
+                    return Ok(Some((
+                        operator.apply(&mixed)?,
+                        Some(
+                            json!({"setup_seconds": setup, "columns": [], "dimension": dimension}),
+                        ),
+                    )));
+                }
+                columns
+                    .iter()
+                    .map(|&column| {
+                        let mut unit = vec![0.0; dimension];
+                        unit[column] = 1.0;
+                        operator.apply(&unit)
+                    })
+                    .collect::<Result<_, _>>()?
+            }
+            "hessian_dense" => {
+                let (_, hessian) = population_laplace_nll_implicit_function_theorem_closure_cached(
+                    plan, population, policy, cache,
+                )?;
+                let values = hessian.information.values;
+                columns
+                    .iter()
+                    .map(|&column| values.iter().map(|row| row[column]).collect())
+                    .collect()
+            }
+            "hessian_differences" => {
+                let step = 1e-4;
+                let mut rows = Vec::with_capacity(count);
+                for &column in &columns {
+                    let at = |by: f64| -> Fallible<Vec<f64>> {
+                        Ok(population_laplace_nll_implicit_adjoint_gradient_contracted(
+                            &self.moved(column, by)?,
+                            population,
+                            policy,
+                            cache,
+                        )?
+                        .gradient
+                        .gradient
+                        .gradient
+                        .values)
+                    };
+                    let (up, down) = (at(step)?, at(-step)?);
+                    rows.push(
+                        up.iter()
+                            .zip(&down)
+                            .map(|(u, d)| (u - d) / (2.0 * step))
+                            .collect(),
+                    );
+                }
+                rows
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some((
+            rows.concat(),
+            Some(json!({"setup_seconds": setup, "columns": columns, "dimension": dimension})),
+        )))
+    }
+
     /// One gradient by `route`, with the contracted pass's own counts.
     fn gradient(
         &self,
@@ -84,6 +238,9 @@ impl Study {
         let mut policy = self.policy.clone();
         policy.generic_ode_solver.higher_order = serde_json::from_value(json!(method))?;
         let (plan, population) = (&self.plan, &self.population);
+        if let Some(hessian) = self.hessian(kind, &policy, cache)? {
+            return Ok(hessian);
+        }
         let mut counts = None;
         let result = match kind {
             "contracted" => {
@@ -129,6 +286,12 @@ fn main() -> Fallible<()> {
     let rounds: usize = number(&args, "--rounds", 1)?;
     let sigma: f64 = number(&args, "--sigma", 0.5)?;
     let walked = args.iter().any(|a| a == "--walked");
+    let memory_limit: Option<f64> = argument(&args, "--memory-limit-gib")
+        .map(|n| n.parse())
+        .transpose()?;
+    if let Some(gib) = memory_limit {
+        cap_memory((gib * (1u64 << 30) as f64) as u64);
+    }
     let document = load_event_document(&std::fs::read(required("--events")?)?)?;
     let mut population = compile_event_document(&document.document)?;
     let plan = mantra_engine::covariates::bind_series_backed_covariates(
@@ -141,6 +304,14 @@ fn main() -> Fallible<()> {
         num_threads: Some(number(&args, "--threads", 1)?),
         ..RuntimePolicy::default()
     };
+    // The dense closure takes its second derivatives with this method, so every route that gives a
+    // Hessian finds its modes and its derivatives on the one stepper it names.
+    if let Some(method) = routes.iter().find_map(|route| {
+        let (kind, method) = route.split_once(':')?;
+        (kind.starts_with("hessian") || kind.starts_with("action")).then_some(method)
+    }) {
+        policy.generic_ode_solver.second_order = serde_json::from_value(json!(method))?;
+    }
     let tolerances = &mut policy.generic_ode_solver.tolerances;
     tolerances.rtol = number(&args, "--rtol", tolerances.rtol)?;
     tolerances.atol = number(&args, "--atol", tolerances.atol)?;
@@ -172,7 +343,12 @@ fn main() -> Fallible<()> {
         plan,
         population,
         policy,
+        columns: argument(&args, "--columns")
+            .map(|n| n.parse())
+            .transpose()?,
+        capped: memory_limit.is_some(),
     };
+    let single = args.iter().any(|a| a == "--single");
     let evaluation =
         mantra_engine::evaluate_population(&study.plan, &study.population, &study.policy)?;
     let mut cache = SubjectModeCache::new();
@@ -185,13 +361,19 @@ fn main() -> Fallible<()> {
     for route in &routes {
         // A branch of the right-hand side is handed over once per solve, so a second pass can
         // meet another.
-        for _ in 0..2 {
+        for _ in 0..if single { 0 } else { 2 } {
             study.gradient(route, Some(&cache))?;
             higher_order_tapes::wait_for_queued();
         }
         let before = higher_order_tapes::statistics().in_program;
+        let (clock, start) = (usage().0, Instant::now());
         let (result, recorder) = telemetry::record(|| study.gradient(route, Some(&cache)));
         let (gradient, own) = result?;
+        if single {
+            // The one pass is the measurement: `--single` is for a route too slow to repeat.
+            seconds[reference.len()].push(start.elapsed().as_secs_f64());
+            processor[reference.len()].push(usage().0 - clock);
+        }
         let snapshot = serde_json::to_value(recorder.snapshot())?;
         let solves: Vec<Value> = snapshot["by_order"]
             .as_array()

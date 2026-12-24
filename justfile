@@ -3790,6 +3790,14 @@ contracted-adjoint:
     python3 validation/scripts/contracted_adjoint_evidence.py
     python3 validation/scripts/render_contracted_adjoint.py .
 
+# Issue #455: the observed Laplace Hessian by the contracted adjoint against the exact existing routes and
+# differences, as validation/contracted_curvature/protocol.json declares it. Each existing route's process ends
+# itself at 8 GiB. Run on a clean tree (`just on-demand contracted-curvature`) and commit the report.
+contracted-curvature:
+    cargo build --profile heavy -p mantra-kernel-jit --example contracted_adjoint_cost
+    python3 validation/scripts/contracted_curvature_evidence.py
+    python3 validation/scripts/render_contracted_curvature.py .
+
 # Issue #455: whole fits of two conventional ODE models under the contracted adjoint and the other gradient routes,
 # one thread, beside FeRx in the same sitting (about 5 minutes; needs the FeRx harness built and a quiet machine).
 contracted-adjoint-conventional:

@@ -756,6 +756,9 @@
   "contracted-adjoint": {
    "class": "heavy"
   },
+  "contracted-curvature": {
+   "class": "heavy"
+  },
   "neural-fit-scaling": {
    "class": "heavy"
   },
