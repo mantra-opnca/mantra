@@ -16,6 +16,7 @@ pub mod comparison;
 pub mod correction;
 pub mod decision;
 pub mod figures;
+pub mod find;
 pub mod fingerprint;
 pub mod fixtures;
 pub mod gc;
@@ -52,6 +53,7 @@ pub use figures::{
     FigureManifest, Lifecycle, Plotset, ThemeRecord, FIGURE_LIST_SCHEMA, FIGURE_SCHEMA,
     PLOTSET_SCHEMA, THEME_RECORD_SCHEMA,
 };
+pub use find::{find_projects, FoundProject, ProjectFind, PROJECT_FIND_SCHEMA};
 pub use fingerprint::{analysis_fingerprint, ResolvedAnalysis, FINGERPRINT_PREFIX};
 pub use gc::{collect, plan_collection, GcOptions, GcReport, PROJECT_GC_SCHEMA};
 pub use identity::{content_id, Digest, IdKind};
@@ -61,8 +63,9 @@ pub use provenance::{validate_acyclic, Capture, Derivation, ProvenanceError};
 pub use register::{
     arguments_of_flags, attempt_of_ended_job, ingest_bundle, jobs_root_kind, materialize_run,
     publish_run, record_analysis, record_attempt_from_job, register_data, register_data_file,
-    register_model, register_whole_view, resolve_analysis, AnalysisInputs, AnalysisResolution,
-    Ingested, Recorder, ResolvedAnalysisInputs, RunPublication, BUNDLE_ADAPTER,
+    register_generated_events, register_model, register_whole_view, resolve_analysis,
+    AnalysisInputs, AnalysisResolution, Ingested, Recorder, ResolvedAnalysisInputs, RunPublication,
+    BUNDLE_ADAPTER,
 };
 pub use run_record::{RunRecord, RUN_RECORD_SCHEMA};
 pub use run_table::{run_table, RunTable, RUN_TABLE_SCHEMA};

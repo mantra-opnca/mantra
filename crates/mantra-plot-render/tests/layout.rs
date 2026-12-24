@@ -445,6 +445,7 @@ fn many_layers() -> Figure {
         breaks: None,
         steps: None,
         out_of_range: None,
+        numbers: None,
     });
     figure
 }
@@ -1018,6 +1019,7 @@ fn an_equal_aspect_holds_in_every_panel_of_a_fixed_facet_and_reads_declared_limi
             limits: Some([-1.0, 1.0]),
             breaks: None,
             reverse: false,
+            numbers: None,
         },
         Scale::Continuous {
             label: "y".into(),
@@ -1026,6 +1028,7 @@ fn an_equal_aspect_holds_in_every_panel_of_a_fixed_facet_and_reads_declared_limi
             limits: Some([-2.0, 2.0]),
             breaks: None,
             reverse: true,
+            numbers: None,
         },
     );
     figure.tables.push(

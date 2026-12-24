@@ -19,6 +19,7 @@ fn scale_of(axis: &v1alpha1::Axis) -> Scale {
         },
         limits: None,
         breaks: None,
+        numbers: None,
     }
 }
 

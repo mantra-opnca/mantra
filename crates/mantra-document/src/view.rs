@@ -827,7 +827,7 @@ pub fn render_text(view: &View) -> Vec<String> {
             "read by: {}",
             view.consumers
                 .iter()
-                .map(|c| format!("mantra {} --{}", c.command, c.argument.replace('_', "-")))
+                .map(|c| format!("mantra {} {}", c.command, c.flag()))
                 .collect::<Vec<_>>()
                 .join(", ")
         ));

@@ -1065,6 +1065,7 @@ pub fn correlation_scale(label: &str) -> ColorScale {
         breaks: None,
         steps: None,
         out_of_range: None,
+        numbers: None,
     }
 }
 

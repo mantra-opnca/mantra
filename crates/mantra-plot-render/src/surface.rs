@@ -9,8 +9,8 @@ use crate::scene::{polygon, polyline, Anchor, Element, Fill, Stroke};
 use crate::text;
 use mantra_plot_spec::theme::{MarkerShape, Theme};
 use mantra_plot_spec::{
-    DataTable, Figure, Geom, GlyphDisplay, GlyphOutcome, Layer, OutOfRange, Projection, Scale,
-    Scene3d, SceneOutcome, Shading, Transform, UNDERSIDE_SHADE,
+    DataTable, Figure, Geom, GlyphDisplay, GlyphOutcome, Layer, NumberFormat, OutOfRange,
+    Projection, Scale, Scene3d, SceneOutcome, Shading, Transform, UNDERSIDE_SHADE,
 };
 use std::collections::BTreeMap;
 
@@ -341,7 +341,13 @@ pub(crate) fn fit(view: &View, half: V3, rect: (f64, f64, f64, f64), margin: f64
 }
 
 /// An axis's ticks on its plotted domain: (transformed value, label).
-fn axis_ticks(scale: &Scale, lo: f64, hi: f64, target: usize) -> Vec<(f64, String)> {
+fn axis_ticks(
+    scale: &Scale,
+    lo: f64,
+    hi: f64,
+    target: usize,
+    numbers: &NumberFormat,
+) -> Vec<(f64, String)> {
     let transform = scale.transform();
     let (a, b) = (transform.invert(lo), transform.invert(hi));
     let values = match scale {
@@ -355,14 +361,15 @@ fn axis_ticks(scale: &Scale, lo: f64, hi: f64, target: usize) -> Vec<(f64, Strin
         _ => (values.len() > 1).then(|| (values[1] - values[0]).abs()),
     };
     let span = hi - lo;
-    values
+    let (places, shown): (Vec<f64>, Vec<f64>) = values
         .into_iter()
         .filter_map(|v| {
             let t = transform.apply(v)?;
-            (t >= lo - 1e-9 * span && t <= hi + 1e-9 * span)
-                .then(|| (t, crate::ticks::label(v, step)))
+            (t >= lo - 1e-9 * span && t <= hi + 1e-9 * span).then_some((t, v))
         })
-        .collect()
+        .unzip();
+    let labels = crate::ticks::labels(&shown, step, scale.numbers().unwrap_or(numbers));
+    places.into_iter().zip(labels).collect()
 }
 
 fn axis_title(scale: &Scale) -> String {
@@ -582,7 +589,7 @@ pub(crate) fn model<'a>(
     scene: &Scene3d,
     fills: &Fills,
     fallback_color: &str,
-    ink: &str,
+    theme: &Theme,
 ) -> Result<Model<'a>, String> {
     let z_scale = figure
         .z
@@ -628,7 +635,7 @@ pub(crate) fn model<'a>(
         0.5 * scene.box_aspect[2],
     ];
     let ticks: Vec<Vec<(f64, String)>> = (0..3)
-        .map(|k| axis_ticks(scales[k], maps[k].lo, maps[k].hi, 5))
+        .map(|k| axis_ticks(scales[k], maps[k].lo, maps[k].hi, 5, &theme.numbers))
         .collect();
     let mut surfaces = Vec::new();
     for (layer, grid) in layers {
@@ -667,64 +674,65 @@ pub(crate) fn model<'a>(
                 let p01 = [xb[i], yb[j + 1], z01];
                 let p11 = [xb[i + 1], yb[j + 1], z11];
                 let mut cut = false;
-                let mut triangle = |corners: [V3; 3],
-                                    vertices: [(usize, usize); 3]|
-                 -> Option<Triangle> {
-                    let colour = if layer.mapping.fill.is_some() {
-                        let values: Vec<f64> = vertices
-                            .iter()
-                            .filter_map(|(di, dj)| grid.fill[j + dj][i + di])
-                            .filter_map(|v| fills.transform().apply(v))
-                            .collect();
-                        if values.len() < 3 {
-                            outcome.triangles_unfilled += 1;
+                let mut triangle =
+                    |corners: [V3; 3], vertices: [(usize, usize); 3]| -> Option<Triangle> {
+                        let colour = if layer.mapping.fill.is_some() {
+                            let values: Vec<f64> = vertices
+                                .iter()
+                                .filter_map(|(di, dj)| grid.fill[j + dj][i + di])
+                                .filter_map(|v| fills.transform().apply(v))
+                                .collect();
+                            if values.len() < 3 {
+                                outcome.triangles_unfilled += 1;
+                                return None;
+                            }
+                            let mean = values.iter().sum::<f64>() / 3.0;
+                            let (lo, _, hi) = fills.transformed_range();
+                            if fills.out_of_range() == Some(OutOfRange::Clip)
+                                && !(mean >= lo.min(hi) && mean <= lo.max(hi))
+                            {
+                                outcome.triangles_unfilled += 1;
+                                return None;
+                            }
+                            fills.transformed_color(mean)
+                        } else {
+                            fallback_color.to_string()
+                        };
+                        let (piece, clipped) = clip_to_box(corners, half);
+                        if piece.len() < 3 {
+                            outcome.triangles_outside += 1;
                             return None;
                         }
-                        let mean = values.iter().sum::<f64>() / 3.0;
-                        let (lo, _, hi) = fills.transformed_range();
-                        if fills.out_of_range() == Some(OutOfRange::Clip)
-                            && !(mean >= lo.min(hi) && mean <= lo.max(hi))
-                        {
-                            outcome.triangles_unfilled += 1;
-                            return None;
+                        if clipped {
+                            outcome.triangles_clipped += 1;
+                            cut = true;
                         }
-                        fills.transformed_color(mean)
-                    } else {
-                        fallback_color.to_string()
+                        outcome.triangles_drawn += 1;
+                        let [a, b, c] = corners;
+                        let (u, v) = (
+                            [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+                            [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+                        );
+                        let n = [
+                            u[1] * v[2] - u[2] * v[1],
+                            u[2] * v[0] - u[0] * v[2],
+                            u[0] * v[1] - u[1] * v[0],
+                        ];
+                        // A height field's triangle has a footprint: its normal is never level.
+                        let up = if n[2] < 0.0 { -1.0 } else { 1.0 };
+                        let underside = match scene.shading {
+                            Shading::FlatV1 => colour.clone(),
+                            Shading::TwoSidedV1 => {
+                                crate::fill::shade(&colour, &theme.colors.text, UNDERSIDE_SHADE)
+                            }
+                        };
+                        Some(Triangle {
+                            piece,
+                            colour,
+                            underside,
+                            normal: [up * n[0], up * n[1], up * n[2]],
+                        })
                     };
-                    let (piece, clipped) = clip_to_box(corners, half);
-                    if piece.len() < 3 {
-                        outcome.triangles_outside += 1;
-                        return None;
-                    }
-                    if clipped {
-                        outcome.triangles_clipped += 1;
-                        cut = true;
-                    }
-                    outcome.triangles_drawn += 1;
-                    let [a, b, c] = corners;
-                    let (u, v) = (
-                        [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
-                        [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
-                    );
-                    let n = [
-                        u[1] * v[2] - u[2] * v[1],
-                        u[2] * v[0] - u[0] * v[2],
-                        u[0] * v[1] - u[1] * v[0],
-                    ];
-                    // A height field's triangle has a footprint: its normal is never level.
-                    let up = if n[2] < 0.0 { -1.0 } else { 1.0 };
-                    let underside = match scene.shading {
-                        Shading::FlatV1 => colour.clone(),
-                        Shading::TwoSidedV1 => crate::fill::shade(&colour, ink, UNDERSIDE_SHADE),
-                    };
-                    Some(Triangle {
-                        piece,
-                        colour,
-                        underside,
-                        normal: [up * n[0], up * n[1], up * n[2]],
-                    })
-                };
                 let lower = triangle([p00, p10, p11], [(0, 0), (1, 0), (1, 1)]);
                 let upper = triangle([p00, p01, p11], [(0, 0), (0, 1), (1, 1)]);
                 column.push(Some(Cell {
@@ -780,7 +788,7 @@ pub(crate) fn draw(
 ) -> Result<Drawn, String> {
     let colors = &theme.colors;
     let ty = &theme.typography;
-    let model = model(figure, scene, fills, fallback_color, &colors.text)?;
+    let model = model(figure, scene, fills, fallback_color, theme)?;
     let (maps, half, ticks) = (&model.maps, model.half, &model.ticks);
     let view = View::of(scene);
     let margin = 4.0 * ty.tick + 2.0 * ty.axis_title;

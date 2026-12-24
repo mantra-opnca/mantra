@@ -4,6 +4,13 @@
       "additionalProperties": false,
       "description": "One row of `mantra project figures`.",
       "properties": {
+        "bindings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SourceRule"
+          },
+          "description": "The sources the figure's rendering bound to other runs (`render-plotset --bind`).",
+          "type": "object"
+        },
         "builder": {
           "type": "string"
         },
@@ -86,6 +93,87 @@
           "const": "html",
           "description": "One self-contained page with an interactive 3-D scene (issue #361).",
           "type": "string"
+        }
+      ]
+    },
+    "SourceRule": {
+      "description": "Where a plot's run comes from. A pinned rule names one run for good; a query is resolved when\nthe plotset is rendered, and the figure records the run it gave.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A run, by id (`run-...`).",
+          "properties": {
+            "kind": {
+              "const": "run",
+              "type": "string"
+            },
+            "run": {
+              "description": "The run's id; it must be in the project when the plotset is recorded.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "run"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The run an attempt recorded, by attempt id.",
+          "properties": {
+            "attempt": {
+              "description": "The attempt's id; it must be in the project, with a run, when the plotset is recorded.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "attempt",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "attempt"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The run or attempt a ref names when the plotset is rendered.",
+          "properties": {
+            "kind": {
+              "const": "ref",
+              "type": "string"
+            },
+            "name": {
+              "description": "The ref's name, resolved when the plotset is rendered.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The attempt of an analysis that ended last with a run recorded, when the plotset is\nrendered (`an:` id or a ref name of one).",
+          "properties": {
+            "analysis": {
+              "description": "The analysis, by `an:` id or a ref name of one.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "latest",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "analysis"
+          ],
+          "type": "object"
         }
       ]
     }

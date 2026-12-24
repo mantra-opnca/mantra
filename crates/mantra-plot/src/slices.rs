@@ -288,6 +288,7 @@ pub fn exploration_surface(
                     breaks: None,
                     steps: None,
                     out_of_range: None,
+                    numbers: None,
                 });
             }
             if view != SurfaceView::Tiles {

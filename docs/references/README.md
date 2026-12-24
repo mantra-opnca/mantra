@@ -460,6 +460,7 @@ Commands, and values of method-selecting flags, that run no published method of 
 | Command | Value | Why |
 | --- | --- | --- |
 | `bind-data` |  | binds a tabular data file to an event document; data plumbing |
+| `generate-events` |  | draws covariates from declared textbook laws, redrawn within their bounds; no published method |
 | `validate-data` |  | checks an event document against its contract |
 | `compose` |  | composes model packages (MANTRA's grammar operation) |
 | `compose-rebind-events` |  | rebinds an event document to a composed package |
@@ -491,6 +492,7 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `project record-attempt` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project materialize` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project verify` |  | modeling-project store operations (records, comparisons, decisions, figures) |
+| `project find` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project ls` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project compare` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project decide` |  | modeling-project store operations (records, comparisons, decisions, figures) |
@@ -510,6 +512,7 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `project validate-plotset` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project add-plotset` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project render-plotset` |  | modeling-project store operations (records, comparisons, decisions, figures) |
+| `project starter-kinds` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project starter-plotset` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project figures` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project figure-status` |  | modeling-project store operations (records, comparisons, decisions, figures) |

@@ -45,6 +45,10 @@ impl Frontend for Guarded<'_> {
         self.reporter.warning(message);
     }
 
+    fn completed(&self, completion: &crate::outcome::Completion) {
+        self.inner.completed(completion);
+    }
+
     fn note(&self, text: &str) {
         self.reporter.before_print(false);
         self.inner.note(text);

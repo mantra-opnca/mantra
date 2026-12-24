@@ -6,6 +6,7 @@
 
 use mantra_plot_spec::theme::{parse_hex, resolve, Theme};
 use mantra_plot_spec::SeriesRole;
+use serde_json::json;
 
 fn linear(c: u8) -> f64 {
     let c = c as f64 / 255.0;
@@ -299,4 +300,49 @@ fn the_ink_that_cases_a_stroke_coloured_by_value_stands_out_where_a_palette_end_
     );
     let middle = &light.palette.diverging[light.palette.diverging.len() / 2];
     assert!(contrast(middle, &light.colors.panel) < 1.5);
+}
+
+#[test]
+fn a_number_format_is_written_only_where_declared_and_checked_by_member() {
+    use mantra_plot_spec::{NumberFormat, Scale};
+    // Neither the theme's default nor a scale without one is written, so no recorded digest moves.
+    let light = Theme::light();
+    let value = serde_json::to_value(&light).unwrap();
+    assert!(value.get("numbers").is_none());
+    let scale = serde_json::to_value(Scale::continuous("x")).unwrap();
+    assert_eq!(scale, json!({"kind": "continuous", "label": "x"}));
+    let same = resolve(&light, &[json!({"numbers": {"scientific_from": 1e5}})]).unwrap();
+    assert_eq!(same.digest, light.digest());
+    let changed = resolve(&light, &[json!({"numbers": {"trailing_zeros": true}})]).unwrap();
+    assert_ne!(changed.digest, light.digest());
+    // A later patch changes the digit rule whole: the count and what it counts are one object.
+    let digits = |rule: &str| json!({"numbers": {"digits": {"rule": rule, "count": 3}}});
+    let twice = resolve(&light, &[digits("fixed"), digits("significant")]).unwrap();
+    assert_eq!(
+        serde_json::to_value(&twice.theme.numbers).unwrap()["digits"],
+        json!({"rule": "significant", "count": 3})
+    );
+    let refused =
+        |numbers: serde_json::Value| resolve(&light, &[json!({"numbers": numbers})]).unwrap_err();
+    assert_eq!(
+        refused(
+            json!({"digits": {"rule": "significant", "count": 0}, "scientific_below": 10.0, "scientific_from": 1.0, "thousands": "."})
+        ),
+        [
+            "numbers.digits.count: 0 is not from 1 to 15",
+            "numbers.scientific_below: 10 is above scientific_from, 1",
+            "numbers.thousands: `.` would read as part of the number",
+        ]
+    );
+    assert_eq!(
+        refused(
+            json!({"digits": {"rule": "fixed", "count": 13}, "scientific_below": -1.0, "scientific_from": 0.0})
+        ),
+        [
+            "numbers.digits.count: 13 is not from 0 to 12",
+            "numbers.scientific_below: -1 is not zero or more",
+            "numbers.scientific_from: 0 is not positive",
+        ]
+    );
+    assert_eq!(NumberFormat::default().problems(), Vec::<String>::new());
 }

@@ -172,7 +172,9 @@ With `--resume DIR` (issue #304, `docs/extended-inference.md` "Checkpoints"):
 - a pipeline with no such stage refuses the flag.
 
 The default uncertainty is computed for the authoritative stage alone, by its structure's own
-provider. Where it ends in a named error, the stage's fit is kept with `uncertainty_unavailable`
+provider. A first-order stage's result also carries its own law's. `--no-uncertainty` leaves both
+out, and the first-order result records why (`uncertainty_not_requested`, issue #475). A project
+that runs a pipeline as steps keeps a first-order stage's own the same way. Where it ends in a named error, the stage's fit is kept with `uncertainty_unavailable`
 naming it and the bundle is `partial` with the failure counted (issue #323). The bundle holds the request, the result and each stage's result (`stage-<id>.json`, kind
 `fit_stage_result`), and each posterior stage's draws (`stage-<id>-posterior-draws.ndjson`, kind
 `posterior_draws`, moved out of the stage's result and checked against the digest it records). A

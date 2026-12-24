@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 pub mod aggregate_cli;
 pub mod attribution;
 mod benchmark_fit_cli;
+pub mod build_identity;
 mod causal_er_cli;
 pub mod decomposition_cli;
 mod design_mie_be_cli;
@@ -31,6 +32,7 @@ pub mod jobs_cli;
 mod mie_be_cli;
 pub mod model_cli;
 mod nca_cli;
+pub mod outcome;
 pub mod plot_cli;
 mod posterior_cli;
 pub mod postre_cli;
@@ -208,6 +210,7 @@ impl Command {
     fn invocation(&self) -> (&'static str, bool) {
         match self {
             Command::BindData { output, .. } => ("bind-data", output.is_none()),
+            Command::GenerateEvents { output, .. } => ("generate-events", output.is_none()),
             Command::ValidateData { output, .. } => ("validate-data", output.is_none()),
             Command::InspectModel { output, .. } => ("inspect-model", output.is_none()),
             Command::SpatialRefinement { output, .. } => ("spatial-refinement", output.is_none()),
@@ -1177,6 +1180,31 @@ enum Command {
         /// Where the normalized CSV that profile binds is written; its row k is the source's row k.
         #[arg(long, requires = "adppk_request")]
         normalized_output: Option<PathBuf>,
+    },
+    /// Generates the events of a virtual population from a declared request (issue #470,
+    /// `docs/virtual-population-events.md`): arms of subjects with their dosing and sampling, and
+    /// covariates drawn from a distribution (by the level of another, or correlated), resampled
+    /// as whole subjects, fixed, or spread evenly over a range. The events are an ordinary event
+    /// document, read by `simulate`, `design` and every other command; the report has the seed,
+    /// the generator and each covariate's realised summary. Each draw is keyed by the seed, the
+    /// subject and the covariate, so the same request gives the same events everywhere. Whatever
+    /// the request leaves open is refused, never defaulted.
+    GenerateEvents {
+        /// The `mantra.virtual-population-request/v1alpha1`.
+        request: PathBuf,
+        /// The model the events are for: every covariate it reads has to be supplied with a
+        /// compatible type and unit, and it has to accept each dose and declare each endpoint.
+        #[arg(long)]
+        model: Option<PathBuf>,
+        /// The event document whose subjects the `resampled` covariates are drawn from.
+        #[arg(long)]
+        resample_from: Option<PathBuf>,
+        /// Where the events are written; stdout without it.
+        #[arg(long)]
+        output: Option<PathBuf>,
+        /// Where the `mantra.virtual-population-report/v1alpha1` is written.
+        #[arg(long)]
+        report_output: Option<PathBuf>,
     },
     /// Validates a canonical event document and prints it compiled: the population per subject,
     /// every record in its total order with its state (dose, observed, censored, missing,
@@ -2252,7 +2280,10 @@ enum Command {
         /// `--uncertainty-draws`.
         #[arg(long)]
         uncertainty_d_ofv: bool,
-        /// Skip the uncertainty step: the result's `uncertainty` is null.
+        /// Leave the parameter uncertainty out of the result: `uncertainty` is null, or, for a
+        /// first-order fit, absent with `uncertainty_not_requested` saying why. A stage that
+        /// computes no parameter uncertainty (iterative two-stage, SAEM, importance sampling,
+        /// variational, posterior sampling, NPAG) is the same with and without it.
         #[arg(long)]
         no_uncertainty: bool,
         /// Issue #199: holds selected structural/residual parameters or whole/diagonal-sub-block
@@ -2491,8 +2522,9 @@ enum Command {
         /// A `mantra.held-parameter-request/v1alpha1` document, applied to every stage.
         #[arg(long)]
         held_request: Option<PathBuf>,
-        /// Skip the uncertainty of the authoritative stage, which is otherwise computed for that
-        /// stage alone.
+        /// Leave out every parameter uncertainty: the authoritative stage's, which is otherwise
+        /// computed for that stage alone, and each first-order stage's own, whose result then
+        /// says why in `uncertainty_not_requested`.
         #[arg(long)]
         no_uncertainty: bool,
         #[arg(long)]
@@ -2654,7 +2686,9 @@ enum Command {
     /// Prints the command catalog as JSON (`mantra.command-spec/v1alpha1`, issue #430): the
     /// global flags, then every subcommand (a group's leaves by two words) with its
     /// positionals and flags, their action, arity, defaults, accepted values, value type, help
-    /// and the documents a path reads. Read from the parser itself; the R package generates its
+    /// and the documents a path reads. `build` names the commit, the state of its tree and the
+    /// features the binary was built with, and `surface` is a digest of the commands and
+    /// arguments alone (`mantra --version --verbose` prints both). Read from the parser itself; the R package generates its
     /// functions from the same catalog, and an adapter can list MANTRA's commands from it.
     Commands,
     /// Credit for the published methods MANTRA implements (issue #427,
@@ -3362,10 +3396,52 @@ fn bind_adppk(
     ctx.write_json(document, outputs.events)
 }
 
+/// `generate-events` (issue #470).
+fn generate_events(
+    ctx: &Ctx<'_>,
+    request: &Path,
+    model: Option<&Path>,
+    resample_from: Option<&Path>,
+    output: Option<&Path>,
+    report_output: Option<&Path>,
+) -> Result<()> {
+    use engine::virtual_population::{generate_events, CheckedModel, VirtualPopulationRequest};
+    let request: VirtualPopulationRequest = read_json(request)?;
+    let model = model
+        .map(|path| -> Result<_> {
+            let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
+            let package = model::load_model_package(&bytes)
+                .map_err(anyhow::Error::msg)?
+                .package;
+            let checked = CheckedModel {
+                id: package.scientific_model.id.0.clone(),
+                semantic_hash: package.semantic_hash().map_err(anyhow::Error::msg)?,
+            };
+            Ok((package.compile().map_err(anyhow::Error::msg)?, checked))
+        })
+        .transpose()?;
+    let source = resample_from.map(load_events).transpose()?;
+    let made = generate_events(
+        &request,
+        model
+            .as_ref()
+            .map(|(plan, checked)| (plan, checked.clone())),
+        source.as_ref().map(|loaded| &loaded.document),
+    )
+    .map_err(anyhow::Error::msg)?;
+    if let Some(path) = report_output {
+        ctx.write_json(&made.report, Some(path))?;
+    }
+    ctx.write_json(&made.events, output)
+}
+
 fn load_events(path: &Path) -> Result<data::EventLoadResult> {
     let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
     data::load_event_document(&bytes).map_err(anyhow::Error::msg)
 }
+
+/// What a first-order result records in place of its uncertainty under the flag (issue #475).
+const NO_UNCERTAINTY_REASON: &str = "the run asked for no parameter uncertainty (--no-uncertainty)";
 
 /// The `--population-objective` values a population evaluation takes (issue #305): the
 /// evaluable objectives of the one catalog (issue #339).
@@ -3713,7 +3789,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 137] = [
+        let cases: [(&str, &[&str]); 140] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4203,6 +4279,18 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 &["validation/project/fixtures/jobs/request_preview.json"],
             ),
             (
+                "command-outcome.schema.json",
+                &["validation/project/fixtures/command_outcome.json"],
+            ),
+            (
+                "virtual-population-request.schema.json",
+                &["crates/mantra-cli/tests/fixtures/virtual_population.request.json"],
+            ),
+            (
+                "virtual-population-report.schema.json",
+                &["crates/mantra-cli/tests/fixtures/virtual_population.report.json"],
+            ),
+            (
                 "job-remote.schema.json",
                 &["validation/remote_execution/fixtures/job_remote.json"],
             ),
@@ -4396,6 +4484,9 @@ pub trait Frontend {
     fn warning(&self, message: &str);
     /// The environment a run bundle records.
     fn environment(&self) -> bundle::BundleEnvironment;
+    /// Told once, as a command ends without an error, what its result carries (issue #464):
+    /// [`outcome::recorded`] listens. The default ignores it.
+    fn completed(&self, _completion: &outcome::Completion) {}
     /// A line for a person that is neither the result nor a warning (issue #336: `mantra model
     /// --summary`). The binary prints it on stderr; the default drops it, so a binding's or the
     /// explorer's capture of a command is unchanged.
@@ -4721,6 +4812,7 @@ impl Ctx<'_> {
                 bundle::format_utc_rfc3339(std::time::SystemTime::now()),
             )
             .map_err(anyhow::Error::msg)?;
+            self.progress.bundle(published.manifest.status);
             self.progress
                 .artifact(&project.join(mantra_api::project::layout::manifest_path(
                     mantra_api::project::layout::RUNS_DIR,
@@ -4731,6 +4823,7 @@ impl Ctx<'_> {
         let manifest = builder
             .write_atomically(directory, overwrite)
             .map_err(anyhow::Error::msg)?;
+        self.progress.bundle(manifest.status);
         self.progress.artifact(directory);
         Ok(manifest)
     }
@@ -5254,6 +5347,9 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
         Ok(Exit::Failure) => progress::Outcome::Failed("the command reported a failure".into()),
         Err(error) => progress::Outcome::Failed(error.to_string()),
     });
+    if outcome.is_ok() {
+        frontend.completed(&reporter.completion());
+    }
     outcome
 }
 
@@ -5283,6 +5379,22 @@ fn run(
         preview,
     };
     match cli.command {
+        Command::GenerateEvents {
+            request,
+            model,
+            resample_from,
+            output,
+            report_output,
+        } => {
+            generate_events(
+                ctx,
+                &request,
+                model.as_deref(),
+                resample_from.as_deref(),
+                output.as_deref(),
+                report_output.as_deref(),
+            )?;
+        }
         Command::BindData {
             source,
             binding,
@@ -8983,6 +9095,8 @@ fn run(
                         held: held_request_document.as_ref(),
                         uncertainty: if iterative {
                             "none: a recovery stage computes no parameter uncertainty".to_string()
+                        } else if no_uncertainty {
+                            "none (--no-uncertainty)".to_string()
                         } else {
                             "the same law's Fisher information, in the stage result".to_string()
                         },
@@ -9014,6 +9128,9 @@ fn run(
                     )
                 })
                 .map_err(anyhow::Error::msg)?;
+                if no_uncertainty {
+                    stage.omit_own_uncertainty(NO_UNCERTAINTY_REASON);
+                }
                 let failures = stage.header.standing.failed_subjects;
                 ctx.progress.failures("failed_subjects", failures);
                 if let Some(ref bundle_dir) = bundle {
@@ -9529,6 +9646,13 @@ fn run(
                 })
                 .map_err(anyhow::Error::msg)?
             };
+            if no_uncertainty {
+                for stage in &mut result.stages {
+                    if let fit::pipeline::StageOutcome::Ran { result } = &mut stage.outcome {
+                        result.omit_own_uncertainty(NO_UNCERTAINTY_REASON);
+                    }
+                }
+            }
             let uncertainty_request_document = (!no_uncertainty)
                 .then(|| parameter_uncertainty_request(None, None, false))
                 .transpose()?;
@@ -10537,10 +10661,13 @@ pub fn command_spec() -> Value {
             commands.push(entry(command.get_name().to_string(), command));
         }
     }
+    let global = arguments(&root, true);
     json!({
         "schema_version": COMMAND_SPEC_SCHEMA,
         "version": env!("CARGO_PKG_VERSION"),
-        "global": arguments(&root, true),
+        "build": build_identity::BuildIdentity::of_this_build(),
+        "surface": build_identity::surface_digest(&global, &commands),
+        "global": global,
         "commands": commands,
     })
 }
@@ -10562,6 +10689,12 @@ pub mod command_spec_types {
         pub schema_version: String,
         /// The `mantra` version the catalog was read from.
         pub version: String,
+        /// The build it was read from.
+        pub build: crate::build_identity::BuildIdentity,
+        /// `sha256:<hex>` of the command surface: each command's name, result and arguments (id,
+        /// flag, position, action, arity, type, defaults, accepted values), and none of the help,
+        /// credits, version or build. Two builds with one digest take the same command lines.
+        pub surface: String,
         /// The global flags every command takes.
         pub global: Vec<ArgumentSpec>,
         /// Every subcommand; a group's leaves by two words (`project init`).
@@ -10617,7 +10750,8 @@ pub mod command_spec_types {
         pub default_values: Vec<String>,
         pub possible_values: Vec<String>,
         pub help: Option<String>,
-        /// For a path: the catalog keys of the documents it reads.
+        /// The catalog keys of the documents it reads: from a path, or for a `string` from its
+        /// text or `@FILE`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub documents: Option<Vec<String>>,
         /// For a path that is not a document: what it is.
@@ -10628,24 +10762,30 @@ pub mod command_spec_types {
 
 /// Each path argument's registered contracts (issue #384): `documents` lists the catalog keys it
 /// reads (`mantra document show --schema KEY` explains each), or `not_a_document` says what else
-/// the path is (an output, a directory, a result another command wrote, ...).
+/// the path is (an output, a directory, a result another command wrote, ...). An argument that
+/// takes a document as text (`project transform --op`, issue #468) has `documents` too.
 fn with_documents(command: &str, mut arguments: Vec<Value>) -> Vec<Value> {
     let Ok(catalog) = document_catalog::catalog() else {
         return arguments;
     };
     for argument in &mut arguments {
-        if argument["value_type"] != "path" {
-            continue;
-        }
+        let is_path = argument["value_type"] == "path";
         let id = argument["id"].as_str().unwrap_or_default().to_string();
         let keys: Vec<&str> = catalog
             .entries()
             .iter()
-            .filter(|entry| entry.consumers.iter().any(|c| c.matches(command, &id)))
+            .filter(|entry| {
+                entry.consumers.iter().any(|c| {
+                    // A `*` row is of paths; text that holds a document is named by its command.
+                    c.matches(command, &id) && (is_path || c.command != "*")
+                })
+            })
             .map(|entry| entry.key.as_str())
             .collect();
         if !keys.is_empty() {
             argument["documents"] = json!(keys);
+        } else if !is_path {
+            continue;
         } else if let Some(category) = document_adapters::not_a_document(command, &id) {
             argument["not_a_document"] = json!(category);
         }
@@ -10937,6 +11077,7 @@ mod tests {
             "project materialize",
             "project verify",
             "project ls",
+            "project find",
             "project show",
             "project compare",
             "project decide",
@@ -10949,6 +11090,7 @@ mod tests {
             "project extract",
             "project lineage",
             "project stale",
+            "project starter-kinds",
         ] {
             assert!(names.contains(&leaf), "{leaf} missing from {names:?}");
         }

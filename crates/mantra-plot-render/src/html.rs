@@ -136,7 +136,7 @@ fn frame_payload(
     let scene = figure.scene.as_ref().expect("a scene is checked first");
     let fills = Fills::new(figure, &theme.theme);
     let fallback = layout::surface_fallback_colour(&theme.theme);
-    let model = surface::model(figure, scene, &fills, &fallback, &theme.theme.colors.text)
+    let model = surface::model(figure, scene, &fills, &fallback, &theme.theme)
         .map_err(|m| RenderError::Invalid(vec![m]))?;
     let view = surface::View::of(scene);
     // The ticker and a per-frame rescale are the page's own lines, not notes.
@@ -572,8 +572,15 @@ pub fn render_html(
             escape(id)
         ));
     }
+    // A theme that leaves the title off the canvas leaves it off the page too; the document's
+    // title and the viewer's description still name the figure.
+    let heading = if t.titles.figure {
+        format!("<h1>{title}</h1>\n")
+    } else {
+        String::new()
+    };
     html.push_str(&format!(
-        "<title>{title}</title>\n<style>\n{VIEWER_CSS}</style>\n</head>\n<body>\n<main class=\"mantra-figure\">\n<h1>{title}</h1>\n"
+        "<title>{title}</title>\n<style>\n{VIEWER_CSS}</style>\n</head>\n<body>\n<main class=\"mantra-figure\">\n{heading}"
     ));
     // The viewer, shown by its script.
     html.push_str(

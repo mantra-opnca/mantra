@@ -168,7 +168,10 @@ objective has no Laplace blocks; the declaration says so). Since issue #222 it c
 estimate's uncertainty from the law's own Fisher information (`docs/lower-laplace.md`), over every
 coordinate of the law: on an occasion- or period-level plan Pi's and Rho's log-Cholesky coordinates
 too, after Omega's, with each Pi and Rho cell summarized on its natural scale (issue #319); `mantra fit`
-refuses a marginal fit's uncertainty options (request, draws, dOFV) on it. It still carries boundary diagnostics: Omega near singular, pivot-floor
+refuses a marginal fit's uncertainty options (request, draws, dOFV) on it. `--no-uncertainty`, on
+`mantra fit` or on `fit-pipeline` for its first-order stages, leaves the section out and records
+why in `uncertainty_not_requested` (issue #475); nothing else in the result changes. The other
+recovery stages compute no parameter uncertainty, so the flag changes nothing in theirs. It still carries boundary diagnostics: Omega near singular, pivot-floor
 refusals, and a variance or residual scale whose coordinate the Fisher does not inform in chart
 units, which is collapsed.
 

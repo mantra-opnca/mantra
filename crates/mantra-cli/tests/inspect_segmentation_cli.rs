@@ -109,7 +109,81 @@ fn a_subject_past_the_cap_and_a_model_without_the_block_are_refused() {
 /// recompiled the fitted package without the binding and lost its uncertainty).
 #[test]
 fn a_segmented_fit_reading_a_series_covariate_reports_its_uncertainty() {
-    let dir = std::env::temp_dir().join(format!("mantra-segmented-series-{}", std::process::id()));
+    let fit = series_covariate_fit(
+        "fixed",
+        serde_json::json!({"kind": "fixed", "probabilities": [0.5, 0.5]}),
+    );
+    assert!(coordinates(&fit).iter().any(|c| c == "THETA"));
+}
+
+fn coordinates(fit: &serde_json::Value) -> Vec<String> {
+    serde_json::from_value(fit["uncertainty"]["coordinates"].clone()).unwrap()
+}
+
+/// A fitted count law (issue #458) moves off its start and the fit keeps its uncertainty report,
+/// inside the simplex and on a face; the report's coordinates are those of the law's support.
+/// Fails under: the fitted law compared with the source's as if it were structure.
+#[test]
+fn a_fitted_count_law_keeps_the_uncertainty_report_inside_the_simplex_and_on_a_face() {
+    let law = serde_json::json!({"kind": "truncated_categorical", "initial": [0.6, 0.4]});
+    let inside = series_covariate_fit("fitted-law", law);
+    let probabilities: Vec<f64> =
+        serde_json::from_value(inside["report"]["count_probabilities"].clone()).unwrap();
+    assert!(
+        probabilities.iter().all(|p| *p > 0.01) && (probabilities[0] - 0.6).abs() > 1e-3,
+        "{probabilities:?}"
+    );
+    let fixed = series_covariate_fit(
+        "fixed-law",
+        serde_json::json!({"kind": "fixed", "probabilities": [0.5, 0.5]}),
+    );
+    // One coordinate for the two counts' law.
+    assert_eq!(coordinates(&inside).len(), coordinates(&fixed).len() + 1);
+
+    // Three subjects whose three counts end on a vertex.
+    let dir = std::env::temp_dir().join(format!("mantra-segmented-face-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let fixtures = root().join("validation/segmented_iov/fixtures");
+    let mut model: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixtures.join("iv.model.json")).unwrap()).unwrap();
+    model["scientific_model"]["random_effects"][1]["level"]["inferred_occasion"]["count_law"] =
+        serde_json::json!({"kind": "truncated_categorical", "initial": [0.5, 0.3, 0.2]});
+    let model_path = dir.join("model.json");
+    std::fs::write(&model_path, serde_json::to_vec(&model).unwrap()).unwrap();
+    let output = run(&[
+        "fit",
+        model_path.to_str().unwrap(),
+        "validation/segmented_iov/fixtures/iv.events.json",
+        "--segmentation-request",
+        "validation/segmented_iov/fixtures/iv.segmentation-request.json",
+    ]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    let face: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(face["converged"], true);
+    assert!(
+        face["uncertainty_unavailable"].is_null(),
+        "{}",
+        face["uncertainty_unavailable"]
+    );
+    let law: Vec<f64> =
+        serde_json::from_value(face["report"]["count_probabilities"].clone()).unwrap();
+    assert!(law.contains(&0.0), "{law:?}");
+    let support = law.iter().filter(|p| **p > 0.0).count();
+    let law_coordinates = coordinates(&face)
+        .iter()
+        .filter(|c| c.starts_with("segment_count_log_ratio"))
+        .count();
+    assert_eq!(law_coordinates, support - 1, "{:?}", coordinates(&face));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The fit of the series-covariate study under one count law.
+fn series_covariate_fit(name: &str, count_law: serde_json::Value) -> serde_json::Value {
+    let dir = std::env::temp_dir().join(format!(
+        "mantra-segmented-series-{name}-{}",
+        std::process::id()
+    ));
     std::fs::create_dir_all(&dir).unwrap();
     let model = serde_json::json!({
         "schema_version": "mantra.model-package/v1alpha5",
@@ -125,7 +199,7 @@ fn a_segmented_fit_reading_a_series_covariate_reports_its_uncertainty() {
                 {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]},
                 {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[0.09]], "level": {"inferred_occasion": {
                     "max_breakpoints": 1,
-                    "count_law": {"kind": "fixed", "probabilities": [0.5, 0.5]},
+                    "count_law": count_law,
                     "location_law": {"kind": "uniform_over_admissible_cut_sets"},
                     "inadmissible_count": "error"
                 }}}
@@ -231,12 +305,8 @@ fn a_segmented_fit_reading_a_series_covariate_reports_its_uncertainty() {
         "{}",
         fit["uncertainty_unavailable"]
     );
-    assert!(fit["uncertainty"]["coordinates"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|c| c == "THETA"));
     std::fs::remove_dir_all(&dir).ok();
+    fit
 }
 
 /// Stage 3 (`--ordered-time`, issue #293): every count of every subject is reported with its

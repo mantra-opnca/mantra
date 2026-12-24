@@ -381,6 +381,7 @@ pub fn correlation(
             transform: crate::Transform::Linear,
             limits: Some([-1.0, 1.0]),
             breaks: Some(vec![-1.0, -0.5, 0.0, 0.5, 1.0]),
+            numbers: None,
         },
         Scale::Discrete {
             label: "".into(),

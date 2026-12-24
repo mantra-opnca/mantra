@@ -153,6 +153,7 @@ fn limits(label: &str, transform: Transform, limits: [f64; 2]) -> Scale {
         limits: Some(limits),
         breaks: None,
         reverse: false,
+        numbers: None,
     }
 }
 

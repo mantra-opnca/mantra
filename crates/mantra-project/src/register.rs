@@ -122,7 +122,66 @@ pub fn register_data(
     };
     check_derivation(store, derived_from.as_ref())?;
     let payload = store.publish_object(bytes)?;
-    record_data_artifact(store, payload, kind, events, derived_from, recorder)
+    record_data_artifact(store, payload, kind, events, derived_from, None, recorder)
+}
+
+/// Records the events of a virtual population with the request and report they came with (issue
+/// #470). The report is held to both: it names the request's hash and the events' fingerprint.
+pub fn register_generated_events(
+    store: &Store,
+    events: &[u8],
+    request: &[u8],
+    report: &[u8],
+    recorder: &Recorder,
+) -> Result<DataArtifact> {
+    use mantra_engine::virtual_population::{VirtualPopulationReport, VirtualPopulationRequest};
+    // Holds off a collection until what this reads is named by what it writes.
+    let _guard = store.publication_guard()?;
+    let summary = summarize_events(events)?;
+    let read_request: VirtualPopulationRequest = serde_json::from_slice(request)
+        .map_err(|e| StoreError::Invalid(format!("virtual population request: {e}")))?;
+    let read_report: VirtualPopulationReport = serde_json::from_slice(report)
+        .map_err(|e| StoreError::Invalid(format!("virtual population report: {e}")))?;
+    let request_hash = mantra_data::canonical_hash(&read_request)
+        .map_err(|e| StoreError::Invalid(e.to_string()))?;
+    if read_report.request_hash != request_hash {
+        return Err(StoreError::Invalid(
+            "the report is of another request: its request_hash is not this one's".into(),
+        ));
+    }
+    if read_report.events_fingerprint != summary.semantic_fingerprint {
+        return Err(StoreError::Invalid(
+            "the report is of other events: its events_fingerprint is not these events'".into(),
+        ));
+    }
+    let request = register_data(
+        store,
+        request,
+        DataKind::VirtualPopulationRequest,
+        None,
+        recorder,
+    )?;
+    let report = register_data(
+        store,
+        report,
+        DataKind::VirtualPopulationReport,
+        None,
+        recorder,
+    )?;
+    let generated_from = Some(DataGeneration {
+        request: request.data_id,
+        report: report.data_id,
+    });
+    let payload = store.publish_object(events)?;
+    record_data_artifact(
+        store,
+        payload,
+        DataKind::CanonicalEvents,
+        Some(summary),
+        None,
+        generated_from,
+        recorder,
+    )
 }
 
 /// `register_data` from a file. A source, binding or report payload is hashed and copied a
@@ -146,7 +205,7 @@ pub fn register_data_file(
     }
     check_derivation(store, derived_from.as_ref())?;
     let payload = store.publish_file(path, None)?;
-    record_data_artifact(store, payload, kind, None, derived_from, recorder)
+    record_data_artifact(store, payload, kind, None, derived_from, None, recorder)
 }
 
 fn summarize_events(bytes: &[u8]) -> Result<EventsSummary> {
@@ -191,6 +250,7 @@ fn record_data_artifact(
     kind: DataKind,
     events: Option<EventsSummary>,
     derived_from: Option<DataDerivation>,
+    generated_from: Option<DataGeneration>,
     recorder: &Recorder,
 ) -> Result<DataArtifact> {
     let artifact = DataArtifact {
@@ -200,6 +260,7 @@ fn record_data_artifact(
         payload,
         events,
         derived_from,
+        generated_from,
         recorded_at: recorder.recorded_at.clone(),
         agent: recorder.agent.clone(),
     }

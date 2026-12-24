@@ -36,7 +36,9 @@ mantra project add-model --project trial-project base.model.json --name base
 ```
 
 `add-data` stores the event document once and records the view that is all of it. Pass
-`--source CSV --binding PROFILE --report REPORT` to keep the bound source beside it. `add-model`
+`--source CSV --binding PROFILE --report REPORT` to keep the bound source beside it, or
+`--request REQUEST --report REPORT` for events that `mantra generate-events` made
+([`virtual-population-events.md`](virtual-population-events.md)). `add-model`
 without `--from` records a root, `created`, with no ancestor invented.
 
 Other cuts of the same data are views, recorded without copying anything:

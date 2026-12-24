@@ -1340,6 +1340,7 @@ pub fn add_contour_view(
         // The rule is on the scale (and its marks on the colour bar) only where a value is beyond
         // a limit; the statistics record it always.
         out_of_range: (dmin < limits[0] || dmax > limits[1]).then_some(request.out_of_range),
+        numbers: None,
     };
     let oob = match request.out_of_range {
         OutOfRange::Extend => "extend",

@@ -255,6 +255,7 @@ impl crate::Figure {
                     breaks: None,
                     steps: None,
                     out_of_range: None,
+                    numbers: z.numbers().cloned(),
                 });
             }
         }
@@ -444,25 +445,12 @@ fn range_of(
     out
 }
 
-fn with_limits(scale: &crate::Scale, limits: [f64; 2]) -> crate::Scale {
-    match scale {
-        crate::Scale::Continuous {
-            label,
-            unit,
-            transform,
-            breaks,
-            reverse,
-            ..
-        } => crate::Scale::Continuous {
-            label: label.clone(),
-            unit: unit.clone(),
-            transform: *transform,
-            limits: Some(limits),
-            breaks: breaks.clone(),
-            reverse: *reverse,
-        },
-        other => other.clone(),
+fn with_limits(scale: &crate::Scale, declared: [f64; 2]) -> crate::Scale {
+    let mut out = scale.clone();
+    if let crate::Scale::Continuous { limits, .. } = &mut out {
+        *limits = Some(declared);
     }
+    out
 }
 
 impl crate::Figure {

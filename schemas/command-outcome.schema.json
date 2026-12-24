@@ -1,0 +1,73 @@
+{
+  "$defs": {
+    "OutcomeStatus": {
+      "description": "How a command ended.",
+      "oneOf": [
+        {
+          "const": "success",
+          "description": "The command ran and wrote its result (exit status 0); `--help` and `--version` too.",
+          "type": "string"
+        },
+        {
+          "const": "partial",
+          "description": "The command ran and wrote its result (exit status 0), and the result is incomplete: the\nrun captured the failures counted in `failures`, or its run bundle's status is `partial`.",
+          "type": "string"
+        },
+        {
+          "const": "failure",
+          "description": "The command ran and wrote its report, and the report says its subject failed: a bundle\nthat does not verify, a check that does not pass (exit status 1), or a run bundle whose\nstatus is `failed`.",
+          "type": "string"
+        },
+        {
+          "const": "error",
+          "description": "The command gave no result: it was refused or stopped on an error, and `error` says why.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.command-outcome/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The outcome of one invocation.",
+  "properties": {
+    "error": {
+      "description": "The error and what caused it, outermost first; empty unless `status` is `error`.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "failures": {
+      "additionalProperties": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "description": "The captured failures the result carries, by kind (`failed_subjects`, ...).",
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "mantra.command-outcome/v1alpha1"
+    },
+    "status": {
+      "$ref": "#/$defs/OutcomeStatus"
+    },
+    "warnings": {
+      "description": "Each warning, as the binary prints it after `warning: `.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "status",
+    "failures",
+    "warnings",
+    "error"
+  ],
+  "title": "MANTRA command outcome",
+  "type": "object"
+}

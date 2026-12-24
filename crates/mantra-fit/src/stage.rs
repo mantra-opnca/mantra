@@ -594,6 +594,24 @@ impl StageResult {
         }
     }
 
+    /// Leaves out the uncertainty the stage computed for itself and records `reason` (issue #475).
+    /// Only a first-order stage does: a marginal stage's is a step of its caller, and no other
+    /// kind computes a parameter uncertainty.
+    pub fn omit_own_uncertainty(&mut self, reason: &str) {
+        match &mut self.payload {
+            StagePayload::FirstOrderGaussian(fit) => fit.omit_uncertainty(reason),
+            StagePayload::MarginalFit(_)
+            | StagePayload::StructuredFit(_)
+            | StagePayload::IterativeTwoStage(_)
+            | StagePayload::Saem(_)
+            | StagePayload::ImportanceEvaluation(_)
+            | StagePayload::ImportanceEm(_)
+            | StagePayload::Variational(_)
+            | StagePayload::PosteriorSample(_)
+            | StagePayload::SupportDistribution(_) => {}
+        }
+    }
+
     /// The importance-sampling evaluation this stage is, if it is one.
     pub fn importance_evaluation(&self) -> Option<&crate::ImportanceEvaluationResult> {
         match &self.payload {

@@ -199,6 +199,20 @@ pub struct InputArgument {
     /// The summary one of the plot's named `checks` wrote, by its name (issue #380).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary_of: Option<String>,
+    /// Written before the path as `LABEL=PATH`, for a flag that takes one (`plot ridgeline
+    /// --source`); absent is the path alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
+impl InputArgument {
+    /// `text` as the command line has it: after the label and `=` where the input has one.
+    pub fn labelled(&self, text: String) -> String {
+        match &self.label {
+            Some(label) => format!("{label}={text}"),
+            None => text,
+        }
+    }
 }
 
 /// One argument of a plot's command line: literal text, or an input.
@@ -212,8 +226,16 @@ pub enum PlotArgument {
 impl PlotArgument {
     /// The argument as a figure records it: text as it is, an input by its placeholder
     /// (`<source:fit>`, `<source:fit/model>`, `<document:vpc_request>`, `<summary>`), so the record
-    /// names no path of the machine that rendered it.
+    /// names no path of the machine that rendered it. A labelled input keeps its label
+    /// (`LABEL=<source:fit>`).
     pub fn placeholder(&self) -> String {
+        match self {
+            Self::Input(input) => input.labelled(self.unlabelled()),
+            Self::Text(text) => text.clone(),
+        }
+    }
+
+    fn unlabelled(&self) -> String {
         match self {
             Self::Text(text) => text.clone(),
             Self::Input(InputArgument {
@@ -319,6 +341,10 @@ pub struct PlotEntry {
     /// The builder's command line after its name (no `--output`): literal text and inputs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub arguments: Vec<PlotArgument>,
+    /// The plot's own base theme (issue #471), named as the plotset's `theme.base` is and pinned
+    /// as it is; absent is the plotset's. The plotset's patches still apply to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme_base: Option<String>,
     /// JSON merge patches applied after the plotset's own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub theme_patches: Vec<Value>,
@@ -479,6 +505,13 @@ fn argument_problems(
         if input.part.is_some() && input.source.is_none() {
             out.push(format!("{at}: `part` belongs to a source"));
         }
+        if input
+            .label
+            .as_ref()
+            .is_some_and(|label| label.is_empty() || label.contains('='))
+        {
+            out.push(format!("{at}: a label is not empty and holds no `=`"));
+        }
         if let Some(source) = &input.source {
             if !plotset.sources.contains_key(source) {
                 out.push(format!("{at}: no source `{source}` is declared"));
@@ -597,6 +630,15 @@ impl Plotset {
             }
             if let Some(size) = &plot.size {
                 out.extend(size.problems(&format!("{at}.size")));
+            }
+            if plot
+                .theme_base
+                .as_deref()
+                .is_some_and(|b| b.trim().is_empty())
+            {
+                out.push(format!(
+                    "{at}.theme_base: a built-in theme or a theme record"
+                ));
             }
             for patch in &plot.theme_patches {
                 if !patch.is_object() {
@@ -741,14 +783,15 @@ impl Plotset {
         if self.recorded_at.is_empty() || self.agent.is_none() {
             return Err("a recorded plotset has its time and agent".into());
         }
-        if Theme::built_in(&self.theme.base).is_none() {
-            IdKind::Theme.validate(&self.theme.base).map_err(|_| {
-                format!(
-                    "theme.base `{}` is neither a built-in ({}) nor a theme record's id",
-                    self.theme.base,
-                    Theme::BUILT_IN.join(", ")
-                )
-            })?;
+        for (at, base) in self.theme_bases() {
+            if Theme::built_in(base).is_none() {
+                IdKind::Theme.validate(base).map_err(|_| {
+                    format!(
+                        "{at} `{base}` is neither a built-in ({}) nor a theme record's id",
+                        Theme::BUILT_IN.join(", ")
+                    )
+                })?;
+            }
         }
         if let Some(earlier) = &self.supersedes {
             IdKind::Plotset.validate(earlier)?;
@@ -757,6 +800,22 @@ impl Plotset {
             }
         }
         Ok(())
+    }
+
+    /// Every base theme the plotset names with where it names it: its own, then each plot's.
+    pub fn theme_bases(&self) -> Vec<(String, &str)> {
+        let plots = self.plots.iter().enumerate().filter_map(|(i, plot)| {
+            let base = plot.theme_base.as_deref()?;
+            Some((format!("plots[{i}].theme_base"), base))
+        });
+        std::iter::once(("theme.base".to_string(), self.theme.base.as_str()))
+            .chain(plots)
+            .collect()
+    }
+
+    /// The base theme `plot` is drawn under: its own, else the plotset's.
+    pub fn theme_base_of<'a>(&'a self, plot: &'a PlotEntry) -> &'a str {
+        plot.theme_base.as_deref().unwrap_or(&self.theme.base)
     }
 
     /// The plot of this name.
@@ -781,17 +840,25 @@ pub fn prepare_plotset(
             problems.join("; ")
         )));
     }
-    if Theme::built_in(&plotset.theme.base).is_none() {
+    let pinned = |at: &str, base: &str| -> Result<String> {
+        if Theme::built_in(base).is_some() {
+            return Ok(base.to_string());
+        }
         let neither = || {
             invalid(format!(
-                "theme.base `{}` is neither a built-in ({}) nor a theme record of the project",
-                plotset.theme.base,
+                "{at} `{base}` is neither a built-in ({}) nor a theme record of the project",
                 Theme::BUILT_IN.join(", ")
             ))
         };
-        let id = store.resolve(&plotset.theme.base).map_err(|_| neither())?;
+        let id = store.resolve(base).map_err(|_| neither())?;
         store.theme(&id).map_err(|_| neither())?;
-        plotset.theme.base = id;
+        Ok(id)
+    };
+    plotset.theme.base = pinned("theme.base", &plotset.theme.base)?;
+    for (i, plot) in plotset.plots.iter_mut().enumerate() {
+        if let Some(base) = &plot.theme_base {
+            plot.theme_base = Some(pinned(&format!("plots[{i}].theme_base"), base)?);
+        }
     }
     for (name, rule) in &plotset.sources {
         match rule {
@@ -883,6 +950,11 @@ pub struct FigurePlot {
     pub plotset_id: String,
     pub plotset_name: String,
     pub plot: String,
+    /// The sources the rendering bound to another run than the plotset's rule gives
+    /// (`render-plotset --bind`, issue #466), each by the rule it was bound with; only those this
+    /// plot reads. A plot has one line of figures per set of bindings.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bindings: BTreeMap<String, SourceRule>,
 }
 
 /// The theme a figure was drawn under, resolved through its patches.
@@ -1122,22 +1194,23 @@ pub fn superseded_by(figures: &[FigureManifest]) -> BTreeMap<String, Vec<String>
     out
 }
 
-/// The current figure of a plot: the most recently recorded figure of a plot of that name in a
-/// plotset of that name that no figure supersedes.
+/// The current figure of a plot under `bindings`: the most recently recorded figure of a plot of
+/// that name, in a plotset of that name, drawn under the same source bindings (none: the
+/// plotset's own sources), that no figure supersedes.
 pub fn current_figure(
     store: &Store,
     plotset_name: &str,
     plot: &str,
+    bindings: &BTreeMap<String, SourceRule>,
 ) -> Result<Option<FigureManifest>> {
     let figures = all_figures(store)?;
     let later = superseded_by(&figures);
     Ok(figures
         .into_iter()
         .filter(|f| {
-            f.plotset
-                .as_ref()
-                .is_some_and(|p| p.plotset_name == plotset_name && p.plot == plot)
-                && !later.contains_key(&f.figure_id)
+            f.plotset.as_ref().is_some_and(|p| {
+                p.plotset_name == plotset_name && p.plot == plot && p.bindings == *bindings
+            }) && !later.contains_key(&f.figure_id)
         })
         .max_by(|a, b| {
             (a.recorded_at.as_str(), a.figure_id.as_str())
@@ -1197,6 +1270,23 @@ pub fn figure_of_bytes(
         }
     }
     Ok(None)
+}
+
+/// The rule a binding's text means (`--bind SOURCE=RUN|ATTEMPT|REF`): a run by its `run-` id, a
+/// ref by its name, an attempt otherwise. A ref stays a ref, so a later rendering under the same
+/// binding follows it; anything the project does not hold is refused by name.
+pub fn binding_rule(store: &Store, source: &str, text: &str) -> Result<SourceRule> {
+    let rule = if text.starts_with("run-") {
+        SourceRule::Run { run: text.into() }
+    } else if store.refs()?.refs.contains_key(text) {
+        SourceRule::Ref { name: text.into() }
+    } else {
+        SourceRule::Attempt {
+            attempt: text.into(),
+        }
+    };
+    resolve_source(store, source, &rule)?;
+    Ok(rule)
 }
 
 /// Resolves a source rule to the run it reads now: a pinned run or attempt as it is, a ref to
@@ -1350,6 +1440,9 @@ pub struct FigureRow {
     pub plotset: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plot: Option<String>,
+    /// The sources the figure's rendering bound to other runs (`render-plotset --bind`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bindings: BTreeMap<String, SourceRule>,
     pub lifecycle: Lifecycle,
     pub recorded_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1391,6 +1484,11 @@ pub fn figure_list(store: &Store, all: bool) -> Result<FigureList> {
             builder: f.builder.clone(),
             plotset: f.plotset.as_ref().map(|p| p.plotset_name.clone()),
             plot: f.plotset.as_ref().map(|p| p.plot.clone()),
+            bindings: f
+                .plotset
+                .as_ref()
+                .map(|p| p.bindings.clone())
+                .unwrap_or_default(),
             lifecycle: f.lifecycle,
             recorded_at: f.recorded_at.clone(),
             supersedes: f.supersedes.clone(),

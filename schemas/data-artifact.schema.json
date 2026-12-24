@@ -42,6 +42,23 @@
       ],
       "type": "object"
     },
+    "DataGeneration": {
+      "additionalProperties": false,
+      "description": "The declared request a canonical payload was generated from, and its report (issue #470).",
+      "properties": {
+        "report": {
+          "type": "string"
+        },
+        "request": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "request",
+        "report"
+      ],
+      "type": "object"
+    },
     "DataKind": {
       "oneOf": [
         {
@@ -62,6 +79,16 @@
         {
           "const": "canonical_events",
           "description": "A canonical event document.",
+          "type": "string"
+        },
+        {
+          "const": "virtual_population_request",
+          "description": "The request a virtual population's events were generated from (issue #470).",
+          "type": "string"
+        },
+        {
+          "const": "virtual_population_report",
+          "description": "The report `mantra generate-events` wrote with them.",
           "type": "string"
         }
       ]
@@ -152,6 +179,17 @@
           "type": "null"
         }
       ]
+    },
+    "generated_from": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DataGeneration"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "For the events of a virtual population: what they were generated from."
     },
     "kind": {
       "$ref": "#/$defs/DataKind"

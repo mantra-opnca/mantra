@@ -267,6 +267,22 @@ fn fit_pipeline_runs_first_order_then_laplace_and_names_the_authoritative_stage(
     );
     assert!(stages[1]["outcome"]["result"]["payload"]["result"]["uncertainty"].is_object());
     assert_eq!(stages[1]["transfer_in"]["source_stage"], "fo");
+    // Asked for none, neither stage has one, and the first-order stage says why (issue #475).
+    let none = stdout_json(&mantra(&[
+        "fit-pipeline",
+        ORAL,
+        ORAL_EVENTS,
+        "crates/mantra-cli/tests/fixtures/first_order_then_laplace.pipeline.json",
+        "--no-uncertainty",
+    ]));
+    let fit = |stage: usize| &none["stages"][stage]["outcome"]["result"]["payload"]["result"];
+    assert!(fit(0).get("uncertainty").is_none());
+    assert!(fit(0)["uncertainty_not_requested"].is_string());
+    assert!(fit(1)["uncertainty"].is_null());
+    assert_eq!(
+        fit(1)["model"],
+        stages[1]["outcome"]["result"]["payload"]["result"]["model"]
+    );
     let manifest: Value =
         serde_json::from_slice(&std::fs::read(bundle.join("manifest.json")).unwrap()).unwrap();
     let kinds: Vec<&str> = manifest["artifacts"]

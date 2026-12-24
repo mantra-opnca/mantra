@@ -32,7 +32,9 @@ exact-Hessian trust region scored on the objective itself). The result carries:
 - the same report at the estimate;
 - under the mixture, the uncertainty: the inverse of the objective's observed Hessian
   (`mantra.segmented-uncertainty-report/v1alpha1`), qualified only where that Hessian is positive
-  definite with full numerical rank;
+  definite with full numerical rank. A fitted count law is an estimate like Omega: the report takes
+  the model with the law the fit wrote, inside the simplex or on a face, and refuses one whose
+  kind, length or `max_breakpoints` differs from the source's (issue #458);
 - a boundary diagnostic naming each Omega, Pi or residual coordinate that the data do not inform
   (issue #278's rule in chart units). The objective has no expected information, so the rule reads
   its empirical information at the estimate, the outer product of the subjects' own scores of the

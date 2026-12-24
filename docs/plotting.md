@@ -55,7 +55,7 @@ A figure is:
   and draws an interval that is not qualified dashed, so a ridged covariance interval never reads as a
   qualified one.
 - **scales** for x and y: `continuous` (label, unit, `linear`/`log10`/`sqrt` transform, declared limits
-  and breaks, `reverse` to draw it high to low: time running down a page) or `discrete` (label and level order, drawn from the origin: left to right on x, top to
+  and breaks, `numbers` for a number format of its own (section 4), `reverse` to draw it high to low: time running down a page) or `discrete` (label and level order, drawn from the origin: left to right on x, top to
   bottom on y).
 - **a facet**, optionally: `grid` (a row and/or a column variable) or `wrap` (one or more variables in
   a number of columns), each variable a category or text column with its level order, `fixed`,
@@ -742,7 +742,13 @@ correlation named), and the metric spectrum. The full matrix as tiles stays avai
 is not symmetric (`distribution::tiles`, a contingency table). `diagnostics.rs` adds the
 residual histogram (with the standard normal density) and QQ over observed records;
 `simulation.rs` the simulated trajectories and the per-time envelope of the simulations (pooled
-quantiles at each distinct time; not a VPC).
+quantiles at each distinct time; not a VPC). `plot trajectories`, `envelope`, `simulation` and
+`time-ridgeline` also read a simulation with parameter uncertainty (the report `simulate
+--parameter-uncertainty-report` writes, or a bundle holding it; issue #469): they draw the simulation
+report it wraps, name the source by its own kind (`parameter_uncertainty_simulation_report`) and add a
+note that each replicate simulated its own parameter draw, and whether the uncertainty report was
+qualified. `plot goodness-of-fit --simulation` refuses one: an EPRED is the mean over replicates of one set
+of parameter values.
 
 ### Dense time and the time ridgeline
 
@@ -1033,6 +1039,24 @@ concern so that patches combine: `validation/plotting/fixtures/themes/` has four
 draws four kinds of figure under the built-ins and under two combinations of them. A patch replaces
 an array whole (RFC 7396), so a patch to `roles` lists every role.
 
+**Number formats** (`numbers`, `mantra_plot_spec::NumberFormat`, issue #471) say how the numbers of
+tick labels, a 3-D scene's axes and a colour bar are written:
+
+| Member | Meaning | Absent |
+|---|---|---|
+| `digits` | `{"rule": "fixed", "count": 2}` (decimals, 0 to 12) or `{"rule": "significant", "count": 2}` (1 to 15) | as many decimals as the tick step, or the value, needs |
+| `scientific_below`, `scientific_from` | a size below the first, or at or above the second, is written `2.5e-5`; `0` and `1e300` turn each off | `0.001`, `100000` |
+| `trailing_zeros` | `true` keeps every zero (`0.0`), `false` keeps none (`5` beside `2.5`) | kept with a step's or declared decimals, never on zero itself or before an exponent |
+| `thousands` | one character between groups of three digits (`40,000`) | none |
+
+An axis or colour bar that needs its own takes `numbers` on its scale in the figure (`x`, `y`, `z` or
+`fill`), which stands in place of the theme's as a whole. Two different values of one axis never get
+one label: where the declared digits would write them alike, every label of that axis takes the fewest
+more digits that tell them apart. The numbers in notes, forest rows and tile texts are words the
+builder wrote before a theme was chosen, so a format does not change them, and the terminal does not
+read it. A theme or scale that declares no format does not write one: its digest, and the figure's
+bytes, are what they were.
+
 **Display labels** (`labels`, `mantra_plot_spec::labels`) write an id as it is read: `rule_sets`
 (`greek`: `omega_variance[ETA_CL]` as `ω²(CL)`, `omega_covariance[ETA_V,ETA_CL]` as `ω(V, CL)`, the
 occasion level's `pi_variance[KAPPA_CL]` as `π²(CL)` and the period level's `rho_variance[...]` as
@@ -1059,7 +1083,11 @@ endpoint or subject, objective, status, figure id, software), a field with no va
 to the figure's width. Hiding it (`footer.visible: false`) never removes the SVG's provenance metadata.
 The notes under the panels are the theme's `notes` setting: `full` (the default), `count` (one line, how
 many notes the metadata holds) or `hidden`; a figure meant only to be traced back to its source can take
-`{"notes": "hidden"}` and a footer of `figure_id` alone as patches. Every note is in the SVG's metadata
+`{"notes": "hidden"}` and a footer of `figure_id` alone as patches. The theme's `titles` says which
+titles are drawn (issue #471): `{"titles": {"figure": false}}` leaves the figure's title off the canvas
+(and off an HTML page, whose document title still names it), for a figure set under a caption of its own, and `{"titles": {"axes": false}}` the x and y axis titles of a 2-D
+figure; a 3-D scene names its axes inside its own panel and is not affected. Absent, both are drawn, and a
+theme file does not write the default, so no recorded theme's digest moves. Every note is in the SVG's metadata
 (`notes`, beside `rendered_notes`) whatever is printed, and an unqualified interval stays dashed on the
 mark itself. A 3-D scene keeps at least `MIN_SCENE_HEIGHT_SHARE` (0.6) of the page's height (issue
 #373): the notes that do not fit under it are printed as one line, "N more note lines in the figure's
@@ -1091,7 +1119,8 @@ content-addressed manifest:
   and its arguments. An argument is literal text or an input: `{"source": "fit"}` (a run's bundle
   directory, or `"part": "model"` or `"events"` for its files), `{"document": "vpc_request"}` (one of the
   plotset's inline documents written to a file) or `{"summary": true}` (what the plot's check wrote). A
-  plot may run a check first, `mantra vpc` or `mantra nca-check` with its own arguments, and draw its
+  `label` beside any of them writes `LABEL=PATH`, which `ridgeline`'s `--source` takes (issue #469):
+  `{"source": "sim", "label": "with uncertainty"}`. A plot may run a check first, `mantra vpc` or `mantra nca-check` with its own arguments, and draw its
   summary. A plot that compares checks declares `checks` instead, each with a `name`, and reads each
   summary as `{"summary_of": NAME}` (issue #380; a plot has `check` or `checks`, never both, the names
   are file-safe and unique, and every named summary is read). A plotset may also list `omitted` plots
@@ -1101,7 +1130,8 @@ content-addressed manifest:
   the figure records the run each gave. The plotset names a base theme (a built-in, or a theme record by
   id or ref name, pinned to its id when recorded) with patches, a page size, the formats, display
   aliases and a destination directory under the project; a plot may override the page, the formats and
-  add theme patches. A plotset may supersede an earlier one; it and its figures stay.
+  add theme patches, and may name a base theme of its own (`theme_base`, issue #471: one figure of a set
+  on a dark ground), which the plotset's patches still apply to and the figure records as its base. A plotset may supersede an earlier one; it and its figures stay.
 - **A figure** (`mantra.figure/v1alpha1`, `fig:`): one rendering of one plot. It names the plotset and
   plot, every source as the rule and the run it resolved to (with the run's command and status), the
   builder's arguments with inputs as placeholders (`<source:fit/model>`, `<document:vpc_request>`,
@@ -1116,7 +1146,12 @@ content-addressed manifest:
 names one declared source, document or summary, a summary only after a check, every source and document
 read, names file-safe, the destination inside the project), each plot's command lines against the
 binary's own parser (a builder, never `render`, `validate`, `migrate` or `theme`; no `--output`, which
-the rendering gives), its theme against the project and its pinned sources' presence.
+the rendering gives), its theme against the project (each plot's resolved with its patches, so a member
+the theme does not have is refused here and not when it is drawn) and its pinned sources' presence. It also lists
+`warnings` (issue #471), which change neither the verdict nor the exit: colour patches (`colors`,
+`palette`) drawn over a base theme they were not set for, because a plot names a base of its own under
+the plotset's patches, or because a plotset changes the base and keeps the colour patches of the one it
+supersedes. `add-plotset` prints the same warnings on stderr.
 `mantra project add-plotset` records it.
 
 `mantra project render-plotset` materializes each run a plot reads, runs its check and its builder
@@ -1131,6 +1166,16 @@ reported `unchanged` and nothing is recorded (`--force` records it anyway); othe
 supersedes it. A plot that cannot be drawn is reported `failed` with its reason, its inputs named by
 placeholder, and the others are drawn; the exit is 1 when one failed. `--export-dir` (or the plotset's
 destination) also writes each export as `<plot>.<svg|png>`.
+
+`render-plotset --bind SOURCE=RUN|ATTEMPT|REF` (repeatable, issue #466) reads a source of the plotset
+from another run in that rendering, so one recorded plotset serves several runs. Each figure records the
+bindings of the sources its plot reads (`plotset.bindings`, absent where there are none, listed by
+`figures`), and they are part of what makes a figure current: a rendering supersedes, or finds
+unchanged, only the plot's figure under the same bindings. A binding is compared as it was given, so a
+ref stays a ref and a later rendering follows it, and the same run named by its attempt is another
+binding. The plotset's own rule given again is no binding. A source the plotset does not declare, or one
+bound twice, is refused, and so is a bound rendering of a plotset that has a destination without an
+`--export-dir`, since it would replace the plotset's own files.
 
 A figure moves forward only, draft to reviewed to final (`mantra project figure-status FIGURE --to
 reviewed|final --note ...`): the move draws the figure again under the new state, whose footer and
@@ -1151,7 +1196,10 @@ supersession.
 `mantra project starter-plotset --kind K` writes a plotset from runs the project holds, each named by
 attempt, run or ref. A plot whose inputs are absent is not left out silently: it is an entry of the
 plotset's `omitted` with the reason, repeated by `validate-plotset` and by `render-plotset` (as a
-warning and in its report).
+warning and in its report). `mantra project starter-kinds` (`mantra.starter-kinds/v1alpha1`) lists the
+kinds, each with its default plotset name and its inputs: the flag, whether it is required, the plotset
+source it becomes (the name `--bind` takes) and the flags it goes with. The starters' own refusals read
+the same table.
 
 | `--kind` | Inputs | Plots |
 |---|---|---|

@@ -1,0 +1,180 @@
+{
+  "schema_version": "mantra.virtual-population-report/v1alpha1",
+  "request_hash": "02be891c97a65efbc51cd3597a2c4e8b7bef69279f088ed4f1d4c3eb9fe34323",
+  "seed": 20261223,
+  "rng_algorithm": "ChaCha8",
+  "rng_streams": "one per (seed, subject, covariate), and one per (seed, subject) for the subject drawn by a resample",
+  "events_fingerprint": "fb182809dfcc90314ee75c581c0f68c041c4621665b83a8cd04f63800d40768d",
+  "subjects": 80,
+  "records": 920,
+  "model": {
+    "id": "neural-covariate-oral-one-compartment",
+    "semantic_hash": "ff58cb25d2cafd1f9951f7db598a4109beabe5371e3975cc5ec1a5ab8439b60e"
+  },
+  "covariate_units_not_compared": [
+    "AGE",
+    "WT"
+  ],
+  "arms": [
+    {
+      "id": "single",
+      "subjects": 40,
+      "doses_per_subject": 1,
+      "samples_per_subject": 6
+    },
+    {
+      "id": "daily",
+      "subjects": 40,
+      "doses_per_subject": 5,
+      "samples_per_subject": 5
+    }
+  ],
+  "covariates": [
+    {
+      "id": "SEX",
+      "source": "categorical",
+      "draws_out_of_bounds": 0,
+      "summary": {
+        "type": "categorical",
+        "values": 80,
+        "missing": 0,
+        "counts": {
+          "F": 45,
+          "M": 35
+        }
+      },
+      "by_arm": [
+        {
+          "type": "categorical",
+          "values": 40,
+          "missing": 0,
+          "counts": {
+            "F": 20,
+            "M": 20
+          }
+        },
+        {
+          "type": "categorical",
+          "values": 40,
+          "missing": 0,
+          "counts": {
+            "F": 25,
+            "M": 15
+          }
+        }
+      ]
+    },
+    {
+      "id": "WT",
+      "source": "by_level",
+      "draws_out_of_bounds": 2,
+      "summary": {
+        "type": "numeric",
+        "values": 80,
+        "missing": 0,
+        "mean": 75.61601232195336,
+        "sd": 17.06960216433093,
+        "minimum": 42.029507807580984,
+        "p05": 51.614987630203466,
+        "median": 73.59291568609363,
+        "p95": 106.85426823002828,
+        "maximum": 112.92339237321394
+      },
+      "by_arm": [
+        {
+          "type": "numeric",
+          "values": 40,
+          "missing": 0,
+          "mean": 74.06437012202335,
+          "sd": 16.94750619100374,
+          "minimum": 42.029507807580984,
+          "p05": 49.55866794544203,
+          "median": 73.07275004817421,
+          "p95": 102.41441912771364,
+          "maximum": 107.31374981626027
+        },
+        {
+          "type": "numeric",
+          "values": 40,
+          "missing": 0,
+          "mean": 77.1676545218834,
+          "sd": 17.264329586540622,
+          "minimum": 45.029638081939126,
+          "p05": 55.20451153815249,
+          "median": 77.04914455741707,
+          "p95": 111.87469380250302,
+          "maximum": 112.92339237321394
+        }
+      ]
+    },
+    {
+      "id": "AGE",
+      "source": "normal",
+      "draws_out_of_bounds": 2,
+      "summary": {
+        "type": "numeric",
+        "values": 80,
+        "missing": 0,
+        "mean": 42.38640877364434,
+        "sd": 11.477310075713277,
+        "minimum": 19.00302471456168,
+        "p05": 23.792436152599645,
+        "median": 42.80976233547817,
+        "p95": 58.57204098839222,
+        "maximum": 69.06073885723592
+      },
+      "by_arm": [
+        {
+          "type": "numeric",
+          "values": 40,
+          "missing": 0,
+          "mean": 43.53464954147965,
+          "sd": 10.64477619302886,
+          "minimum": 24.076088726569832,
+          "p05": 26.73619672224837,
+          "median": 44.79669965435333,
+          "p95": 58.6363226211375,
+          "maximum": 63.599866485087375
+        },
+        {
+          "type": "numeric",
+          "values": 40,
+          "missing": 0,
+          "mean": 41.23816800580903,
+          "sd": 12.280845396744295,
+          "minimum": 19.00302471456168,
+          "p05": 22.436924724372854,
+          "median": 41.743662625052025,
+          "p95": 57.07483721273357,
+          "maximum": 69.06073885723592
+        }
+      ]
+    }
+  ],
+  "correlation": {
+    "covariates": [
+      "WT",
+      "AGE"
+    ],
+    "declared": [
+      [
+        1.0,
+        0.3
+      ],
+      [
+        0.3,
+        1.0
+      ]
+    ],
+    "realised": [
+      [
+        1.0,
+        0.3551057642947337
+      ],
+      [
+        0.3551057642947337,
+        1.0
+      ]
+    ]
+  }
+}

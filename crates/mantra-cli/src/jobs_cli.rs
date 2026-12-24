@@ -631,6 +631,10 @@ pub(crate) fn spawn_supervisor(dir: &Path) -> Result<()> {
         .arg("supervise-job")
         .arg("--job-dir")
         .arg(dir)
+        // What a caller declared for its own invocation is not the job's (issues #463, #464); the
+        // binary has taken both out already, a library caller may not have.
+        .env_remove(super::outcome::FRONTEND_VARIABLE)
+        .env_remove(super::outcome::OUTCOME_VARIABLE)
         .stdin(std::process::Stdio::null())
         .stdout(log.try_clone()?)
         .stderr(log);
@@ -676,6 +680,10 @@ pub(crate) fn spawn_supervisor(dir: &Path) -> Result<()> {
             .arg("supervise-job")
             .arg("--job-dir")
             .arg(dir)
+            // What a caller declared for its own invocation is not the job's (issues #463, #464); the
+            // binary has taken both out already, a library caller may not have.
+            .env_remove(super::outcome::FRONTEND_VARIABLE)
+            .env_remove(super::outcome::OUTCOME_VARIABLE)
             .stdin(std::process::Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log)

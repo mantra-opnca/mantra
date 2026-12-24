@@ -183,6 +183,7 @@ fn a_per_frame_domain_is_the_frame_s_own_and_said_on_it() {
         limits: Some([-1.0, 20.0]),
         breaks: None,
         reverse: false,
+        numbers: None,
     });
     let first = f.select_frame("k1").unwrap();
     assert!(matches!(
@@ -277,6 +278,7 @@ fn an_ambiguous_mismatched_or_undeclared_frame_is_refused_by_field() {
                 limits: Some([0.0, 2.0]),
                 breaks: None,
                 reverse: false,
+                numbers: None,
             };
         }),
         ["frame.domains.axes: a scale's declared limits hold in every frame: `per_frame` axes would not rescale it"]
@@ -294,6 +296,7 @@ fn an_ambiguous_mismatched_or_undeclared_frame_is_refused_by_field() {
                 breaks: None,
                 steps: None,
                 out_of_range: None,
+                numbers: None,
             });
         }),
         ["frame.domains.color: the colour scale's declared limits hold in every frame: a `per_frame` colour would not rescale it"]

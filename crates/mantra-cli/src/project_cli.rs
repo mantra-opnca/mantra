@@ -73,8 +73,15 @@ pub enum ProjectCommand {
         source: Option<PathBuf>,
         #[arg(long)]
         binding: Option<PathBuf>,
+        /// The report the events came with: the binding's beside `--source` and `--binding`, or
+        /// `generate-events`' beside `--request`.
         #[arg(long)]
         report: Option<PathBuf>,
+        /// The `mantra.virtual-population-request/v1alpha1` that `mantra generate-events` made the
+        /// events from, recorded with its `--report` as where they came from. The report has to
+        /// be of this request and these events.
+        #[arg(long, requires = "report", conflicts_with_all = ["source", "binding"])]
+        request: Option<PathBuf>,
         /// A name for the view in `refs.json`.
         #[arg(long)]
         name: Option<String>,
@@ -314,6 +321,18 @@ pub enum ProjectCommand {
         /// Re-resolve every filtered view from its source and hold it to the dataset it pins.
         #[arg(long)]
         rederive: bool,
+    },
+    /// Lists the projects at and under a directory (`mantra.project-find/v1alpha1`): each one's
+    /// path, id, name, layout version, refs generation and counts of manifests by kind. A
+    /// project's own directories (objects, manifests, jobs, steps) are not searched, others inside
+    /// it are; archives and symbolic links are skipped. A project this version does not open is
+    /// listed with the reason, and does not change the exit.
+    Find {
+        /// The directory to search.
+        dir: PathBuf,
+        /// How many directories below DIR to search (0: DIR alone); all of them when absent.
+        #[arg(long)]
+        max_depth: Option<usize>,
     },
     /// Lists the project: its identity, its refs and every manifest by kind.
     Ls {
@@ -557,6 +576,8 @@ pub enum ProjectCommand {
     /// Checks a plotset document (`mantra.plotset/v1alpha1`) without recording it: the document
     /// itself, each plot's command lines against this binary's parser, and its theme and pinned
     /// sources against the project. Prints each problem by name and exits 1 when there is one.
+    /// Colour patches drawn over a base theme they were not set for are listed as `warnings`, which
+    /// change neither the verdict nor the exit.
     ValidatePlotset {
         #[arg(long)]
         project: PathBuf,
@@ -600,7 +621,15 @@ pub enum ProjectCommand {
         /// Record new figures even where nothing changed.
         #[arg(long)]
         force: bool,
+        /// Read a source of the plotset from another run in this rendering (repeatable). The
+        /// figures record it, and supersede only figures of the same plot under the same bindings.
+        #[arg(long = "bind", value_name = "SOURCE=RUN|ATTEMPT|REF")]
+        bindings: Vec<String>,
     },
+    /// Lists the kinds of starter plotset (`mantra.starter-kinds/v1alpha1`): the figures each
+    /// draws, the inputs `starter-plotset --kind` reads for it, which of them it needs, the
+    /// plotset source each is bound to and the plotset's default name.
+    StarterKinds {},
     /// Writes a starter plotset from runs of the project (each an attempt, run or ref name).
     /// `fit-diagnostics` (the default): the diagnostic figures a fit's run holds the artifacts
     /// for, and with `--simulation` and `--vpc-request` a VPC. `covariate-frem`: a FREM report's
@@ -757,6 +786,7 @@ impl ProjectCommand {
             Self::RecordAttempt { .. } => "project-record-attempt",
             Self::Materialize { .. } => "project-materialize",
             Self::Verify { .. } => "project-verify",
+            Self::Find { .. } => "project-find",
             Self::Ls { .. } => "project-ls",
             Self::Show { .. } => "project-show",
             Self::Artifact { .. } => "project-artifact",
@@ -778,6 +808,7 @@ impl ProjectCommand {
             Self::ValidatePlotset { .. } => "project-validate-plotset",
             Self::AddPlotset { .. } => "project-add-plotset",
             Self::RenderPlotset { .. } => "project-render-plotset",
+            Self::StarterKinds {} => "project-starter-kinds",
             Self::StarterPlotset { .. } => "project-starter-plotset",
             Self::Figures { .. } => "project-figures",
             Self::FigureStatus { .. } => "project-figure-status",
@@ -990,20 +1021,24 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             source,
             binding,
             report,
+            request,
             name,
         } => {
             let store = open(&project)?;
             let recorder = recorder(ctx.frontend);
-            let derived_from = match (source, binding, report) {
+            let read =
+                |path: &Path| fs::read(path).with_context(|| format!("read {}", path.display()));
+            let bytes = read(&events)?;
+            let derived_from = match (source, binding, &report) {
                 (Some(source), Some(binding), Some(report)) => {
                     let mut ids = Vec::new();
                     for (path, kind) in [
-                        (source, DataKind::SourceCsv),
-                        (binding, DataKind::BindingProfile),
+                        (&source, DataKind::SourceCsv),
+                        (&binding, DataKind::BindingProfile),
                         (report, DataKind::BindingReport),
                     ] {
                         let artifact =
-                            project::register_data_file(&store, &path, kind, None, &recorder)
+                            project::register_data_file(&store, path, kind, None, &recorder)
                                 .map_err(anyhow::Error::msg)?;
                         ids.push(artifact.data_id);
                     }
@@ -1013,16 +1048,29 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                         report: ids[2].clone(),
                     })
                 }
-                _ => None,
+                (None, None, None) => None,
+                (None, None, Some(_)) if request.is_some() => None,
+                _ => anyhow::bail!(
+                    "--report is given beside --source and --binding, or beside --request, and \
+                     --binding beside --source: alone it would be recorded nowhere"
+                ),
             };
-            let bytes = fs::read(&events).with_context(|| format!("read {}", events.display()))?;
-            let artifact = project::register_data(
-                &store,
-                &bytes,
-                DataKind::CanonicalEvents,
-                derived_from,
-                &recorder,
-            )
+            let artifact = match (&request, &report) {
+                (Some(request), Some(report)) => project::register_generated_events(
+                    &store,
+                    &bytes,
+                    &read(request)?,
+                    &read(report)?,
+                    &recorder,
+                ),
+                _ => project::register_data(
+                    &store,
+                    &bytes,
+                    DataKind::CanonicalEvents,
+                    derived_from,
+                    &recorder,
+                ),
+            }
             .map_err(anyhow::Error::msg)?;
             let view =
                 project::register_whole_view(&store, &artifact).map_err(anyhow::Error::msg)?;
@@ -1516,14 +1564,21 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             let document = read_plotset(&plotset)?;
             let mut checked = crate::figure_cli::check_plotset(&document);
             if checked.valid {
-                if let Err(error) = project::figures::prepare_plotset(
+                match project::figures::prepare_plotset(
                     &store,
                     document,
                     None,
                     &recorder(ctx.frontend),
                 ) {
-                    checked.problems.push(error.to_string());
-                    checked.valid = false;
+                    Ok(prepared) => {
+                        checked.problems = crate::figure_cli::theme_problems(&store, &prepared);
+                        checked.valid = checked.problems.is_empty();
+                        checked.warnings = crate::figure_cli::plotset_warnings(&store, &prepared);
+                    }
+                    Err(error) => {
+                        checked.problems.push(error.to_string());
+                        checked.valid = false;
+                    }
                 }
             }
             print(ctx, &checked)?;
@@ -1552,9 +1607,18 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                 &recorder(ctx.frontend),
             )
             .map_err(anyhow::Error::msg)?;
+            let problems = crate::figure_cli::theme_problems(&store, &recorded);
+            anyhow::ensure!(
+                problems.is_empty(),
+                "the plotset is invalid: {}",
+                problems.join("; ")
+            );
             store
                 .record_plotset(&recorded)
                 .map_err(anyhow::Error::msg)?;
+            for warning in crate::figure_cli::plotset_warnings(&store, &recorded) {
+                ctx.frontend.warning(&warning);
+            }
             name_target(&store, name, RefKind::Plotset, &recorded.plotset_id)?;
             print(ctx, &recorded)?;
         }
@@ -1565,8 +1629,10 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             theme_patch,
             export_dir,
             force,
+            bindings,
         } => {
             let store = open(&project)?;
+            let bindings = crate::figure_cli::parse_bindings(&store, &bindings)?;
             let id = store.resolve(&plotset).map_err(anyhow::Error::msg)?;
             let theme_patches = theme_patch
                 .iter()
@@ -1585,6 +1651,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                     theme_patches,
                     export_dir,
                     force,
+                    bindings,
                 },
                 &recorder(ctx.frontend),
             )?;
@@ -1593,6 +1660,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                 return Ok(Exit::Failure);
             }
         }
+        ProjectCommand::StarterKinds {} => print(ctx, &crate::figure_cli::starter_kinds())?,
         ProjectCommand::StarterPlotset {
             project,
             kind,
@@ -1607,20 +1675,13 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             plotset_name,
             output,
         } => {
-            use crate::figure_cli::{StarterInputs, StarterKind};
+            use crate::figure_cli::StarterInputs;
             let store = open(&project)?;
             let request: Option<serde_json::Value> = match &vpc_request {
                 Some(path) => Some(super::read_json(path)?),
                 None => None,
             };
-            let plotset_name = plotset_name.unwrap_or_else(|| {
-                match kind {
-                    StarterKind::FitDiagnostics => "diagnostics",
-                    StarterKind::CovariateFrem => "covariates-frem",
-                    StarterKind::CovariateSearch => "covariates-search",
-                }
-                .to_string()
-            });
+            let plotset_name = plotset_name.unwrap_or_else(|| kind.plotset_name().to_string());
             let plotset = crate::figure_cli::starter_plotset(
                 &store,
                 &plotset_name,
@@ -1722,6 +1783,10 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             if !report.valid {
                 return Ok(Exit::Failure);
             }
+        }
+        ProjectCommand::Find { dir, max_depth } => {
+            let found = project::find_projects(&dir, max_depth).map_err(anyhow::Error::msg)?;
+            print(ctx, &found)?;
         }
         ProjectCommand::Ls { project, kind } => {
             let store = open(&project)?;
@@ -2778,9 +2843,11 @@ fn drive_pipeline(
         let stage_file = work.join(format!("stage-{}.json", stage.id));
         write_json_atomically(&stage_file, &StageFitRequest::of(stage))?;
         let mut arguments = analysis.arguments.clone();
-        // The default uncertainty is computed for the final stage alone, and never for a
-        // first-order stage, which has none.
+        // The default uncertainty is computed for the final stage alone. A first-order stage's own
+        // comes with its result and is kept, as `fit-pipeline` keeps it, unless the analysis
+        // itself declares --no-uncertainty (issue #475).
         if (index != last || !stage.optimizer.fits_marginal_objective())
+            && stage.optimizer != mantra_api::fit::OptimizerKind::FullFisherRaoTrustRegion
             && !arguments.iter().any(|a| a == "--no-uncertainty")
         {
             arguments.push("--no-uncertainty".into());

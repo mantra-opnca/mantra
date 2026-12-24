@@ -627,6 +627,7 @@ pub fn cli_command() -> clap::Command {
 /// `after_long_help`), so the arguments are parsed by the plain parser and [`cli_command`] is
 /// built only when clap answers with help: building it decorates every command and took 12 ms of
 /// each invocation's 17 ms of startup (issue #437), more than a fit of a small model spends.
+/// `--version --verbose` is answered as `--version` is, with the build's identity (issue #465).
 pub fn try_parse_from<I, T>(args: I) -> Result<crate::Cli, clap::Error>
 where
     I: IntoIterator<Item = T>,
@@ -635,6 +636,12 @@ where
     use clap::{error::ErrorKind, CommandFactory, FromArgMatches};
     let args: Vec<std::ffi::OsString> = args.into_iter().map(Into::into).collect();
     let mut command = crate::Cli::command();
+    if crate::build_identity::asks_for_verbose_version(args.get(1..).unwrap_or_default()) {
+        // clap takes a static text here; the process prints it and ends.
+        let text: &'static str = crate::build_identity::verbose_version().leak();
+        command = command.version(text);
+        command.try_get_matches_from_mut([args[0].clone(), "--version".into()])?;
+    }
     match command.try_get_matches_from_mut(args.clone()) {
         Ok(matches) => {
             crate::Cli::from_arg_matches(&matches).map_err(|error| error.format(&mut command))

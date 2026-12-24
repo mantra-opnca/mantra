@@ -5233,7 +5233,14 @@
               "type": "null"
             }
           ],
-          "description": "The covariance of the estimate from the law's own Fisher information at the last accepted\npoint (issue #222); absent where that point's evaluation was incomplete."
+          "description": "The covariance of the estimate from the law's own Fisher information at the last accepted\npoint (issue #222); absent where that point's evaluation was incomplete, and where the\ncaller asked for none (`uncertainty_not_requested`)."
+        },
+        "uncertainty_not_requested": {
+          "description": "Why `uncertainty` is absent where the caller asked for none (`--no-uncertainty`, issue\n#475). Omitted for every other fit.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

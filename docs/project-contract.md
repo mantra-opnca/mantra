@@ -74,7 +74,7 @@ generated schema under `schemas/`.
 | `mantra.project/v1alpha1` | `project.json` | `project_id`, `name`, `created_at`, `layout_version`, `store {kind: local}`; written once |
 | `mantra.project-refs/v1alpha1` | `refs.json` | `generation`, `refs: name → {kind, id}`; replaced whole under compare-and-swap |
 | `mantra.model-revision/v1alpha1` | `manifests/revisions/` | `model {digest, model_id, semantic_hash, package_hash, schema_version}`, `derivation` (§5), `capture`, `recorded_at`, `agent`, `note?` |
-| `mantra.data-artifact/v1alpha1` | `manifests/data/` | `kind` (`source_csv`, `binding_profile`, `binding_report`, `canonical_events`), `payload` digest, `events? {schema_version, record_count, subject_count, semantic_fingerprint}`, `derived_from? {source, binding, report}` |
+| `mantra.data-artifact/v1alpha1` | `manifests/data/` | `kind` (`source_csv`, `binding_profile`, `binding_report`, `canonical_events`, `virtual_population_request`, `virtual_population_report`), `payload` digest, `events? {schema_version, record_count, subject_count, semantic_fingerprint}`, `derived_from? {source, binding, report}`, `generated_from? {request, report}` (`mantra generate-events`, `docs/virtual-population-events.md`) |
 | `mantra.data-view/v1alpha1` | `manifests/views/` | `source` (a canonical events artifact), `selection` (`whole`, or `select` with ordered operations: `keep_subjects`, `drop_subjects`, `exclude_records`, `resample`; section 17), `effective {digest, record_count, subject_count}` |
 | `mantra.analysis/v1alpha1` | `manifests/analyses/` | `command`, `model` (revision id), `data` (view id), `requests: role → {digest, schema_version}`, `runtime_policy` digest, resolved `arguments`, `fingerprint` (§6), `engine_version` |
 | `mantra.attempt/v1alpha1` | `manifests/attempts/` | `analysis_id`, `fingerprint`, `job? {job_id, jobs_root}`, `execution {state, started_at, ended_at, exit}`, `environment`, `runtime {num_threads, lanes}`, `scientific_status?`, `warnings_count`, `failures_count`, `run_id?`, `reused_from?` |
@@ -181,6 +181,20 @@ are durable; `jobs/` directories after registration, `index/` and `cache/derived
 reachability from refs, comparisons, decisions and active job leases, has a dry run, keeps a
 payload another reference still needs, and records what it removed as a seventh payload state,
 **collected** (section 18).
+
+**Finding projects (issue #467).** `mantra project find DIR [--max-depth N]` lists the projects at and
+under a directory as a `mantra.project-find/v1alpha1`, by path, so that a frontend does not encode this
+layout. Each has its path, id, name and layout version, the generation of `refs.json` (which every
+change of a name raises) and the count of every manifest kind, under the names `project ls --kind`
+takes.
+
+- A project's own directories (`objects`, `manifests`, `jobs`, `steps`, `index`, `cache`) are not
+  searched. Any other directory inside it is, so a nested project is found.
+- An archive also holds a `project.json`; a directory with an `archive.json` is skipped whole.
+  Symbolic links are not followed.
+- A project of another layout, or one whose files do not read, is listed with `opens: false`, the reason
+  and what its `project.json` says; its generation and counts are null, never zero.
+- A directory that cannot be read is listed under `unread`, since a project below it is not found.
 
 ## 9. The copyable step directory
 
@@ -719,7 +733,10 @@ shown by `project show`, verified by `project verify` (a figure's objects resolv
 states, its runs, plotset and superseded figure present; a plotset's pinned runs and attempts, theme
 record and superseded plotset present) and carried by an archive. A plotset records the theme record it
 names by id, never by name; a source rule that is a query (`ref`, `latest`) is resolved only when the
-plotset is rendered, and the figure records the run it gave.
+plotset is rendered, and the figure records the run it gave. A
+rendering may read a source from another run (`render-plotset --bind`, issue #466): the figure's
+`plotset.bindings` then holds that rule under the source's name, part of its id and absent otherwise, so an
+earlier figure keeps its id. A figure is current among those of its plotset, plot and bindings.
 
 Nothing in a figure is overwritten. A new rendering of a plot that changed, or a lifecycle move
 (draft, reviewed, final; forward only), is a new figure whose `supersedes` names the one before, which

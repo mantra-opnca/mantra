@@ -281,6 +281,36 @@ impl LifecycleMarks {
     }
 }
 
+/// Which titles are drawn on the canvas. A figure set under a caption of its own can leave its
+/// title out, and small multiples their axis titles. The title stays in the SVG's metadata
+/// whatever is drawn, as a hidden footer's fields do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Titles {
+    /// Whether the figure's title is drawn above the panels; absent is `true`.
+    pub figure: bool,
+    /// Whether the x and y axis titles of a 2-D figure are drawn beside the panels; absent is
+    /// `true`. A 3-D scene names its axes inside its own panel and is not affected.
+    pub axes: bool,
+}
+
+impl Default for Titles {
+    fn default() -> Self {
+        Self {
+            figure: true,
+            axes: true,
+        }
+    }
+}
+
+impl Titles {
+    /// Both drawn: the default, which a theme file does not write, so a theme's digest does not
+    /// move with it.
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(title = "mantra plot theme")]
@@ -312,6 +342,13 @@ pub struct Theme {
     /// Absent in a theme file is `full`.
     #[serde(default)]
     pub notes: NotesDisplay,
+    /// Which titles are drawn; absent in a theme file is all of them.
+    #[serde(default, skip_serializing_if = "Titles::is_default")]
+    pub titles: Titles,
+    /// How the numbers of tick labels and colour bars are written, where a figure's scale does not
+    /// say; absent in a theme file is the renderer's own rule.
+    #[serde(default, skip_serializing_if = "crate::NumberFormat::is_default")]
+    pub numbers: crate::NumberFormat,
     /// A presentation mark drawn over the panels, never evidence of qualification.
     pub watermark: Watermark,
     /// How ids are written on the figure (`crate::labels`); absent substitutes nothing.
@@ -433,6 +470,8 @@ impl Theme {
                 separator: " · ".into(),
             },
             notes: NotesDisplay::Full,
+            titles: Titles::default(),
+            numbers: crate::NumberFormat::default(),
             watermark: Watermark {
                 text: None,
                 visible: true,
@@ -513,6 +552,12 @@ impl Theme {
                 self.schema_version
             ));
         }
+        out.extend(
+            self.numbers
+                .problems()
+                .into_iter()
+                .map(|p| format!("numbers.{p}")),
+        );
         let c = &self.colors;
         for (name, value) in [
             ("background", &c.background),

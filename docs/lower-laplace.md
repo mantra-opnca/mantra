@@ -88,7 +88,7 @@ pipeline stage may start from it.
   of their conditional Hessians (issue #271), under the objective's name.
 - **Refusals.** A reader of a marginal fit refuses either result by name: it is not an estimate of
   a marginal objective. `mantra fit` refuses a marginal fit's uncertainty options (request, draws,
-  dOFV) for these objectives.
+  dOFV) for these objectives, and honours `--no-uncertainty` (`docs/first-order-recovery.md`).
 
 ## The expected-curvature Laplace term
 

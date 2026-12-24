@@ -12,7 +12,8 @@ use mantra_document::{Diagnostic, Layer};
 
 /// The command arguments that read each contract, by catalog key. `*` is every command with an
 /// argument of that id. Every path argument of the command spec is here or in
-/// [`NOT_A_DOCUMENT`] (a test holds both ways).
+/// [`NOT_A_DOCUMENT`] (a test holds both ways); an argument that takes a document as text is here
+/// under its own command.
 pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
     (
         "document-draft",
@@ -53,6 +54,7 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("*", "events"),
             ("vpc", "reference_events"),
             ("mie-be", "scenario"),
+            ("generate-events", "resample_from"),
             // The events a figure's grouping reads covariates and doses from (#441).
             ("*", "grouping_events"),
         ],
@@ -62,6 +64,13 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         &[("bind-data", "binding"), ("project add-data", "binding")],
     ),
     ("adppk-import", &[("bind-data", "adppk_request")]),
+    (
+        "virtual-population-request",
+        &[
+            ("generate-events", "request"),
+            ("project add-data", "request"),
+        ],
+    ),
     ("unit-definitions", &[("*", "unit_definitions")]),
     ("held-parameter-request", &[("*", "held_request")]),
     (
@@ -251,6 +260,14 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         &[("propose-effect refit", "request")],
     ),
     ("network-edit", &[("model apply-network", "request")]),
+    // `--op` is text, the operations themselves or `@FILE`, not a path.
+    (
+        "transform-operations",
+        &[
+            ("project transform", "operations"),
+            ("model apply", "operations"),
+        ],
+    ),
     (
         "network-replay-request",
         &[("propose-effect replay", "request")],
@@ -500,12 +517,31 @@ pub(crate) fn not_a_document(command: &str, argument: &str) -> Option<&'static s
         .map(|(_, _, category)| *category)
 }
 
+/// How the parser writes an argument of a command: its flag, or a positional's value name. `None`
+/// for a `*` row, which is of many commands.
+fn written(command: &str, argument: &str) -> Option<String> {
+    use clap::CommandFactory;
+    static ROOT: std::sync::OnceLock<clap::Command> = std::sync::OnceLock::new();
+    let mut found = ROOT.get_or_init(crate::Cli::command);
+    for word in command.split(' ') {
+        found = found.find_subcommand(word)?;
+    }
+    let argument = found.get_arguments().find(|a| a.get_id() == argument)?;
+    Some(match argument.get_long() {
+        Some(long) => format!("--{long}"),
+        None => format!("<{}>", argument.get_id().as_str().to_uppercase()),
+    })
+}
+
 /// Adds the owner's functions, context, consumers and hints to a registered entry.
 pub(crate) fn attach(entry: &mut Entry) {
     if let Some((_, consumers)) = CONSUMERS.iter().find(|(key, _)| *key == entry.key) {
         entry.consumers = consumers
             .iter()
-            .map(|(command, argument)| Consumer::new(command, argument))
+            .map(|(command, argument)| Consumer {
+                written: written(command, argument),
+                ..Consumer::new(command, argument)
+            })
             .collect();
     }
     match entry.key.as_str() {
@@ -513,6 +549,7 @@ pub(crate) fn attach(entry: &mut Entry) {
         "events" => events(entry),
         "data-binding" => data_binding(entry),
         "adppk-import" => adppk_import(entry),
+        "virtual-population-request" => virtual_population_request(entry),
         "vpc-request" => vpc_family(entry, |v| {
             Ok(DesignOwned::Continuous(serde_json::from_value(v.clone())?))
         }),
@@ -543,6 +580,7 @@ pub(crate) fn attach(entry: &mut Entry) {
         "plotset" => plotset(entry),
         "mie-bioequivalence-request" => mie_bioequivalence(entry),
         "population-prior" => population_prior(entry),
+        "transform-operations" => transform_operations(entry),
         _ => {}
     }
 }
@@ -782,6 +820,59 @@ fn adppk_import(entry: &mut Entry) {
                 )
             })
             .collect())
+    }));
+}
+
+fn virtual_population_request(entry: &mut Entry) {
+    use engine::virtual_population::VirtualPopulationRequest;
+    entry.context = vec![ContextRole::new(
+        "model",
+        "the model the events are for: it is given every covariate it reads with a compatible \
+         type and unit, accepts each dose and declares each endpoint",
+    )];
+    entry.owner.standalone = Some(Box::new(|value| {
+        let Ok(request) = serde_json::from_value::<VirtualPopulationRequest>(value.clone()) else {
+            return Vec::new();
+        };
+        match request.validate() {
+            Ok(()) => Vec::new(),
+            Err(e) => vec![owner_message(
+                "virtual_population_invalid",
+                Layer::Standalone,
+                &e.to_string(),
+            )],
+        }
+    }));
+    entry.owner.context = Some(Box::new(|value, context| {
+        let request = serde_json::from_value::<VirtualPopulationRequest>(value.clone())
+            .map_err(|e| e.to_string())?;
+        let Some(path) = supplied(context, "model") else {
+            return Ok(Vec::new());
+        };
+        let plan = model::load_model_package(&read_supplied(path)?)
+            .and_then(|loaded| loaded.package.compile());
+        let plan = match plan {
+            Ok(plan) => plan,
+            Err(e) => return Ok(vec![unreadable("model", e)]),
+        };
+        Ok(match request.validate_against(&plan) {
+            Ok(()) => engine::virtual_population::covariate_units_not_compared(&plan)
+                .into_iter()
+                .map(|id| {
+                    Diagnostic::notice(
+                        "covariate_unit_not_compared",
+                        Layer::Context,
+                        "",
+                        format!("the model reads covariate `{id}` and states no unit for it"),
+                    )
+                })
+                .collect(),
+            Err(e) => vec![owner_message(
+                "virtual_population_not_for_model",
+                Layer::Context,
+                &e.to_string(),
+            )],
+        })
     }));
 }
 
@@ -1172,6 +1263,53 @@ fn population_prior(entry: &mut Entry) {
                 )],
             },
         )
+    }));
+}
+
+fn transform_operations(entry: &mut Entry) {
+    use mantra_api::authoring::{apply_operations, package_document, Gate};
+    entry.context = vec![ContextRole::new(
+        "model",
+        "the model package the operations would apply to, in memory, held to what `project transform` holds a revision to: the result compiles and differs",
+    )];
+    entry.owner.standalone = Some(Box::new(|value| {
+        if value.as_array().is_none_or(|list| !list.is_empty()) {
+            return Vec::new();
+        }
+        // An empty list is refused before the package is read, in the owner's words.
+        apply_operations(&[], &[], Gate::Compile)
+            .err()
+            .map(|e| Diagnostic::error("operations_empty", Layer::Standalone, "", e.message))
+            .into_iter()
+            .collect()
+    }));
+    entry.owner.context = Some(Box::new(|value, context| {
+        let operations: Vec<mantra_api::authoring::TransformOperation> =
+            serde_json::from_value(value.clone()).map_err(|e| e.to_string())?;
+        let Some(path) = supplied(context, "model") else {
+            return Ok(Vec::new());
+        };
+        // An empty list is the standalone layer's finding.
+        if operations.is_empty() {
+            return Ok(Vec::new());
+        }
+        let bytes = match read_supplied(path) {
+            Ok(bytes) => bytes,
+            Err(e) => return Ok(vec![unreadable("model", e)]),
+        };
+        if let Err(e) = package_document(&bytes, Gate::Compile) {
+            return Ok(vec![unreadable("model", e)]);
+        }
+        // The gate `project transform` records under, on a copy in memory.
+        Ok(match apply_operations(&bytes, &operations, Gate::Compile) {
+            Ok(_) => Vec::new(),
+            Err(e) => vec![Diagnostic::error(
+                "operation_refused",
+                Layer::Context,
+                &e.operation.map(|n| format!("/{n}")).unwrap_or_default(),
+                e.message,
+            )],
+        })
     }));
 }
 

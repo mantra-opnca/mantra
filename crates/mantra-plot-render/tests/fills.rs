@@ -85,6 +85,7 @@ fn continuous(
         breaks: None,
         steps: None,
         out_of_range,
+        numbers: None,
     }
 }
 
@@ -122,6 +123,7 @@ fn level_scale(
         breaks: Some(breaks),
         steps,
         out_of_range,
+        numbers: None,
     }
 }
 
@@ -293,6 +295,7 @@ fn levels_too_close_for_their_labels_are_moved_apart_and_joined_to_their_ticks()
         breaks: Some(vec![-0.05, 0.05]),
         steps: Some(vec![-1.0, -0.05, 0.05, 1.0]),
         out_of_range: None,
+        numbers: None,
     };
     let figure = coloured_points(scale, vec![Some(-0.5), Some(0.5)]);
     for position in ["right", "bottom"] {
@@ -414,6 +417,7 @@ fn a_colour_bar_with_no_value_to_show_draws_only_its_title() {
             breaks: Some(vec![1.0, 2.0]),
             steps: None,
             out_of_range: Some(OutOfRange::Extend),
+            numbers: None,
         },
         vec![None, None],
     );

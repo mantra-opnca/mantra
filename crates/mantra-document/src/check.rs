@@ -217,7 +217,7 @@ fn execution(entry: &Entry) -> LayerReport {
     let consumers: Vec<String> = entry
         .consumers
         .iter()
-        .map(|c| format!("mantra {} --{}", c.command, c.argument.replace('_', "-")))
+        .map(|c| format!("mantra {} {}", c.command, c.flag()))
         .collect();
     not_run(
         LayerName::Execution,

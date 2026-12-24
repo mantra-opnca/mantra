@@ -60,7 +60,8 @@ conditional mode and differentiated through it (residual variance at the populat
 through the one linearized-law builder (`mantra-information`'s `linearization.rs`, the caller
 declaring point and residual term); a fit of either law is a final estimate of that named law, its
 covariance the inverse of the same law's Fisher information over every block, Pi's and Rho's
-included (`first_order/uncertainty.rs`, #319), the
+included (`first_order/uncertainty.rs`, #319; `--no-uncertainty` leaves it out and records
+`uncertainty_not_requested`, #475), the
 conditional law's also with its modes and audit, and never an estimate of a marginal objective. `mantra fit-pipeline` (`mantra-fit`'s
 `pipeline.rs`, `docs/fit-pipeline.md`) runs ordered stages, each starting from exactly what the shared
 estimate transfer (`mantra_model::estimate_transfer`, also behind `project transfer`) writes into the
@@ -410,7 +411,8 @@ N_K - ln sum_A p`. It is never `LaplaceContinuous`. The pieces:
 - **Fitting.** `mantra-fit`'s `segmented_fit.rs` fits by an exact-Hessian trust region (`mantra fit
   --segmentation-request`). A fitted count law that reaches a face of its simplex refits on that face
   by its KKT condition (`segmented_count_face.rs`).
-- **Uncertainty and diagnostics.** The uncertainty is the observed Hessian's inverse. A collapsing
+- **Uncertainty and diagnostics.** The uncertainty is the observed Hessian's inverse, for a fitted
+  count law too (#458). A collapsing
   variance is named by the objective's empirical score information in chart units, since the
   objective has no expected information.
 - **The comparator.** `SegmentedIovProfileMap` selects each subject's segmentation; its uncertainty is
@@ -524,7 +526,9 @@ on a branch switch without `--discard`; `export` writes only through the parse/t
 (and any context given), atomically, the source's own bytes for an unchanged open. Guided entry
 (`guided.rs`, `document prompt`, `build --interactive`) turns plain answers into the same operations
 and is refused off a terminal. A path argument of every command is a catalog consumer or named
-`not_a_document` (a test holds both directions). R (`bindings/r/R/document.R`) writes R values as
+`not_a_document` (a test holds both directions); an argument that takes a document as text is one
+too (#468: `transform-operations`, read by `project transform --op` and `model apply --op`, checked
+against `--context model=PATH` in memory). R (`bindings/r/R/document.R`) writes R values as
 typed operations (`mantra_document_fill`, `mantra_null`, `mantra_integer`, `mantra_array`,
 `mantra_choice`; `NA` and an inexact whole double refused by name), applied through `document
 apply`; a `mantra_document` passed where a command reads a document is exported through the gate
@@ -573,7 +577,10 @@ snippet or memory. `tests/attribution.rs` holds the two files consistent, every 
 value of each method-selecting flag (`--optimizer`, `--population-objective`, `--eta-optimizer`,
 ...) credited or excluded, each surface's help carrying its credits and the README its rendering.
 `mantra commands` (issue #430, `mantra.command-spec/v1alpha1`) prints `command_spec()`, the
-parser's own listing that the R package generates its functions from.
+parser's own listing that the R package generates its functions from. `build` (commit, tree state,
+features; `mantra-cli/build.rs`, `unknown` without git) and `surface`, a digest of the commands and
+arguments alone, say which binary it is, as `mantra --version --verbose` does (#465,
+`build_identity.rs`); no result, bundle or hash reads them.
 
 **QSP calibration across a protocol's experiments** (issue #329, slices 1 to 4 and part of 5,
 `docs/qsp.md`, `docs/qsp-vpop.md`, `mantra-qsp`, `mantra qsp
@@ -793,6 +800,21 @@ score's id and `score_digest`.
   decision gradient. A responder probability is the exact law of the realised change.
 - **Evidence.** `mantra-reference`'s `composite_score.rs` (hand enumeration),
   `validation/composite_scores/`, `examples/models/irt-adas-cog-reduced`.
+
+**Virtual population events** (issue #470, `docs/virtual-population-events.md`,
+`mantra generate-events`, `mantra-engine`'s `virtual_population.rs`): a
+`mantra.virtual-population-request/v1alpha1` (arms with dosing and sampling, covariates by law, by
+level, resampled, fixed, by arm or evenly spread, with a correlation of normal scores) becomes an
+ordinary event document and a report. Each draw has its own `KeyedRng` stream `(seed, subject,
+covariate)`, so nothing else in the request moves it; the code draws serially and has no thread
+path. A law is redrawn until within the declared bounds, never clamped, and the count refused is
+reported; a subject's correlated covariates are redrawn together. `resampled` covariates come from
+one source subject whole. Samples are missing observations, unless the request declares a
+`placeholder_value` for `design-sampling`, which refuses them; the report counts those. With `--model` the
+request is held to every covariate read (type and unit), each dose's route and each endpoint;
+`document check --context model=` runs the same `validate_against`. Time-varying covariates are
+outside the contract. `project add-data --request --report` records both (`generated_from`), after
+holding the report's request hash and events fingerprint to the files.
 
 **Differential-equation classes beyond the ODE** (issue #22,
 `docs/differential-equation-classes.md`, the capability matrix; evidence of the spikes in

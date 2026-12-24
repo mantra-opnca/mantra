@@ -604,6 +604,27 @@ impl ParameterUncertaintyReport {
     }
 }
 
+/// Puts the source's probabilities back in a fitted `truncated_categorical` count law (issue
+/// #458): a fit writes its estimate there. The law's kind, its number of probabilities and every
+/// other field of the process stay as the fit reported them, so they are still compared.
+fn reset_fitted_count_law(
+    actual: &mut mantra_model::RandomEffectLevel,
+    expected: &mantra_model::RandomEffectLevel,
+) {
+    use mantra_model::{RandomEffectLevel::InferredOccasion, SegmentCountLaw};
+    if let (InferredOccasion(actual), InferredOccasion(expected)) = (actual, expected) {
+        if let (
+            SegmentCountLaw::TruncatedCategorical { initial: actual },
+            SegmentCountLaw::TruncatedCategorical { initial: expected },
+        ) = (&mut actual.count_law, &expected.count_law)
+        {
+            if actual.len() == expected.len() {
+                actual.clone_from(expected);
+            }
+        }
+    }
+}
+
 pub fn validate_fit_structure(
     base: &ScientificModel,
     fitted: &ScientificModel,
@@ -629,6 +650,7 @@ pub fn validate_fit_structure(
     {
         actual.covariance = expected.covariance.clone();
         actual.covariance_cholesky = expected.covariance_cholesky.clone();
+        reset_fitted_count_law(&mut actual.level, &expected.level);
     }
     // Issue #175: `population_mixture`'s `MixtureWeights::Fit.initial` is a fitted quantity
     // exactly like `parameters[].value`/`random_effects[].covariance` above — a fit is expected

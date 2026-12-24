@@ -5781,6 +5781,10 @@
       "reason": "binds a tabular data file to an event document; data plumbing"
     },
     {
+      "command": "generate-events",
+      "reason": "draws covariates from declared textbook laws, redrawn within their bounds; no published method"
+    },
+    {
       "command": "validate-data",
       "reason": "checks an event document against its contract"
     },
@@ -5905,6 +5909,10 @@
       "reason": "modeling-project store operations (records, comparisons, decisions, figures)"
     },
     {
+      "command": "project find",
+      "reason": "modeling-project store operations (records, comparisons, decisions, figures)"
+    },
+    {
       "command": "project ls",
       "reason": "modeling-project store operations (records, comparisons, decisions, figures)"
     },
@@ -5978,6 +5986,10 @@
     },
     {
       "command": "project render-plotset",
+      "reason": "modeling-project store operations (records, comparisons, decisions, figures)"
+    },
+    {
+      "command": "project starter-kinds",
       "reason": "modeling-project store operations (records, comparisons, decisions, figures)"
     },
     {

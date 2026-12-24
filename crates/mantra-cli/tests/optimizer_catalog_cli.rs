@@ -139,6 +139,79 @@ fn fitted_optimizer_label(spelling: &str) -> String {
         .to_owned()
 }
 
+/// `--no-uncertainty` on every kind of stage result (issue #475): a first-order fit leaves its
+/// uncertainty out and says why, and changes nothing else; every other stage computes none, so its
+/// result is the same with the flag. Fails under: the flag accepted and ignored.
+#[test]
+fn no_uncertainty_is_honoured_by_every_stage_kind() {
+    let mut kinds = std::collections::BTreeSet::new();
+    for kind in OptimizerKind::ALL {
+        if kind.fits_marginal_objective() {
+            continue;
+        }
+        let run = |extra: &[&str]| -> Value {
+            let mut args = vec![
+                "fit",
+                MODEL,
+                EVENTS,
+                "--optimizer",
+                kind.name(),
+                "--max-iterations",
+                "1",
+            ];
+            args.extend(search_request_args(kind.name()));
+            args.extend(extra);
+            let output = run_mantra(&args);
+            assert!(
+                output.status.success(),
+                "{}: {}",
+                kind.name(),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            without_timings(serde_json::from_slice(&output.stdout).unwrap())
+        };
+        let mut with = run(&[]);
+        let without = run(&["--no-uncertainty"]);
+        let result = &without["payload"]["result"];
+        assert!(result.get("uncertainty").is_none(), "{}", kind.name());
+        if kind == OptimizerKind::FullFisherRaoTrustRegion {
+            assert!(result["uncertainty_not_requested"]
+                .as_str()
+                .unwrap()
+                .contains("--no-uncertainty"));
+            let fit = with["payload"]["result"].as_object_mut().unwrap();
+            assert!(fit.remove("uncertainty").unwrap().is_object());
+            fit.insert(
+                "uncertainty_not_requested".into(),
+                result["uncertainty_not_requested"].clone(),
+            );
+        }
+        assert_eq!(with, without, "{}", kind.name());
+        kinds.insert(without["payload"]["kind"].as_str().unwrap().to_owned());
+    }
+    // Every stage kind but the two marginal ones, whose uncertainty is their caller's step.
+    assert_eq!(kinds.len(), 8, "{kinds:?}");
+}
+
+/// A result without its wall times.
+fn without_timings(mut value: Value) -> Value {
+    match &mut value {
+        Value::Object(map) => {
+            map.retain(|key, _| !key.contains("seconds") && !key.contains("wall_time"));
+            for child in map.values_mut() {
+                *child = without_timings(child.take());
+            }
+        }
+        Value::Array(items) => {
+            for child in items {
+                *child = without_timings(child.take());
+            }
+        }
+        _ => {}
+    }
+    value
+}
+
 /// Fails under: the CLI keeping its own list of accepted values, which rejected six spellings the
 /// library parses (`l-bfgs`, `riemannian_bfgs`, ...) before the fit ever saw them.
 #[test]

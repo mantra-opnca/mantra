@@ -926,6 +926,7 @@ fn finish(
         execution: (!episode.policy.execution.is_default())
             .then(|| episode.policy.execution.provenance()),
         uncertainty,
+        uncertainty_not_requested: None,
         conditional_modes,
         conditional_hessian_audit,
         population_prior,

@@ -187,6 +187,10 @@ pub enum DataKind {
     BindingReport,
     /// A canonical event document.
     CanonicalEvents,
+    /// The request a virtual population's events were generated from (issue #470).
+    VirtualPopulationRequest,
+    /// The report `mantra generate-events` wrote with them.
+    VirtualPopulationReport,
 }
 
 /// What a canonical event payload holds, read once at registration.
@@ -209,6 +213,14 @@ pub struct DataDerivation {
     pub report: String,
 }
 
+/// The declared request a canonical payload was generated from, and its report (issue #470).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DataGeneration {
+    pub request: String,
+    pub report: String,
+}
+
 /// `manifests/data/<id>.json`: one immutable payload.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -224,6 +236,9 @@ pub struct DataArtifact {
     pub events: Option<EventsSummary>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub derived_from: Option<DataDerivation>,
+    /// For the events of a virtual population: what they were generated from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generated_from: Option<DataGeneration>,
     /// RFC 3339 UTC.
     pub recorded_at: String,
     pub agent: Agent,
@@ -253,6 +268,11 @@ impl DataArtifact {
         }
         if self.kind != DataKind::CanonicalEvents && self.events.is_some() {
             return Err("only a canonical events artifact carries an events summary".into());
+        }
+        if self.generated_from.is_some()
+            && (self.kind != DataKind::CanonicalEvents || self.derived_from.is_some())
+        {
+            return Err("only a canonical events artifact that was not bound is generated".into());
         }
         Ok(())
     }

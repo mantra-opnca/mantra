@@ -131,6 +131,82 @@ fn a_plotset_is_prepared_with_its_pins_checked_and_a_theme_that_is_not_recorded_
         .unwrap_err()
         .to_string();
     assert!(error.contains("neither a built-in"), "{error}");
+    // A plot's own base is held to the same rule, and named by its place.
+    let mut own = document.clone();
+    own.plots[0].theme_base = Some("dark".into());
+    let prepared = prepare_plotset(&store, own.clone(), None, &recorder()).unwrap();
+    prepared.validate().unwrap();
+    assert_eq!(prepared.theme_base_of(&prepared.plots[0]), "dark");
+    assert_eq!(prepared.theme.base, "print");
+    own.plots[0].theme_base = Some("sepia".into());
+    let error = prepare_plotset(&store, own, None, &recorder())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("plots[0].theme_base `sepia` is neither a built-in"),
+        "{error}"
+    );
+    // A plot's base given by a ref name is pinned to the record's id. Issue #471.
+    let dir = std::env::temp_dir().join(format!("mantra-own-base-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let scratch = Store::init(
+        &dir,
+        mantra_project::Project {
+            schema_version: mantra_project::PROJECT_SCHEMA.into(),
+            project_id: "proj-20261018-090000-0471".into(),
+            name: "themes".into(),
+            created_at: recorder().recorded_at,
+            layout_version: mantra_project::layout::LAYOUT_VERSION,
+            store: mantra_project::StoreDeclaration::Local,
+        },
+    )
+    .unwrap();
+    let house = mantra_project::figures::ThemeRecord {
+        schema_version: mantra_project::THEME_RECORD_SCHEMA.into(),
+        theme_id: String::new(),
+        theme: mantra_plot_spec::Theme::dark(),
+        derived_from: None,
+        note: None,
+        recorded_at: recorder().recorded_at,
+        agent: recorder().agent,
+    }
+    .with_id()
+    .unwrap();
+    let mut named = document.clone();
+    named.sources.insert(
+        "fit".into(),
+        SourceRule::Ref {
+            name: "later".into(),
+        },
+    );
+    named.plots[0].theme_base = Some(house.theme_id.clone());
+    // The store refuses a plotset whose plot names a theme it does not hold.
+    let mut unheld = named.clone();
+    unheld.recorded_at = recorder().recorded_at;
+    unheld.agent = Some(recorder().agent);
+    let unheld = unheld.with_id().unwrap();
+    let error = scratch.record_plotset(&unheld).unwrap_err().to_string();
+    assert!(
+        error.contains(&format!("theme {} is not in the project", house.theme_id)),
+        "{error}"
+    );
+    scratch.record_theme(&house).unwrap();
+    scratch.record_plotset(&unheld).unwrap();
+    scratch
+        .update_refs(None, |refs| {
+            refs.insert(
+                "house".into(),
+                mantra_project::RefTarget {
+                    kind: mantra_project::RefKind::Theme,
+                    id: house.theme_id.clone(),
+                },
+            );
+        })
+        .unwrap();
+    named.plots[0].theme_base = Some("house".into());
+    let pinned = prepare_plotset(&scratch, named, None, &recorder()).unwrap();
+    assert_eq!(pinned.plots[0].theme_base.as_ref(), Some(&house.theme_id));
+    let _ = std::fs::remove_dir_all(&dir);
     let mut absent = document;
     absent.sources.insert(
         "fit".into(),
@@ -252,6 +328,7 @@ fn a_plotset_names_every_problem_of_its_checks_arguments_and_omitted_plots() {
                 "name": "bad/name",
                 "builder": " ",
                 "size": {"width": 720.0, "height": -1.0, "dpi": 192.0},
+                "theme_base": " ",
                 "theme_patches": [1],
                 "formats": ["svg", "svg"],
                 "check": {"name": "single", "command": "vpc", "arguments": [{"summary": true}]},
@@ -306,6 +383,7 @@ fn a_plotset_names_every_problem_of_its_checks_arguments_and_omitted_plots() {
         "plots[0].name: `bad/name` is not letters, digits, `-`, `_` and `.`",
         "plots[0].builder: a `mantra plot` builder",
         "plots[0].size.height: -1 is not positive",
+        "plots[0].theme_base: a built-in theme or a theme record",
         "plots[0].theme_patches: a merge patch is a JSON object",
         "plots[0].check.arguments[0]: a summary is what the plot's check writes; only the plot's own arguments read it, after a check",
         "plots[0].check: a single check takes no name",

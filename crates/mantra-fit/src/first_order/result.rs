@@ -166,9 +166,14 @@ pub struct FirstOrderFitResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution: Option<mantra_types::ExecutionProvenance>,
     /// The covariance of the estimate from the law's own Fisher information at the last accepted
-    /// point (issue #222); absent where that point's evaluation was incomplete.
+    /// point (issue #222); absent where that point's evaluation was incomplete, and where the
+    /// caller asked for none (`uncertainty_not_requested`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uncertainty: Option<super::uncertainty::FirstOrderUncertainty>,
+    /// Why `uncertainty` is absent where the caller asked for none (`--no-uncertainty`, issue
+    /// #475). Omitted for every other fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty_not_requested: Option<String>,
     /// Each subject's conditional mode at the last accepted point, where the law is linearized
     /// (the conditional law only; issue #222).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -184,6 +189,14 @@ pub struct FirstOrderFitResult {
     /// Always unavailable, by name: the law has no endpoint terms (issue #225).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub objective_decomposition: Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
+}
+
+impl FirstOrderFitResult {
+    /// Leaves the uncertainty out of the result and records `reason` (issue #475).
+    pub fn omit_uncertainty(&mut self, reason: &str) {
+        self.uncertainty = None;
+        self.uncertainty_not_requested = Some(reason.to_string());
+    }
 }
 
 /// One subject's conditional mode at a conditional law fit's last accepted point.

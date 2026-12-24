@@ -68,6 +68,9 @@ crates/
                        installs a back end; the `mantra` binary installs both; a tape with network
                        calls as loops over the weights, `mantra-model`'s `tape_loops` recording and
                        `lanes::looped` fold);
+                       `virtual_population` (#470, docs/virtual-population-events.md): the events of a declared
+                       request's arms and covariates, every draw keyed `(seed, subject, covariate)`, and
+                       its report; `mantra generate-events` (not `mantra-qsp`'s VPops);
                        `residual_term` (#448): a subject's records differentiated in the residual
                        parameters alone at held predictions, the M-step's where nothing else moves;
                        `contracted_adjoint` (#455): the declared contracted-adjoint pass of one subject,
@@ -223,7 +226,13 @@ crates/
                        docs/plotting.md section 6; `validation/plotsets`); `starter-plotset --kind
                        fit-diagnostics|covariate-frem|covariate-search` (#380) writes a plotset from the
                        project's runs and lists what the inputs cannot supply in `omitted`, never silently
-                       (`validation/covariate_plotset`, `tests/covariate_plotset_cli.rs`)
+                       (`validation/covariate_plotset`, `tests/covariate_plotset_cli.rs`), and `starter-kinds`
+                       lists the kinds and inputs from the one table the starters refuse by; a rendering's
+                       `--bind` (#466) is recorded in `plotset.bindings`, part of what makes a figure
+                       current, so each set of bindings has its own line of figures;
+                       `find.rs` (#467, `project find`) lists the projects under a directory, never
+                       searching a store's own directories or an archive; a new store directory is added
+                       to its `STORE_DIRS`
   mantra-plot-spec     `mantra.plot-spec/v1alpha2` (#87, docs/plotting.md): tables with record identity, layers
                        (geometry, mapping, role, recorded stat, interval definition with its qualification),
                        scales, facets, notes, provenance, versioned extensions refused by name; v1alpha1 a
@@ -545,6 +554,10 @@ crates/
                        (`progress/snapshot.rs`, #417: `mantra.status-snapshot/v1alpha1`, user-only
                        runtime directory, `SIGUSR1`/`SIGINFO` rewrite it, `--status-snapshot`), which
                        the interactive `mantra status` (`status_cli.rs`) lists and follows.
+                       `outcome.rs` (#463, #464, docs/cli-output.md "The outcome record"): how an
+                       invocation ended as `mantra.command-outcome/v1alpha1`, for a binding from
+                       `outcome::recorded` and from the binary under `MANTRA_OUTCOME`, and the caller's
+                       `MANTRA_FRONTEND`; both variables are taken out of the environment at the start.
                        `mantra project` (#288, `src/project_cli.rs`) is a command group whose leaves the spec
                        names `project init` etc.; `Ctx::write_bundle` is the one bundle-writing site and, under the
                        hidden `--record-run PROJECT --attempt ID` a submission injects, publishes the run as a

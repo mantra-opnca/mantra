@@ -28,7 +28,7 @@ an entry. An entry carries:
   `v1alpha1`-`v1alpha4`, data binding `v1alpha1`, plot spec `v1alpha1`);
 - its **consumers**, the command arguments that read it, and the **context roles** an owner can
   check it against (a binding against its CSV, a VPC request against its model and events, a
-  plotset against its project);
+  plotset against its project, a list of transform operations against its model);
 - **hints**: labels and suggestion sources (a binding's columns from its CSV header, a VPC's
   endpoint from the model). A hint never changes validity and never supplies a value; a test holds
   every hint to a field its schema declares.
@@ -38,7 +38,19 @@ an entry. An entry carries:
 `mantra spec`'s `arguments` give every path argument either `documents: [keys]`, the entries it
 reads (`vpc --request` lists all four VPC families), or `not_a_document: category` (`csv`,
 `output`, `directory`, `store`, `bundle`, `result`, ...). A test enumerates every path argument of
-every command and fails on one that is neither, and on a table row that names no argument.
+every command and fails on one that is neither, and on a table row that names no argument. An argument
+that takes its document as text, or as `@FILE`, gives `documents` too: `project transform --op` and
+`model apply --op` read `transform-operations` (issue #468).
+
+**Transform operations.** `transform-operations` is the list `project transform --op` applies, a JSON
+array whose items are told apart by `kind`: `mantra document show --schema transform-operations --at /0
+--choose /0=set_initial` gives that operation's fields. The array has no `schema_version`, so `check`
+and `open` need `--schema transform-operations`. (`--op` also takes one operation on its own, which is
+not a list and does not check as one.) With `--context model=PATH`, `check` applies the list to the
+package in memory under the rule `project transform` records under, and writes nothing: an operation it
+refuses is reported at its place in the list (`/1`), and a result that does not load, does not compile
+or changes nothing at the root. The operations are applied in order, so one may name what an earlier
+one added, and the first refusal is the only one reported.
 
 **Identification.** A document is identified by `--schema KEY` or by its root `schema_version`,
 current or legacy. Two entries that share a version (`composition-stage` and
