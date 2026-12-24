@@ -605,3 +605,93 @@ fn a_surface_plotset_records_its_html_page_and_a_copy_traces_back_to_it() {
     assert!(text.contains("this figure has no scene"), "{text}");
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// Issue #469's own steps: a simulation over parameter uncertainty is an attempt's run, and a
+/// plotset draws it.
+#[test]
+fn a_plotset_draws_a_simulation_over_parameter_uncertainty() {
+    let (dir, project) = project("uncertain");
+    let p = s(&project);
+    let golden = root().join("validation/plotting/fixtures/golden_bundle");
+    let (model, events) = (
+        s(&golden.join("model/package.json")),
+        s(&golden.join("events.json")),
+    );
+    let report = dir.join("uncertainty.json");
+    let bundle = dir.join("uncertain");
+    let run = |args: &[&str]| {
+        let output = mantra(args);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    run(&[
+        "uncertainty",
+        &model,
+        &events,
+        "--fit-result",
+        &s(&golden.join("estimates.json")),
+        "--draws",
+        "20",
+        "--output",
+        &s(&report),
+    ]);
+    run(&[
+        "simulate",
+        &model,
+        &events,
+        "--parameter-uncertainty-report",
+        &s(&report),
+        "--replicates",
+        "20",
+        "--bundle",
+        &s(&bundle),
+    ]);
+    json_of(&[
+        "project",
+        "record-attempt",
+        "--project",
+        &p,
+        "--bundle",
+        &s(&bundle),
+        "--name",
+        "uncertain",
+    ]);
+    let plotset = dir.join("plotset.json");
+    let plots: Vec<Value> = ["envelope", "trajectories", "simulation"]
+        .iter()
+        .map(|b| json!({"name": b, "builder": b, "arguments": [{"source": "sim"}]}))
+        .collect();
+    fs::write(
+        &plotset,
+        json!({
+            "schema_version": "mantra.plotset/v1alpha1",
+            "name": "uncertain",
+            "formats": ["svg"],
+            "sources": {"sim": {"kind": "ref", "name": "uncertain"}},
+            "plots": plots
+        })
+        .to_string(),
+    )
+    .unwrap();
+    json_of(&[
+        "project",
+        "add-plotset",
+        "--project",
+        &p,
+        &s(&plotset),
+        "--name",
+        "uncertain-plots",
+    ]);
+    let rendered = json_of(&[
+        "project",
+        "render-plotset",
+        "--project",
+        &p,
+        "uncertain-plots",
+    ]);
+    assert_eq!(rendered["written"], 3, "{rendered}");
+    let _ = fs::remove_dir_all(&dir);
+}

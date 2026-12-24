@@ -802,7 +802,8 @@ pub enum PlotCommand {
     },
     /// Simulated observations against time by record state, failures counted.
     Simulation {
-        /// A simulation report, or a run bundle holding one.
+        /// A simulation report, one with parameter uncertainty included (`simulate
+        /// --parameter-uncertainty-report`), or a run bundle holding one.
         source: PathBuf,
         #[arg(long)]
         subject: Option<String>,
@@ -1082,7 +1083,8 @@ pub enum PlotCommand {
     },
     /// Every subject-replicate's prediction against time, the first `--limit` in replicate order.
     Trajectories {
-        /// A simulation report, or a run bundle holding one.
+        /// A simulation report, one with parameter uncertainty included (`simulate
+        /// --parameter-uncertainty-report`), or a run bundle holding one.
         source: PathBuf,
         #[arg(long)]
         subject: Option<String>,
@@ -1099,7 +1101,8 @@ pub enum PlotCommand {
     /// Quantiles of the simulated observations pooled at each distinct time: a ribbon and the
     /// median (not a VPC: no binning and no observed statistic).
     Envelope {
-        /// A simulation report, or a run bundle holding one.
+        /// A simulation report, one with parameter uncertainty included (`simulate
+        /// --parameter-uncertainty-report`), or a run bundle holding one.
         source: PathBuf,
         #[arg(long, default_value_t = 0.05)]
         lower: f64,
@@ -1120,7 +1123,8 @@ pub enum PlotCommand {
     /// the page: one or more labelled simulations (a dense `simulate --sample-grid`), each
     /// optionally within a window re-based to its start (a first dose against a steady state).
     Ridgeline {
-        /// `LABEL=PATH`: a simulation report or a run bundle holding one; repeat for groups.
+        /// `LABEL=PATH`: a simulation report, one with parameter uncertainty included, or a run
+        /// bundle holding one; repeat for groups.
         #[arg(long = "source", required = true)]
         sources: Vec<String>,
         /// `LABEL=START:END`: that source's window, its times re-based to START.

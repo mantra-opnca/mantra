@@ -104,11 +104,12 @@ fn strings(figure: &Value, id: &str, name: &str) -> Vec<String> {
         .collect()
 }
 
+/// A figure with no note omits the member.
 fn notes(figure: &Value) -> Vec<String> {
     figure["notes"]
         .as_array()
-        .unwrap()
-        .iter()
+        .into_iter()
+        .flatten()
         .map(|n| {
             n.get("text")
                 .and_then(Value::as_str)
