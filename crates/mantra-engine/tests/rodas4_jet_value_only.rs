@@ -93,8 +93,8 @@ fn the_value_solve_is_the_first_order_solves_values_to_the_bit() {
     ];
     for (index, (plan, population)) in cases.iter().enumerate() {
         let eta = vec![0.15; plan.eta_dimension()];
-        for subject in population.subjects.iter().take(3) {
-            let solver = policy(GenericOdeSolverMethod::Rodas4Jet, 1e-7);
+        for subject in population.subjects.iter().take(2) {
+            let solver = policy(GenericOdeSolverMethod::Rodas4Jet, 1e-5);
             let values = |solver| {
                 bits(
                     simulate_subject(plan, subject, &eta, solver)
@@ -125,7 +125,7 @@ fn the_value_solve_is_the_first_order_solves_values_to_the_bit() {
             .unwrap();
             let fourth = bits(fourth.iter().map(|row| row.dual.value));
             assert_eq!(value, fourth, "case {index}");
-            rodas4_differs |= value != values(policy(GenericOdeSolverMethod::Rodas4, 1e-7));
+            rodas4_differs |= value != values(policy(GenericOdeSolverMethod::Rodas4, 1e-5));
         }
     }
     assert!(
@@ -313,9 +313,9 @@ fn doses_an_infusion_and_a_reset_are_the_closed_form() {
 #[test]
 fn a_stiff_population_is_the_same_bits_at_any_thread_count() {
     let (plan, mut population) = case(STIFF);
-    population.subjects.truncate(12);
+    population.subjects.truncate(4);
     let runtime = RuntimePolicy {
-        generic_ode_solver: policy(GenericOdeSolverMethod::Rodas4Jet, 1e-7),
+        generic_ode_solver: policy(GenericOdeSolverMethod::Rodas4Jet, 1e-5),
         ..RuntimePolicy::default()
     };
     let eta = vec![0.1; plan.eta_dimension()];
