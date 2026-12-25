@@ -28,6 +28,7 @@ mod episode;
 pub mod expectation_maximization;
 mod finalize;
 pub mod first_order;
+pub mod fitted_modes;
 #[doc(hidden)]
 pub mod fixed_point;
 mod frem_cells;
@@ -185,9 +186,10 @@ pub use simulate_uncertainty::{
 pub use sir::{
     estimate_occasion_sir_uncertainty, estimate_sir_uncertainty, estimate_sir_uncertainty_for,
     AnySirReport, AnySirUncertainty, OccasionSirReport, SirAdaptation, SirCandidate,
-    SirCandidateCounts, SirCandidateDisposition, SirFailedEvaluations, SirFirstProposalPolicy,
-    SirIteration, SirMeasure, SirProposalSource, SirProposalWidthPolicy, SirReport, SirRequest,
-    SirResampling, SirScreeningAttempt, SirStage, SirStopping, SirTypeInflation,
+    SirCandidateCounts, SirCandidateDisposition, SirColdBlock, SirFailedEvaluations,
+    SirFirstProposalPolicy, SirIteration, SirMeasure, SirModeSearchStart, SirModeStarts,
+    SirProposalSource, SirProposalWidthPolicy, SirReport, SirRequest, SirResampling,
+    SirScreeningAttempt, SirStage, SirStopping, SirTypeInflation,
     DEFAULT_SIR_MAXIMUM_FAILURE_FRACTION, SIR_REPORT_SCHEMA, SIR_REQUEST_SCHEMA,
 };
 pub use uncertainty::{

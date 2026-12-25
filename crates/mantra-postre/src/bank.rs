@@ -439,10 +439,11 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
         None => None,
         Some(shared) => Some(shared_axes(&plan, shared, &mut axes)?),
     };
-    let mut seeds = SubjectModeCache::new();
-    for subject in &fit.population_evaluation.subjects {
-        seeds.record(subject.subject.clone(), subject.eta.clone());
-    }
+    let seeds = mantra_fit::fitted_modes::FittedModes::of(
+        &fit.population_evaluation,
+        &inputs.population.subjects,
+    )
+    .subjects;
     Ok(Base {
         plan,
         free_ids,

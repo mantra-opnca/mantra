@@ -1920,13 +1920,24 @@ impl<'a> PopulationMetricField<'a> {
         &self,
         coordinates: &[f64],
     ) -> Result<mantra_information::ObjectiveEvaluation> {
-        let evaluation = mantra_engine::evaluate_population_with_approximation(
+        self.laplace_evaluation_from(coordinates, None)
+    }
+
+    /// [`Self::laplace_evaluation_at`] with each mode search started at its block's mode in
+    /// `starts`; a block without one, and every block under `None`, starts cold.
+    pub fn laplace_evaluation_from(
+        &self,
+        coordinates: &[f64],
+        starts: Option<&crate::fitted_modes::FittedModes>,
+    ) -> Result<mantra_information::ObjectiveEvaluation> {
+        let evaluation = mantra_engine::evaluate_population_with_approximation_and_mixture_cache(
             &self.apply_coordinates(coordinates)?,
             self.population,
             self.policy,
             self.approximation,
+            starts.map(|starts| &starts.subjects),
             None,
-            None,
+            starts.map(|starts| &starts.classes),
         )?;
         Ok(mantra_information::ObjectiveEvaluation {
             objective: evaluation.objective_value()?,

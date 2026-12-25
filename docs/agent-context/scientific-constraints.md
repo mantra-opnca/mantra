@@ -336,7 +336,9 @@ never defaulted), the geometric mean of paired ratios, then the empirical interv
 order-statistic Monte Carlo intervals and the all-primary rule (pass/fail/indeterminate; a failed draw stays
 in its denominator). Prerequisites it added: a `dose_values` source may read a series covariate at the dose's
 time, SIR runs on occasion fits and over held parameters, and completes `same` replicas, relation dependents
-and held correlations from each candidate's coordinates (#353). The study design is `mantra-design`'s `mie_be`
+and held correlations from each candidate's coordinates (#353). SIR's mode searches start cold;
+`mode_search_start: fitted_modes` (#480) starts them at the fit's modes: a declared option, absent from every
+document under the default, whose result can differ where a subject has several modes. The study design is `mantra-design`'s `mie_be`
 (`mantra design-mie-be`): candidates simulated under declared truths, every study fitted and analysed by the
 same kernel per uncertainty arm (each study's provider and kernel seeds derived from the design seed and its
 replicate, `mie_be::replicate_seed`; reused seeds once gave every study the same SIR Monte Carlo error), type-I error and power with Clopper-Pearson intervals (unconditional, or with the unqualified studies declared out of the denominator, `gates.unqualified_studies`; SIR's own failed-evaluation allowance is its request's, default 1%, or `failed_evaluations: excluded`), a named

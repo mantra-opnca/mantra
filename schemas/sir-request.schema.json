@@ -165,6 +165,21 @@
         }
       ]
     },
+    "SirModeSearchStart": {
+      "description": "Where every conditional-mode search of the run starts, at the fitted point and at every\ncandidate.",
+      "oneOf": [
+        {
+          "const": "cold",
+          "description": "The evaluator's own start.",
+          "type": "string"
+        },
+        {
+          "const": "fitted_modes",
+          "description": "The block's conditional mode in the fit result, so that a search near the fit takes fewer\nsteps. The stopping rule is unchanged, so values agree with a cold run's to the search's\ntolerance and not to the bit; where a block's conditional distribution has several modes,\nthe start can decide which one is found. A block with no finite fitted mode starts cold.",
+          "type": "string"
+        }
+      ]
+    },
     "SirProposalSource": {
       "description": "Where the initial proposal covariance comes from.",
       "oneOf": [
@@ -373,6 +388,10 @@
     "measure": {
       "$ref": "#/$defs/SirMeasure",
       "default": "natural"
+    },
+    "mode_search_start": {
+      "$ref": "#/$defs/SirModeSearchStart",
+      "description": "Where the conditional-mode searches start. Absent means `cold`."
     },
     "proposal_source": {
       "$ref": "#/$defs/SirProposalSource",

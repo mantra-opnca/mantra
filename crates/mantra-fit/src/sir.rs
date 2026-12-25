@@ -208,6 +208,68 @@ fn default_maximum_failure_fraction() -> f64 {
     DEFAULT_SIR_MAXIMUM_FAILURE_FRACTION
 }
 
+/// Where every conditional-mode search of the run starts, at the fitted point and at every
+/// candidate.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SirModeSearchStart {
+    /// The evaluator's own start.
+    #[default]
+    Cold,
+    /// The block's conditional mode in the fit result, so that a search near the fit takes fewer
+    /// steps. The stopping rule is unchanged, so values agree with a cold run's to the search's
+    /// tolerance and not to the bit; where a block's conditional distribution has several modes,
+    /// the start can decide which one is found. A block with no finite fitted mode starts cold.
+    FittedModes,
+}
+
+impl SirModeSearchStart {
+    fn is_cold(&self) -> bool {
+        *self == Self::Cold
+    }
+}
+
+/// Where the mode searches of a run under [`SirModeSearchStart::FittedModes`] started, the same at
+/// every point of the run.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirModeStarts {
+    pub start: SirModeSearchStart,
+    /// Blocks (a subject, or a class of a subject under a population mixture) whose searches
+    /// started at their fitted mode.
+    pub blocks_from_fitted_modes: usize,
+    /// Blocks whose searches started cold, named in `cold_blocks`.
+    pub blocks_cold: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cold_blocks: Vec<SirColdBlock>,
+}
+
+/// A block with no usable fitted mode.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SirColdBlock {
+    pub block: String,
+    pub reason: String,
+}
+
+impl From<&crate::fitted_modes::Starts> for SirModeStarts {
+    fn from(starts: &crate::fitted_modes::Starts) -> Self {
+        Self {
+            start: SirModeSearchStart::FittedModes,
+            blocks_from_fitted_modes: starts.fitted,
+            blocks_cold: starts.cold.len(),
+            cold_blocks: starts
+                .cold
+                .iter()
+                .map(|(block, reason)| SirColdBlock {
+                    block: block.clone(),
+                    reason: (*reason).into(),
+                })
+                .collect(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SirStage {
     pub candidates: usize,
@@ -280,6 +342,9 @@ pub struct SirRequest {
     /// reported either way.
     #[serde(default = "default_true")]
     pub retain_candidates: bool,
+    /// Where the conditional-mode searches start. Absent means `cold`.
+    #[serde(default, skip_serializing_if = "SirModeSearchStart::is_cold")]
+    pub mode_search_start: SirModeSearchStart,
 }
 
 fn default_variance_inflation() -> f64 {
@@ -329,6 +394,7 @@ impl Default for SirRequest {
             finite_difference_step: default_finite_difference_step(),
             regularization: MetricRegularizationPolicy::default(),
             retain_candidates: true,
+            mode_search_start: SirModeSearchStart::Cold,
         }
     }
 }
@@ -677,6 +743,10 @@ pub struct SirReport<U = ParameterUncertaintyReport, P = ExperimentalMetricProve
     /// said of the subjects' mode searches (issue #283). Absent where every search converged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<mantra_information::BlockEvaluationReport>,
+    /// Where the mode searches started under a declared `mode_search_start: fitted_modes`.
+    /// Absent under the default, whose searches all start cold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode_starts: Option<SirModeStarts>,
     /// The final resample as the provider-neutral report of the fit's structure (a single-level
     /// fit's `ParameterUncertaintyReport`, an occasion fit's `OccasionParameterUncertaintyReport`,
     /// issue #237). `counts` describe the resample (every draw successful by construction);
@@ -1098,6 +1168,9 @@ pub fn estimate_sir_uncertainty(
         source_model_hash,
         fitted_model_hash,
         policy,
+        starts: (request.mode_search_start == SirModeSearchStart::FittedModes).then(|| {
+            crate::fitted_modes::FittedModes::of(&fit.population_evaluation, &population.subjects)
+        }),
     };
     let mut report = run_sir(&target, &metric, effective_ridge, spectrum, policy, request)?;
     // Its resample's coordinates are the held plan's, as the report's of the same fit (#421).
@@ -1180,6 +1253,12 @@ pub fn estimate_occasion_sir_uncertainty(
             source_model_hash: source_model_hash.clone(),
             fitted_model_hash: fitted_model_hash.clone(),
             policy,
+            starts: (request.mode_search_start == SirModeSearchStart::FittedModes).then(|| {
+                crate::fitted_modes::FittedOccasionModes::of(
+                    &fit.occasion_population_evaluation,
+                    &population.subjects,
+                )
+            }),
         };
         run_sir(&target, &metric, effective_ridge, spectrum, policy, request)
     })?
@@ -1973,6 +2052,7 @@ fn run_sir_core<F: SirField>(
         candidate_counts,
         asymmetry,
         block_evaluations: block_record,
+        mode_starts: field.mode_starts(),
         uncertainty,
     })
 }
@@ -2016,6 +2096,8 @@ trait SirField: Sync {
         &self,
         coordinates: &[f64],
     ) -> Result<mantra_information::ObjectiveEvaluation>;
+    /// Where the searches of [`Self::laplace_evaluation_at`] start; `None` where all start cold.
+    fn mode_starts(&self) -> Option<SirModeStarts>;
     fn sir_parameters(&self) -> Result<Vec<SirParameter>>;
     fn parameter_names(&self) -> Result<Vec<String>>;
     fn block_kind(&self) -> mantra_information::BlockKind;
@@ -2105,6 +2187,7 @@ struct SingleLevelSir<'a> {
     source_model_hash: String,
     fitted_model_hash: String,
     policy: &'a RuntimePolicy,
+    starts: Option<crate::fitted_modes::FittedModes>,
 }
 
 fn single_level_inflation(kind: NaturalParameterKind) -> SirInflation {
@@ -2134,7 +2217,11 @@ impl SirField for SingleLevelSir<'_> {
         &self,
         coordinates: &[f64],
     ) -> Result<mantra_information::ObjectiveEvaluation> {
-        self.field.laplace_evaluation_at(coordinates)
+        self.field
+            .laplace_evaluation_from(coordinates, self.starts.as_ref())
+    }
+    fn mode_starts(&self) -> Option<SirModeStarts> {
+        self.starts.as_ref().map(|modes| (&modes.starts).into())
     }
     fn sir_parameters(&self) -> Result<Vec<SirParameter>> {
         Ok(self
@@ -2261,6 +2348,7 @@ struct OccasionSir<'a> {
     source_model_hash: String,
     fitted_model_hash: String,
     policy: &'a RuntimePolicy,
+    starts: Option<crate::fitted_modes::FittedOccasionModes>,
 }
 
 /// An occasion descriptor as the single-level summary builder reads it: the kinds are the same
@@ -2317,7 +2405,11 @@ impl SirField for OccasionSir<'_> {
         &self,
         coordinates: &[f64],
     ) -> Result<mantra_information::ObjectiveEvaluation> {
-        self.field.laplace_evaluation_at(coordinates)
+        self.field
+            .laplace_evaluation_from(coordinates, self.starts.as_ref())
+    }
+    fn mode_starts(&self) -> Option<SirModeStarts> {
+        self.starts.as_ref().map(|modes| (&modes.starts).into())
     }
     fn sir_parameters(&self) -> Result<Vec<SirParameter>> {
         use crate::geometric_uncertainty_occasion::OccasionNaturalParameterKind as O;
@@ -2612,6 +2704,9 @@ impl<F: SirField> SirField for FreeNatural<'_, F> {
         coordinates: &[f64],
     ) -> Result<mantra_information::ObjectiveEvaluation> {
         self.inner.laplace_evaluation_at(coordinates)
+    }
+    fn mode_starts(&self) -> Option<SirModeStarts> {
+        self.inner.mode_starts()
     }
     fn sir_parameters(&self) -> Result<Vec<SirParameter>> {
         let mut parameters = self.inner.sir_parameters()?;

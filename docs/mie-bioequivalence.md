@@ -265,6 +265,10 @@ SIR's own rule on failed candidate evaluations is part of the SIR request:
 and stays in SIR's candidate counts. The calibration's SIR arm declares the strictest rule, 0 with
 the failures tested.
 
+The SIR request also declares where the conditional-mode searches start: `mode_search_start`,
+`cold` by default, or `fitted_modes`, which takes fewer search steps from each study's own fitted
+modes (`validation/sir/README.md`, "Where the mode searches start").
+
 ### The pre-fit screen
 
 The screen classifies each candidate at each truth by a named `mantra-identifiability` operator:

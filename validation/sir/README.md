@@ -195,6 +195,46 @@ on `F`):
 - an observed-Hessian proposal is refused by name;
 - every draw becomes a complete plan whose joint chart point, Pi included, is the draw's own.
 
+## Where the mode searches start (issue #480)
+
+SIR searches every subject's conditional mode at every candidate. By default each search starts
+cold, as every other evaluation of a new parameter point does. A request may declare another start:
+
+```json
+{"schema_version": "mantra.sir-request/v1alpha1", "mode_search_start": "fitted_modes"}
+```
+
+`mantra sir --mode-search-start fitted-modes` (or `cold`) sets the same field in place of the
+request's. A bioequivalence design's SIR arm declares it in its `provider.request`. The field is
+absent from a request and a report under the default, so their bytes and hashes are the ones they
+had before the option existed.
+
+- **What it does:** every search, at the fitted point and at every candidate, starts at the
+  block's own mode in the fit result. A block is a subject, or a class of a subject under a
+  population mixture. A candidate never starts from another candidate's mode, so the result does
+  not depend on the order or on the thread count.
+- **What it keeps:** the stopping rule, the candidates, the weights and the qualification rules.
+- **What can differ:** each dOFV is read at a mode reached from another side, so it agrees with the
+  cold run's to the search's tolerance and not to the bit. A log weight close to a resampling
+  boundary can then select another candidate.
+- **Several modes:** where a subject's conditional distribution has more than one mode, the start
+  can decide which one is found, and the two runs can then differ by whole units of dOFV. A cold
+  search of a plan with a hidden chain compares several starts and keeps the lowest mode (issue
+  #386); a search from a fitted mode is one search. Keep `cold` for such a model, or compare both.
+  An ordinary model can have such subjects far from its fit: on the 48-subject oral fixture none of
+  800 candidates differed at one and four times the proposal's variance, and 3 of 400 did at sixteen
+  times, by 21 to 420 units, all more than 1,100 units of dOFV out, where a candidate weighs nothing.
+  Neither start always found the lower mode there.
+- **What the report states:** `mode_starts` gives the start, how many blocks used their fitted
+  mode, and each block that started cold with the reason: the fit reports no mode for it, or its
+  mode is not finite. A fitted mode so far out that the engine does not start there (`2^26` prior
+  standard deviations) is counted as fitted, and its search starts at the prior mean.
+
+`crates/mantra-fit/tests/sir_mode_search_start.rs` holds it on a single-level and an occasion-level
+fit: the same candidates, dispositions and dOFVs (to `1e-6`, or `1e-8` of the value) near the fit and
+over 40 units of dOFV from it; the far candidates above; the same bytes on one and four threads; the fallback; and a
+hidden-chain subject whose two modes the start decides between.
+
 ## Independent oracle
 
 `validation/scripts/verify_sir_oracle.py` (NumPy/SciPy) re-derives from the retained candidates, sharing

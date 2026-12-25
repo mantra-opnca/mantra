@@ -3138,6 +3138,23 @@
         }
       ]
     },
+    "SirColdBlock": {
+      "additionalProperties": false,
+      "description": "A block with no usable fitted mode.",
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "reason"
+      ],
+      "type": "object"
+    },
     "SirDofvDiagnostic": {
       "additionalProperties": false,
       "properties": {
@@ -3387,6 +3404,54 @@
           "type": "string"
         }
       ]
+    },
+    "SirModeSearchStart": {
+      "description": "Where every conditional-mode search of the run starts, at the fitted point and at every\ncandidate.",
+      "oneOf": [
+        {
+          "const": "cold",
+          "description": "The evaluator's own start.",
+          "type": "string"
+        },
+        {
+          "const": "fitted_modes",
+          "description": "The block's conditional mode in the fit result, so that a search near the fit takes fewer\nsteps. The stopping rule is unchanged, so values agree with a cold run's to the search's\ntolerance and not to the bit; where a block's conditional distribution has several modes,\nthe start can decide which one is found. A block with no finite fitted mode starts cold.",
+          "type": "string"
+        }
+      ]
+    },
+    "SirModeStarts": {
+      "additionalProperties": false,
+      "description": "Where the mode searches of a run under [`SirModeSearchStart::FittedModes`] started, the same at\nevery point of the run.",
+      "properties": {
+        "blocks_cold": {
+          "description": "Blocks whose searches started cold, named in `cold_blocks`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "blocks_from_fitted_modes": {
+          "description": "Blocks (a subject, or a class of a subject under a population mixture) whose searches\nstarted at their fitted mode.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cold_blocks": {
+          "items": {
+            "$ref": "#/$defs/SirColdBlock"
+          },
+          "type": "array"
+        },
+        "start": {
+          "$ref": "#/$defs/SirModeSearchStart"
+        }
+      },
+      "required": [
+        "start",
+        "blocks_from_fitted_modes",
+        "blocks_cold"
+      ],
+      "type": "object"
     },
     "SirProposalRecord": {
       "additionalProperties": false,
@@ -3661,6 +3726,17 @@
           },
           "type": "array"
         },
+        "mode_starts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SirModeStarts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the mode searches started under a declared `mode_search_start: fitted_modes`.\nAbsent under the default, whose searches all start cold."
+        },
         "provenance": {
           "$ref": "#/$defs/SirProvenance"
         },
@@ -3738,6 +3814,17 @@
             "$ref": "#/$defs/SirIteration"
           },
           "type": "array"
+        },
+        "mode_starts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SirModeStarts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the mode searches started under a declared `mode_search_start: fitted_modes`.\nAbsent under the default, whose searches all start cold."
         },
         "provenance": {
           "$ref": "#/$defs/SirProvenance2"
@@ -3828,6 +3915,10 @@
         "measure": {
           "$ref": "#/$defs/SirMeasure",
           "default": "natural"
+        },
+        "mode_search_start": {
+          "$ref": "#/$defs/SirModeSearchStart",
+          "description": "Where the conditional-mode searches start. Absent means `cold`."
         },
         "proposal_source": {
           "$ref": "#/$defs/SirProposalSource",

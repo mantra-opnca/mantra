@@ -30,7 +30,7 @@
 use mantra_types::math;
 
 use mantra_data::SegmentedPopulation;
-use mantra_engine::occasion_population::evaluate_population_occasion_aware;
+use mantra_engine::occasion_population::evaluate_population_occasion_aware_with_cache;
 use mantra_information::{
     occasion_expected_information_blocks_cached, OccasionExpectedInformationBlocks,
 };
@@ -325,12 +325,27 @@ impl<'a> OccasionMetricField<'a> {
         &self,
         coordinates: &[f64],
     ) -> Result<mantra_information::ObjectiveEvaluation> {
+        self.laplace_evaluation_from(coordinates, None)
+    }
+
+    /// [`Self::laplace_evaluation_at`] with each mode search started at its block's mode in
+    /// `starts`; a block without one, and every block under `None`, starts cold.
+    pub fn laplace_evaluation_from(
+        &self,
+        coordinates: &[f64],
+        starts: Option<&crate::fitted_modes::FittedOccasionModes>,
+    ) -> Result<mantra_information::ObjectiveEvaluation> {
         let candidate = self.apply_coordinates(coordinates)?;
         let settings = crate::occasion_fit::settings_for(self.policy);
         // The evaluation takes no policy: the region is opened here so it runs on the requested
         // threads.
         let evaluation = mantra_exec::scope(self.policy.num_threads, || {
-            evaluate_population_occasion_aware(&candidate, self.population, &settings)
+            evaluate_population_occasion_aware_with_cache(
+                &candidate,
+                self.population,
+                &settings,
+                starts.map(|starts| &starts.subjects),
+            )
         })??;
         let objective = evaluation.objective.ok_or_else(|| {
             MantraError::Numerical(format!(
