@@ -1,53 +1,56 @@
-## Build from source
+## Download MANTRA
 
-The [MANTRA source repository](https://github.com/jprybylski/mantra) is private. Sign in to GitHub with an account that has access. The command line program builds without the private submodules or R.
+Choose the command line download for your operating system and processor under **Assets** on the [GitHub release page](https://github.com/mantra-opnca/mantra/releases/latest). On a Mac, choose **arm64** for Apple silicon or **x86_64** for Intel. The source archives are for building MANTRA locally.
 
-Install [Rust with rustup](https://rustup.rs/) and the [native build tools](https://doc.rust-lang.org/book/ch01-01-installation.html) for your system. On macOS, these are the Command Line Tools for Xcode. On Linux, install a C compiler and linker. On Windows, use the MSVC toolchain with Visual Studio C++ Build Tools and a Windows SDK.
+<a class="button" href="https://github.com/mantra-opnca/mantra/releases/latest">{{download}} Get the latest release {{external}}</a>
 
-Clone the repository and open the directory containing `Cargo.toml` and `rust-toolchain.toml`.
+Extract the download and open a terminal in the directory containing the executable. The command line program runs independently of R.
 
-```sh
-git clone https://github.com/jprybylski/mantra.git
-cd mantra
-```
+### macOS and Linux
 
-Install the executable with [Cargo](https://doc.rust-lang.org/cargo/commands/cargo-install.html).
+Install `mantra` in your home directory and add the directory to the search path for this terminal session.
 
 ```sh
-cargo install --locked --path crates/mantra-cli
+mkdir -p "$HOME/.local/bin"
+install -m 755 ./mantra "$HOME/.local/bin/mantra"
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Rustup selects the toolchain specified in the repository. Cargo builds the executable using the dependency versions in `Cargo.lock`.
+To use the same location in new sessions, add the `export` line to your shell configuration file.
+
+### Windows
+
+Move `mantra.exe` to a permanent directory. Add that directory to the **Path** variable in your user environment variables, then open a new PowerShell window.
 
 ## Check the installation
-
-Open a new terminal and run
 
 ```sh
 mantra --version
 ```
 
-The version for this build is `{{version}}`.
+Compare the version printed in the terminal with the release you downloaded. The examples on this site use `{{version}}`.
 
 <details>
 <summary>The shell cannot find mantra</summary>
 
-Look for the installation directory in the last lines of the Cargo output. If Cargo used the default location, run the executable there directly.
+Open a terminal in the directory containing the executable. On macOS or Linux, run `./mantra --version`. In PowerShell, run `.\mantra.exe --version`.
 
-**macOS and Linux**
-
-```sh
-"$HOME/.cargo/bin/mantra" --version
-```
-
-**Windows PowerShell**
-
-```powershell
-& "$HOME\.cargo\bin\mantra.exe" --version
-```
-
-If the direct command prints the version, add the directory containing the executable to `PATH` and reopen the terminal. A custom Cargo installation root changes this directory.
+If the version prints, the program runs. Check that `PATH` includes the directory containing the executable. To see which copy the shell selects, use `command -v mantra` on macOS or Linux or `Get-Command mantra` in PowerShell.
 
 </details>
 
 <a class="button" href="getting-started.html">Fit the oral dose model {{arrow}}</a>
+
+## Build from source {#source}
+
+To build the command line program from the [MANTRA repository](https://github.com/mantra-opnca/mantra), install Git, [Rust with rustup](https://rustup.rs/) and the [native build tools](https://doc.rust-lang.org/book/ch01-01-installation.html) for your system. On macOS, use the Command Line Tools for Xcode. On Linux, install a C compiler and linker. On Windows, use the MSVC toolchain with Visual Studio C++ Build Tools and a Windows SDK.
+
+```sh
+git clone https://github.com/mantra-opnca/mantra.git
+cd mantra
+cargo install --locked --path crates/mantra-cli
+```
+
+Rustup selects the toolchain specified in `rust-toolchain.toml`. [Cargo](https://doc.rust-lang.org/cargo/commands/cargo-install.html) builds the executable using the dependency versions in `Cargo.lock`. The default installation directory is `$HOME/.cargo/bin` on macOS and Linux or `$HOME\.cargo\bin` on Windows.
+
+[Check the installation](#check-the-installation) from a new terminal.

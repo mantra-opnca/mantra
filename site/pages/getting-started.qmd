@@ -1,6 +1,6 @@
 ## Download the study
 
-The [installation guide](installation.html) describes how to build the `mantra` command. Save the model and the synthetic event data in an empty directory. If you choose the ZIP file, extract it first.
+The [installation guide](installation.html) describes how to install the `mantra` command. Save the model and the synthetic event data in an empty directory. If you choose the ZIP file, extract it first.
 
 {{oral-files}}
 

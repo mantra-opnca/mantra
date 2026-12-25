@@ -21,7 +21,7 @@ from tide import tide
 HERE = Path(__file__).resolve().parent
 PAGES = {
     'index': ('Home', 'Population modeling and simulation for pharmacokinetics and pharmacodynamics.'),
-    'installation': ('Installation', 'Install the MANTRA command line program from source.'),
+    'installation': ('Installation', 'Download MANTRA or build the command line program from source.'),
     'getting-started': ('Getting started', 'Fit a one-compartment model to synthetic concentrations after an oral dose.'),
     'examples': ('Examples', 'Run three MANTRA studies of repeated dosing, indirect response and count data.'),
 }
@@ -165,7 +165,7 @@ def check(out, online):
     pages = {}
     for name in PAGES:
         html = (out/(name+'.html')).read_text()
-        require(not any(s in html for s in ('{{', '/Users/', '/private/', 'mantra-opnca.github.io')), name)
+        require(not any(s in html for s in ('{{', '/Users/', '/private/', 'mantra-opnca.github.io', 'jprybylski/mantra')), name)
         parsed = Links(html)
         prose = ' '.join(parsed.text)
         stale = re.search(r"\b(currently|previously|soon|today|formerly|eventually|used to be|will be|coming soon|at present|for now|its)\b", prose, re.I)
