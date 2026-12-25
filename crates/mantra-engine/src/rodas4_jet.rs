@@ -58,6 +58,7 @@
 //! stage-matrix solve, invisible to callers — see its own doc comment for the measured
 //! crossover the dispatch threshold is set from. Full decision-gate evidence across both phases:
 //! `validation/rodas4_jet_comparison/README.md`.
+use crate::rodas4_jet_sparse::{JacobianPattern, SparseJetLu, SparseRow};
 use mantra_types::math;
 
 use std::collections::BTreeMap;
@@ -74,7 +75,7 @@ use crate::telemetry;
 /// stepper defers singular-matrix detection to `diffsol_la::LinearSolverError`; this bespoke
 /// jet-valued LU has no such library to defer to, so [`JetLu::factor`] checks the pivot
 /// candidate's own primal magnitude directly.
-const JET_PIVOT_FLOOR: f64 = 1e-300;
+pub(crate) const JET_PIVOT_FLOOR: f64 = 1e-300;
 
 /// A right-hand-side tape run as its recorded program (issue #425) at the leaves of a drive:
 /// where it answers, each compartment's derivative is written into `scratch` at the slot the walk
@@ -851,6 +852,69 @@ fn build_jet_fd_jacobian<T: DualNumber, F: FnMut(&[T]) -> Vec<T>>(
     jacobian
 }
 
+/// [`build_jet_fd_jacobian`]'s entries on `pattern`, the columns of a group perturbed together, or
+/// `None` where an evaluation is not finite. Its other entries are zero.
+fn build_sparse_jet_fd_jacobian<T: StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
+    rhs: &mut F,
+    y: &[T],
+    pattern: &JacobianPattern,
+) -> Option<Vec<SparseRow<T>>> {
+    let (mut entries, mut buffer) = (Vec::new(), Vec::new());
+    let mut finite = |f: &[T]| {
+        f.iter().all(|jet| {
+            entries.resize(T::shape_entries(&jet.flat_shape()), 0.0);
+            jet.write_entries(&mut entries, &mut buffer);
+            entries.iter().all(|entry| entry.is_finite())
+        })
+    };
+    let f0 = rhs(y);
+    let mut found: Vec<Vec<Option<T>>> = pattern
+        .rows
+        .iter()
+        .map(|columns| columns.iter().map(|_| None).collect())
+        .collect();
+    let mut group_of = vec![0; y.len()];
+    for (group, columns) in pattern.groups.iter().enumerate() {
+        for &col in columns {
+            group_of[col] = group;
+        }
+    }
+    let steps: Vec<f64> = y
+        .iter()
+        .map(|base| FD_RELATIVE_STEP * base.value().abs().max(FD_STEP_FLOOR))
+        .collect();
+    let mut y_pert = y.to_vec();
+    if !finite(&f0) {
+        return None;
+    }
+    for (group, columns) in pattern.groups.iter().enumerate() {
+        for &col in columns {
+            y_pert[col] = y[col].add(&T::constant(steps[col], y[col].dimension()));
+        }
+        let f1 = rhs(&y_pert);
+        for &col in columns {
+            y_pert[col] = y[col].clone();
+        }
+        if !finite(&f1) {
+            return None;
+        }
+        for ((columns, found), (f1, f0)) in
+            pattern.rows.iter().zip(&mut found).zip(f1.iter().zip(&f0))
+        {
+            if let Some(at) = columns.iter().position(|&col| group_of[col] == group) {
+                found[at] = Some(f1.subtract(f0).scale(1.0 / steps[columns[at]]));
+            }
+        }
+    }
+    let rows = pattern.rows.iter().zip(found).map(|(columns, found)| {
+        let entries = found
+            .into_iter()
+            .map(|entry| entry.expect("every column has a group"));
+        columns.iter().copied().zip(entries).collect()
+    });
+    Some(rows.collect())
+}
+
 /// `W = I/(gamma*dt) - J` built from a jet-valued Jacobian, entrywise — the jet analogue of
 /// `rodas4.rs`'s `build_stage_matrix`, which uses base `Matrix` trait ops (`from_diagonal`,
 /// `Add`, `Scale`) generic over dense/sparse `f64` storage; here there is no such trait to lean
@@ -873,6 +937,37 @@ fn build_jet_stage_matrix<T: DualNumber>(jacobian: &[Vec<T>], dt: f64, gamma: f6
                 .collect()
         })
         .collect()
+}
+
+/// [`build_jet_stage_matrix`] over the Jacobian's nonzero columns, each row's own among them.
+fn build_sparse_jet_stage_matrix<T: DualNumber>(
+    jacobian: Vec<SparseRow<T>>,
+    dt: f64,
+    gamma: f64,
+) -> Vec<SparseRow<T>> {
+    let inv_gamma_dt = 1.0 / (gamma * dt);
+    let mut w = jacobian;
+    for (i, row) in w.iter_mut().enumerate() {
+        for (j, entry) in row {
+            let neg_j = entry.scale(-1.0);
+            *entry = if i == *j {
+                neg_j.add(&T::constant(inv_gamma_dt, entry.dimension()))
+            } else {
+                neg_j
+            };
+        }
+    }
+    w
+}
+
+pub(crate) fn singular_column(col: usize, max_val: f64) -> MantraError {
+    MantraError::OdeSolverFailure {
+        kind: OdeSolverFailureKind::SingularStageMatrix,
+        message: format!(
+            "rodas4_jet stage matrix column {col} has pivot magnitude {max_val:e} at/under the \
+             {JET_PIVOT_FLOOR:e} floor"
+        ),
+    }
 }
 
 /// A generic dense LU factorization over jet-valued entries (issue #145's "generic jet LU"
@@ -908,13 +1003,7 @@ impl<T: DualNumber> JetLu<T> {
                 }
             }
             if max_val <= JET_PIVOT_FLOOR {
-                return Err(MantraError::OdeSolverFailure {
-                    kind: OdeSolverFailureKind::SingularStageMatrix,
-                    message: format!(
-                        "rodas4_jet stage matrix column {col} has pivot magnitude {max_val:e} \
-                         at/under the {JET_PIVOT_FLOOR:e} floor"
-                    ),
-                });
+                return Err(singular_column(col, max_val));
             }
             if max_row != col {
                 lu.swap(max_row, col);
@@ -975,16 +1064,36 @@ impl<T: DualNumber> JetLu<T> {
 /// it was set from: roughly break-even at `n_phys` 1-2 (0.94x-1.35x), formulation 2 clearly ahead
 /// from `n_phys = 4` (2.92x) through `n_phys = 16` (5.94x). `4` is the first *measured* point
 /// where switching reliably pays off, not an interpolated guess.
-pub(crate) trait StageLinearSolve: DualNumber + Sized {
+pub(crate) trait StageLinearSolve: DualNumber + crate::explicit_flat::FlatJet {
     type Factored;
     fn factor_stage(w: Vec<Vec<Self>>) -> Result<Self::Factored>;
+    /// [`Self::factor_stage`] of the matrix whose nonzero columns are `w`'s, with its numbers.
+    fn factor_sparse_stage(w: Vec<SparseRow<Self>>) -> Result<Self::Factored>;
     fn solve_stage(factored: &Self::Factored, r: &mut [Self]) -> Result<()>;
 }
 
+/// [`JetLu`] over every column, or over the nonzero ones.
+pub(crate) enum JetFactor<T: DualNumber> {
+    Dense(JetLu<T>),
+    Sparse(SparseJetLu<T>),
+}
+
+impl<T: DualNumber> JetFactor<T> {
+    fn solve_in_place(&self, r: &mut [T]) {
+        match self {
+            Self::Dense(lu) => lu.solve_in_place(r),
+            Self::Sparse(lu) => lu.solve_in_place(r),
+        }
+    }
+}
+
 impl StageLinearSolve for ForwardValue {
-    type Factored = JetLu<Self>;
+    type Factored = JetFactor<Self>;
     fn factor_stage(w: Vec<Vec<Self>>) -> Result<Self::Factored> {
-        JetLu::factor(w)
+        JetLu::factor(w).map(JetFactor::Dense)
+    }
+    fn factor_sparse_stage(w: Vec<SparseRow<Self>>) -> Result<Self::Factored> {
+        SparseJetLu::factor(w).map(JetFactor::Sparse)
     }
     fn solve_stage(factored: &Self::Factored, r: &mut [Self]) -> Result<()> {
         factored.solve_in_place(r);
@@ -995,9 +1104,12 @@ impl StageLinearSolve for ForwardValue {
 impl StageLinearSolve for HigherOrderDual {
     // No formulation 2 at order 3/4 (`rodas4_jet_primal.rs`'s own scope note) — always
     // formulation 1.
-    type Factored = JetLu<Self>;
+    type Factored = JetFactor<Self>;
     fn factor_stage(w: Vec<Vec<Self>>) -> Result<Self::Factored> {
-        JetLu::factor(w)
+        JetLu::factor(w).map(JetFactor::Dense)
+    }
+    fn factor_sparse_stage(w: Vec<SparseRow<Self>>) -> Result<Self::Factored> {
+        SparseJetLu::factor(w).map(JetFactor::Sparse)
     }
     fn solve_stage(factored: &Self::Factored, r: &mut [Self]) -> Result<()> {
         factored.solve_in_place(r);
@@ -1023,6 +1135,12 @@ impl StageLinearSolve for SecondOrderDual {
         } else {
             Ok(SecondOrderStageLu::Generic(JetLu::factor(w)?))
         }
+    }
+    // The pattern is used only above that threshold (`JacobianPattern::of`).
+    fn factor_sparse_stage(w: Vec<SparseRow<Self>>) -> Result<Self::Factored> {
+        Ok(SecondOrderStageLu::Primal(
+            crate::rodas4_jet_primal::PrimalJetLu2::factor_rows(w)?,
+        ))
     }
     fn solve_stage(factored: &Self::Factored, r: &mut [Self]) -> Result<()> {
         match factored {
@@ -1080,6 +1198,7 @@ impl<T: DualNumber> AcceptedJetStep<T> {
 /// `(y_new, stage_vectors, primal_error_norm)`. Jet analogue of `rodas4.rs`'s `rodas4_stages`,
 /// minus the `physical_stride`/`physical_count` split — every entry of `y` is a physical
 /// compartment here, so the RMS error norm always runs over every entry.
+#[allow(clippy::too_many_arguments)]
 fn rodas4_jet_stages<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Vec<T>>(
     rhs: &mut F,
     y: &[T],
@@ -1088,11 +1207,20 @@ fn rodas4_jet_stages<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Ve
     rtol: f64,
     atol: &[f64],
     non_autonomous: bool,
+    pattern: Option<&JacobianPattern>,
 ) -> Result<(Vec<T>, Vec<Vec<T>>, f64)> {
     let n = y.len();
-    let jacobian = build_jet_fd_jacobian(&mut |v: &[T]| rhs(v, t), y, n);
-    let w = build_jet_stage_matrix(&jacobian, dt, RODAS4.gamma);
-    let factored = T::factor_stage(w)?;
+    let sparse = pattern
+        .and_then(|pattern| build_sparse_jet_fd_jacobian(&mut |v: &[T]| rhs(v, t), y, pattern));
+    let factored = match sparse {
+        Some(jacobian) => {
+            T::factor_sparse_stage(build_sparse_jet_stage_matrix(jacobian, dt, RODAS4.gamma))?
+        }
+        None => {
+            let jacobian = build_jet_fd_jacobian(&mut |v: &[T]| rhs(v, t), y, n);
+            T::factor_stage(build_jet_stage_matrix(&jacobian, dt, RODAS4.gamma))?
+        }
+    };
 
     let f0 = rhs(y, t);
     // `f_t` for a non-autonomous run (issue #303), the one-sided second-order difference of
@@ -1186,6 +1314,7 @@ fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Vec
     rejects_budget: &mut usize,
     rejected_attempts: &mut u64,
     non_autonomous: bool,
+    pattern: Option<&JacobianPattern>,
 ) -> Result<AcceptedJetStep<T>> {
     let min_dt = (t_stop - t) * MIN_RELATIVE_STEP;
     let mut dt = dt_guess.min(t_stop - t);
@@ -1201,7 +1330,7 @@ fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Vec
             });
         }
         let (y_new, stages, err_norm) =
-            rodas4_jet_stages(rhs, y, t, dt, rtol, atol, non_autonomous)?;
+            rodas4_jet_stages(rhs, y, t, dt, rtol, atol, non_autonomous, pattern)?;
         let err_norm = crate::step_trace::error_norm(err_norm);
 
         // A non-finite norm is a rejection at the controller's largest shrink, as in `rodas4.rs`'s
@@ -1377,6 +1506,7 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
 
     let leaves = JetRhsLeaves::resolve(plan, compartments, fixed, random, continuous)
         .map(|leaves| leaves.with_program(program));
+    let pattern = JacobianPattern::of(plan, n);
     let mut scratch: Vec<T> = Vec::new();
     let mut rhs_evaluations: u64 = 0;
     let mut rhs = |y: &[T], t: f64| -> Vec<T> {
@@ -1443,6 +1573,7 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
                 &mut rejects_budget,
                 &mut rejected_attempts,
                 non_autonomous,
+                pattern.as_ref(),
             )?;
             dt_guess = step.next_dt;
             t = step.t_start + step.dt;
@@ -1841,6 +1972,7 @@ mod tests {
             &mut rejects_budget,
             &mut rejected_attempts,
             false,
+            None,
         )
         .expect_err("persistently non-finite trial state should fail, not hang or panic");
         match err {
@@ -1882,11 +2014,99 @@ mod tests {
             &mut rejects_budget,
             &mut rejected_attempts,
             false,
+            None,
         )
         .expect("a transient non-finite trial is a rejection, not a failure");
         assert!(rejected_attempts >= 1);
         assert!(step.dt <= 0.1, "dt = {}", step.dt);
         let exact = math::exp(-step.dt);
         assert!((step.y_end[0].value() - exact).abs() < 1e-6);
+    }
+
+    /// A diffusing, eliminating line of `n` cells whose last one also reads the first, on jets of
+    /// `carrier`: a pattern with fill, row by row what [`JacobianPattern`] lists.
+    fn hold_a_line_of_cells<T: StageLinearSolve>(n: usize, seed: impl Fn(f64, usize) -> T) {
+        let pattern: Vec<Box<[usize]>> = (0..n)
+            .map(|i| {
+                let mut row: Vec<usize> = (i.saturating_sub(1)..(i + 2).min(n)).collect();
+                if i + 1 == n {
+                    row.insert(0, 0);
+                }
+                row.into()
+            })
+            .collect();
+        let pattern = JacobianPattern::new(pattern.into());
+        assert!(pattern.groups.len() <= 4, "{:?}", pattern.groups);
+        let (diffusion, vmax, km) = (seed(40.0, 0), seed(0.5, 1), seed(1.0, 2));
+        let y: Vec<T> = (0..n)
+            .map(|i| diffusion.scale(0.01 * i as f64).add(&vmax))
+            .collect();
+        for blown_up in [false, true] {
+            let mut evaluations = 0;
+            let mut rhs = |y: &[T], _: f64| -> Vec<T> {
+                evaluations += 1;
+                let cell = |i: usize| {
+                    let left = y[i.saturating_sub(1)].subtract(&y[i]);
+                    let right = y[(i + 1).min(n - 1)].subtract(&y[i]);
+                    let flow = diffusion.multiply(&left.add(&right));
+                    let lost = vmax.multiply(&y[i]).divide(&km.add(&y[i]));
+                    let far = if i + 1 == n {
+                        y[0].scale(3.0)
+                    } else {
+                        flow.scale(0.0)
+                    };
+                    let rate = flow.subtract(&lost).add(&far);
+                    if blown_up && i == 3 {
+                        rate.scale(f64::INFINITY)
+                    } else {
+                        rate
+                    }
+                };
+                (0..n).map(cell).collect()
+            };
+            let atol = vec![1e-10; n];
+            let mut run = |pattern| {
+                let (y, stages, norm) =
+                    rodas4_jet_stages(&mut rhs, &y, 0.0, 0.01, 1e-8, &atol, false, pattern)
+                        .unwrap();
+                let mut bits = vec![norm.to_bits()];
+                for jet in y.iter().chain(stages.iter().flatten()) {
+                    let mut entries = vec![0.0; T::shape_entries(&jet.flat_shape())];
+                    jet.write_entries(&mut entries, &mut Vec::new());
+                    bits.extend(entries.iter().map(|entry| {
+                        if entry.is_nan() {
+                            u64::MAX
+                        } else {
+                            entry.to_bits()
+                        }
+                    }));
+                }
+                bits
+            };
+            let (dense, sparse) = (run(None), run(Some(&pattern)));
+            let differing = dense.iter().zip(&sparse).filter(|(a, b)| a != b).count();
+            assert_eq!(differing, 0, "of {} numbers", dense.len());
+            if !blown_up {
+                assert!(evaluations < 2 * n + 20, "{evaluations} evaluations");
+            }
+        }
+    }
+
+    /// Issue #165: the structured stage matrix is the dense one's numbers, on every carrier, with
+    /// fill and with a right-hand side that is not finite. Fails where a group perturbs two columns
+    /// one row reads, where fill is dropped, and where the operations are taken in another order.
+    #[test]
+    fn a_step_over_the_pattern_is_the_dense_step_bit_for_bit() {
+        hold_a_line_of_cells(12, |value, index| {
+            let mut derivatives = vec![0.0; 3];
+            derivatives[index] = 1.0;
+            ForwardValue { value, derivatives }
+        });
+        hold_a_line_of_cells(12, |value, index| {
+            let mut dual = sd_dual(value, 3);
+            dual.gradient[index] = 1.0;
+            dual
+        });
+        hold_a_line_of_cells(12, |value, index| seed(value, 3, index));
     }
 }

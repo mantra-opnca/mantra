@@ -58,6 +58,7 @@
 //! says where the current reading puts the break-even) — an automatic dispatch *within* `Rodas4Jet`, not a separate
 //! opt-in.
 
+use crate::rodas4_jet_sparse::SparseRow;
 use mantra_model::SecondOrderDual;
 use mantra_types::{MantraError, OdeSolverFailureKind, Result};
 
@@ -103,30 +104,31 @@ impl PrimalLu {
 pub(crate) struct PrimalJetLu2 {
     lu: PrimalLu,
     /// The full jet-valued stage matrix, kept around to read `W`'s own `.gradient[k]`/
-    /// `.hessian[i][j]` slices during the order-1/order-2 recursion.
-    w: Vec<Vec<SecondOrderDual>>,
+    /// `.hessian[i][j]` slices during the order-1/order-2 recursion: each row its columns that are
+    /// not structurally zero, increasing.
+    w: Vec<SparseRow<SecondOrderDual>>,
     dimension: usize,
 }
 
 impl PrimalJetLu2 {
     pub(crate) fn factor(w: Vec<Vec<SecondOrderDual>>) -> Result<Self> {
-        let dimension = w[0][0].gradient.len();
-        let primal: Vec<Vec<f64>> = w
-            .iter()
-            .map(|row| row.iter().map(|entry| entry.value).collect())
-            .collect();
+        let rows = w
+            .into_iter()
+            .map(|row| row.into_iter().enumerate().collect());
+        Self::factor_rows(rows.collect())
+    }
+
+    /// [`Self::factor`] of the matrix whose nonzero columns are `w`'s.
+    pub(crate) fn factor_rows(w: Vec<SparseRow<SecondOrderDual>>) -> Result<Self> {
+        let dimension = w[0][0].1.gradient.len();
+        let mut primal = vec![vec![0.0; w.len()]; w.len()];
+        for (row, entries) in primal.iter_mut().zip(&w) {
+            for (col, entry) in entries {
+                row[*col] = entry.value;
+            }
+        }
         let lu = PrimalLu::factor(&primal)?;
         Ok(Self { lu, w, dimension })
-    }
-
-    /// `W(row,col)`'s gradient at index `k`, as a plain `n x n` `f64` matrix read on demand
-    /// (no separate cached copy — this is a research prototype, not a hot path this phase).
-    fn w_grad(&self, k: usize) -> impl Fn(usize, usize) -> f64 + '_ {
-        move |row, col| self.w[row][col].gradient[k]
-    }
-
-    fn w_hess(&self, i: usize, j: usize) -> impl Fn(usize, usize) -> f64 + '_ {
-        move |row, col| self.w[row][col].hessian[i][j]
     }
 
     pub(crate) fn solve_in_place(&self, r: &mut [SecondOrderDual]) -> Result<()> {
@@ -137,10 +139,12 @@ impl PrimalJetLu2 {
 
         let mut z1: Vec<Vec<f64>> = Vec::with_capacity(dim);
         for k in 0..dim {
-            let wk = self.w_grad(k);
             let rhs: Vec<f64> = (0..n)
                 .map(|row| {
-                    let coupling: f64 = (0..n).map(|col| wk(row, col) * z0[col]).sum();
+                    let coupling: f64 = self.w[row]
+                        .iter()
+                        .map(|(col, w)| w.gradient[k] * z0[*col])
+                        .sum();
                     r[row].gradient[k] - coupling
                 })
                 .collect();
@@ -151,16 +155,14 @@ impl PrimalJetLu2 {
         let mut z2: Vec<Vec<Vec<f64>>> = vec![vec![Vec::new(); dim]; dim];
         for i in 0..dim {
             for j in i..dim {
-                let wi = self.w_grad(i);
-                let wj = self.w_grad(j);
-                let wij = self.w_hess(i, j);
                 let rhs: Vec<f64> = (0..n)
                     .map(|row| {
-                        let coupling: f64 = (0..n)
-                            .map(|col| {
-                                wi(row, col) * z1[j][col]
-                                    + wj(row, col) * z1[i][col]
-                                    + wij(row, col) * z0[col]
+                        let coupling: f64 = self.w[row]
+                            .iter()
+                            .map(|(col, w)| {
+                                w.gradient[i] * z1[j][*col]
+                                    + w.gradient[j] * z1[i][*col]
+                                    + w.hessian[i][j] * z0[*col]
                             })
                             .sum();
                         r[row].hessian[i][j] - coupling
