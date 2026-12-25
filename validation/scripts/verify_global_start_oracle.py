@@ -513,12 +513,19 @@ def surface_value(name, x):
 
 
 def verify_ess(case):
-    name = case["name"]
-    spec = case["request"]["algorithm"]
+    """One eSS: the replay of its archive, with no exchange to stop at."""
+    for _ in replay_ess(case["name"], case, case["request"]["algorithm"], case["archive"], case["steps"], None):
+        raise AssertionError("a single search has no synchronization point")
+
+
+def replay_ess(name, case, spec, archive, steps, worker):
+    """Replays one eSS. `worker` is None, or a cooperative search's worker (issue #453): then the
+    replay yields each time it has completed `worker["pause_at"]` iterations, with its reference
+    set in `worker`, and goes on from what the exchange made of it."""
     b, proximity, stagnation = spec["refset_size"], spec["proximity"], spec["stagnation"]
     low = np.array([c["range"]["absolute"][0] for c in case["request"]["coordinates"]], dtype=float)
     high = np.array([c["range"]["absolute"][1] for c in case["request"]["coordinates"]], dtype=float)
-    rows = sorted(case["archive"], key=lambda r: r["id"])
+    rows = sorted(archive, key=lambda r: r["id"])
     for row in rows:
         row["value"] = row["outcome"]["value"] if row["outcome"]["kind"] == "finite" else None
         expected = surface_value(case["surface"], row["point"])
@@ -531,7 +538,7 @@ def verify_ess(case):
     for row in rows:
         generations.setdefault(row["generation"], []).append(row)
     order = sorted(generations)
-    steps = list(case["steps"])
+    steps = list(steps)
     combines = [s_ for s_ in steps if s_["phase"] == "combine"]
     if not check(combines, f"{name}: no combination recorded", "ess_progress"):
         return
@@ -567,12 +574,36 @@ def verify_ess(case):
         for row, member in zip(generation_rows, slots):
             check(row["origin"]["kind"] == "replacement", f"{name}: a {label} candidate's origin", "ess_replacement")
             if row["value"] is not None:
-                refset[member] = dict(point=list(row["point"]), value=row["value"], stuck=0)
+                refset[member] = dict(refset[member], point=list(row["point"]), value=row["value"], stuck=0)
             else:
                 refset[member]["stuck"] = 0
 
-    while g_index < len(order):
-        rows_g = generations[order[g_index]]
+    while worker is not None or g_index < len(order):
+        rows_g = generations[order[g_index]] if g_index < len(order) else []
+        if phase == "prune" and worker is not None and iteration >= worker["pause_at"]:
+            scored = [row for g in order[:g_index] for row in generations[g]]
+            worker.update(
+                refset=refset, iteration=iteration, evaluations=len(scored),
+                best=min((row for row in scored if row["value"] is not None), key=lambda row: (row["value"], row["id"])),
+                last_generation=order[g_index - 1], next_generation=order[g_index] if g_index < len(order) else None,
+            )
+            yield
+            refset, b = worker["refset"], worker["refset_size"]
+            phase = "fill"
+            continue
+        if phase == "fill":
+            # A worker that took a larger reference set scores random points until it is full.
+            missing = b - len(refset)
+            if missing == 0:
+                phase = "prune"
+                continue
+            if len(rows_g) < missing:
+                break
+            check(len(rows_g) == missing and all(row["origin"]["kind"] == "replacement" for row in rows_g), f"{name}: a fill generation's size", "coop_adapt")
+            refset += [dict(point=list(row["point"]), value=row["value"], stuck=0) for row in rows_g if row["value"] is not None]
+            COUNTS["coop_fill_generations"] = COUNTS.get("coop_fill_generations", 0) + 1
+            g_index += 1
+            continue
         if phase == "prune":
             refset[:] = stable_sort(refset)
             flagged = [j for j in range(1, b) if any(
@@ -592,7 +623,10 @@ def verify_ess(case):
                 break
             record = steps[step_index]
             step_index += 1
-            check(record["phase"] == "combine" and record["iteration"] == iteration, f"{name}: iteration {iteration}'s combination record", "ess_sequence")
+            if not check(record["phase"] == "combine" and record["iteration"] == iteration, f"{name}: iteration {iteration}'s combination record", "ess_sequence"):
+                break
+            if not check(len(refset) == len(record["refset"]) == b, f"{name}: iteration {iteration}: the reference set's size", "ess_refset"):
+                break
             for mine, theirs in zip(refset, record["refset"]):
                 check(mine["point"] == theirs["point"] and mine["value"] == theirs["value"] and mine["stuck"] == theirs["stuck"],
                       f"{name}: iteration {iteration}: the replayed reference set differs from the recorded one", "ess_refset")
@@ -636,10 +670,11 @@ def verify_ess(case):
             if len(rows_g) < len(active):
                 break
             for i, row in zip(active, rows_g):
-                record = steps[step_index]
+                record = steps[step_index] if step_index < len(steps) else {"phase": "none"}
                 step_index += 1
                 walk = walks[i]
-                check(record["phase"] == "go_beyond" and record["member"] == i, f"{name}: iteration {iteration}: walk order", "ess_walk")
+                if not check(record["phase"] == "go_beyond" and record["member"] == i, f"{name}: iteration {iteration}: walk order", "ess_walk"):
+                    return
                 check(record["parent"] == walk["parent"] and record["child"] == walk["child"] and record["factor"] == walk["factor"],
                       f"{name}: iteration {iteration}: member {i}'s walk state", "ess_walk")
                 child, parent = np.asarray(walk["child"]), np.asarray(walk["parent"])
@@ -665,10 +700,10 @@ def verify_ess(case):
             stalled = []
             for i in range(b):
                 if best[i] is not None and best[i]["value"] < refset[i]["value"]:
-                    refset[i] = dict(point=list(best[i]["point"]), value=best[i]["value"], stuck=0)
+                    refset[i] = dict(refset[i], point=list(best[i]["point"]), value=best[i]["value"], stuck=0)
                 else:
                     refset[i]["stuck"] += 1
-                    if refset[i]["stuck"] > stagnation:
+                    if refset[i]["stuck"] > (worker["stagnation"] if refset[i].get("cooperative") else stagnation):
                         stalled.append(i)
             iteration += 1
             replayed_iterations += 1
@@ -684,6 +719,106 @@ def verify_ess(case):
     # Every observed generation was replayed: what is left is at most the one the budget cut.
     check(len(order) - g_index <= 1, f"{name}: {len(order) - g_index} generations not replayed", "ess_progress")
     COUNTS["ess_iterations"] = COUNTS.get("ess_iterations", 0) + replayed_iterations
+
+
+def verify_cooperative_ess(case):
+    """A cooperative search (issue #453): every worker's own replay, stopped at each
+    synchronization point, and the exchange and adaptation rules re-derived there."""
+    name, base = case["name"], case["request"]["algorithm"]
+    cooperation = base["cooperation"]
+    strategies = [dict(refset_size=base["refset_size"], diverse_points=base["diverse_points"], start=base["include_package_start"])]
+    strategies += [dict(refset_size=w["refset_size"], diverse_points=w["diverse_points"], start=False) for w in cooperation["other_workers"]]
+    count = len(strategies)
+    rows = sorted(case["archive"], key=lambda r: r["id"])
+    last = max(row["generation"] for row in rows)
+    for g in range(last + 1):
+        workers = [row["worker"] for row in rows if row["generation"] == g]
+        check(workers and workers == sorted(workers), f"{name}: generation {g} is not in worker order", "coop_order")
+    # The budget may have cut the last generation, which is then never observed.
+    rows = [row for row in rows if row["generation"] < last]
+    points = [{tuple(row["point"]) for row in rows if row["worker"] == w} for w in range(count)]
+    for w in range(count):
+        for v in range(w):
+            check(not points[w] & points[v], f"{name}: workers {v} and {w} scored the same point", "coop_streams")
+    every = cooperation["exchange_every"]
+    states, replays = [], []
+    for w, strategy in enumerate(strategies):
+        spec = dict(base, refset_size=strategy["refset_size"], diverse_points=strategy["diverse_points"], include_package_start=strategy["start"])
+        states.append(dict(pause_at=every, stagnation=cooperation["cooperative_stagnation"], refset_size=strategy["refset_size"],
+                           accepted=0, last_accepted=0, evaluations_at_accept=0, received=0))
+        replays.append(replay_ess(f"{name}: worker {w}", case, spec, [row for row in rows if row["worker"] == w],
+                                  [step for step in case["steps"] if step["worker"] == w], states[w]))
+    known, threshold, exchange = None, cooperation["threshold"], 0
+    recorded = case["exchanges"]
+    while True:
+        # Every replay runs to its synchronization point or its archive's end.
+        waiting = [next(replay, "ended") is None for replay in replays]
+        if not all(waiting):
+            for replay, waits in zip(replays, waiting):
+                if waits:
+                    # Its archive must end here: it waited for the workers that did not arrive.
+                    state = states[replays.index(replay)]
+                    check(state["next_generation"] is None, f"{name}: a waiting worker went on without an exchange", "coop_sync")
+                    replay.close()
+            break
+        exchange += 1
+        if not check(exchange <= len(recorded), f"{name}: exchange {exchange} was not recorded", "coop_exchange"):
+            break
+        record = recorded[exchange - 1]
+        following = [s["next_generation"] for s in states if s["next_generation"] is not None]
+        check(not following or max(s["last_generation"] for s in states) < min(following),
+              f"{name}: exchange {exchange}: a worker went on before the last one arrived", "coop_sync")
+        check(record["exchange"] == exchange and record["iteration"] == exchange * every and all(s["iteration"] == exchange * every for s in states),
+              f"{name}: exchange {exchange} is not at its iteration", "coop_sync")
+        check(record["threshold"] == threshold, f"{name}: exchange {exchange}'s threshold", "coop_exchange")
+        # The offers, in worker order.
+        spread, short = None, False
+        check(len(record["offers"]) == count, f"{name}: exchange {exchange}'s offers", "coop_exchange")
+        for w, (state, offer) in enumerate(zip(states, record["offers"])):
+            value, point = state["best"]["value"], state["best"]["point"]
+            if known is None or known - value > threshold:
+                outcome, known, spread = "accepted", value, w
+                state.update(accepted=state["accepted"] + 1, last_accepted=exchange, evaluations_at_accept=state["evaluations"], received=0)
+            elif value < known:
+                outcome, short = "below_threshold", True
+            else:
+                outcome = "no_improvement"
+            check(offer == dict(worker=w, point=point, value=value, outcome=outcome), f"{name}: exchange {exchange}: worker {w}'s offer", "coop_exchange")
+        if short and spread is None:
+            threshold /= 2
+            COUNTS["coop_threshold_halvings"] = COUNTS.get("coop_threshold_halvings", 0) + 1
+        # Each worker without a lower point receives the solution in its one cooperative member.
+        received_by = []
+        for w, state in enumerate(states):
+            if spread is None or w == spread or state["best"]["value"] <= known:
+                continue
+            refset = sorted(state["refset"], key=lambda m: m["value"])
+            labelled = [k for k, member in enumerate(refset) if member.get("cooperative")]
+            check(len(labelled) <= 1, f"{name}: worker {w} has {len(labelled)} cooperative members", "coop_exchange")
+            refset[labelled[0] if labelled else -1] = dict(point=list(states[spread]["best"]["point"]), value=known, stuck=0, cooperative=True)
+            state["refset"] = refset
+            state["received"] += 1
+            received_by.append(w)
+        check(record["received_by"] == received_by, f"{name}: exchange {exchange}: who received", "coop_exchange")
+        COUNTS["coop_received"] = COUNTS.get("coop_received", 0) + len(received_by)
+        # The adaptation: from the highest score, ties to the lower index.
+        limit, changes = cooperation.get("adapt_after_evaluations"), []
+        if limit is not None:
+            scores = [s["accepted"] * s["last_accepted"] for s in states]
+            top = scores.index(max(scores))
+            size = states[top]["refset_size"]
+            for w, state in enumerate(states):
+                if w == top or state["received"] == 0 or state["evaluations"] - state["evaluations_at_accept"] <= limit or state["refset_size"] == size:
+                    continue
+                state["refset"] = sorted(state["refset"], key=lambda m: m["value"])[:size]
+                state.update(refset_size=size, evaluations_at_accept=state["evaluations"], received=0)
+                changes.append({"worker": w, "from": top, "refset_size": size})
+        check(record.get("reconfigured", []) == changes, f"{name}: exchange {exchange}: the adaptation", "coop_adapt")
+        COUNTS["coop_reconfigured"] = COUNTS.get("coop_reconfigured", 0) + len(changes)
+        for state in states:
+            state["pause_at"] += every
+    check(exchange == len(recorded), f"{name}: {len(recorded)} exchanges recorded, {exchange} replayed", "coop_exchange")
+    COUNTS["coop_exchanges"] = COUNTS.get("coop_exchanges", 0) + exchange
 
 
 def main():
@@ -702,6 +837,8 @@ def main():
             FAILURES.append(f"{case['name']}: {case['error']}")
         elif case["request"]["algorithm"]["kind"] == "cma_es":
             verify_cma(case)
+        elif case["request"]["algorithm"].get("cooperation"):
+            verify_cooperative_ess(case)
         elif case["request"]["algorithm"]["kind"] == "ess":
             verify_ess(case)
         else:

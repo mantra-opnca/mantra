@@ -25,6 +25,8 @@ pub(crate) struct Proposed {
     pub redraws: usize,
     /// Still outside the box after its redraws: not evaluated.
     pub outside: bool,
+    /// The worker of a cooperative search (issue #453) that proposes it.
+    pub worker: Option<usize>,
 }
 
 impl Proposed {
@@ -35,6 +37,7 @@ impl Proposed {
             reflected: false,
             redraws: 0,
             outside: false,
+            worker: None,
         }
     }
 }
@@ -288,6 +291,7 @@ pub(crate) fn drive(
             context.archive.push(Candidate {
                 id,
                 pilot: context.pilot,
+                worker: candidate.worker,
                 restart: context.restart,
                 generation,
                 origin: candidate.origin,

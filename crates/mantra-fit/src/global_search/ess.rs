@@ -27,8 +27,9 @@ use serde::{Deserialize, Serialize};
 
 use super::candidate::Origin;
 use super::driver::{Algorithm, Observation, Proposed, SearchContext};
-use super::request::EssSpec;
+use super::request::{EssSpec, EssWorkerSpec};
 use super::space::SearchSpace;
+use super::streams::Streams;
 
 /// What a local fit from a point of the search returned.
 #[derive(Debug, Clone, PartialEq)]
@@ -54,6 +55,9 @@ pub trait LocalSolver: Sync {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LocalSearchRecord {
+    /// The worker that ran it, in a cooperative search (issue #453).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker: Option<usize>,
     /// The eSS iteration it ran in.
     pub iteration: usize,
     /// `best_ever` (the first local search) or `best_child` (later ones).
@@ -79,6 +83,8 @@ struct Member {
     point: Vec<f64>,
     value: f64,
     stuck: usize,
+    /// The one member solutions from other workers enter by (issue #453).
+    cooperative: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -132,6 +138,19 @@ pub(crate) struct Ess<'a> {
     /// Phases of the current iteration still to run.
     next: Phase,
     pub(crate) iterations_completed: usize,
+    /// The best point this search has scored, ties to the earlier.
+    best: Option<(Vec<f64>, f64)>,
+    /// What makes it a worker of a cooperative search (issue #453).
+    worker: Option<Worker>,
+}
+
+struct Worker {
+    index: usize,
+    streams: Streams,
+    /// The iteration it stops at, proposing nothing more until the next exchange moves it.
+    pause_at: usize,
+    /// The stagnation count of the cooperative member.
+    stagnation: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -150,6 +169,39 @@ impl<'a> Ess<'a> {
         seed: u64,
         local: Option<&'a dyn LocalSolver>,
     ) -> Result<Self> {
+        Self::build(spec, space, seed, 0, local)
+    }
+
+    /// Worker `index` of a cooperative search: its own diverse points and streams.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn worker(
+        spec: &EssSpec,
+        space: &SearchSpace,
+        seed: u64,
+        index: usize,
+        streams: Streams,
+        stagnation: usize,
+        pause_at: usize,
+        local: Option<&'a dyn LocalSolver>,
+    ) -> Result<Self> {
+        Ok(Self {
+            worker: Some(Worker {
+                index,
+                streams,
+                pause_at,
+                stagnation,
+            }),
+            ..Self::build(spec, space, seed, index as u64, local)?
+        })
+    }
+
+    fn build(
+        spec: &EssSpec,
+        space: &SearchSpace,
+        seed: u64,
+        replicate: u64,
+        local: Option<&'a dyn LocalSolver>,
+    ) -> Result<Self> {
         let n = space.dimension();
         if n > mantra_engine::sobol::MAX_DIMENSIONS {
             return Err(MantraError::Validation(format!(
@@ -165,7 +217,7 @@ impl<'a> Ess<'a> {
                     .into(),
             ));
         }
-        let sequence = mantra_engine::sobol::ScrambledSobol::new(n, seed, 0, true)
+        let sequence = mantra_engine::sobol::ScrambledSobol::new(n, seed, replicate, true)
             .map_err(|error| MantraError::Validation(error.to_string()))?;
         let diverse = (0..spec.diverse_points as u64)
             .map(|index| {
@@ -194,7 +246,63 @@ impl<'a> Ess<'a> {
             built: false,
             next: Phase::Prune,
             iterations_completed: 0,
+            best: None,
+            worker: None,
         })
+    }
+
+    fn streams<'c>(&'c self, context: &'c SearchContext<'_>) -> &'c Streams {
+        self.worker
+            .as_ref()
+            .map_or(&context.streams, |worker| &worker.streams)
+    }
+
+    pub(super) fn best(&self) -> Option<(Vec<f64>, f64)> {
+        self.best.clone()
+    }
+
+    pub(super) fn settings(&self) -> EssWorkerSpec {
+        self.spec.settings()
+    }
+
+    pub(super) fn pause_at(&mut self, iteration: usize) {
+        if let Some(worker) = &mut self.worker {
+            worker.pause_at = iteration;
+        }
+    }
+
+    /// Whether the next proposal may run a local fit.
+    pub(super) fn may_fit_locally(&self) -> bool {
+        self.local.is_some() && matches!(self.next, Phase::GoBeyond | Phase::Local)
+    }
+
+    /// Takes a solution another worker scored, unless this one has a lower point already: into the
+    /// cooperative member, or in place of the worst one the first time.
+    pub(super) fn receive(&mut self, point: &[f64], value: f64) -> bool {
+        if self.best.as_ref().is_some_and(|best| best.1 <= value) {
+            return false;
+        }
+        self.sort_refset();
+        let labelled = self.refset.iter().position(|member| member.cooperative);
+        let Some(slot) = labelled.or(self.refset.len().checked_sub(1)) else {
+            return false;
+        };
+        self.refset[slot] = Member {
+            point: point.to_vec(),
+            value,
+            stuck: 0,
+            cooperative: true,
+        };
+        true
+    }
+
+    /// Takes another worker's strategy: the best members stay where the reference set shrinks,
+    /// and random points fill it where it grows.
+    pub(super) fn adopt(&mut self, settings: &EssWorkerSpec) {
+        self.spec.take_settings(settings);
+        self.sort_refset();
+        self.refset.truncate(self.spec.refset_size);
+        self.built = self.refset.len() == self.spec.refset_size;
     }
 
     fn random_point(
@@ -203,7 +311,7 @@ impl<'a> Ess<'a> {
         generation: usize,
         index: usize,
     ) -> Vec<f64> {
-        let u = context.streams.uniforms(
+        let u = self.streams(context).uniforms(
             context.restart,
             generation,
             index,
@@ -289,7 +397,7 @@ impl<'a> Ess<'a> {
         for i in 0..b {
             for j in (0..b).filter(|&j| j != i) {
                 let (c1, c2) = self.hyper_rectangle(i, j);
-                let u = context.streams.uniforms(
+                let u = self.streams(context).uniforms(
                     context.restart,
                     generation,
                     index,
@@ -334,7 +442,7 @@ impl<'a> Ess<'a> {
             };
             // Egea et al. 2009, algorithm 1: a box from the child towards and past it, away from
             // its parent, `factor` times the step, clipped to the search box.
-            let u = context.streams.uniforms(
+            let u = self.streams(context).uniforms(
                 context.restart,
                 generation,
                 i,
@@ -371,7 +479,7 @@ impl<'a> Ess<'a> {
 
     /// The local searches due this iteration, run in turn until one returns a finite objective;
     /// each end point is proposed for its cold score.
-    fn propose_local(&mut self, context: &SearchContext<'_>) -> Vec<Proposed> {
+    fn propose_local(&mut self) -> Vec<Proposed> {
         let Some(local) = self.local else {
             return Vec::new();
         };
@@ -382,10 +490,10 @@ impl<'a> Ess<'a> {
             return Vec::new();
         }
         let starts: Vec<(&'static str, Vec<f64>)> = if self.iteration == spec.first_after {
-            context
-                .best_ever_point()
-                .map(|point| vec![("best_ever", point.to_vec())])
-                .unwrap_or_default()
+            self.best
+                .iter()
+                .map(|(point, _)| ("best_ever", point.clone()))
+                .collect()
         } else if self.iteration > spec.first_after
             && self.iteration - self.last_local.unwrap_or(0) >= spec.every
         {
@@ -407,6 +515,7 @@ impl<'a> Ess<'a> {
             });
             let solve = local.solve(&start);
             let record = LocalSearchRecord {
+                worker: self.worker.as_ref().map(|worker| worker.index),
                 iteration: self.iteration,
                 start_kind: kind.into(),
                 start,
@@ -492,11 +601,16 @@ impl<'a> Ess<'a> {
                         point: child.point.clone(),
                         value: child.value,
                         stuck: 0,
+                        cooperative: self.refset[i].cooperative,
                     };
                 }
                 _ => {
                     self.refset[i].stuck += 1;
-                    if self.refset[i].stuck > self.spec.stagnation {
+                    let stagnation = match &self.worker {
+                        Some(worker) if self.refset[i].cooperative => worker.stagnation,
+                        _ => self.spec.stagnation,
+                    };
+                    if self.refset[i].stuck > stagnation {
                         self.pending.push(Purpose::Stagnation(i));
                         proposed.push(Proposed::at(
                             self.random_point(context, generation, i),
@@ -540,6 +654,14 @@ impl Algorithm for Ess<'_> {
         // Run the iteration's phases in order until one has candidates to score.
         loop {
             let proposed = match self.next {
+                Phase::Prune
+                    if self
+                        .worker
+                        .as_ref()
+                        .is_some_and(|worker| self.iteration >= worker.pause_at) =>
+                {
+                    return Ok(Vec::new());
+                }
                 Phase::Prune => {
                     self.next = Phase::Combine;
                     self.propose_prune(context, generation)
@@ -557,7 +679,7 @@ impl Algorithm for Ess<'_> {
                 }
                 Phase::Local => {
                     self.next = Phase::Update;
-                    self.propose_local(context)
+                    self.propose_local()
                 }
                 Phase::Update => {
                     let proposed = self.update(context, generation);
@@ -584,10 +706,17 @@ impl Algorithm for Ess<'_> {
         if context.record_steps {
             context.steps.append(&mut self.steps);
         }
+        for candidate in &context.archive[first..first + pending.len()] {
+            if let Some(value) = candidate.value() {
+                if self.best.as_ref().is_none_or(|best| value < best.1) {
+                    self.best = Some((candidate.point.clone(), value));
+                }
+            }
+        }
         if matches!(pending.first(), Some(Purpose::Diverse)) {
             // pyscat's `RefSet.from_diverse`: the best half of the scored points, then members
             // drawn without replacement from the rest. A failed point is never drawn.
-            let mut finite: Vec<usize> = (first..context.archive.len())
+            let mut finite: Vec<usize> = (first..first + pending.len())
                 .filter(|&index| context.archive[index].value().is_some())
                 .collect();
             finite.sort_by(|&a, &b| {
@@ -597,9 +726,9 @@ impl Algorithm for Ess<'_> {
             let mut chosen: Vec<usize> = finite[..best].to_vec();
             let mut rest: Vec<usize> = finite[best..].to_vec();
             let wanted = self.spec.refset_size - best;
-            let u = context
-                .streams
-                .uniforms(context.restart, 0, 0, "ess_refset_choice", wanted);
+            let u =
+                self.streams(context)
+                    .uniforms(context.restart, 0, 0, "ess_refset_choice", wanted);
             for draw in u.into_iter().take(wanted.min(rest.len())) {
                 let pick = ((draw * rest.len() as f64) as usize).min(rest.len() - 1);
                 chosen.push(rest.remove(pick));
@@ -610,6 +739,7 @@ impl Algorithm for Ess<'_> {
                     point: context.archive[index].point.clone(),
                     value: context.archive[index].value().expect("finite"),
                     stuck: 0,
+                    cooperative: false,
                 })
                 .collect();
             self.built = self.refset.len() == self.spec.refset_size;
@@ -633,6 +763,7 @@ impl Algorithm for Ess<'_> {
                             point,
                             value,
                             stuck: 0,
+                            cooperative: false,
                         });
                     }
                 }
@@ -642,6 +773,7 @@ impl Algorithm for Ess<'_> {
                             point,
                             value,
                             stuck: 0,
+                            cooperative: self.refset[member].cooperative,
                         };
                         replaced += 1;
                     } else {

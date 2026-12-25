@@ -16,6 +16,7 @@ mod box_policy;
 mod candidate;
 mod cluster;
 mod cma_es;
+mod cooperative;
 mod driver;
 mod ess;
 mod gage;
@@ -46,6 +47,8 @@ pub use space::{SearchChart, SearchSpace};
 
 use crate::{FitConfig, FitResult, OptimizerKind};
 use cma_es::{CmaEs, ResolvedSeed};
+use cooperative::Cooperative;
+pub use cooperative::{ExchangeRecord, OfferOutcome, WorkerOffer, WorkerReconfiguration};
 use driver::{drive, RunEnd, SearchContext};
 use ess::Ess;
 pub use ess::{LocalSearchRecord, LocalSolve, LocalSolver};
@@ -133,6 +136,7 @@ pub fn search_with_local(
         threads: options.threads,
     };
     let mut local_searches = Vec::new();
+    let mut exchanges = Vec::new();
     let (end, constants, spread) = match &request.algorithm {
         SearchAlgorithm::Gage(spec) => {
             let seeds = resolve_seeds(space, &spec.engineering.seeded_injection)?;
@@ -272,7 +276,6 @@ pub fn search_with_local(
             (end, constants, None)
         }
         SearchAlgorithm::Ess(spec) => {
-            let mut algorithm = Ess::new(spec, space, request.seed, local)?;
             // eSS declares no stop test: it ends on its evaluation budget.
             let none = SearchStops {
                 sigma_tolerance: f64::MIN_POSITIVE,
@@ -280,30 +283,58 @@ pub fn search_with_local(
                 flat_resolution: 0.0,
                 max_consecutive_refusals: usize::MAX,
             };
-            let end = drive(
-                &mut algorithm,
-                objective,
-                &mut context,
-                &none,
-                request.budget.evaluations,
-            )?;
-            let constants = serde_json::json!({
-                "refset_size": spec.refset_size,
-                "diverse_points": spec.diverse_points,
-                "include_package_start": spec.include_package_start,
-                "go_beyond": spec.go_beyond,
-                "stagnation": spec.stagnation,
-                "proximity": spec.proximity,
-                "local": spec.local,
-                "iterations_completed": algorithm.iterations_completed,
-            });
-            local_searches = std::mem::take(&mut algorithm.local_records);
-            (end, constants, None)
+            if let Some(cooperation) = &spec.cooperation {
+                let mut algorithm = Cooperative::new(
+                    spec,
+                    cooperation,
+                    space,
+                    request.seed,
+                    &base_streams,
+                    options.threads,
+                    local,
+                )?;
+                let end = drive(
+                    &mut algorithm,
+                    objective,
+                    &mut context,
+                    &none,
+                    request.budget.evaluations,
+                )?;
+                let constants = serde_json::json!({
+                    "worker_0": spec,
+                    "workers": algorithm.summary(),
+                });
+                local_searches = algorithm.take_local_records();
+                exchanges = std::mem::take(&mut algorithm.exchanges);
+                (end, constants, None)
+            } else {
+                let mut algorithm = Ess::new(spec, space, request.seed, local)?;
+                let end = drive(
+                    &mut algorithm,
+                    objective,
+                    &mut context,
+                    &none,
+                    request.budget.evaluations,
+                )?;
+                let constants = serde_json::json!({
+                    "refset_size": spec.refset_size,
+                    "diverse_points": spec.diverse_points,
+                    "include_package_start": spec.include_package_start,
+                    "go_beyond": spec.go_beyond,
+                    "stagnation": spec.stagnation,
+                    "proximity": spec.proximity,
+                    "local": spec.local,
+                    "iterations_completed": algorithm.iterations_completed,
+                });
+                local_searches = std::mem::take(&mut algorithm.local_records);
+                (end, constants, None)
+            }
         }
     };
     let converged = end.converged();
     let mut report = assemble(objective, space, request, context, end, constants, spread)?;
     report.local_searches = local_searches;
+    report.exchanges = exchanges;
     Ok(SearchOutcome { report, converged })
 }
 
@@ -370,6 +401,18 @@ fn assemble(
              polish selects from them, converged by that fit's own rule",
             spec.total_starts()
         )
+    } else if let SearchAlgorithm::Ess(EssSpec {
+        cooperation: Some(cooperation),
+        ..
+    }) = &request.algorithm
+    {
+        format!(
+            "cooperative ess (experimental, {} workers that exchange solutions at synchronization \
+             points fixed by iteration count, where saCeSS is asynchronous) ends on its evaluation \
+             budget and applies no stationarity test; its result is the polish fit from the inventory's best basin, \
+             converged by that fit's own rule",
+            cooperation.other_workers.len() + 1
+        )
     } else if matches!(request.algorithm, SearchAlgorithm::Ess(_)) {
         "ess (experimental) ends on its evaluation budget and applies no stationarity test; its \
          result is the polish fit from the inventory's best basin, converged by that fit's own \
@@ -433,6 +476,7 @@ fn assemble(
         archive_header: Some(header),
         steps: context.steps,
         local_searches: Vec::new(),
+        exchanges: Vec::new(),
     })
 }
 
@@ -1097,6 +1141,7 @@ pub fn probe_config(
             stagnation: 20,
             proximity: 1e-3,
             local: None,
+            cooperation: None,
         }),
         other => unreachable!(
             "{} is not a population search (returned above)",

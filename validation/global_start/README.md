@@ -17,7 +17,7 @@ separate, preregistered campaign: see [Comparison](#comparison).
 
 ## 1. An independent oracle of every update
 
-The `global_start_oracle` example runs eight searches on analytic surfaces with every update
+The `global_start_oracle` example runs sixteen searches on analytic surfaces with every update
 recorded: the state going in, the draws each operator consumed, the candidates and their values, and
 the state coming out. `validation/scripts/verify_global_start_oracle.py` re-derives each update in
 NumPy without sharing any production algorithm. For CMA-ES it recomputes the tutorial's constants,
@@ -33,6 +33,15 @@ recorded draws) or the scrambled Sobol' points (it checks they lie in the box). 
 implementations were each caught when introduced into production: no clipping, rank-mu from
 unweighted means, no step-size update, a hypermutation exponent of `d`, and a regression trigger
 that never fires.
+
+For `ess` it replays the whole state machine from the archive's values. Three of the searches are
+cooperative (issue #453): there it replays every worker on its own archive, stops all of them at each
+synchronization point, and re-derives the offers, the threshold, who receives, the member replaced
+and the settings a worker takes. Nine wrong implementations were planted: the oracle caught seven
+(shared streams, a shared scramble, no wait at an exchange, a threshold never halved, the worst
+member always replaced, the label dropped, the received member at the ordinary stagnation count),
+the thread-invariance test caught proposals collected in arrival order, and a unit test caught a
+score read from recency alone.
 
 <!-- oracle:start -->
 The NumPy oracle re-derived every recorded update of 13 searches (18197 candidates): 85734 checks, 0 failed. Computed at `de174fbf9b`.

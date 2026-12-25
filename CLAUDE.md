@@ -186,7 +186,7 @@ Numerical rules that have each cost a defect (issue; evidence under `validation/
 - **Objective decomposition** (#225, `docs/objective-decomposition.md`): terms named at their
   level, never apportioned; an endpoint term is its conditional NLL at the joint mode.
 - **Population searches** (#306, `docs/global-start.md`: `gage`, `cma-es`, `multistart`; `ess`
-  experimental, #418) test no gradient and are converged only on a declared stop test.
+  experimental, #418, with opt-in cooperating workers, #453) test no gradient and are converged only on a declared stop test.
 
 ## The grammar boundary
 

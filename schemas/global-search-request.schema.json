@@ -483,6 +483,52 @@
       },
       "type": "object"
     },
+    "EssCooperation": {
+      "additionalProperties": false,
+      "description": "Cooperative scatter search (issue #453, experimental; `cooperative.rs` states the rules and the\ndepartures from Penas et al. 2017). The enclosing [`EssSpec`] is worker 0. Every worker is a\nwhole eSS with its own streams, and `local.max_fits` holds for each of them; the evaluation\nbudget is shared.",
+      "properties": {
+        "adapt_after_evaluations": {
+          "description": "A worker that received solutions and scored more than this many candidates since its last\naccepted offer takes the highest-scoring worker's settings. Without it no worker's settings\nchange.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "cooperative_stagnation": {
+          "description": "The stagnation count of the one member received solutions enter by; at least\n`stagnation`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "exchange_every": {
+          "description": "Workers exchange each time every one of them has completed this many more iterations: a\ncount, never a clock.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "other_workers": {
+          "description": "Workers 1, 2, ...: no two workers of the search may have the same settings. The package\nstart, where declared, is worker 0's alone.",
+          "items": {
+            "$ref": "#/$defs/EssWorkerSpec"
+          },
+          "type": "array"
+        },
+        "threshold": {
+          "description": "How far below the best known solution a worker's best must lie, in the objective's own\nunits, to be given to the others. Halved after an exchange whose lower offers all fell\nshort of it.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "other_workers",
+        "exchange_every",
+        "threshold",
+        "cooperative_stagnation"
+      ],
+      "type": "object"
+    },
     "EssLocalSpec": {
       "additionalProperties": false,
       "description": "When and how eSS fits locally.",
@@ -528,6 +574,44 @@
         "balance",
         "max_fits",
         "max_iterations"
+      ],
+      "type": "object"
+    },
+    "EssWorkerSpec": {
+      "additionalProperties": false,
+      "description": "What a worker of a cooperative search declares for itself; the rest is worker 0's.",
+      "properties": {
+        "balance": {
+          "description": "`local.balance` of this worker: declared where the search has local fits, and only there.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "diverse_points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "local_every": {
+          "description": "`local.every` of this worker: declared where the search has local fits, and only there.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "refset_size": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "refset_size",
+        "diverse_points"
       ],
       "type": "object"
     },
@@ -1012,6 +1096,17 @@
           "additionalProperties": false,
           "description": "Enhanced scatter search (Egea, Martí and Banga 2010; issue #418), experimental: a\nreference set recombined in biased hyper-rectangles, with local fits inside the search.",
           "properties": {
+            "cooperation": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EssCooperation"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "More workers that search beside this one and exchange solutions with it (issue #453);\nwithout it the search is a single eSS."
+            },
             "diverse_points": {
               "description": "Scrambled Sobol' points scored to build the reference set (pyscat: `10 n`).",
               "format": "uint",

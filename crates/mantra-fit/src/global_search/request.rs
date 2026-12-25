@@ -93,6 +93,71 @@ pub struct EssSpec {
     /// Local fits inside the search; without it the search runs none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub local: Option<EssLocalSpec>,
+    /// More workers that search beside this one and exchange solutions with it (issue #453);
+    /// without it the search is a single eSS.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cooperation: Option<EssCooperation>,
+}
+
+/// Cooperative scatter search (issue #453, experimental; `cooperative.rs` states the rules and the
+/// departures from Penas et al. 2017). The enclosing [`EssSpec`] is worker 0. Every worker is a
+/// whole eSS with its own streams, and `local.max_fits` holds for each of them; the evaluation
+/// budget is shared.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EssCooperation {
+    /// Workers 1, 2, ...: no two workers of the search may have the same settings. The package
+    /// start, where declared, is worker 0's alone.
+    pub other_workers: Vec<EssWorkerSpec>,
+    /// Workers exchange each time every one of them has completed this many more iterations: a
+    /// count, never a clock.
+    pub exchange_every: usize,
+    /// How far below the best known solution a worker's best must lie, in the objective's own
+    /// units, to be given to the others. Halved after an exchange whose lower offers all fell
+    /// short of it.
+    pub threshold: f64,
+    /// The stagnation count of the one member received solutions enter by; at least
+    /// `stagnation`.
+    pub cooperative_stagnation: usize,
+    /// A worker that received solutions and scored more than this many candidates since its last
+    /// accepted offer takes the highest-scoring worker's settings. Without it no worker's settings
+    /// change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adapt_after_evaluations: Option<usize>,
+}
+
+/// What a worker of a cooperative search declares for itself; the rest is worker 0's.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EssWorkerSpec {
+    pub refset_size: usize,
+    pub diverse_points: usize,
+    /// `local.every` of this worker: declared where the search has local fits, and only there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_every: Option<usize>,
+    /// `local.balance` of this worker: declared where the search has local fits, and only there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub balance: Option<f64>,
+}
+
+impl EssCooperation {
+    /// Every worker's own eSS, worker 0 first.
+    pub fn worker_specs(&self, base: &EssSpec) -> Vec<EssSpec> {
+        let first = EssSpec {
+            cooperation: None,
+            ..base.clone()
+        };
+        let others = self.other_workers.iter().map(|worker| {
+            let mut spec = EssSpec {
+                diverse_points: worker.diverse_points,
+                include_package_start: false,
+                ..first.clone()
+            };
+            spec.take_settings(worker);
+            spec
+        });
+        std::iter::once(first.clone()).chain(others).collect()
+    }
 }
 
 /// When and how eSS fits locally.
@@ -751,7 +816,104 @@ impl GlobalSearchRequest {
 }
 
 impl EssSpec {
+    /// The settings a worker of a cooperative search declares and may take from another.
+    pub(crate) fn settings(&self) -> EssWorkerSpec {
+        EssWorkerSpec {
+            refset_size: self.refset_size,
+            diverse_points: self.diverse_points,
+            local_every: self.local.as_ref().map(|local| local.every),
+            balance: self.local.as_ref().map(|local| local.balance),
+        }
+    }
+
+    /// Takes a worker's strategy; the diverse points stay this spec's own.
+    pub(crate) fn take_settings(&mut self, settings: &EssWorkerSpec) {
+        self.refset_size = settings.refset_size;
+        if let Some(local) = &mut self.local {
+            local.every = settings.local_every.unwrap_or(local.every);
+            local.balance = settings.balance.unwrap_or(local.balance);
+        }
+    }
+
+    fn validate_cooperation(
+        &self,
+        cooperation: &EssCooperation,
+        request: &GlobalSearchRequest,
+    ) -> Result<()> {
+        let refuse = |message: String| {
+            Err(MantraError::Validation(format!(
+                "global search: ess.cooperation: {message}"
+            )))
+        };
+        if cooperation.other_workers.is_empty() {
+            return refuse(
+                "declares no other worker; leave `cooperation` out for a single search".into(),
+            );
+        }
+        if cooperation.exchange_every == 0 {
+            return refuse("exchange_every must be at least 1".into());
+        }
+        if !(cooperation.threshold.is_finite() && cooperation.threshold >= 0.0) {
+            return refuse(format!(
+                "threshold must be finite and not negative, got {}",
+                cooperation.threshold
+            ));
+        }
+        if cooperation.cooperative_stagnation < self.stagnation {
+            return refuse(format!(
+                "cooperative_stagnation {} is below stagnation {}: a received solution would be \
+                 replaced before the worker's own",
+                cooperation.cooperative_stagnation, self.stagnation
+            ));
+        }
+        if cooperation.adapt_after_evaluations == Some(0) {
+            return refuse(
+                "adapt_after_evaluations must be at least 1; leave it out for fixed settings"
+                    .into(),
+            );
+        }
+        for (index, worker) in cooperation.other_workers.iter().enumerate() {
+            if worker.local_every.is_some() != self.local.is_some()
+                || worker.balance.is_some() != self.local.is_some()
+            {
+                return refuse(format!(
+                    "worker {} must declare local_every and balance where the search has local \
+                     fits, and only there",
+                    index + 1
+                ));
+            }
+        }
+        let specs = cooperation.worker_specs(self);
+        for (index, spec) in specs.iter().enumerate() {
+            spec.validate(request)?;
+            if let Some(earlier) = specs[..index]
+                .iter()
+                .position(|other| other.settings().same_strategy(&spec.settings()))
+            {
+                return refuse(format!(
+                    "workers {earlier} and {index} have the same settings; each worker declares \
+                     its own"
+                ));
+            }
+        }
+        let initial: usize = specs
+            .iter()
+            .map(|spec| spec.diverse_points + usize::from(spec.include_package_start))
+            .sum();
+        if request.budget.evaluations <= initial {
+            return refuse(format!(
+                "the workers score {initial} points before their first iteration, and the budget \
+                 is {}",
+                request.budget.evaluations
+            ));
+        }
+        Ok(())
+    }
+
     fn validate(&self, request: &GlobalSearchRequest) -> Result<()> {
+        if let Some(cooperation) = &self.cooperation {
+            self.validate_cooperation(cooperation, request)?;
+        }
         if self.refset_size < 3 {
             return Err(MantraError::Validation(format!(
                 "global search: ess.refset_size must be at least 3 (the combination's rank \

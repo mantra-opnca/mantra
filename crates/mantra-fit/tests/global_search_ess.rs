@@ -88,6 +88,7 @@ fn spec(local: Option<EssLocalSpec>) -> EssSpec {
         stagnation: 20,
         proximity: 1e-3,
         local,
+        cooperation: None,
     }
 }
 
@@ -449,6 +450,7 @@ fn ess_as_a_fit_reaches_the_direct_fit_with_local_fits_inside() {
                 max_fits: 1,
                 max_iterations: 30,
             }),
+            cooperation: None,
         },
         40,
     );
@@ -493,4 +495,339 @@ fn ess_as_a_fit_reaches_the_direct_fit_with_local_fits_inside() {
     );
     let two = fit(2);
     assert_eq!(one.objective.to_bits(), two.objective.to_bits());
+}
+
+fn worker(refset_size: usize, local: bool) -> EssWorkerSpec {
+    EssWorkerSpec {
+        refset_size,
+        diverse_points: 12,
+        local_every: local.then_some(3),
+        balance: local.then_some(0.25),
+    }
+}
+
+/// A cooperative search (issue #453): worker 0 is `spec(local)`, a set of four.
+fn cooperative(local: bool, other_workers: Vec<EssWorkerSpec>, exchange_every: usize) -> EssSpec {
+    EssSpec {
+        cooperation: Some(EssCooperation {
+            other_workers,
+            exchange_every,
+            threshold: 0.5,
+            cooperative_stagnation: 40,
+            adapt_after_evaluations: None,
+        }),
+        ..spec(local.then(local_spec))
+    }
+}
+
+fn of_worker(report: &GlobalSearchReport, worker: usize) -> Vec<&Candidate> {
+    report
+        .archive_rows
+        .iter()
+        .filter(|row| row.worker == Some(worker))
+        .collect()
+}
+
+/// Until an exchange, a worker's candidates are the same whatever searches beside it, and no two
+/// workers draw the same points. Streams keyed by the search and not the worker, or by the shared
+/// generation, fail this.
+#[test]
+fn a_worker_s_draws_do_not_depend_on_the_other_workers() {
+    let surface = Surface { fail_right: false };
+    let beside = |others: Vec<EssWorkerSpec>| {
+        run(
+            &surface,
+            &request(cooperative(false, others, 1000), 400),
+            2,
+            None,
+        )
+        .report
+    };
+    let one = beside(vec![worker(3, false)]);
+    let two = beside(vec![worker(7, false), worker(5, false)]);
+    let (a, b) = (of_worker(&one, 0), of_worker(&two, 0));
+    let shared = a.len().min(b.len());
+    assert!(shared > 60, "{shared} candidates to compare");
+    for (x, y) in a.iter().zip(&b) {
+        assert_eq!((&x.point, &x.origin), (&y.point, &y.origin));
+    }
+    let first = of_worker(&two, 1);
+    let second = of_worker(&two, 2);
+    assert!(first
+        .iter()
+        .all(|x| second.iter().all(|y| x.point != y.point)));
+    // The uniforms themselves: from different reference sets, shared streams would still give
+    // different children.
+    let uniforms = |worker: usize| -> Vec<Vec<f64>> {
+        two.steps
+            .iter()
+            .filter(|step| step["phase"] == "combine" && step["worker"] == worker)
+            .flat_map(|step| step["children"].as_array().unwrap())
+            .map(|child| f64s(&child["u"]))
+            .collect()
+    };
+    let drawn = [uniforms(0), uniforms(1), uniforms(2)];
+    for (i, mine) in drawn.iter().enumerate() {
+        assert!(!mine.is_empty());
+        for other in &drawn[..i] {
+            assert!(
+                mine.iter().all(|u| !other.contains(u)),
+                "worker {i} draws from another worker's streams"
+            );
+        }
+    }
+    assert_eq!(of_worker(&two, 0).len() + first.len() + second.len(), 400);
+    assert!(two.exchanges.is_empty());
+}
+
+/// [`NearestMinimum`], slower the farther left it starts, so workers finish out of index order.
+struct UnevenMinimum;
+
+impl LocalSolver for UnevenMinimum {
+    fn solve(&self, start: &[f64]) -> LocalSolve {
+        std::thread::sleep(std::time::Duration::from_millis(
+            (5.0 - start[0]) as u64 * 3,
+        ));
+        NearestMinimum.solve(start)
+    }
+
+    fn name(&self) -> String {
+        NearestMinimum.name()
+    }
+}
+
+/// The archive, the local fits and the exchanges are the same bytes at 1, 2 and 8 threads, with
+/// workers whose local fits end out of order and with failing candidates.
+#[test]
+fn a_cooperative_search_is_thread_invariant() {
+    let surface = Surface { fail_right: true };
+    let mut search = cooperative(true, vec![worker(3, true), worker(6, true)], 2);
+    search.cooperation.as_mut().unwrap().adapt_after_evaluations = Some(40);
+    let req = request(search, 700);
+    let bytes = |threads| {
+        let report = run(&surface, &req, threads, Some(&UnevenMinimum)).report;
+        assert!(report.exchanges.len() >= 3, "{}", report.exchanges.len());
+        assert!(report.totals.failed.values().sum::<usize>() > 0);
+        for worker in 0..3 {
+            let fits = report
+                .local_searches
+                .iter()
+                .filter(|fit| fit.worker == Some(worker));
+            assert!((1..=3).contains(&fits.count()), "max_fits holds per worker");
+        }
+        (
+            report.archive_ndjson().unwrap(),
+            serde_json::to_vec(&report).unwrap(),
+        )
+    };
+    let one = bytes(1);
+    assert!(one == bytes(2), "two threads moved the search");
+    assert!(one == bytes(8), "eight threads moved the search");
+}
+
+/// Offers are held to the best known solution in worker order, a solution is given to the workers
+/// without a lower one, and it is then the best member of each one's next reference set. The
+/// threshold halves only where lower offers all fell short.
+#[test]
+fn an_exchange_spreads_the_best_known_solution_in_worker_order() {
+    let surface = Surface { fail_right: false };
+    let req = request(
+        cooperative(false, vec![worker(3, false), worker(6, false)], 2),
+        900,
+    );
+    let report = run(&surface, &req, 2, None).report;
+    // No worker goes on past an exchange before every other has reached it.
+    let mut period = 0;
+    for step in &report.steps {
+        let reached = step["iteration"].as_u64().unwrap() / 2;
+        assert!(reached >= period, "a worker did not wait at an exchange");
+        period = reached;
+    }
+    let mut known: Option<f64> = None;
+    let mut threshold = 0.5;
+    let (mut received, mut halved) = (0, 0);
+    for exchange in &report.exchanges {
+        assert_eq!(exchange.iteration, 2 * exchange.exchange);
+        assert_eq!(exchange.threshold, threshold);
+        let workers: Vec<usize> = exchange.offers.iter().map(|offer| offer.worker).collect();
+        assert_eq!(workers, [0, 1, 2]);
+        let mut spread = None;
+        let mut short = false;
+        for offer in &exchange.offers {
+            let expected = match known {
+                Some(best) if offer.value >= best => OfferOutcome::NoImprovement,
+                Some(best) if best - offer.value <= threshold => {
+                    short = true;
+                    OfferOutcome::BelowThreshold
+                }
+                _ => {
+                    known = Some(offer.value);
+                    spread = Some(offer);
+                    OfferOutcome::Accepted
+                }
+            };
+            assert_eq!(offer.outcome, expected);
+        }
+        if short && spread.is_none() {
+            threshold /= 2.0;
+            halved += 1;
+        }
+        let Some(spread) = spread else {
+            assert!(exchange.received_by.is_empty());
+            continue;
+        };
+        let without_a_lower_one: Vec<usize> = exchange
+            .offers
+            .iter()
+            .filter(|offer| offer.worker != spread.worker && offer.value > spread.value)
+            .map(|offer| offer.worker)
+            .collect();
+        assert_eq!(exchange.received_by, without_a_lower_one);
+        for &worker in &exchange.received_by {
+            let next = report.steps.iter().find(|step| {
+                step["phase"] == "combine"
+                    && step["worker"] == worker
+                    && step["iteration"] == exchange.iteration
+            });
+            // The budget may end the search before the receiver's next iteration.
+            let Some(next) = next else { continue };
+            assert_eq!(f64s(&next["refset"][0]["point"]), spread.point);
+            received += 1;
+        }
+    }
+    assert!(received >= 2, "{received} received solutions checked");
+    assert!(halved >= 1, "the threshold never halved");
+}
+
+/// A worker that received solutions and has gone long without an accepted offer takes the
+/// highest-scoring worker's settings: its next reference set has that worker's size. Without
+/// `adapt_after_evaluations` no worker's settings change.
+#[test]
+fn a_worker_that_only_receives_takes_the_leading_worker_s_settings() {
+    let surface = Surface { fail_right: false };
+    let mut search = cooperative(false, vec![worker(3, false), worker(6, false)], 1);
+    let fixed = run(&surface, &request(search.clone(), 700), 2, None).report;
+    assert!(fixed.exchanges.iter().all(|e| e.reconfigured.is_empty()));
+    search.cooperation.as_mut().unwrap().adapt_after_evaluations = Some(20);
+    let report = run(&surface, &request(search, 700), 2, None).report;
+    let mut score = [(0usize, 0usize); 3];
+    let mut checked = 0;
+    for exchange in &report.exchanges {
+        for offer in &exchange.offers {
+            if offer.outcome == OfferOutcome::Accepted {
+                score[offer.worker].0 += 1;
+                score[offer.worker].1 = exchange.exchange;
+            }
+        }
+        let top = (0..3)
+            .min_by_key(|&w| (std::cmp::Reverse(score[w].0 * score[w].1), w))
+            .unwrap();
+        for change in &exchange.reconfigured {
+            assert_eq!(change.from, top);
+            assert_ne!(change.worker, top);
+            let next = report.steps.iter().find(|step| {
+                step["phase"] == "combine"
+                    && step["worker"] == change.worker
+                    && step["iteration"] == exchange.iteration
+            });
+            let Some(next) = next else { continue };
+            assert_eq!(next["refset"].as_array().unwrap().len(), change.refset_size);
+            checked += 1;
+        }
+    }
+    assert!(checked >= 1, "no worker was reconfigured");
+}
+
+/// Each malformed cooperation is refused by name.
+#[test]
+fn cooperative_requests_are_refused_by_name() {
+    let refuse = |change: &dyn Fn(&mut EssCooperation), needle: &str| {
+        let mut search = cooperative(true, vec![worker(3, true)], 2);
+        change(search.cooperation.as_mut().unwrap());
+        let error = request(search, 100).validate().unwrap_err().to_string();
+        assert!(error.contains(needle), "{needle}: {error}");
+    };
+    refuse(&|c| c.other_workers.clear(), "declares no other worker");
+    refuse(
+        &|c| c.exchange_every = 0,
+        "exchange_every must be at least 1",
+    );
+    refuse(&|c| c.threshold = f64::NAN, "threshold must be finite");
+    refuse(&|c| c.cooperative_stagnation = 1, "is below stagnation");
+    refuse(
+        &|c| c.adapt_after_evaluations = Some(0),
+        "adapt_after_evaluations must be at least 1",
+    );
+    refuse(
+        &|c| c.other_workers[0].balance = None,
+        "must declare local_every and balance",
+    );
+    refuse(
+        &|c| c.other_workers[0].refset_size = 2,
+        "refset_size must be at least 3",
+    );
+    refuse(
+        &|c| c.other_workers.push(worker(3, true)),
+        "workers 1 and 2 have the same settings",
+    );
+    refuse(
+        &|c| c.other_workers[0].diverse_points = 90,
+        "before their first iteration",
+    );
+}
+
+/// As a fit, with real local fits side by side: the direct fit's optimum, the same bytes at one
+/// and four threads.
+#[test]
+fn a_cooperative_search_as_a_fit_reaches_the_direct_fit() {
+    let offset = |label: &str| CoordinateBox {
+        label: label.into(),
+        range: CoordinateRange::Offset([-0.5, 0.5]),
+        scale: None,
+    };
+    let mut search = cooperative(true, vec![worker(4, true)], 1);
+    search.refset_size = 3;
+    search.diverse_points = 4;
+    let local = search.local.as_mut().unwrap();
+    (local.first_after, local.max_fits, local.max_iterations) = (0, 1, 30);
+    search.cooperation.as_mut().unwrap().other_workers[0].diverse_points = 4;
+    let mut req = request(search, 60);
+    req.coordinates = vec![offset("log_CL"), offset("log_V")];
+    let (plan, population) = (plan(), population());
+    let fit = |threads| {
+        let config = FitConfig {
+            global_search: Some(Box::new(req.clone())),
+            ..FitConfig::default()
+        };
+        let policy = RuntimePolicy {
+            num_threads: Some(threads),
+            ..RuntimePolicy::default()
+        };
+        fit_with_optimizer(OptimizerKind::Ess, &plan, &population, &policy, &config).unwrap()
+    };
+    let result = fit(4);
+    let report = result.global_search.as_deref().unwrap();
+    assert_eq!(report.local_searches.len(), 2, "one local fit a worker");
+    assert!(!report.exchanges.is_empty());
+    assert!(result.converged);
+    let direct = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &RuntimePolicy::default(),
+        &FitConfig::default(),
+    )
+    .unwrap();
+    assert!(
+        (result.objective - direct.objective).abs() < 1e-4,
+        "{} against {}",
+        result.objective,
+        direct.objective
+    );
+    let one = fit(1);
+    assert_eq!(result.objective.to_bits(), one.objective.to_bits());
+    assert_eq!(
+        serde_json::to_vec(report).unwrap(),
+        serde_json::to_vec(one.global_search.as_deref().unwrap()).unwrap()
+    );
 }

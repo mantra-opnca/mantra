@@ -923,6 +923,7 @@ mod tests {
 
     fn candidate(id: u64, value: f64, point: Vec<f64>) -> Candidate {
         Candidate {
+            worker: None,
             id,
             pilot: None,
             restart: 0,

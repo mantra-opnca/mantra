@@ -1413,7 +1413,7 @@
         }
       ],
       "doc": "docs/global-start.md",
-      "variant": "Experimental (issue #418). eSS as pyscat 0.1.0 implements Egea, Martí and Banga (2010): a reference set of b members (the best half of scored diverse points, the rest drawn from the others), every ordered pair recombined in the biased hyper-rectangle of Egea et al. (2009), each member's best child followed past its parent while it improves (go beyond), local fits from the best point at iteration local.first_after and then every local.every iterations from children ranked by quality and distance to earlier local solutions, members stuck more than `stagnation` iterations or within `proximity` of a better one replaced by random points. Departures: diverse points are scrambled Sobol' points; every candidate, local fit end points included, is scored cold by the fit's objective and a failed one never joins the reference set; a failed random replacement is not redrawn; a too-close member is replaced once per iteration; the search ends on its evaluation budget and its result is a polish fit of its best basin (ess.rs, global-start.md).",
+      "variant": "Experimental (issue #418). eSS as pyscat 0.1.0 implements Egea, Martí and Banga (2010): a reference set of b members (the best half of scored diverse points, the rest drawn from the others), every ordered pair recombined in the biased hyper-rectangle of Egea et al. (2009), each member's best child followed past its parent while it improves (go beyond), local fits from the best point at iteration local.first_after and then every local.every iterations from children ranked by quality and distance to earlier local solutions, members stuck more than `stagnation` iterations or within `proximity` of a better one replaced by random points. Departures: diverse points are scrambled Sobol' points; every candidate, local fit end points included, is scored cold by the fit's objective and a failed one never joins the reference set; a failed random replacement is not redrawn; a too-close member is replaced once per iteration; the search ends on its evaluation budget and its result is a polish fit of its best basin. With the opt-in `cooperation` (issue #453), several such searches with distinct declared settings exchange solutions and settings by the rules of saCeSS (Penas et al. 2017): a solution better than the best known one by a threshold is given to the others through one labelled member of each reference set, and a worker that only receives takes the settings of the highest-scoring one. Departures: exchanges happen at synchronization points fixed by iteration count, where saCeSS is asynchronous; the threshold is in the objective's units; the evaluations limit is declared (ess.rs, cooperative.rs, global-start.md).",
       "credits": [
         {
           "key": "egea2010",
@@ -1437,6 +1437,14 @@
           "claim": "The implementation MANTRA's eSS follows operator by operator: the hyper-rectangle corners, the go-beyond walk with its factor doubling every second draw, the local-start priority and the reference-set construction.",
           "locator": "pyscat/ess.py, DefaultRecombination.get_hyper_rect and GoBeyondStrategy.execute",
           "quote": "c1 = x[i] - d * (1 + alpha * beta)",
+          "status": "verified"
+        },
+        {
+          "key": "penas2017",
+          "role": "variant_implemented",
+          "claim": "The cooperation of `cooperation`: quality-driven exchange through one labelled reference-set member, and the scoreboard by which a worker takes another's settings; MANTRA runs it synchronously.",
+          "locator": "Methods, Cooperation between islands",
+          "quote": "labeling one member of the RefSet as a cooperative member, so that a foreign solution can only enter the population by replacing this cooperative solution",
           "status": "verified"
         }
       ]

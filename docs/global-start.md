@@ -277,7 +277,7 @@ the archive id of the cold score. Results are bitwise thread-invariant.
 
 `crates/mantra-fit/tests/global_search_ess.rs` recomputes every child and every go-beyond point
 from the recorded reference set and uniforms (`SearchOptions::record_steps`), and the independent
-NumPy oracle (`validation/scripts/verify_global_start_oracle.py`, four analytic searches of
+NumPy oracle (`validation/scripts/verify_global_start_oracle.py`, four single searches of
 `just global-start`) replays the whole state machine from the archive's values: the prunes, the
 sorted reference set, every child, each member's best child, every walk and its factor, the update
 and the stagnation replacements, with each surface value computed again. Under
@@ -288,6 +288,60 @@ on a face of the box: on Fujita several rates stop at their `1e-8` bound. The po
 step starts only strictly inside the box and refuses such a start by name (`start_outside_box`),
 so a best basin found on a face is reported unpolished, never moved inside to be polished. The
 rule is the step's own (issue #413) and is unchanged here.
+
+### Cooperative workers (`cooperation`)
+
+An `ess` request may declare a `cooperation` (issue #453, experimental, opt-in): several eSS
+searches of the same box, each a whole `ess` with its own settings, that share their best solutions.
+The rules are those of saCeSS (Penas, González, Egea, Doallo and Banga 2017), run at synchronization
+points. Without the field, an `ess` search is what it was, byte for byte.
+
+```json
+"cooperation": {
+  "other_workers": [{"refset_size": 5, "diverse_points": 50, "local_every": 2, "balance": 0.0},
+                    {"refset_size": 20, "diverse_points": 200, "local_every": 20, "balance": 0.5}],
+  "exchange_every": 5, "threshold": 2.0, "cooperative_stagnation": 60,
+  "adapt_after_evaluations": 5000}
+```
+
+The enclosing request is worker 0. Each other worker declares its reference set size, its diverse
+points and, where the search has local fits, its `local_every` and `balance`; everything else is
+worker 0's. Two workers with the same reference set size, local frequency and balance are refused.
+Nothing here has a default. `local.max_fits` holds for each worker, and the evaluation budget is
+shared, so more workers mean fewer iterations of each.
+
+When every worker has completed `exchange_every` more iterations, the workers exchange:
+
+1. Each worker, in index order, offers the best point it has scored itself. An offer lower than the
+   best known solution by more than `threshold` becomes the best known solution. Where some offers
+   were lower but none by enough, the threshold is halved.
+2. A best known solution that changed is given to every worker without a lower point of its own. It
+   takes the place of one labelled member of that worker's reference set: the worst member the first
+   time, the labelled one after. That member is replaced as stagnant only after
+   `cooperative_stagnation` iterations. No solution is scored again.
+3. With `adapt_after_evaluations`, a worker that received solutions and has scored more than that
+   many candidates since its last accepted offer takes the settings of the worker with the highest
+   score: the number of its accepted offers times the exchange of the last one, ties to the lower
+   index. A smaller reference set keeps its best members; a larger one is filled with random points.
+
+**Departures from saCeSS.** saCeSS is asynchronous so that no island waits for another, and what
+arrives when depends on the machine. Here a worker that reaches the exchange waits for the others,
+because a result may not depend on timing or arrival order; workers with slow local fits hold the
+others back, which is the cost of that choice. The exchange's number stands where the paper reads a
+time. The threshold is in the objective's own units, not a percentage, because a likelihood has no
+zero to take a percentage of. The paper offers "too many evaluations since the last cooperation" and
+"received more than it sent" as alternative conditions for a reconfiguration, and summarizes them as
+a process that "is not improving while it is receiving"; here both must hold. The evaluations limit
+is declared, where the paper uses 5000 per parameter. A result of this search is never called saCeSS.
+
+It keeps `ess`'s contract: no stop test, no convergence claim of its own, always polished, refused
+on a structured plan. Every draw is keyed by the worker, the archived generation and the slot,
+so a worker's search up to the first exchange does not depend on which workers run beside it.
+Results are bitwise thread-invariant. In the archive and in `local_searches` each entry names its
+`worker`, every failure stays in the denominator, and `exchanges` lists every exchange: the offers
+and what became of each, the threshold, who received, and who was reconfigured. The NumPy oracle
+replays three cooperative searches, every worker's state machine and every exchange. It has not been
+compared with `multistart`, `ess` or pyPESTO's saCeSS on any model.
 
 ## Determinism
 
@@ -384,7 +438,7 @@ Start with `multistart`. In the held-out wide-box confirmation (`validation/glob
 about the same work, `gage` reached 13 and `cma-es` 14, each worse by an interval wholly below zero.
 `gage` and `cma-es` stay opt-in research optimizers. Neither was shown better on these models.
 `ess` is experimental (issue #418). Its measurement against pyPESTO's eSS and saCeSS on the Fujita
-benchmark is recorded on that issue.
+benchmark is recorded on that issue. Its cooperative form (issue #453) has not been measured.
 
 ## Evidence
 

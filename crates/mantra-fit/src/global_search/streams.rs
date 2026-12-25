@@ -30,6 +30,14 @@ impl Streams {
         }
     }
 
+    /// The streams of worker `worker` of a cooperative search (issue #453).
+    pub fn worker(&self, worker: usize) -> Self {
+        Self {
+            seed: self.seed,
+            run_id: format!("{}/worker/{worker}", self.run_id),
+        }
+    }
+
     pub fn seed(&self) -> u64 {
         self.seed
     }

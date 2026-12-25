@@ -7475,6 +7475,47 @@
         "checked_on": "2026-12-22",
         "pending_reason": "title, first author, version and date from issue #447 alone; the arXiv record and the co-authors were not read"
       }
+    },
+    {
+      "key": "penas2017",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Penas",
+          "given": "David R."
+        },
+        {
+          "family": "González",
+          "given": "Patricia"
+        },
+        {
+          "family": "Egea",
+          "given": "Jose A."
+        },
+        {
+          "family": "Doallo",
+          "given": "Ramón"
+        },
+        {
+          "family": "Banga",
+          "given": "Julio R."
+        }
+      ],
+      "title": "Parameter estimation in large-scale systems biology models: a parallel and self-adaptive cooperative strategy",
+      "container": "BMC Bioinformatics",
+      "year": 2017,
+      "volume": "18",
+      "pages": "52",
+      "doi": "10.1186/s12859-016-1452-4",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "pmc",
+        "checked_on": "2026-12-25",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5251293/"
+        }
+      }
     }
   ]
 }

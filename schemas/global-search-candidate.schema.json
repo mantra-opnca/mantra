@@ -445,6 +445,15 @@
     },
     "work": {
       "$ref": "#/$defs/Work"
+    },
+    "worker": {
+      "description": "The worker that proposed it, in a cooperative `ess` search (issue #453).",
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
     }
   },
   "required": [

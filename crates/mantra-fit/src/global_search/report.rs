@@ -286,9 +286,13 @@ pub struct GlobalSearchReport {
     /// Step records for the independent oracle (`validation/global_start`), only when asked for.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<serde_json::Value>,
-    /// eSS's local fits (issue #418), in the order they ran.
+    /// eSS's local fits (issue #418), in the order they ran; worker by worker in a cooperative
+    /// search.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub local_searches: Vec<super::LocalSearchRecord>,
+    /// The exchanges between a cooperative `ess` search's workers (issue #453), in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exchanges: Vec<super::ExchangeRecord>,
 }
 
 impl GlobalSearchReport {

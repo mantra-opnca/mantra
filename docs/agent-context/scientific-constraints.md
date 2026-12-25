@@ -280,7 +280,11 @@ one optimum or two). The experimental `ess` (issue #418, Egea et al.'s enhanced 
 pyscat implements it) recombines a reference set in biased hyper-rectangles and runs local fits
 inside the search, each end point scored cold like any candidate; it ends on its budget, is always
 polished, is never a default (catalog status `experimental`) and refuses a structured plan by
-name. Every draw is
+name. Its opt-in `cooperation` (issue #453, `global_search/cooperative.rs`) runs several `ess`
+workers with declared distinct settings that exchange their best solutions and may take each
+other's settings by saCeSS's rules (Penas et al. 2017), but at synchronization points fixed by
+iteration count, never by arrival order; it is never called saCeSS, and a request without it is
+byte-identical. Every draw is
 keyed per `(seed, run, restart, generation, operator, index)`, results are bitwise thread-invariant,
 and an independent NumPy oracle replays every update. `validation/global_start` is the evidence.
 A trust-region step other than `rtr`'s own is declared, never chosen from a numerical failure

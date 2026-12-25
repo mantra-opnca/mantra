@@ -340,6 +340,7 @@ fn an_ess_search_runs_the_costs_own_local_fit_inside_it() {
                 max_fits: 1,
                 max_iterations: 60,
             }),
+            cooperation: None,
         });
         search.budget.evaluations = 24;
         search.inventory = Some(mantra_fit::global_search::InventorySpec {

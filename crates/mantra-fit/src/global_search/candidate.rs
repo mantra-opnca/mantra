@@ -183,6 +183,9 @@ pub struct Candidate {
     /// `None` for the main run, the pilot run's index otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pilot: Option<usize>,
+    /// The worker that proposed it, in a cooperative `ess` search (issue #453).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker: Option<usize>,
     pub restart: usize,
     pub generation: usize,
     pub origin: Origin,
@@ -229,6 +232,7 @@ mod tests {
         Candidate {
             id,
             pilot: None,
+            worker: None,
             restart: 0,
             generation: 0,
             origin: Origin::Initial,

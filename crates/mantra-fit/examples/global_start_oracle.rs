@@ -82,6 +82,7 @@ fn ess(
             stagnation,
             proximity,
             local: None,
+            cooperation: None,
         }),
         evaluations,
         BoxPolicy::Reflect,
@@ -93,6 +94,35 @@ fn ess(
         alternative_optimum_tolerance: 1e-6,
     });
     request
+}
+
+/// A cooperative search (issue #453): `base`, worker 0, beside workers of the reference set sizes
+/// given.
+fn cooperative(
+    mut base: GlobalSearchRequest,
+    others: &[usize],
+    exchange_every: usize,
+    threshold: f64,
+    adapt_after_evaluations: Option<usize>,
+) -> GlobalSearchRequest {
+    if let SearchAlgorithm::Ess(spec) = &mut base.algorithm {
+        spec.cooperation = Some(EssCooperation {
+            other_workers: others
+                .iter()
+                .map(|&refset_size| EssWorkerSpec {
+                    refset_size,
+                    diverse_points: 5 * refset_size,
+                    local_every: None,
+                    balance: None,
+                })
+                .collect(),
+            exchange_every,
+            threshold,
+            cooperative_stagnation: 2 * spec.stagnation,
+            adapt_after_evaluations,
+        });
+    }
+    base
 }
 
 fn gage(engineering: Engineering, initial_population: InitialPopulation) -> SearchAlgorithm {
@@ -329,6 +359,27 @@ fn main() {
             Surface::RotatedRastrigin(2),
             ess(3, false, 4, 1e-3, 200 * scale),
         ),
+        (
+            "ess_cooperative",
+            Surface::RotatedRastrigin(2),
+            cooperative(ess(5, true, 3, 1e-3, 1200 * scale), &[3, 7], 2, 0.5, None),
+        ),
+        (
+            "ess_cooperative_adapting",
+            Surface::RotatedRastrigin(2),
+            cooperative(
+                ess(3, true, 2, 0.02, 1200 * scale),
+                &[7, 5, 9],
+                1,
+                0.1,
+                Some(30),
+            ),
+        ),
+        (
+            "ess_cooperative_half_failing",
+            Surface::HimmelblauHalfFailing,
+            cooperative(ess(4, true, 2, 1e-3, 900 * scale), &[6], 2, 0.0, Some(80)),
+        ),
     ];
     let mut records = Vec::new();
     for (name, surface, request) in cases {
@@ -341,7 +392,11 @@ fn main() {
                 record_steps: true,
             },
         );
-        let record = match outcome {
+        let exchanges = outcome
+            .as_ref()
+            .map(|outcome| json!(outcome.report.exchanges))
+            .unwrap_or_default();
+        let mut record = match outcome {
             Ok(outcome) => json!({
                 "name": name,
                 "surface": surface.name(),
@@ -358,6 +413,9 @@ fn main() {
             }),
             Err(error) => json!({"name": name, "error": error.to_string()}),
         };
+        if name.starts_with("ess_cooperative") {
+            record["exchanges"] = exchanges;
+        }
         eprintln!(
             "{name}: {}",
             record.get("stop").unwrap_or(&json!(record["error"]))
