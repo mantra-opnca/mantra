@@ -83,6 +83,7 @@ pub fn pack(problem: &OdeBatchProblem, lanes: &OdeLanes, range: std::ops::Range<
                     amount,
                 } => (1, compartment, 0, amount),
                 OdeOperation::Rate { compartment, rate } => (2, compartment, 0, rate),
+                OdeOperation::Leaf { leaf, value } => (3, leaf, 0, value),
             };
             Op {
                 kind,
@@ -175,7 +176,11 @@ pub fn unpack(
         let ended = rows.into_iter().zip(block).map(|(row, lane)| {
             let (end, states) = match states[lane].status {
                 DONE => (LaneEnd::Done, row),
-                NO_ARM => (LaneEnd::NoArm(row), Vec::new()),
+                NO_ARM => {
+                    let operation = states[lane].op as usize;
+                    let state = row;
+                    (LaneEnd::NoArm { state, operation }, Vec::new())
+                }
                 other => (LaneEnd::Unfinished(why(other)), Vec::new()),
             };
             LaneStates { end, states }

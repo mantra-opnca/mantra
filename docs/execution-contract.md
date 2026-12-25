@@ -467,8 +467,9 @@ machine's first CUDA device. It is runtime policy, like `--threads`: the output 
   functions of `mantra_types::math` ported operation for operation (`math.h`).
 - **Limits.** The value-only method must be `tsit45_jet` or `vern7_jet`: the default `bdf` is
   refused by name. So are delays, algebraic states, transit dosing, model events, processed values
-  and the affine split. A subject whose covariates vary, or whose doses depend on its parameters,
-  is evaluated by the engine, as is an item that runs out of steps. Every such item is counted
+  and the affine split. A covariate that steps within a subject is part of its schedule. A subject
+  with a covariate interpolated smoothly, or whose doses depend on its parameters, is evaluated by
+  the engine, as is an item that runs out of steps. Every such item is counted
   with its reason on stderr at the end of the run.
 - **Evidence.** `examples/gate.rs` compares the device with the engine bit for bit: elementary
   functions, closed-form steps, tapes and whole solves. On a machine without a device,

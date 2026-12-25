@@ -1922,6 +1922,31 @@ pub(crate) fn seed_fixed_and_random(
     model.seed_fixed_and_random(eta)
 }
 
+/// The seed of a pass whose values alone are read: no tangent, where a network's thousand weights
+/// would each carry a thousand numbers through every map of the solve (issue #88). A plan with a
+/// time of its own (a window's edge, a dose's lag, an event, a clock) keeps its tangents: whether
+/// that time moves with a parameter is read from them, and decides what is refused.
+pub(crate) fn seed_for_values(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+    group: Option<&[f64]>,
+) -> (
+    BTreeMap<SemanticId, ForwardValue>,
+    BTreeMap<SemanticId, ForwardValue>,
+) {
+    let has_times = !model.processed.is_empty()
+        || !model.model_events.is_empty()
+        || !model.clocks.is_empty()
+        || model.reads_time
+        || model.resolves_doses_at_execution()
+        || model.model.has_dose_inputs();
+    if has_times {
+        model.seed_fixed_and_random_with_group(eta, group)
+    } else {
+        model.seed_value(eta, None, None, group, &[])
+    }
+}
+
 /// Group-aware sibling of `seed_fixed_and_random` — thin alias for
 /// `ExecutableModelPlan::seed_fixed_and_random_with_group` (issue #81 axis 1, phase 4b-i).
 pub(crate) fn seed_fixed_and_random_with_group(

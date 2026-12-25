@@ -80,7 +80,42 @@ def command(workload, model, events, draws, work):
             "final_evaluation": evaluation(draws)}))
         return ["fit", model, events, "--optimizer", "importance-em", "--population-objective",
                 "importance-sampling-em", "--importance-em-request", str(rules)] + SOLVER
+    if workload == "npag":
+        effects = random_effects(json.loads(Path(model).read_text()))
+        rules.write_text(json.dumps({
+            "box": {"lower": [-1.0] * effects, "upper": [1.0] * effects}, "initial_points": draws,
+            "probes": 8, "grid": {"max_cycles": 3}, "shared": {"update": False}}))
+        return ["fit", model, events, "--optimizer", "npag", "--population-objective",
+                "discrete-mixing-continuous", "--support-request", str(rules)] + SOLVER
+    if workload == "cohort":
+        protocol = Path(model).parent / "protocol.json"
+        rules.write_text(json.dumps(cohort(json.loads(Path(model).read_text()),
+                                           json.loads(protocol.read_text()), draws)))
+        return ["qsp", "cohort", model, str(protocol), str(rules),
+                "--ledger", str(work / "ledger.ndjson")] + SOLVER
     raise SystemExit(f"no workload `{workload}`")
+
+
+def random_effects(model):
+    """How many random effects a package has."""
+    return sum(len(block["effects"]) for block in model["scientific_model"]["random_effects"])
+
+
+def cohort(model, protocol, candidates):
+    """Candidates over the first six structural parameters, each a factor of five either way, and
+    one rule on the first experiment's last output."""
+    experiment = protocol["experiments"][0]
+    output = experiment["outputs"][0]
+    parameters = [p for p in model["scientific_model"]["parameters"]
+                  if p["domain"] == "positive" and p.get("role") != "residual"][:6]
+    return {"schema_version": "mantra.qsp-cohort-request/v1alpha1", "seed": 11,
+            "candidates": candidates,
+            "rules": [{"id": "not_negative", "experiment": experiment["id"],
+                       "endpoint": output["endpoint"],
+                       "read": {"kind": "at", "time": output["times"][-1]}, "lower": 0.0}],
+            "axes": [{"parameter": p["id"], "unit": p["unit"]["symbol"], "lower": p["value"] / 5,
+                      "upper": p["value"] * 5, "measure": {"kind": "uniform", "chart": "log"}}
+                     for p in parameters]}
 
 
 def run(binary, arguments, device, output, limit):
@@ -118,6 +153,7 @@ def main():
     parser.add_argument("--subjects", default="32,256")
     parser.add_argument("--draws", default="64,1024")
     parser.add_argument("--workloads", default="importance,simulate")
+    # A case is a directory of `--models`, or a path of its own (`neural_case.py` writes one).
     parser.add_argument("--cases", default="friberg-myelosuppression,indirect-response-type-1")
     parser.add_argument("--repeats", type=int, default=2)
     parser.add_argument("--limit", type=float, default=600)
@@ -127,9 +163,11 @@ def main():
     # One row a cell, appended as it ends: a run that stops goes on from where it was.
     done = [json.loads(line) for line in out.read_text().splitlines()] if out.exists() else []
     known = {(r["case"], r["workload"], r["subjects"], r["draws"]) for r in done}
-    for case in a.cases.split(","):
-        model = str(Path(a.models) / case / "model.json")
-        source = json.loads((Path(a.models) / case / "events.json").read_text())
+    for directory in a.cases.split(","):
+        directory = Path(a.models) / directory
+        case = directory.name
+        model = str(directory / "model.json")
+        source = json.loads((directory / "events.json").read_text())
         for subjects in map(int, a.subjects.split(",")):
             events = work / f"{case}-{subjects}.json"
             events.write_text(json.dumps(population(source, subjects)))

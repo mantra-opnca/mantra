@@ -80,6 +80,8 @@ pub enum OdeOperation {
     Jump { compartment: usize, amount: f64 },
     /// Sets the constant inflow into a compartment.
     Rate { compartment: usize, rate: f64 },
+    /// Sets one of the lane's leaves: a covariate's step.
+    Leaf { leaf: usize, value: f64 },
 }
 
 /// What every lane of one subject does.
@@ -107,8 +109,9 @@ pub struct OdeLanes {
 pub enum LaneEnd {
     /// Every target's state is returned.
     Done,
-    /// No arm held at this state: recording one there may answer it.
-    NoArm(Vec<f64>),
+    /// No arm held at this state, in this operation of the schedule: recording one there may
+    /// answer it.
+    NoArm { state: Vec<f64>, operation: usize },
     /// Anything else. The engine solves the item.
     Unfinished(&'static str),
 }
@@ -268,6 +271,7 @@ impl Replay {
                     amount,
                 } => self.state[compartment] += amount,
                 OdeOperation::Rate { compartment, rate } => self.rates[compartment] = rate,
+                OdeOperation::Leaf { leaf, value } => self.leaves[leaf] = value,
                 OdeOperation::Solve { first, count } => break (first, count),
             }
         };
@@ -322,15 +326,25 @@ fn schedule(
             "the plan has no generic_ode component".into(),
         ));
     };
-    if !crate::covariates::generic_ode_breakpoints(plan, subject)
+    if !crate::covariates::resolve_subject_smooth_covariates(plan, subject)
         .map_err(failed)?
         .is_empty()
-        || !crate::covariates::resolve_subject_smooth_covariates(plan, subject)
-            .map_err(failed)?
-            .is_empty()
     {
-        return Err(refused("a covariate varies within the subject"));
+        return Err(refused("a covariate varies smoothly within the subject"));
     }
+    // The steps the pass enters after its start, each at a stop of its own; those at the start are
+    // in the leaves of its first solve.
+    let mut steps = crate::covariates::generic_ode_breakpoints(plan, subject).map_err(failed)?;
+    if steps.iter().any(|step| step.stop_only) {
+        return Err(refused("the dynamics switch in time"));
+    }
+    steps.retain(|step| step.time > subject.state_start());
+    let mut steps = steps.into_iter().peekable();
+    let Some((leaves, _, _)) = plan.ode_tape_leaf_ids() else {
+        return Err(OdeBatchRefusal::Plan(
+            "the plan has no right-hand-side tape".into(),
+        ));
+    };
     let lowered = crate::dose_events::events_for_execution(plan, subject).map_err(failed)?;
     let mut out = OdeSchedule {
         start: subject.state_start(),
@@ -342,8 +356,32 @@ fn schedule(
     let mut i = 0;
     while i < events.len() {
         let first = i;
-        while i < events.len() && crate::ode::is_observation_like(&events[i].event) {
+        let due = steps.peek().map(|step| step.time);
+        while i < events.len()
+            && crate::ode::is_observation_like(&events[i].event)
+            && due.is_none_or(|due| due > events[i].time)
+        {
             i += 1;
+        }
+        if let Some(due) = due.filter(|&due| i == first && due <= events[i].time) {
+            if due > time {
+                out.operations.push(OdeOperation::Solve {
+                    first: out.times.len(),
+                    count: 1,
+                });
+                out.times.push(due);
+                time = due;
+            }
+            while let Some(step) = steps.next_if(|step| step.time <= due) {
+                // A covariate the right-hand side does not read stops the solve all the same.
+                if let Some(leaf) = leaves.iter().position(|id| *id == step.id) {
+                    out.operations.push(OdeOperation::Leaf {
+                        leaf,
+                        value: step.value,
+                    });
+                }
+            }
+            continue;
         }
         // The targets of one solve: a run of observations less those at its start, or the time
         // of the record that acts.
@@ -577,7 +615,7 @@ impl OdeBatch {
             self.record_arm(
                 subjects[items[first]].0,
                 &mut problem,
-                lane(first),
+                &lane(first).leaves,
                 &lane(first).start,
             );
         }
@@ -617,12 +655,14 @@ impl OdeBatch {
                 match solved.end {
                     LaneEnd::Done => outcomes[item] = Some(Ok(solved.states)),
                     LaneEnd::Unfinished(why) => outcomes[item] = Some(Err(why.into())),
-                    LaneEnd::NoArm(state) => {
-                        if self.answered(&problem, known, lane(item), &state)
+                    LaneEnd::NoArm { state, operation } => {
+                        let schedule = schedules[items[item]].as_ref().expect("a lane's schedule");
+                        let leaves = leaves_in(schedule, operation, &lane(item).leaves);
+                        if self.answered(&problem, known, &leaves, &state)
                             || self.record_arm(
                                 subjects[items[item]].0,
                                 &mut problem,
-                                lane(item),
+                                &leaves,
                                 &state,
                             )
                         {
@@ -700,10 +740,10 @@ impl OdeBatch {
         &self,
         problem: &OdeBatchProblem,
         known: usize,
-        lane: &Captured,
+        leaves: &[f64],
         state: &[f64],
     ) -> bool {
-        let inputs = arm_inputs(problem, lane, state);
+        let inputs = arm_inputs(problem, leaves, state);
         problem.arms[known..]
             .iter()
             .any(|arm| answers(arm, &inputs))
@@ -713,13 +753,13 @@ impl OdeBatch {
         &self,
         plan: &ExecutableModelPlan,
         problem: &mut Arc<OdeBatchProblem>,
-        lane: &Captured,
+        leaves: &[f64],
         state: &[f64],
     ) -> bool {
         let Some((fixed, _, _)) = plan.ode_tape_leaf_ids() else {
             return false;
         };
-        let inputs = arm_inputs(problem, lane, state);
+        let inputs = arm_inputs(problem, leaves, state);
         let (fixed, rest) = inputs.split_at(fixed.len());
         let (random, state) = rest.split_at(problem.leaves - fixed.len());
         let recorded = plan.ode_tape_record(0, fixed, random, state);
@@ -740,9 +780,20 @@ fn answers(arm: &ScalarProgram, inputs: &[f64]) -> bool {
 }
 
 /// An arm's inputs: the leaves, then the states in the tape's order.
-fn arm_inputs(problem: &OdeBatchProblem, lane: &Captured, state: &[f64]) -> Vec<f64> {
+fn arm_inputs(problem: &OdeBatchProblem, leaves: &[f64], state: &[f64]) -> Vec<f64> {
     let states = problem.state_compartments.iter().map(|&at| state[at]);
-    lane.leaves.iter().copied().chain(states).collect()
+    leaves.iter().copied().chain(states).collect()
+}
+
+/// A lane's leaves in `operation` of its schedule, from those of its first solve.
+fn leaves_in(schedule: &OdeSchedule, operation: usize, first: &[f64]) -> Vec<f64> {
+    let mut leaves = first.to_vec();
+    for operation in &schedule.operations[..operation] {
+        if let OdeOperation::Leaf { leaf, value } = *operation {
+            leaves[leaf] = value;
+        }
+    }
+    leaves
 }
 
 /// A back end installed for the work of a run, with what it was asked and did. Reached as task

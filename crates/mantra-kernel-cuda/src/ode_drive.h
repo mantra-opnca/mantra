@@ -15,10 +15,10 @@
  * A lane that ends in anything but DONE has no result here: the engine runs it and says why.
  */
 enum { RUNNING = 0, DONE = 1, NO_ARM = 2, STEP_BUDGET = 3, STEP_SIZE = 4, REJECTIONS = 5, NOT_FINITE = 6 };
-enum { SOLVE = 0, JUMP = 1, RATE = 2 };
+enum { SOLVE = 0, JUMP = 1, RATE = 2, LEAF = 3 };
 
-/* A subject's operations: `kind`, the compartment or the first target, the target count, the
- * amount or rate. `times[target]` holds the time of each. */
+/* A subject's operations: `kind`, the compartment, leaf or first target, the target count, the
+ * amount, rate or leaf's value. `times[target]` holds the time of each. */
 typedef struct { int kind; int at; int count; int pad; double value; } Op;
 
 /* What a lane carries from one launch to the next. */
@@ -76,7 +76,7 @@ FN int starting_step(const double *leaf, int stride, const double *rates, const 
 /* Up to `attempts` step attempts of one lane. `saved` holds the lane's state, first stage and
  * inflow rates between launches (2 W + N numbers), `out` the state at every target; all strided by
  * lanes. */
-FN void advance(LaneState *lane, const Op *ops, int op_count, const double *times, const double *leaf,
+FN void advance(LaneState *lane, const Op *ops, int op_count, const double *times, double *leaf,
                 int stride, double *saved, double *out, int attempts) {
     LaneState s = *lane;
     double y[W], point[W], k[S][W], rates[N];
@@ -95,6 +95,7 @@ FN void advance(LaneState *lane, const Op *ops, int op_count, const double *time
             continue;
         }
         if (op.kind == RATE) { rates[op.at] = op.value; s.op++; continue; }
+        if (op.kind == LEAF) { leaf[op.at * stride] = op.value; s.op++; continue; }
         stop = times[op.at + op.count - 1];
         if (!s.started) {
             for (i = 0; i < N; i++) if (!m_finite(y[i * E])) s.status = NOT_FINITE;
@@ -197,7 +198,7 @@ FN void advance(LaneState *lane, const Op *ops, int op_count, const double *time
 /* The arrays of a launch: `solve_lane` is one lane's part of it. `ranges` holds a schedule's first
  * operation, operation count and first time. */
 FN void solve_lane(int lane, LaneState *states, const Op *ops, const int *ranges, const double *times,
-                   const int *schedule, const double *leaf, double *saved, double *out, int stride,
+                   const int *schedule, double *leaf, double *saved, double *out, int stride,
                    int attempts) {
     const int *range = ranges + 3 * schedule[lane];
     advance(states + lane, ops + range[0], range[1], times + range[2], leaf + lane, stride, saved + lane,

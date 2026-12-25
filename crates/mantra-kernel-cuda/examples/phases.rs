@@ -28,6 +28,8 @@ fn main() {
         .unwrap()
         .document;
     let events = mantra_data::compile_event_document(&events).unwrap();
+    let plan = mantra_engine::covariates::bind_series_backed_covariates(plan, &events.declarations)
+        .unwrap();
     let solver = GenericOdeSolverPolicy {
         value_only: GenericOdeSolverMethod::Tsit45Jet,
         ..Default::default()
@@ -57,6 +59,8 @@ fn main() {
             },
         )
         .unwrap()
+        .into_iter()
+        .for_each(|nll| assert!(nll.unwrap().is_finite()));
     };
     let installed = Installed::new(std::sync::Arc::new(host_c::HostCompiler::default()));
     for _ in 0..2 {
@@ -66,9 +70,9 @@ fn main() {
         let start = Instant::now();
         installed.run(run);
         println!(
-            "engine {engine:.3} s, batched {:.3} s, phases so far {:?}",
+            "engine {engine:.3} s, batched {:.3} s, so far {:?}",
             start.elapsed().as_secs_f64(),
-            installed.report().seconds
+            installed.report()
         );
     }
 }

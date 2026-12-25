@@ -24,21 +24,33 @@ use mantra_model::{
 use serde_json::{json, Value};
 
 fn example(name: &str, subjects: usize) -> (ExecutableModelPlan, SegmentedPopulation) {
-    let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/models")
-        .join(name);
-    let read = |file: &str| std::fs::read(directory.join(file)).unwrap();
-    let plan = load_model_package(&read("model.json"))
+    let directory = Path::new("examples/models").join(name);
+    package(
+        &directory.join("model.json"),
+        &directory.join("events.json"),
+        subjects,
+    )
+}
+
+fn package(
+    model: &Path,
+    events: &Path,
+    subjects: usize,
+) -> (ExecutableModelPlan, SegmentedPopulation) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |file: &Path| std::fs::read(root.join(file)).unwrap();
+    let plan = load_model_package(&read(model))
         .unwrap()
         .package
         .compile()
         .unwrap();
-    let events = mantra_data::load_event_document(&read("events.json"))
+    let events = mantra_data::load_event_document(&read(events))
         .unwrap()
         .document;
     let mut events = mantra_data::compile_event_document(&events).unwrap();
     events.subjects.truncate(subjects);
-    (plan, events)
+    let plan = mantra_engine::covariates::bind_series_backed_covariates(plan, &events.declarations);
+    (plan.unwrap(), events)
 }
 
 fn policy() -> RuntimePolicy {
@@ -130,6 +142,28 @@ fn a_simulation_is_the_same_bytes() {
             },
         );
     }
+}
+
+/// A network in the right-hand side reads a covariate that steps at 12 h, between the records:
+/// the solves after it run under the new value. Fails for a step that is missed, late or entered
+/// by a lane at its start, and for a back end that is left out of it.
+#[test]
+fn a_covariate_that_steps_within_a_subject_is_the_same_bytes() {
+    let fixture = |kind: &str| format!("fixtures/neural_hybrid_ode.{kind}.json");
+    let (plan, population) = package(
+        Path::new(&fixture("model")),
+        Path::new(&fixture("events")),
+        6,
+    );
+    let config = SimulationConfig {
+        replicates: 5,
+        generic_ode_solver: policy().generic_ode_solver,
+        ..Default::default()
+    };
+    hold("covariate-step", || {
+        let report = simulate_population_stochastic(&plan, &population, &config, &policy(), "hash");
+        serde_json::to_value(report.unwrap()).unwrap()
+    });
 }
 
 #[test]

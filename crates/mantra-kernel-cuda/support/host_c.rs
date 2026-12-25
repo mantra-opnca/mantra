@@ -19,7 +19,7 @@ type Run = unsafe extern "C" fn(
     *const i32,
     *const f64,
     *const i32,
-    *const f64,
+    *mut f64,
     *mut f64,
     *mut f64,
     i32,
@@ -39,7 +39,7 @@ impl HostCompiler {
         let mut source = mantra_kernel_cuda::ode::source(problem).map_err(|why| why.to_string())?;
         source.push_str(
             "void run(LaneState *states, const Op *ops, const int *ranges, const double *times, \
-             const int *schedule, const double *leaf, double *saved, double *out, int lanes, int attempts) {\n\
+             const int *schedule, double *leaf, double *saved, double *out, int lanes, int attempts) {\n\
              for (int lane = 0; lane < lanes; lane++) solve_lane(lane, states, ops, ranges, times, \
              schedule, leaf, saved, out, lanes, attempts);\n}\n",
         );
@@ -105,7 +105,7 @@ impl OdeBatchBackend for HostCompiler {
                     packed.ranges.as_ptr(),
                     packed.times.as_ptr(),
                     packed.schedule.as_ptr(),
-                    packed.leaves.as_ptr(),
+                    packed.leaves.as_mut_ptr(),
                     packed.saved.as_mut_ptr(),
                     out.as_mut_ptr(),
                     packed.lanes as i32,

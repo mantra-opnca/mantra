@@ -2281,7 +2281,7 @@ impl KernelDispatch for GenericOdeDispatch {
                 model, subject, &fixed, &random, None,
             );
         }
-        let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+        let (fixed, random) = ode::seed_for_values(model, eta, None);
         Ok(ode::simulate_subject_ode_forward(
             model,
             subject,
@@ -2317,7 +2317,11 @@ impl KernelDispatch for GenericOdeDispatch {
                 model, subject, &fixed, &random, probes,
             );
         }
-        let (fixed, random) = ode::seed_fixed_and_random_with_group(model, eta, group);
+        // A probe reports its gradient, whose width is the seed's.
+        let (fixed, random) = match &probes {
+            None => ode::seed_for_values(model, eta, Some(group)),
+            Some(_) => ode::seed_fixed_and_random_with_group(model, eta, group),
+        };
         Ok(ode::simulate_subject_ode_forward(
             model,
             subject,
@@ -3293,7 +3297,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<Prediction>> {
-        let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+        let (fixed, random) = ode::seed_for_values(model, eta, None);
         Ok(matrix_exponential::simulate_subject_forward(
             model,
             subject,
@@ -3315,7 +3319,10 @@ impl KernelDispatch for MatrixExponentialDispatch {
         _generic_ode_solver: GenericOdeSolverPolicy,
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<Prediction>> {
-        let (fixed, random) = ode::seed_fixed_and_random_with_group(model, eta, group);
+        let (fixed, random) = match &probes {
+            None => ode::seed_for_values(model, eta, Some(group)),
+            Some(_) => ode::seed_fixed_and_random_with_group(model, eta, group),
+        };
         Ok(matrix_exponential::simulate_subject_forward(
             model,
             subject,

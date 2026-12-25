@@ -220,7 +220,7 @@ impl DeviceOdeSolver {
         let mut source = crate::ode::source(problem).map_err(DeviceError::Refused)?;
         source.push_str(
             "extern \"C\" __global__ void run(LaneState *states, const Op *ops, const int *ranges, \
-             const double *times, const int *schedule, const double *leaf, double *saved, double *out, \
+             const double *times, const int *schedule, double *leaf, double *saved, double *out, \
              int stride, const int *active, int count, int attempts) {\n\
              int at = blockIdx.x * blockDim.x + threadIdx.x;\n\
              if (at < count) solve_lane(active[at], states, ops, ranges, times, schedule, leaf, saved, \
