@@ -15,6 +15,8 @@
 //! the mode is stationary, as every closure here does; a subject whose search stopped short, or
 //! whose latent Hessian was damped, is named by [`PopulationContractedCurvature::gradient`].
 
+use std::borrow::Cow;
+
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::contracted_adjoint::ContractedAdjoint;
 use mantra_engine::SubjectModeCache;
@@ -37,8 +39,9 @@ use crate::{
 pub const BLOCK: usize = 8;
 
 /// One subject's point: its mode and how the mode moves.
-struct SubjectPoint<'a> {
-    subject: &'a SubjectEvents,
+struct SubjectPoint {
+    /// Its place in the population.
+    subject: usize,
     eta: Vec<f64>,
     w: Vec<f64>,
     mode: ModeTangent,
@@ -47,15 +50,15 @@ struct SubjectPoint<'a> {
 /// The gradient at a point with what the Hessian's action there needs of each subject; see the
 /// module documentation. Coordinates are the closures' free chart, `[fixed; residual; Omega]`.
 pub struct PopulationContractedCurvature<'a> {
-    model: &'a ExecutableModelPlan,
-    policy: &'a RuntimePolicy,
+    model: Cow<'a, ExecutableModelPlan>,
+    policy: Cow<'a, RuntimePolicy>,
     prepared: ContractedAdjoint,
     basis: MovingBasis,
     theta_count: usize,
     free_positions: Vec<usize>,
     gradient: PopulationLaplaceAdjointGradient,
-    population: &'a SegmentedPopulation,
-    points: Vec<SubjectPoint<'a>>,
+    population: Cow<'a, SegmentedPopulation>,
+    points: Vec<SubjectPoint>,
     work: ContractedWork,
     /// See [`Assembly::hold_weight`].
     hold_weight: bool,
@@ -134,12 +137,13 @@ impl<'a> PopulationContractedCurvature<'a> {
         let results = population
             .subjects
             .iter()
+            .enumerate()
             .zip(results)
-            .map(|(subject, result)| {
+            .map(|((index, subject), result)| {
                 let result = result.map(|(gradient, (eta, w, mode), own)| {
                     work.add(&own);
                     points.push(SubjectPoint {
-                        subject,
+                        subject: index,
                         eta,
                         w,
                         mode,
@@ -154,18 +158,36 @@ impl<'a> PopulationContractedCurvature<'a> {
         )?;
         let basis = basis.as_ref().clone();
         Ok(Self {
-            model,
-            policy,
+            model: Cow::Borrowed(model),
+            policy: Cow::Borrowed(policy),
             prepared,
             basis,
             theta_count,
             free_positions,
             gradient,
-            population,
+            population: Cow::Borrowed(population),
             points,
             work,
             hold_weight: false,
         })
+    }
+
+    /// The operator with its own copies of what it was made from, for a caller that keeps it past
+    /// the point.
+    pub fn into_owned(self) -> PopulationContractedCurvature<'static> {
+        PopulationContractedCurvature {
+            model: Cow::Owned(self.model.into_owned()),
+            policy: Cow::Owned(self.policy.into_owned()),
+            prepared: self.prepared,
+            basis: self.basis,
+            theta_count: self.theta_count,
+            free_positions: self.free_positions,
+            gradient: self.gradient,
+            population: Cow::Owned(self.population.into_owned()),
+            points: self.points,
+            work: self.work,
+            hold_weight: self.hold_weight,
+        }
     }
 
     /// The gradient at the point, with its failed, unconverged and damped subjects.
@@ -188,11 +210,12 @@ impl<'a> PopulationContractedCurvature<'a> {
     /// One subject's Hessian times each of `directions`, by coordinate and lane.
     fn subject_action<const K: usize>(
         &self,
-        point: &SubjectPoint<'_>,
+        point: &SubjectPoint,
         directions: &[&[f64]; K],
     ) -> Result<Vec<[f64; K]>> {
-        let bound = mantra_engine::covariates::bind_subject_covariates(self.model, point.subject)?;
-        let model = bound.as_ref().unwrap_or(self.model);
+        let subject = &self.population.subjects[point.subject];
+        let bound = mantra_engine::covariates::bind_subject_covariates(&self.model, subject)?;
+        let model = bound.as_ref().unwrap_or(&self.model);
         let free = self.free_positions.len();
         let mut theta = vec![[0.0; K]; self.theta_count];
         for (at, &position) in self.free_positions.iter().enumerate() {
@@ -258,7 +281,7 @@ impl<'a> PopulationContractedCurvature<'a> {
         .gradient(|contraction| {
             self.prepared.pass_along(
                 model,
-                point.subject,
+                subject,
                 eta,
                 &theta,
                 self.policy.generic_ode_solver,
@@ -293,7 +316,7 @@ impl<'a> PopulationContractedCurvature<'a> {
                 MantraError::Numerical(format!(
                     "subject {}: the observed Hessian by the contracted adjoint failed where the \
                      gradient did not: {error}",
-                    point.subject.subject.0
+                    self.population.subjects[point.subject].subject.0
                 ))
             })?;
             sum.add_with(|sum| {

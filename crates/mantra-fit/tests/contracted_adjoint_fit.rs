@@ -247,3 +247,39 @@ fn a_trust_region_steps_on_the_declared_hessian() {
     let one = run(OdeGradientRealization::ContractedAdjoint, Some(1));
     assert_eq!(bytes(&contracted), bytes(&one));
 }
+
+/// Under `--laplace-gradient-backend implicit-adjoint` the inner solves read the Hessian by its
+/// products (issue #58): the steps are the formed Hessian's to the asymmetry the forming takes off,
+/// at every thread count the same bytes. Fails for a product in the operator's own coordinate order
+/// (residual before Omega), and for a backend that is asked for and not read.
+#[test]
+fn a_trust_region_steps_on_the_hessian_s_products() {
+    let (plan, population) = hybrid();
+    let run = |backend, threads| {
+        let mut policy = policy(OdeGradientRealization::ContractedAdjoint);
+        policy.laplace_gradient_backend = backend;
+        policy.num_threads = Some(threads);
+        fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy, &config()).unwrap()
+    };
+    let formed = run(LaplaceGradientBackend::Auto, 4);
+    let products = run(LaplaceGradientBackend::ImplicitAdjoint, 4);
+    assert!(formed.iterations.len() > 2);
+    assert_eq!(formed.iterations.len(), products.iterations.len());
+    for (a, b) in formed.iterations.iter().zip(&products.iterations) {
+        assert!(
+            (a.objective - b.objective).abs() < 1e-7 * a.objective.abs(),
+            "{} {}",
+            a.objective,
+            b.objective
+        );
+    }
+    assert_ne!(
+        formed.objective.to_bits(),
+        products.objective.to_bits(),
+        "the products were not read"
+    );
+    assert_eq!(
+        bytes(&products),
+        bytes(&run(LaplaceGradientBackend::ImplicitAdjoint, 1))
+    );
+}

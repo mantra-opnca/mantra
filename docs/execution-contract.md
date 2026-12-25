@@ -699,6 +699,10 @@ gradient on the same stepper to rounding, at any solver tolerance.
   differentiated here and never held. It is the dense closure's matrix on the same stepper to
   rounding, symmetric without being made so, and its cost a coordinate does not grow with a wider
   jet. A subject whose pass fails is named, and the fit or report fails by that name.
+  `rtr` forms this matrix by default. Under `--laplace-gradient-backend implicit-adjoint` as well, its
+  inner solves read the Hessian through products alone (issue #58): one pass a subject for each
+  product, and no matrix. The steps agree to the asymmetry that forming the matrix takes off, not to
+  the bit. It is declared, never chosen by size.
   `validation/contracted_curvature/` holds the predeclared comparison and its decision.
 - **What it covers.** One Gaussian subject-level random-effect block of at most six effects, one
   `generic_ode` on the integrator under `tsit45_jet` or `vern7_jet`, smooth dynamics and outputs, and

@@ -58,6 +58,7 @@ use mantra_data::SegmentedPopulation;
 #[cfg(test)]
 use mantra_engine::solve_cholesky;
 use mantra_engine::{MixtureModeCache, SubjectModeCache};
+use mantra_information::contracted_curvature::PopulationContractedCurvature;
 use mantra_information::PopulationMixtureWeightBlock;
 use mantra_information::{
     population_laplace_nll_implicit_function_theorem_closure_subject_level_cached,
@@ -150,10 +151,7 @@ pub(crate) fn full_gradient_and_hessian(
         )
     } else if policy.execution.ode_gradient == OdeGradientRealization::ContractedAdjoint {
         // The declared contracted adjoint (issue #455): the same Hessian by its sweep on tangents.
-        let operator =
-            mantra_information::contracted_curvature::PopulationContractedCurvature::new(
-                &candidate, population, policy, cache,
-            )?;
+        let operator = PopulationContractedCurvature::new(&candidate, population, policy, cache)?;
         let gradient = operator.gradient();
         record_unconverged_closure_subjects(&gradient.unconverged_subjects);
         record_damped_closure_subjects(&gradient.damped_subjects);
@@ -409,9 +407,29 @@ pub(crate) enum RtrHessianAction {
     Dense(Vec<Vec<f64>>),
     MatrixFree(mantra_information::PopulationLaplaceHessianVectorOperator),
     MixtureMatrixFree(mantra_information::PopulationMixtureLaplaceHessianVectorOperator),
+    /// The contracted adjoint's own product (issues #455, #58): one forward and one backward pass a
+    /// subject for each, whatever the number of coordinates.
+    Contracted(Box<ContractedProduct>),
     /// A matrix-free likelihood Hessian plus a population prior's exact dense Hessian (issue
     /// #202): the prior's is a handful of coordinates' worth of matrix, never worth an operator.
     PlusPrior(Box<RtrHessianAction>, Vec<Vec<f64>>),
+}
+
+/// The operator with, for each coordinate of the trust region's chart, its own.
+pub(crate) struct ContractedProduct {
+    operator: PopulationContractedCurvature<'static>,
+    theta: Vec<usize>,
+}
+
+impl ContractedProduct {
+    fn apply(&self, v: &[f64]) -> Result<Vec<f64>> {
+        let mut direction = vec![0.0; self.operator.dimension()];
+        for (&theta, &v) in self.theta.iter().zip(v) {
+            direction[theta] = v;
+        }
+        let product = self.operator.apply(&direction)?;
+        Ok(self.theta.iter().map(|&theta| product[theta]).collect())
+    }
 }
 
 impl RtrHessianAction {
@@ -449,6 +467,7 @@ impl MatrixFreeOperator for RtrHessianAction {
             RtrHessianAction::Dense(h_euc) => h_euc.len(),
             RtrHessianAction::MatrixFree(op) => op.dimension(),
             RtrHessianAction::MixtureMatrixFree(op) => op.dimension(),
+            RtrHessianAction::Contracted(product) => product.theta.len(),
             RtrHessianAction::PlusPrior(inner, _) => inner.dimension(),
         }
     }
@@ -458,6 +477,7 @@ impl MatrixFreeOperator for RtrHessianAction {
             RtrHessianAction::Dense(h_euc) => DenseHessianAction { h_euc }.apply(v),
             RtrHessianAction::MatrixFree(op) => op.apply(v),
             RtrHessianAction::MixtureMatrixFree(op) => op.apply(v),
+            RtrHessianAction::Contracted(product) => product.apply(v),
             RtrHessianAction::PlusPrior(inner, prior) => {
                 let mut out = inner.apply(v)?;
                 for (value, row) in out.iter_mut().zip(prior) {
@@ -510,7 +530,35 @@ pub(crate) fn full_gradient_and_hessian_action(
             approximation.objective_name()
         )));
     }
-    let backend = if policy.execution.ode_gradient == OdeGradientRealization::ContractedAdjoint {
+    let contracted = policy.execution.ode_gradient == OdeGradientRealization::ContractedAdjoint;
+    if contracted
+        && policy.laplace_gradient_backend == mantra_model::LaplaceGradientBackend::ImplicitAdjoint
+    {
+        // Asked for by name (`auto` is the formed Hessian under `rtr`): the products alone.
+        let candidate = apply_coordinates(model, base)?;
+        let operator = PopulationContractedCurvature::new(&candidate, population, policy, cache)?;
+        let gradient = operator.gradient();
+        record_unconverged_closure_subjects(&gradient.unconverged_subjects);
+        record_damped_closure_subjects(&gradient.damped_subjects);
+        record_failed_closure_subjects(&gradient.failed_subjects);
+        let layout = base.layout();
+        let theta = (0..layout.dimension())
+            .map(|i| layout.theta_index(i))
+            .collect::<Option<Vec<usize>>>()
+            .ok_or_else(|| {
+                MantraError::Unsupported(
+                    "the contracted adjoint's Hessian products do not cover a coordinate outside \
+                     the parameters and Omega"
+                        .into(),
+                )
+            })?;
+        let values = &gradient.gradient.gradient.values;
+        let grad = theta.iter().map(|&theta| values[theta]).collect();
+        let operator = operator.into_owned();
+        let product = ContractedProduct { operator, theta };
+        return Ok((grad, RtrHessianAction::Contracted(Box::new(product))));
+    }
+    let backend = if contracted {
         mantra_model::LaplaceGradientBackend::FullImplicitClosure
     } else {
         policy.laplace_gradient_backend
@@ -1023,6 +1071,7 @@ fn mask_cross_blocks(
         }
         RtrHessianAction::MatrixFree(_)
         | RtrHessianAction::MixtureMatrixFree(_)
+        | RtrHessianAction::Contracted(_)
         | RtrHessianAction::PlusPrior(..) => Err(MantraError::Validation(
             "the cross-block-masked RTR comparator needs the dense FullImplicitClosure backend"
                 .into(),

@@ -343,7 +343,8 @@ reads the state's value alone, or the sweep is not the transpose of the solve. T
 is the same sweep on dual numbers (`mantra-information`'s `contracted_curvature.rs`,
 `PopulationContractedCurvature`): there the weight, the mode and the implicit vector all carry their
 tangents, so the log-determinant's own curvature is in it. It is the dense closure's matrix on the same
-stepper to rounding, one pass per coordinate and no larger system per weight. `rtr` steps on it, and
+stepper to rounding, one pass per coordinate and no larger system per weight. `rtr` steps on it, formed
+by default and by its products alone under `--laplace-gradient-backend implicit-adjoint` (#58), and
 `network_weights: included` reads it, where the fit declares the realization; a report conditional on
 the weights, the default, reads the closure as before. `validation/contracted_adjoint/` and
 `validation/contracted_curvature/` are the predeclared comparisons and their decisions. Do not make it a default or a fallback without the owner's
