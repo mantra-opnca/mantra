@@ -507,6 +507,18 @@ pub fn run(
     request: &CohortRequest,
     policy: &RuntimePolicy,
 ) -> Result<CohortRun> {
+    run_in_batches(package, protocol, request, policy, SOLVES_AT_ONCE)
+}
+
+/// [`run`] with a batch of an installed back end holding at most `solves_at_once` solves, or one
+/// candidate's where it has more. The bytes do not depend on it.
+pub fn run_in_batches(
+    package: &ModelPackage,
+    protocol: &QspProtocol,
+    request: &CohortRequest,
+    policy: &RuntimePolicy,
+    solves_at_once: usize,
+) -> Result<CohortRun> {
     policy.validate()?;
     request.validate(protocol)?;
     let axes: Vec<String> = request.axes.iter().map(|a| a.parameter.clone()).collect();
@@ -515,7 +527,19 @@ pub fn run(
     let plan = package.compile()?;
     check_constraints(&request.axes, &request.constraints, &plan, &evaluator)?;
     let request_digest = sha256_hex(&json(request)?);
-    let rows = candidates(request, &plan, &evaluator, policy, 0..request.candidates)?;
+    // A row is written where it was made, so that no more than its line outlives its candidate.
+    let lines = candidates(
+        request,
+        &plan,
+        &evaluator,
+        policy,
+        0..request.candidates,
+        solves_at_once,
+        |row| {
+            let held: Vec<bool> = row.rules.iter().map(|r| r.margin >= 0.0).collect();
+            (row.status.key(), held, json(&row))
+        },
+    )?;
     let header = LedgerHeader {
         schema_version: COHORT_LEDGER_SCHEMA.into(),
         request_digest: request_digest.clone(),
@@ -546,16 +570,19 @@ pub fn run(
             refused: 0,
         })
         .collect();
-    for row in &rows {
-        *counts.entry(row.status.key().into()).or_default() += 1;
-        for (count, reading) in rule_counts.iter_mut().zip(&row.rules) {
-            if reading.margin >= 0.0 {
+    let ledger_rows = lines.len();
+    let size = |line: &Result<Vec<u8>>| line.as_ref().map_or(0, |line| line.len() + 1);
+    ledger.reserve(lines.iter().map(|(_, _, line)| size(line)).sum());
+    for (status, held, line) in lines {
+        *counts.entry(status.into()).or_default() += 1;
+        for (count, held) in rule_counts.iter_mut().zip(held) {
+            if held {
                 count.held += 1;
             } else {
                 count.refused += 1;
             }
         }
-        ledger.extend(json(row)?);
+        ledger.extend(line?);
         ledger.push(b'\n');
     }
     let report = CohortReport {
@@ -566,7 +593,7 @@ pub fn run(
         candidates: request.candidates,
         counts,
         rules: rule_counts,
-        ledger_rows: rows.len(),
+        ledger_rows,
         ledger_sha256: sha256_hex(&ledger),
     };
     Ok(CohortRun { report, ledger })
@@ -626,40 +653,45 @@ pub(crate) fn candidate(
     }
 }
 
-/// The candidates one batch of an installed back end holds.
-const CANDIDATES_AT_ONCE: usize = 2048;
+/// The solves one batch of an installed back end holds, and so the plans held together.
+pub(crate) const SOLVES_AT_ONCE: usize = 1 << 16;
 
-/// The rows of the candidates in `range`, in order: each on a thread of its own, or in batches at
-/// an installed back end. The bytes are the same.
-pub(crate) fn candidates(
+/// `finish` of the row of each candidate in `range`, in order: each on a thread of its own, or in
+/// batches at an installed back end. The bytes are the same.
+pub(crate) fn candidates<R: Send>(
     request: &CohortRequest,
     plan: &mantra_model::ExecutableModelPlan,
     evaluator: &VpEvaluator,
     policy: &RuntimePolicy,
     range: std::ops::Range<usize>,
-) -> Result<Vec<LedgerRow>> {
+    solves_at_once: usize,
+    finish: impl Fn(LedgerRow) -> R + Sync + Send,
+) -> Result<Vec<R>> {
     use mantra_exec::Axis;
     if !mantra_engine::ode_batch::is_installed() {
         return mantra_exec::map_outer(Axis::Candidate, policy.num_threads, range.len(), |k| {
-            candidate(request, plan, evaluator, range.start + k)
+            finish(candidate(request, plan, evaluator, range.start + k))
         });
     }
+    let at_once = (solves_at_once / evaluator.experiments_simulated().max(1)).max(1);
     let indices: Vec<usize> = range.collect();
     mantra_exec::scope(policy.num_threads, || {
         let mut rows = Vec::with_capacity(indices.len());
-        for part in indices.chunks(CANDIDATES_AT_ONCE) {
+        for part in indices.chunks(at_once) {
             let found = mantra_exec::map(Axis::Candidate, part, |&k| drawn(request, plan, k));
-            let points: Vec<Vec<f64>> = found.iter().flatten().cloned().collect();
-            let mut simulations = evaluator.simulate_batch(&points)?.into_iter();
-            for (&index, found) in part.iter().zip(found) {
-                rows.push(match found {
-                    Ok(point) => {
-                        let simulation = simulations.next().expect("one per point");
-                        row_of(request, index, point, simulation)
-                    }
-                    Err(row) => *row,
-                });
-            }
+            let drawn = part.iter().zip(&found);
+            let (of_point, points): (Vec<usize>, Vec<Vec<f64>>) = drawn
+                .filter_map(|(&index, found)| Some((index, found.as_ref().ok()?.clone())))
+                .unzip();
+            let simulated = evaluator.simulate_batch(&points, |at, simulation| {
+                let point = points[at].clone();
+                finish(row_of(request, of_point[at], point, simulation))
+            })?;
+            let mut simulated = simulated.into_iter();
+            rows.extend(found.into_iter().map(|found| match found {
+                Ok(_) => simulated.next().expect("one per point"),
+                Err(row) => finish(*row),
+            }));
         }
         Ok(rows)
     })?

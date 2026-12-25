@@ -353,7 +353,8 @@ pub fn run(
     let plan = package.compile()?;
     check_constraints(&cohort.axes, &cohort.constraints, &plan, &evaluator)?;
     let direct = |range: std::ops::Range<usize>| {
-        crate::cohort::candidates(cohort, &plan, &evaluator, policy, range)
+        let at_once = crate::cohort::SOLVES_AT_ONCE;
+        crate::cohort::candidates(cohort, &plan, &evaluator, policy, range, at_once, |row| row)
     };
 
     // The pilot trains one process per rule on the simulated candidates' margins.

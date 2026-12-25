@@ -137,6 +137,15 @@ pub(crate) fn state_names(plan: &mantra_model::ExecutableModelPlan) -> Vec<Strin
     }
 }
 
+/// Whether [`certificates`] has anything to read.
+pub(crate) fn any_equilibrated(protocol: &QspProtocol) -> bool {
+    let equilibrated = |policy: &_| matches!(policy, InitialStatePolicy::Equilibrated(_));
+    protocol
+        .experiments
+        .iter()
+        .any(|experiment| equilibrated(&experiment.initial_state))
+}
+
 /// The certificate of every equilibrated experiment, in protocol order, under `compiled.plan`'s
 /// values. The model is deterministic, so one replicate stands for the experiment.
 pub fn certificates(

@@ -280,10 +280,38 @@ fn a_virtual_patient_cohort_is_the_same_bytes() {
         "seed": 11
     }))
     .unwrap();
+    let bytes = |run: mantra_qsp::cohort::CohortRun| json!({"report": run.report, "ledger": String::from_utf8(run.ledger).unwrap()});
     hold("cohort", || {
-        let run = mantra_qsp::cohort::run(&package, &protocol, &request, &policy()).unwrap();
-        json!({"report": run.report, "ledger": String::from_utf8(run.ledger).unwrap()})
+        bytes(mantra_qsp::cohort::run(&package, &protocol, &request, &policy()).unwrap())
     });
+    // One candidate a batch, batches that end inside the cohort, and all of it in one.
+    let whole = bytes(mantra_qsp::cohort::run(&package, &protocol, &request, &policy()).unwrap());
+    for solves_at_once in [1, 2, 7, 26, 80, 1000] {
+        for threads in [1, 3] {
+            let installed = Installed::new(Arc::new(HostCompiler {
+                name: "cohort-batches",
+                ..Default::default()
+            }));
+            let policy = RuntimePolicy {
+                num_threads: Some(threads),
+                ..policy()
+            };
+            let run = installed.run(|| {
+                mantra_qsp::cohort::run_in_batches(
+                    &package,
+                    &protocol,
+                    &request,
+                    &policy,
+                    solves_at_once,
+                )
+            });
+            assert!(
+                bytes(run.unwrap()) == whole,
+                "{solves_at_once} solves a batch on {threads} threads moved the cohort"
+            );
+            assert!(installed.report().solved > 0);
+        }
+    }
 }
 
 #[test]

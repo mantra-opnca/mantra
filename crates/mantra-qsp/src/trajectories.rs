@@ -217,7 +217,16 @@ pub fn simulate_with(
     let compiled = compile(package, protocol, Some(&outputs), None)?;
     let solver = policy.generic_ode_solver;
     let mut trajectories = mantra_exec::scope(policy.num_threads, || {
-        trajectories_of(&compiled, protocol, &outputs, grid_points, solver)
+        let subjects = output_subjects(&compiled);
+        trajectories_of(
+            &compiled.plan,
+            &compiled,
+            &subjects,
+            protocol,
+            &outputs,
+            grid_points,
+            solver,
+        )
     })??;
     if traces.states || traces.fluxes {
         add_traces(
@@ -237,57 +246,114 @@ pub fn simulate_with(
     Ok(trajectories)
 }
 
+/// Per compiled subject, its experiment's place in the report's, and the measurement row of each of
+/// its source rows: what every plan's trajectories read of the compilation.
+pub(crate) struct OutputSubjects {
+    experiments: Vec<usize>,
+    origin: BTreeMap<usize, usize>,
+}
+
+pub(crate) fn output_subjects(compiled: &Compiled) -> OutputSubjects {
+    let place = |subject: &str| {
+        compiled
+            .report
+            .experiments
+            .iter()
+            .position(|e| e.subjects.iter().any(|s| s.subject == subject))
+            .expect("every compiled subject is an experiment's")
+    };
+    OutputSubjects {
+        experiments: compiled
+            .population
+            .subjects
+            .iter()
+            .map(|subject| place(&subject.subject.0))
+            .collect(),
+        origin: compiled
+            .report
+            .source_rows
+            .iter()
+            .filter_map(|row| match row.origin {
+                Origin::Measurement { index } => Some((row.source_row, index)),
+                Origin::ConditionValue { .. }
+                | Origin::Intervention { .. }
+                | Origin::EquilibrationStart => None,
+            })
+            .collect(),
+    }
+}
+
+/// What a trajectory reads of a [`mantra_engine::Prediction`], which also names its subject: a batch
+/// holds one of these a record between threads, never a string.
+pub(crate) struct OutputValue {
+    source_row: usize,
+    endpoint: usize,
+    time: f64,
+    value: f64,
+}
+
+pub(crate) fn output_values(predictions: Vec<mantra_engine::Prediction>) -> Vec<OutputValue> {
+    predictions
+        .iter()
+        .map(|prediction| OutputValue {
+            source_row: prediction.source_row,
+            endpoint: prediction.endpoint,
+            time: prediction.time,
+            value: prediction.prediction,
+        })
+        .collect()
+}
+
+/// The trajectories of `compiled`'s subjects under `plan`: its own, or a virtual patient's.
 pub(crate) fn trajectories_of(
+    plan: &mantra_model::ExecutableModelPlan,
     compiled: &Compiled,
+    subjects: &OutputSubjects,
     protocol: &QspProtocol,
     outputs: &QspMeasurements,
     grid_points: Option<usize>,
     solver: GenericOdeSolverPolicy,
 ) -> Result<Trajectories> {
-    let plan = &compiled.plan;
     let simulated = mantra_exec::map(
         mantra_exec::Axis::Subject,
         &compiled.population.subjects,
         |subject| {
             let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)?;
             mantra_engine::simulate_subject(bound.as_ref().unwrap_or(plan), subject, &[], solver)
+                .map(output_values)
         },
     );
-    trajectories_from(compiled, protocol, outputs, grid_points, simulated)
+    trajectories_from(
+        plan,
+        compiled,
+        subjects,
+        protocol,
+        outputs,
+        grid_points,
+        simulated,
+    )
 }
 
 /// The trajectories of the compiled subjects' predictions, given in the population's order.
 pub(crate) fn trajectories_from(
+    plan: &mantra_model::ExecutableModelPlan,
     compiled: &Compiled,
+    subjects: &OutputSubjects,
     protocol: &QspProtocol,
     outputs: &QspMeasurements,
     grid_points: Option<usize>,
-    simulated: Vec<Result<Vec<mantra_engine::Prediction>>>,
+    simulated: Vec<Result<Vec<OutputValue>>>,
 ) -> Result<Trajectories> {
-    let plan = &compiled.plan;
-    let origin: BTreeMap<usize, usize> = compiled
-        .report
-        .source_rows
-        .iter()
-        .filter_map(|row| match row.origin {
-            Origin::Measurement { index } => Some((row.source_row, index)),
-            Origin::ConditionValue { .. }
-            | Origin::Intervention { .. }
-            | Origin::EquilibrationStart => None,
-        })
-        .collect();
     // Keyed by experiment id, then written in the protocol's order.
     let mut by_id: BTreeMap<String, ExperimentTrajectory> = BTreeMap::new();
-    for (subject, result) in compiled.population.subjects.iter().zip(simulated) {
-        let (experiment, _) = compiled
-            .experiment_of(&subject.subject.0)
-            .expect("every compiled subject is an experiment's");
+    for (&experiment, result) in subjects.experiments.iter().zip(simulated) {
+        let experiment = &compiled.report.experiments[experiment];
         let mut endpoints: Vec<EndpointTrajectory> = Vec::new();
         let failure = match result {
             Err(error) => Some(error.to_string()),
-            Ok(predictions) => {
-                for prediction in predictions {
-                    let row = &outputs.rows[origin[&prediction.source_row]];
+            Ok(values) => {
+                for prediction in values {
+                    let row = &outputs.rows[subjects.origin[&prediction.source_row]];
                     let index = match endpoints.iter().position(|e| e.endpoint == row.endpoint) {
                         Some(index) => index,
                         None => {
@@ -304,7 +370,7 @@ pub(crate) fn trajectories_from(
                         }
                     };
                     endpoints[index].times.push(prediction.time);
-                    endpoints[index].values.push(prediction.prediction);
+                    endpoints[index].values.push(prediction.value);
                 }
                 None
             }

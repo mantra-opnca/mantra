@@ -8,7 +8,9 @@
 use crate::compile::{compile, Compiled};
 use crate::equilibrium::EquilibriumCertificate;
 use crate::protocol::QspProtocol;
-use crate::trajectories::{output_measurements, Trajectories};
+use crate::trajectories::{
+    output_measurements, output_subjects, output_values, OutputSubjects, OutputValue, Trajectories,
+};
 use crate::QspMeasurements;
 use mantra_model::{GenericOdeSolverPolicy, ModelPackage, ParameterDomain};
 use mantra_types::{MantraError, Result};
@@ -59,6 +61,7 @@ pub struct VpEvaluator {
     compiled: Compiled,
     protocol: QspProtocol,
     outputs: QspMeasurements,
+    subjects: OutputSubjects,
     base: Vec<f64>,
     slots: Vec<(usize, ParameterDomain)>,
     solver: GenericOdeSolverPolicy,
@@ -95,6 +98,7 @@ impl VpEvaluator {
         }
         let base = compiled.plan.fixed_coordinates();
         Ok(Self {
+            subjects: output_subjects(&compiled),
             compiled,
             protocol: protocol.clone(),
             outputs,
@@ -172,9 +176,14 @@ impl VpEvaluator {
     }
 
     /// [`Self::simulate`] at each of `points`, every experiment of every point one item of a
-    /// batch at the installed back end (`mantra_engine::ode_batch`). An error is the back end's
-    /// refusal of the model; a point's failure is its outcome.
-    pub fn simulate_batch(&self, points: &[Vec<f64>]) -> Result<Vec<VpSimulation>> {
+    /// batch at the installed back end (`mantra_engine::ode_batch`), and `finish` of each point's
+    /// place and outcome on the enclosing pool. An error is the back end's refusal of the model; a
+    /// point's failure is its outcome.
+    pub fn simulate_batch<R: Send>(
+        &self,
+        points: &[Vec<f64>],
+        finish: impl Fn(usize, VpSimulation) -> R + Sync + Send,
+    ) -> Result<Vec<R>> {
         use mantra_exec::Axis;
         let subjects = &self.compiled.population.subjects;
         let plans = mantra_exec::map(Axis::Candidate, points, |point| {
@@ -200,31 +209,50 @@ impl VpEvaluator {
             &self.solver,
             &items,
             &indices,
-            |at| mantra_engine::simulate_subject(items[at].0, items[at].1, &[], self.solver),
+            |at| {
+                mantra_engine::simulate_subject(items[at].0, items[at].1, &[], self.solver)
+                    .map(output_values)
+            },
         )?;
+        drop(items);
         let mut predictions = predictions.into_iter();
+        // Each point with its bound subjects' predictions, taken by the one task that reads it.
         let simulated: Vec<_> = plans
             .into_iter()
             .map(|plan| {
-                plan.map(|(plan, bound)| {
-                    let of_subjects: Vec<_> = bound
-                        .into_iter()
-                        .map(|bound| {
-                            bound.and_then(|_| predictions.next().expect("one per bound subject"))
-                        })
-                        .collect();
-                    (plan, of_subjects)
-                })
+                let bound = plan.iter().flat_map(|(_, bound)| bound);
+                let bound = bound.filter(|bound| bound.is_ok()).count();
+                let of_point: Vec<_> = predictions.by_ref().take(bound).collect();
+                std::sync::Mutex::new(Some((plan, of_point)))
             })
-            .map(|point| std::sync::Mutex::new(Some(point)))
             .collect();
-        Ok(mantra_exec::map(Axis::Candidate, &simulated, |point| {
-            let point = point.lock().expect("one reader").take();
-            match point.expect("one reader") {
-                Ok((plan, of_subjects)) => self.outcome(plan, Some(of_subjects)),
-                Err(error) => self.simulate_plan(Err(error)),
-            }
-        }))
+        Ok(mantra_exec::map_indexed(
+            Axis::Candidate,
+            simulated.len(),
+            |at| {
+                let point = simulated[at].lock().expect("one reader").take();
+                let (plan, of_point) = point.expect("one reader");
+                let outcome = match plan {
+                    Ok((plan, bound)) => {
+                        let mut of_point = of_point.into_iter();
+                        let of_subjects = bound
+                            .into_iter()
+                            .map(|bound| {
+                                bound.and_then(|_| of_point.next().expect("one per bound subject"))
+                            })
+                            .collect();
+                        self.outcome(plan, Some(of_subjects))
+                    }
+                    Err(error) => self.simulate_plan(Err(error)),
+                };
+                finish(at, outcome)
+            },
+        ))
+    }
+
+    /// How many items [`Self::simulate_batch`] makes of a point.
+    pub fn experiments_simulated(&self) -> usize {
+        self.compiled.population.subjects.len()
     }
 
     /// The plan's every fixed chart coordinate, in its order, and their labels.
@@ -258,21 +286,18 @@ impl VpEvaluator {
     fn outcome(
         &self,
         plan: mantra_model::ExecutableModelPlan,
-        simulated: Option<Vec<Result<Vec<mantra_engine::Prediction>>>>,
+        simulated: Option<Vec<Result<Vec<OutputValue>>>>,
     ) -> VpSimulation {
-        let compiled = Compiled {
-            plan,
-            events: self.compiled.events.clone(),
-            population: self.compiled.population.clone(),
-            report: self.compiled.report.clone(),
-        };
-        let (protocol, outputs) = (&self.protocol, &self.outputs);
+        let (compiled, protocol, outputs) = (&self.compiled, &self.protocol, &self.outputs);
+        let subjects = &self.subjects;
         let found = match simulated {
             Some(simulated) => crate::trajectories::trajectories_from(
-                &compiled, protocol, outputs, None, simulated,
+                &plan, compiled, subjects, protocol, outputs, None, simulated,
             ),
             None => crate::trajectories::trajectories_of(
-                &compiled,
+                &plan,
+                compiled,
+                subjects,
                 protocol,
                 outputs,
                 None,
@@ -289,30 +314,40 @@ impl VpEvaluator {
             }
         };
         let mut outputs = Vec::new();
-        for experiment in &trajectories.experiments {
-            if let Some(reason) = &experiment.failure {
+        for experiment in trajectories.experiments {
+            if let Some(reason) = experiment.failure {
                 return VpSimulation::SolverFailed {
-                    experiment: experiment.id.clone(),
-                    reason: reason.clone(),
+                    experiment: experiment.id,
+                    reason,
                 };
             }
-            for endpoint in &experiment.endpoints {
+            for endpoint in experiment.endpoints {
                 if let Some(k) = endpoint.values.iter().position(|v| !v.is_finite()) {
                     return VpSimulation::OutputFailed {
-                        experiment: experiment.id.clone(),
-                        endpoint: endpoint.endpoint.clone(),
+                        experiment: experiment.id,
+                        endpoint: endpoint.endpoint,
                         time: endpoint.times[k],
                     };
                 }
                 outputs.push(VpOutput {
                     experiment: experiment.id.clone(),
-                    endpoint: endpoint.endpoint.clone(),
-                    times: endpoint.times.clone(),
-                    values: endpoint.values.clone(),
+                    endpoint: endpoint.endpoint,
+                    times: endpoint.times,
+                    values: endpoint.values,
                 });
             }
         }
-        match crate::equilibrium::certificates(&compiled, &self.protocol, self.solver, 1) {
+        // The certificates read a compilation at the plan's own values.
+        if !crate::equilibrium::any_equilibrated(protocol) {
+            return VpSimulation::Simulated { outputs };
+        }
+        let compiled = Compiled {
+            plan,
+            events: compiled.events.clone(),
+            population: compiled.population.clone(),
+            report: compiled.report.clone(),
+        };
+        match crate::equilibrium::certificates(&compiled, protocol, self.solver, 1) {
             Err(error) => {
                 return VpSimulation::EquilibriumFailed {
                     experiment: String::new(),

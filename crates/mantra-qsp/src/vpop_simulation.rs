@@ -173,7 +173,7 @@ pub fn run(
     let batch = if mantra_engine::ode_batch::is_installed() {
         let points: Vec<Vec<f64>> = weighted.iter().map(|w| w.2.clone()).collect();
         Some(mantra_exec::scope(policy.num_threads, || {
-            evaluator.simulate_batch(&points)
+            evaluator.simulate_batch(&points, |_, simulation| simulation)
         })??)
     } else {
         None
