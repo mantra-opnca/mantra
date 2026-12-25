@@ -476,6 +476,12 @@ machine's first CUDA device. It is runtime policy, like `--threads`: the output 
   functions, closed-form steps, tapes and whole solves. On a machine without a device,
   `tests/host_ode.rs` and `tests/installed.rs` compile the same source as C and hold it, and each
   workload through it, to the engine's bytes.
+- **When it pays** (`validation/accelerator_g3/`, one card, an RTX 4070 SUPER, against 20 host
+  threads; the start and compilation, 0.4 s to 6 s, left out). Importance sampling ended at least
+  twice as soon from 32,768 or 262,144 items by model, 7.5 times at best; NPAG from 16,384;
+  simulation from 32,768 for the larger of two models and never for the smaller. A QSP cohort was
+  slower at every size, and importance EM gained nothing, its time being in the M-step's
+  derivative solves. The page gives every cell and what a faster card could change at most.
 
 `mantra-kernel-cuda` is the one crate that depends on a device runtime, under the same fence as
 the code generator. NVIDIA devices only: nothing here is a portable device path.
