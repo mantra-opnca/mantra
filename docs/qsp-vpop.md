@@ -9,8 +9,10 @@ build on are in [`qsp.md`](qsp.md). The context-of-use report that slice 4 also 
 
 A **virtual patient** (VP) is a point over declared mechanistic axes: the model package's own
 population parameters, with each axis's value in place. It is applied to the plan as its fixed
-chart coordinates (`ExecutableModelPlan::with_fixed_coordinates`), the route a fit's estimates
-take. That call recompiles the plan, so no copy of a value is left behind in the compiled kernel.
+chart coordinates (`ExecutableModelPlan::with_free_fixed_coordinates`), the route a fit's
+estimates take. That call writes every place a value reaches in the compiled plan, and recompiles
+the plan where values reach further (`values_reach_three_fields`), so no copy of a value is left
+behind in the compiled kernel.
 A test holds each VP's outputs bit for bit equal to the package simulated with the VP's values
 written into the model source (`crates/mantra-qsp/tests/cohort.rs`).
 

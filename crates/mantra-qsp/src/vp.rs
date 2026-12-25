@@ -1,9 +1,9 @@
 //! A virtual patient (issue #329, slice 4; `docs/qsp-vpop.md`): a point over declared mechanistic
 //! axes, simulated under every experiment of a protocol. A VP is the model package's own
 //! population parameters with the axes' values in place, applied to the plan as its fixed
-//! coordinates (`ExecutableModelPlan::with_fixed_coordinates`, which recompiles the plan, so no
-//! copy of a value is left behind). It needs no grammar and no random effect: a VP is never a draw
-//! of a Gaussian random effect.
+//! coordinates (`ExecutableModelPlan::with_free_fixed_coordinates`, which writes every place a
+//! value reaches, or recompiles the plan where it cannot, so no copy of a value is left behind). It
+//! needs no grammar and no random effect: a VP is never a draw of a Gaussian random effect.
 
 use crate::compile::{compile, Compiled};
 use crate::equilibrium::EquilibriumCertificate;
