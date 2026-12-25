@@ -11,7 +11,6 @@
 //! contract `mantra-model` exposes, not a hand-derived closed form like the ones below.
 
 use mantra_types::math;
-use std::f64::consts::PI;
 
 use mantra_model::ResidualError;
 use mantra_types::{MantraError, Result};
@@ -804,6 +803,7 @@ pub(crate) fn reduce_joint_derivatives_to_effects(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::f64::consts::PI;
 
     fn scalar_fd(f: impl Fn(f64) -> f64, x: f64, h: f64) -> f64 {
         (f(x + h) - f(x - h)) / (2.0 * h)

@@ -114,6 +114,7 @@ mod time_to_event;
 mod transit_absorption;
 mod tsit45_jet;
 pub mod unit_boundary;
+pub mod value_batch;
 pub mod variability;
 pub mod virtual_population;
 mod zero_order_elimination;

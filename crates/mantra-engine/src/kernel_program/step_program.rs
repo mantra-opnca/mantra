@@ -29,8 +29,10 @@ use mantra_model::lanes::recorded::{
 use mantra_model::lanes::{JetAlgebra, LaneScalar};
 use mantra_model::{FirstOrderFixed, FlatCarrier, SecondOrderFixed};
 
-use crate::kernel_steps::one_compartment::{advance, OneCompartmentRates};
-use crate::kernel_steps::Elapsed;
+use crate::kernel_steps::one_compartment::{
+    advance, Amounts, OneCompartmentLanes, OneCompartmentRates,
+};
+use crate::kernel_steps::{Elapsed, LaneKernel};
 
 /// The derivative order and width of a step: the carrier it runs on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -120,7 +122,7 @@ impl OneCompartmentStep {
             (if self.depot { 3 } else { 2 }) * self.entries,
             "the entries of cl, v and ka"
         );
-        with_carrier!(self.order, f64, Carrier => rates::<Carrier>(parameters, self.depot))
+        with_carrier!(self.order, f64, Carrier => rates::<f64, Carrier>(parameters, self.depot))
             .expect("the order was checked when the steps were made")
     }
 
@@ -167,6 +169,41 @@ impl OneCompartmentStep {
         let depot = self.depot;
         with_carrier!(self.order, Recorded, Carrier => {
             record_all_arms(at, |numbers| step::<Recorded, Carrier>(numbers, depot))
+        })
+        .expect("the order was checked when the steps were made")
+    }
+
+    /// Records [`Self::rates`] at `parameters`: a program with no guard.
+    pub fn record_rates(
+        &self,
+        parameters: &[f64],
+    ) -> Result<(ScalarProgram, Vec<f64>), RecordingRefusal> {
+        let depot = self.depot;
+        with_carrier!(self.order, Recorded, Carrier => {
+            record_all_arms(parameters, |numbers| rates::<Recorded, Carrier>(numbers, depot))
+        })
+        .expect("the order was checked when the steps were made")
+    }
+
+    /// Records what an observation reads of a step's inputs `at`: the kernel's own read-out, a
+    /// program with no guard over the rates, the interval (not read) and the amounts.
+    pub fn record_read_out(
+        &self,
+        at: &[f64],
+    ) -> Result<(ScalarProgram, Vec<f64>), RecordingRefusal> {
+        assert_eq!(at.len(), self.inputs(), "the step's inputs");
+        let depot = self.depot;
+        with_carrier!(self.order, Recorded, Carrier => {
+            record_all_arms(at, |numbers| {
+                let (central, gut, infusion_rate) = amounts_of::<Recorded, Carrier>(numbers, depot);
+                let kernel = OneCompartmentLanes {
+                    rates: &rates_of::<Recorded, Carrier>(numbers, depot),
+                    amounts: Amounts { central, gut, infusion_rate },
+                };
+                let mut out = Vec::new();
+                kernel.read_out(&[]).push_entries(&mut out);
+                out
+            })
         })
         .expect("the order was checked when the steps were made")
     }
@@ -243,9 +280,10 @@ where
     out
 }
 
-fn rates<C>(parameters: &[f64], depot: bool) -> Vec<f64>
+fn rates<S, C>(parameters: &[S], depot: bool) -> Vec<S>
 where
-    C: JetAlgebra<Scalar = f64> + FlatCarrier<f64>,
+    S: LaneScalar,
+    C: JetAlgebra<Scalar = S> + FlatCarrier<S>,
 {
     let at = |index: usize| C::from_entries(&parameters[index * C::ENTRIES..]);
     let rates = OneCompartmentRates::new((at(0), at(1), depot.then(|| at(2))));

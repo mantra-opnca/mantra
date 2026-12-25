@@ -157,19 +157,8 @@ impl IndividualTape {
     ) -> Result<Option<Vec<T>>> {
         let mut fixed = Vec::with_capacity(self.fixed.len());
         for (source, id) in self.fixed.iter().zip(&self.tape.fixed_leaves) {
-            // As `extend_fixed_with_covariates` lays the tree-walk's map out over the
-            // parameters' constants.
-            let datum = plan
-                .omega_leaf_values
-                .get(id)
-                .or_else(|| plan.binding.resolved_mixture_class.get(id))
-                .or_else(|| plan.binding.resolved_covariates.get(id));
-            let value = match (datum, source) {
-                (Some(value), _) => *value,
-                (None, FixedSource::Parameter { parameter, .. }) => {
-                    plan.model.parameters[*parameter].value
-                }
-                (None, FixedSource::Data) => return Ok(None),
+            let Some(value) = self.fixed_value(plan, source, id) else {
+                return Ok(None);
             };
             fixed.push(T::constant(value, dimension));
         }
@@ -229,6 +218,65 @@ impl IndividualTape {
                 }
                 Ok(Some(values))
             }
+        }
+    }
+
+    /// The tape's identity: two plans of one identity read one recording.
+    pub(crate) fn identity(&self) -> crate::TapeIdentity {
+        self.tape.identity()
+    }
+
+    /// The fixed leaves' count.
+    pub(crate) fn fixed_count(&self) -> usize {
+        self.fixed.len()
+    }
+
+    /// The effect each random leaf is; `None` where one is no effect of the plan's.
+    pub(crate) fn effects(&self) -> Option<Vec<usize>> {
+        self.random.iter().copied().collect()
+    }
+
+    /// The fixed leaves' values as [`Self::eta_values`] seeds them; `None` where one cannot be.
+    pub(crate) fn fixed_values(&self, plan: &ExecutableModelPlan) -> Option<Vec<f64>> {
+        self.fixed
+            .iter()
+            .zip(&self.tape.fixed_leaves)
+            .map(|(source, id)| self.fixed_value(plan, source, id))
+            .collect()
+    }
+
+    /// The program of the values from the fixed and the random leaves' values, on the path they
+    /// take, and the values there. The kernel's check of them is its caller's.
+    pub(crate) fn record(
+        &self,
+        fixed: &[f64],
+        random: &[f64],
+    ) -> std::result::Result<
+        (crate::lanes::recorded::ScalarProgram, Vec<f64>),
+        crate::lanes::recorded::RecordingRefusal,
+    > {
+        crate::record_tape(&self.tape, 1, 0, fixed, random, &[])
+    }
+
+    /// A fixed leaf's value under `plan`, as `extend_fixed_with_covariates` lays the tree-walk's
+    /// map out: the bound data over the parameters' constants.
+    fn fixed_value(
+        &self,
+        plan: &ExecutableModelPlan,
+        source: &FixedSource,
+        id: &SemanticId,
+    ) -> Option<f64> {
+        let datum = plan
+            .omega_leaf_values
+            .get(id)
+            .or_else(|| plan.binding.resolved_mixture_class.get(id))
+            .or_else(|| plan.binding.resolved_covariates.get(id));
+        match (datum, source) {
+            (Some(value), _) => Some(*value),
+            (None, FixedSource::Parameter { parameter, .. }) => {
+                Some(plan.model.parameters[*parameter].value)
+            }
+            (None, FixedSource::Data) => None,
         }
     }
 

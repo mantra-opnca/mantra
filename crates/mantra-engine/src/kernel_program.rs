@@ -177,6 +177,11 @@ impl SubjectProgram {
     pub fn rows(&self) -> &[Prediction] {
         &self.rows
     }
+
+    /// The subject's lowered stream, the program's one subject.
+    pub(crate) fn columns(&self) -> &StreamColumns {
+        &self.columns
+    }
 }
 
 impl<'a> FirstOrderProgram<'a> {

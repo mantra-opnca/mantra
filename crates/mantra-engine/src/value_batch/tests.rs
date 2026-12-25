@@ -1,0 +1,336 @@
+//! The recorded programs, tables and event loop held to `observation_nll_at_eta`, by a back end
+//! that interprets the programs. A device's own source is held by `mantra-kernel-cuda`.
+
+use super::*;
+
+#[path = "../../../support/closed_form_items.rs"]
+mod items;
+
+/// What the back end does wrong on purpose.
+#[derive(Clone, Copy, PartialEq)]
+enum Defect {
+    None,
+    /// Terms added last record first.
+    SumOrder,
+    /// The last read is not scored.
+    SkippedRead,
+    /// A dose at a sample's time is given after it.
+    DoseAfterSample,
+    /// Each item reads the next lane's records.
+    SwappedSubject,
+    /// The inflow of the step before.
+    StaleInflow,
+}
+
+struct Interpreter(Defect);
+
+fn run(program: &ScalarProgram, inputs: &[f64]) -> Option<Vec<f64>> {
+    let mut out = vec![0.0; program.outputs.len()];
+    program
+        .evaluate(inputs, &mut out, &mut ScalarScratch::default())
+        .then_some(out)
+}
+
+impl Interpreter {
+    fn item(&self, p: &ValueProblem, steps: &[ValueStep], inputs: &[f64], eta: &[f64]) -> ValueEnd {
+        let (fixed, scales) = inputs.split_at(p.fixed);
+        let leaves: Vec<f64> = fixed
+            .iter()
+            .copied()
+            .chain(p.random.iter().map(|&at| eta[at]))
+            .collect();
+        let Some(values) = p.individual.iter().find_map(|path| run(path, &leaves)) else {
+            return ValueEnd::NoArm;
+        };
+        if values.iter().any(|v| !(v.is_finite() && *v > 0.0)) {
+            return ValueEnd::Unfinished;
+        }
+        let mut at = run(&p.rates, &values).unwrap();
+        let rates = at.len();
+        at.extend([0.0; 4]);
+        let mut terms = Vec::new();
+        let mut order: Vec<ValueStep> = steps.to_vec();
+        if self.0 == Defect::DoseAfterSample {
+            for i in 1..order.len() {
+                if order[i].interval == 0.0 && order[i].action == ValueAction::Read as i32 {
+                    let (dose, read) = (order[i - 1], order[i]);
+                    order[i - 1] = ValueStep {
+                        interval: dose.interval,
+                        inflow: dose.inflow,
+                        ..read
+                    };
+                    order[i] = ValueStep {
+                        interval: 0.0,
+                        ..dose
+                    };
+                }
+            }
+        }
+        let mut before = 0.0;
+        for step in &order {
+            if step.interval != 0.0 {
+                at[rates] = step.interval;
+                at[rates + 3] = if self.0 == Defect::StaleInflow {
+                    before
+                } else {
+                    step.inflow
+                };
+                before = step.inflow;
+                let early = run(&p.step.early, &at);
+                let late = early.and_then(|early| run(&p.step.late, &[&at[..], &early].concat()));
+                let Some(late) = late else {
+                    return ValueEnd::Unfinished;
+                };
+                at[rates + 1..rates + 3].copy_from_slice(&late);
+            }
+            if step.action == ValueAction::Central as i32 {
+                at[rates + 1] += step.number;
+            } else if step.action == ValueAction::Depot as i32 {
+                at[rates + 2] += step.number;
+            } else if step.action == ValueAction::Read as i32 {
+                let prediction = run(&p.read_out, &at).unwrap()[0];
+                let endpoint = step.endpoint as usize;
+                let [first, second] = [scales[2 * endpoint], scales[2 * endpoint + 1]];
+                let term = run(
+                    &p.terms[endpoint].1,
+                    &[step.number, prediction, first, second],
+                );
+                let term = term.unwrap();
+                if term[1] != 0.0 {
+                    return ValueEnd::Unfinished;
+                }
+                terms.push(term[0]);
+            }
+        }
+        if self.0 == Defect::SumOrder {
+            terms.reverse();
+        }
+        if self.0 == Defect::SkippedRead {
+            terms.pop();
+        }
+        ValueEnd::Value(terms.into_iter().fold(0.0, |sum, term| sum + term))
+    }
+}
+
+impl ValueBatchBackend for Interpreter {
+    fn name(&self) -> String {
+        "interpreter".into()
+    }
+
+    fn evaluate(
+        &self,
+        problem: &ValueProblem,
+        tables: &Arc<ValueTables>,
+        items: &ValueItems<'_>,
+    ) -> std::result::Result<Vec<ValueEnd>, String> {
+        let stride = problem.fixed + 2 * problem.terms.len();
+        let ends = items.lane.iter().enumerate().map(|(item, &lane)| {
+            let lane = lane as usize;
+            let swapped = usize::from(self.0 == Defect::SwappedSubject);
+            let (first, last) = items.ranges[(lane + swapped) % items.ranges.len()];
+            self.item(
+                problem,
+                &tables.steps[first as usize..last as usize],
+                &items.inputs[lane * stride..(lane + 1) * stride],
+                &items.effects[item * problem.effects..(item + 1) * problem.effects],
+            )
+        });
+        Ok(ends.collect())
+    }
+}
+
+const RECORDS: items::Records = items::Records {
+    doses: 24,
+    samples: 30,
+    mixed: true,
+};
+
+/// The items' results and report, and how many differ from the engine's.
+fn held(
+    plan: &ExecutableModelPlan,
+    subjects: &[SubjectEvents],
+    effects: &[f64],
+    defect: Defect,
+) -> (usize, OdeBatchReport) {
+    let solver = GenericOdeSolverPolicy::default();
+    let batch = ValueBatch::new(Arc::new(Interpreter(defect)), plan, solver).unwrap();
+    let bound: Vec<_> = subjects
+        .iter()
+        .map(|subject| {
+            let bound = crate::covariates::bind_subject_covariates(plan, subject).unwrap();
+            bound.unwrap_or_else(|| plan.clone())
+        })
+        .collect();
+    let pairs: Vec<_> = bound.iter().zip(subjects).collect();
+    let tables = batch.tables(&pairs);
+    let lanes: Vec<_> = pairs
+        .iter()
+        .enumerate()
+        .map(|(table, (plan, subject))| ValueLane {
+            plan,
+            subject,
+            table,
+        })
+        .collect();
+    let width = plan.eta_ids.len();
+    let count = effects.len() / width;
+    let items: Vec<u32> = (0..count).map(|i| (i % subjects.len()) as u32).collect();
+    let (found, report) = batch.evaluate(&batch.lanes(&tables, lanes), &items, effects);
+    assert_eq!(
+        report.solved + report.engine.values().sum::<usize>(),
+        count,
+        "every item is counted once"
+    );
+    let different = found.iter().enumerate().filter(|(item, found)| {
+        let eta = &effects[item * width..(item + 1) * width];
+        let subject = &subjects[items[*item] as usize];
+        match (
+            crate::observation_nll_at_eta(plan, subject, eta, solver),
+            found,
+        ) {
+            (Ok(engine), Ok(found)) => engine.to_bits() != found.to_bits(),
+            (Err(engine), Err(found)) => engine.to_string() != found.to_string(),
+            _ => true,
+        }
+    });
+    (different.count(), report)
+}
+
+#[test]
+fn a_batch_gives_the_engine_s_bits_under_every_law() {
+    let subjects = items::population(5, RECORDS, 11);
+    for law in ["additive", "proportional", "combined", "lognormal"] {
+        let plan = items::plan(law, false);
+        let effects = items::effects(60, 3, 5);
+        let (different, report) = held(&plan, &subjects, &effects, Defect::None);
+        assert_eq!(different, 0, "{law}");
+        assert_eq!(report.solved, 60, "{law}: {report:?}");
+    }
+}
+
+#[test]
+fn a_path_met_later_is_recorded_and_no_item_is_lost() {
+    let subjects = items::population(3, RECORDS, 3);
+    let plan = items::plan("combined", true);
+    let (different, report) = held(&plan, &subjects, &items::effects(40, 3, 9), Defect::None);
+    assert_eq!((different, report.solved), (0, 40), "{report:?}");
+    // The two subjects' paths are not one: the first path alone answers half of them.
+    let paths = |fast: f64| {
+        let bound = crate::covariates::bind_subject_covariates(&plan, &subjects[fast as usize]);
+        let bound = bound.unwrap().expect("a plan that reads a covariate");
+        let fixed = bound.individual_value_fixed_leaves().unwrap();
+        let random = vec![0.1; bound.individual_value_leaves().unwrap().2.len()];
+        let (path, _) = bound.record_individual_values(&fixed, &random).unwrap();
+        (path, [fixed, random].concat())
+    };
+    let ((first, _), (_, second)) = (paths(0.0), paths(1.0));
+    assert!(!answers(&first, &second));
+}
+
+/// What the back end cannot finish is the engine's, its value or its error, and is counted.
+#[test]
+fn an_unfinished_item_and_a_refused_subject_are_the_engine_s() {
+    let mut subjects = items::population(3, RECORDS, 3);
+    let censored = subjects[1]
+        .events
+        .iter_mut()
+        .find(|record| matches!(record.event, mantra_data::EventKind::Observation { .. }));
+    censored.unwrap().event = mantra_data::EventKind::CensoredObservation {
+        direction: mantra_data::CensoringDirection::Left,
+        lloq: Some(0.1),
+        uloq: None,
+    };
+    let plan = items::plan("combined", false);
+    let mut effects = items::effects(9, 3, 9);
+    // A clearance that is not finite: the engine's error.
+    effects[0] = 1e4;
+    let (different, report) = held(&plan, &subjects, &effects, Defect::None);
+    assert_eq!(different, 0);
+    assert_eq!(report.solved, 5, "{report:?}");
+    assert_eq!(report.engine["a censored record"], 3, "{report:?}");
+}
+
+/// A sample before any drug has no density under proportional error: the engine names the record.
+#[test]
+fn a_record_at_zero_variance_is_the_engine_s_error() {
+    let mut subjects = items::population(1, RECORDS, 3);
+    let mut early = subjects[0]
+        .events
+        .iter()
+        .find(|record| matches!(record.event, mantra_data::EventKind::Observation { .. }))
+        .unwrap()
+        .clone();
+    early.time = 0.0;
+    early.source_row = 100_000;
+    subjects[0].events.insert(0, early);
+    let plan = items::plan("proportional", false);
+    let (different, report) = held(&plan, &subjects, &items::effects(4, 3, 9), Defect::None);
+    assert_eq!((different, report.solved), (0, 0), "{report:?}");
+}
+
+/// The comparison above notices each defect a back end could plausibly have.
+#[test]
+fn a_planted_defect_changes_a_result() {
+    let subjects = items::population(5, RECORDS, 11);
+    let plan = items::plan("combined", false);
+    let effects = items::effects(60, 3, 5);
+    for (name, defect) in [
+        ("sum order", Defect::SumOrder),
+        ("skipped read", Defect::SkippedRead),
+        ("dose after sample", Defect::DoseAfterSample),
+        ("swapped subject", Defect::SwappedSubject),
+        ("stale inflow", Defect::StaleInflow),
+    ] {
+        assert!(held(&plan, &subjects, &effects, defect).0 > 0, "{name}");
+    }
+}
+
+/// Another parameter set needs no other tables, and is not answered with the first one's values.
+#[test]
+fn lanes_of_two_parameter_sets_share_a_subject_s_table() {
+    let solver = GenericOdeSolverPolicy::default();
+    let subjects = items::population(2, RECORDS, 7);
+    let plan = items::plan("combined", false);
+    let other = items::plan_at("combined", false, &[("CL", 5.5), ("SIGMA_PROP", 0.17)]);
+    let batch = ValueBatch::new(Arc::new(Interpreter(Defect::None)), &plan, solver).unwrap();
+    let pairs: Vec<_> = subjects.iter().map(|subject| (&plan, subject)).collect();
+    let tables = batch.tables(&pairs);
+    let plans = [&plan, &other];
+    let lanes: Vec<_> = plans
+        .into_iter()
+        .flat_map(|plan| {
+            subjects
+                .iter()
+                .enumerate()
+                .map(move |(table, subject)| ValueLane {
+                    plan,
+                    subject,
+                    table,
+                })
+        })
+        .collect();
+    let effects = items::effects(4, 3, 1);
+    let (found, report) = batch.evaluate(&batch.lanes(&tables, lanes), &[0, 1, 2, 3], &effects);
+    assert_eq!(report.solved, 4);
+    for (item, found) in found.into_iter().enumerate() {
+        let eta = &effects[3 * item..3 * item + 3];
+        let (plan, subject) = (plans[item / 2], &subjects[item % 2]);
+        let engine = crate::observation_nll_at_eta(plan, subject, eta, solver).unwrap();
+        assert_eq!(found.unwrap().to_bits(), engine.to_bits());
+    }
+}
+
+#[test]
+fn a_plan_with_no_batched_form_is_refused_by_name() {
+    let package = include_str!("../../../../fixtures/one_compartment_iv_initial_state.model.json");
+    let plan = mantra_model::load_model_package(package.as_bytes())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let backend = Arc::new(Interpreter(Defect::None));
+    let refusal = ValueBatch::new(backend, &plan, GenericOdeSolverPolicy::default())
+        .err()
+        .unwrap();
+    assert!(refusal.to_string().contains("initial amounts"), "{refusal}");
+}

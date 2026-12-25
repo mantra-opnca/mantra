@@ -11761,6 +11761,43 @@ changes within the subject, so the instant would move with it (issue #303)",
         self.kernel_values_on_slots(eta, 0, |value, _| T::constant(value, 0))
     }
 
+    /// How the closed-form kernel's individual values are read from slots (issue #480): the
+    /// tape's identity, the count of its fixed leaves, and the index of the random effect each
+    /// random leaf is; the same for a plan and any binding of it. `None` where
+    /// [`Self::value_kernel_values`] walks the expressions instead.
+    pub fn individual_value_leaves(&self) -> Option<(TapeIdentity, usize, Vec<usize>)> {
+        if self.decision_seeds.is_some() {
+            return None;
+        }
+        let tape = self.individual_tape()?;
+        Some((tape.identity(), tape.fixed_count(), tape.effects()?))
+    }
+
+    /// The values of the fixed leaves [`Self::record_individual_values`] reads, under this plan's
+    /// parameters and bound covariates.
+    pub fn individual_value_fixed_leaves(&self) -> Option<Vec<f64>> {
+        self.individual_tape()?.fixed_values(self)
+    }
+
+    /// Records [`Self::value_kernel_values`] on the value carrier from its leaves' values: the
+    /// program of the path they take, guarded, and the values there. Whether the values are
+    /// positive and finite is not in the program.
+    pub fn record_individual_values(
+        &self,
+        fixed: &[f64],
+        random: &[f64],
+    ) -> std::result::Result<
+        (lanes::recorded::ScalarProgram, Vec<f64>),
+        lanes::recorded::RecordingRefusal,
+    > {
+        match self.individual_tape() {
+            Some(tape) => tape.record(fixed, random),
+            None => Err(lanes::recorded::RecordingRefusal::Source(
+                "the individual parameters have no tape".into(),
+            )),
+        }
+    }
+
     /// The kernel's individual values from slots, every constant of width `dimension`.
     fn kernel_values_on_slots<T: DualNumber>(
         &self,
