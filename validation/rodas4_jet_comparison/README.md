@@ -22,9 +22,9 @@ independent-oracle stiff-linear fixture, a tolerance-convergence study, linear-a
 
 **`bdf` stays the default at every order except `second_order`** (issue #251: `second_order` now defaults to `auto`, `tsit45` with a `bdf` fallback, see `validation/generic_ode_stepper_default/README.md`; `rodas4_jet` is unaffected and remains an explicit opt-in). `GenericOdeSolverMethod::Rodas4Jet` is a
 production-**supported opt-in**, not an experimental research-only policy: it's wired in at
-`first_order`/`second_order`/`higher_order` (not `value_only` — see
-`crates/mantra-engine/src/rodas4_jet.rs`'s module doc and `crates/mantra-engine/src/ode.rs`'s
-`rodas4_jet_unimplemented_order` for why that's a permanent scope boundary, not a deferral).
+`first_order`/`second_order`/`higher_order`, and since issue #425 at `value_only`, where it is the
+same stepper on a jet of no derivative (`crates/mantra-engine/src/rodas4_jet.rs`'s module doc).
+This directory's measurements predate that order and do not cover it.
 
 ## Correctness (run under `just check`, not this directory)
 

@@ -46,10 +46,14 @@
 //!
 //! # Scope
 //!
-//! Wired in at `first_order`/`second_order`/`higher_order` (`ode.rs`'s `rodas4_jet_unimplemented_
-//! order` doc comment) as a production-supported (not default) `GenericOdeSolverMethod::Rodas4Jet`
-//! opt-in. Not `value_only`: there is no dual/jet content to propagate at that order — a
-//! permanent scope boundary, not a deferral.
+//! Wired in at every order as a production-supported (not default)
+//! `GenericOdeSolverMethod::Rodas4Jet` opt-in; the directional (matrix-free) solves refuse it by
+//! name. The value-only solve ([`drive_values`], issue #425) is this same stepper on a jet of no
+//! derivative, [`FirstOrderFixed<0>`]. There is indeed nothing to propagate at that order, which
+//! is why it was refused until then, but `rodas4` is not the same solve: it takes its Jacobian
+//! from analytic products and its factorization from diffsol, so its bits, its work and its
+//! failures are its own. The value-only solve here takes the first-order solve's steps and gives
+//! its values to the bit, and is one fixed algorithm in plain numbers.
 //!
 //! Two validated linear-algebra formulations exist: this module's own [`JetLu`] (formulation 1,
 //! generic dense jet LU, primal-pivoted — used for every carrier), and
@@ -64,7 +68,8 @@ use mantra_types::math;
 use std::collections::BTreeMap;
 
 use mantra_model::{
-    DualNumber, ExecutableModelPlan, ForwardValue, HigherOrderDual, SecondOrderDual,
+    DualNumber, ExecutableModelPlan, FirstOrderFixed, FlatCarrier, ForwardValue, HigherOrderDual,
+    SecondOrderDual,
 };
 use mantra_types::{MantraError, OdeSolverFailureKind, Result, SemanticId};
 
@@ -1101,6 +1106,21 @@ impl StageLinearSolve for ForwardValue {
     }
 }
 
+/// The value-only solve's carrier (issue #425), by the factorization [`ForwardValue`] takes.
+impl StageLinearSolve for FirstOrderFixed<0> {
+    type Factored = JetFactor<Self>;
+    fn factor_stage(w: Vec<Vec<Self>>) -> Result<Self::Factored> {
+        JetLu::factor(w).map(JetFactor::Dense)
+    }
+    fn factor_sparse_stage(w: Vec<SparseRow<Self>>) -> Result<Self::Factored> {
+        SparseJetLu::factor(w).map(JetFactor::Sparse)
+    }
+    fn solve_stage(factored: &Self::Factored, r: &mut [Self]) -> Result<()> {
+        factored.solve_in_place(r);
+        Ok(())
+    }
+}
+
 impl StageLinearSolve for HigherOrderDual {
     // No formulation 2 at order 3/4 (`rodas4_jet_primal.rs`'s own scope note) — always
     // formulation 1.
@@ -1406,7 +1426,70 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
         solve_order,
         budget,
         None,
+        None,
     )
+}
+
+/// The value-only solve (issue #425): [`drive_rodas4_jet_run`] on the values alone, whatever
+/// derivatives `fixed`, `random` and `y0` carry, which it does not read. Every decision of the
+/// stepper reads a jet's value and [`FirstOrderFixed<0>`] has [`ForwardValue`]'s arithmetic, so it
+/// takes the first-order solve's steps and gives its values to the bit. The right-hand-side
+/// tape's recorded program is tried before each walk where one is in force. `dense` is shown every
+/// accepted step with its continuous extension.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn drive_values(
+    plan: &ExecutableModelPlan,
+    compartments: &[SemanticId],
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    infusion_rates: &[f64],
+    y0: &[ForwardValue],
+    base_time: f64,
+    targets: &[f64],
+    rtol: f64,
+    atol: &[f64],
+    budget: usize,
+    dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
+) -> Result<Vec<Vec<f64>>> {
+    type Value = FirstOrderFixed<0>;
+    let value = |jet: &ForwardValue| Value::constant(jet.value, 0);
+    let values = |map: &BTreeMap<SemanticId, ForwardValue>| -> BTreeMap<SemanticId, Value> {
+        map.iter()
+            .map(|(id, jet)| (id.clone(), value(jet)))
+            .collect()
+    };
+    let program = crate::kernel_program::tape_program::TapeProgram::for_plan(plan, 0).map(
+        |program| -> Box<dyn RhsProgram<Value>> {
+            Box::new(LeafProgram {
+                program,
+                push: <Value as FlatCarrier<f64>>::push_entries,
+                from: <Value as FlatCarrier<f64>>::from_entries,
+                head: None,
+            })
+        },
+    );
+    let states = drive_with_program(
+        plan,
+        compartments,
+        &values(fixed),
+        &values(random),
+        continuous,
+        infusion_rates,
+        y0.iter().map(value).collect(),
+        base_time,
+        targets,
+        rtol,
+        atol,
+        telemetry::SolveOrder::Value,
+        budget,
+        program,
+        dense,
+    )?;
+    Ok(states
+        .into_iter()
+        .map(|state| state.iter().map(DualNumber::value).collect())
+        .collect())
 }
 
 /// [`drive_rodas4_jet_run`] on the third- or fourth-order carrier, with the right-hand-side tape's
@@ -1446,6 +1529,7 @@ pub(crate) fn drive_higher_order(
         solve_order,
         budget,
         program,
+        None,
     )
 }
 
@@ -1465,6 +1549,7 @@ fn drive_with_program<T: DualNumber + StageLinearSolve>(
     solve_order: telemetry::SolveOrder,
     budget: usize,
     program: Option<Box<dyn RhsProgram<T>>>,
+    mut dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<Vec<T>>> {
     if targets.is_empty() {
         return Ok(Vec::new());
@@ -1578,6 +1663,16 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
             dt_guess = step.next_dt;
             t = step.t_start + step.dt;
             crate::step_trace::record_accepted_state(t, n, |i| step.y_end[i].value());
+            if let Some(dense) = crate::model_events_detect::again(&mut dense) {
+                let mut at = |time: f64| -> Result<Vec<f64>> {
+                    Ok(if time >= t {
+                        primal(&step.y_end)
+                    } else {
+                        primal(&step.interpolate(time))
+                    })
+                };
+                dense.step(step.t_start, t, &mut at)?;
+            }
 
             while next_idx < targets.len() && targets[next_idx] <= t {
                 let target = targets[next_idx];
@@ -2092,11 +2187,55 @@ mod tests {
         }
     }
 
+    /// Issue #425: a stage matrix that is exactly singular ends a value-only step by name, dense
+    /// and over the pattern, at the first attempt: no shorter step is tried in its place, and no
+    /// number is made from it. `y' = 4 y` at a unit step has `I/(gamma h) - J = 4 - 4`, and at
+    /// `y = 1` the difference `2^-26` gives that Jacobian exactly.
+    #[test]
+    fn a_value_step_on_a_singular_stage_matrix_is_refused_by_name() {
+        type Value = FirstOrderFixed<0>;
+        for n in [1usize, 9] {
+            let y = vec![Value::constant(1.0, 0); n];
+            let diagonal: Vec<Box<[usize]>> = (0..n).map(|i| vec![i].into()).collect();
+            let pattern = JacobianPattern::new(diagonal.into());
+            for pattern in [None, Some(&pattern)] {
+                let mut rhs = |y: &[Value], _: f64| y.iter().map(|y| y.scale(4.0)).collect();
+                let (mut budget, mut rejected) = (50, 0);
+                let error = attempt_jet_step(
+                    &mut rhs,
+                    &y,
+                    0.0,
+                    1.0,
+                    1.0,
+                    1e-8,
+                    &vec![1e-10; n],
+                    &mut budget,
+                    &mut rejected,
+                    false,
+                    pattern,
+                )
+                .expect_err("a singular stage matrix");
+                assert!(
+                    matches!(
+                        error,
+                        MantraError::OdeSolverFailure {
+                            kind: OdeSolverFailureKind::SingularStageMatrix,
+                            ..
+                        }
+                    ),
+                    "{n} states: {error}"
+                );
+                assert_eq!((budget, rejected), (50, 0));
+            }
+        }
+    }
+
     /// Issue #165: the structured stage matrix is the dense one's numbers, on every carrier, with
     /// fill and with a right-hand side that is not finite. Fails where a group perturbs two columns
     /// one row reads, where fill is dropped, and where the operations are taken in another order.
     #[test]
     fn a_step_over_the_pattern_is_the_dense_step_bit_for_bit() {
+        hold_a_line_of_cells(12, |value, _| FirstOrderFixed::<0>::constant(value, 0));
         hold_a_line_of_cells(12, |value, index| {
             let mut derivatives = vec![0.0; 3];
             derivatives[index] = 1.0;

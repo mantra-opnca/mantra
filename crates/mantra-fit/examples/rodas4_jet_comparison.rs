@@ -9,11 +9,9 @@
 //! which is exactly what a jet-valued Jacobian (only `n_phys x n_phys`, never
 //! `augmented_len x augmented_len`) is supposed to avoid.
 //!
-//! Only `second_order`/`higher_order` are swept: `GenericOdeSolverMethod::Rodas4Jet` is not wired
-//! in at `value_only`/`first_order` this phase (see `crates/mantra-engine/src/ode.rs`'s
-//! `rodas4_jet_unimplemented_order` and `crates/mantra-engine/src/rodas4_jet.rs`'s own module
-//! doc for why: no augmentation blowup to avoid at those orders, so no new decision-gate
-//! evidence in wiring them in).
+//! Only `second_order`/`higher_order` are swept: `GenericOdeSolverMethod::Rodas4Jet` was not wired
+//! in at `value_only`/`first_order` when this study was made: there is no augmentation blowup to
+//! avoid at those orders. Both run now (`crates/mantra-engine/src/rodas4_jet.rs`'s module doc).
 //!
 //! Every non-`bdf` run is compared to `bdf` at the same derivative order/fixture — `bdf` is this
 //! repository's existing validated default, not an independent oracle (matching #137's own

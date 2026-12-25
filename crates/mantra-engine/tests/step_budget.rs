@@ -134,16 +134,20 @@ fn the_declared_step_budget_is_the_one_every_solve_stops_at() {
         GenericOdeSolverMethod::Rodas4Jet,
     ] {
         let policy = GenericOdeSolverPolicy {
+            value_only: method,
             first_order: method,
             ..lowered
         };
-        let error =
+        let value = simulate_subject_predictions(&slow, subject, &[0.0; 3], policy).unwrap_err();
+        let sensitivity =
             simulate_subject_with_sensitivities(&slow, subject, &[0.0; 3], policy).unwrap_err();
-        assert!(is_out_of_budget(&error), "{method:?}: {error}");
-        assert!(
-            error.to_string().contains("20-step budget"),
-            "{method:?}: {error}"
-        );
+        for error in [value, sensitivity] {
+            assert!(is_out_of_budget(&error), "{method:?}: {error}");
+            assert!(
+                error.to_string().contains("20-step budget"),
+                "{method:?}: {error}"
+            );
+        }
     }
 }
 

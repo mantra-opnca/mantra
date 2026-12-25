@@ -605,12 +605,7 @@ fn every_solver_method_carries_both_inflows() {
         Method::Rodas4Jet,
     ] {
         let policy = GenericOdeSolverPolicy {
-            // Rodas4Jet exists only at the derivative orders.
-            value_only: if method == Method::Rodas4Jet {
-                Method::Rodas4
-            } else {
-                method
-            },
+            value_only: method,
             first_order: method,
             second_order: method,
             higher_order: method,

@@ -908,11 +908,7 @@ fn the_jet_steppers_run_the_reduced_system() {
         GenericOdeSolverMethod::Vern7Jet,
         GenericOdeSolverMethod::Rodas4Jet,
     ] {
-        let mut solver = policy(1e-8, method);
-        // `rodas4_jet` has no value-only solve: its value is `rodas4`'s.
-        if method == GenericOdeSolverMethod::Rodas4Jet {
-            solver.value_only = GenericOdeSolverMethod::Rodas4;
-        }
+        let solver = policy(1e-8, method);
         let errors = compare(
             &dae,
             &plan,

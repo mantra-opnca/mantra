@@ -77,7 +77,7 @@ pub struct Cli {
     device: String,
     /// Override the `generic_ode` solver method for value-only solves (issue #137): `bdf`
     /// (default), `auto` (`tsit45`, falling back to `bdf` on a stiffness failure; issue #251),
-    /// `tsit45`, `esdirk34`, `rodas4`, `rodas4_jet` (not at value-only), `tsit45_jet` (issue
+    /// `tsit45`, `esdirk34`, `rodas4`, `rodas4_jet`, `tsit45_jet` (issue
     /// #434: `tsit45` on the physical-width jets, every step decided by the state's value alone,
     /// so every order takes the same steps; not on the matrix-free directional path) or
     /// `vern7_jet` (issue #437: Verner's 7(6) pair the same way, a step landing on every output

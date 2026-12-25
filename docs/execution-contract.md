@@ -760,7 +760,9 @@ implicit stepper on the jets, reads the same structural pattern whatever it says
 changes no number (issue #165): from 8 states, where the pattern fills at most half the square, it
 perturbs together the columns no derivative reads two of and eliminates over the nonzero columns,
 in the dense route's order (`mantra-engine`'s `rodas4_jet_sparse.rs`;
-`a_step_over_the_pattern_is_the_dense_step_bit_for_bit`). The engine holds one generic
+`a_step_over_the_pattern_is_the_dense_step_bit_for_bit`). Its value-only solve (issue #425) is
+the same stepper on a jet of no derivative: the first-order solve's steps and values, to the bit
+(`tests/rodas4_jet_value_only.rs`). The engine holds one generic
 body per solve over an `OdeAlgebra` (`DenseAlgebra`, `SparseAlgebra`) and picks it once per solve.
 `crates/mantra-engine/tests/sparse_linear_solver.rs` holds a 60-state saturable chain to the
 dense solve under each implicit method, the adjoint included, and holds `auto`'s choice to the

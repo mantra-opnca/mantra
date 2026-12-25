@@ -79,7 +79,8 @@ crates/
                        `factored_joint` (#434): the declared factored joint pass, its refusals by
                        name (`refusal`) and its composition through the individual values;
                        `rodas4_jet_sparse` (#165): `rodas4_jet`'s stage matrix over the compiled
-                       pattern of the state Jacobian, the dense route's bits;
+                       pattern of the state Jacobian, the dense route's bits; `rodas4_jet`'s
+                       `drive_values` (#425) is its value-only solve, the first-order one's bits;
                        `tsit45_jet` (#434): the declared explicit Tsitouras 5(4) stepper over the
                        physical jets, every step decided by the state's value alone, and its
                        entry points for `vern7_jet` (#437); `explicit_flat` (#437): the explicit

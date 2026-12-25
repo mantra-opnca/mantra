@@ -31550,9 +31550,9 @@ pub enum GenericOdeSolverMethod {
     /// validated formulations is faster for the physical dimension at hand — a direct jet-valued
     /// LU below a measured crossover, primal-factorization reuse above it (see
     /// `mantra_engine::rodas4_jet`/`rodas4_jet_primal`'s own module docs) — with no user-visible
-    /// effect beyond wall time. Implemented at `first_order`/`second_order`/`higher_order` — not
-    /// `value_only`, a permanent scope boundary: there is no dual/jet content to propagate at
-    /// that order. Full decision-gate evidence: `validation/rodas4_jet_comparison/README.md`.
+    /// effect beyond wall time. Implemented at every order; `value_only` (issue #425) is the
+    /// same stepper on a jet of no derivative, which gives the first-order solve's values to the
+    /// bit. Full decision-gate evidence: `validation/rodas4_jet_comparison/README.md`.
     Rodas4Jet,
     /// Issue #434: the Tsitouras 5(4) explicit method `Tsit45` runs, written natively over a
     /// physical-width jet-valued state (`mantra_engine::tsit45_jet`), its every step decision read

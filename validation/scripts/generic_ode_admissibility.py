@@ -522,7 +522,7 @@ def solve_runs(fixture, eta, methods, orders, rtols):
     for method in methods:
         for order in orders:
             if method == "rodas4_jet" and order == "value_only":
-                continue  # no value-only path, a permanent scope boundary (rodas4_jet.rs)
+                continue  # the recorded study predates its value-only solve (issue #425)
             for rtol in rtols:
                 runs.append({"method": method, "order": order, "rtol": rtol, "atol": atol_for(fixture, rtol), "eta": eta})
     return runs

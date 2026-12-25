@@ -839,7 +839,7 @@ NONMEM comparators were not run (owner decision); every slice is held to an inde
 - **Index-one DAEs** (slice 1, `docs/differential-dae.md`, `mantra-model`'s `algebraic.rs`):
   `generic_ode.algebraic`, run by nested elimination (owner ruling: route a).
   - Every integrator and order runs the reduced ODE: `bdf`, `tsit45`, `esdirk34`, `rodas4`,
-    `auto`; the jets `tsit45_jet`, `vern7_jet` and `rodas4_jet` at first and second order;
+    `auto`; the jets `tsit45_jet`, `vern7_jet` and `rodas4_jet` at value, first and second order;
     third and fourth order; directional sensitivities.
   - Branch continuity (owner ruling: elimination plus step rejection). Newton contraction from
     the root at the last accepted solution, and a bounded jump. A failure is a non-finite rate,

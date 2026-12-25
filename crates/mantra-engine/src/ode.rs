@@ -2354,18 +2354,14 @@ fn generic_ode_transit_dt_cutoff(
     )
 }
 
-/// `GenericOdeSolverMethod::Rodas4Jet` (issue #145) is wired in at `first_order`/`second_order`/
-/// `higher_order`. Not at `value_only`: there is no dual/jet content to propagate at that order
-/// (the physical state carries no derivative information at all), so the existing widened-`f64`
-/// `Rodas4` path already *is* the degenerate physical-state-width case there (`chunk_len == 1`) —
-/// a `Rodas4Jet` arm would be a no-op alias, not a second implementation, so this is a permanent
-/// scope boundary, not a deferral. Also not at the directional/matrix-free variants (issue #128)
-/// this phase. Selecting `Rodas4Jet` at an unwired order is a validation error, not a silent
-/// fallback to `Rodas4`.
-fn rodas4_jet_unimplemented_order() -> MantraError {
+/// `GenericOdeSolverMethod::Rodas4Jet` (issue #145) runs at `value_only` (issue #425),
+/// `first_order`, `second_order` and `higher_order`. The directional (matrix-free, issue #128)
+/// solves refuse it by name, never a silent fallback to `Rodas4`: they carry a decision's tangent
+/// of an infusion's rate, which its jet right-hand side does not take.
+fn rodas4_jet_directional_unsupported() -> MantraError {
     MantraError::Unsupported(
-        "GenericOdeSolverMethod::Rodas4Jet is implemented only at first_order/second_order/\
-         higher_order; select Rodas4 or another method for this derivative order"
+        "GenericOdeSolverMethod::Rodas4Jet does not run the directional (matrix-free) solves; \
+         select Rodas4 or another method for --generic-ode-solver-first-order on this path"
             .into(),
     )
 }
@@ -4345,8 +4341,8 @@ where
         .next()
         .map_or(0, |value| value.derivatives.len());
     // The jet steppers read the tape themselves: none of the implicit system below is theirs.
-    if crate::tsit45_jet::ExplicitPair::of(method).is_some() {
-        let compartments = tsit45_jet_value_run(
+    if steps_values_natively(method) {
+        let compartments = jet_value_run(
             method,
             ode,
             plan,
@@ -4507,8 +4503,9 @@ where
             )?;
             extract(&results[0])
         }
-        GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
-        GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
+        GenericOdeSolverMethod::Rodas4Jet
+        | GenericOdeSolverMethod::Tsit45Jet
+        | GenericOdeSolverMethod::Vern7Jet => {
             unreachable!("a jet stepper returned before the implicit system was built")
         }
     };
@@ -4878,7 +4875,7 @@ where
     }
 
     // The jet steppers read the tape themselves: none of the implicit system below is theirs.
-    if crate::tsit45_jet::ExplicitPair::of(method).is_some() {
+    if steps_values_natively(method) {
         let dimension = fixed
             .values()
             .next()
@@ -4886,7 +4883,7 @@ where
         let here = targets.iter().take_while(|&&t| t == base_time).count();
         let mut results = vec![state.clone(); here];
         let remaining_targets = &targets[here..];
-        let raw = tsit45_jet_value_run(
+        let raw = jet_value_run(
             method,
             ode,
             plan,
@@ -5183,20 +5180,29 @@ where
                     .map(|(y, &time)| extract(y, time)),
             );
         }
-        GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
-        GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
-            unreachable!("the explicit jet steppers returned above")
+        GenericOdeSolverMethod::Rodas4Jet
+        | GenericOdeSolverMethod::Tsit45Jet
+        | GenericOdeSolverMethod::Vern7Jet => {
+            unreachable!("the jet steppers returned above")
         }
     }
 
     Ok(results)
 }
 
-/// A value-only solve under `tsit45_jet` (issue #434): the jet stepper on jets that carry no
-/// derivative, so its values are those every derivative order's solve under the method computes,
-/// and a value-only watcher sees each accepted step with its continuous extension.
+/// Whether `method`'s value-only solve is a jet stepper on jets that carry no derivative
+/// ([`jet_value_run`]), which reads the tape itself.
+fn steps_values_natively(method: GenericOdeSolverMethod) -> bool {
+    method == GenericOdeSolverMethod::Rodas4Jet
+        || crate::tsit45_jet::ExplicitPair::of(method).is_some()
+}
+
+/// A value-only solve under `tsit45_jet`, `vern7_jet` (issue #434) or `rodas4_jet` (issue #425):
+/// the jet stepper on jets that carry no derivative, so its values are those the first-order
+/// solve under the method computes (every order's, under the explicit pairs), and a value-only
+/// watcher sees each accepted step with its continuous extension.
 #[allow(clippy::too_many_arguments)]
-fn tsit45_jet_value_run(
+fn jet_value_run(
     method: GenericOdeSolverMethod,
     ode: &CompiledOdeComponent,
     plan: &ExecutableModelPlan,
@@ -5229,8 +5235,25 @@ fn tsit45_jet_value_run(
             return states;
         }
     }
+    let Some(pair) = crate::tsit45_jet::ExplicitPair::of(method) else {
+        return crate::rodas4_jet::drive_values(
+            plan,
+            &ode.compartments,
+            fixed,
+            random,
+            smooth,
+            infusion_rates,
+            compartments,
+            base_time,
+            targets,
+            tolerances.rtol,
+            &atol,
+            tolerances.step_budget,
+            watch,
+        );
+    };
     let raw = crate::tsit45_jet::drive_values(
-        crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
+        pair,
         tolerances.affine_split,
         plan,
         &ode.compartments,
@@ -8435,7 +8458,7 @@ fn solve_ode_segment_directional(
             )?;
             extract(&results[0])
         }
-        GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
+        GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_directional_unsupported()),
         GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
             return Err(tsit45_jet_directional_unsupported(method))
         }
@@ -8745,7 +8768,7 @@ fn solve_ode_run_directional(
                     .map(|(y, &time)| extract(y, time)),
             );
         }
-        GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
+        GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_directional_unsupported()),
         GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
             return Err(tsit45_jet_directional_unsupported(method))
         }

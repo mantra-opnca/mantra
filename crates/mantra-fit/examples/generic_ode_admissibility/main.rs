@@ -110,8 +110,8 @@ fn single_order_policy(
     policy
 }
 
-/// One stepper at every order. `rodas4_jet` has no value-only path (a permanent scope boundary,
-/// `rodas4_jet.rs`), so its arm solves value-only with the widened `rodas4`, the same stages.
+/// One stepper at every order. The recorded study predates `rodas4_jet`'s value-only solve
+/// (issue #425), so that arm solves value-only with `rodas4`, the same tableau.
 fn every_order_policy(method: GenericOdeSolverMethod, run: &Value) -> GenericOdeSolverPolicy {
     GenericOdeSolverPolicy {
         value_only: if method == GenericOdeSolverMethod::Rodas4Jet {

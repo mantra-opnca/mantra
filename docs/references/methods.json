@@ -4686,6 +4686,11 @@
       "surfaces": [
         {
           "command": "mantra",
+          "flag": "--generic-ode-solver-value-only",
+          "value": "rodas4_jet"
+        },
+        {
+          "command": "mantra",
           "flag": "--generic-ode-solver-first-order",
           "value": "rodas4_jet"
         },
@@ -4701,7 +4706,7 @@
         }
       ],
       "doc": "docs/model-ir.md",
-      "variant": "MANTRA's own construction: the same Rodas4 tableau stepped over a physical-width state whose entries are jets (each carries its own derivative tensor), every step decision taken on the value part alone, so the derivatives are those of the computed solution and their accuracy is not error-controlled. Not available for value-only solves.",
+      "variant": "MANTRA's own construction: the same Rodas4 tableau stepped over a physical-width state whose entries are jets (each carries its own derivative tensor), every step decision taken on the value part alone, so the derivatives are those of the computed solution and their accuracy is not error-controlled. A value-only solve is the same stepper on a jet of no derivative.",
       "credits": [
         {
           "key": "hairer1996",

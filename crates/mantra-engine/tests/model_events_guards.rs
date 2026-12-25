@@ -1178,6 +1178,7 @@ fn a_crossing_is_located_under_every_value_only_stepper() {
     let crossing = math::ln(10.0 / 4.0) / k;
     for method in [
         GenericOdeSolverMethod::Rodas4,
+        GenericOdeSolverMethod::Rodas4Jet,
         GenericOdeSolverMethod::Tsit45,
         GenericOdeSolverMethod::Esdirk34,
         GenericOdeSolverMethod::Auto,
