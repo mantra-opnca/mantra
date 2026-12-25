@@ -297,9 +297,11 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   rule on each recorded carrier and its case in
   `every_tape_operation_recorded_is_the_walk_to_the_bit`.
 - Issues #425 and #88, `--device cuda` (research, `docs/execution-contract.md` "On a CUDA device"):
-  a run's batches of value-only `generic_ode` solves on an NVIDIA device, off by default, the output
+  a run's batches of `generic_ode` solves on an NVIDIA device, off by default, the output
   the same bytes or the item solved by the engine and counted. It takes `tsit45_jet` or `vern7_jet`,
-  never `bdf`, and no derivative. `ode_batch::batched` is the one entry: a workload asks only
+  never `bdf`. `ode_batch::batched` is the one entry for values and `batched_of_order` for
+  second-order solves of at most 12 coordinates (#480: SAEM's scores and M-step, the Louis
+  information's blocks): a workload asks only
   whether a back end is installed, to take the batched route, and no result depends on the answer.
   A generation of a population search is one batch where its objective evaluates together
   (`SearchObjective::evaluate_together`, #480: the QSP residual cost); any other objective, and

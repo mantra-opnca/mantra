@@ -39,11 +39,14 @@ fn takes_batches(command: &Command) -> bool {
                 | PostreCommand::FullModel { .. }
                 | PostreCommand::Frem { .. }
         ),
+        Command::Information { kind, .. } => kind == "complete_data_louis",
         Command::Fit { optimizer, .. } => matches!(
             optimizer.parse(),
             Ok(OptimizerKind::ImportanceSampling
                 | OptimizerKind::ImportanceEm
-                | OptimizerKind::Npag)
+                | OptimizerKind::Npag
+                | OptimizerKind::Saem
+                | OptimizerKind::MetropolisGibbs)
         ),
         Command::Qsp { action } => matches!(
             action,
@@ -68,7 +71,8 @@ pub(crate) fn requested(cli: &Cli) -> Result<Option<Arc<Installed>>> {
     if !takes_batches(&cli.command) {
         bail!(
             "`--device {}` is taken by `simulate`, by `fit` with `importance-sampling`, \
-             `importance-em` or `npag`, and by `qsp cohort`, `qsp surrogate-cohort`, `qsp abc`, \
+             `importance-em`, `npag`, `saem` or `metropolis-gibbs`, by `information --kind \
+             complete_data_louis`, and by `qsp cohort`, `qsp surrogate-cohort`, `qsp abc`, \
              `qsp simulate --vpop`, `qsp sensitivity` of an output and `qsp fit` with a search of \
              the residual cost, by `held-out-density`, and by `postre bank` and the `postre` \
              methods on a draw bank; `{}` as asked evaluates no batch a device takes",

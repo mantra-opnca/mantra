@@ -444,12 +444,12 @@ generator (`check_optional_backends.py`).
 
 ### On a CUDA device (issues #425, #88)
 
-`mantra --device cuda` computes a run's batches of value-only `generic_ode` solves on the
-machine's first CUDA device. It is runtime policy, like `--threads`: the output is the same bytes.
+`mantra --device cuda` computes a run's batches of `generic_ode` solves, value-only and
+second-order, on the machine's first CUDA device. It is runtime policy, like `--threads`: the output is the same bytes.
 `off` is the default.
 
-- **What takes it.** `simulate`, `fit` with `importance-sampling`, `importance-em` or `npag`, and
-  `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
+- **What takes it.** `simulate`, `fit` with `importance-sampling`, `importance-em`, `npag`, `saem`
+  or `metropolis-gibbs`, `information --kind complete_data_louis`, and `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
   ahead in rounds, each on its own stream, and read in the particle's order), `qsp sensitivity` of
   a protocol output (not of a derived metric, and not a profile), and `qsp fit` with a population
   search of `WeightedResidualCost` (its candidates' scores; its local fits read derivatives and
@@ -472,6 +472,13 @@ machine's first CUDA device. It is runtime policy, like `--threads`: the output 
   holds hands it back, the path is recorded, and the lane is solved again. The stepper is the engine's
   explicit pair written once by hand (`ode_drive.h`), with fused operations off and the elementary
   functions of `mantra_types::math` ported operation for operation (`math.h`).
+- **Second-order solves (issue #480).** The Louis information's blocks and the EM M-step's joint
+  passes are batched too, over at most 12 coordinates, with the step control on the values alone as
+  the engine's has it. The second-order method must be named, `tsit45_jet` or `vern7_jet`: `saem`
+  and `complete_data_louis` refuse any other, `auto` included, before any draw, and `importance-em`
+  keeps its M-step on the threads. The chains of a sampler advance together, one proposal of each
+  at a time: every chain reads its own streams in its own order, so no draw depends on the batch.
+  `metropolis-gibbs` batches its subjects' sweeps, not its walks on the population coordinates.
 - **Limits.** The value-only method must be `tsit45_jet` or `vern7_jet`: the default `bdf` is
   refused by name. So are delays, algebraic states, transit dosing, model events, processed values
   and the affine split. A covariate that steps within a subject is part of its schedule. A subject

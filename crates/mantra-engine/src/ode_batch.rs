@@ -1146,6 +1146,16 @@ pub fn check_of_order(
     }
 }
 
+/// Whether a back end is installed for the running work and has a form of `plan`'s passes at
+/// `order`: for a step that is batched where it can be, in a run whose batches are others.
+pub fn takes(
+    plan: &ExecutableModelPlan,
+    solver: &GenericOdeSolverPolicy,
+    order: OdeBatchOrder,
+) -> bool {
+    is_installed() && check_of_order(plan, solver, order).is_ok()
+}
+
 /// Whether a back end is installed for the running work.
 pub fn is_installed() -> bool {
     mantra_exec::context::<Installed>().is_some()

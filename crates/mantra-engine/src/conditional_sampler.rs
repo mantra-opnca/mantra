@@ -518,6 +518,32 @@ pub struct ChainOfSubject<'a> {
     pub chain: &'a mut ConditionalChain,
 }
 
+/// [`ConditionalChain::refresh`] of every chain, evaluated together as [`sweep_together`] evaluates
+/// proposals: each chain's own outcome, in order.
+pub fn refresh_together(
+    chains: &mut [ChainOfSubject<'_>],
+    whitening: &PriorWhitening,
+    solver: GenericOdeSolverPolicy,
+) -> Result<Vec<Result<()>>> {
+    let subjects: Vec<_> = chains.iter().map(|one| (one.model, one.subject)).collect();
+    let items: Vec<usize> = (0..chains.len()).collect();
+    let axis = mantra_exec::Axis::Point;
+    let refreshed = {
+        let states: Vec<&ConditionalChain> = chains.iter().map(|one| &*one.chain).collect();
+        crate::ode_batch::batched(axis, &solver, &subjects, &items, |item| {
+            let (model, subject) = subjects[item];
+            let mut chain = states[item].clone();
+            chain
+                .refresh(model, subject, whitening, solver)
+                .map(|()| chain.observation_nll)
+        })?
+    };
+    let taken = chains.iter_mut().zip(refreshed);
+    Ok(taken
+        .map(|(one, value)| value.map(|value| one.chain.observation_nll = value))
+        .collect())
+}
+
 /// One sweep of every chain, bit for bit [`ConditionalChain::sweep`] of each under its own key: the
 /// chains' proposals are evaluated together, as [`crate::ode_batch::batched`] evaluates them, by the
 /// back end of the run where one is installed. `Err` where that back end has no form of the plan;
