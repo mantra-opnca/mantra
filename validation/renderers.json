@@ -197,6 +197,14 @@
   ]
  },
  {
+  "script": "render_accelerator_g3.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/accelerator_g3/reports/crossover.json"
+  ]
+ },
+ {
   "script": "render_field_fit_cost.py",
   "args": [],
   "write": true,
