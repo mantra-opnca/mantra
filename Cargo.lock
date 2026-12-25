@@ -2348,7 +2348,9 @@ name = "mantra-kernel-cuda"
 version = "0.1.0"
 dependencies = [
  "cudarc",
+ "mantra-data",
  "mantra-engine",
+ "mantra-exec",
  "mantra-model",
 ]
 

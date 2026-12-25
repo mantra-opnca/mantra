@@ -1,12 +1,17 @@
 //! One recorded program over many points on a CUDA device.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
-use cudarc::driver::{CudaContext, CudaFunction, CudaStream, LaunchConfig, PushKernelArg};
+use cudarc::driver::{
+    CudaContext, CudaFunction, CudaStream, DeviceRepr, LaunchConfig, PushKernelArg,
+};
 use cudarc::nvrtc::{compile_ptx_with_opts, CompileOptions};
+use mantra_engine::ode_batch::{LaneStates, OdeBatchBackend, OdeBatchProblem, OdeLanes};
 use mantra_model::lanes::recorded::ScalarProgram;
 
 use crate::emit::{function_source, EmitRefusal, MATH};
+use crate::ode_lanes::{numbers_per_lane, pack, unpack, LaneState, Op, Packed};
 
 /// Why the device did not run something. No result is read after one.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,6 +92,15 @@ impl Device {
              int p = blockIdx.x * blockDim.x + threadIdx.x;\n\
              if (p < points) held[p] = program(in + p, points, out + p, points);\n}}\n"
         );
+        Ok(DeviceProgram {
+            function: self.load(source)?,
+            inputs: program.inputs,
+            outputs: program.outputs.len(),
+        })
+    }
+
+    /// The kernel `run` of `source`.
+    fn load(&self, source: String) -> Result<CudaFunction, DeviceError> {
         let ptx = compile_ptx_with_opts(
             source,
             CompileOptions {
@@ -100,13 +114,9 @@ impl Device {
             .context
             .load_module(ptx)
             .map_err(|error| failed("loading")(&error))?;
-        Ok(DeviceProgram {
-            function: module
-                .load_function("run")
-                .map_err(|error| failed("loading")(&error))?,
-            inputs: program.inputs,
-            outputs: program.outputs.len(),
-        })
+        module
+            .load_function("run")
+            .map_err(|error| failed("loading")(&error))
     }
 
     /// Runs `program` at `points` points; input `i` of point `p` is `inputs[i * points + p]`.
@@ -166,5 +176,155 @@ impl Device {
                 .clone_dtoh(&held)
                 .map_err(|error| failed("copying outputs")(&error))?,
         })
+    }
+}
+
+// SAFETY: both are `repr(C)` structs of numbers, laid out as `ode_drive.h` declares them.
+unsafe impl DeviceRepr for Op {}
+unsafe impl DeviceRepr for LaneState {}
+
+/// The step attempts of one launch: a device that also draws the display stops a kernel that
+/// holds it for seconds.
+const ATTEMPTS_PER_LAUNCH: i32 = 64;
+/// The numbers one batch holds on the device at most (2 GiB of them).
+const NUMBERS_PER_BATCH: usize = 1 << 28;
+
+/// What a run leaves of `Packed`'s lane states and saved numbers, and the state array.
+type Ended = (Vec<LaneState>, Vec<f64>, Vec<f64>);
+
+/// The engine's batched `generic_ode` solves on a [`Device`]. A problem's kernel is compiled once
+/// and kept under its own text.
+pub struct DeviceOdeSolver {
+    device: Device,
+    kernels: Mutex<HashMap<String, CudaFunction>>,
+}
+
+impl DeviceOdeSolver {
+    pub fn new(device: Device) -> Self {
+        Self {
+            device,
+            kernels: Mutex::default(),
+        }
+    }
+
+    fn kernel(&self, problem: &OdeBatchProblem) -> Result<CudaFunction, DeviceError> {
+        let mut source = crate::ode::source(problem).map_err(DeviceError::Refused)?;
+        source.push_str(
+            "extern \"C\" __global__ void run(LaneState *states, const Op *ops, const int *ranges, \
+             const double *times, const int *schedule, const double *leaf, double *saved, double *out, \
+             int stride, const int *active, int count, int attempts) {\n\
+             int at = blockIdx.x * blockDim.x + threadIdx.x;\n\
+             if (at < count) solve_lane(active[at], states, ops, ranges, times, schedule, leaf, saved, \
+             out, stride, attempts);\n}\n",
+        );
+        let mut kernels = self.kernels.lock().expect("the kernels");
+        if let Some(kernel) = kernels.get(&source) {
+            return Ok(kernel.clone());
+        }
+        let kernel = self.device.load(source.clone())?;
+        kernels.insert(source, kernel.clone());
+        Ok(kernel)
+    }
+
+    fn run(&self, kernel: &CudaFunction, packed: &Packed) -> Result<Ended, DeviceError> {
+        let stream = &self.device.stream;
+        let up = |numbers: &[f64]| {
+            stream
+                .clone_htod(if numbers.is_empty() {
+                    &[0.0][..]
+                } else {
+                    numbers
+                })
+                .map_err(|error| failed("copying inputs")(&error))
+        };
+        let whole = |numbers: &[i32]| {
+            stream
+                .clone_htod(numbers)
+                .map_err(|error| failed("copying inputs")(&error))
+        };
+        let ops = if packed.ops.is_empty() {
+            stream.clone_htod(&[Op::default()][..])
+        } else {
+            stream.clone_htod(&packed.ops)
+        }
+        .map_err(|error| failed("copying inputs")(&error))?;
+        let mut states = stream
+            .clone_htod(&packed.states)
+            .map_err(|error| failed("copying inputs")(&error))?;
+        let (ranges, schedule) = (whole(&packed.ranges)?, whole(&packed.schedule)?);
+        let (times, leaves) = (up(&packed.times)?, up(&packed.leaves)?);
+        let mut saved = up(&packed.saved)?;
+        let mut out = stream
+            .alloc_zeros::<f64>(packed.out.max(1))
+            .map_err(|error| failed("allocating")(&error))?;
+        let stride = packed.lanes as i32;
+        let mut active: Vec<i32> = (0..stride).collect();
+        let mut ended = packed.states.clone();
+        while !active.is_empty() {
+            let list = whole(&active)?;
+            let count = active.len() as i32;
+            let mut launch = stream.launch_builder(kernel);
+            launch
+                .arg(&mut states)
+                .arg(&ops)
+                .arg(&ranges)
+                .arg(&times)
+                .arg(&schedule)
+                .arg(&leaves)
+                .arg(&mut saved)
+                .arg(&mut out)
+                .arg(&stride)
+                .arg(&list)
+                .arg(&count)
+                .arg(&ATTEMPTS_PER_LAUNCH);
+            // SAFETY: the kernel's parameters are these, and a lane writes only its own entries
+            // of the arrays `pack` sized.
+            unsafe {
+                launch.launch(LaunchConfig {
+                    grid_dim: (active.len().div_ceil(64) as u32, 1, 1),
+                    block_dim: (64, 1, 1),
+                    shared_mem_bytes: 0,
+                })
+            }
+            .map_err(|error| failed("launching")(&error))?;
+            ended = stream
+                .clone_dtoh(&states)
+                .map_err(|error| failed("copying outputs")(&error))?;
+            active.retain(|&lane| ended[lane as usize].is_running());
+        }
+        let down = |numbers| {
+            stream
+                .clone_dtoh(numbers)
+                .map_err(|error| failed("copying outputs")(&error))
+        };
+        Ok((ended, down(&saved)?, down(&out)?))
+    }
+}
+
+impl OdeBatchBackend for DeviceOdeSolver {
+    fn name(&self) -> String {
+        format!("cuda ({})", self.device.name())
+    }
+
+    fn solve(
+        &self,
+        problem: &OdeBatchProblem,
+        lanes: &OdeLanes,
+    ) -> Result<Vec<LaneStates>, String> {
+        let bound = self.device.context.bind_to_thread();
+        bound.map_err(|error| failed("binding")(&error).to_string())?;
+        let kernel = self.kernel(problem).map_err(|error| error.to_string())?;
+        let count = lanes.schedule.len();
+        let chunk = (NUMBERS_PER_BATCH / numbers_per_lane(problem, lanes)).max(1);
+        let mut results = Vec::with_capacity(count);
+        for from in (0..count).step_by(chunk) {
+            let range = from..(from + chunk).min(count);
+            let packed = pack(problem, lanes, range.clone());
+            let (states, saved, out) = self
+                .run(&kernel, &packed)
+                .map_err(|error| error.to_string())?;
+            results.extend(unpack(problem, lanes, range, &states, &saved, &out));
+        }
+        Ok(results)
     }
 }

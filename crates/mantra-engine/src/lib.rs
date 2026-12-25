@@ -77,6 +77,7 @@ mod occasion_kernel_loops;
 pub mod occasion_population;
 pub mod occasions;
 pub mod ode;
+pub mod ode_batch;
 mod one_compartment_lanes;
 pub mod ordered_time;
 pub mod output_trace;

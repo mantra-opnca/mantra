@@ -180,23 +180,24 @@ pub(crate) fn flat_solves() -> u64 {
 }
 
 /// An explicit Runge-Kutta pair as the drive steps it.
-pub(crate) struct ExplicitTableau {
-    pub(crate) stages: usize,
-    pub(crate) c: Vec<f64>,
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExplicitTableau {
+    pub stages: usize,
+    pub c: Vec<f64>,
     /// Row `i` weighs the stages before stage `i`.
-    pub(crate) a: Vec<Vec<f64>>,
+    pub a: Vec<Vec<f64>>,
     /// The solution's weights. A first-same-as-last pair's are its last row of `a`, the last
     /// stage's point being the step's new state and its derivative the next step's first stage.
-    pub(crate) b: Vec<f64>,
-    pub(crate) first_same_as_last: bool,
+    pub b: Vec<f64>,
+    pub first_same_as_last: bool,
     /// The weights of the error estimate, `b - b_hat`.
-    pub(crate) d: Vec<f64>,
+    pub d: Vec<f64>,
     /// `1 / (q + 1)` of the embedded estimate.
-    pub(crate) error_exponent: f64,
+    pub error_exponent: f64,
     /// The continuous extension, stage `i`'s weight at `theta` being
     /// `sum_p beta[i][p] theta^(p+1)`; a pair with none lands its steps on every target instead.
-    pub(crate) beta: Option<Vec<Vec<f64>>>,
-    pub(crate) name: &'static str,
+    pub beta: Option<Vec<Vec<f64>>>,
+    pub name: &'static str,
 }
 
 /// Verner's "most efficient" 7(6) pair (J. H. Verner, "Numerically optimal Runge-Kutta pairs with

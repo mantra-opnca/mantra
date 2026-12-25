@@ -1,18 +1,60 @@
 //! Gate 1 of the device work (issue #425): recorded programs on a CUDA device against the
 //! interpreter, bit for bit.
 //!
+//! `gate ode SUBJECTS DRAWS` runs the example library's batched `generic_ode` items on the device
+//! against the engine's own, and times both.
+//!
 //! `gate functions|steps|tapes POINTS [PART PARTS]` runs every `PARTS`-th case from `PART`, so
 //! that parts can run side by side. It prints one JSON line per case and a last one with the
 //! totals, and exits 1 where any bit differs.
 
+#[path = "../support/ode_items.rs"]
+mod ode_items;
 #[path = "../support/programs.rs"]
 mod programs;
 
 use std::time::Instant;
 
-use mantra_kernel_cuda::device::{Device, DeviceError};
+use mantra_kernel_cuda::device::{Device, DeviceError, DeviceOdeSolver};
 use mantra_model::lanes::recorded::ScalarScratch;
+use mantra_model::GenericOdeSolverMethod;
 use programs::same;
+
+fn open() -> Device {
+    Device::open().unwrap_or_else(|error| {
+        eprintln!("{error}");
+        std::process::exit(2);
+    })
+}
+
+fn ode(subjects: usize, draws: usize) {
+    let solver = DeviceOdeSolver::new(open());
+    let (mut solved, mut different) = (0, 0);
+    for (pair, method) in [
+        ("tsit45_jet", GenericOdeSolverMethod::Tsit45Jet),
+        ("vern7_jet", GenericOdeSolverMethod::Vern7Jet),
+    ] {
+        for outcome in ode_items::outcomes(&solver, method, subjects, draws) {
+            different += outcome.different;
+            let on_device = outcome.report.as_ref().map_or(0, |report| report.solved);
+            solved += on_device;
+            println!(
+                "{{\"case\":{:?},\"pair\":{pair:?},\"items\":{},\"on_device\":{on_device},\"different\":{},\"first_seconds\":{:.4},\"again_seconds\":{:.4},\"engine_seconds\":{:.4},\"report\":{:?}}}",
+                outcome.package,
+                outcome.items,
+                outcome.different,
+                outcome.first,
+                outcome.again,
+                outcome.engine,
+                format!("{:?}", outcome.report),
+            );
+        }
+    }
+    println!("{{\"total\":\"ode\",\"on_device\":{solved},\"different\":{different}}}");
+    if different > 0 || solved == 0 {
+        std::process::exit(1);
+    }
+}
 
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -22,16 +64,16 @@ fn main() {
             .map_or(otherwise, |text| text.parse().expect("a count"))
     };
     let (points, part, parts) = (number(1, 1000), number(2, 0), number(3, 1));
+    if arguments.first().is_some_and(|mode| mode == "ode") {
+        return ode(points, number(2, 64));
+    }
     let cases = match arguments.first().map(String::as_str) {
         Some("functions") => programs::functions(points),
         Some("steps") => programs::steps(points),
         Some("tapes") => programs::tapes(&[0, 3, 7], points),
         _ => panic!("gate functions|steps|tapes POINTS [PART PARTS]"),
     };
-    let device = Device::open().unwrap_or_else(|error| {
-        eprintln!("{error}");
-        std::process::exit(2);
-    });
+    let device = open();
     let mut scratch = ScalarScratch::default();
     let (mut ran, mut refused, mut equal, mut stopped, mut different) = (0, 0, 0u64, 0u64, 0u64);
     for case in cases.iter().skip(part).step_by(parts) {

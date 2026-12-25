@@ -5172,6 +5172,25 @@ fn tsit45_jet_value_run(
     tolerances: Integration,
     watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<Vec<f64>>> {
+    let atol = tolerances.atol_for_states(&ode.compartments)?;
+    // The states a back end solved these inputs to (issue #88), where a batch is in force.
+    if watch.is_none() && smooth.is_empty() && !tolerances.affine_split {
+        if let Some(states) = crate::ode_batch::solved(&crate::ode_batch::Solve {
+            method,
+            relative_tolerance: tolerances.rtol,
+            absolute_tolerances: &atol,
+            step_budget: tolerances.step_budget,
+            plan,
+            fixed,
+            random,
+            start: compartments,
+            rates: infusion_rates,
+            time: base_time,
+            targets,
+        }) {
+            return states;
+        }
+    }
     let raw = crate::tsit45_jet::drive_values(
         crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
         tolerances.affine_split,
@@ -5188,7 +5207,7 @@ fn tsit45_jet_value_run(
         base_time,
         targets,
         tolerances.rtol,
-        &tolerances.atol_for_states(&ode.compartments)?,
+        &atol,
         tolerances.step_budget,
         watch,
     )?;

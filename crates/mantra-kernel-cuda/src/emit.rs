@@ -31,7 +31,7 @@ impl std::fmt::Display for EmitRefusal {
 }
 
 /// `value` as a literal of exactly its bits.
-fn literal(value: f64) -> String {
+pub(crate) fn literal(value: f64) -> String {
     if value.is_finite() {
         // The shortest decimal that reads back as `value`; both compilers round it correctly.
         format!("({value:?})")
@@ -84,13 +84,29 @@ fn defined(test: HostTest, rule: OuterRule, x: &str) -> Result<String, EmitRefus
 /// input `i` is `in[i * in_stride]`, output likewise. It returns 1 where every guard held and
 /// the outputs were written, and 0 otherwise, where the outputs are unspecified.
 pub fn function_source(name: &str, program: &ScalarProgram) -> Result<String, EmitRefusal> {
-    let mut text = format!(
+    let text = format!(
         "FN int {name}(const double *in, int in_stride, double *out, int out_stride) {{\nint stop=0;\n"
     );
+    body(
+        text,
+        program,
+        |input| format!("in[{input}*in_stride]"),
+        |output| format!("out[{output}*out_stride]"),
+    )
+}
+
+/// The rest of a function whose text so far is `text`, with an `int stop=0` in it: the program's
+/// operations with input `i` read at `input(i)` and output `i` written at `output(i)`.
+pub(crate) fn body(
+    mut text: String,
+    program: &ScalarProgram,
+    input: impl Fn(u32) -> String,
+    output: impl Fn(usize) -> String,
+) -> Result<String, EmitRefusal> {
     let v = |at: u32| format!("v{at}");
     for (at, op) in program.ops.iter().enumerate() {
         let value = match *op {
-            ScalarOp::Input(index) => format!("in[{index}*in_stride]"),
+            ScalarOp::Input(index) => input(index),
             ScalarOp::Const(value) => literal(value),
             ScalarOp::Add(x, y) => format!("v{x}+v{y}"),
             ScalarOp::Sub(x, y) => format!("v{x}-v{y}"),
@@ -132,7 +148,7 @@ pub fn function_source(name: &str, program: &ScalarProgram) -> Result<String, Em
     }
     text.push_str("if(stop)return 0;\n");
     for (at, from) in program.outputs.iter().enumerate() {
-        writeln!(text, "out[{at}*out_stride]=v{from};").expect("a string");
+        writeln!(text, "{}=v{from};", output(at)).expect("a string");
     }
     text.push_str("return 1;\n}\n");
     Ok(text)

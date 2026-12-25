@@ -11,8 +11,10 @@ publish.workspace = true
 # never when it is built (`dynamic-loading`). Nothing `mantra-api` or the R bindings reach may
 # depend on it (`validation/scripts/check_optional_backends.py`).
 [dependencies]
+mantra-engine = { path = "../mantra-engine" }
 mantra-model = { path = "../mantra-model" }
 cudarc = { version = "=0.19.10", default-features = false, features = ["std", "driver", "nvrtc", "dynamic-loading", "cuda-11070"] }
 
 [dev-dependencies]
-mantra-engine = { path = "../mantra-engine" }
+mantra-data = { path = "../mantra-data" }
+mantra-exec = { path = "../mantra-exec" }
