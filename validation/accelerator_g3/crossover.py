@@ -21,6 +21,7 @@ exploring.
 import argparse
 import copy
 import json
+import math
 import re
 import subprocess
 import time
@@ -97,7 +98,141 @@ def command(workload, model, events, draws, work):
                                            json.loads(protocol.read_text()), draws)).encode())
         return ["qsp", "cohort", model, str(protocol), str(rules),
                 "--ledger", str(work / "ledger.ndjson")] + SOLVER
+    if workload in ("surrogate", "abc", "sensitivity", "search"):
+        return qsp(workload, model, draws, rules, work)
+    if workload == "draw-bank":
+        source = json.loads(Path(model).read_text())["scientific_model"]
+        effects = [e for block in source["random_effects"] for e in block["effects"]]
+        rules.write_bytes(json.dumps({
+            "schema_version": "mantra.postre-request/v1alpha1",
+            "bank": {"axes": [location(source, effect) for effect in effects], "seed": 318,
+                     "design": {"kind": "importance_draws", "draws": draws}}}).encode())
+        return ["postre", "bank", model, events, "--fit-result", str(prepared(events, "fit")),
+                "--request", str(rules)] + SOLVER
+    if workload == "held-out":
+        # The prepared sample's draws, so many effect draws at each.
+        rules.write_bytes(json.dumps({
+            "schema_version": "mantra.held-out-density-request/v1alpha1", "seed": 379,
+            "effect_draws": draws, "proposal": PROPOSAL,
+            "minimum_effective_sample_size": 2.0}).encode())
+        return ["held-out-density", model, events, "--posterior-sample",
+                str(prepared(events, "sample")), "--request", str(rules)] + SOLVER
+    if workload == "predictive":
+        # `draws` is the thinning: a larger number is a smaller cell.
+        return ["simulate", model, events, "--posterior-sample", str(prepared(events, "sample")),
+                "--posterior-thin", str(draws)] + SOLVER
     raise SystemExit(f"no workload `{workload}`")
+
+
+def location(model, effect):
+    """The fixed effect whose individual parameter carries `effect`."""
+    for parameter in model["individual_parameters"]:
+        text = json.dumps(parameter)
+        if f'"{effect}"' in text:
+            return re.search(r'\{"id": "(\w+)", "op": "fixed"\}|"op": "fixed", "id": "(\w+)"', text)[1]
+    raise SystemExit(f"no location of {effect}")
+
+
+def prepared(events, kind):
+    """What a workload reads of an earlier run on the same events: `prepare` makes it."""
+    return Path(events).with_suffix(f".{kind}.json")
+
+
+PREPARED = {"draw-bank": "fit", "held-out": "sample", "predictive": "sample"}
+
+
+def prepare(binary, workload, model, events):
+    """The base fit or the posterior sample a workload reads, made once on the host."""
+    kind = PREPARED.get(workload)
+    if kind is None or prepared(events, kind).exists():
+        return
+    arguments = ["fit", model, events] + SOLVER
+    if kind == "sample":
+        source = json.loads(Path(model).read_text())["scientific_model"]
+        factors = [{"kind": "scalar", "parameter": p["id"], "measure": "natural",
+                    "family": {"kind": "lognormal", "mu": math.log(p["value"]), "sigma": 0.3}}
+                   for p in source["parameters"]]
+        factors += [{"kind": "inverse_wishart", "block": b["id"], "effects": b["effects"],
+                     "input": {"convention": "mode", "df": 8.0, "matrix": b["covariance"]}}
+                    for b in source["random_effects"]]
+        prior, rules = (prepared(events, name) for name in ("prior", "sampling"))
+        prior.write_bytes(json.dumps({"schema_version": "mantra.population-prior/v1alpha1",
+                                      "factors": factors}).encode())
+        rules.write_bytes(json.dumps({"seed": 304, "chains": 4, "warmup": 20,
+                                      "draws": 64}).encode())
+        arguments += ["--optimizer", "metropolis-gibbs", "--population-objective",
+                      "bayesian-joint-continuous", "--population-prior", str(prior),
+                      "--sampling-request", str(rules)]
+    output = prepared(events, kind)
+    done = subprocess.run([binary, *arguments, "--output", str(output)], capture_output=True,
+                          text=True)
+    if not output.exists():
+        raise SystemExit(f"{kind} for {events}: {done.stderr[-600:]}")
+
+
+def qsp(workload, model, draws, rules, work):
+    """The other batched `mantra qsp` commands, over the cohort's axes."""
+    directory = Path(model).parent
+    protocol, measurements = directory / "protocol.json", directory / "measurements.json"
+    package = json.loads(Path(model).read_text())
+    base = cohort(package, json.loads(protocol.read_text()), draws)
+    request, extra = None, []
+    if workload == "surrogate":
+        # A tenth simulated for the surrogate, whose margin then screens few of the rest.
+        request = {"schema_version": "mantra.qsp-surrogate-cohort-request/v1alpha1",
+                   "cohort": base, "pilot": 200, "holdout": 50,
+                   "surrogate": {"length_scales": [0.3, 1.0], "sweeps": 1, "nugget": 1e-6,
+                                 "z": 3.0}}
+        extra = ["--ledger", str(work / "ledger.ndjson")]
+    elif workload == "abc":
+        # `draws` particles; one replicate of each experiment, the tolerances loose then tight.
+        rows = json.loads(measurements.read_text())
+        first = rows["rows"][0]["replicate"]
+        rows["rows"] = [r for r in rows["rows"] if r["replicate"] == first]
+        measurements = work / "one-replicate.json"
+        measurements.write_bytes(json.dumps(rows).encode())
+        request = {"schema_version": "mantra.qsp-abc-request/v1alpha1", "axes": base["axes"][:4],
+                   "distance": {"kind": "scaled_euclidean",
+                                "scales": {"COMPLEX": 1.0, "SIGNAL": 1.0}},
+                   "schedule": {"kind": "fixed", "tolerances": [8.0, 4.0, 2.0]},
+                   "kernel": {"kind": "gaussian", "covariance_scale": 2.0}, "particles": draws,
+                   "max_attempts_per_particle": 2000, "levels": [0.05, 0.5, 0.95], "seed": 5}
+    elif workload == "sensitivity":
+        # Saltelli's design over six coordinates: 8 times 2^`draws` points.
+        experiment, output = base["rules"][0]["experiment"], base["rules"][0]
+        time_ = output["read"]["time"]
+        request = {"schema_version": "mantra.surface-exploration-request/v1alpha1",
+                   "anchor": {"kind": "model"},
+                   "axes": [{"coordinate": f"log_{a['parameter']}",
+                             "range": {"kind": "chart_offset_from_anchor", "min": -1.6,
+                                       "max": 1.6}} for a in base["axes"]],
+                   "nuisance_treatment": {"kind": "held_at_anchor"},
+                   "evaluands": [{"id": "q", "kind": "supplied_quantity", "supplied": {
+                       "name": f"protocol_output:{experiment}/{output['endpoint']}@{time_}",
+                       "likelihood_scale": False}}],
+                   "design": {"kind": "saltelli_sobol", "log2_points": draws, "replicates": 1,
+                              "seed": 3},
+                   "summaries": []}
+        extra = ["--experiment", experiment, "--endpoint", output["endpoint"], "--time",
+                 str(time_)]
+    elif workload == "search":
+        # `draws` starts scored, one polished: the scoring is the batch.
+        request = json.loads((directory / "request-wrc.json").read_text())
+        request["optimizer"] = "multistart"
+        request["global_search"] = {
+            "schema_version": "mantra.global-search-request/v1alpha1",
+            "algorithm": {"kind": "multistart", "starts": draws, "include_package_start": True,
+                          "same_optimum_radius": 0.001},
+            "coordinates": [{"label": f"log_{a['parameter']}", "range": {"offset": [-1.6, 1.6]}}
+                            for a in base["axes"] if a["parameter"] != "V"],
+            "held": "package_values", "box_policy": {"kind": "reflect"},
+            "budget": {"evaluations": draws + 1}, "seed": 480,
+            "polish": {"optimizer": "rtr", "representatives": 1,
+                       "alternative_optimum_tolerance": 0.01}}
+    rules.write_bytes(json.dumps(request).encode())
+    name = {"surrogate": "surrogate-cohort", "search": "fit"}.get(workload, workload)
+    read = [str(measurements)] if workload in ("abc", "search") else []
+    return ["qsp", name, model, str(protocol), *read, str(rules), *extra] + SOLVER
 
 
 def random_effects(model):
@@ -207,6 +342,7 @@ def main():
         if not events.exists():
             source = json.loads((directory / "events.json").read_text())
             events.write_bytes(json.dumps(population(source, subjects)).encode())
+        prepare(a.mantra, workload, model, str(events))
         arguments = command(workload, model, str(events), draws, work)
         row = {"case": case, "workload": workload, "subjects": subjects, "draws": draws}
         outputs = {}
