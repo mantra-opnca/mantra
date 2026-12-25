@@ -102,6 +102,10 @@
    "workload": "importance",
    "cells": [
     [
+     4,
+     64
+    ],
+    [
      32,
      64
     ],
@@ -131,6 +135,10 @@
    "case": "neural-w32",
    "workload": "importance",
    "cells": [
+    [
+     4,
+     64
+    ],
     [
      32,
      64
@@ -323,5 +331,10 @@
     ]
    ]
   }
- ]
+ ],
+ "training_batch": {
+  "cells": "neural-w4 and neural-w32, 4 subjects x 64 draws: 256 value-only solves, the size of a neural training batch",
+  "reading": "A gradient carries at least the work of its value solve on either side. If the device is not faster at 256 value solves, a device gradient for training batches is not built. This is an inference: no device gradient exists or is timed, and a gradient's own ratio could differ.",
+  "added": "before the recorded run, after exploratory timings at this size"
+ }
 }
