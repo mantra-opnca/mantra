@@ -1320,6 +1320,12 @@
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
+  "validation/field_fit_cost/reports/field_fit_cost.json": {
+   "finished": "2026-12-25T05:34:44Z",
+   "head": "679970c689fa92ab2c5b60ebf59ef142f96ea3cb",
+   "recipe": "field-fit-cost",
+   "working_tree_dirty": false
+  },
   "validation/generic_ode_stepper_default/reports/mode_accuracy.json": {
    "finished": "2026-10-17T13:33:13Z",
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",

@@ -874,6 +874,13 @@
    ],
    "seconds": 1317.2
   },
+  "field-fit-cost": {
+   "head": "679970c689fa92ab2c5b60ebf59ef142f96ea3cb",
+   "reports": [
+    "validation/field_fit_cost/reports/field_fit_cost.json"
+   ],
+   "seconds": 1681.3
+  },
   "first-order-cost": {
    "head": "55b4c22c948f809b5b9e688af28308838789cc30",
    "reports": [

@@ -1,5 +1,11 @@
 [
   {
+    "dir": "accelerator_g3",
+    "evidence": "Research (issues #425 and #88, tier X): where `mantra --device cuda` overtakes the same command on the same host's threads, end to end, over importance sampling, importance EM, NPAG, simulation and QSP cohorts, each cell's two outputs held to the same bytes. The cells, the limit and the claim are in `protocol.json`, committed before the recorded run.",
+    "tier": "on demand",
+    "runs": "`validation/accelerator_g3/crossover.py --protocol validation/accelerator_g3/protocol.json` on a host with a CUDA device"
+  },
+  {
     "dir": "accelerator_spike",
     "evidence": "Research (issue #88 Phase 1, tier X): a hand-lowered one-compartment kernel on a CUDA device and on the CPU against `mantra-engine` (values, gradients, Hessians, simulation), the batch boundary's three operations on the device as bitwise pairwise-tree reductions, Fisher's and Louis' identities on a linear-Gaussian fixture, a matrix-exponential fixture, and CubeCL as a second back end. Outside the workspace; no production path dispatches to a device. Report: `reports/accelerator_spike.json`, rendered into the README.",
     "tier": "on demand",
@@ -402,6 +408,12 @@
     "runs": "On demand, each needing the nightly FeRx harness and the pinned FeRx checkout: `just ferx-fixed-point`, `just ferx-calibration`, `just ferx-multistart`, `just ferx-efficiency`, `just ferx-scaling`, `just ferx-optimizer-benchmark`, `just ferx-parallel-benchmark`, `just agq-ferx`; not in `just validation`"
   },
   {
+    "dir": "field_fit_cost",
+    "evidence": "Research (issue #165): what a short fit of a 1D field of 16 to 512 cells costs by the matrix exponential (the default for a linear model), the default steppers and `rodas4_jet`, the routes' objectives held to one part in a million of each other. Report: `reports/field_fit_cost.json`.",
+    "tier": "on demand",
+    "runs": "`just on-demand field-fit-cost`"
+  },
+  {
     "dir": "first_order_cost",
     "evidence": "The general first-order evaluation path's cost, stage by stage (issue #341): microseconds and heap allocations per gradient of the posterior sampler's potential on the calibration study's IV bolus posterior and per subject of the engine's first-order pass on the large-scale cohort, single-threaded, each stage's commit measured by the same instrument in one sitting, against Stan's wall time per gradient; every stage must give the same output bits on both workloads.",
     "tier": "on demand",
@@ -628,6 +640,12 @@
     "evidence": "Research (issue #425, tier X): kernel programs (`mantra_engine::kernel_program`), one subject's kernel pass at many latent vectors with the subject's rows and columns made once, and the same programs with their steps compiled by Cranelift (`mantra-kernel-jit`, optional), against the per-subject functions (bit for bit, asserted in the timed binary and over every package by `crates/mantra-engine/tests/kernel_program.rs` and `crates/mantra-kernel-jit/tests/passes.rs`), the first-order lane passes and the #88 spike's hand-written kernel, under a protocol committed before the recorded runs. The program's gate, compiled steps against the program by operation and one step at a time by arm, and which packages have a program. Report: `reports/kernel_program_cost.json`, rendered into the README. Also every `generic_ode` tape recorded as a scalar program and run interpreted and compiled against the tape walk, one call at a time and inside whole solves (bit for bit, asserted in the timed binaries and by `crates/mantra-engine/tests/tape_program.rs` and `crates/mantra-kernel-jit/tests/tape_solves.rs` on one and four workers), under `tape_protocol.json`; report `reports/tape_program_cost.json`.",
     "tier": "on demand",
     "runs": "`just on-demand kernel-program-cost`, `just on-demand tape-program-cost`"
+  },
+  {
+    "dir": "krylov_stage_solves",
+    "evidence": "Research (issue #165): a prototype outside production that counts the operations of unrestarted GMRES, with three preconditioners, against the direct solve of a Rosenbrock step's stages, for a field and a dense network of 16 to 512 states; the record behind adding no Krylov solver. Report: `reports/krylov_stage_solves.json`.",
+    "tier": "on demand",
+    "runs": "`just on-demand krylov-stage-solves`"
   },
   {
     "dir": "laplace_curvature",

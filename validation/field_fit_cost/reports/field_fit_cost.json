@@ -1,0 +1,214 @@
+{
+ "study": "field_fit_cost",
+ "limit_seconds": 60,
+ "repeats": 2,
+ "threads": 1,
+ "routes": {
+  "matrix_exponential": [],
+  "integrator_default": [
+   "--generic-ode-backend",
+   "integrator"
+  ],
+  "integrator_rodas4_jet": [
+   "--generic-ode-backend",
+   "integrator",
+   "--generic-ode-solver-second-order",
+   "rodas4_jet",
+   "--generic-ode-solver-higher-order",
+   "rodas4_jet"
+  ]
+ },
+ "rows": [
+  {
+   "cells": 16,
+   "route": "matrix_exponential",
+   "status": "ended",
+   "seconds": 0.10633566719479859,
+   "objective": -22.4270762232532,
+   "iterations": 3,
+   "all_seconds": [
+    0.21516337501816452,
+    0.10633566719479859
+   ]
+  },
+  {
+   "cells": 16,
+   "route": "integrator_default",
+   "status": "ended",
+   "seconds": 0.24708245904184878,
+   "objective": -22.427076220191868,
+   "iterations": 3,
+   "all_seconds": [
+    0.260818500071764,
+    0.24708245904184878
+   ]
+  },
+  {
+   "cells": 16,
+   "route": "integrator_rodas4_jet",
+   "status": "ended",
+   "seconds": 0.4832055838778615,
+   "objective": -22.427076240008674,
+   "iterations": 3,
+   "all_seconds": [
+    0.48352625011466444,
+    0.4832055838778615
+   ]
+  },
+  {
+   "cells": 32,
+   "route": "matrix_exponential",
+   "status": "ended",
+   "seconds": 0.6262078748550266,
+   "objective": -22.40707135530922,
+   "iterations": 3,
+   "all_seconds": [
+    0.6440885830670595,
+    0.6262078748550266
+   ]
+  },
+  {
+   "cells": 32,
+   "route": "integrator_default",
+   "status": "ended",
+   "seconds": 1.3841665829531848,
+   "objective": -22.407071405653614,
+   "iterations": 3,
+   "all_seconds": [
+    1.3987249589990824,
+    1.3841665829531848
+   ]
+  },
+  {
+   "cells": 32,
+   "route": "integrator_rodas4_jet",
+   "status": "ended",
+   "seconds": 1.041983291041106,
+   "objective": -22.407071374693437,
+   "iterations": 3,
+   "all_seconds": [
+    1.041983291041106,
+    1.0427269579377025
+   ]
+  },
+  {
+   "cells": 64,
+   "route": "matrix_exponential",
+   "status": "ended",
+   "seconds": 4.995753250084817,
+   "objective": -22.390381906537137,
+   "iterations": 3,
+   "all_seconds": [
+    5.003734332975,
+    4.995753250084817
+   ]
+  },
+  {
+   "cells": 64,
+   "route": "integrator_default",
+   "status": "ended",
+   "seconds": 9.635805333033204,
+   "objective": -22.390382187776023,
+   "iterations": 3,
+   "all_seconds": [
+    9.638923083199188,
+    9.635805333033204
+   ]
+  },
+  {
+   "cells": 64,
+   "route": "integrator_rodas4_jet",
+   "status": "ended",
+   "seconds": 2.403588416054845,
+   "objective": -22.390381917820605,
+   "iterations": 3,
+   "all_seconds": [
+    2.403588416054845,
+    2.404179082950577
+   ]
+  },
+  {
+   "cells": 128,
+   "route": "matrix_exponential",
+   "status": "ended",
+   "seconds": 42.99495341698639,
+   "objective": -22.389299302029986,
+   "iterations": 3,
+   "all_seconds": [
+    42.99495341698639,
+    43.297738207969815
+   ]
+  },
+  {
+   "cells": 128,
+   "route": "integrator_default",
+   "status": "ended",
+   "seconds": 18.946787249995396,
+   "objective": -22.389299562220195,
+   "iterations": 3,
+   "all_seconds": [
+    18.946787249995396,
+    18.94969412498176
+   ]
+  },
+  {
+   "cells": 128,
+   "route": "integrator_rodas4_jet",
+   "status": "ended",
+   "seconds": 7.980915541993454,
+   "objective": -22.389299315454647,
+   "iterations": 3,
+   "all_seconds": [
+    7.980915541993454,
+    8.011712708044797
+   ]
+  },
+  {
+   "cells": 256,
+   "route": "matrix_exponential",
+   "status": "over_limit",
+   "all_seconds": []
+  },
+  {
+   "cells": 256,
+   "route": "integrator_default",
+   "status": "ended",
+   "seconds": 19.758257291978225,
+   "objective": -22.388234733563312,
+   "iterations": 3,
+   "all_seconds": [
+    19.768122792011127,
+    19.758257291978225
+   ]
+  },
+  {
+   "cells": 256,
+   "route": "integrator_rodas4_jet",
+   "status": "ended",
+   "seconds": 23.318283875007182,
+   "objective": -22.38823455894196,
+   "iterations": 3,
+   "all_seconds": [
+    23.334374082973227,
+    23.318283875007182
+   ]
+  },
+  {
+   "cells": 512,
+   "route": "matrix_exponential",
+   "status": "not_run_after_limit"
+  },
+  {
+   "cells": 512,
+   "route": "integrator_default",
+   "status": "over_limit",
+   "all_seconds": []
+  },
+  {
+   "cells": 512,
+   "route": "integrator_rodas4_jet",
+   "status": "over_limit",
+   "all_seconds": []
+  }
+ ]
+}

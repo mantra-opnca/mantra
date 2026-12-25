@@ -11,6 +11,14 @@ second- and higher-order solves, whose stage matrix is eliminated over the state
 Seconds, the faster of two runs:
 
 <!-- seconds:start -->
+| cells | matrix exponential (default) | integrator, default steppers | integrator, `rodas4_jet` |
+|---:|---:|---:|---:|
+| 16 | 0.11 | 0.25 | 0.48 |
+| 32 | 0.63 | 1.38 | 1.04 |
+| 64 | 5.00 | 9.64 | 2.40 |
+| 128 | 42.99 | 18.95 | 7.98 |
+| 256 | over 60 | 19.76 | 23.32 |
+| 512 | not run | over 60 | over 60 |
 <!-- seconds:end -->
 
 **What it shows.**
