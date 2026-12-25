@@ -211,7 +211,7 @@ def qsp(workload, model, draws, rules, work):
                        "name": f"protocol_output:{experiment}/{output['endpoint']}@{time_}",
                        "likelihood_scale": False}}],
                    "design": {"kind": "saltelli_sobol", "log2_points": draws, "replicates": 1,
-                              "seed": 3},
+                              "max_candidates": 8 * 2 ** draws, "seed": 3},
                    "summaries": []}
         extra = ["--experiment", experiment, "--endpoint", output["endpoint"], "--time",
                  str(time_)]
