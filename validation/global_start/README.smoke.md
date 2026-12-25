@@ -11,11 +11,11 @@ The study was computed at `22dfbfe986` (`smoke` tier).
 <!-- figure:end -->
 
 <!-- oracle:start -->
-The NumPy oracle re-derived every recorded update of 13 searches (5070 candidates): 24019 checks, 0 failed. Computed at a working tree based at `830cccc3db` with uncommitted changes to the code.
+The NumPy oracle re-derived every recorded update of 16 searches (8370 candidates): 47923 checks, 0 failed. Computed at `1f7500381a`.
 
 | Check | Count |
 |---|---:|
-| `archive` | 4864 |
+| `archive` | 8136 |
 | `cma_carry` | 193 |
 | `cma_clipped` | 1 |
 | `cma_constants` | 1984 |
@@ -24,20 +24,30 @@ The NumPy oracle re-derived every recorded update of 13 searches (5070 candidate
 | `cma_refusal` | 200 |
 | `cma_sampling` | 1149 |
 | `cma_update` | 1176 |
-| `ess_box` | 1200 |
-| `ess_child` | 1744 |
-| `ess_initial` | 30 |
-| `ess_iterations` | 65 |
-| `ess_pairs` | 872 |
-| `ess_progress` | 12 |
-| `ess_prune_generations` | 2 |
-| `ess_refset` | 331 |
-| `ess_replacement` | 50 |
-| `ess_sequence` | 66 |
-| `ess_stagnation_generations` | 21 |
-| `ess_value` | 2391 |
-| `ess_walk` | 724 |
-| `ess_walk_improvements` | 95 |
+| `coop_adapt` | 25 |
+| `coop_exchange` | 180 |
+| `coop_exchanges` | 22 |
+| `coop_fill_generations` | 3 |
+| `coop_order` | 257 |
+| `coop_received` | 23 |
+| `coop_reconfigured` | 6 |
+| `coop_streams` | 10 |
+| `coop_sync` | 45 |
+| `coop_threshold_halvings` | 2 |
+| `ess_box` | 4343 |
+| `ess_child` | 6228 |
+| `ess_initial` | 109 |
+| `ess_iterations` | 156 |
+| `ess_pairs` | 3114 |
+| `ess_progress` | 37 |
+| `ess_prune_generations` | 19 |
+| `ess_refset` | 1117 |
+| `ess_replacement` | 142 |
+| `ess_sequence` | 171 |
+| `ess_stagnation_generations` | 47 |
+| `ess_value` | 8649 |
+| `ess_walk` | 3092 |
+| `ess_walk_improvements` | 438 |
 | `gage_archive` | 88 |
 | `gage_breeding` | 4124 |
 | `gage_diversity` | 350 |
@@ -65,7 +75,7 @@ The NumPy oracle re-derived every recorded update of 13 searches (5070 candidate
 | `cma_sigma` | 1.90e-16 |
 | `ess_child` | 0 |
 | `ess_go_beyond` | 0 |
-| `ess_value` | 1.92e-16 |
+| `ess_value` | 2.42e-15 |
 | `gage_archive_reinsertion` | 0 |
 | `gage_centroid` | 1.21e-15 |
 | `gage_diversity_weights` | 5.94e-16 |
