@@ -78,6 +78,47 @@ fn printed_manifest(args: &[&str], bundle: &Path, command: &str) -> Value {
     printed
 }
 
+/// Issue #480: `--mode-search-start` stands in place of the request's field either way, and the
+/// report echoes the start that ran.
+#[test]
+fn the_sir_mode_search_start_flag_replaces_the_request_s() {
+    let dir = scratch("sir-start");
+    let mut request =
+        read_json(root().join("validation/sir/fixtures/conventional.sir-request.json"));
+    request["schedule"] = serde_json::json!([{"candidates": 6, "resamples": 3}]);
+    let model = format!("{GEOMETRIC}/fixtures/positive_initial.model.json");
+    let events = format!("{GEOMETRIC}/fixtures/population.events.json");
+    let fit = format!("{GEOMETRIC}/reports/positive_fit.json");
+    let mut run = |declared: Option<&str>, flag: Option<&str>| {
+        if let Some(start) = declared {
+            request["mode_search_start"] = start.into();
+        }
+        let path = dir.join("request.json");
+        fs::write(&path, serde_json::to_vec(&request).unwrap()).unwrap();
+        let mut args = vec!["sir", &model, &events, "--fit-result", &fit, "--request"];
+        args.push(s(&path));
+        args.extend(
+            flag.iter()
+                .flat_map(|start| ["--mode-search-start", *start]),
+        );
+        let report: Value = serde_json::from_slice(&succeeded(&args).stdout).unwrap();
+        (
+            report["request"].get("mode_search_start").cloned(),
+            report
+                .get("mode_starts")
+                .map(|starts| starts["start"].clone()),
+        )
+    };
+    let fitted = Some(Value::from("fitted_modes"));
+    assert_eq!(run(None, None), (None, None));
+    assert_eq!(
+        run(None, Some("fitted-modes")),
+        (fitted.clone(), fitted.clone())
+    );
+    assert_eq!(run(Some("fitted_modes"), None), (fitted.clone(), fitted));
+    assert_eq!(run(Some("fitted_modes"), Some("cold")), (None, None));
+}
+
 #[test]
 fn a_bundle_without_an_output_prints_its_manifest_in_place_of_the_report() {
     let dir = scratch("manifest");

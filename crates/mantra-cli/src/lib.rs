@@ -406,6 +406,24 @@ impl From<GridFactorArg> for model::GridFactor {
     }
 }
 
+/// `--mode-search-start` of `mantra sir`: where its conditional-mode searches start.
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+enum SirModeSearchStartArg {
+    /// The evaluator's own start (the default).
+    Cold,
+    /// Each block's conditional mode in the fit result.
+    FittedModes,
+}
+
+impl From<SirModeSearchStartArg> for fit::SirModeSearchStart {
+    fn from(arg: SirModeSearchStartArg) -> Self {
+        match arg {
+            SirModeSearchStartArg::Cold => Self::Cold,
+            SirModeSearchStartArg::FittedModes => Self::FittedModes,
+        }
+    }
+}
+
 /// `--agq-anchor`: which matrix the adaptive grid is scaled by (`docs/agq.md`, "The grid anchor").
 #[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
 enum GridAnchorArg {
@@ -2213,6 +2231,12 @@ enum Command {
         fit_result: PathBuf,
         #[arg(long)]
         request: Option<PathBuf>,
+        /// Where every conditional-mode search starts, in place of the request's
+        /// `mode_search_start`. `fitted-modes` takes fewer steps near the fit; its values agree
+        /// with `cold` to the search's tolerance, except where a subject has several modes and
+        /// the start decides which one is found (validation/sir/README.md).
+        #[arg(long, value_enum)]
+        mode_search_start: Option<SirModeSearchStartArg>,
         #[arg(long)]
         threads: Option<usize>,
         #[arg(long)]
@@ -8564,6 +8588,7 @@ fn run(
             events,
             fit_result,
             request,
+            mode_search_start,
             threads,
             capture_failures,
             output,
@@ -8576,11 +8601,14 @@ fn run(
             let _phase = ctx.progress.phase("sir");
             // Issue #237: a single-level or an occasion-level fit.
             let fitted = read_any_fit_result(&fit_result)?;
-            let request_document: fit::SirRequest = request
+            let mut request_document: fit::SirRequest = request
                 .as_deref()
                 .map(read_json)
                 .transpose()?
                 .unwrap_or_default();
+            if let Some(start) = mode_search_start {
+                request_document.mode_search_start = start.into();
+            }
             request_document.validate().map_err(anyhow::Error::msg)?;
             let policy = model::RuntimePolicy {
                 num_threads: threads,
