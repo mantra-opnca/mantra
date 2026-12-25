@@ -47,7 +47,9 @@ pub fn source(problem: &OdeBatchProblem) -> Result<String, EmitRefusal> {
             |output| format!("out[{output}]"),
         )?);
     }
-    line("FN int rhs(const double *leaf, int stride, const double *y, double *out) {".into());
+    line(
+        "FN_CALLED int rhs(const double *leaf, int stride, const double *y, double *out) {".into(),
+    );
     for at in 0..problem.arms.len() {
         line(format!("if (arm{at}(leaf, stride, y, out)) return 1;"));
     }

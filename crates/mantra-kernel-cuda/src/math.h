@@ -21,10 +21,13 @@
  */
 #ifdef __CUDACC__
 #define FN static __device__
+/* A function kept as one: its body written out at every call is what most of a compilation was. */
+#define FN_CALLED static __device__ __noinline__
 #else
 #include <math.h>
 #include <string.h>
 #define FN static
+#define FN_CALLED static
 #endif
 
 typedef unsigned long long m_u64;
@@ -67,7 +70,7 @@ FN double m_scalbn(double x, int n) {
     return x * m_double((m_u64)(1023 + n) << 52);
 }
 
-FN double m_exp(double x) {
+FN_CALLED double m_exp(double x) {
     const double LN2HI = 6.93147180369123816490e-01, LN2LO = 1.90821492927058770002e-10,
                  INVLN2 = 1.44269504088896338700e+00, P1 = 1.66666666666666019037e-01,
                  P2 = -2.77777777770155933842e-03, P3 = 6.61375632143793436117e-05,
@@ -101,7 +104,7 @@ FN double m_exp(double x) {
     return k == 0 ? y : m_scalbn(y, k);
 }
 
-FN double m_ln(double x) {
+FN_CALLED double m_ln(double x) {
     const double LN2_HI = 6.93147180369123816490e-01, LN2_LO = 1.90821492927058770002e-10,
                  LG1 = 6.666666666666735130e-01, LG2 = 3.999999999940941908e-01,
                  LG3 = 2.857142874366239149e-01, LG4 = 2.222219843214978396e-01,
@@ -139,7 +142,7 @@ FN double m_ln(double x) {
     return s * (hfsq + r) + dk * LN2_LO - hfsq + f + dk * LN2_HI;
 }
 
-FN double m_expm1(double x) {
+FN_CALLED double m_expm1(double x) {
     const double LN2_HI = 6.93147180369123816490e-01, LN2_LO = 1.90821492927058770002e-10,
                  INVLN2 = 1.44269504088896338700e+00, Q1 = -3.33333333333331316428e-02,
                  Q2 = 1.58730158725481460165e-03, Q3 = -7.93650757867487942473e-05,
@@ -198,7 +201,7 @@ FN double m_expm1(double x) {
     return y;
 }
 
-FN double m_log1p(double x) {
+FN_CALLED double m_log1p(double x) {
     const double LN2_HI = 6.93147180369123816490e-01, LN2_LO = 1.90821492927058770002e-10,
                  LG1 = 6.666666666666735130e-01, LG2 = 3.999999999940941908e-01,
                  LG3 = 2.857142874366239149e-01, LG4 = 2.222219843214978396e-01,
@@ -244,7 +247,7 @@ FN double m_log1p(double x) {
     return s * (hfsq + r) + (dk * LN2_LO + c) - hfsq + f + dk * LN2_HI;
 }
 
-FN double m_tanh(double x) {
+FN_CALLED double m_tanh(double x) {
     m_u64 ui = m_bits(x);
     int sign = (int)(ui >> 63);
     m_u32 w;
@@ -271,7 +274,7 @@ FN double m_tanh(double x) {
     return sign ? -t : t;
 }
 
-FN double m_pow(double x, double y) {
+FN_CALLED double m_pow(double x, double y) {
     const double TWO53 = 9007199254740992.0, HUGE_ = 1.0e300, TINY_ = 1.0e-300,
                  L1 = 5.99999999999994648725e-01, L2 = 4.28571428578550184252e-01,
                  L3 = 3.33333329818377432918e-01, L4 = 2.72728123808534006489e-01,
@@ -553,7 +556,7 @@ FN int m_below_margin(double x) { return x > 0.0 && x < 1.0 && m_binary_scale(x)
 
 /* The engine's outer rules at orders zero and one. */
 FN double m_sign(double x) { return x > 0.0 ? 1.0 : (x < 0.0 ? -1.0 : 0.0); }
-FN double m_expit(double x) {
+FN_CALLED double m_expit(double x) {
     double e = m_exp(-m_abs(x));
     return x >= 0.0 ? 1.0 / (1.0 + e) : e / (1.0 + e);
 }
@@ -562,7 +565,7 @@ FN double m_expit_slope(double x) {
     double large = 1.0 / (1.0 + e), small_ = e / (1.0 + e);
     return x >= 0.0 ? large * small_ : small_ * large;
 }
-FN double m_softplus(double x) {
+FN_CALLED double m_softplus(double x) {
     /* f64::max returns the number beside a NaN; the sum is a NaN either way. */
     return (x > 0.0 ? x : 0.0) + m_log1p(m_exp(-m_abs(x)));
 }
