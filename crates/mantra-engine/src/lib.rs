@@ -177,6 +177,7 @@ mod state_likelihood;
 use carrier::{CarrierChoice, SecondOrderCarrier, SecondOrderPrediction};
 pub(crate) use kernel_steps::{one_compartment::OneCompartmentRates, one_minus_exp_neg_over};
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
+use mantra_model::residual_law::{gaussian_term_of_value, GaussianLaw};
 use mantra_model::{
     cholesky, CompiledComponent, CompiledResidualEffectBinding, DualNumber, EtaOptimizerMode,
     ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, Grading, GradingPolicy,
@@ -5531,25 +5532,21 @@ pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> 
             continue;
         }
         if let Some(value) = row.observation {
-            match residual {
-                ResidualError::LogNormal { sigma_log } => {
-                    if value <= 0.0 || row.prediction <= 0.0 {
-                        return Err(MantraError::Numerical(
-                            "lognormal observations and predictions must be positive".into(),
-                        ));
-                    }
-                    let variance = sigma_log.powi(2);
-                    let residual = math::ln(value) - math::ln(row.prediction);
-                    nll += 0.5 * (math::ln(2.0 * PI * variance) + residual.powi(2) / variance)
-                        + math::ln(value);
-                }
-                _ => {
-                    let variance = residual.variance(row.prediction, row.lag);
-                    nll += 0.5
-                        * (math::ln(2.0 * PI * variance)
-                            + (value - row.prediction).powi(2) / variance);
-                }
+            if matches!(residual, ResidualError::LogNormal { .. })
+                && (value <= 0.0 || row.prediction <= 0.0)
+            {
+                return Err(MantraError::Numerical(
+                    "lognormal observations and predictions must be positive".into(),
+                ));
             }
+            // One source with what a device runs (`residual_law`, issue #480).
+            nll += match GaussianLaw::of(residual) {
+                Some((law, scales)) => law.term_of_value(value, row.prediction, scales),
+                None => gaussian_term_of_value(
+                    value - row.prediction,
+                    residual.variance(row.prediction, row.lag),
+                ),
+            };
         } else if let Some(lloq) = gaussian_censoring_limit(row)? {
             let (z, jacobian) = match residual {
                 ResidualError::LogNormal { sigma_log } => {

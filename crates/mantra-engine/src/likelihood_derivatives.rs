@@ -74,7 +74,7 @@ struct GaussianPartials {
 impl GaussianPartials {
     fn at(r: f64, v: f64) -> Self {
         Self {
-            nll: 0.5 * (math::ln(2.0 * PI * v) + r * r / v),
+            nll: mantra_model::residual_law::gaussian_term_of_value(r, v),
             n_r: r / v,
             n_v: 0.5 / v - 0.5 * r * r / (v * v),
             n_rr: 1.0 / v,

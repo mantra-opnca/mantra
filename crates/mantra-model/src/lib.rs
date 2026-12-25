@@ -55,6 +55,7 @@ mod prior_factors;
 pub mod process_noise;
 pub mod processed_values;
 pub mod reactions;
+pub mod residual_law;
 pub mod spatial_fields;
 pub mod tangent;
 mod tape_contracted;
@@ -4908,13 +4909,18 @@ record"
     }
 
     pub fn variance(&self, prediction: f64, lag: Option<ObservedLag>) -> f64 {
+        use residual_law::GaussianLaw;
         match self {
-            Self::Additive { sigma_add } => sigma_add.powi(2),
-            Self::Proportional { sigma_prop } => (sigma_prop * prediction).powi(2),
+            Self::Additive { sigma_add } => {
+                GaussianLaw::Additive.variance_of_value(prediction, [*sigma_add, 0.0])
+            }
+            Self::Proportional { sigma_prop } => {
+                GaussianLaw::Proportional.variance_of_value(prediction, [*sigma_prop, 0.0])
+            }
             Self::Combined {
                 sigma_add,
                 sigma_prop,
-            } => sigma_add.powi(2) + (sigma_prop * prediction).powi(2),
+            } => GaussianLaw::Combined.variance_of_value(prediction, [*sigma_add, *sigma_prop]),
             Self::Power { sigma_prop, power } => {
                 (sigma_prop * math::powf(prediction.abs(), *power)).powi(2)
             }

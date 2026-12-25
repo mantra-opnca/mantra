@@ -35,12 +35,13 @@ use mantra_types::{MantraError, Result};
 /// `likelihood_derivatives::gaussian_style_nll_sensitivities`'s formula (not its hand-derived
 /// partials).
 fn gaussian_dual<T: DualNumber>(r: T, v: T) -> Result<T> {
-    let log_term = v
-        .clone()
-        .scale_owned(2.0 * std::f64::consts::PI)
-        .log_owned()?;
-    let ratio = r.clone().multiply_owned(&r).divide_owned(&v);
-    Ok(log_term.add_owned(&ratio).scale_owned(0.5))
+    // The term `observation_nll` scores with (issue #480). The variances still part from it: here
+    // `sigma_prop^2 pred^2` is formed factor by factor, there `(sigma_prop pred)^2`, which rounds
+    // otherwise, so a proportional or combined term agrees with that one to rounding only.
+    match mantra_model::residual_law::gaussian_term(r, v) {
+        (term, false) => Ok(term),
+        (_, true) => Err(mantra_model::log_of_a_non_positive_value()),
+    }
 }
 
 /// `nll = -ln(Phi(z))`, the censored/BLQ link shared by every residual kernel — the
