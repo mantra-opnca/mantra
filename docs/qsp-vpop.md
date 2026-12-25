@@ -167,6 +167,8 @@ model's chart coordinates with the explorer's designs (`docs/surface-exploration
 - **The evaluand** is the explorer's `supplied_quantity`, named by the target
   (`protocol_output:E/Y@t`, `derived_metric:E/m`). It is a quantity and not an objective: never
   minimized, and on no likelihood scale.
+- **On a device.** `--device cuda` can take the points of an output, never of a derived metric
+  ([`execution-contract.md`](execution-contract.md)).
 - **The designs** are `morris` (Morris elementary effects, trajectory or radial) and
   `saltelli_sobol` (Sobol' indices). Both are over the chart box under an independent uniform
   measure. A VPop's weights or a correlated measure are not representable in an exploration

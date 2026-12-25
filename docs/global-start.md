@@ -52,7 +52,8 @@ Candidates are ranked by the fit's `marginal_approximation`: `LaplaceContinuous`
 `AdaptiveGaussHermiteContinuous { n }`. Values from different objectives never share a trace. Every
 candidate is evaluated cold, each subject's conditional mode searched from the prior mean. No warm
 start crosses candidates, so a value does not depend on what was evaluated before it or on which
-thread evaluated it.
+thread evaluated it. Under `WeightedResidualCost` (`mantra qsp fit`) `--device cuda` can score a
+generation as one batch, with the same archive ([`execution-contract.md`](execution-contract.md)).
 
 A candidate is **failed**, never given a value, when:
 

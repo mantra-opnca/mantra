@@ -5,7 +5,10 @@ Two research capabilities built on slice 4's virtual patients ([`qsp-vpop.md`](q
 - a cohort screened by surrogates before simulation (`mantra qsp surrogate-cohort`);
 - one patient's measurements calibrated by approximate Bayesian computation (`mantra qsp abc`).
 
-Both draw on keyed streams, so their results do not depend on the threads. Neither is
+Both draw on keyed streams, so their results do not depend on the threads, nor on `--device cuda`
+([`execution-contract.md`](execution-contract.md)), which can solve their simulations in batches: the
+candidates left to simulate, and ABC proposals drawn ahead. A proposal past a particle's accepted
+one is simulated for nothing, and is neither read nor counted. Neither capability is
 promoted: the evidence is `validation/qsp_sbi/`, which runs on demand.
 
 | artifact | schema |
