@@ -18,7 +18,7 @@
 //! than the item's leaves, its start and a schedule every item of the subject shares.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
 use mantra_data::{EventKind, SubjectEvents};
@@ -453,6 +453,53 @@ fn schedule(
     Ok(out)
 }
 
+/// Each subject's schedule. Subjects whose schedules are the same bits share one.
+fn schedules(
+    subjects: &[(&ExecutableModelPlan, &SubjectEvents)],
+) -> Vec<std::result::Result<Arc<OdeSchedule>, OdeBatchRefusal>> {
+    let found = mantra_exec::map(mantra_exec::Axis::Subject, subjects, |(plan, subject)| {
+        schedule(plan, subject).map(|schedule| (schedule.bits(), schedule))
+    });
+    let mut known = HashMap::new();
+    found
+        .into_iter()
+        .map(|found| {
+            found.map(|(bits, schedule)| {
+                Arc::clone(known.entry(bits).or_insert_with(|| Arc::new(schedule)))
+            })
+        })
+        .collect()
+}
+
+impl OdeSchedule {
+    /// Everything it holds, told apart as a solve tells it apart: by its bits.
+    fn bits(&self) -> Vec<u64> {
+        // Named one by one, so that a new field cannot be left out.
+        let Self {
+            start,
+            operations,
+            times,
+        } = self;
+        let of_operations = operations.iter().flat_map(|operation| {
+            let (kind, at, rest) = match *operation {
+                OdeOperation::Solve { first, count } => (0, first, count as u64),
+                OdeOperation::Jump {
+                    compartment,
+                    amount,
+                } => (1, compartment, amount.to_bits()),
+                OdeOperation::Rate { compartment, rate } => (2, compartment, rate.to_bits()),
+                OdeOperation::Leaf { leaf, value } => (3, leaf, value.to_bits()),
+            };
+            [kind, at as u64, rest]
+        });
+        [start.to_bits(), operations.len() as u64]
+            .into_iter()
+            .chain(of_operations)
+            .chain(times.iter().map(|time| time.to_bits()))
+            .collect()
+    }
+}
+
 /// What a back end is asked once per plan: the policy's pair and tolerances, no arm recorded yet.
 fn problem(
     plan: &ExecutableModelPlan,
@@ -574,10 +621,7 @@ impl OdeBatch {
         let mut clock = std::time::Instant::now();
         let mut lap = || std::mem::replace(&mut clock, std::time::Instant::now()).elapsed();
         let mut problem = self.problem.lock().expect("the batch's problem").clone();
-        let schedules: Vec<_> = subjects
-            .iter()
-            .map(|(plan, subject)| schedule(plan, subject).map(Arc::new))
-            .collect();
+        let schedules = schedules(subjects);
         let indices: Vec<usize> = (0..items.len()).collect();
         let captured = mantra_exec::map(mantra_exec::Axis::Point, &indices, |&item| {
             let start = match &schedules[items[item]] {
@@ -621,11 +665,11 @@ impl OdeBatch {
         }
         while !pending.is_empty() {
             let mut request = OdeLanes::default();
+            // Lanes of one schedule share it, whichever subjects or plans they are of.
             let mut place = BTreeMap::new();
             for &item in &pending {
-                let subject = items[item];
-                let at = *place.entry(subject).or_insert_with(|| {
-                    let schedule = schedules[subject].as_ref().expect("a lane's schedule");
+                let schedule = schedules[items[item]].as_ref().expect("a lane's schedule");
+                let at = *place.entry(Arc::as_ptr(schedule)).or_insert_with(|| {
                     request.schedules.push((**schedule).clone());
                     request.schedules.len() - 1
                 });

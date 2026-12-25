@@ -67,7 +67,7 @@ fn longest(lanes: &OdeLanes) -> usize {
     times.max().unwrap_or(0)
 }
 
-/// The lanes of `range`.
+/// The lanes of `range`, on the threads of the current region.
 pub fn pack(problem: &OdeBatchProblem, lanes: &OdeLanes, range: std::ops::Range<usize>) -> Packed {
     let count = range.len();
     let (leaves, width) = (problem.leaves, problem.compartments * problem.entries);
@@ -94,14 +94,17 @@ pub fn pack(problem: &OdeBatchProblem, lanes: &OdeLanes, range: std::ops::Range<
             }
         }));
     }
-    let strided = |rows: &[f64], width: usize, out: &mut [f64]| {
-        for (lane, at) in range.clone().enumerate() {
-            for (i, value) in rows[at * width..(at + 1) * width].iter().enumerate() {
-                out[i * count + lane] = *value;
-            }
-        }
+    // `rows` of `width` numbers a lane, turned to `width` columns of the range's lanes.
+    let strided = |rows: &[f64], width: usize| {
+        mantra_exec::map_indexed(mantra_exec::Axis::Point, width, |i| {
+            let of_range = range.clone().map(|at| rows[at * width + i]);
+            of_range.collect::<Vec<f64>>()
+        })
+        .concat()
     };
-    let mut packed = Packed {
+    let mut saved = strided(&lanes.starts, width);
+    saved.resize((2 * width + problem.compartments) * count, 0.0);
+    Packed {
         lanes: count,
         ops,
         ranges,
@@ -110,7 +113,7 @@ pub fn pack(problem: &OdeBatchProblem, lanes: &OdeLanes, range: std::ops::Range<
             .iter()
             .map(|&at| at as i32)
             .collect(),
-        leaves: vec![0.0; leaves * count],
+        leaves: strided(&lanes.leaves, leaves),
         states: range
             .clone()
             .map(|at| LaneState {
@@ -118,12 +121,9 @@ pub fn pack(problem: &OdeBatchProblem, lanes: &OdeLanes, range: std::ops::Range<
                 ..Default::default()
             })
             .collect(),
-        saved: vec![0.0; (2 * width + problem.compartments) * count],
+        saved,
         out: longest(lanes) * width * count,
-    };
-    strided(&lanes.leaves, leaves, &mut packed.leaves);
-    strided(&lanes.starts, width, &mut packed.saved);
-    packed
+    }
 }
 
 /// Lanes read together: their numbers lie side by side in every row.
