@@ -123,6 +123,11 @@ pub struct LaneStates {
 /// A back end that solves lanes together with the engine's bits.
 pub trait OdeBatchBackend: Send + Sync {
     fn name(&self) -> String;
+    /// The seconds spent so far on what a second run of the same work would not repeat: starting
+    /// the device and compiling.
+    fn start_seconds(&self) -> f64 {
+        0.0
+    }
     /// One result per lane, in order. `Err` where the back end itself failed or has no form of
     /// the problem: the whole batch is then the engine's.
     fn solve(
@@ -754,6 +759,11 @@ impl Installed {
 
     pub fn name(&self) -> String {
         self.backend.name()
+    }
+
+    /// [`OdeBatchBackend::start_seconds`].
+    pub fn start_seconds(&self) -> f64 {
+        self.backend.start_seconds()
     }
 
     pub fn report(&self) -> OdeBatchReport {

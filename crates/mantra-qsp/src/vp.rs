@@ -171,6 +171,62 @@ impl VpEvaluator {
         self.simulate_plan(self.plan_at(values))
     }
 
+    /// [`Self::simulate`] at each of `points`, every experiment of every point one item of a
+    /// batch at the installed back end (`mantra_engine::ode_batch`). An error is the back end's
+    /// refusal of the model; a point's failure is its outcome.
+    pub fn simulate_batch(&self, points: &[Vec<f64>]) -> Result<Vec<VpSimulation>> {
+        use mantra_exec::Axis;
+        let subjects = &self.compiled.population.subjects;
+        let plans = mantra_exec::map(Axis::Candidate, points, |point| {
+            self.plan_at(point).map(|plan| {
+                let bound: Vec<_> = subjects
+                    .iter()
+                    .map(|s| mantra_engine::covariates::bind_subject_covariates(&plan, s))
+                    .collect();
+                (plan, bound)
+            })
+        });
+        let mut items = Vec::new();
+        for (plan, bound) in plans.iter().flatten() {
+            for (bound, subject) in bound.iter().zip(subjects) {
+                if let Ok(bound) = bound {
+                    items.push((bound.as_ref().unwrap_or(plan), subject));
+                }
+            }
+        }
+        let indices: Vec<usize> = (0..items.len()).collect();
+        let predictions = mantra_engine::ode_batch::batched(
+            Axis::Subject,
+            &self.solver,
+            &items,
+            &indices,
+            |at| mantra_engine::simulate_subject(items[at].0, items[at].1, &[], self.solver),
+        )?;
+        let mut predictions = predictions.into_iter();
+        let simulated: Vec<_> = plans
+            .into_iter()
+            .map(|plan| {
+                plan.map(|(plan, bound)| {
+                    let of_subjects: Vec<_> = bound
+                        .into_iter()
+                        .map(|bound| {
+                            bound.and_then(|_| predictions.next().expect("one per bound subject"))
+                        })
+                        .collect();
+                    (plan, of_subjects)
+                })
+            })
+            .map(|point| std::sync::Mutex::new(Some(point)))
+            .collect();
+        Ok(mantra_exec::map(Axis::Candidate, &simulated, |point| {
+            let point = point.lock().expect("one reader").take();
+            match point.expect("one reader") {
+                Ok((plan, of_subjects)) => self.outcome(plan, Some(of_subjects)),
+                Err(error) => self.simulate_plan(Err(error)),
+            }
+        }))
+    }
+
     /// The plan's every fixed chart coordinate, in its order, and their labels.
     pub fn coordinates(&self) -> (&[f64], Vec<String>) {
         (&self.base, self.compiled.plan.fixed_coordinate_labels())
@@ -195,19 +251,35 @@ impl VpEvaluator {
                 }
             }
         };
+        self.outcome(plan, None)
+    }
+
+    /// The outcome at `plan`, from its subjects' predictions where they are given.
+    fn outcome(
+        &self,
+        plan: mantra_model::ExecutableModelPlan,
+        simulated: Option<Vec<Result<Vec<mantra_engine::Prediction>>>>,
+    ) -> VpSimulation {
         let compiled = Compiled {
             plan,
             events: self.compiled.events.clone(),
             population: self.compiled.population.clone(),
             report: self.compiled.report.clone(),
         };
-        let trajectories: Trajectories = match crate::trajectories::trajectories_of(
-            &compiled,
-            &self.protocol,
-            &self.outputs,
-            None,
-            self.solver,
-        ) {
+        let (protocol, outputs) = (&self.protocol, &self.outputs);
+        let found = match simulated {
+            Some(simulated) => crate::trajectories::trajectories_from(
+                &compiled, protocol, outputs, None, simulated,
+            ),
+            None => crate::trajectories::trajectories_of(
+                &compiled,
+                protocol,
+                outputs,
+                None,
+                self.solver,
+            ),
+        };
+        let trajectories: Trajectories = match found {
             Ok(t) => t,
             Err(error) => {
                 return VpSimulation::SolverFailed {

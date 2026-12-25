@@ -447,7 +447,8 @@ generator (`check_optional_backends.py`).
 machine's first CUDA device. It is runtime policy, like `--threads`: the output is the same bytes.
 `off` is the default.
 
-- **What takes it.** `simulate`, and `fit` with `importance-sampling`, `importance-em` or `npag`.
+- **What takes it.** `simulate`, `fit` with `importance-sampling`, `importance-em` or `npag`, and
+  `qsp cohort`, `qsp surrogate-cohort` (its simulated candidates' pilot) and `qsp simulate --vpop`.
   Any other command refuses the flag by name. So does a program without the back end (the R
   package, a build without `mantra-cli`'s `device-cuda` feature), a machine without a CUDA driver,
   device or NVRTC, and a plan with no batched form (below).

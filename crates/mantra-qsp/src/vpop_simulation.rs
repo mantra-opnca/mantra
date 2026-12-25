@@ -169,12 +169,24 @@ pub fn run(
             }
         }
     }
+    // At an installed back end the simulations are one batch; the metrics are the engine's.
+    let batch = if mantra_engine::ode_batch::is_installed() {
+        let points: Vec<Vec<f64>> = weighted.iter().map(|w| w.2.clone()).collect();
+        Some(mantra_exec::scope(policy.num_threads, || {
+            evaluator.simulate_batch(&points)
+        })??)
+    } else {
+        None
+    };
     let simulated = mantra_exec::map_outer(
         mantra_exec::Axis::Candidate,
         policy.num_threads,
         weighted.len(),
         |k| {
-            let simulation = evaluator.simulate(&weighted[k].2);
+            let simulation = match &batch {
+                Some(batch) => batch[k].clone(),
+                None => evaluator.simulate(&weighted[k].2),
+            };
             let metrics = metrics.map_or_else(Vec::new, |request| {
                 evaluator.metrics(&weighted[k].2, request, policy)
             });

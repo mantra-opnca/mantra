@@ -515,12 +515,7 @@ pub fn run(
     let plan = package.compile()?;
     check_constraints(&request.axes, &request.constraints, &plan, &evaluator)?;
     let request_digest = sha256_hex(&json(request)?);
-    let rows = mantra_exec::map_outer(
-        mantra_exec::Axis::Candidate,
-        policy.num_threads,
-        request.candidates,
-        |index| candidate(request, &plan, &evaluator, index),
-    )?;
+    let rows = candidates(request, &plan, &evaluator, policy, 0..request.candidates)?;
     let header = LedgerHeader {
         schema_version: COHORT_LEDGER_SCHEMA.into(),
         request_digest: request_digest.clone(),
@@ -622,18 +617,81 @@ pub(crate) fn candidate(
     evaluator: &VpEvaluator,
     index: usize,
 ) -> LedgerRow {
+    match drawn(request, plan, index) {
+        Ok(point) => {
+            let simulation = evaluator.simulate(&point);
+            row_of(request, index, point, simulation)
+        }
+        Err(row) => *row,
+    }
+}
+
+/// The candidates one batch of an installed back end holds.
+const CANDIDATES_AT_ONCE: usize = 2048;
+
+/// The rows of the candidates in `range`, in order: each on a thread of its own, or in batches at
+/// an installed back end. The bytes are the same.
+pub(crate) fn candidates(
+    request: &CohortRequest,
+    plan: &mantra_model::ExecutableModelPlan,
+    evaluator: &VpEvaluator,
+    policy: &RuntimePolicy,
+    range: std::ops::Range<usize>,
+) -> Result<Vec<LedgerRow>> {
+    use mantra_exec::Axis;
+    if !mantra_engine::ode_batch::is_installed() {
+        return mantra_exec::map_outer(Axis::Candidate, policy.num_threads, range.len(), |k| {
+            candidate(request, plan, evaluator, range.start + k)
+        });
+    }
+    let indices: Vec<usize> = range.collect();
+    mantra_exec::scope(policy.num_threads, || {
+        let mut rows = Vec::with_capacity(indices.len());
+        for part in indices.chunks(CANDIDATES_AT_ONCE) {
+            let found = mantra_exec::map(Axis::Candidate, part, |&k| drawn(request, plan, k));
+            let points: Vec<Vec<f64>> = found.iter().flatten().cloned().collect();
+            let mut simulations = evaluator.simulate_batch(&points)?.into_iter();
+            for (&index, found) in part.iter().zip(found) {
+                rows.push(match found {
+                    Ok(point) => {
+                        let simulation = simulations.next().expect("one per point");
+                        row_of(request, index, point, simulation)
+                    }
+                    Err(row) => *row,
+                });
+            }
+        }
+        Ok(rows)
+    })?
+}
+
+/// Candidate `index`'s point, or its row where the point breaks a declared constraint.
+fn drawn(
+    request: &CohortRequest,
+    plan: &mantra_model::ExecutableModelPlan,
+    index: usize,
+) -> std::result::Result<Vec<f64>, Box<LedgerRow>> {
     let point = draw_point(&request.axes, request.seed, index);
     let violated = violations(&request.axes, &request.constraints, plan, &point);
-    if !violated.is_empty() {
-        return LedgerRow {
-            candidate: index,
-            point,
-            status: CandidateStatus::ImpossibleBounds { violated },
-            rules: Vec::new(),
-            outputs: Vec::new(),
-        };
+    if violated.is_empty() {
+        return Ok(point);
     }
-    let outputs = match evaluator.simulate(&point) {
+    Err(Box::new(LedgerRow {
+        candidate: index,
+        point,
+        status: CandidateStatus::ImpossibleBounds { violated },
+        rules: Vec::new(),
+        outputs: Vec::new(),
+    }))
+}
+
+fn row_of(
+    request: &CohortRequest,
+    index: usize,
+    point: Vec<f64>,
+    simulation: VpSimulation,
+) -> LedgerRow {
+    let outputs = match simulation {
         VpSimulation::Simulated { outputs } => outputs,
         failed => {
             return LedgerRow {

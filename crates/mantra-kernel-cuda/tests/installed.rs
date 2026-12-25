@@ -198,6 +198,60 @@ fn a_support_distribution_is_the_same_bytes() {
     );
 }
 
+/// Two experiments a candidate, a constraint some candidates break and rules some fail: every
+/// status a candidate's own evaluation gives, from one batch.
+#[test]
+fn a_virtual_patient_cohort_is_the_same_bytes() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let model = std::fs::read(root.join("fixtures/reactions/binding.model.json")).unwrap();
+    let package = load_model_package(&model).unwrap().package;
+    let experiment = |id: &str| {
+        json!({
+            "id": id, "condition": "baseline", "split": "calibration",
+            "initial_state": {"policy": "declared"}, "interventions": [],
+            "outputs": [{"endpoint": "COMPLEX", "times": [0.5, 2.0, 8.0, 40.0]}]
+        })
+    };
+    let protocol = serde_json::from_value(json!({
+        "schema_version": "mantra.qsp-protocol/v1alpha1",
+        "id": "binding-cohort",
+        "context_of_use": {"question": "Which constants bind?", "intended_outputs": ["complex"]},
+        "units": {"time": "h", "amount": "nmol", "concentration": "nmol/L"},
+        "conditions": [{"id": "baseline", "values": {}}],
+        "experiments": [experiment("start"), experiment("again")]
+    }))
+    .unwrap();
+    let request = serde_json::from_value(json!({
+        "schema_version": "mantra.qsp-cohort-request/v1alpha1",
+        "axes": [
+            {"parameter": "KON", "unit": "L/(nmol.h)", "lower": 0.05, "upper": 5.0,
+             "measure": {"kind": "uniform", "chart": "log"}},
+            {"parameter": "KOFF", "unit": "1/h", "lower": 0.02, "upper": 2.0,
+             "measure": {"kind": "log_normal", "median": 0.2, "sd_log": 1.5}}
+        ],
+        "constraints": [{
+            "id": "affinity",
+            "expression": {"op": "divide",
+                           "numerator": {"op": "fixed", "id": "KOFF"},
+                           "denominator": {"op": "fixed", "id": "KON"}},
+            "upper": 2.0
+        }],
+        "rules": [
+            {"id": "late_complex", "experiment": "start", "endpoint": "COMPLEX",
+             "read": {"kind": "at", "time": 40.0}, "lower": 1.0, "upper": 2.2},
+            {"id": "early_peak", "experiment": "again", "endpoint": "COMPLEX",
+             "read": {"kind": "maximum_over", "times": [0.5, 2.0]}, "lower": 0.6}
+        ],
+        "candidates": 40,
+        "seed": 11
+    }))
+    .unwrap();
+    hold("cohort", || {
+        let run = mantra_qsp::cohort::run(&package, &protocol, &request, &policy()).unwrap();
+        json!({"report": run.report, "ledger": String::from_utf8(run.ledger).unwrap()})
+    });
+}
+
 #[test]
 fn a_plan_with_no_batched_form_is_refused_by_name() {
     let (plan, population) = example("one-compartment-oral", 2);

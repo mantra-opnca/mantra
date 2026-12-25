@@ -253,6 +253,18 @@ pub(crate) fn trajectories_of(
             mantra_engine::simulate_subject(bound.as_ref().unwrap_or(plan), subject, &[], solver)
         },
     );
+    trajectories_from(compiled, protocol, outputs, grid_points, simulated)
+}
+
+/// The trajectories of the compiled subjects' predictions, given in the population's order.
+pub(crate) fn trajectories_from(
+    compiled: &Compiled,
+    protocol: &QspProtocol,
+    outputs: &QspMeasurements,
+    grid_points: Option<usize>,
+    simulated: Vec<Result<Vec<mantra_engine::Prediction>>>,
+) -> Result<Trajectories> {
+    let plan = &compiled.plan;
     let origin: BTreeMap<usize, usize> = compiled
         .report
         .source_rows

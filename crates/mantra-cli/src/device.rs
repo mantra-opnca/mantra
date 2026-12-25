@@ -8,6 +8,7 @@ use anyhow::{bail, Result};
 use mantra_api::engine::ode_batch::{Installed, OdeBatchBackend};
 use mantra_api::fit::OptimizerKind;
 
+use super::qsp_cli::QspCommand;
 use super::{Cli, Command};
 
 /// Opens a back end, or says why this machine has none.
@@ -30,6 +31,12 @@ fn takes_batches(command: &Command) -> bool {
                 | OptimizerKind::ImportanceEm
                 | OptimizerKind::Npag)
         ),
+        Command::Qsp { action } => matches!(
+            action,
+            QspCommand::Cohort { .. }
+                | QspCommand::SurrogateCohort { .. }
+                | QspCommand::Simulate { vpop: Some(_), .. }
+        ),
         _ => false,
     }
 }
@@ -41,8 +48,9 @@ pub(crate) fn requested(cli: &Cli) -> Result<Option<Arc<Installed>>> {
     }
     if !takes_batches(&cli.command) {
         bail!(
-            "`--device {}` is taken by `simulate` and by `fit` with `importance-sampling`, \
-             `importance-em` or `npag`; `{}` as asked evaluates no batch a device takes",
+            "`--device {}` is taken by `simulate`, by `fit` with `importance-sampling`, \
+             `importance-em` or `npag`, and by `qsp cohort`, `qsp surrogate-cohort` and `qsp \
+             simulate --vpop`; `{}` as asked evaluates no batch a device takes",
             cli.device,
             cli.command.invocation().0
         );
@@ -64,10 +72,11 @@ pub(crate) fn account(device: &Installed) -> String {
     let report = device.report();
     let engine: usize = report.engine.values().sum();
     let mut line = format!(
-        "{}: {} of {} items solved on the device",
+        "{}: {} of {} items solved on the device, started and compiled in {:.3} s",
         device.name(),
         report.solved,
-        report.solved + engine
+        report.solved + engine,
+        device.start_seconds()
     );
     for (reason, items) in &report.engine {
         line.push_str(&format!("\n  {items} on this machine's threads: {reason}"));

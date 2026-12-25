@@ -67,8 +67,9 @@ pub struct Cli {
     solver_telemetry: Option<PathBuf>,
     /// Where a run's batches of model solves are computed (issues #425, #88): `off` (the default),
     /// on this machine's threads, or `cuda`, on its first CUDA device. Runtime policy like
-    /// `--threads`: no result changes by a bit. Taken by `simulate` and by `fit` with
-    /// `importance-sampling`, `importance-em` or `npag`, for a model whose value-only `generic_ode` solves step by
+    /// `--threads`: no result changes by a bit. Taken by `simulate`, by `fit` with
+    /// `importance-sampling`, `importance-em` or `npag`, and by `qsp cohort`, `qsp surrogate-cohort`
+    /// and `qsp simulate --vpop`, for a model whose value-only `generic_ode` solves step by
     /// `tsit45_jet` or `vern7_jet`; any other run, and a program built without a device back end
     /// (the R package), refuses it by name. What a device does not finish is computed here and
     /// counted on stderr.

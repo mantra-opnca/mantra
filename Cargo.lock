@@ -2355,6 +2355,7 @@ dependencies = [
  "mantra-exec",
  "mantra-fit",
  "mantra-model",
+ "mantra-qsp",
  "serde_json",
 ]
 

@@ -353,12 +353,7 @@ pub fn run(
     let plan = package.compile()?;
     check_constraints(&cohort.axes, &cohort.constraints, &plan, &evaluator)?;
     let direct = |range: std::ops::Range<usize>| {
-        mantra_exec::map_outer(
-            mantra_exec::Axis::Candidate,
-            policy.num_threads,
-            range.len(),
-            |k| candidate(cohort, &plan, &evaluator, range.start + k),
-        )
+        crate::cohort::candidates(cohort, &plan, &evaluator, policy, range)
     };
 
     // The pilot trains one process per rule on the simulated candidates' margins.

@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use cudarc::driver::{
     CudaContext, CudaFunction, CudaStream, DeviceRepr, LaunchConfig, PushKernelArg,
@@ -43,6 +44,8 @@ pub struct Device {
     context: Arc<CudaContext>,
     stream: Arc<CudaStream>,
     compiler: &'static crate::nvrtc::Compiler,
+    /// The time spent starting the device and compiling for it.
+    started: Mutex<Duration>,
 }
 
 /// A program compiled for a [`Device`].
@@ -63,6 +66,7 @@ impl Device {
     /// The machine's first device. Loading the runtime is part of this call: a machine without
     /// one gets [`DeviceError::Unavailable`].
     pub fn open() -> Result<Self, DeviceError> {
+        let start = Instant::now();
         // The loader panics where the library is absent; that is an answer here, not a defect.
         // SAFETY: asks the dynamic loader for the driver library and nothing else.
         if !unsafe { cudarc::driver::sys::is_culib_present() } {
@@ -83,6 +87,7 @@ impl Device {
             context,
             stream,
             compiler,
+            started: Mutex::new(start.elapsed()),
         })
     }
 
@@ -106,6 +111,7 @@ impl Device {
 
     /// The kernel `run` of `source`.
     fn load(&self, source: String) -> Result<CudaFunction, DeviceError> {
+        let start = Instant::now();
         // A fused multiply-add rounds once where the engine rounds twice.
         let ptx = self
             .compiler
@@ -115,9 +121,11 @@ impl Device {
             .context
             .load_module(Ptx::from_src(ptx))
             .map_err(|error| failed("loading")(&error))?;
-        module
+        let function = module
             .load_function("run")
-            .map_err(|error| failed("loading")(&error))
+            .map_err(|error| failed("loading")(&error));
+        *self.started.lock().expect("the device's clock") += start.elapsed();
+        function
     }
 
     /// Runs `program` at `points` points; input `i` of point `p` is `inputs[i * points + p]`.
@@ -305,6 +313,11 @@ impl DeviceOdeSolver {
 impl OdeBatchBackend for DeviceOdeSolver {
     fn name(&self) -> String {
         format!("cuda ({})", self.device.name())
+    }
+
+    fn start_seconds(&self) -> f64 {
+        let started = self.device.started.lock().expect("the device's clock");
+        started.as_secs_f64()
     }
 
     fn solve(
