@@ -194,7 +194,7 @@ def qsp(workload, model, draws, rules, work):
         request = {"schema_version": "mantra.qsp-abc-request/v1alpha1", "axes": base["axes"][:4],
                    "distance": {"kind": "scaled_euclidean",
                                 "scales": {"COMPLEX": 1.0, "SIGNAL": 1.0}},
-                   "schedule": {"kind": "fixed", "tolerances": [8.0, 4.0, 2.0]},
+                   "schedule": {"kind": "fixed", "tolerances": [16.0, 11.0, 8.0]},
                    "kernel": {"kind": "gaussian", "covariance_scale": 2.0}, "particles": draws,
                    "max_attempts_per_particle": 2000, "levels": [0.05, 0.5, 0.95], "seed": 5}
     elif workload == "sensitivity":
