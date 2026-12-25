@@ -67,30 +67,30 @@ def command(workload, model, events, draws, work):
         return ["simulate", model, events, "--replicates", str(draws)] + SOLVER
     rules = work / f"{workload}-{draws}.json"
     if workload == "importance":
-        rules.write_text(json.dumps(evaluation(draws)))
+        rules.write_bytes(json.dumps(evaluation(draws)).encode())
         return ["fit", model, events, "--optimizer", "importance-sampling", "--population-objective",
                 "importance-sampling-continuous", "--importance-request", str(rules)] + SOLVER
     if workload == "importance-em":
-        rules.write_text(json.dumps({
+        rules.write_bytes(json.dumps({
             "seed": 304, "draws": draws, "proposal": PROPOSAL, "proposal_scale": 1.0,
             "proposal_policy": {"kind": "mode_curvature"}, "iterations": 3,
             "ascent": {"alpha": 0.25, "beta": 0.25, "gamma": 0.05, "tolerance": 0.01,
                        "growth_divisor": 3, "maximum_draws": draws},
             "conditional_maximization_steps": 1, "failed_subject": "refuse_iteration",
-            "final_evaluation": evaluation(draws)}))
+            "final_evaluation": evaluation(draws)}).encode())
         return ["fit", model, events, "--optimizer", "importance-em", "--population-objective",
                 "importance-sampling-em", "--importance-em-request", str(rules)] + SOLVER
     if workload == "npag":
         effects = random_effects(json.loads(Path(model).read_text()))
-        rules.write_text(json.dumps({
+        rules.write_bytes(json.dumps({
             "box": {"lower": [-1.0] * effects, "upper": [1.0] * effects}, "initial_points": draws,
-            "probes": 8, "grid": {"max_cycles": 3}, "shared": {"update": False}}))
+            "probes": 8, "grid": {"max_cycles": 3}, "shared": {"update": False}}).encode())
         return ["fit", model, events, "--optimizer", "npag", "--population-objective",
                 "discrete-mixing-continuous", "--support-request", str(rules)] + SOLVER
     if workload == "cohort":
         protocol = Path(model).parent / "protocol.json"
-        rules.write_text(json.dumps(cohort(json.loads(Path(model).read_text()),
-                                           json.loads(protocol.read_text()), draws)))
+        rules.write_bytes(json.dumps(cohort(json.loads(Path(model).read_text()),
+                                           json.loads(protocol.read_text()), draws)).encode())
         return ["qsp", "cohort", model, str(protocol), str(rules),
                 "--ledger", str(work / "ledger.ndjson")] + SOLVER
     raise SystemExit(f"no workload `{workload}`")
@@ -170,7 +170,7 @@ def main():
         source = json.loads((directory / "events.json").read_text())
         for subjects in map(int, a.subjects.split(",")):
             events = work / f"{case}-{subjects}.json"
-            events.write_text(json.dumps(population(source, subjects)))
+            events.write_bytes(json.dumps(population(source, subjects)).encode())
             for workload in a.workloads.split(","):
                 for draws in map(int, a.draws.split(",")):
                     if (case, workload, subjects, draws) in known:
@@ -194,7 +194,7 @@ def main():
                     ended = not any("failure" in row[device] for device in ("off", "cuda"))
                     row["cold_ratio"] = row["off"]["seconds"] / row["cuda"]["seconds"] if ended else None
                     row["warm_ratio"] = row["off"]["seconds"] / warm if ended else None
-                    with out.open("a") as handle:
+                    with out.open("a", newline="\n") as handle:
                         handle.write(json.dumps(row) + "\n")
                     print(f"{case[:28]:28} {workload:13} {subjects:5} x {draws:6} off "
                           f"{row['off']['seconds']:8.2f} cuda {row['cuda']['seconds']:8.2f} "

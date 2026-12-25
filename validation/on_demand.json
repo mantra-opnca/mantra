@@ -1285,6 +1285,10 @@
    "class": "record",
    "note": "issue #53: where the Laplace information can stand for the exact marginal's, under the frozen protocol (protocol.json)"
   },
+  "krylov-stage-solves": {
+   "class": "record",
+   "note": "issue #165: operation counts behind the decision to add no Krylov solver"
+  },
   "kernel-program-cost": {
    "class": "record",
    "note": "issue #425: kernel programs against the per-subject functions and the hand-lowered ceiling, under the frozen protocol (protocol.json)"

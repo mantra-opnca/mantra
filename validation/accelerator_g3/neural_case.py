@@ -47,7 +47,7 @@ def write(directory, width, layers):
     directory.mkdir(parents=True, exist_ok=True)
     fixture = ROOT / "fixtures" / "neural_hybrid_ode.model.json"
     model = widen(json.loads(fixture.read_text()), width, layers)
-    (directory / "model.json").write_text(json.dumps(model, indent=1) + "\n")
+    (directory / "model.json").write_bytes((json.dumps(model, indent=1) + "\n").encode())
     shutil.copy(ROOT / "fixtures" / "neural_hybrid_ode.events.json", directory / "events.json")
 
 

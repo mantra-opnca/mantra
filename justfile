@@ -4395,6 +4395,12 @@ tui-terminal:
     python3 validation/scripts/tui_terminal_matrix.py .
     python3 validation/scripts/render_tui.py .
 
+# Issue #165: operations of GMRES against the direct solve of a Rosenbrock step's stages, for a field and for a
+# dense network of 16 to 512 states (about 20 seconds; counts, not times).
+krylov-stage-solves:
+    python3 validation/scripts/krylov_stage_solves.py .
+    python3 validation/scripts/render_krylov_stage_solves.py .
+
 # Issue #425 (tier X, research), on demand: kernel programs, and the same programs with their steps compiled by
 # Cranelift (mantra-kernel-jit), against the engine's per-subject functions, the first-order lane passes and the
 # #88 spike's hand-lowered kernel on the 300-subject sparse study, under validation/kernel_program/protocol.json;

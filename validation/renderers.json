@@ -197,6 +197,14 @@
   ]
  },
  {
+  "script": "render_krylov_stage_solves.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/krylov_stage_solves/reports/krylov_stage_solves.json"
+  ]
+ },
+ {
   "script": "render_neural_fit_scaling.py",
   "args": [],
   "write": true,
