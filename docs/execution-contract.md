@@ -488,6 +488,12 @@ machine's first CUDA device. It is runtime policy, like `--threads`: the output 
   simulation from 32,768 for the larger of two models and never for the smaller. A QSP cohort was
   slower at every size, and importance EM gained nothing, its time being in the M-step's
   derivative solves. The page gives every cell and what a faster card could change at most.
+- **What later code gave, not yet a recorded study** (issue #480; the same card and host, warm, best
+  of two, one model each). For the myelosuppression model a draw bank was 1.4 times as fast at 2,048
+  items, 4.4 at 32,768 and 5.8 at 262,144; a held-out density 2.5 at 8,192 and 7.3 at 524,288; a
+  posterior predictive simulation 0.9 at 1,024, 2.0 at 8,192 and 2.8 at 65,536. For the QSP example
+  a cohort, a surrogate cohort, ABC, a sensitivity design and a cost search were between 0.6 and 1.5
+  times as fast: slower below about 10,000 items, or 140,000 for ABC, and never twice as fast.
 
 `mantra-kernel-cuda` is the one crate that depends on a device runtime, under the same fence as
 the code generator. NVIDIA devices only: nothing here is a portable device path.
