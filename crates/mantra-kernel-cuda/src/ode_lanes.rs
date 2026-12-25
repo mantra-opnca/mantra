@@ -83,7 +83,8 @@ pub fn pack(problem: &OdeBatchProblem, lanes: &OdeLanes, range: std::ops::Range<
                     amount,
                 } => (1, compartment, 0, amount),
                 OdeOperation::Rate { compartment, rate } => (2, compartment, 0, rate),
-                OdeOperation::Leaf { leaf, value } => (3, leaf, 0, value),
+                // The leaf's first number: a constant's derivatives stay the zeros they are.
+                OdeOperation::Leaf { leaf, value } => (3, leaf * problem.entries, 0, value),
             };
             Op {
                 kind,

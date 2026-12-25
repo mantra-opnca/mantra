@@ -12,13 +12,14 @@ use std::sync::Arc;
 
 use host_c::HostCompiler;
 use mantra_model::GenericOdeSolverMethod;
+use ode_items::Pass;
 
-fn hold(name: &'static str, method: GenericOdeSolverMethod) {
+fn hold(name: &'static str, method: GenericOdeSolverMethod, pass: Pass) {
     let backend = Arc::new(HostCompiler {
         name,
         ..Default::default()
     });
-    let outcomes = ode_items::outcomes(backend, method, 3, 4);
+    let outcomes = ode_items::outcomes(backend, method, pass, 3, 4);
     let mut solved = 0;
     for outcome in &outcomes {
         println!(
@@ -33,10 +34,24 @@ fn hold(name: &'static str, method: GenericOdeSolverMethod) {
 
 #[test]
 fn tsit45_in_the_generated_source_gives_the_engine_s_bits() {
-    hold("tsit45", GenericOdeSolverMethod::Tsit45Jet);
+    hold("tsit45", GenericOdeSolverMethod::Tsit45Jet, Pass::Value);
 }
 
 #[test]
 fn vern7_in_the_generated_source_gives_the_engine_s_bits() {
-    hold("vern7", GenericOdeSolverMethod::Vern7Jet);
+    hold("vern7", GenericOdeSolverMethod::Vern7Jet, Pass::Value);
+}
+
+#[test]
+fn tsit45_s_second_order_passes_are_the_engine_s_bits() {
+    let method = GenericOdeSolverMethod::Tsit45Jet;
+    hold("tsit45-eta", method, Pass::Eta);
+    hold("tsit45-joint", method, Pass::Joint);
+}
+
+#[test]
+fn vern7_s_second_order_passes_are_the_engine_s_bits() {
+    let method = GenericOdeSolverMethod::Vern7Jet;
+    hold("vern7-eta", method, Pass::Eta);
+    hold("vern7-joint", method, Pass::Joint);
 }

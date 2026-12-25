@@ -12841,23 +12841,17 @@ fn solve_ode_segment_second_order(
                 .expect("single target produces one result")
         }
         GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
-            crate::tsit45_jet::drive_second_order(
-                crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
-                tolerances.affine_split,
+            explicit_second_order_run(
+                method,
+                ode,
                 plan,
-                &compartment_ids,
+                state,
                 fixed,
                 random,
                 smooth,
-                &infusion_rates,
-                state.compartments.clone(),
-                state.time,
                 &[target],
-                rtol,
-                &tolerances.atol_for_states(&ode.compartments)?,
+                tolerances,
                 order,
-                tolerances.step_budget,
-                None,
             )?
             .into_iter()
             .next()
@@ -12871,6 +12865,68 @@ fn solve_ode_segment_second_order(
         transit_history: transit_history.clone(),
         time: target,
     })
+}
+
+/// A second-order solve under `tsit45_jet` or `vern7_jet`: the states a back end solved these
+/// inputs to (issue #480), where a batch of this order is in force, and the jet stepper's
+/// otherwise.
+#[allow(clippy::too_many_arguments)]
+fn explicit_second_order_run(
+    method: GenericOdeSolverMethod,
+    ode: &CompiledOdeComponent,
+    plan: &ExecutableModelPlan,
+    state: &OdeStateSecondOrder,
+    fixed: &BTreeMap<SemanticId, SecondOrderDual>,
+    random: &BTreeMap<SemanticId, SecondOrderDual>,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    targets: &[f64],
+    tolerances: Integration,
+    order: telemetry::SolveOrder,
+) -> Result<Vec<Vec<SecondOrderDual>>> {
+    use crate::explicit_flat::FlatJet;
+    let atol = tolerances.atol_for_states(&ode.compartments)?;
+    if smooth.is_empty() && !tolerances.affine_split {
+        if let Some(states) = crate::ode_batch::solved(&crate::ode_batch::Solve {
+            method,
+            relative_tolerance: tolerances.rtol,
+            absolute_tolerances: &atol,
+            step_budget: tolerances.step_budget,
+            plan,
+            fixed,
+            random,
+            start: &state.compartments,
+            rates: &state.infusion_rates,
+            time: state.time,
+            targets,
+        }) {
+            let shape = state.compartments[0].flat_shape();
+            let entries = SecondOrderDual::shape_entries(&shape);
+            let jets = |numbers: &Vec<f64>| {
+                let jets = numbers.chunks_exact(entries);
+                jets.map(|jet| SecondOrderDual::from_flat(&shape, jet))
+                    .collect()
+            };
+            return states.map(|states| states.iter().map(jets).collect());
+        }
+    }
+    crate::tsit45_jet::drive_second_order(
+        crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
+        tolerances.affine_split,
+        plan,
+        &ode.compartments,
+        fixed,
+        random,
+        smooth,
+        &state.infusion_rates,
+        state.compartments.clone(),
+        state.time,
+        targets,
+        tolerances.rtol,
+        &atol,
+        order,
+        tolerances.step_budget,
+        None,
+    )
 }
 
 /// Batches every consecutive no-discontinuity target (`targets`, sorted ascending, all `>=
@@ -12972,23 +13028,17 @@ fn solve_ode_run_second_order(
                 tolerances.step_budget,
             )?
         } else {
-            crate::tsit45_jet::drive_second_order(
-                crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
-                tolerances.affine_split,
+            explicit_second_order_run(
+                method,
+                ode,
                 plan,
-                &ode.compartments,
+                state,
                 fixed,
                 random,
                 &BTreeMap::new(),
-                &state.infusion_rates,
-                state.compartments.clone(),
-                base_time,
                 remaining_targets,
-                tolerances.rtol,
-                &atol,
+                tolerances,
                 order,
-                tolerances.step_budget,
-                None,
             )?
         };
         return Ok(std::iter::repeat_n(state.clone(), at_start)

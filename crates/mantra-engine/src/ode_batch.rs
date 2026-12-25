@@ -14,6 +14,10 @@
 //! ([`crate::explicit_flat`]'s, per lane), and an item it does not finish is solved by the
 //! engine, which says why where it fails too.
 //!
+//! A batch's solves are of one order ([`OdeBatchOrder`]): the values alone, or the values with their
+//! gradient and Hessian, which is one second-order pass of the engine ([`batched_of_order`]). Either
+//! way a lane's steps are chosen by its values, as the engine's drive chooses them.
+//!
 //! A plan or a subject is refused by name ([`OdeBatchRefusal`]) where its solves depend on more
 //! than the item's leaves, its start and a schedule every item of the subject shares.
 
@@ -25,11 +29,12 @@ use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::lanes::recorded::{ScalarProgram, ScalarScratch};
 use mantra_model::{
     CompiledComponent, CompiledGenericOdeDosing, ExecutableModelPlan, ForwardValue,
-    GenericOdeSolverMethod, GenericOdeSolverPolicy, TapeIdentity,
+    GenericOdeSolverMethod, GenericOdeSolverPolicy, SecondOrderDual, TapeIdentity,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
 pub use crate::explicit_flat::ExplicitTableau;
+use crate::explicit_flat::FlatJet;
 
 /// Why a plan or a subject has no batched solve.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,6 +53,48 @@ impl std::fmt::Display for OdeBatchRefusal {
     }
 }
 
+/// What a batch's solves carry with each amount.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OdeBatchOrder {
+    Value,
+    /// The gradient and the full Hessian over `width` coordinates.
+    Second {
+        width: usize,
+    },
+}
+
+impl OdeBatchOrder {
+    /// The second-order pass over the random effects: a mode search's.
+    pub fn over_eta(plan: &ExecutableModelPlan) -> Self {
+        Self::Second {
+            width: plan.eta_ids.len(),
+        }
+    }
+
+    /// The second-order pass over the fixed parameters and the random effects:
+    /// [`crate::observation_nll_joint_gradient_hessian`]'s.
+    pub fn joint(plan: &ExecutableModelPlan) -> Self {
+        Self::Second {
+            width: plan.fixed_parameter_ids.len() + plan.eta_ids.len(),
+        }
+    }
+
+    /// The numbers of one amount, laid out as [`FlatJet`] lays out the engine's own.
+    pub fn entries(self) -> usize {
+        match self {
+            Self::Value => 1,
+            Self::Second { width } => 1 + width + width * width,
+        }
+    }
+
+    fn method(self, solver: &GenericOdeSolverPolicy) -> GenericOdeSolverMethod {
+        match self {
+            Self::Value => solver.value_only,
+            Self::Second { .. } => solver.second_order,
+        }
+    }
+}
+
 /// The equations every lane of a batch solves.
 #[derive(Debug, Clone)]
 pub struct OdeBatchProblem {
@@ -57,12 +104,14 @@ pub struct OdeBatchProblem {
     /// Recorded right-hand sides, one per path met: an arm whose guards hold gives the walk's
     /// bits, and a lane none of them holds for is not this back end's.
     pub arms: Vec<ScalarProgram>,
-    /// An arm's inputs before its state: the tape's fixed and random leaves, `entries` each.
+    /// An arm's inputs before its state: the numbers of the tape's fixed and random leaves,
+    /// `entries` each.
     pub leaves: usize,
     /// The compartment of each state leaf an arm reads after them.
     pub state_compartments: Vec<usize>,
     pub compartments: usize,
-    /// Numbers held per compartment: its amount, then its derivatives.
+    pub order: OdeBatchOrder,
+    /// `order`'s numbers per compartment: its amount, then its derivatives.
     pub entries: usize,
     pub method: GenericOdeSolverMethod,
     pub pair: ExplicitTableau,
@@ -80,7 +129,7 @@ pub enum OdeOperation {
     Jump { compartment: usize, amount: f64 },
     /// Sets the constant inflow into a compartment.
     Rate { compartment: usize, rate: f64 },
-    /// Sets one of the lane's leaves: a covariate's step.
+    /// Sets the value of one of the lane's leaves, a constant: a covariate's step.
     Leaf { leaf: usize, value: f64 },
 }
 
@@ -187,16 +236,51 @@ fn under<R>(active: Active, work: impl FnOnce() -> R) -> (R, Option<Active>) {
     (result, left)
 }
 
-/// A value-only solve as [`crate::ode`] is about to run it.
-pub(crate) struct Solve<'a> {
+/// A carrier [`crate::ode`] solves in: the order it is batched at and its numbers there.
+pub(crate) trait BatchedJet: Sized {
+    /// The order of a solve in this carrier, whose jets all have the shape of `one`.
+    fn order(one: &Self) -> OdeBatchOrder;
+    /// Appends the jet's numbers at `order`; `false` where it has not that order's shape.
+    fn push(&self, order: OdeBatchOrder, out: &mut Vec<f64>) -> bool;
+}
+
+/// A value-only solve's carrier, whatever derivatives it was handed: the solve reads none.
+impl BatchedJet for ForwardValue {
+    fn order(_: &Self) -> OdeBatchOrder {
+        OdeBatchOrder::Value
+    }
+
+    fn push(&self, _: OdeBatchOrder, out: &mut Vec<f64>) -> bool {
+        out.push(self.value);
+        true
+    }
+}
+
+impl BatchedJet for SecondOrderDual {
+    fn order(one: &Self) -> OdeBatchOrder {
+        OdeBatchOrder::Second {
+            width: one.gradient.len(),
+        }
+    }
+
+    fn push(&self, order: OdeBatchOrder, out: &mut Vec<f64>) -> bool {
+        let from = out.len();
+        out.resize(from + Self::shape_entries(&self.flat_shape()), 0.0);
+        self.write_entries(&mut out[from..], &mut Vec::new());
+        Self::order(self) == order
+    }
+}
+
+/// A solve as [`crate::ode`] is about to run it.
+pub(crate) struct Solve<'a, T> {
     pub(crate) method: GenericOdeSolverMethod,
     pub(crate) relative_tolerance: f64,
     pub(crate) absolute_tolerances: &'a [f64],
     pub(crate) step_budget: usize,
     pub(crate) plan: &'a ExecutableModelPlan,
-    pub(crate) fixed: &'a BTreeMap<SemanticId, ForwardValue>,
-    pub(crate) random: &'a BTreeMap<SemanticId, ForwardValue>,
-    pub(crate) start: &'a [ForwardValue],
+    pub(crate) fixed: &'a BTreeMap<SemanticId, T>,
+    pub(crate) random: &'a BTreeMap<SemanticId, T>,
+    pub(crate) start: &'a [T],
     pub(crate) rates: &'a [f64],
     pub(crate) time: f64,
     pub(crate) targets: &'a [f64],
@@ -207,7 +291,14 @@ fn same(a: impl Iterator<Item = f64>, b: &[f64]) -> bool {
         .eq(b.iter().map(|value| value.to_bits()))
 }
 
-impl Solve<'_> {
+impl<T: BatchedJet> Solve<'_, T> {
+    /// Whether this is a solve of the problem's order: another order's is no part of the batch.
+    fn is_ordered_as(&self, problem: &OdeBatchProblem) -> bool {
+        self.start
+            .first()
+            .is_some_and(|one| T::order(one) == problem.order)
+    }
+
     fn is_of(&self, problem: &OdeBatchProblem) -> bool {
         self.plan.ode_tape_identity() == Some(problem.tape)
             && self.method == problem.method
@@ -219,49 +310,66 @@ impl Solve<'_> {
             )
     }
 
-    /// The tape's leaves in its own order; `None` where one is not given.
-    fn leaves(&self) -> Option<Vec<f64>> {
+    fn start(&self, order: OdeBatchOrder) -> Option<Vec<f64>> {
+        let mut out = Vec::with_capacity(self.start.len() * order.entries());
+        let shaped = self.start.iter().all(|one| one.push(order, &mut out));
+        shaped.then_some(out)
+    }
+
+    /// The numbers of the tape's leaves in its own order; `None` where one is not given or has
+    /// another shape.
+    fn leaves(&self, order: OdeBatchOrder) -> Option<Vec<f64>> {
         let (fixed, random, _) = self.plan.ode_tape_leaf_ids()?;
-        let value = |map: &BTreeMap<SemanticId, ForwardValue>, id: &SemanticId| match map.get(id) {
-            Some(value) => Some(value.value),
-            // An unset dose-input slot is no input (issue #197).
-            None => mantra_model::is_dose_input_slot(id).then_some(0.0),
-        };
-        fixed
-            .iter()
-            .map(|id| value(self.fixed, id))
-            .chain(random.iter().map(|id| value(self.random, id)))
-            .collect()
+        let mut out = Vec::with_capacity((fixed.len() + random.len()) * order.entries());
+        for (ids, map) in [(fixed, self.fixed), (random, self.random)] {
+            for id in ids {
+                match map.get(id) {
+                    Some(one) if one.push(order, &mut out) => {}
+                    // An unset dose-input slot is no input (issue #197).
+                    None if mantra_model::is_dose_input_slot(id) => {
+                        out.resize(out.len() + order.entries(), 0.0);
+                    }
+                    _ => return None,
+                }
+            }
+        }
+        Some(out)
     }
 }
 
 /// The states of `solve` at its targets where a back end holds them. `Err` stops a pass whose
-/// first solve is all that is asked of it; its result is never read.
-pub(crate) fn solved(solve: &Solve<'_>) -> Option<Result<Vec<Vec<f64>>>> {
+/// first solve is all that is asked of it; its result is never read. A state is its
+/// compartments' numbers in turn, at the solve's own order.
+pub(crate) fn solved<T: BatchedJet>(solve: &Solve<'_, T>) -> Option<Result<Vec<Vec<f64>>>> {
     ACTIVE.with(|active| {
         let mut active = active.borrow_mut();
         match active.as_mut()? {
             Active::Capture(problem, captured) => {
-                if !solve.is_of(problem) {
+                if !solve.is_ordered_as(problem) || !solve.is_of(problem) {
                     return None;
                 }
                 *captured = Some(Captured {
-                    leaves: solve.leaves()?,
-                    start: solve.start.iter().map(|value| value.value).collect(),
+                    leaves: solve.leaves(problem.order)?,
+                    start: solve.start(problem.order)?,
                     time: solve.time,
                 });
                 Some(Err(MantraError::Numerical(
                     "the pass was stopped at its first solve".into(),
                 )))
             }
-            Active::Replay(replay) if replay.differs.is_some() => None,
+            Active::Replay(replay)
+                if replay.differs.is_some() || !solve.is_ordered_as(&replay.problem) =>
+            {
+                None
+            }
             Active::Replay(replay) => replay.take(solve).map(Ok),
         }
     })
 }
 
 impl Replay {
-    fn take(&mut self, solve: &Solve<'_>) -> Option<Vec<Vec<f64>>> {
+    fn take<T: BatchedJet>(&mut self, solve: &Solve<'_, T>) -> Option<Vec<Vec<f64>>> {
+        let (order, entries) = (self.problem.order, self.problem.entries);
         let (first, count) = loop {
             let operation = *self.schedule.operations.get(self.operation)?;
             self.operation += 1;
@@ -269,9 +377,14 @@ impl Replay {
                 OdeOperation::Jump {
                     compartment,
                     amount,
-                } => self.state[compartment] += amount,
+                } => {
+                    // A constant's derivatives are zeros, and are added as the engine adds them.
+                    let of = &mut self.state[compartment * entries..(compartment + 1) * entries];
+                    of[0] += amount;
+                    of[1..].iter_mut().for_each(|one| *one += 0.0);
+                }
                 OdeOperation::Rate { compartment, rate } => self.rates[compartment] = rate,
-                OdeOperation::Leaf { leaf, value } => self.leaves[leaf] = value,
+                OdeOperation::Leaf { leaf, value } => self.leaves[leaf * entries] = value,
                 OdeOperation::Solve { first, count } => break (first, count),
             }
         };
@@ -284,10 +397,13 @@ impl Replay {
             Some("times")
         } else if !same(solve.rates.iter().copied(), &self.rates) {
             Some("inflows")
-        } else if !same(solve.start.iter().map(|value| value.value), &self.state) {
+        } else if !solve
+            .start(order)
+            .is_some_and(|start| same(start.into_iter(), &self.state))
+        {
             Some("start")
         } else if !solve
-            .leaves()
+            .leaves(order)
             .is_some_and(|leaves| same(leaves.into_iter(), &self.leaves))
         {
             Some("leaves")
@@ -298,7 +414,7 @@ impl Replay {
             self.differs = differs;
             return None;
         }
-        let width = self.problem.compartments;
+        let width = self.problem.compartments * entries;
         let out: Vec<Vec<f64>> = (first..first + count)
             .map(|at| self.states[at * width..(at + 1) * width].to_vec())
             .collect();
@@ -504,16 +620,31 @@ impl OdeSchedule {
 fn problem(
     plan: &ExecutableModelPlan,
     solver: &GenericOdeSolverPolicy,
+    order: OdeBatchOrder,
 ) -> std::result::Result<OdeBatchProblem, OdeBatchRefusal> {
     let refused = |why: &str| Err(OdeBatchRefusal::Plan(why.into()));
     let CompiledComponent::GenericOde(ode) = &plan.kernel else {
         return refused("the plan has no generic_ode component");
     };
-    let Some(pair) = crate::tsit45_jet::ExplicitPair::of(solver.value_only) else {
-        return refused(
-            "the value-only ODE method is not an explicit pair a batch steps (tsit45_jet, vern7_jet)",
-        );
+    let method = order.method(solver);
+    let Some(pair) = crate::tsit45_jet::ExplicitPair::of(method) else {
+        return refused(match order {
+            OdeBatchOrder::Value => {
+                "the value-only ODE method is not an explicit pair a batch steps (tsit45_jet, vern7_jet)"
+            }
+            OdeBatchOrder::Second { .. } => {
+                "the second-order ODE method is not an explicit pair a batch steps (tsit45_jet, vern7_jet)"
+            }
+        });
     };
+    if let OdeBatchOrder::Second { width } = order {
+        use crate::kernel_program::tape_program::MAX_WIDTH;
+        if !(1..=MAX_WIDTH).contains(&width) {
+            return Err(OdeBatchRefusal::Plan(format!(
+                "a second-order solve over {width} coordinates is not batched (1 to {MAX_WIDTH})"
+            )));
+        }
+    }
     if plan.has_delays()
         || ode.algebraic.is_some()
         || !matches!(ode.dosing, CompiledGenericOdeDosing::Direct { .. })
@@ -543,11 +674,12 @@ fn problem(
     Ok(OdeBatchProblem {
         tape,
         arms: Vec::new(),
-        leaves: fixed.len() + random.len(),
+        leaves: (fixed.len() + random.len()) * order.entries(),
         state_compartments,
         compartments: ode.compartments.len(),
-        entries: 1,
-        method: solver.value_only,
+        order,
+        entries: order.entries(),
+        method,
         pair: pair.tableau().clone(),
         relative_tolerance: integration.rtol,
         absolute_tolerances: integration
@@ -559,6 +691,9 @@ fn problem(
 
 /// The most paths of a right-hand side a batch records. A lane on another is the engine's.
 const MAX_ARMS: usize = 16;
+
+/// The numbers of lanes' states one turn of a second-order batch holds (1 GiB).
+const NUMBERS_HELD: usize = 1 << 27;
 
 /// What became of a batch's items. Every item is in exactly one count.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -601,15 +736,26 @@ impl OdeBatch {
         plan: &ExecutableModelPlan,
         solver: &GenericOdeSolverPolicy,
     ) -> std::result::Result<Self, OdeBatchRefusal> {
+        Self::of_order(backend, plan, solver, OdeBatchOrder::Value)
+    }
+
+    /// The batched solves of a pass at `order`.
+    pub fn of_order(
+        backend: Arc<dyn OdeBatchBackend>,
+        plan: &ExecutableModelPlan,
+        solver: &GenericOdeSolverPolicy,
+        order: OdeBatchOrder,
+    ) -> std::result::Result<Self, OdeBatchRefusal> {
         Ok(Self {
             backend,
-            problem: Mutex::new(Arc::new(problem(plan, solver)?)),
+            problem: Mutex::new(Arc::new(problem(plan, solver, order)?)),
         })
     }
 
     /// `work` of every item, in order: `items` names each one's subject among `subjects`, each
-    /// beside the plan its items are evaluated under, and `work` runs that subject's value pass (one [`crate::observation_nll_at_eta`], or one
-    /// simulation) under the plan and the solver policy this batch was made for, on the calling
+    /// beside the plan its items are evaluated under, and `work` runs one pass of that subject at
+    /// the batch's order (one [`crate::observation_nll_at_eta`], one simulation, or one
+    /// second-order pass) under the plan and the solver policy this batch was made for, on the calling
     /// thread. The results are `work`'s own whatever the back end does. A subject with no batched
     /// solve is the engine's, with the refusal as its reason.
     pub fn evaluate<R: Send>(
@@ -707,7 +853,8 @@ impl OdeBatch {
                     LaneEnd::Unfinished(why) => outcomes[item] = Some(Err(why.into())),
                     LaneEnd::NoArm { state, operation } => {
                         let schedule = schedules[items[item]].as_ref().expect("a lane's schedule");
-                        let leaves = leaves_in(schedule, operation, &lane(item).leaves);
+                        let leaves =
+                            leaves_in(schedule, operation, &lane(item).leaves, problem.entries);
                         if self.answered(&problem, known, &leaves, &state)
                             || self.record_arm(
                                 subjects[items[item]].0,
@@ -813,9 +960,14 @@ impl OdeBatch {
             return false;
         };
         let inputs = arm_inputs(problem, leaves, state);
-        let (fixed, rest) = inputs.split_at(fixed.len());
+        let (fixed, rest) = inputs.split_at(fixed.len() * problem.entries);
         let (random, state) = rest.split_at(problem.leaves - fixed.len());
-        let recorded = plan.ode_tape_record(0, fixed, random, state);
+        let recorded = match problem.order {
+            OdeBatchOrder::Value => plan.ode_tape_record(0, fixed, random, state),
+            OdeBatchOrder::Second { width } => {
+                plan.ode_tape_record_second_order(width, fixed, random, state)
+            }
+        };
         match recorded {
             // A recording that does not answer where it was made would be asked for forever.
             Ok((arm, _)) if problem.arms.len() < MAX_ARMS && answers(&arm, &inputs) => {
@@ -834,27 +986,31 @@ fn answers(arm: &ScalarProgram, inputs: &[f64]) -> bool {
 
 /// An arm's inputs: the leaves, then the states in the tape's order.
 fn arm_inputs(problem: &OdeBatchProblem, leaves: &[f64], state: &[f64]) -> Vec<f64> {
-    let states = problem.state_compartments.iter().map(|&at| state[at]);
-    leaves.iter().copied().chain(states).collect()
+    let entries = problem.entries;
+    let states = problem.state_compartments.iter();
+    let states = states.flat_map(|&at| &state[at * entries..(at + 1) * entries]);
+    leaves.iter().chain(states).copied().collect()
 }
 
 /// A lane's leaves in `operation` of its schedule, from those of its first solve.
-fn leaves_in(schedule: &OdeSchedule, operation: usize, first: &[f64]) -> Vec<f64> {
+fn leaves_in(schedule: &OdeSchedule, operation: usize, first: &[f64], entries: usize) -> Vec<f64> {
     let mut leaves = first.to_vec();
     for operation in &schedule.operations[..operation] {
         if let OdeOperation::Leaf { leaf, value } = *operation {
-            leaves[leaf] = value;
+            leaves[leaf * entries] = value;
         }
     }
     leaves
 }
 
+type BatchKey = (TapeIdentity, GenericOdeSolverPolicy, OdeBatchOrder);
+
 /// A back end installed for the work of a run, with what it was asked and did. Reached as task
 /// context, so the work's own code names no device.
 pub struct Installed {
     backend: Arc<dyn OdeBatchBackend>,
-    /// One batch per right-hand side and solver options: their arms are kept across calls.
-    batches: Mutex<Vec<(TapeIdentity, GenericOdeSolverPolicy, Arc<OdeBatch>)>>,
+    /// One batch per right-hand side, solver options and order: their arms are kept across calls.
+    batches: Mutex<Vec<(BatchKey, Arc<OdeBatch>)>>,
     report: Mutex<OdeBatchReport>,
 }
 
@@ -890,8 +1046,9 @@ impl Installed {
         &self,
         plan: &ExecutableModelPlan,
         solver: &GenericOdeSolverPolicy,
+        order: OdeBatchOrder,
     ) -> Result<Arc<OdeBatch>> {
-        self.batch(plan, solver).map_err(|refusal| {
+        self.batch(plan, solver, order).map_err(|refusal| {
             MantraError::Unsupported(format!(
                 "{} does not run this model: {refusal}",
                 self.name()
@@ -903,24 +1060,26 @@ impl Installed {
         &self,
         plan: &ExecutableModelPlan,
         solver: &GenericOdeSolverPolicy,
+        order: OdeBatchOrder,
     ) -> std::result::Result<Arc<OdeBatch>, OdeBatchRefusal> {
-        let tape = plan.ode_tape_identity();
+        let key = plan.ode_tape_identity().map(|tape| (tape, *solver, order));
         let mut batches = self.batches.lock().expect("the batches");
         let known = batches
             .iter()
-            .find(|(identity, policy, _)| Some(*identity) == tape && policy == solver);
-        if let Some((_, _, batch)) = known {
+            .find(|(known, _)| Some(known) == key.as_ref());
+        if let Some((_, batch)) = known {
             return Ok(Arc::clone(batch));
         }
-        let batch = Arc::new(OdeBatch::new(Arc::clone(&self.backend), plan, solver)?);
-        if let Some(tape) = tape {
-            batches.push((tape, *solver, Arc::clone(&batch)));
+        let backend = Arc::clone(&self.backend);
+        let batch = Arc::new(OdeBatch::of_order(backend, plan, solver, order)?);
+        if let Some(key) = key {
+            batches.push((key, Arc::clone(&batch)));
         }
         Ok(batch)
     }
 }
 
-/// `work` of every item in order (see [`OdeBatch::evaluate`]), at the back end of the run where
+/// `work` of every item, a value pass each, in order (see [`OdeBatch::evaluate`]), at the back end of the run where
 /// one is installed and otherwise on the threads of the current region. A plan the installed
 /// back end has no form of is refused by name, never run elsewhere in silence.
 pub fn batched<R: Send>(
@@ -930,22 +1089,59 @@ pub fn batched<R: Send>(
     items: &[usize],
     work: impl Fn(usize) -> R + Sync + Send,
 ) -> Result<Vec<R>> {
+    batched_of_order(axis, solver, OdeBatchOrder::Value, subjects, items, work)
+}
+
+/// [`batched`] of passes at `order`.
+pub fn batched_of_order<R: Send>(
+    axis: impl Into<mantra_exec::Axes>,
+    solver: &GenericOdeSolverPolicy,
+    order: OdeBatchOrder,
+    subjects: &[(&ExecutableModelPlan, &SubjectEvents)],
+    items: &[usize],
+    work: impl Fn(usize) -> R + Sync + Send,
+) -> Result<Vec<R>> {
     let installed = mantra_exec::context::<Installed>();
     let (Some(installed), Some((plan, _))) = (installed, subjects.first()) else {
         let indices: Vec<usize> = (0..items.len()).collect();
         return Ok(mantra_exec::map(axis, &indices, |&item| work(item)));
     };
-    let batch = installed.taken(plan, solver)?;
-    let (results, report) = batch.evaluate(subjects, items, work);
-    installed.report.lock().expect("the report").add(&report);
+    let batch = installed.taken(plan, solver, order)?;
+    // A second-order lane's states are many numbers, and every lane's are held until its item is
+    // evaluated: the items go in turns that hold a bounded count. A value batch goes whole.
+    let turn = match order {
+        OdeBatchOrder::Value => items.len(),
+        OdeBatchOrder::Second { .. } => {
+            let problem = batch.problem.lock().expect("the batch's problem").clone();
+            let times = subjects.iter().map(|(_, subject)| subject.events.len());
+            let longest = times.max().unwrap_or(0) + 1;
+            NUMBERS_HELD / (longest * problem.compartments * problem.entries)
+        }
+    };
+    let mut results = Vec::with_capacity(items.len());
+    for (at, turn_items) in items.chunks(turn.max(1)).enumerate() {
+        let from = at * turn.max(1);
+        let (found, report) = batch.evaluate(subjects, turn_items, |item| work(from + item));
+        installed.report.lock().expect("the report").add(&report);
+        results.extend(found);
+    }
     Ok(results)
 }
 
 /// Refuses by name a plan or solver the installed back end has no form of, before any work: what
 /// [`batched`] would say at its first batch. Nothing is refused where none is installed.
 pub fn check(plan: &ExecutableModelPlan, solver: &GenericOdeSolverPolicy) -> Result<()> {
+    check_of_order(plan, solver, OdeBatchOrder::Value)
+}
+
+/// [`check`] of passes at `order`: what [`batched_of_order`] would say.
+pub fn check_of_order(
+    plan: &ExecutableModelPlan,
+    solver: &GenericOdeSolverPolicy,
+    order: OdeBatchOrder,
+) -> Result<()> {
     match mantra_exec::context::<Installed>() {
-        Some(installed) => installed.taken(plan, solver).map(|_| ()),
+        Some(installed) => installed.taken(plan, solver, order).map(|_| ()),
         None => Ok(()),
     }
 }

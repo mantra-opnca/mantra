@@ -2,7 +2,8 @@
 //! interpreter, bit for bit.
 //!
 //! `gate ode SUBJECTS DRAWS` runs the example library's batched `generic_ode` items on the device
-//! against the engine's own, and times both.
+//! against the engine's own, and times both; `ode-eta` and `ode-joint` run second-order passes, over
+//! the random effects and over the fixed parameters with them.
 //!
 //! `gate values SUBJECTS DRAWS DOSES` runs whole one-compartment items (issue #480) of synthetic
 //! subjects with about a dose a day at irregular times, against the engine's own on every thread,
@@ -34,14 +35,14 @@ fn open() -> Device {
     })
 }
 
-fn ode(subjects: usize, draws: usize) {
+fn ode(pass: ode_items::Pass, subjects: usize, draws: usize) {
     let solver = Arc::new(DeviceOdeSolver::new(open()));
     let (mut solved, mut different) = (0, 0);
     for (pair, method) in [
         ("tsit45_jet", GenericOdeSolverMethod::Tsit45Jet),
         ("vern7_jet", GenericOdeSolverMethod::Vern7Jet),
     ] {
-        for outcome in ode_items::outcomes(solver.clone(), method, subjects, draws) {
+        for outcome in ode_items::outcomes(solver.clone(), method, pass, subjects, draws) {
             different += outcome.different;
             let on_device = outcome.report.as_ref().map_or(0, |report| report.solved);
             solved += on_device;
@@ -248,8 +249,14 @@ fn main() {
             .map_or(otherwise, |text| text.parse().expect("a count"))
     };
     let (points, part, parts) = (number(1, 1000), number(2, 0), number(3, 1));
-    if arguments.first().is_some_and(|mode| mode == "ode") {
-        return ode(points, number(2, 64));
+    let pass = match arguments.first().map(String::as_str) {
+        Some("ode") => Some(ode_items::Pass::Value),
+        Some("ode-eta") => Some(ode_items::Pass::Eta),
+        Some("ode-joint") => Some(ode_items::Pass::Joint),
+        _ => None,
+    };
+    if let Some(pass) = pass {
+        return ode(pass, points, number(2, 64));
     }
     if arguments.first().is_some_and(|mode| mode == "values") {
         return values(points, number(2, 64), number(3, 365));
