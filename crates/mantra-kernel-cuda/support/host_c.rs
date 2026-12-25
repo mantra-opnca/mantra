@@ -26,6 +26,36 @@ type Run = unsafe extern "C" fn(
     i32,
 );
 
+/// The address of the function `run` that this machine's C compiler makes of `source`; `name`
+/// keeps its files apart from another test's.
+pub fn compiled(source: &str, name: &str) -> usize {
+    let stem = std::env::temp_dir().join(format!("mantra-host-{name}-{}", std::process::id()));
+    let (text, library) = (stem.with_extension("c"), stem.with_extension("so"));
+    std::fs::write(&text, source).unwrap();
+    let status = std::process::Command::new("cc")
+        .args([
+            "-std=c99",
+            "-O1",
+            "-ffp-contract=off",
+            "-w",
+            "-shared",
+            "-fPIC",
+            "-o",
+        ])
+        .arg(&library)
+        .arg(&text)
+        .arg("-lm")
+        .status()
+        .unwrap();
+    assert!(status.success(), "{} did not compile", text.display());
+    let path = CString::new(library.to_str().unwrap()).unwrap();
+    // SAFETY: loads the library just built and looks up the one function it exports.
+    let run = unsafe { dlsym(dlopen(path.as_ptr(), 2), c"run".as_ptr()) };
+    assert!(!run.is_null());
+    let _ = (std::fs::remove_file(&text), std::fs::remove_file(&library));
+    run as usize
+}
+
 /// The solver as a shared library per problem.
 #[derive(Default)]
 pub struct HostCompiler {
@@ -45,37 +75,9 @@ impl HostCompiler {
         );
         let mut kernels = self.kernels.lock().unwrap();
         let count = kernels.len();
-        let address = *kernels.entry(source).or_insert_with_key(|source| {
-            let stem = std::env::temp_dir().join(format!(
-                "mantra-host-ode-{}-{}-{count}",
-                self.name,
-                std::process::id()
-            ));
-            let (text, library) = (stem.with_extension("c"), stem.with_extension("so"));
-            std::fs::write(&text, source).unwrap();
-            let status = std::process::Command::new("cc")
-                .args([
-                    "-std=c99",
-                    "-O1",
-                    "-ffp-contract=off",
-                    "-w",
-                    "-shared",
-                    "-fPIC",
-                    "-o",
-                ])
-                .arg(&library)
-                .arg(&text)
-                .arg("-lm")
-                .status()
-                .unwrap();
-            assert!(status.success(), "{} did not compile", text.display());
-            let path = CString::new(library.to_str().unwrap()).unwrap();
-            // SAFETY: loads the library just built and looks up the one function it exports.
-            let run = unsafe { dlsym(dlopen(path.as_ptr(), 2), c"run".as_ptr()) };
-            assert!(!run.is_null());
-            let _ = (std::fs::remove_file(&text), std::fs::remove_file(&library));
-            run as usize
-        });
+        let address = *kernels
+            .entry(source)
+            .or_insert_with_key(|source| compiled(source, &format!("ode-{}-{count}", self.name)));
         // SAFETY: the address is `run`'s, whose parameters `Run` lists.
         Ok(unsafe { std::mem::transmute::<usize, Run>(address) })
     }

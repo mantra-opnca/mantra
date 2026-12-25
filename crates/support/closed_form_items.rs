@@ -17,7 +17,8 @@ impl Stream {
     }
 }
 
-/// `additive`, `proportional`, `combined` or `lognormal` error; with `two_paths`, an absorption
+/// `additive`, `proportional`, `combined` or `lognormal` error, or `two endpoints`: `DV` with
+/// combined error beside `DV2`, the same amount with lognormal error; with `two_paths`, an absorption
 /// rate that takes another expression in the subjects whose covariate `FAST` is one.
 pub fn plan(law: &str, two_paths: bool) -> ExecutableModelPlan {
     plan_at(law, two_paths, &[])
@@ -29,13 +30,15 @@ pub fn plan_at(law: &str, two_paths: bool, values: &[(&str, f64)]) -> Executable
     let mut package: Value = serde_json::from_str(text).unwrap();
     let model = &mut package["scientific_model"];
     let parameters = model["parameters"].as_array_mut().unwrap();
+    let two_endpoints = law == "two endpoints";
+    let first = if two_endpoints { "combined" } else { law };
     let keeps = |id: &str| {
         !id.starts_with("SIGMA")
-            || (id == "SIGMA_ADD" && matches!(law, "additive" | "combined"))
-            || (id == "SIGMA_PROP" && matches!(law, "proportional" | "combined"))
+            || (id == "SIGMA_ADD" && matches!(first, "additive" | "combined"))
+            || (id == "SIGMA_PROP" && matches!(first, "proportional" | "combined"))
     };
     parameters.retain(|parameter| keeps(parameter["id"].as_str().unwrap()));
-    if law == "lognormal" {
+    if law == "lognormal" || two_endpoints {
         parameters.push(
             json!({"id": "SIGMA_LOG", "value": 0.2, "unit": {"symbol": "1"},
             "domain": "nonnegative", "role": "residual"}),
@@ -47,7 +50,7 @@ pub fn plan_at(law: &str, two_paths: bool, values: &[(&str, f64)]) -> Executable
             .find(|parameter| parameter["id"] == *id);
         named.unwrap()["value"] = json!(value);
     }
-    model["endpoints"][0]["likelihood"] = match law {
+    model["endpoints"][0]["likelihood"] = match first {
         "additive" => json!({"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}),
         "proportional" => json!({"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}),
         "combined" => {
@@ -56,6 +59,12 @@ pub fn plan_at(law: &str, two_paths: bool, values: &[(&str, f64)]) -> Executable
         "lognormal" => json!({"kind": "log_normal", "sigma_log": "SIGMA_LOG"}),
         other => panic!("no law `{other}`"),
     };
+    if two_endpoints {
+        let mut second = model["endpoints"][0].clone();
+        second["id"] = json!("DV2");
+        second["likelihood"] = json!({"kind": "log_normal", "sigma_log": "SIGMA_LOG"});
+        model["endpoints"].as_array_mut().unwrap().push(second);
+    }
     if two_paths {
         let usual = model["individual_parameters"][2]["expression"].take();
         model["individual_parameters"][2]["expression"] = json!({"op": "select", "cmp": "gt",
@@ -80,6 +89,8 @@ pub struct Records {
     /// Intravenous boluses and infusions among the oral doses, samples at a dose's own time, a
     /// missing and an excluded record.
     pub mixed: bool,
+    /// Samples of `DV` and `DV2` in turn, for the plan of two endpoints.
+    pub two_endpoints: bool,
 }
 
 pub fn population(subjects: usize, records: Records, seed: u64) -> Vec<SubjectEvents> {
@@ -92,6 +103,9 @@ pub fn population(subjects: usize, records: Records, seed: u64) -> Vec<SubjectEv
                 "source_row": rows.len()});
             for (key, value) in body.as_object().unwrap() {
                 row[key] = value.clone();
+            }
+            if records.two_endpoints && body["kind"].as_str().unwrap().ends_with("observation") {
+                row["endpoint"] = json!(["DV", "DV2"][rows.len() % 2]);
             }
             rows.push(row);
         };

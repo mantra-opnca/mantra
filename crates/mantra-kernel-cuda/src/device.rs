@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use cudarc::driver::{
-    CudaContext, CudaFunction, CudaStream, DeviceRepr, LaunchConfig, PushKernelArg,
+    CudaContext, CudaFunction, CudaSlice, CudaStream, DeviceRepr, LaunchConfig, PushKernelArg,
+    ValidAsZeroBits,
 };
 use cudarc::nvrtc::Ptx;
 use mantra_engine::ode_batch::{LaneStates, OdeBatchBackend, OdeBatchProblem, OdeLanes};
@@ -35,14 +36,14 @@ impl std::fmt::Display for DeviceError {
     }
 }
 
-fn failed(what: &str) -> impl Fn(&dyn std::fmt::Debug) -> DeviceError + '_ {
+pub(crate) fn failed(what: &str) -> impl Fn(&dyn std::fmt::Debug) -> DeviceError + '_ {
     move |error| DeviceError::Failed(format!("{what}: {error:?}"))
 }
 
 /// A device and the stream its work runs on.
 pub struct Device {
     context: Arc<CudaContext>,
-    stream: Arc<CudaStream>,
+    pub(crate) stream: Arc<CudaStream>,
     compiler: &'static crate::nvrtc::Compiler,
     /// The time spent starting the device and compiling for it.
     started: Mutex<Duration>,
@@ -109,8 +110,43 @@ impl Device {
         })
     }
 
+    /// Makes the device the calling thread's.
+    pub(crate) fn bind(&self) -> Result<(), DeviceError> {
+        self.context
+            .bind_to_thread()
+            .map_err(|error| failed("binding")(&error))
+    }
+
+    /// A copy of `entries` on the device. A buffer of no entries is not a buffer: an unused
+    /// one stands in.
+    pub(crate) fn up<T: DeviceRepr>(&self, entries: &[T]) -> Result<CudaSlice<T>, DeviceError> {
+        if entries.is_empty() {
+            // SAFETY: nothing reads an entry of an empty array.
+            return unsafe { self.stream.alloc::<T>(1) }
+                .map_err(|error| failed("allocating")(&error));
+        }
+        self.stream
+            .clone_htod(entries)
+            .map_err(|error| failed("copying inputs")(&error))
+    }
+
+    pub(crate) fn zeros<T: DeviceRepr + ValidAsZeroBits>(
+        &self,
+        count: usize,
+    ) -> Result<CudaSlice<T>, DeviceError> {
+        self.stream
+            .alloc_zeros::<T>(count)
+            .map_err(|error| failed("allocating")(&error))
+    }
+
+    pub(crate) fn down<T: DeviceRepr>(&self, held: &CudaSlice<T>) -> Result<Vec<T>, DeviceError> {
+        self.stream
+            .clone_dtoh(held)
+            .map_err(|error| failed("copying outputs")(&error))
+    }
+
     /// The kernel `run` of `source`.
-    fn load(&self, source: String) -> Result<CudaFunction, DeviceError> {
+    pub(crate) fn load(&self, source: String) -> Result<CudaFunction, DeviceError> {
         let start = Instant::now();
         // A fused multiply-add rounds once where the engine rounds twice.
         let ptx = self

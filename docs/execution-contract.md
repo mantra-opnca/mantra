@@ -478,10 +478,17 @@ machine's first CUDA device. It is runtime policy, like `--threads`: the output 
   with a covariate interpolated smoothly, or whose doses depend on its parameters, is evaluated by
   the engine, as is an item that runs out of steps. Every such item is counted
   with its reason on stderr at the end of the run.
+- **Whole items** (`mantra_engine::value_batch`, issue #480; no command uses it yet). Here the
+  device computes an item's whole observation term: random effects go in and one number comes out.
+  A population's records are uploaded once, and parameter values, covariates and residual scales
+  are inputs, so another parameter set needs no new program. It covers the one-compartment closed
+  form with additive, proportional, combined or lognormal residual error. Any other plan is refused
+  by name. A subject with a censored or aggregate record, or a covariate that varies in time, is
+  the engine's with its reason, as is an item whose term is not a finite number.
 - **Evidence.** `examples/gate.rs` compares the device with the engine bit for bit: elementary
-  functions, closed-form steps, tapes and whole solves. On a machine without a device,
-  `tests/host_ode.rs` and `tests/installed.rs` compile the same source as C and hold it, and each
-  workload through it, to the engine's bytes.
+  functions, closed-form steps, tapes, whole solves and whole items. On a machine without a device,
+  `tests/host_ode.rs`, `tests/host_value.rs` and `tests/installed.rs` compile the same source as C
+  and hold it, and each workload through it, to the engine's bytes.
 - **When it pays** (`validation/accelerator_g3/`, one card, an RTX 4070 SUPER, against 20 host
   threads; the start and compilation, 0.4 s to 6 s, left out). Importance sampling ended at least
   twice as soon from 32,768 or 262,144 items by model, 7.5 times at best; NPAG from 16,384;

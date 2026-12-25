@@ -143,6 +143,7 @@ const RECORDS: items::Records = items::Records {
     doses: 24,
     samples: 30,
     mixed: true,
+    two_endpoints: false,
 };
 
 /// The items' results and report, and how many differ from the engine's.
@@ -198,8 +199,19 @@ fn held(
 
 #[test]
 fn a_batch_gives_the_engine_s_bits_under_every_law() {
-    let subjects = items::population(5, RECORDS, 11);
-    for law in ["additive", "proportional", "combined", "lognormal"] {
+    for law in [
+        "additive",
+        "proportional",
+        "combined",
+        "lognormal",
+        "two endpoints",
+    ] {
+        let two_endpoints = law == "two endpoints";
+        let records = items::Records {
+            two_endpoints,
+            ..RECORDS
+        };
+        let subjects = items::population(5, records, 11);
         let plan = items::plan(law, false);
         let effects = items::effects(60, 3, 5);
         let (different, report) = held(&plan, &subjects, &effects, Defect::None);
