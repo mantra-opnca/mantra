@@ -384,7 +384,10 @@ A `generic_ode` tape is that case, and it is recorded the same way:
   pattern a program). A program is one path through the tape, never another path's numbers.
 - **Inside a solve** (`kernel_program::tape_program::TapePrograms`): work run in one takes each
   tape evaluation of its solves from a program recorded at the first point met, up to eight
-  paths per tape and width, and from the walk wherever no program's guards hold. It is task
+  paths per tape and width, and from the walk wherever no program's guards hold. One thread
+  records at a time for a tape, width and order; another that meets a new path meanwhile walks and
+  looks again at its next evaluation, so a path is recorded once and copies of one never take the
+  places of the others. It is task
   context, as a recording of the execution layer is, so it reaches the workers its work fans out
   to and nothing else. A tape with a `sin`, `cos` or `tan` is left to the walk by name: the heap
   carrier may round that pair differently from the carrier recorded.

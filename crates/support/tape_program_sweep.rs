@@ -313,7 +313,7 @@ evaluations in a program ({} second order), {} walked",
             statistics.second_order_in_program
         );
         // Packages that hold one tape share its programs, so there are fewer programs than
-        // packages; two workers that meet one branch together may each make it.
+        // packages.
         assert!(
             statistics.programs >= 40,
             "{} programs",

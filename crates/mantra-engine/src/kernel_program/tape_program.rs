@@ -6,7 +6,10 @@
 //! from then on runs it: bit for bit the walk wherever the program's guards hold, and the walk
 //! itself wherever one does not, so a result does not depend on which of the two ran. A
 //! recording is the branch of the tape one point took; a point on another branch is recorded
-//! too, up to [`MAX_VARIANTS`] per tape, width and order. The first-order solves' closures
+//! too, up to [`MAX_VARIANTS`] per tape, width and order. One closure records at a time for a
+//! tape, width and order; one that meets a new branch meanwhile walks that evaluation and looks
+//! again at its next, so threads that start together never make copies of one branch, which would
+//! take the places of the others. The first-order solves' closures
 //! (`FirstOrderFixed`) and the second-order ones' (`SecondOrderFixed`, the eta-only pass of the
 //! conditional-mode search and the joint pass up to its fixed width) take programs.
 //!
@@ -18,7 +21,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, TryLockError};
 
 use mantra_model::{ExecutableModelPlan, TapeIdentity};
 
@@ -41,6 +44,10 @@ static IN_FORCE: AtomicUsize = AtomicUsize::new(0);
 #[derive(Default)]
 struct Shared {
     variants: Mutex<Vec<Arc<dyn RunnableProgram>>>,
+    /// Held by the one closure that is recording a branch, from its last look at `variants` until
+    /// the branch is among them. Only ever tried, never waited for: a compilation may itself need
+    /// the workers that would wait.
+    recording: Mutex<()>,
     refusals: AtomicUsize,
 }
 
@@ -203,24 +210,26 @@ impl TapeProgram {
         if self.run_from(0) {
             return true;
         }
-        // Branches other closures have made since this one last looked.
-        let known = self.variants.len();
-        {
-            let shared = self.shared.variants.lock().expect("a tape's programs");
-            if shared.len() > known {
-                let fresh: Vec<_> = shared
-                    .iter()
-                    .filter(|variant| !self.variants.iter().any(|own| Arc::ptr_eq(own, variant)))
-                    .cloned()
-                    .collect();
-                self.variants.extend(fresh);
-            }
-        }
-        if self.run_from(known) {
+        if self.run_fresh() {
             return true;
         }
+        let shared = Arc::clone(&self.shared);
+        let _recorder = match shared.recording.try_lock() {
+            Ok(recorder) => recorder,
+            // A back end that panicked left nothing half made: the lock guards no data.
+            Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+            Err(TryLockError::WouldBlock) => {
+                self.walked += 1;
+                return false;
+            }
+        };
+        // What the recorder before this one made, between the look above and the lock.
+        if self.run_fresh() {
+            return true;
+        }
+        // `variants` holds every shared branch now, and no other closure can add one.
         if self.variants.len() >= MAX_VARIANTS
-            || self.shared.refusals.load(Ordering::Relaxed) >= MAX_REFUSALS
+            || shared.refusals.load(Ordering::Relaxed) >= MAX_REFUSALS
         {
             self.walked += 1;
             return false;
@@ -238,12 +247,12 @@ impl TapeProgram {
         });
         let Some((runnable, returned)) = made else {
             // The walk's own error at this point, or a program the back end refuses.
-            self.shared.refusals.fetch_add(1, Ordering::Relaxed);
+            shared.refusals.fetch_add(1, Ordering::Relaxed);
             self.walked += 1;
             return false;
         };
         self.programs.programs.fetch_add(1, Ordering::Relaxed);
-        self.shared
+        shared
             .variants
             .lock()
             .expect("a tape's programs")
@@ -253,6 +262,23 @@ impl TapeProgram {
         self.outputs.copy_from_slice(&returned);
         self.in_program += 1;
         true
+    }
+
+    /// Takes the branches other closures have made since this one last looked, and runs those.
+    fn run_fresh(&mut self) -> bool {
+        let known = self.variants.len();
+        {
+            let shared = self.shared.variants.lock().expect("a tape's programs");
+            if shared.len() > known {
+                let fresh: Vec<_> = shared
+                    .iter()
+                    .filter(|variant| !self.variants.iter().any(|own| Arc::ptr_eq(own, variant)))
+                    .cloned()
+                    .collect();
+                self.variants.extend(fresh);
+            }
+        }
+        self.run_from(known)
     }
 
     /// Runs the known branches from `first` on, and moves the one that holds to the front.
