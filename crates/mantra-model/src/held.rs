@@ -1313,7 +1313,7 @@ impl ExecutableModelPlan {
             (CompiledComponent::GenericOde(old), CompiledComponent::GenericOde(new))
                 if new.affine_state.form().is_some() =>
             {
-                new.backend = old.backend;
+                std::sync::Arc::make_mut(new).backend = old.backend;
             }
             _ => {}
         }

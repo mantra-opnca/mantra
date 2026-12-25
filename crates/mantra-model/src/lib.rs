@@ -5436,7 +5436,8 @@ pub struct CompiledMammillaryLinear {
 #[derive(Debug, Clone, PartialEq)]
 pub enum CompiledComponent {
     OneCompartmentLinear(CompiledOneCompartment),
-    GenericOde(CompiledOdeComponent),
+    /// Shared: no parameter value reaches it, so a plan at new values holds the same one.
+    GenericOde(std::sync::Arc<CompiledOdeComponent>),
     MammillaryLinear(CompiledMammillaryLinear),
     OneCompartmentMichaelisMenten(CompiledOneCompartmentMichaelisMenten),
     OneCompartmentZeroOrderElimination(CompiledOneCompartmentZeroOrderElimination),
@@ -9241,6 +9242,7 @@ fitter never touches"
         {
             if let CompiledComponent::GenericOde(kernel) = &mut plan.kernel {
                 if kernel.backend == CompiledGenericOdeBackend::MatrixExponential {
+                    let kernel = std::sync::Arc::make_mut(kernel);
                     kernel.backend = CompiledGenericOdeBackend::Integrator;
                     kernel.kept_on_integrator = Some(format!(
                         "the covariate `{}` is bound with smooth imputation, which changes \
@@ -9615,6 +9617,7 @@ continuously between events",
         let model_events = !self.model_events.is_empty();
         if let CompiledComponent::GenericOde(kernel) = &mut self.kernel {
             if model_events && kernel.backend == CompiledGenericOdeBackend::MatrixExponential {
+                let kernel = std::sync::Arc::make_mut(kernel);
                 kernel.backend = CompiledGenericOdeBackend::Integrator;
                 kernel.kept_on_integrator = Some(
                     "the model declares model-triggered events (issue #194), whose generated \
@@ -9622,6 +9625,7 @@ instants are moving stops of the integrator's event loop"
                         .into(),
                 );
             } else if occasions && kernel.backend == CompiledGenericOdeBackend::MatrixExponential {
+                let kernel = std::sync::Arc::make_mut(kernel);
                 kernel.backend = CompiledGenericOdeBackend::Integrator;
                 kernel.kept_on_integrator = Some(
                     "its plan has occasion-level, period-level or lumped random effects, whose \
@@ -9668,7 +9672,7 @@ affine in its state ({})",
                 )));
             }
         }
-        kernel.backend = backend;
+        std::sync::Arc::make_mut(kernel).backend = backend;
         Ok(plan)
     }
 
@@ -9711,13 +9715,16 @@ affine in its state ({})",
         })?;
         // Issue #22: an output may read an algebraic variable, solved at this state.
         let extended;
-        let state = match &self.kernel {
-            CompiledComponent::GenericOde(
-                kernel @ CompiledOdeComponent {
-                    algebraic: Some(algebraic),
-                    ..
-                },
-            ) if algebraic.ids.iter().any(|id| !state.contains_key(id)) => {
+        let unsolved = match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => kernel
+                .algebraic
+                .as_ref()
+                .filter(|algebraic| algebraic.ids.iter().any(|id| !state.contains_key(id)))
+                .map(|algebraic| (kernel, algebraic)),
+            _ => None,
+        };
+        let state = match unsolved {
+            Some((kernel, algebraic)) => {
                 let dimension = fixed
                     .values()
                     .next()
@@ -9737,7 +9744,7 @@ affine in its state ({})",
                 extended = with_algebraic;
                 &extended
             }
-            _ => state,
+            None => state,
         };
         evaluate_expression_forward(
             &output.expression,
@@ -20653,6 +20660,7 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
                     })?;
                     let mut plan = self.compile_lowered(&lowered)?;
                     if let CompiledComponent::GenericOde(ode) = &mut plan.kernel {
+                        let ode = std::sync::Arc::make_mut(ode);
                         ode.lowered_from = Some(kind);
                         ode.lowered_for_outputs = true;
                     }
@@ -20679,7 +20687,7 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
                     })?;
                     let mut plan = self.compile_lowered(&lowered)?;
                     if let CompiledComponent::GenericOde(ode) = &mut plan.kernel {
-                        ode.lowered_from = Some(kind);
+                        std::sync::Arc::make_mut(ode).lowered_from = Some(kind);
                     }
                     return Ok(plan);
                 }
@@ -20801,7 +20809,7 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
         );
         plan.parameter_relations = relations;
         if let CompiledComponent::GenericOde(kernel) = &mut plan.kernel {
-            let tape = &mut kernel.tape;
+            let tape = &mut std::sync::Arc::make_mut(kernel).tape;
             tape.network_calls = network_fusion::tape_calls(
                 &tape.ops,
                 &tape.select_branch_starts,
@@ -22051,7 +22059,7 @@ supported",
                     }
                     None => None,
                 };
-                CompiledComponent::GenericOde(CompiledOdeComponent {
+                CompiledComponent::GenericOde(std::sync::Arc::new(CompiledOdeComponent {
                     id: id.clone(),
                     process_noise,
                     jacobian_pattern,
@@ -22093,7 +22101,7 @@ rate, whose dose is an input that changes with time between events"
                     lowered_for_outputs: false,
                     clock_switches,
                     delays: delays.map(Box::new),
-                })
+                }))
             }
             StructuralComponent::MammillaryLinear {
                 id,
@@ -22670,7 +22678,7 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
         // Issue #22: a plan with process noise scores no record by itself.
         if let CompiledComponent::GenericOde(ode) = &mut kernel {
             process_noise::rewrite_endpoints(
-                ode.process_noise.as_deref_mut(),
+                std::sync::Arc::make_mut(ode).process_noise.as_deref_mut(),
                 self,
                 &mut compiled_endpoints,
             );
