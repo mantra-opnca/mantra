@@ -194,12 +194,12 @@
    "workload": "importance-em",
    "cells": [
     [
-     32,
-     1024
+     8,
+     64
     ],
     [
-     256,
-     1024
+     32,
+     64
     ]
    ]
   },
@@ -336,5 +336,11 @@
   "cells": "neural-w4 and neural-w32, 4 subjects x 64 draws: 256 value-only solves, the size of a neural training batch",
   "reading": "A gradient carries at least the work of its value solve on either side. If the device is not faster at 256 value solves, a device gradient for training batches is not built. This is an inference: no device gradient exists or is timed, and a gradient's own ratio could differ.",
   "added": "before the recorded run, after exploratory timings at this size"
+ },
+ "importance_em": {
+  "cells": "8 and 32 subjects x 64 draws, reduced from 32 and 256 x 1024",
+  "why": "Both arms passed 200 s at 32 x 1024 and 250 s at 256 x 1024 in probes, so those cells would have given no ratio. A sample of the host run found its time in the M-step's second-order derivative solves, one at each draw, which the device does not take.",
+  "reading": "No gain is expected at any size for this model. A model whose M-step is closed form is not in the study.",
+  "changed": "before the recorded run"
  }
 }
