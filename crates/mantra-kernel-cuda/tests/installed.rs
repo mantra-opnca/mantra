@@ -85,7 +85,14 @@ fn hold(name: &'static str, run: impl Fn() -> Value) {
         ..Default::default()
     }));
     let alone = untimed(run());
-    let batched = untimed(installed.run(&run));
+    // Timed part by part, which moves nothing either.
+    let split = mantra_exec::split::Split::new();
+    let batched = untimed(split.run(|| installed.run(&run)));
+    let timed = |name| split.parts().iter().any(|part| part.name == name);
+    assert!(
+        timed("batch: request") && timed("batch: back end"),
+        "{name}"
+    );
     let report = installed.report();
     println!("{name}: {report:?}");
     assert!(

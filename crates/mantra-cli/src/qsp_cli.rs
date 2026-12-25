@@ -693,8 +693,10 @@ pub(crate) fn run(
                 qsp::cohort::run(&package, &protocol, &request, &policy)
                     .map_err(anyhow::Error::msg)?
             };
+            let mut split = mantra_api::exec::split::Lap::start();
             fs::write(&ledger_path, &cohort.ledger)
                 .with_context(|| format!("write {}", ledger_path.display()))?;
+            split.end("command: write the ledger");
             let counts = &cohort.report.counts;
             let failed =
                 counts["solver_failed"] + counts["output_failed"] + counts["equilibrium_failed"];

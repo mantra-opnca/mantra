@@ -489,6 +489,10 @@ machine's first CUDA device. It is runtime policy, like `--threads`: the output 
   functions, closed-form steps, tapes, whole solves and whole items. On a machine without a device,
   `tests/host_ode.rs`, `tests/host_value.rs` and `tests/installed.rs` compile the same source as C
   and hold it, and each workload through it, to the engine's bytes.
+- **Where a batch's time goes.** With the environment variable `MANTRA_BATCH_SPLIT` set, the binary
+  prints on stderr the wall time of each part of its batches, the launches, and the bytes copied
+  each way (`mantra_exec::split`). The device is waited for at the end of each part, so such a run
+  is slower. Its results are the same bytes.
 - **When it pays** (`validation/accelerator_g3/`, one card, an RTX 4070 SUPER, against 20 host
   threads; the start and compilation, 0.4 s to 6 s, left out). Importance sampling ended at least
   twice as soon from 32,768 or 262,144 items by model, 7.5 times at best; NPAG from 16,384;

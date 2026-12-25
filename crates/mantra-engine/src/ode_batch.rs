@@ -621,7 +621,9 @@ impl OdeBatch {
         let mut clock = std::time::Instant::now();
         let mut lap = || std::mem::replace(&mut clock, std::time::Instant::now()).elapsed();
         let mut problem = self.problem.lock().expect("the batch's problem").clone();
+        let mut split = mantra_exec::split::Lap::start();
         let schedules = schedules(subjects);
+        split.end("batch: schedules");
         let indices: Vec<usize> = (0..items.len()).collect();
         let captured = mantra_exec::map(mantra_exec::Axis::Point, &indices, |&item| {
             let start = match &schedules[items[item]] {
@@ -643,6 +645,7 @@ impl OdeBatch {
             }
         });
         let captured_in = lap();
+        split.end("batch: passes to the first solve");
         let lanes: Vec<usize> = indices
             .iter()
             .copied()
@@ -677,7 +680,10 @@ impl OdeBatch {
                 request.leaves.extend_from_slice(&lane(item).leaves);
                 request.starts.extend_from_slice(&lane(item).start);
             }
-            let solved = match self.backend.solve(&problem, &request) {
+            split.end("batch: request");
+            let answer = self.backend.solve(&problem, &request);
+            split.end("batch: back end");
+            let solved = match answer {
                 Ok(solved) if solved.len() == pending.len() => solved,
                 Ok(_) => {
                     let why = format!("{} did not answer every lane", self.backend.name());
@@ -719,6 +725,7 @@ impl OdeBatch {
                 }
             }
             pending = again;
+            split.end("batch: answers");
         }
         *self.problem.lock().expect("the batch's problem") = problem.clone();
         let solved_in = lap();
@@ -764,6 +771,7 @@ impl OdeBatch {
                 }
             }
         });
+        split.end("batch: passes over the answers");
         let mut report = OdeBatchReport::default();
         let results = finished
             .into_iter()
@@ -776,6 +784,7 @@ impl OdeBatch {
             })
             .collect();
         report.seconds = [captured_in, solved_in, lap()].map(|time| time.as_secs_f64());
+        split.end("batch: results");
         (results, report)
     }
 

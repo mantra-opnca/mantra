@@ -520,6 +520,7 @@ pub fn run_in_batches(
     policy: &RuntimePolicy,
     solves_at_once: usize,
 ) -> Result<CohortRun> {
+    let mut split = mantra_exec::split::Lap::start();
     policy.validate()?;
     request.validate(protocol)?;
     let axes: Vec<String> = request.axes.iter().map(|a| a.parameter.clone()).collect();
@@ -528,6 +529,7 @@ pub fn run_in_batches(
     let plan = package.compile()?;
     check_constraints(&request.axes, &request.constraints, &plan, &evaluator)?;
     let request_digest = sha256_hex(&json(request)?);
+    split.end("cohort: checks and compilation");
     // A row is written where it was made, so that no more than its line outlives its candidate.
     let lines = candidates(
         request,
@@ -541,6 +543,7 @@ pub fn run_in_batches(
             (row.status.key(), held, json(&row))
         },
     )?;
+    split.end("cohort: candidates");
     let header = LedgerHeader {
         schema_version: COHORT_LEDGER_SCHEMA.into(),
         request_digest: request_digest.clone(),
@@ -586,6 +589,7 @@ pub fn run_in_batches(
         ledger.extend(line?);
         ledger.push(b'\n');
     }
+    split.end("cohort: ledger");
     let report = CohortReport {
         schema_version: COHORT_REPORT_SCHEMA.into(),
         request_digest,
@@ -597,6 +601,7 @@ pub fn run_in_batches(
         ledger_rows,
         ledger_sha256: sha256_hex(&ledger),
     };
+    split.end("cohort: report and digest");
     Ok(CohortRun { report, ledger })
 }
 
@@ -665,6 +670,7 @@ pub(crate) fn candidates<R: Send>(
         });
     }
     mantra_exec::scope(policy.num_threads, || {
+        let mut split = mantra_exec::split::Lap::start();
         // Every candidate is drawn before any is simulated, so that a batch holds only solves.
         let drawn = mantra_exec::map_indexed(Axis::Candidate, range.len(), |k| {
             draw(range.start + k).map_err(|row| finish(*row))
@@ -682,10 +688,12 @@ pub(crate) fn candidates<R: Send>(
                 Err(row) => Some(row),
             });
         }
+        split.end("candidates: draws");
         let simulated = evaluator.simulate_batch(&points, solves_at_once, |at, simulation| {
             let index = range.start + of_point[at];
             finish(row_of(request, index, points[at].clone(), simulation))
         })?;
+        split.end("candidates: simulations");
         for (k, row) in of_point.iter().zip(simulated) {
             rows[*k] = Some(row);
         }

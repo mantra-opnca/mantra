@@ -10,6 +10,7 @@ use cudarc::driver::{
 };
 use cudarc::nvrtc::Ptx;
 use mantra_engine::ode_batch::{LaneStates, OdeBatchBackend, OdeBatchProblem, OdeLanes};
+use mantra_exec::split::Lap;
 use mantra_model::lanes::recorded::ScalarProgram;
 
 use crate::emit::{function_source, EmitRefusal, MATH};
@@ -271,7 +272,22 @@ impl DeviceOdeSolver {
         Ok(kernel)
     }
 
-    fn run(&self, kernel: &CudaFunction, packed: &Packed) -> Result<Ended, DeviceError> {
+    /// Ends `part` of the split in force, if any, when the device has done what was asked of it.
+    fn lap(&self, split: &mut Lap, part: &'static str) -> Result<(), DeviceError> {
+        if split.is_on() {
+            let waited = self.device.stream.synchronize();
+            waited.map_err(|error| failed("waiting")(&error))?;
+            split.end(part);
+        }
+        Ok(())
+    }
+
+    fn run(
+        &self,
+        kernel: &CudaFunction,
+        packed: &Packed,
+        split: &mut Lap,
+    ) -> Result<Ended, DeviceError> {
         let stream = &self.device.stream;
         let up = |numbers: &[f64]| {
             stream
@@ -299,14 +315,29 @@ impl DeviceOdeSolver {
         let (ranges, schedule) = (whole(&packed.ranges)?, whole(&packed.schedule)?);
         let (times, leaves) = (up(&packed.times)?, up(&packed.leaves)?);
         let mut saved = up(&packed.saved)?;
+        self.lap(split, "device: copy up")?;
+        split.count(
+            "device: bytes up",
+            size_of_val(&packed.ops[..])
+                + size_of_val(&packed.states[..])
+                + size_of_val(&packed.ranges[..])
+                + size_of_val(&packed.schedule[..])
+                + size_of_val(&packed.times[..])
+                + size_of_val(&packed.leaves[..])
+                + size_of_val(&packed.saved[..]),
+        );
         let mut out = stream
             .alloc_zeros::<f64>(packed.out.max(1))
             .map_err(|error| failed("allocating")(&error))?;
+        self.lap(split, "device: allocate and zero")?;
         let stride = packed.lanes as i32;
         let mut active: Vec<i32> = (0..stride).collect();
         let mut ended = packed.states.clone();
+        split.end("device: lanes to run");
         while !active.is_empty() {
             let list = whole(&active)?;
+            self.lap(split, "device: running lanes up")?;
+            split.count("device: bytes up", size_of_val(&active[..]));
             let count = active.len() as i32;
             let mut launch = stream.launch_builder(kernel);
             launch
@@ -332,17 +363,28 @@ impl DeviceOdeSolver {
                 })
             }
             .map_err(|error| failed("launching")(&error))?;
+            self.lap(split, "device: kernel")?;
+            split.count("device: launches", 1);
+            split.count("device: lanes launched", active.len());
             ended = stream
                 .clone_dtoh(&states)
                 .map_err(|error| failed("copying outputs")(&error))?;
             active.retain(|&lane| ended[lane as usize].is_running());
+            split.end("device: lane states down");
+            split.count("device: bytes down", size_of_val(&ended[..]));
         }
         let down = |numbers| {
             stream
                 .clone_dtoh(numbers)
                 .map_err(|error| failed("copying outputs")(&error))
         };
-        Ok((ended, down(&saved)?, down(&out)?))
+        let (saved, out) = (down(&saved)?, down(&out)?);
+        split.end("device: copy down");
+        split.count(
+            "device: bytes down",
+            size_of_val(&saved[..]) + size_of_val(&out[..]),
+        );
+        Ok((ended, saved, out))
     }
 }
 
@@ -363,17 +405,24 @@ impl OdeBatchBackend for DeviceOdeSolver {
     ) -> Result<Vec<LaneStates>, String> {
         let bound = self.device.context.bind_to_thread();
         bound.map_err(|error| failed("binding")(&error).to_string())?;
+        let mut split = Lap::start();
         let kernel = self.kernel(problem).map_err(|error| error.to_string())?;
+        // The first of a problem compiles, which `start_seconds` also counts.
+        split.end("device: source and kernel");
         let count = lanes.schedule.len();
         let chunk = (NUMBERS_PER_BATCH / numbers_per_lane(problem, lanes)).max(1);
         let mut results = Vec::with_capacity(count);
         for from in (0..count).step_by(chunk) {
             let range = from..(from + chunk).min(count);
             let packed = pack(problem, lanes, range.clone());
+            split.end("device: pack");
             let (states, saved, out) = self
-                .run(&kernel, &packed)
+                .run(&kernel, &packed, &mut split)
+                .map_err(|error| error.to_string())?;
+            self.lap(&mut split, "device: free")
                 .map_err(|error| error.to_string())?;
             results.extend(unpack(problem, lanes, range, &states, &saved, &out));
+            split.end("device: unpack");
         }
         Ok(results)
     }
