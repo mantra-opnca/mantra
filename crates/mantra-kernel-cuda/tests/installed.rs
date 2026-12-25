@@ -811,3 +811,60 @@ fn a_posterior_predictive_simulation_is_the_same_bytes() {
         });
     }
 }
+
+/// The Louis information's chains and blocks, both batched (issue #480): friberg's initial states
+/// come from its parameters, and the indirect response's doses act at several times.
+#[test]
+fn the_louis_information_is_the_same_bytes() {
+    use mantra_information::louis::{
+        complete_data_louis_information, LatentCentering, LouisRequest,
+    };
+    for (name, example_name) in [
+        ("louis-friberg", "friberg-myelosuppression"),
+        ("louis-indirect", "indirect-response-type-1"),
+    ] {
+        let (plan, population) = example(example_name, 3);
+        let request = LouisRequest {
+            chains: 2,
+            burn_in_sweeps: 4,
+            draws: 6,
+            ..Default::default()
+        };
+        hold_at_any_threads(name, |policy| {
+            let mut policy = policy.clone();
+            policy.generic_ode_solver.second_order = GenericOdeSolverMethod::Tsit45Jet;
+            let louis = complete_data_louis_information(
+                &plan,
+                &population,
+                &policy,
+                &LatentCentering::none(),
+                &request,
+            );
+            serde_json::to_value(louis.unwrap()).unwrap()
+        });
+    }
+}
+
+/// A second-order method no batch steps is refused before any draw, by its own name.
+#[test]
+fn the_louis_information_refuses_a_second_order_method_with_no_batched_form() {
+    use mantra_information::louis::{
+        complete_data_louis_information, LatentCentering, LouisRequest,
+    };
+    let (plan, population) = example("friberg-myelosuppression", 2);
+    let installed = Installed::new(Arc::new(HostCompiler::default()));
+    let refused = installed
+        .run(|| {
+            complete_data_louis_information(
+                &plan,
+                &population,
+                &policy(),
+                &LatentCentering::none(),
+                &LouisRequest::default(),
+            )
+        })
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("the second-order ODE method"), "{refused}");
+    assert_eq!(installed.report().solved, 0);
+}

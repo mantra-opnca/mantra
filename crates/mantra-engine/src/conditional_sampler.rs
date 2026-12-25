@@ -20,6 +20,10 @@
 //! chain, kernel)`, so a chain is a pure function of its key and its starting state: no thread
 //! count, lane count or order of evaluation reaches it.
 //!
+//! Many chains can be swept together ([`sweep_together`], issue #480), a proposal of each at a time,
+//! so that a back end evaluates them as one batch. It is the same sweep of each chain: what a chain
+//! proposes and decides is one code ([`Proposals`]), which a sweep of one chain runs too.
+//!
 //! A proposal whose evaluation fails numerically is not a draw of zero density: it is counted in
 //! [`KernelCounts::failed`], its first message kept, and the chain stays where it is. A proposal
 //! whose density is zero (an infinite negative log density) is an ordinary rejection, counted in
@@ -247,18 +251,38 @@ impl ConditionalChain {
         whitening.latent(&self.z)
     }
 
-    fn propose(
+    /// Takes or refuses `proposal`, whose observation term is `value`, and adapts its scale where
+    /// the sweep adapts.
+    fn settle(&mut self, proposal: Proposal, value: Result<f64>, settings: &SweepSettings) {
+        let Proposal {
+            kernel,
+            coordinate,
+            candidate,
+            prior_log_ratio,
+            uniform,
+        } = proposal;
+        let accepted = self.decide(kernel, candidate, prior_log_ratio, uniform, value);
+        let (scale, adapted) = match (kernel, settings.adapt) {
+            (1, true) => (&mut self.walk_scale, &mut self.adapted[0]),
+            (2, true) => (
+                &mut self.coordinate_scale[coordinate],
+                &mut self.adapted[coordinate + 1],
+            ),
+            _ => return,
+        };
+        adapt_scale(scale, adapted, accepted, settings.acceptance_target);
+    }
+
+    fn decide(
         &mut self,
         kernel: usize,
         candidate: Vec<f64>,
-        // The prior's part of the log acceptance ratio: `0.5 (|z|^2 - |z'|^2)` for a walk, zero
-        // for a proposal from the prior.
         prior_log_ratio: f64,
         uniform: f64,
-        evaluate: &dyn Fn(&[f64]) -> Result<f64>,
+        value: Result<f64>,
     ) -> bool {
         self.counts[kernel].proposed += 1;
-        let value = match evaluate(&candidate) {
+        let value = match value {
             Ok(value) => value,
             Err(error) => {
                 self.counts[kernel].failed += 1;
@@ -311,20 +335,6 @@ impl ConditionalChain {
         solver: GenericOdeSolverPolicy,
         in_program: bool,
     ) {
-        let q = self.z.len();
-        let subject_id = subject.subject.0.as_str();
-        let stream = |kernel: usize| {
-            KeyedRng::new(
-                key.seed,
-                Some(key.run),
-                key.iteration,
-                subject_id,
-                &format!(
-                    "conditional_sampler/chain/{}/{}",
-                    key.chain, KERNELS[kernel]
-                ),
-            )
-        };
         // A sweep evaluates one subject at several latent vectors: through its value program
         // where it has one (issue #425), which is `observation_nll_at_eta` bit for bit and
         // error for error with the subject's rows and columns made once.
@@ -332,78 +342,217 @@ impl ConditionalChain {
             model, subject, solver,
         ));
         let evaluate = |z: &[f64]| -> Result<f64> {
-            let value = observation_through(model, whitening, z, |eta| {
+            target_term(model, subject, whitening, z, settings, solver, |eta| {
                 if in_program {
                     program.borrow_mut().observation_nll(eta)
                 } else {
                     crate::observation_nll_at_eta(model, subject, eta, solver)
                 }
-            });
-            match value {
-                Err(error)
-                    if settings.zero_variance_is_zero_density
-                        && crate::zero_variance::is_zero_density(
-                            model,
-                            subject,
-                            &whitening.latent(z),
-                            solver,
-                            &error,
-                        ) =>
-                {
-                    Ok(f64::INFINITY)
-                }
-                other => other,
+            })
+        };
+        let mut proposals = Proposals::new(subject, key, settings, self.z.len());
+        loop {
+            let ready = proposals.ready(self);
+            if ready.is_empty() {
+                return;
+            }
+            for proposal in ready {
+                let value = evaluate(&proposal.candidate);
+                self.settle(proposal, value, settings);
+            }
+        }
+    }
+}
+
+/// [`observation_through`] as a sweep under `settings` reads it.
+fn target_term(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    whitening: &PriorWhitening,
+    z: &[f64],
+    settings: &SweepSettings,
+    solver: GenericOdeSolverPolicy,
+    term: impl FnOnce(&[f64]) -> Result<f64>,
+) -> Result<f64> {
+    match observation_through(model, whitening, z, term) {
+        Err(error)
+            if settings.zero_variance_is_zero_density
+                && crate::zero_variance::is_zero_density(
+                    model,
+                    subject,
+                    &whitening.latent(z),
+                    solver,
+                    &error,
+                ) =>
+        {
+            Ok(f64::INFINITY)
+        }
+        other => other,
+    }
+}
+
+/// One proposal of a sweep.
+struct Proposal {
+    kernel: usize,
+    /// The coordinate a `coordinate_walk` moves; 0 for the other kernels.
+    coordinate: usize,
+    candidate: Vec<f64>,
+    /// The prior's part of the log acceptance ratio: `0.5 (|z|^2 - |z'|^2)` for a walk, zero for a
+    /// proposal from the prior.
+    prior_log_ratio: f64,
+    uniform: f64,
+}
+
+/// What a sweep of one chain has still to propose, on the sweep's own streams.
+struct Proposals<'a> {
+    subject: &'a str,
+    key: SweepKey<'a>,
+    counts: [usize; KERNELS.len()],
+    dimension: usize,
+    kernel: usize,
+    made: usize,
+    rng: KeyedRng,
+}
+
+impl<'a> Proposals<'a> {
+    fn new(
+        subject: &'a SubjectEvents,
+        key: SweepKey<'a>,
+        settings: &SweepSettings,
+        dimension: usize,
+    ) -> Self {
+        let subject = subject.subject.0.as_str();
+        Self {
+            subject,
+            key,
+            counts: [
+                settings.prior_independence,
+                settings.random_walk,
+                settings.coordinate_walk * dimension,
+            ],
+            dimension,
+            kernel: 0,
+            made: 0,
+            rng: Self::stream(subject, key, 0),
+        }
+    }
+
+    fn stream(subject: &str, key: SweepKey<'_>, kernel: usize) -> KeyedRng {
+        KeyedRng::new(
+            key.seed,
+            Some(key.run),
+            key.iteration,
+            subject,
+            &format!(
+                "conditional_sampler/chain/{}/{}",
+                key.chain, KERNELS[kernel]
+            ),
+        )
+    }
+
+    /// The next proposals of `chain` that do not depend on one another's outcome, to be settled in
+    /// this order before more are asked for: every proposal of `prior_independence`, which reads
+    /// no state, and otherwise one. None where the sweep is over.
+    fn ready(&mut self, chain: &ConditionalChain) -> Vec<Proposal> {
+        while self.made == self.counts[self.kernel] {
+            if self.kernel + 1 == KERNELS.len() {
+                return Vec::new();
+            }
+            self.kernel += 1;
+            self.made = 0;
+            self.rng = Self::stream(self.subject, self.key, self.kernel);
+        }
+        let count = match self.kernel {
+            0 => self.counts[0],
+            _ => 1,
+        };
+        (0..count).map(|_| self.next(chain)).collect()
+    }
+
+    fn next(&mut self, chain: &ConditionalChain) -> Proposal {
+        let q = self.dimension;
+        let z = &chain.z;
+        let norm2 = |z: &[f64]| z.iter().map(|v| v * v).sum::<f64>();
+        let mut coordinate = 0;
+        let (candidate, uniform, prior_log_ratio) = match self.kernel {
+            0 => {
+                let candidate = self.rng.sample_standard_normal_vector(q);
+                (candidate, self.rng.sample_uniform(), 0.0)
+            }
+            1 => {
+                let step = self.rng.sample_standard_normal_vector(q);
+                let uniform = self.rng.sample_uniform();
+                let moved = z.iter().zip(&step);
+                let candidate: Vec<f64> = moved.map(|(z, xi)| z + chain.walk_scale * xi).collect();
+                let prior = 0.5 * (norm2(z) - norm2(&candidate));
+                (candidate, uniform, prior)
+            }
+            _ => {
+                let j = self.made % q;
+                coordinate = j;
+                let xi = self.rng.sample_standard_normal();
+                let uniform = self.rng.sample_uniform();
+                let mut candidate = z.clone();
+                candidate[j] += chain.coordinate_scale[j] * xi;
+                let prior = 0.5 * (z[j] * z[j] - candidate[j] * candidate[j]);
+                (candidate, uniform, prior)
             }
         };
-        let norm2 = |z: &[f64]| z.iter().map(|v| v * v).sum::<f64>();
-
-        let mut rng = stream(0);
-        for _ in 0..settings.prior_independence {
-            let candidate = rng.sample_standard_normal_vector(q);
-            let uniform = rng.sample_uniform();
-            self.propose(0, candidate, 0.0, uniform, &evaluate);
+        self.made += 1;
+        Proposal {
+            kernel: self.kernel,
+            coordinate,
+            candidate,
+            prior_log_ratio,
+            uniform,
         }
+    }
+}
 
-        let mut rng = stream(1);
-        for _ in 0..settings.random_walk {
-            let step = rng.sample_standard_normal_vector(q);
-            let uniform = rng.sample_uniform();
-            let candidate: Vec<f64> = self
-                .z
-                .iter()
-                .zip(&step)
-                .map(|(z, xi)| z + self.walk_scale * xi)
-                .collect();
-            let prior = 0.5 * (norm2(&self.z) - norm2(&candidate));
-            let accepted = self.propose(1, candidate, prior, uniform, &evaluate);
-            if settings.adapt {
-                adapt_scale(
-                    &mut self.walk_scale,
-                    &mut self.adapted[0],
-                    accepted,
-                    settings.acceptance_target,
-                );
-            }
+/// One chain of [`sweep_together`], with its subject.
+pub struct ChainOfSubject<'a> {
+    /// The plan bound to the subject's covariates.
+    pub model: &'a ExecutableModelPlan,
+    pub subject: &'a SubjectEvents,
+    pub key: SweepKey<'a>,
+    pub chain: &'a mut ConditionalChain,
+}
+
+/// One sweep of every chain, bit for bit [`ConditionalChain::sweep`] of each under its own key: the
+/// chains' proposals are evaluated together, as [`crate::ode_batch::batched`] evaluates them, by the
+/// back end of the run where one is installed. `Err` where that back end has no form of the plan;
+/// a proposal that fails is its chain's, as ever.
+pub fn sweep_together(
+    chains: &mut [ChainOfSubject<'_>],
+    whitening: &PriorWhitening,
+    settings: &SweepSettings,
+    solver: GenericOdeSolverPolicy,
+) -> Result<()> {
+    let subjects: Vec<_> = chains.iter().map(|one| (one.model, one.subject)).collect();
+    let mut sweeps: Vec<Proposals<'_>> = chains
+        .iter()
+        .map(|one| Proposals::new(one.subject, one.key, settings, one.chain.z.len()))
+        .collect();
+    loop {
+        let mut ready = Vec::new();
+        for (at, (one, sweep)) in chains.iter().zip(&mut sweeps).enumerate() {
+            let proposals = sweep.ready(one.chain);
+            ready.extend(proposals.into_iter().map(|proposal| (at, proposal)));
         }
-
-        let mut rng = stream(2);
-        for _ in 0..settings.coordinate_walk {
-            for j in 0..q {
-                let xi = rng.sample_standard_normal();
-                let uniform = rng.sample_uniform();
-                let mut candidate = self.z.clone();
-                candidate[j] += self.coordinate_scale[j] * xi;
-                let prior = 0.5 * (self.z[j] * self.z[j] - candidate[j] * candidate[j]);
-                let accepted = self.propose(2, candidate, prior, uniform, &evaluate);
-                if settings.adapt {
-                    adapt_scale(
-                        &mut self.coordinate_scale[j],
-                        &mut self.adapted[j + 1],
-                        accepted,
-                        settings.acceptance_target,
-                    );
-                }
-            }
+        if ready.is_empty() {
+            return Ok(());
+        }
+        let items: Vec<usize> = ready.iter().map(|(at, _)| *at).collect();
+        let axis = mantra_exec::Axis::Point;
+        let terms = crate::ode_batch::batched(axis, &solver, &subjects, &items, |item| {
+            let (model, subject) = subjects[items[item]];
+            let z = &ready[item].1.candidate;
+            target_term(model, subject, whitening, z, settings, solver, |eta| {
+                crate::observation_nll_at_eta(model, subject, eta, solver)
+            })
+        })?;
+        for ((at, proposal), term) in ready.into_iter().zip(terms) {
+            chains[at].chain.settle(proposal, term, settings);
         }
     }
 }
@@ -518,5 +667,75 @@ mod tests {
         }
         // Control: the chains moved, so the terms compared were of many states.
         assert!(accepted >= 50, "{accepted} proposals accepted");
+    }
+
+    /// Issue #480: chains swept together are the chains swept alone, over adapting and kept
+    /// sweeps, with several chains a subject and subjects of different records.
+    #[test]
+    fn chains_swept_together_are_each_chain_swept_alone() {
+        let plan = mantra_model::load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ));
+        let plan = plan.unwrap().package.compile().unwrap();
+        let events = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ));
+        let mut subjects = mantra_data::compile_event_document(&events.unwrap().document)
+            .unwrap()
+            .subjects;
+        let mut shorter = subjects[0].clone();
+        shorter.subject.0 = "shorter".into();
+        shorter.events.pop();
+        subjects.push(shorter);
+        let solver = GenericOdeSolverPolicy::default();
+        let whitening = subject_whitening(&plan).unwrap();
+        let origin = vec![0.0; whitening.dimension()];
+        let owners: Vec<(usize, usize)> = (0..subjects.len())
+            .flat_map(|i| [(i, 0), (i, 1), (i, 2)])
+            .collect();
+        let mut alone: Vec<ConditionalChain> = owners
+            .iter()
+            .map(|&(i, _)| {
+                ConditionalChain::start(&plan, &subjects[i], &whitening, origin.clone(), solver)
+                    .unwrap()
+            })
+            .collect();
+        let mut together = alone.clone();
+        for iteration in 0..12 {
+            let settings = SweepSettings {
+                adapt: iteration < 6,
+                ..SweepSettings::default()
+            };
+            let key = |chain| SweepKey {
+                seed: 480,
+                run: "together",
+                iteration,
+                chain,
+            };
+            for (chain, &(i, index)) in alone.iter_mut().zip(&owners) {
+                chain.sweep(
+                    &plan,
+                    &subjects[i],
+                    &whitening,
+                    key(index),
+                    &settings,
+                    solver,
+                );
+            }
+            let mut lanes: Vec<ChainOfSubject<'_>> = together
+                .iter_mut()
+                .zip(&owners)
+                .map(|(chain, &(i, index))| ChainOfSubject {
+                    model: &plan,
+                    subject: &subjects[i],
+                    key: key(index),
+                    chain,
+                })
+                .collect();
+            sweep_together(&mut lanes, &whitening, &settings, solver).unwrap();
+            assert_eq!(alone, together, "sweep {iteration}");
+        }
+        // Control: chains of one subject went different ways.
+        assert_ne!(alone[0].z, alone[1].z);
     }
 }
