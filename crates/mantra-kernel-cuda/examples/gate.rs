@@ -19,7 +19,7 @@ mod ode_items;
 #[path = "../support/programs.rs"]
 mod programs;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use mantra_kernel_cuda::device::{Device, DeviceError, DeviceOdeSolver};
@@ -63,19 +63,34 @@ fn ode(subjects: usize, draws: usize) {
     }
 }
 
+/// The fastest of `runs` runs of `work` in seconds, and what the last gave.
+fn best<T>(runs: usize, mut work: impl FnMut() -> T) -> (f64, T) {
+    let mut fastest = f64::INFINITY;
+    let mut last = None;
+    for _ in 0..runs {
+        let started = Instant::now();
+        last = Some(work());
+        fastest = fastest.min(started.elapsed().as_secs_f64());
+    }
+    (fastest, last.expect("a run"))
+}
+
 fn values(subjects: usize, draws: usize, doses: usize) {
-    use mantra_engine::kernel_program::SubjectValue;
+    use mantra_data::EventKind;
+    use mantra_engine::kernel_program::compiled::CompiledSteps;
+    use mantra_engine::kernel_program::{SubjectValue, ValueProgram};
     use mantra_engine::value_batch::{ValueBatch, ValueLane};
     let device = Arc::new(open());
     let solver = Default::default();
     let (mut solved, mut different) = (0, 0);
-    for (law, mixed) in [
-        ("combined", false),
-        ("additive", true),
-        ("proportional", true),
-        ("combined", true),
-        ("lognormal", true),
-        ("two endpoints", true),
+    for (law, mixed, spoiled) in [
+        ("combined", false, false),
+        ("additive", true, false),
+        ("proportional", true, false),
+        ("combined", true, false),
+        ("lognormal", true, false),
+        ("two endpoints", true, false),
+        ("combined", true, true),
     ] {
         let records = closed_form_items::Records {
             doses,
@@ -83,8 +98,22 @@ fn values(subjects: usize, draws: usize, doses: usize) {
             mixed,
             two_endpoints: law == "two endpoints",
         };
-        let population = closed_form_items::population(subjects, records, 17);
+        let mut population = closed_form_items::population(subjects, records, 17);
         let plan = closed_form_items::plan(law, law == "additive");
+        let count = subjects * draws;
+        let width = plan.eta_ids.len();
+        let mut effects = closed_form_items::effects(count, width, 23);
+        if spoiled {
+            // A censored subject, and an item whose clearance is not finite.
+            let mut events = population[0].events.iter_mut();
+            let scored = events.find(|e| matches!(e.event, EventKind::Observation { .. }));
+            scored.expect("a scored record").event = EventKind::CensoredObservation {
+                direction: mantra_data::CensoringDirection::Left,
+                lloq: Some(0.1),
+                uloq: None,
+            };
+            effects[(count - 1) * width] = 1.0e4;
+        }
         let bound: Vec<_> = population
             .iter()
             .map(|subject| {
@@ -93,76 +122,117 @@ fn values(subjects: usize, draws: usize, doses: usize) {
                     .unwrap_or_else(|| plan.clone())
             })
             .collect();
-        let count = subjects * draws;
-        let width = plan.eta_ids.len();
-        let effects = closed_form_items::effects(count, width, 23);
         let backend = Arc::new(mantra_kernel_cuda::value_device::DeviceValues::new(
             Arc::clone(&device),
         ));
-        let mut lap = Instant::now();
-        let mut seconds = || {
-            std::mem::replace(&mut lap, Instant::now())
-                .elapsed()
-                .as_secs_f64()
-        };
-        let batch = ValueBatch::new(backend, &plan, solver)
+        let started = Instant::now();
+        let batch = ValueBatch::new(Arc::clone(&backend) as _, &plan, solver)
             .unwrap_or_else(|refusal| panic!("{law}: {refusal}"));
         let pairs: Vec<_> = bound.iter().zip(&population).collect();
         let tables = batch.tables(&pairs);
-        let lanes: Vec<_> = pairs
-            .iter()
-            .enumerate()
-            .map(|(table, (plan, subject))| ValueLane {
+        let tables_in = started.elapsed().as_secs_f64();
+        let (lanes_in, lanes) = best(3, || {
+            let lane = |(table, &(plan, subject)): (usize, &(_, _))| ValueLane {
                 plan,
                 subject,
                 table,
-            })
-            .collect();
-        let lanes = batch.lanes(&tables, lanes);
+            };
+            batch.lanes(&tables, pairs.iter().enumerate().map(lane).collect())
+        });
         let items: Vec<u32> = (0..count).map(|item| (item / draws) as u32).collect();
-        let prepared = seconds();
-        let (first, _) = batch.evaluate(&lanes, &items, &effects);
-        let first_in = seconds();
-        let (again, report) = batch.evaluate(&lanes, &items, &effects);
-        let again_in = seconds();
+        // The first batch compiles the kernel and uploads the records.
+        let (first_in, (first, _)) = best(1, || batch.evaluate(&lanes, &items, &effects));
+        let first_phases = backend.phases();
+        let (warm_in, (again, report)) = best(5, || batch.evaluate(&lanes, &items, &effects));
+        let phases = backend.phases();
         // A sampler's proposal step: one item a subject, a batch at a time.
         let small: Vec<u32> = (0..subjects as u32).collect();
-        for _ in 0..50 {
-            batch.evaluate(&lanes, &small, &effects[..subjects * width]);
-        }
-        let small_in = seconds() / 50.0;
-        // One program per subject, as a sampler's own draws are evaluated.
+        let one_each: Vec<f64> = (0..subjects)
+            .flat_map(|s| effects[s * draws * width..][..width].to_vec())
+            .collect();
+        let (small_in, _) = best(50, || batch.evaluate(&lanes, &small, &one_each));
+
         let of_subject: Vec<usize> = (0..subjects).collect();
-        let engine: Vec<f64> = mantra_exec::map(mantra_exec::Axis::Subject, &of_subject, |&s| {
-            let mut value = SubjectValue::of_bound_plan(&bound[s], &population[s], solver);
-            (s * draws..(s + 1) * draws)
-                .map(|i| {
-                    let eta = &effects[i * width..(i + 1) * width];
-                    value.observation_nll(eta).unwrap_or(f64::NAN)
-                })
-                .collect::<Vec<f64>>()
-        })
-        .concat();
-        let engine_in = seconds();
+        // One program per subject on every thread, built once and evaluated many times. Building is
+        // timed apart, as the device arm's tables are.
+        let eta = |item: usize| &effects[item * width..(item + 1) * width];
+        let (engine_setup_in, programs) = best(3, || {
+            mantra_exec::map(mantra_exec::Axis::Subject, &of_subject, |&s| {
+                Mutex::new(SubjectValue::of_bound_plan(
+                    &bound[s],
+                    &population[s],
+                    solver,
+                ))
+            })
+        });
+        let (engine_in, engine) = best(5, || {
+            mantra_exec::map(mantra_exec::Axis::Subject, &of_subject, |&s| {
+                let mut value = programs[s].lock().expect("a subject's program");
+                (s * draws..(s + 1) * draws)
+                    .map(|i| value.observation_nll(eta(i)).unwrap_or(f64::NAN))
+                    .collect::<Vec<_>>()
+            })
+            .concat()
+        });
+        // The same programs with their steps compiled.
+        let steps = CompiledSteps::new(&mantra_kernel_jit::Cranelift);
+        let (compiled_setup_in, programs) = best(3, || {
+            mantra_exec::map(mantra_exec::Axis::Subject, &of_subject, |&s| {
+                let program = ValueProgram::new(&bound[s], solver)
+                    .expect("a program")
+                    .with_compiled_steps(&steps);
+                let held = program
+                    .subject_of_bound_plan(&population[s])
+                    .expect("a subject's program");
+                Mutex::new((program, held))
+            })
+        });
+        let (compiled_in, compiled) = best(5, || {
+            mantra_exec::map(mantra_exec::Axis::Subject, &of_subject, |&s| {
+                let mut program = programs[s].lock().expect("a subject's program");
+                let (program, held) = &mut *program;
+                (s * draws..(s + 1) * draws)
+                    .map(|i| {
+                        let found = program.observation_nll(held, &population[s], eta(i));
+                        found.result.unwrap_or(f64::NAN)
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .concat()
+        });
+        let bits = |found: &mantra_types::Result<f64>| {
+            found
+                .as_ref()
+                .map_or(f64::NAN.to_bits(), |value| value.to_bits())
+        };
         let unlike = (0..count)
             .filter(|&i| {
-                let bits = |found: &mantra_types::Result<f64>| {
-                    found
-                        .as_ref()
-                        .map_or(f64::NAN.to_bits(), |value| value.to_bits())
-                };
-                bits(&first[i]) != engine[i].to_bits() || bits(&again[i]) != engine[i].to_bits()
+                let expected = engine[i].to_bits();
+                bits(&first[i]) != expected
+                    || bits(&again[i]) != expected
+                    || compiled[i].to_bits() != expected
             })
             .count();
+        if spoiled {
+            assert_eq!(report.solved, count - draws - 1, "{report:?}");
+        }
         different += unlike;
         solved += report.solved;
-        println!(
-            "{{\"case\":\"{law}{}\",\"items\":{count},\"steps\":{},\"on_device\":{},\"different\":{unlike},\"prepare_seconds\":{prepared:.4},\"first_seconds\":{first_in:.4},\"again_seconds\":{again_in:.4},\"engine_seconds\":{engine_in:.4},\"small_batch_seconds\":{small_in:.6},\"report\":{:?}}}",
-            if mixed { " mixed" } else { "" },
-            tables.steps.len(),
-            report.solved,
-            format!("{report:?}"),
-        );
+        let line = serde_json::json!({
+            "case": format!("{law}{}{}", if mixed { " mixed" } else { "" },
+                if spoiled { " spoiled" } else { "" }),
+            "subjects": subjects, "draws": draws, "items": count, "steps": tables.steps.len(),
+            "on_device": report.solved, "on_engine": report.engine, "different": unlike,
+            "tables_seconds": tables_in, "lanes_seconds": lanes_in, "first_seconds": first_in,
+            "first_phases": format!("{first_phases:?}"), "warm_seconds": warm_in,
+            "warm_phases": format!("{phases:?}"),
+            "warm_microseconds_per_item": warm_in / count as f64 * 1.0e6,
+            "one_item_a_subject_seconds": small_in, "engine_seconds": engine_in,
+            "engine_setup_seconds": engine_setup_in, "compiled_seconds": compiled_in,
+            "compiled_setup_seconds": compiled_setup_in,
+            "steps_compiled": format!("{:?}", steps.statistics()),
+        });
+        println!("{line}");
     }
     println!("{{\"total\":\"values\",\"on_device\":{solved},\"different\":{different}}}");
     if different > 0 || solved == 0 {

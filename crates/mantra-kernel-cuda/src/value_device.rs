@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
+use std::time::Instant;
 
 use cudarc::driver::{CudaFunction, CudaSlice, DeviceRepr, LaunchConfig, PushKernelArg};
 use mantra_engine::value_batch::{
@@ -33,6 +34,20 @@ pub struct DeviceValues {
     /// The kernel of the problem last asked for, by its identity: its text is not written again.
     last: Mutex<Option<(u64, CudaFunction)>>,
     tables: Mutex<Vec<Held>>,
+    phases: Mutex<ValuePhases>,
+}
+
+/// Where the last batch's time went. Each phase ends when the device has done its work.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ValuePhases {
+    /// The records' upload; zero where the device already held them.
+    pub records: f64,
+    /// The lanes' and the items' upload.
+    pub inputs: f64,
+    pub kernel: f64,
+    /// The values' and the ends' copy to the host.
+    pub outputs: f64,
+    pub launches: usize,
 }
 
 impl DeviceValues {
@@ -42,7 +57,13 @@ impl DeviceValues {
             kernels: Mutex::default(),
             last: Mutex::default(),
             tables: Mutex::default(),
+            phases: Mutex::default(),
         }
+    }
+
+    /// The last batch's phases.
+    pub fn phases(&self) -> ValuePhases {
+        *self.phases.lock().expect("the phases")
     }
 
     fn kernel(&self, problem: &ValueProblem) -> Result<CudaFunction, DeviceError> {
@@ -116,7 +137,19 @@ impl DeviceValues {
                 kernel
             }
         };
+        let mut clock = Instant::now();
+        let mut lap = || -> Result<f64, DeviceError> {
+            device
+                .stream
+                .synchronize()
+                .map_err(|error| failed("waiting")(&error))?;
+            Ok(std::mem::replace(&mut clock, Instant::now())
+                .elapsed()
+                .as_secs_f64())
+        };
+        let mut phases = ValuePhases::default();
         let steps = self.records(tables)?;
+        phases.records = lap()?;
         let ranges: Vec<i32> = items
             .ranges
             .iter()
@@ -131,6 +164,7 @@ impl DeviceValues {
             let (first, last) = items.ranges[items.lane[item] as usize];
             (last - first) as usize
         };
+        phases.inputs = lap()?;
         let mut first = 0;
         while first < count {
             let mut end = first;
@@ -162,8 +196,12 @@ impl DeviceValues {
             }
             .map_err(|error| failed("launching")(&error))?;
             first = end;
+            phases.launches += 1;
         }
+        phases.kernel = lap()?;
         let (values, ends) = (device.down(&values)?, device.down(&ends)?);
+        phases.outputs = lap()?;
+        *self.phases.lock().expect("the phases") = phases;
         Ok(values
             .into_iter()
             .zip(ends)

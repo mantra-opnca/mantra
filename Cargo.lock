@@ -2355,6 +2355,7 @@ dependencies = [
  "mantra-exec",
  "mantra-explore",
  "mantra-fit",
+ "mantra-kernel-jit",
  "mantra-model",
  "mantra-postre",
  "mantra-qsp",
