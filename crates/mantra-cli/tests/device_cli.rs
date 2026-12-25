@@ -25,6 +25,21 @@ fn a_command_with_no_batch_refuses_the_device_by_name() {
     for args in [
         vec!["--device", "cuda", "inspect-model", MODEL],
         vec!["--device", "cuda", "fit", MODEL, EVENTS],
+        vec![
+            "--device",
+            "cuda",
+            "qsp",
+            "sensitivity",
+            "m",
+            "p",
+            "e",
+            "--experiment",
+            "x",
+            "--metric",
+            "auc",
+            "--metrics",
+            "r",
+        ],
     ] {
         let refused = mantra(&args);
         assert!(!refused.status.success());

@@ -449,7 +449,13 @@ machine's first CUDA device. It is runtime policy, like `--threads`: the output 
 `off` is the default.
 
 - **What takes it.** `simulate`, `fit` with `importance-sampling`, `importance-em` or `npag`, and
-  `qsp cohort`, `qsp surrogate-cohort` (its simulated candidates' pilot) and `qsp simulate --vpop`.
+  `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
+  ahead in rounds, each on its own stream, and read in the particle's order), `qsp sensitivity` of
+  a protocol output (not of a derived metric, and not a profile), and `qsp fit` with a population
+  search of `WeightedResidualCost` (its candidates' scores; its local fits read derivatives and
+  stay on the threads), `held-out-density` (each subject under each parameter draw), and `postre
+  bank` and the `postre` methods on a draw bank (its draws and redraws; not a surface bank and not
+  `--exact`). `simulate --posterior-sample` is a simulation like any other.
   Any other command refuses the flag by name. So does a program without the back end (the R
   package, a build without `mantra-cli`'s `device-cuda` feature), a machine without a CUDA driver,
   device or NVRTC, and a plan with no batched form (below).

@@ -68,8 +68,10 @@ pub struct Cli {
     /// Where a run's batches of model solves are computed (issues #425, #88): `off` (the default),
     /// on this machine's threads, or `cuda`, on its first CUDA device. Runtime policy like
     /// `--threads`: no result changes by a bit. Taken by `simulate`, by `fit` with
-    /// `importance-sampling`, `importance-em` or `npag`, and by `qsp cohort`, `qsp surrogate-cohort`
-    /// and `qsp simulate --vpop`, for a model whose value-only `generic_ode` solves step by
+    /// `importance-sampling`, `importance-em` or `npag`, and by `qsp cohort`, `qsp surrogate-cohort`,
+    /// `qsp abc`, `qsp simulate --vpop`, `qsp sensitivity` of an output and `qsp fit` with a search
+    /// under `weighted_residual_cost` (its candidates' scores), by `held-out-density`, and by `postre
+    /// bank` and the `postre` methods on a draw bank (its draws and redraws), for a model whose value-only `generic_ode` solves step by
     /// `tsit45_jet` or `vern7_jet`; any other run, and a program built without a device back end
     /// (the R package), refuses it by name. What a device does not finish is computed here and
     /// counted on stderr.

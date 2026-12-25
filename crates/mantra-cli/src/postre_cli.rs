@@ -493,6 +493,7 @@ pub(crate) fn run(
                 ctx.write_json(&bank, output.as_deref())?;
                 return Ok(super::Exit::Success);
             }
+            refuse_device("a subject-surface bank, whose terms are Laplace evaluations")?;
             let parent: Option<SurfaceBank> = parent.as_deref().map(read_json).transpose()?;
             let bank = {
                 let _phase = ctx.progress.phase("subject-surface bank");
@@ -945,6 +946,7 @@ pub(crate) fn run(
                          #365, docs/covariate-search.md)"
                     );
                 }
+                refuse_device("`--exact`, whose fits read derivatives")?;
                 // The bank's axes and subjects carry the dictionary; its draws or surfaces are
                 // not read.
                 let (view, prepared) = if individual {
@@ -1021,6 +1023,7 @@ pub(crate) fn run(
                     policy: &policy,
                     parent: None,
                 };
+                postre::individual::check_redraws(&inputs).map_err(anyhow::Error::msg)?;
                 // A subject whose Pareto k ends above the threshold at any fit is redrawn at its
                 // posterior there, and the method runs again on the redrawn bank, up to the
                 // design's `redraw_rounds`.
@@ -1101,6 +1104,7 @@ pub(crate) fn run(
                 sink.write(ctx, &report, &policy)?;
                 return Ok(super::Exit::Success);
             }
+            refuse_device(SURFACE_METHOD)?;
             if searching {
                 bail!(
                     "`mantra postre search` reads a draw bank (`importance_draws`): a marginal \
@@ -1194,6 +1198,7 @@ pub(crate) fn run(
                 policy: &policy,
                 parent: None,
             };
+            postre::individual::check_redraws(&inputs).map_err(anyhow::Error::msg)?;
             // The reference is a fit of the full model, which moves subjects furthest from the
             // base fit: its support is followed on each round's bank before the method runs.
             let follow_full = (request.bank.follow_rounds() > 0).then(|| {
@@ -1266,6 +1271,7 @@ pub(crate) fn run(
                 policy: &policy,
                 parent: None,
             };
+            postre::individual::check_redraws(&inputs).map_err(anyhow::Error::msg)?;
             let _phase = ctx.progress.phase("library search on the draw bank");
             let (report, _) = library::run_library_search(
                 &inputs,
@@ -1331,6 +1337,7 @@ pub(crate) fn run(
                 policy: &policy,
                 parent: None,
             };
+            postre::individual::check_redraws(&inputs).map_err(anyhow::Error::msg)?;
             let report = {
                 let _phase = ctx.progress.phase("FREM on the bank");
                 postre::frem_bank::run_frem(
@@ -1394,6 +1401,7 @@ pub(crate) fn run(
                     policy: &policy,
                     parent: None,
                 };
+                postre::individual::check_redraws(&inputs).map_err(anyhow::Error::msg)?;
                 let dictionary = postre::methods::prepare_individual(
                     &draw_bank,
                     &fit.model,
@@ -1435,6 +1443,7 @@ pub(crate) fn run(
                 report.redraws = followed.rounds;
                 report
             } else {
+                refuse_device(SURFACE_METHOD)?;
                 let bank: SurfaceBank = serde_json::from_value(document)
                     .map_err(|e| anyhow::anyhow!("read the bank: {e}"))?;
                 let prepared = postre::methods::prepare(
@@ -1533,6 +1542,16 @@ fn draw_bank_dictionary(
     )
     .map_err(anyhow::Error::msg)?;
     Ok((draw_bank, prepared))
+}
+
+const SURFACE_METHOD: &str = "a method on a subject-surface bank, which solves no model";
+
+/// Refuses `--device` by name for a form of a command that takes no batch of draws.
+fn refuse_device(what: &str) -> Result<()> {
+    if mantra_api::engine::ode_batch::is_installed() {
+        bail!("`--device` takes a draw bank's draws and redraws, not {what}");
+    }
+    Ok(())
 }
 
 /// The structure of a draw bank with no draw, from the fit and the request alone: what a command

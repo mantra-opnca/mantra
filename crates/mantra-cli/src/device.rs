@@ -9,6 +9,7 @@ use mantra_api::engine::ode_batch::{Installed, OdeBatchBackend};
 use mantra_api::fit::OptimizerKind;
 
 use super::outcome::DeviceOutcome;
+use super::postre_cli::PostreCommand;
 use super::qsp_cli::QspCommand;
 use super::{Cli, Command};
 
@@ -25,7 +26,19 @@ pub fn set_cuda(open: Opener) {
 /// Whether the command evaluates batches a device can take.
 fn takes_batches(command: &Command) -> bool {
     match command {
-        Command::Simulate { .. } => true,
+        Command::Simulate { .. } | Command::HeldOutDensity { .. } => true,
+        // A draw bank's draws and redraws; the command refuses a surface bank and `--exact`.
+        Command::Postre { action } => matches!(
+            action,
+            PostreCommand::Bank { .. }
+                | PostreCommand::Stepwise { .. }
+                | PostreCommand::Lasso { .. }
+                | PostreCommand::Search { .. }
+                | PostreCommand::Projpred { .. }
+                | PostreCommand::Library { .. }
+                | PostreCommand::FullModel { .. }
+                | PostreCommand::Frem { .. }
+        ),
         Command::Fit { optimizer, .. } => matches!(
             optimizer.parse(),
             Ok(OptimizerKind::ImportanceSampling
@@ -34,7 +47,12 @@ fn takes_batches(command: &Command) -> bool {
         ),
         Command::Qsp { action } => matches!(
             action,
-            QspCommand::Cohort { .. }
+            // Whether its request declares a search of the cost is read by the fit, which refuses
+            // any other by name.
+            QspCommand::Fit { .. }
+                | QspCommand::Abc { .. }
+                | QspCommand::Sensitivity { metric: None, .. }
+                | QspCommand::Cohort { .. }
                 | QspCommand::SurrogateCohort { .. }
                 | QspCommand::Simulate { vpop: Some(_), .. }
         ),
@@ -50,8 +68,10 @@ pub(crate) fn requested(cli: &Cli) -> Result<Option<Arc<Installed>>> {
     if !takes_batches(&cli.command) {
         bail!(
             "`--device {}` is taken by `simulate`, by `fit` with `importance-sampling`, \
-             `importance-em` or `npag`, and by `qsp cohort`, `qsp surrogate-cohort` and `qsp \
-             simulate --vpop`; `{}` as asked evaluates no batch a device takes",
+             `importance-em` or `npag`, and by `qsp cohort`, `qsp surrogate-cohort`, `qsp abc`, \
+             `qsp simulate --vpop`, `qsp sensitivity` of an output and `qsp fit` with a search of \
+             the residual cost, by `held-out-density`, and by `postre bank` and the `postre` \
+             methods on a draw bank; `{}` as asked evaluates no batch a device takes",
             cli.device,
             cli.command.invocation().0
         );
