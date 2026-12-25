@@ -2037,6 +2037,7 @@ dependencies = [
  "mantra-api",
  "mantra-document",
  "mantra-engine",
+ "mantra-kernel-cuda",
  "mantra-kernel-jit",
  "mantra-reference",
  "mantra-sites",
@@ -2348,10 +2349,13 @@ name = "mantra-kernel-cuda"
 version = "0.1.0"
 dependencies = [
  "cudarc",
+ "libloading",
  "mantra-data",
  "mantra-engine",
  "mantra-exec",
+ "mantra-fit",
  "mantra-model",
+ "serde_json",
 ]
 
 [[package]]

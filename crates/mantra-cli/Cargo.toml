@@ -18,8 +18,11 @@ path = "src/main.rs"
 # that depends on this library (the R package, `mantra-tui`) turns the default off or never
 # installs it; `mantra-api` never reaches it (`validation/scripts/check_optional_backends.py`).
 [features]
-default = ["kernel-jit"]
+default = ["kernel-jit", "device-cuda"]
 kernel-jit = ["dep:mantra-kernel-jit", "dep:mantra-engine"]
+# `--device cuda` (issues #425, #88): the CUDA runtime is looked for when it is asked for, never
+# when the binary is built or started.
+device-cuda = ["dep:mantra-kernel-cuda"]
 
 [dependencies]
 anyhow.workspace = true
@@ -27,6 +30,7 @@ clap.workspace = true
 mantra-api = { path = "../mantra-api" }
 mantra-engine = { path = "../mantra-engine", optional = true }
 mantra-kernel-jit = { path = "../mantra-kernel-jit", optional = true }
+mantra-kernel-cuda = { path = "../mantra-kernel-cuda", optional = true }
 mantra-document = { path = "../mantra-document" }
 mantra-sites = { path = "../mantra-sites" }
 mantra-types = { path = "../mantra-types" }

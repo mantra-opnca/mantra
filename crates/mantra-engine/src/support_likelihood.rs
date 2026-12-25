@@ -67,7 +67,39 @@ pub fn support_log_likelihoods(
             point.len()
         )));
     }
-    let rows: Vec<Result<Vec<std::result::Result<f64, String>>>> =
+    let entry = |found: Result<f64>| match found {
+        Ok(value) if value.is_nan() => Err("the observation term is not a number".to_string()),
+        Ok(value) => Ok(-value),
+        Err(error) => Err(error.to_string()),
+    };
+    type Row = Vec<std::result::Result<f64, String>>;
+    let rows: Vec<Result<Row>> = if crate::ode_batch::is_installed() {
+        let bound = mantra_exec::try_map(Axis::Subject, &population.subjects, |subject| {
+            crate::covariates::bind_subject_covariates(plan, subject)
+        })?;
+        let subjects: Vec<_> = bound
+            .iter()
+            .zip(&population.subjects)
+            .map(|(bound, subject)| (bound.as_ref().unwrap_or(plan), subject))
+            .collect();
+        let items: Vec<usize> = (0..subjects.len() * points.len())
+            .map(|item| item / points.len())
+            .collect();
+        let found = crate::ode_batch::batched(Axis::Node, &solver, &subjects, &items, |item| {
+            let (plan, subject) = subjects[items[item]];
+            let eta = &points[item % points.len()];
+            entry(
+                crate::zero_variance::observation_nll_at_eta_or_zero_density(
+                    plan, subject, eta, solver,
+                ),
+            )
+        })?;
+        let mut found = found.into_iter();
+        subjects
+            .iter()
+            .map(|_| Ok(found.by_ref().take(points.len()).collect()))
+            .collect()
+    } else {
         mantra_exec::map(Axis::Subject, &population.subjects, |subject| {
             let bound = crate::covariates::bind_subject_covariates(plan, subject)?;
             let plan = bound.as_ref().unwrap_or(plan);
@@ -77,23 +109,17 @@ pub fn support_log_likelihoods(
             Ok(points
                 .iter()
                 .map(|eta| {
-                    let found = crate::zero_variance::or_zero_density(
+                    entry(crate::zero_variance::or_zero_density(
                         plan,
                         subject,
                         eta,
                         solver,
                         value.observation_nll(eta),
-                    );
-                    match found {
-                        Ok(value) if value.is_nan() => {
-                            Err("the observation term is not a number".to_string())
-                        }
-                        Ok(value) => Ok(-value),
-                        Err(error) => Err(error.to_string()),
-                    }
+                    ))
                 })
                 .collect())
-        });
+        })
+    };
     let mut log_psi = Vec::with_capacity(rows.len());
     let mut failed: Vec<Option<FailedSupportPoint>> = vec![None; points.len()];
     for (subject, row) in population.subjects.iter().zip(rows) {

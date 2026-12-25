@@ -2,6 +2,7 @@
 //! events, a few latent vectors each, held to `observation_nll_at_eta`'s bits.
 
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Instant;
 
 use mantra_engine::ode_batch::{OdeBatch, OdeBatchBackend, OdeBatchReport};
@@ -25,14 +26,14 @@ pub struct Outcome {
 
 fn latent(plan: &ExecutableModelPlan, item: usize) -> Vec<f64> {
     (0..plan.eta_ids.len())
-        .map(|at| 0.3 * ((item * 7 + at * 3 + 1) as f64).sin())
+        .map(|at| ((item * 7 + at * 3 + 1) % 11) as f64 / 20.0 - 0.25)
         .collect()
 }
 
 /// Every package under `examples/models` whose subjects' observations are scored by a
 /// single-level solve: `draws` latent vectors of at most `subjects` subjects.
 pub fn outcomes(
-    backend: &dyn OdeBatchBackend,
+    backend: Arc<dyn OdeBatchBackend>,
     method: GenericOdeSolverMethod,
     subjects: usize,
     draws: usize,
@@ -64,21 +65,27 @@ pub fn outcomes(
         let plan =
             mantra_engine::covariates::bind_series_backed_covariates(plan, &events.declarations)
                 .unwrap();
-        let population: Vec<_> = events.subjects.iter().take(subjects).collect();
+        let population: Vec<_> = events
+            .subjects
+            .iter()
+            .take(subjects)
+            .map(|subject| (&plan, subject))
+            .collect();
         let items: Vec<usize> = (0..population.len() * draws)
             .map(|item| item / draws)
             .collect();
         let work = |item: usize| {
             mantra_engine::observation_nll_at_eta(
                 &plan,
-                population[items[item]],
+                population[items[item]].1,
                 &latent(&plan, item),
                 solver,
             )
             .map(f64::to_bits)
             .map_err(|error| error.to_string())
         };
-        let report = OdeBatch::new(backend, &plan, &solver).map_err(|error| error.to_string());
+        let report =
+            OdeBatch::new(backend.clone(), &plan, &solver).map_err(|error| error.to_string());
         let mut outcome = Outcome {
             package: directory.file_name().unwrap().to_string_lossy().into(),
             items: items.len(),
@@ -101,7 +108,7 @@ pub fn outcomes(
             let mut run = || {
                 let mut last = OdeBatchReport::default();
                 let seconds = timed(&mut || {
-                    let (found, report) = batch.evaluate(&plan, &population, &items, work);
+                    let (found, report) = batch.evaluate(&population, &items, work);
                     let differ = indices.iter().filter(|&&at| found[at] != expected[at]);
                     outcome.different += differ.count();
                     last = report;

@@ -103,7 +103,12 @@ crates/
                        program runs, so the crate builds anywhere and refuses by name without a device.
                        The contract is the interpreter's bits or a refusal: `tests/host_bits.rs` holds the
                        text compiled by the host's C compiler, `examples/gate.rs` the device. The only
-                       crate that may name `cudarc` (`check_optional_backends.py`)
+                       crate that may name `cudarc` (`check_optional_backends.py`).
+                       `ode.rs`, `ode_drive.h` and `ode_lanes.rs` are the explicit `generic_ode`
+                       stepper around a generated right-hand side, `DeviceOdeSolver` its back end of
+                       `mantra-engine`'s `ode_batch.rs` (`--device cuda`; `tests/installed.rs` holds
+                       each workload to the engine's bytes); `nvrtc.rs` finds the compiler of any
+                       toolkit from 11.0 on
   mantra-reference     independent scientific oracles; shares contracts, not algorithms;
                        `marginal_information.rs` (#53) is the exact marginal's value, score and observed
                        information over any stacked latent vector, by quadrature and by importance sampling

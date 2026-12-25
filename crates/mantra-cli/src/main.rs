@@ -19,6 +19,13 @@ fn main() -> anyhow::Result<()> {
             write(&CommandOutcome::of_parse(&error));
             error.exit()
         });
+    #[cfg(feature = "device-cuda")]
+    mantra_cli::device::set_cuda(|| match mantra_kernel_cuda::device::Device::open() {
+        Ok(device) => Ok(std::sync::Arc::new(
+            mantra_kernel_cuda::device::DeviceOdeSolver::new(device),
+        )),
+        Err(why) => Err(why.to_string()),
+    });
     let (outcome, ended) = recorded(&mantra_cli::Terminal, declared, |frontend| {
         with_kernel_jit(|| mantra_cli::execute(cli, frontend))
     });

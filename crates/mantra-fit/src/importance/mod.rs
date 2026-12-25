@@ -21,8 +21,8 @@
 use mantra_data::SegmentedPopulation;
 use mantra_engine::conditional_sampler::subject_whitening;
 use mantra_engine::importance_sampling::{
-    pareto_k_hat, pareto_k_threshold, ImportanceKey, ImportanceProposal, ImportanceSettings,
-    ProposalSampler, SubjectImportanceDraws, SubjectImportanceEstimate,
+    draw_subjects, pareto_k_hat, pareto_k_threshold, ImportanceKey, ImportanceProposal,
+    ImportanceSettings, ProposalSampler, SubjectImportanceDraws, SubjectImportanceEstimate,
 };
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
@@ -315,6 +315,9 @@ pub fn evaluate_importance_sampling(
     })?
 }
 
+/// The draws held together where a batch back end takes them, over the subjects of a group.
+const DRAWS_AT_ONCE: usize = 1 << 20;
+
 #[allow(clippy::too_many_lines)]
 fn evaluate_in_region(
     initial: &ExecutableModelPlan,
@@ -359,7 +362,7 @@ fn evaluate_in_region(
         iteration: 0,
     };
     let indices: Vec<usize> = (0..population.subjects.len()).collect();
-    let estimates = mantra_exec::map(Axis::Subject, &indices, |&i| {
+    let estimate_of = |i: usize, drawn: Option<SubjectImportanceDraws>| {
         let subject = &population.subjects[i];
         let failed = |stage: &str, message: String| SubjectUpdateFailure {
             subject: subject.subject.clone(),
@@ -416,7 +419,8 @@ fn evaluate_in_region(
             );
             Ok::<_, MantraError>(draws)
         };
-        let draws = draw_with(STREAM_RUN, centre, &settings)
+        let draws = drawn
+            .map_or_else(|| draw_with(STREAM_RUN, centre, &settings), Ok)
             .map_err(|e| failed("importance_weights", e.to_string()))?;
         let estimate = draws
             .estimate(id)
@@ -483,7 +487,55 @@ fn evaluate_in_region(
             estimate,
             diagnostics,
         })
-    });
+    };
+    let estimates = if mantra_engine::ode_batch::is_installed() {
+        // Subjects a group at a time: their draws go to the back end together.
+        let mut estimates = Vec::with_capacity(indices.len());
+        let group = (DRAWS_AT_ONCE / settings.draws.max(1)).max(1);
+        for group in indices.chunks(group) {
+            let bound = mantra_exec::map(Axis::Subject, group, |&i| {
+                let subject = &population.subjects[i];
+                mantra_engine::covariates::bind_subject_covariates(initial, subject)
+            });
+            // A subject with no proposal or no plan draws nothing here and is named below.
+            let (mut places, mut subjects, mut samples) = (Vec::new(), Vec::new(), Vec::new());
+            for (place, (&i, bound)) in group.iter().zip(&bound).enumerate() {
+                let subject = &population.subjects[i];
+                let found = evaluation
+                    .subjects
+                    .iter()
+                    .find(|s| s.subject == subject.subject);
+                let sampler = found.and_then(|s| {
+                    ProposalSampler::new(
+                        whitening.dimension(),
+                        s.eta_whitened.as_ref()?,
+                        s.conditional_covariance_whitened.as_ref()?,
+                        key,
+                        &settings,
+                        subject.subject.0.as_str(),
+                    )
+                    .ok()
+                });
+                if let (Some(sampler), Ok(bound)) = (sampler, bound) {
+                    places.push(place);
+                    subjects.push((bound.as_ref().unwrap_or(initial), subject));
+                    samples.push((sampler, SubjectImportanceDraws::default()));
+                }
+            }
+            draw_subjects(&subjects, &whitening, solver, settings.draws, &mut samples)?;
+            let mut drawn: Vec<_> = group.iter().map(|_| None).collect();
+            for (place, (_, draws)) in places.into_iter().zip(samples) {
+                drawn[place] = Some(draws);
+            }
+            let places: Vec<usize> = (0..group.len()).collect();
+            estimates.extend(mantra_exec::map(Axis::Subject, &places, |&place| {
+                estimate_of(group[place], drawn[place].clone())
+            }));
+        }
+        estimates
+    } else {
+        mantra_exec::map(Axis::Subject, &indices, |&i| estimate_of(i, None))
+    };
     let order = stage_policy.execution.reduction();
     let mut objective = Accumulator::scalar(order);
     let mut variance = Accumulator::scalar(order);

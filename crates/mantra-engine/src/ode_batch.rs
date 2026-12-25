@@ -25,7 +25,7 @@ use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::lanes::recorded::{ScalarProgram, ScalarScratch};
 use mantra_model::{
     CompiledComponent, CompiledGenericOdeDosing, ExecutableModelPlan, ForwardValue,
-    GenericOdeSolverMethod, GenericOdeSolverPolicy,
+    GenericOdeSolverMethod, GenericOdeSolverPolicy, TapeIdentity,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
@@ -51,6 +51,9 @@ impl std::fmt::Display for OdeBatchRefusal {
 /// The equations every lane of a batch solves.
 #[derive(Debug, Clone)]
 pub struct OdeBatchProblem {
+    /// The right-hand side, by what it computes: a solve of a plan with another tape is not this
+    /// problem's.
+    pub tape: TapeIdentity,
     /// Recorded right-hand sides, one per path met: an arm whose guards hold gives the walk's
     /// bits, and a lane none of them holds for is not this back end's.
     pub arms: Vec<ScalarProgram>,
@@ -198,7 +201,8 @@ fn same(a: impl Iterator<Item = f64>, b: &[f64]) -> bool {
 
 impl Solve<'_> {
     fn is_of(&self, problem: &OdeBatchProblem) -> bool {
-        self.method == problem.method
+        self.plan.ode_tape_identity() == Some(problem.tape)
+            && self.method == problem.method
             && self.relative_tolerance.to_bits() == problem.relative_tolerance.to_bits()
             && self.step_budget == problem.step_budget
             && same(
@@ -443,7 +447,11 @@ fn problem(
     let Some(state_compartments) = state_compartments else {
         return refused("the tape reads a state that is no compartment");
     };
+    let Some(tape) = plan.ode_tape_identity() else {
+        return refused("the plan has no right-hand-side tape");
+    };
     Ok(OdeBatchProblem {
+        tape,
         arms: Vec::new(),
         leaves: fixed.len() + random.len(),
         state_compartments,
@@ -481,8 +489,8 @@ impl OdeBatchReport {
 }
 
 /// A plan's batched solves at one back end. The arms recorded for one batch serve the next.
-pub struct OdeBatch<'b> {
-    backend: &'b dyn OdeBatchBackend,
+pub struct OdeBatch {
+    backend: Arc<dyn OdeBatchBackend>,
     problem: Mutex<Arc<OdeBatchProblem>>,
 }
 
@@ -491,9 +499,9 @@ enum Item<R> {
     Done(R, String),
 }
 
-impl<'b> OdeBatch<'b> {
+impl OdeBatch {
     pub fn new(
-        backend: &'b dyn OdeBatchBackend,
+        backend: Arc<dyn OdeBatchBackend>,
         plan: &ExecutableModelPlan,
         solver: &GenericOdeSolverPolicy,
     ) -> std::result::Result<Self, OdeBatchRefusal> {
@@ -503,22 +511,21 @@ impl<'b> OdeBatch<'b> {
         })
     }
 
-    /// `work` of every item, in order: `items` names each one's subject among `subjects`, and
-    /// `work` runs that subject's value pass (one [`crate::observation_nll_at_eta`], or one
+    /// `work` of every item, in order: `items` names each one's subject among `subjects`, each
+    /// beside the plan its items are evaluated under, and `work` runs that subject's value pass (one [`crate::observation_nll_at_eta`], or one
     /// simulation) under the plan and the solver policy this batch was made for, on the calling
     /// thread. The results are `work`'s own whatever the back end does. A subject with no batched
     /// solve is the engine's, with the refusal as its reason.
     pub fn evaluate<R: Send>(
         &self,
-        plan: &ExecutableModelPlan,
-        subjects: &[&SubjectEvents],
+        subjects: &[(&ExecutableModelPlan, &SubjectEvents)],
         items: &[usize],
         work: impl Fn(usize) -> R + Sync + Send,
     ) -> (Vec<R>, OdeBatchReport) {
         let mut problem = self.problem.lock().expect("the batch's problem").clone();
         let schedules: Vec<_> = subjects
             .iter()
-            .map(|subject| schedule(plan, subject).map(Arc::new))
+            .map(|(plan, subject)| schedule(plan, subject).map(Arc::new))
             .collect();
         let indices: Vec<usize> = (0..items.len()).collect();
         let captured = mantra_exec::map(mantra_exec::Axis::Point, &indices, |&item| {
@@ -553,7 +560,12 @@ impl<'b> OdeBatch<'b> {
             items.iter().map(|_| None).collect();
         let mut pending = lanes;
         if let (Some(&first), true) = (pending.first(), problem.arms.is_empty()) {
-            self.record_arm(plan, &mut problem, lane(first), &lane(first).start);
+            self.record_arm(
+                subjects[items[first]].0,
+                &mut problem,
+                lane(first),
+                &lane(first).start,
+            );
         }
         while !pending.is_empty() {
             let mut request = OdeLanes::default();
@@ -593,7 +605,12 @@ impl<'b> OdeBatch<'b> {
                     LaneEnd::Unfinished(why) => outcomes[item] = Some(Err(why.into())),
                     LaneEnd::NoArm(state) => {
                         if self.answered(&problem, known, lane(item), &state)
-                            || self.record_arm(plan, &mut problem, lane(item), &state)
+                            || self.record_arm(
+                                subjects[items[item]].0,
+                                &mut problem,
+                                lane(item),
+                                &state,
+                            )
                         {
                             again.push(item);
                         } else {
@@ -710,4 +727,87 @@ fn answers(arm: &ScalarProgram, inputs: &[f64]) -> bool {
 fn arm_inputs(problem: &OdeBatchProblem, lane: &Captured, state: &[f64]) -> Vec<f64> {
     let states = problem.state_compartments.iter().map(|&at| state[at]);
     lane.leaves.iter().copied().chain(states).collect()
+}
+
+/// A back end installed for the work of a run, with what it was asked and did. Reached as task
+/// context, so the work's own code names no device.
+pub struct Installed {
+    backend: Arc<dyn OdeBatchBackend>,
+    /// One batch per right-hand side and solver options: their arms are kept across calls.
+    batches: Mutex<Vec<(TapeIdentity, GenericOdeSolverPolicy, Arc<OdeBatch>)>>,
+    report: Mutex<OdeBatchReport>,
+}
+
+impl Installed {
+    pub fn new(backend: Arc<dyn OdeBatchBackend>) -> Arc<Self> {
+        Arc::new(Self {
+            backend,
+            batches: Mutex::default(),
+            report: Mutex::default(),
+        })
+    }
+
+    /// Runs `work` with its batches at this back end. No result depends on it.
+    pub fn run<R>(self: &Arc<Self>, work: impl FnOnce() -> R) -> R {
+        mantra_exec::with_context(Arc::clone(self), work)
+    }
+
+    pub fn name(&self) -> String {
+        self.backend.name()
+    }
+
+    pub fn report(&self) -> OdeBatchReport {
+        self.report.lock().expect("the report").clone()
+    }
+
+    fn batch(
+        &self,
+        plan: &ExecutableModelPlan,
+        solver: &GenericOdeSolverPolicy,
+    ) -> std::result::Result<Arc<OdeBatch>, OdeBatchRefusal> {
+        let tape = plan.ode_tape_identity();
+        let mut batches = self.batches.lock().expect("the batches");
+        let known = batches
+            .iter()
+            .find(|(identity, policy, _)| Some(*identity) == tape && policy == solver);
+        if let Some((_, _, batch)) = known {
+            return Ok(Arc::clone(batch));
+        }
+        let batch = Arc::new(OdeBatch::new(Arc::clone(&self.backend), plan, solver)?);
+        if let Some(tape) = tape {
+            batches.push((tape, *solver, Arc::clone(&batch)));
+        }
+        Ok(batch)
+    }
+}
+
+/// `work` of every item in order (see [`OdeBatch::evaluate`]), at the back end of the run where
+/// one is installed and otherwise on the threads of the current region. A plan the installed
+/// back end has no form of is refused by name, never run elsewhere in silence.
+pub fn batched<R: Send>(
+    axis: impl Into<mantra_exec::Axes>,
+    solver: &GenericOdeSolverPolicy,
+    subjects: &[(&ExecutableModelPlan, &SubjectEvents)],
+    items: &[usize],
+    work: impl Fn(usize) -> R + Sync + Send,
+) -> Result<Vec<R>> {
+    let installed = mantra_exec::context::<Installed>();
+    let (Some(installed), Some((plan, _))) = (installed, subjects.first()) else {
+        let indices: Vec<usize> = (0..items.len()).collect();
+        return Ok(mantra_exec::map(axis, &indices, |&item| work(item)));
+    };
+    let batch = installed.batch(plan, solver).map_err(|refusal| {
+        MantraError::Unsupported(format!(
+            "{} does not run this model: {refusal}",
+            installed.name()
+        ))
+    })?;
+    let (results, report) = batch.evaluate(subjects, items, work);
+    installed.report.lock().expect("the report").add(&report);
+    Ok(results)
+}
+
+/// Whether a back end is installed for the running work.
+pub fn is_installed() -> bool {
+    mantra_exec::context::<Installed>().is_some()
 }

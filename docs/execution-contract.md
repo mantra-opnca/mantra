@@ -441,6 +441,42 @@ prints on stderr at exit what ran compiled, and each higher-order tape that was 
 `mantra-api` and the R package never link the code
 generator (`check_optional_backends.py`).
 
+### On a CUDA device (issues #425, #88)
+
+`mantra --device cuda` computes a run's batches of value-only `generic_ode` solves on the
+machine's first CUDA device. It is runtime policy, like `--threads`: the output is the same bytes.
+`off` is the default.
+
+- **What takes it.** `simulate`, and `fit` with `importance-sampling`, `importance-em` or `npag`.
+  Any other command refuses the flag by name. So does a program without the back end (the R
+  package, a build without `mantra-cli`'s `device-cuda` feature), a machine without a CUDA driver,
+  device or NVRTC, and a plan with no batched form (below).
+- **The seam** (`mantra_engine::ode_batch`). `batched` is the one entry a workload calls, with its
+  items and the engine's own evaluation of one item. With no back end installed it is a parallel
+  map. With one, each item's evaluation runs up to its first solve, which gives the lane's
+  parameters and start. The back end solves every lane, and the evaluation runs again with its
+  solves answered from the batch. An answer is taken only where the solve asked for is the one
+  computed: the same tape, method, tolerances, times, inputs, start and leaves, bit for bit.
+  Anything else is solved by the engine there and then. So everything but the solve (parameters,
+  covariates, likelihood, failures) is the engine's, and no result depends on the back end.
+- **The solver** (`mantra-kernel-cuda`). The right-hand side is generated from the tape's recorded
+  program, one path through its decisions at a time. A lane that meets a state no recorded path
+  holds hands it back, the path is recorded, and the lane is solved again. The stepper is the engine's
+  explicit pair written once by hand (`ode_drive.h`), with fused operations off and the elementary
+  functions of `mantra_types::math` ported operation for operation (`math.h`).
+- **Limits.** The value-only method must be `tsit45_jet` or `vern7_jet`: the default `bdf` is
+  refused by name. So are delays, algebraic states, transit dosing, model events, processed values
+  and the affine split. A subject whose covariates vary, or whose doses depend on its parameters,
+  is evaluated by the engine, as is an item that runs out of steps. Every such item is counted
+  with its reason on stderr at the end of the run.
+- **Evidence.** `examples/gate.rs` compares the device with the engine bit for bit: elementary
+  functions, closed-form steps, tapes and whole solves. On a machine without a device,
+  `tests/host_ode.rs` and `tests/installed.rs` compile the same source as C and hold it, and each
+  workload through it, to the engine's bytes.
+
+`mantra-kernel-cuda` is the one crate that depends on a device runtime, under the same fence as
+the code generator. NVIDIA devices only: nothing here is a portable device path.
+
 ## A `generic_ode` sensitivity solve's leaves (issue #411)
 
 A forward-sensitivity segment solve (`ode.rs`'s `solve_ode_segment`) calls its right-hand-side,

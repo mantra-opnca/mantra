@@ -314,60 +314,111 @@ impl ProposalSampler {
         count: usize,
         into: &mut SubjectImportanceDraws,
     ) {
-        let q = self.q;
-        into.draws.reserve(count);
         // The plan and the subject are the same at every draw (issue #425).
         let mut value = crate::kernel_program::SubjectValue::new(model, subject, solver);
+        into.draws.reserve(count);
         for _ in 0..count {
-            let t = self.next_t();
-            let radius2: f64 = t.iter().map(|v| v * v).sum();
-            let z: Vec<f64> = (0..q)
-                .map(|i| {
-                    self.centre[i]
-                        + self.scale * (0..=i).map(|j| self.factor[i][j] * t[j]).sum::<f64>()
-                })
-                .collect();
-            let log_proposal = self.log_density_at_radius(radius2);
-            let (log_weight, observation, status) = match value
-                .observation_nll(&whitening.latent(&z))
-            {
-                Ok(observation) if observation.is_nan() => {
-                    into.failed_draws += 1;
-                    into.first_failure
-                        .get_or_insert_with(|| "the observation term is not a number".to_string());
-                    (f64::NEG_INFINITY, f64::NAN, DrawStatus::Failed)
-                }
-                Ok(observation) if observation == f64::INFINITY => {
-                    into.zero_weight_draws += 1;
-                    (f64::NEG_INFINITY, observation, DrawStatus::ZeroIntegrand)
-                }
-                Ok(observation) => {
-                    let log_integrand = -observation
-                        - 0.5 * z.iter().map(|v| v * v).sum::<f64>()
-                        - q as f64 * half_log_two_pi();
-                    (
-                        log_integrand - log_proposal,
-                        observation,
-                        DrawStatus::Weighted,
-                    )
-                }
-                Err(error) => {
-                    into.failed_draws += 1;
-                    into.first_failure.get_or_insert_with(|| error.to_string());
-                    (f64::NEG_INFINITY, f64::NAN, DrawStatus::Failed)
-                }
-            };
-            into.draws.push(ImportanceDraw {
-                z,
-                log_weight,
-                observation,
-                status,
-            });
+            let (z, log_proposal) = self.next_point();
+            let observation = value.observation_nll(&whitening.latent(&z));
+            into.record(z, log_proposal, observation);
         }
     }
 }
 
+/// Takes `count` more draws of every sampler, each subject's under the plan beside it, and
+/// appends them to its own of `into`: [`ProposalSampler::draw`] of each, whose bits these are at
+/// every thread count and at a batch back end alike.
+pub fn draw_subjects(
+    subjects: &[(&ExecutableModelPlan, &SubjectEvents)],
+    whitening: &PriorWhitening,
+    solver: GenericOdeSolverPolicy,
+    count: usize,
+    samples: &mut [(ProposalSampler, SubjectImportanceDraws)],
+) -> Result<()> {
+    if !crate::ode_batch::is_installed() {
+        let indices: Vec<usize> = (0..samples.len()).collect();
+        let drawn = mantra_exec::map(mantra_exec::Axis::Subject, &indices, |&i| {
+            let (mut sampler, mut draws) = samples[i].clone();
+            let (model, subject) = subjects[i];
+            sampler.draw(model, subject, whitening, solver, count, &mut draws);
+            (sampler, draws)
+        });
+        samples.clone_from_slice(&drawn);
+        return Ok(());
+    }
+    // Whole draws of every subject at a time, so that no batch holds all of a long sample.
+    let at_once = (ITEMS_AT_ONCE / samples.len().max(1)).max(1);
+    let mut left = count;
+    while left > 0 {
+        let now = left.min(at_once);
+        left -= now;
+        let points: Vec<(Vec<f64>, f64)> = samples
+            .iter_mut()
+            .flat_map(|(sampler, _)| (0..now).map(|_| sampler.next_point()).collect::<Vec<_>>())
+            .collect();
+        let items: Vec<usize> = (0..points.len()).map(|item| item / now).collect();
+        let observations = crate::ode_batch::batched(
+            mantra_exec::Axis::Draw,
+            &solver,
+            subjects,
+            &items,
+            |item| {
+                let (model, subject) = subjects[items[item]];
+                let latent = whitening.latent(&points[item].0);
+                crate::observation_nll_at_eta(model, subject, &latent, solver)
+            },
+        )?;
+        for ((item, (z, log_proposal)), observation) in
+            points.into_iter().enumerate().zip(observations)
+        {
+            samples[item / now].1.record(z, log_proposal, observation);
+        }
+    }
+    Ok(())
+}
+
+/// The draws a batch of [`draw_subjects`] evaluates together, over all subjects.
+const ITEMS_AT_ONCE: usize = 1 << 17;
+
 impl SubjectImportanceDraws {
+    /// Appends the draw `z`, of log density `log_proposal` under its proposal, by what its
+    /// observation term came to.
+    fn record(&mut self, z: Vec<f64>, log_proposal: f64, observation: Result<f64>) {
+        let (log_weight, observation, status) = match observation {
+            Ok(observation) if observation.is_nan() => {
+                self.failed_draws += 1;
+                self.first_failure
+                    .get_or_insert_with(|| "the observation term is not a number".to_string());
+                (f64::NEG_INFINITY, f64::NAN, DrawStatus::Failed)
+            }
+            Ok(observation) if observation == f64::INFINITY => {
+                self.zero_weight_draws += 1;
+                (f64::NEG_INFINITY, observation, DrawStatus::ZeroIntegrand)
+            }
+            Ok(observation) => {
+                let log_integrand = -observation
+                    - 0.5 * z.iter().map(|v| v * v).sum::<f64>()
+                    - z.len() as f64 * half_log_two_pi();
+                (
+                    log_integrand - log_proposal,
+                    observation,
+                    DrawStatus::Weighted,
+                )
+            }
+            Err(error) => {
+                self.failed_draws += 1;
+                self.first_failure.get_or_insert_with(|| error.to_string());
+                (f64::NEG_INFINITY, f64::NAN, DrawStatus::Failed)
+            }
+        };
+        self.draws.push(ImportanceDraw {
+            z,
+            log_weight,
+            observation,
+            status,
+        });
+    }
+
     /// The largest log weight; minus infinity where no draw has a weight.
     pub fn largest_log_weight(&self) -> f64 {
         self.draws

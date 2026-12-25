@@ -42,6 +42,7 @@ pub mod progress;
 pub mod project_cli;
 pub mod qsp_cli;
 
+pub mod device;
 pub mod reduce_cli;
 mod score_cli;
 mod status_cli;
@@ -64,6 +65,15 @@ pub struct Cli {
     /// in a run bundle. Applies to whichever subcommand is run.
     #[arg(long, global = true, value_name = "PATH")]
     solver_telemetry: Option<PathBuf>,
+    /// Where a run's batches of model solves are computed (issues #425, #88): `off` (the default),
+    /// on this machine's threads, or `cuda`, on its first CUDA device. Runtime policy like
+    /// `--threads`: no result changes by a bit. Taken by `simulate` and by `fit` with
+    /// `importance-sampling`, `importance-em` or `npag`, for a model whose value-only `generic_ode` solves step by
+    /// `tsit45_jet` or `vern7_jet`; any other run, and a program built without a device back end
+    /// (the R package), refuses it by name. What a device does not finish is computed here and
+    /// counted on stderr.
+    #[arg(long, global = true, value_name = "DEVICE", default_value = "off", value_parser = ["off", "cuda"])]
+    device: String,
     /// Override the `generic_ode` solver method for value-only solves (issue #137): `bdf`
     /// (default), `auto` (`tsit45`, falling back to `bdf` on a stiffness failure; issue #251),
     /// `tsit45`, `esdirk34`, `rodas4`, `rodas4_jet` (not at value-only), `tsit45_jet` (issue
@@ -5326,11 +5336,20 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
     let recorder = solver_telemetry
         .as_ref()
         .map(|_| engine::telemetry::Recorder::new());
-    let observed = || match reporter.observer() {
+    let device = device::requested(&cli)?;
+    let work = || match reporter.observer() {
         Some(observer) => {
             mantra_api::exec::progress::observe(observer, || run(cli, frontend, &reporter, None))
         }
         None => run(cli, frontend, &reporter, None),
+    };
+    let observed = || match &device {
+        Some(device) => {
+            let outcome = device.run(work);
+            frontend.note(&device::account(device));
+            outcome
+        }
+        None => work(),
     };
     let outcome = match &recorder {
         Some(recorder) => recorder.run(observed),

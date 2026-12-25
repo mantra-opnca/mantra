@@ -1,8 +1,8 @@
 //! The boundary a device backend implements (issue #17, stage 7), written to the "Required
 //! execution contract" of issue #88. `docs/execution-contract.md` is the prose of it.
 //!
-//! Nothing in the workspace runs on a device. This module is the shape that work takes when it
-//! does: a [`BatchRequest`] is a named operation over flat row-major buffers, a
+//! No population sum in the workspace runs on a device (batches of `generic_ode` solves do, behind
+//! `mantra_engine::ode_batch`). This module is the shape that work takes when it does: a [`BatchRequest`] is a named operation over flat row-major buffers, a
 //! [`BatchBackend`] says what it can run and runs it, and [`dispatch`] is the one place a request
 //! meets a backend. [`HostBackend`] is the reference: it computes on this machine, in `f64`, with
 //! the [`Accumulator`] every population sum in the workspace goes through, so a request it

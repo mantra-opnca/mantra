@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use cudarc::driver::{
     CudaContext, CudaFunction, CudaStream, DeviceRepr, LaunchConfig, PushKernelArg,
 };
-use cudarc::nvrtc::{compile_ptx_with_opts, CompileOptions};
+use cudarc::nvrtc::Ptx;
 use mantra_engine::ode_batch::{LaneStates, OdeBatchBackend, OdeBatchProblem, OdeLanes};
 use mantra_model::lanes::recorded::ScalarProgram;
 
@@ -42,6 +42,7 @@ fn failed(what: &str) -> impl Fn(&dyn std::fmt::Debug) -> DeviceError + '_ {
 pub struct Device {
     context: Arc<CudaContext>,
     stream: Arc<CudaStream>,
+    compiler: &'static crate::nvrtc::Compiler,
 }
 
 /// A program compiled for a [`Device`].
@@ -63,22 +64,26 @@ impl Device {
     /// one gets [`DeviceError::Unavailable`].
     pub fn open() -> Result<Self, DeviceError> {
         // The loader panics where the library is absent; that is an answer here, not a defect.
-        // SAFETY: asks the dynamic loader for the driver and NVRTC libraries and nothing else.
+        // SAFETY: asks the dynamic loader for the driver library and nothing else.
         if !unsafe { cudarc::driver::sys::is_culib_present() } {
             return Err(DeviceError::Unavailable(
                 "the driver library is not installed".into(),
             ));
         }
-        // SAFETY: as above.
-        if !unsafe { cudarc::nvrtc::sys::is_culib_present() } {
-            return Err(DeviceError::Unavailable(
-                "the NVRTC library is not installed".into(),
-            ));
-        }
+        let compiler = crate::nvrtc::compiler().ok_or_else(|| {
+            DeviceError::Unavailable(
+                "the NVRTC library is not installed (it comes with the CUDA toolkit, 11.0 or later)"
+                    .into(),
+            )
+        })?;
         let context =
             CudaContext::new(0).map_err(|error| DeviceError::Unavailable(format!("{error:?}")))?;
         let stream = context.default_stream();
-        Ok(Self { context, stream })
+        Ok(Self {
+            context,
+            stream,
+            compiler,
+        })
     }
 
     pub fn name(&self) -> String {
@@ -101,18 +106,14 @@ impl Device {
 
     /// The kernel `run` of `source`.
     fn load(&self, source: String) -> Result<CudaFunction, DeviceError> {
-        let ptx = compile_ptx_with_opts(
-            source,
-            CompileOptions {
-                // A fused multiply-add rounds once where the engine rounds twice.
-                fmad: Some(false),
-                ..Default::default()
-            },
-        )
-        .map_err(|error| failed("compiling")(&error))?;
+        // A fused multiply-add rounds once where the engine rounds twice.
+        let ptx = self
+            .compiler
+            .compile(&source, &["--fmad=false"])
+            .map_err(|why| DeviceError::Failed(format!("compiling: {why}")))?;
         let module = self
             .context
-            .load_module(ptx)
+            .load_module(Ptx::from_src(ptx))
             .map_err(|error| failed("loading")(&error))?;
         module
             .load_function("run")

@@ -1,0 +1,76 @@
+//! `--device` (issues #425, #88): a run's batches of `generic_ode` solves at a device. The library
+//! names none: a program that links a device back end says how to open it ([`set_cuda`]), and
+//! without one the flag is refused by name.
+
+use std::sync::{Arc, OnceLock};
+
+use anyhow::{bail, Result};
+use mantra_api::engine::ode_batch::{Installed, OdeBatchBackend};
+use mantra_api::fit::OptimizerKind;
+
+use super::{Cli, Command};
+
+/// Opens a back end, or says why this machine has none.
+pub type Opener = fn() -> std::result::Result<Arc<dyn OdeBatchBackend>, String>;
+
+static CUDA: OnceLock<Opener> = OnceLock::new();
+
+/// Gives `--device cuda` its back end, once a process.
+pub fn set_cuda(open: Opener) {
+    let _ = CUDA.set(open);
+}
+
+/// Whether the command evaluates batches a device can take.
+fn takes_batches(command: &Command) -> bool {
+    match command {
+        Command::Simulate { .. } => true,
+        Command::Fit { optimizer, .. } => matches!(
+            optimizer.parse(),
+            Ok(OptimizerKind::ImportanceSampling
+                | OptimizerKind::ImportanceEm
+                | OptimizerKind::Npag)
+        ),
+        _ => false,
+    }
+}
+
+/// The back end the command line asks for: `None` under `--device off`.
+pub(crate) fn requested(cli: &Cli) -> Result<Option<Arc<Installed>>> {
+    if cli.device == "off" {
+        return Ok(None);
+    }
+    if !takes_batches(&cli.command) {
+        bail!(
+            "`--device {}` is taken by `simulate` and by `fit` with `importance-sampling`, \
+             `importance-em` or `npag`; `{}` as asked evaluates no batch a device takes",
+            cli.device,
+            cli.command.invocation().0
+        );
+    }
+    let Some(open) = CUDA.get() else {
+        bail!(
+            "`--device {}`: this program was built without a device back end",
+            cli.device
+        );
+    };
+    match open() {
+        Ok(backend) => Ok(Some(Installed::new(backend))),
+        Err(why) => bail!("`--device {}`: {why}", cli.device),
+    }
+}
+
+/// What the device solved and what the engine did, for a person.
+pub(crate) fn account(device: &Installed) -> String {
+    let report = device.report();
+    let engine: usize = report.engine.values().sum();
+    let mut line = format!(
+        "{}: {} of {} items solved on the device",
+        device.name(),
+        report.solved,
+        report.solved + engine
+    );
+    for (reason, items) in &report.engine {
+        line.push_str(&format!("\n  {items} on this machine's threads: {reason}"));
+    }
+    line
+}

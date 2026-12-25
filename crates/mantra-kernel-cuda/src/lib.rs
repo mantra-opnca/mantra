@@ -8,5 +8,6 @@
 
 pub mod device;
 pub mod emit;
+mod nvrtc;
 pub mod ode;
 pub mod ode_lanes;

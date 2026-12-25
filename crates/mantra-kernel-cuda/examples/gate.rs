@@ -13,6 +13,7 @@ mod ode_items;
 #[path = "../support/programs.rs"]
 mod programs;
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use mantra_kernel_cuda::device::{Device, DeviceError, DeviceOdeSolver};
@@ -28,13 +29,13 @@ fn open() -> Device {
 }
 
 fn ode(subjects: usize, draws: usize) {
-    let solver = DeviceOdeSolver::new(open());
+    let solver = Arc::new(DeviceOdeSolver::new(open()));
     let (mut solved, mut different) = (0, 0);
     for (pair, method) in [
         ("tsit45_jet", GenericOdeSolverMethod::Tsit45Jet),
         ("vern7_jet", GenericOdeSolverMethod::Vern7Jet),
     ] {
-        for outcome in ode_items::outcomes(&solver, method, subjects, draws) {
+        for outcome in ode_items::outcomes(solver.clone(), method, subjects, draws) {
             different += outcome.different;
             let on_device = outcome.report.as_ref().map_or(0, |report| report.solved);
             solved += on_device;

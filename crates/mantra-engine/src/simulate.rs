@@ -1657,6 +1657,9 @@ pub fn simulate_population_stochastic_with_replicate_draws(
     )
 }
 
+/// The replicate x subject tasks one batch of an installed back end holds.
+const TASKS_AT_ONCE: usize = 1 << 17;
+
 /// The draws a simulation's replicates read: none, one request for every replicate, or one each.
 #[derive(Clone, Copy)]
 enum ReplicateDraws<'a> {
@@ -1809,28 +1812,58 @@ fn simulate_population_stochastic_replicates_drawn(
         Some(tasks.len()),
     );
 
+    // At an installed back end a task's solve is part of a batch over all of them.
+    let batched = |work: &(dyn Fn(usize) -> Result<Vec<SimulatedRecord>> + Sync)| {
+        let subjects: Vec<_> = tasks
+            .iter()
+            .map(|(replicate, _, subject)| (model_for(*replicate), *subject))
+            .collect();
+        let mut outcomes = Vec::with_capacity(tasks.len());
+        for (part, subjects) in subjects.chunks(TASKS_AT_ONCE).enumerate() {
+            let first = part * TASKS_AT_ONCE;
+            let items: Vec<usize> = (0..subjects.len()).collect();
+            outcomes.extend(crate::ode_batch::batched(
+                REPLICATE_SUBJECT,
+                &config.generic_ode_solver,
+                subjects,
+                &items,
+                |item| work(first + item),
+            )?);
+            items.iter().for_each(|_| subjects_done.tick());
+        }
+        Ok::<_, MantraError>(outcomes)
+    };
+
     let (all_records, failures, simulation_failure) = if policy.capture_subject_failures
         || config.capture_failures
     {
-        let execute_simulation =
-            || -> Vec<std::result::Result<Vec<SimulatedRecord>, SimulationFailure>> {
-                mantra_exec::map(REPLICATE_SUBJECT, &tasks, |(replicate, index, subject)| {
-                    let outcome = simulate_one(*replicate, *index, subject).map_err(|err| {
-                        SimulationFailure {
-                            replicate: *replicate,
-                            subject: subject.subject.clone(),
-                            error_kind: classify_simulation_error(&err),
-                            message: err.to_string(),
-                            eta: None,
-                        }
-                    });
-                    subjects_done.tick();
-                    outcome
-                })
+        let failed =
+            |(replicate, _, subject): &(usize, usize, &SubjectEvents), err| SimulationFailure {
+                replicate: *replicate,
+                subject: subject.subject.clone(),
+                error_kind: classify_simulation_error(&err),
+                message: err.to_string(),
+                eta: None,
             };
+        type Outcomes = Vec<std::result::Result<Vec<SimulatedRecord>, SimulationFailure>>;
+        let execute_simulation = || -> Result<Outcomes> {
+            if crate::ode_batch::is_installed() {
+                let outcomes = batched(&|at| simulate_one(tasks[at].0, tasks[at].1, tasks[at].2))?;
+                return Ok(tasks
+                    .iter()
+                    .zip(outcomes)
+                    .map(|(task, outcome)| outcome.map_err(|err| failed(task, err)))
+                    .collect());
+            }
+            Ok(mantra_exec::map(REPLICATE_SUBJECT, &tasks, |task| {
+                let outcome = simulate_one(task.0, task.1, task.2).map_err(|err| failed(task, err));
+                subjects_done.tick();
+                outcome
+            }))
+        };
 
         let results =
-            crate::prepared::region(&population.subjects, policy.num_threads, execute_simulation)?;
+            crate::prepared::region(&population.subjects, policy.num_threads, execute_simulation)??;
 
         let mut records = Vec::new();
         let mut failures = Vec::new();
@@ -1847,17 +1880,25 @@ fn simulate_population_stochastic_replicates_drawn(
         };
         (records, failures, sim_fail)
     } else {
+        let named = |(replicate, _, subject): &(usize, usize, &SubjectEvents), err| {
+            MantraError::Numerical(format!(
+                "replicate {} subject {} failed simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",
+                replicate, subject.subject.0, err
+            ))
+        };
         let execute_simulation = || -> Result<Vec<Vec<SimulatedRecord>>> {
-            mantra_exec::try_map(REPLICATE_SUBJECT, &tasks, |(replicate, index, subject)| {
-                let outcome = simulate_one(*replicate, *index, subject);
+            if crate::ode_batch::is_installed() {
+                let outcomes = batched(&|at| simulate_one(tasks[at].0, tasks[at].1, tasks[at].2))?;
+                return tasks
+                    .iter()
+                    .zip(outcomes)
+                    .map(|(task, outcome)| outcome.map_err(|err| named(task, err)))
+                    .collect();
+            }
+            mantra_exec::try_map(REPLICATE_SUBJECT, &tasks, |task| {
+                let outcome = simulate_one(task.0, task.1, task.2);
                 subjects_done.tick();
-                outcome
-                        .map_err(|err| {
-                            MantraError::Numerical(format!(
-                                "replicate {} subject {} failed simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",
-                                replicate, subject.subject.0, err
-                            ))
-                        })
+                outcome.map_err(|err| named(task, err))
             })
         };
 

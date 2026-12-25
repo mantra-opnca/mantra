@@ -6,7 +6,9 @@
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::conditional_sampler::subject_whitening;
-use mantra_engine::importance_sampling::{ImportanceKey, ProposalSampler, SubjectImportanceDraws};
+use mantra_engine::importance_sampling::{
+    draw_subjects, ImportanceKey, ProposalSampler, SubjectImportanceDraws,
+};
 use mantra_engine::prior_whitening::PriorWhitening;
 use mantra_engine::PopulationEvaluation;
 use mantra_exec::reduce::Accumulator;
@@ -257,20 +259,18 @@ impl Driver<'_> {
         let model = &self.model;
         let whitening = subject_whitening(model)?;
         let settings = self.rules.settings(draws);
-        let solver = self.policy.generic_ode_solver;
         let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
-        Ok(mantra_exec::map(Axis::Subject, &indices, |&i| {
+        let placed = mantra_exec::map(Axis::Subject, &indices, |&i| {
             let subject = &self.population.subjects[i];
             let proposal = self.proposals[i].as_ref().map_err(Clone::clone)?;
             let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)
                 .map_err(|e| failure(&subject.subject, "covariate_binding", e.to_string()))?;
-            let plan = bound.as_ref().unwrap_or(model);
             let key = ImportanceKey {
                 seed: self.rules.seed,
                 run: STREAM_RUN,
                 iteration,
             };
-            let mut sampler = ProposalSampler::new(
+            let sampler = ProposalSampler::new(
                 whitening.dimension(),
                 &proposal.centre,
                 &proposal.covariance,
@@ -279,31 +279,53 @@ impl Driver<'_> {
                 subject.subject.0.as_str(),
             )
             .map_err(|e| failure(&subject.subject, "proposal", e.to_string()))?;
-            let mut sampled = SubjectImportanceDraws::default();
-            sampler.draw(plan, subject, &whitening, solver, draws, &mut sampled);
-            Ok(SubjectSample {
-                sampler,
-                draws: sampled,
+            Ok((bound, sampler))
+        });
+        let (mut subjects, mut samples) = (Vec::new(), Vec::new());
+        for (i, placed) in placed.iter().enumerate() {
+            if let Ok((bound, sampler)) = placed {
+                let plan = bound.as_ref().unwrap_or(model);
+                subjects.push((plan, &self.population.subjects[i]));
+                samples.push((sampler.clone(), SubjectImportanceDraws::default()));
+            }
+        }
+        let solver = self.policy.generic_ode_solver;
+        draw_subjects(&subjects, &whitening, solver, draws, &mut samples)?;
+        let mut samples = samples.into_iter();
+        Ok(placed
+            .iter()
+            .map(|placed| {
+                placed.as_ref().map_err(Clone::clone).map(|_| {
+                    let (sampler, draws) = samples.next().expect("a placed subject's sample");
+                    SubjectSample { sampler, draws }
+                })
             })
-        }))
+            .collect())
     }
 
     /// The same samples, each grown by `extra` draws from where its stream stopped.
     fn append(&self, samples: &[SubjectSample], extra: usize) -> Result<Vec<SubjectSample>> {
         let model = &self.model;
         let whitening = subject_whitening(model)?;
+        let population = &self.population.subjects[..samples.len()];
+        let bound = mantra_exec::try_map(Axis::Subject, population, |subject| {
+            mantra_engine::covariates::bind_subject_covariates(model, subject)
+        })?;
+        let subjects: Vec<_> = bound
+            .iter()
+            .zip(population)
+            .map(|(bound, subject)| (bound.as_ref().unwrap_or(model), subject))
+            .collect();
+        let mut grown: Vec<_> = samples
+            .iter()
+            .map(|sample| (sample.sampler.clone(), sample.draws.clone()))
+            .collect();
         let solver = self.policy.generic_ode_solver;
-        let indices: Vec<usize> = (0..samples.len()).collect();
-        mantra_exec::try_map(Axis::Subject, &indices, |&i| {
-            let subject = &self.population.subjects[i];
-            let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)?;
-            let plan = bound.as_ref().unwrap_or(model);
-            let mut grown = samples[i].clone();
-            grown
-                .sampler
-                .draw(plan, subject, &whitening, solver, extra, &mut grown.draws);
-            Ok::<_, MantraError>(grown)
-        })
+        draw_subjects(&subjects, &whitening, solver, extra, &mut grown)?;
+        Ok(grown
+            .into_iter()
+            .map(|(sampler, draws)| SubjectSample { sampler, draws })
+            .collect())
     }
 
     /// Each subject's weighted points at the iterate: its draws with a positive weight, or, under
