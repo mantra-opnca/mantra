@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Issue #425: a code generator stays out of the supported library.
+"""Issue #425: a code generator and a device runtime stay out of the supported library.
 
-`mantra-kernel-jit` compiles recorded kernel programs to machine code with Cranelift. It is an
-optional back end: the supported library surface (`mantra-api`), the `mantra` binary as it builds
+`mantra-kernel-jit` compiles recorded kernel programs to machine code with Cranelift, and
+`mantra-kernel-cuda` runs them on a CUDA device through cudarc. Each is an optional back end: the supported library surface (`mantra-api`), the `mantra` binary as it builds
 by default, and the R package must build and behave the same without it. This check fails when
 
-- a crate other than `mantra-kernel-jit` names a `cranelift*` dependency, in any section;
-- `mantra-kernel-jit` is reachable through ordinary dependencies from `mantra-api` (any feature),
+- a crate other than `mantra-kernel-jit` names a `cranelift*` dependency, or one other than
+  `mantra-kernel-cuda` a `cudarc*` dependency, in any section;
+- either crate is reachable through ordinary dependencies from `mantra-api` (any feature),
   from `mantra-cli`'s library with no default feature (what a dependent that turns them off
   links), or from the R package's manifest with the features it asks for.
 
@@ -26,8 +27,10 @@ import sys
 import tomllib
 from pathlib import Path
 
+# Each fenced crate and the prefix of the dependencies only it may name.
+BACKENDS = {"mantra-kernel-jit": "cranelift", "mantra-kernel-cuda": "cudarc"}
+# The crate the self-test's manifests are written about.
 FENCED = "mantra-kernel-jit"
-GENERATOR_PREFIX = "cranelift"
 R_MANIFEST = "bindings/r/src/rust/Cargo.toml"
 SECTIONS = ("dependencies", "build-dependencies")
 
@@ -96,18 +99,18 @@ def check(root):
         manifest = tomllib.loads(path.read_text())
         name = manifest["package"]["name"]
         manifests[name] = manifest
-        if name == FENCED:
-            continue
         for table in tables(manifest, SECTIONS + ("dev-dependencies",)):
             for dependency, spec in table.items():
                 crate = spec.get("package", dependency) if isinstance(spec, dict) else dependency
-                if crate.startswith(GENERATOR_PREFIX):
-                    problems.append(f"crates/{path.parent.name}/Cargo.toml: {crate} is a dependency; "
-                                    f"only {FENCED} depends on a code generator")
+                for owner, prefix in BACKENDS.items():
+                    if crate.startswith(prefix) and name != owner:
+                        problems.append(f"crates/{path.parent.name}/Cargo.toml: {crate} is a dependency; "
+                                        f"only {owner} depends on {prefix}")
     workspace = tomllib.loads((root / "Cargo.toml").read_text())
     for dependency in workspace.get("workspace", {}).get("dependencies", {}):
-        if dependency.startswith(GENERATOR_PREFIX):
-            problems.append(f"Cargo.toml: {dependency} is a workspace dependency; {FENCED} pins its own")
+        for owner, prefix in BACKENDS.items():
+            if dependency.startswith(prefix):
+                problems.append(f"Cargo.toml: {dependency} is a workspace dependency; {owner} pins its own")
     roots = [("mantra-api (any feature)", "mantra-api", (), True, True),
              ("mantra-cli (no default features)", "mantra-cli", (), False, False)]
     r_manifest = root / R_MANIFEST
@@ -115,9 +118,10 @@ def check(root):
         manifests["mantra-r"] = tomllib.loads(r_manifest.read_text())
         roots.append(("the R package", "mantra-r", (), True, False))
     for one in roots:
-        path = reaches(manifests, [one], FENCED)
-        if path:
-            problems.append(f"{FENCED} is reachable: {' -> '.join(path)}")
+        for owner in BACKENDS:
+            path = reaches(manifests, [one], owner)
+            if path:
+                problems.append(f"{owner} is reachable: {' -> '.join(path)}")
     return problems
 
 
@@ -162,7 +166,7 @@ def main():
     problems = check(root)
     if problems:
         raise SystemExit("\n".join(problems))
-    print(f"optional back ends: {FENCED} is outside the supported library and the R package; only the mantra binary links it")
+    print(f"optional back ends: {' and '.join(BACKENDS)} are outside the supported library and the R package")
 
 
 if __name__ == "__main__":

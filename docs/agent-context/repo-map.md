@@ -95,6 +95,15 @@ crates/
                        `mantra` binary links it (default feature `kernel-jit`) and runs it wherever it
                        holds the engine's bits; `MANTRA_KERNEL_JIT=off|stats`. Its heavy tests hold
                        every order to the walk's bits; `validation/kernel_program/` is its measurement
+  mantra-kernel-cuda   optional (#425, #88, research): recorded scalar programs on a CUDA device.
+                       `emit.rs` writes a program as text that is both C and CUDA C++, one statement per
+                       operation; `math.h` is the pinned `libm`'s functions ported operation for
+                       operation (a change of that pin is a change here); `device.rs` compiles with
+                       NVRTC (`fmad=false`) and runs it over many points. The runtime is found when a
+                       program runs, so the crate builds anywhere and refuses by name without a device.
+                       The contract is the interpreter's bits or a refusal: `tests/host_bits.rs` holds the
+                       text compiled by the host's C compiler, `examples/gate.rs` the device. The only
+                       crate that may name `cudarc` (`check_optional_backends.py`)
   mantra-reference     independent scientific oracles; shares contracts, not algorithms;
                        `marginal_information.rs` (#53) is the exact marginal's value, score and observed
                        information over any stacked latent vector, by quadrature and by importance sampling

@@ -1,0 +1,18 @@
+[package]
+name = "mantra-kernel-cuda"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# Issues #425, #88: the one crate that depends on a device runtime, found when a program runs and
+# never when it is built (`dynamic-loading`). Nothing `mantra-api` or the R bindings reach may
+# depend on it (`validation/scripts/check_optional_backends.py`).
+[dependencies]
+mantra-model = { path = "../mantra-model" }
+cudarc = { version = "=0.19.10", default-features = false, features = ["std", "driver", "nvrtc", "dynamic-loading", "cuda-11070"] }
+
+[dev-dependencies]
+mantra-engine = { path = "../mantra-engine" }

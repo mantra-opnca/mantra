@@ -238,6 +238,7 @@ crates/
   mantra-data              canonical event/data types, replication and bootstrap indices
   mantra-engine            kernels, likelihood, mode searches, simulation, diagnostics, derived metrics
   mantra-kernel-jit        optional: recorded kernel programs compiled by Cranelift (#425, research); fenced out of mantra-api and R
+  mantra-kernel-cuda       optional: recorded kernel programs on a CUDA device (#425, #88, research); fenced like the JIT
   mantra-reference         independent scientific oracles; shares contracts, not algorithms
   mantra-manifolds         parameter charts, retractions, transports
   mantra-information       declared dense/Monte Carlo/matrix-free information operators
