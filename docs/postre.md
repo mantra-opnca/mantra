@@ -349,6 +349,9 @@ points has Omega held. The draw bank (`design: importance_draws`, `mantra.postre
     trial was refused, and the base structure stopped 0.44 nats short of its optimum.
   - It is read once at each fitted point (`pareto_check`, on every fit and LASSO solution), against
     `min(1 - 1/log10 K, 0.7)`.
+- **On a device:** the draws and the redraws of a value-only `generic_ode` model are batches
+  `--device cuda` takes ([`execution-contract.md`](execution-contract.md)); the bank is the same
+  bytes. The base modes and Hessians, a surface bank and `--exact` stay on the threads.
 - **Redraws:** a subject above that threshold at any fit is redrawn, IMP-like.
   - It gets `K` more draws from the same family centred at its importance-weighted posterior mean
     and covariance there, on its own stream (round `r` is the stream's iteration).

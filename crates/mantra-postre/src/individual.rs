@@ -429,11 +429,14 @@ fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Resul
         run: DRAW_RUN,
         iteration: 0,
     };
-    let banked: Vec<SubjectDraws> = mantra_exec::map_outer(
+    if drawn {
+        mantra_engine::ode_batch::check(&plan, &solver)?;
+    }
+    let banked = mantra_exec::map_outer(
         mantra_exec::Axis::Subject,
         inputs.policy.num_threads,
         subjects.len(),
-        |i| -> Result<SubjectDraws> {
+        |i| -> Result<(SubjectDraws, Option<ProposalSampler>)> {
             let evaluation = fit
                 .population_evaluation
                 .subjects
@@ -447,7 +450,7 @@ fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Resul
                 })?;
             let eta = &evaluation.eta;
             if !drawn {
-                return Ok(SubjectDraws {
+                let undrawn = SubjectDraws {
                     subject: subjects[i].0.clone(),
                     location: location.clone(),
                     mode: (0..q).map(|a| location[a] + eta[a]).collect(),
@@ -459,7 +462,8 @@ fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Resul
                     first_failure: None,
                     laplace_nll: evaluation.laplace_nll,
                     redraws: Vec::new(),
-                });
+                };
+                return Ok((undrawn, None));
             }
             let (_, _, hessian) =
                 mantra_engine::conditional_nll_gradient_hessian(&plan, events[i], eta, solver)?;
@@ -472,7 +476,7 @@ fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Resul
             })?;
             let covariance = mantra_engine::prior_whitening::inverse_from_cholesky(&lower)?;
             let mode: Vec<f64> = (0..q).map(|a| location[a] + eta[a]).collect();
-            let mut sampler =
+            let sampler =
                 ProposalSampler::new(q, &mode, &covariance, key, &settings, &subjects[i].0)?;
             let mut out = SubjectDraws {
                 subject: subjects[i].0.clone(),
@@ -487,12 +491,13 @@ fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Resul
                 laplace_nll: evaluation.laplace_nll,
                 redraws: Vec::new(),
             };
-            draw_into(&mut out, &mut sampler, draws, &plan, events[i], solver);
-            Ok(out)
+            let left = draw_into(&mut out, sampler, draws, &plan, events[i], solver);
+            Ok((out, left))
         },
     )?
     .into_iter()
-    .collect::<Result<_>>()?;
+    .collect::<Result<Vec<_>>>()?;
+    let banked = drawn_together(inputs, &plan, banked, &events, draws)?;
     let mut design_request = request.bank.clone();
     design_request.augmentation = None;
     let pins = BankPins {
@@ -568,39 +573,110 @@ fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Resul
 /// `eta = phi - location`. A draw where a record's residual variance is zero and its observation
 /// lies outside that point mass has density zero (the posterior samplers' rule,
 /// `mantra_engine::zero_variance::is_zero_density`): a zero integrand that stays in the
-/// denominator, never a failure. Any other failed evaluation is a failed draw, named.
+/// denominator, never a failure. Any other failed evaluation is a failed draw, named. With a back
+/// end installed it takes none and gives the sampler back, for [`drawn_together`].
 fn draw_into(
     out: &mut SubjectDraws,
-    sampler: &mut ProposalSampler,
+    mut sampler: ProposalSampler,
     count: usize,
     plan: &mantra_model::ExecutableModelPlan,
     events: &SubjectEvents,
     solver: mantra_model::GenericOdeSolverPolicy,
-) {
-    let q = out.location.len();
+) -> Option<ProposalSampler> {
+    if mantra_engine::ode_batch::is_installed() {
+        return Some(sampler);
+    }
     for _ in 0..count {
         let (phi, log_q) = sampler.next_point();
-        let eta: Vec<f64> = (0..q).map(|a| phi[a] - out.location[a]).collect();
-        let value = match mantra_engine::zero_variance::observation_nll_at_eta_or_zero_density(
-            plan, events, &eta, solver,
-        ) {
-            Ok(nll) if nll.is_nan() => Err("the observation term is not a number".to_string()),
-            Ok(nll) if nll == f64::INFINITY => Ok(None),
-            Ok(nll) if nll.is_finite() => Ok(Some(-nll)),
-            Ok(nll) => Err(format!("the observation term is {nll}")),
-            Err(error) => Err(error.to_string()),
-        };
-        match value {
-            Ok(value) => out.log_likelihood.push(value),
-            Err(why) => {
-                out.failed.push(out.draws.len());
-                out.first_failure.get_or_insert(why);
-                out.log_likelihood.push(None);
-            }
-        }
-        out.draws.push(phi);
-        out.log_proposal.push(log_q);
+        let term = observation_term(&out.location, &phi, plan, events, solver);
+        record(out, phi, log_q, term);
     }
+    None
+}
+
+/// A draw's observation term: its log likelihood, `None` where that is zero, or its failure.
+type DrawnTerm = std::result::Result<Option<f64>, String>;
+
+fn observation_term(
+    location: &[f64],
+    phi: &[f64],
+    plan: &mantra_model::ExecutableModelPlan,
+    events: &SubjectEvents,
+    solver: mantra_model::GenericOdeSolverPolicy,
+) -> DrawnTerm {
+    let eta: Vec<f64> = phi.iter().zip(location).map(|(p, l)| p - l).collect();
+    match mantra_engine::zero_variance::observation_nll_at_eta_or_zero_density(
+        plan, events, &eta, solver,
+    ) {
+        Ok(nll) if nll.is_nan() => Err("the observation term is not a number".to_string()),
+        Ok(nll) if nll == f64::INFINITY => Ok(None),
+        Ok(nll) if nll.is_finite() => Ok(Some(-nll)),
+        Ok(nll) => Err(format!("the observation term is {nll}")),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+fn record(out: &mut SubjectDraws, phi: Vec<f64>, log_q: f64, term: DrawnTerm) {
+    match term {
+        Ok(value) => out.log_likelihood.push(value),
+        Err(why) => {
+            out.failed.push(out.draws.len());
+            out.first_failure.get_or_insert(why);
+            out.log_likelihood.push(None);
+        }
+    }
+    out.draws.push(phi);
+    out.log_proposal.push(log_q);
+}
+
+/// The subjects, those that come with a sampler given their `count` draws in batches at the
+/// installed back end (issue #480): [`draw_into`]'s, bit for bit.
+fn drawn_together(
+    inputs: &BankInputs<'_>,
+    plan: &mantra_model::ExecutableModelPlan,
+    drawn: Vec<(SubjectDraws, Option<ProposalSampler>)>,
+    events: &[&SubjectEvents],
+    count: usize,
+) -> Result<Vec<SubjectDraws>> {
+    let (mut subjects, samplers): (Vec<_>, Vec<_>) = drawn.into_iter().unzip();
+    let Some(mut samplers) = samplers.into_iter().collect::<Option<Vec<_>>>() else {
+        return Ok(subjects);
+    };
+    let solver = inputs.policy.generic_ode_solver;
+    mantra_exec::scope(inputs.policy.num_threads, || {
+        // Covariates that cannot be bound fail each draw in the evaluation's own words.
+        let bound = mantra_exec::map(mantra_exec::Axis::Subject, events, |subject| {
+            mantra_engine::covariates::bind_subject_covariates(plan, subject)
+                .ok()
+                .flatten()
+        });
+        let lanes: Vec<_> = bound
+            .iter()
+            .zip(events)
+            .map(|(bound, subject)| (bound.as_ref().unwrap_or(plan), *subject))
+            .collect();
+        let locations: Vec<Vec<f64>> = subjects.iter().map(|s| s.location.clone()).collect();
+        mantra_engine::importance_sampling::draws_together(
+            &lanes,
+            &(0..lanes.len()).collect::<Vec<_>>(),
+            &mut samplers.iter_mut().collect::<Vec<_>>(),
+            solver,
+            count,
+            |i, phi| observation_term(&locations[i], phi, lanes[i].0, lanes[i].1, solver),
+            |i, phi, log_q, term| record(&mut subjects[i], phi, log_q, term),
+        )
+    })??;
+    Ok(subjects)
+}
+
+/// Refuses by name, before a method starts, a base fit whose redraws the installed back end has
+/// no form of. Nothing is refused where none is installed.
+pub fn check_redraws(inputs: &BankInputs<'_>) -> Result<()> {
+    if !mantra_engine::ode_batch::is_installed() {
+        return Ok(());
+    }
+    let (plan, _) = fitted_plan(inputs)?;
+    mantra_engine::ode_batch::check(&plan, &inputs.policy.generic_ode_solver)
 }
 
 /// Every draw's `ln q` as the mixture of the subject's proposals, each weighted by its share of
@@ -694,11 +770,21 @@ pub fn redraw_subjects(
         run: DRAW_RUN,
         iteration: round,
     };
-    let redrawn: Vec<SubjectDraws> = mantra_exec::map_outer(
+    let events_of = |subject: &str| {
+        inputs
+            .population
+            .subjects
+            .iter()
+            .find(|s| s.subject.0 == subject)
+            .ok_or_else(|| {
+                MantraError::Validation(format!("subject `{subject}` is not in the population"))
+            })
+    };
+    let redrawn = mantra_exec::map_outer(
         mantra_exec::Axis::Subject,
         inputs.policy.num_threads,
         chosen.len(),
-        |c| -> Result<SubjectDraws> {
+        |c| -> Result<(SubjectDraws, Option<ProposalSampler>)> {
             let tail = chosen[c];
             let mut subject = bank.subjects[tail.index].clone();
             if subject.redraws.iter().any(|r| r.round == round) {
@@ -707,19 +793,9 @@ pub fn redraw_subjects(
                     subject.subject
                 ));
             }
-            let events = inputs
-                .population
-                .subjects
-                .iter()
-                .find(|s| s.subject.0 == subject.subject)
-                .ok_or_else(|| {
-                    MantraError::Validation(format!(
-                        "subject `{}` is not in the population",
-                        subject.subject
-                    ))
-                })?;
+            let events = events_of(&subject.subject)?;
             let q = subject.location.len();
-            let mut sampler = ProposalSampler::new(
+            let sampler = ProposalSampler::new(
                 q,
                 &tail.mean,
                 &tail.covariance,
@@ -727,27 +803,39 @@ pub fn redraw_subjects(
                 &settings,
                 &subject.subject,
             )?;
-            let first_draws = settings.draws;
-            draw_into(
-                &mut subject,
-                &mut sampler,
-                settings.draws,
-                &plan,
-                events,
-                solver,
-            );
+            let left = draw_into(&mut subject, sampler, settings.draws, &plan, events, solver);
             subject.redraws.push(Redraw {
                 round,
                 centre: tail.mean.clone(),
                 covariance: tail.covariance.clone(),
                 draws: settings.draws,
             });
-            subject.log_proposal = mixture_log_proposal(&subject, &settings, first_draws)?;
-            Ok(subject)
+            // Every draw is weighed against the mixture once all are taken.
+            if left.is_none() {
+                subject.log_proposal = mixture_log_proposal(&subject, &settings, settings.draws)?;
+            }
+            Ok((subject, left))
         },
     )?
     .into_iter()
-    .collect::<Result<_>>()?;
+    .collect::<Result<Vec<_>>>()?;
+    let together = mantra_engine::ode_batch::is_installed();
+    let events = chosen
+        .iter()
+        .map(|tail| events_of(&tail.subject))
+        .collect::<Result<Vec<_>>>()?;
+    let mut redrawn = drawn_together(inputs, &plan, redrawn, &events, settings.draws)?;
+    if together {
+        let mixed = mantra_exec::map_outer(
+            mantra_exec::Axis::Subject,
+            inputs.policy.num_threads,
+            redrawn.len(),
+            |c| mixture_log_proposal(&redrawn[c], &settings, settings.draws),
+        )?;
+        for (subject, mixed) in redrawn.iter_mut().zip(mixed) {
+            subject.log_proposal = mixed?;
+        }
+    }
     let mut out = bank.clone();
     for (tail, subject) in chosen.iter().zip(redrawn) {
         out.subjects[tail.index] = subject;

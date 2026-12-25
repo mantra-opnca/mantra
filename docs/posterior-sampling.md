@@ -172,6 +172,8 @@ retained draws of a sample, one replicate per draw:
     sample must retain them (`retain_latent`), and the events must be the ones sampled.
 - **What the draw sets.** Every chart coordinate, under the sample's held request; everything else
   is the given package's.
+- **On a device.** Its solves are the simulator's, so `--device cuda` takes them
+  ([`execution-contract.md`](execution-contract.md)).
 - **The streams.** Residual draws (and, for new subjects, effects) are the simulator's keyed
   streams `(seed, run, replicate, subject, purpose)`, so a replicate's records are the same bits at
   every thread count (`tests/posterior_predictive.rs`, in `just stochastic-invariance-smoke`).

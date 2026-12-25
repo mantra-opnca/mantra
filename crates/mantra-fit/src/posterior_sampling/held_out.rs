@@ -34,8 +34,8 @@ use crate::geometric_uncertainty::{apply_coordinates_of, coordinates_of};
 use mantra_data::SegmentedPopulation;
 use mantra_engine::conditional_sampler::subject_whitening;
 use mantra_engine::importance_sampling::{
-    pareto_k_hat, pareto_k_threshold, ImportanceKey, ImportanceProposal, ImportanceSettings,
-    ProposalSampler,
+    draws_together, pareto_k_hat, pareto_k_threshold, ImportanceKey, ImportanceProposal,
+    ImportanceSettings, ProposalSampler, ITEMS_AT_ONCE,
 };
 use mantra_engine::prior_whitening::PriorWhitening;
 use mantra_exec::reduce::Accumulator;
@@ -44,6 +44,7 @@ use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{math, MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use std::sync::Mutex;
 
 /// The schema id of a held-out density report.
 pub const HELD_OUT_DENSITY_SCHEMA: &str = "mantra.held-out-density/v1alpha1";
@@ -204,6 +205,42 @@ struct Parameters {
     whitening: PriorWhitening,
 }
 
+/// The most subjects under parameter draws a batch holds, each with its bound plan.
+const PLANS_AT_ONCE: usize = 1 << 15;
+
+/// One subject's log weights in draw order, and what became of the draws.
+#[derive(Default)]
+struct Weighed {
+    log_weights: Vec<f64>,
+    zero: usize,
+    failed: usize,
+    first_failure: Option<String>,
+}
+
+impl Weighed {
+    /// The next draw, by its observation term and log prior density, or its failure.
+    fn take(&mut self, term: Result<(f64, f64)>, log_proposal: f64) {
+        self.log_weights.push(match term {
+            Ok((observation, _)) if observation.is_nan() => {
+                self.failed += 1;
+                self.first_failure
+                    .get_or_insert_with(|| "the observation term is not a number".into());
+                f64::NEG_INFINITY
+            }
+            Ok((observation, _)) if observation == f64::INFINITY => {
+                self.zero += 1;
+                f64::NEG_INFINITY
+            }
+            Ok((observation, prior)) => -observation + prior - log_proposal,
+            Err(error) => {
+                self.failed += 1;
+                self.first_failure.get_or_insert_with(|| error.to_string());
+                f64::NEG_INFINITY
+            }
+        });
+    }
+}
+
 fn parameters_at(plan: ExecutableModelPlan) -> Result<Parameters> {
     let whitening = subject_whitening(&plan)?;
     Ok(Parameters { plan, whitening })
@@ -278,6 +315,8 @@ fn in_region(
         )));
     }
 
+    mantra_engine::ode_batch::check(plan, &policy.generic_ode_solver)?;
+
     // The parameter draws, and the reference the proposals are placed at.
     let dimension = coordinates_of(plan)?.len();
     let (estimand, draws, reference) = match parameters {
@@ -331,7 +370,7 @@ fn in_region(
     };
 
     let indices: Vec<usize> = (0..population.subjects.len()).collect();
-    let estimated = mantra_exec::map(Axis::Subject, &indices, |&i| {
+    let place = |i: usize| -> Result<(ProposalSampler, ProposalPlacement)> {
         let subject = &population.subjects[i];
         let id = subject.subject.0.as_str();
         let placed = evaluation
@@ -361,36 +400,22 @@ fn in_region(
                 )
             }
         };
-        let mut sampler = ProposalSampler::new(q, &centre, &covariance, key, &settings, id)?;
-        let mut log_weights = Vec::with_capacity(draws.len() * request.effect_draws);
-        let (mut zero, mut failed, mut first_failure) = (0usize, 0usize, None::<String>);
-        for draw in &draws {
-            let bound = mantra_engine::covariates::bind_subject_covariates(&draw.plan, subject)?;
-            let model = bound.as_ref().unwrap_or(&draw.plan);
-            for _ in 0..request.effect_draws {
-                let (eta, log_proposal) = sampler.next_point();
-                let term = mantra_engine::observation_nll_at_eta(model, subject, &eta, solver)
-                    .and_then(|observation| Ok((observation, log_prior(&draw.whitening, &eta)?)));
-                log_weights.push(match term {
-                    Ok((observation, _)) if observation.is_nan() => {
-                        failed += 1;
-                        first_failure
-                            .get_or_insert_with(|| "the observation term is not a number".into());
-                        f64::NEG_INFINITY
-                    }
-                    Ok((observation, _)) if observation == f64::INFINITY => {
-                        zero += 1;
-                        f64::NEG_INFINITY
-                    }
-                    Ok((observation, prior)) => -observation + prior - log_proposal,
-                    Err(error) => {
-                        failed += 1;
-                        first_failure.get_or_insert_with(|| error.to_string());
-                        f64::NEG_INFINITY
-                    }
-                });
-            }
-        }
+        let sampler = ProposalSampler::new(q, &centre, &covariance, key, &settings, id)?;
+        Ok((sampler, placement))
+    };
+    // An effect draw's observation term and log prior density under a parameter draw.
+    let term = |draw: &Parameters, model: &ExecutableModelPlan, i: usize, eta: &[f64]| {
+        mantra_engine::observation_nll_at_eta(model, &population.subjects[i], eta, solver)
+            .and_then(|observation| Ok((observation, log_prior(&draw.whitening, eta)?)))
+    };
+    let estimate = |i: usize, weighed: Weighed, placement: ProposalPlacement| {
+        let subject = &population.subjects[i];
+        let Weighed {
+            log_weights,
+            zero,
+            failed,
+            first_failure,
+        } = weighed;
         let largest = log_weights
             .iter()
             .copied()
@@ -434,7 +459,86 @@ fn in_region(
             failed_draws: failed,
             first_failure,
         })
-    });
+    };
+    let estimated: Vec<Result<HeldOutSubject>> = if mantra_engine::ode_batch::is_installed() {
+        let mut weighed: Vec<Result<(ProposalSampler, ProposalPlacement, Weighed)>> =
+            mantra_exec::map(Axis::Subject, &indices, |&i| {
+                place(i).map(|(sampler, placement)| (sampler, placement, Weighed::default()))
+            });
+        let at_once = PLANS_AT_ONCE.min(ITEMS_AT_ONCE / request.effect_draws);
+        for draws in draws.chunks((at_once / indices.len().max(1)).max(1)) {
+            // A lane is a subject under a parameter draw, each subject's in the draws' order.
+            let pairs: Vec<(usize, usize)> = (0..draws.len())
+                .flat_map(|d| indices.iter().map(move |&i| (d, i)))
+                .collect();
+            let bound = mantra_exec::map(Axis::Subject, &pairs, |&(d, i)| {
+                let subject = &population.subjects[i];
+                mantra_engine::covariates::bind_subject_covariates(&draws[d].plan, subject)
+            });
+            // A subject with a draw whose covariates cannot be bound has no estimate, and no lane.
+            for (&(_, i), bound) in pairs.iter().zip(&bound) {
+                if let (Err(error), true) = (bound, weighed[i].is_ok()) {
+                    weighed[i] = Err(error.clone());
+                }
+            }
+            let (mut lanes, mut lane_of) = (Vec::new(), Vec::new());
+            for (&(d, i), bound) in pairs.iter().zip(&bound) {
+                if let (Ok(bound), true) = (bound, weighed[i].is_ok()) {
+                    let model = bound.as_ref().unwrap_or(&draws[d].plan);
+                    lanes.push((model, &population.subjects[i]));
+                    lane_of.push((d, i));
+                }
+            }
+            // The samplers and weights of the subjects still estimated, and each one's place.
+            let (mut place_of, mut samplers, mut weights) =
+                (vec![0; indices.len()], Vec::new(), Vec::new());
+            for (i, subject) in weighed.iter_mut().enumerate() {
+                place_of[i] = samplers.len();
+                if let Ok((sampler, _, weighed)) = subject {
+                    samplers.push(sampler);
+                    weights.push(weighed);
+                }
+            }
+            let sampler_of: Vec<usize> = lane_of.iter().map(|&(_, i)| place_of[i]).collect();
+            draws_together(
+                &lanes,
+                &sampler_of,
+                &mut samplers,
+                solver,
+                request.effect_draws,
+                |lane, eta| {
+                    let (d, i) = lane_of[lane];
+                    term(&draws[d], lanes[lane].0, i, eta)
+                },
+                |lane, _, log_proposal, term| weights[sampler_of[lane]].take(term, log_proposal),
+            )?;
+        }
+        let weighed: Vec<_> = weighed.into_iter().map(|w| Mutex::new(Some(w))).collect();
+        mantra_exec::map(Axis::Subject, &indices, |&i| {
+            let weighed = weighed[i].lock().expect("one reader").take();
+            let (_, placement, weighed) = weighed.expect("one reader")?;
+            estimate(i, weighed, placement)
+        })
+    } else {
+        mantra_exec::map(Axis::Subject, &indices, |&i| {
+            let (mut sampler, placement) = place(i)?;
+            let mut weighed = Weighed::default();
+            weighed
+                .log_weights
+                .reserve(draws.len() * request.effect_draws);
+            for draw in &draws {
+                let subject = &population.subjects[i];
+                let bound =
+                    mantra_engine::covariates::bind_subject_covariates(&draw.plan, subject)?;
+                let model = bound.as_ref().unwrap_or(&draw.plan);
+                for _ in 0..request.effect_draws {
+                    let (eta, log_proposal) = sampler.next_point();
+                    weighed.take(term(draw, model, i, &eta), log_proposal);
+                }
+            }
+            estimate(i, weighed, placement)
+        })
+    };
 
     let mut subjects = Vec::new();
     let mut failures = Vec::new();
