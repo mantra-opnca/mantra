@@ -346,39 +346,68 @@ pub fn draw_subjects(
         samples.clone_from_slice(&drawn);
         return Ok(());
     }
-    // Whole draws of every subject at a time, so that no batch holds all of a long sample.
-    let at_once = (ITEMS_AT_ONCE / samples.len().max(1)).max(1);
-    let mut left = count;
-    while left > 0 {
-        let now = left.min(at_once);
-        left -= now;
-        let points: Vec<(Vec<f64>, f64)> = samples
-            .iter_mut()
-            .flat_map(|(sampler, _)| (0..now).map(|_| sampler.next_point()).collect::<Vec<_>>())
+    let (mut samplers, mut drawn): (Vec<_>, Vec<_>) = samples
+        .iter_mut()
+        .map(|(sampler, draws)| (sampler, draws))
+        .unzip();
+    let sampler_of: Vec<usize> = (0..subjects.len()).collect();
+    draws_together(
+        subjects,
+        &sampler_of,
+        &mut samplers,
+        solver,
+        count,
+        |lane, z| {
+            let (model, subject) = subjects[lane];
+            crate::observation_nll_at_eta(model, subject, &whitening.latent(z), solver)
+        },
+        |lane, z, log_proposal, observation| drawn[lane].record(z, log_proposal, observation),
+    )
+}
+
+/// The draws a batch of [`draws_together`] evaluates together, over all lanes.
+pub const ITEMS_AT_ONCE: usize = 1 << 17;
+
+/// `count` draws of every lane, in lane order, evaluated in batches at the installed back end
+/// (`crate::ode_batch`). A lane is a subject under a plan with its covariates bound, and takes its
+/// points from `samplers[sampler_of[lane]]`: lanes of one sampler take them one lane after
+/// another, as one thread would. `evaluate` reads a point on any thread; `record` takes each point,
+/// its proposal's log density and its reading on the calling thread, in order. A failed draw is its
+/// reading. An error is the back end's refusal of the model.
+pub fn draws_together<O: Send>(
+    lanes: &[(&ExecutableModelPlan, &SubjectEvents)],
+    sampler_of: &[usize],
+    samplers: &mut [&mut ProposalSampler],
+    solver: GenericOdeSolverPolicy,
+    count: usize,
+    evaluate: impl Fn(usize, &[f64]) -> O + Sync + Send,
+    mut record: impl FnMut(usize, Vec<f64>, f64, O),
+) -> Result<()> {
+    let total = lanes.len() * count;
+    let mut first = 0;
+    while first < total {
+        let end = total.min(first + ITEMS_AT_ONCE);
+        let points: Vec<(Vec<f64>, f64)> = (first..end)
+            .map(|item| samplers[sampler_of[item / count]].next_point())
             .collect();
-        let items: Vec<usize> = (0..points.len()).map(|item| item / now).collect();
-        let observations = crate::ode_batch::batched(
+        // Only the lanes of this batch, whose schedules it holds.
+        let from = first / count;
+        let of_batch = &lanes[from..=(end - 1) / count];
+        let items: Vec<usize> = (first..end).map(|item| item / count - from).collect();
+        let found = crate::ode_batch::batched(
             mantra_exec::Axis::Draw,
             &solver,
-            subjects,
+            of_batch,
             &items,
-            |item| {
-                let (model, subject) = subjects[items[item]];
-                let latent = whitening.latent(&points[item].0);
-                crate::observation_nll_at_eta(model, subject, &latent, solver)
-            },
+            |item| evaluate(from + items[item], &points[item].0),
         )?;
-        for ((item, (z, log_proposal)), observation) in
-            points.into_iter().enumerate().zip(observations)
-        {
-            samples[item / now].1.record(z, log_proposal, observation);
+        for ((item, (point, log_proposal)), found) in (first..).zip(points).zip(found) {
+            record(item / count, point, log_proposal, found);
         }
+        first = end;
     }
     Ok(())
 }
-
-/// The draws a batch of [`draw_subjects`] evaluates together, over all subjects.
-const ITEMS_AT_ONCE: usize = 1 << 17;
 
 impl SubjectImportanceDraws {
     /// Appends the draw `z`, of log density `log_proposal` under its proposal, by what its

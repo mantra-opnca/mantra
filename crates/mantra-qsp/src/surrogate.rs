@@ -19,11 +19,12 @@
 //! fit is deterministic.
 
 use crate::cohort::{
-    candidate, check_constraints, check_units, draw_point, json, violations, AxisMeasure,
-    CandidateStatus, CohortAxis, CohortRequest, LedgerHeader, LedgerRow, PredictedMargin,
-    SamplingChart, COHORT_LEDGER_SCHEMA,
+    candidates, check_constraints, check_units, drawn, json, AxisMeasure, CandidateStatus,
+    CohortAxis, CohortRequest, LedgerHeader, LedgerRow, PredictedMargin, SamplingChart,
+    COHORT_LEDGER_SCHEMA,
 };
 use crate::compile::sha256_hex;
+use crate::points::SOLVES_AT_ONCE;
 use crate::protocol::QspProtocol;
 use crate::vp::VpEvaluator;
 use mantra_model::{ModelPackage, RuntimePolicy};
@@ -353,8 +354,16 @@ pub fn run(
     let plan = package.compile()?;
     check_constraints(&cohort.axes, &cohort.constraints, &plan, &evaluator)?;
     let direct = |range: std::ops::Range<usize>| {
-        let at_once = crate::cohort::SOLVES_AT_ONCE;
-        crate::cohort::candidates(cohort, &plan, &evaluator, policy, range, at_once, |row| row)
+        let draw = |index| drawn(cohort, &plan, index);
+        candidates(
+            cohort,
+            &evaluator,
+            policy,
+            range,
+            SOLVES_AT_ONCE,
+            draw,
+            |row| row,
+        )
     };
 
     // The pilot trains one process per rule on the simulated candidates' margins.
@@ -443,26 +452,26 @@ pub fn run(
 
     // The rest: screened first, simulated only where the screen passes.
     let start = request.pilot + request.holdout;
-    let rest = mantra_exec::map_outer(
-        mantra_exec::Axis::Candidate,
-        policy.num_threads,
-        cohort.candidates - start,
-        |k| {
-            let index = start + k;
-            let point = draw_point(&cohort.axes, cohort.seed, index);
-            if violations(&cohort.axes, &cohort.constraints, &plan, &point).is_empty() {
-                if let Some(rules) = screen(&point) {
-                    return LedgerRow {
-                        candidate: index,
-                        point,
-                        status: CandidateStatus::SurrogateScreened { rules },
-                        rules: Vec::new(),
-                        outputs: Vec::new(),
-                    };
-                }
+    let rest = candidates(
+        cohort,
+        &evaluator,
+        policy,
+        start..cohort.candidates,
+        SOLVES_AT_ONCE,
+        |index| {
+            let point = drawn(cohort, &plan, index)?;
+            match screen(&point) {
+                Some(rules) => Err(Box::new(LedgerRow {
+                    candidate: index,
+                    point,
+                    status: CandidateStatus::SurrogateScreened { rules },
+                    rules: Vec::new(),
+                    outputs: Vec::new(),
+                })),
+                None => Ok(point),
             }
-            candidate(cohort, &plan, &evaluator, index)
         },
+        |row| row,
     )?;
 
     let request_digest = sha256_hex(&json(request)?);

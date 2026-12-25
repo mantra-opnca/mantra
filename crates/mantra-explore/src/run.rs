@@ -513,11 +513,29 @@ struct Planned {
     plan_failure: Option<String>,
 }
 
+/// The surface's objective at many points at once, each point's value or failure in their order.
+/// An error is the whole batch's refusal. Each must be the bits `SurfaceContext::objective` gives.
+pub type ObjectiveBatch<'a> =
+    dyn Fn(&[Vec<f64>]) -> Result<Vec<Result<f64, String>>, String> + Sync + 'a;
+
 pub fn explore_surface_with(
     request: &ExplorationRequest,
     ctx: &SurfaceContext<'_>,
     lineage: Lineage,
     options: &ExploreOptions,
+) -> Result<Exploration, String> {
+    explore_surface_in_batches(request, ctx, lineage, options, None)
+}
+
+/// [`explore_surface_with`], its points' values taken together from `batch` where one is given
+/// (issue #480): the same bytes. A profile is refused by name, since each of its points is a
+/// minimization that chooses its own evaluations.
+pub fn explore_surface_in_batches(
+    request: &ExplorationRequest,
+    ctx: &SurfaceContext<'_>,
+    lineage: Lineage,
+    options: &ExploreOptions,
+    batch: Option<&ObjectiveBatch<'_>>,
 ) -> Result<Exploration, String> {
     request.validate()?;
     let (grid_points, design_label) = match request.design {
@@ -1043,6 +1061,33 @@ pub fn explore_surface_with(
     }
 
     let profile_settings = profile.clone();
+    if batch.is_some() && profile_settings.is_some() {
+        return Err(
+            "a profile has no batch of points: each is a minimization that chooses its own \
+             evaluations"
+                .into(),
+        );
+    }
+    let at_axes = |plan: &Planned| {
+        let mut start = held_base.clone();
+        for (axis, value) in axes.iter().zip(&plan.axis_values) {
+            start[axis.coordinate_index] = *value;
+        }
+        start
+    };
+    // The values of a batch, by point; a point outside it is evaluated on its own.
+    let mut values: Vec<Option<Result<f64, String>>> = vec![None; planned.len()];
+    if let Some(batch) = batch {
+        let asked: Vec<usize> = planned
+            .iter()
+            .filter(|p| p.plan_failure.is_none() && !checkpoint.contains_key(&p.point_id))
+            .map(|p| p.point_id)
+            .collect();
+        let points: Vec<Vec<f64>> = asked.iter().map(|&id| at_axes(&planned[id])).collect();
+        for (id, value) in asked.into_iter().zip(batch(&points)?) {
+            values[id] = Some(value);
+        }
+    }
     let evaluate =
         |plan: &Planned, start_hint: Option<&Vec<f64>>| -> (PointRecord, Option<Vec<f64>>) {
             if let Some(reason) = &plan.plan_failure {
@@ -1074,13 +1119,7 @@ pub fn explore_surface_with(
                     None,
                 );
             }
-            let anchor_start = {
-                let mut start = held_base.clone();
-                for (axis, value) in axes.iter().zip(&plan.axis_values) {
-                    start[axis.coordinate_index] = *value;
-                }
-                start
-            };
+            let anchor_start = at_axes(plan);
             let warm_start = match (&profile_settings, start_hint) {
                 (Some(p), Some(w)) if p.warm_start => {
                     let mut start = w.clone();
@@ -1121,7 +1160,9 @@ pub fn explore_surface_with(
                 })
             };
             let primary = match &profile_settings {
-                None => (ctx.objective)(&anchor_start)
+                None => values[plan.point_id]
+                    .clone()
+                    .unwrap_or_else(|| (ctx.objective)(&anchor_start))
                     .map(|value| (anchor_start.clone(), value, 0.0, 0, 1, true, false)),
                 Some(p) => match warm_start {
                     None => profile_from(&anchor_start, p),

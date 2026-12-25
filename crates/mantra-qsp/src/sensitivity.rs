@@ -10,8 +10,8 @@ use crate::protocol::QspProtocol;
 use crate::vp::{VpEvaluator, VpSimulation};
 use mantra_engine::derived_metrics::{DerivedMetricRequest, MetricStatus};
 use mantra_explore::{
-    explore_surface_with, EvaluandKind, Exploration, ExplorationReport, ExplorationRequest,
-    ExploreOptions, Lineage, SurfaceContext,
+    explore_surface_in_batches, EvaluandKind, Exploration, ExplorationReport, ExplorationRequest,
+    ExploreOptions, Lineage, ObjectiveBatch, SurfaceContext,
 };
 use mantra_model::{ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -148,17 +148,18 @@ pub fn sensitivity(
                 .to_string()
         })
         .collect();
+    let output = |simulation: VpSimulation, endpoint: &String, time: f64| match simulation {
+        VpSimulation::Simulated { outputs } => outputs
+            .iter()
+            .find(|o| &o.experiment == experiment && &o.endpoint == endpoint)
+            .and_then(|o| o.at(time))
+            .ok_or_else(|| "the output was not simulated".to_string()),
+        failed => Err(format!("{failed:?}")),
+    };
     let objective = |c: &[f64]| -> std::result::Result<f64, String> {
         match target {
             ProtocolTarget::Output { endpoint, time, .. } => {
-                match evaluator.simulate_at_coordinates(c) {
-                    VpSimulation::Simulated { outputs } => outputs
-                        .iter()
-                        .find(|o| &o.experiment == experiment && &o.endpoint == endpoint)
-                        .and_then(|o| o.at(*time))
-                        .ok_or_else(|| "the output was not simulated".to_string()),
-                    failed => Err(format!("{failed:?}")),
-                }
+                output(evaluator.simulate_at_coordinates(c), endpoint, *time)
             }
             ProtocolTarget::Metric { metric, time, .. } => {
                 let request = metrics.expect("checked");
@@ -226,7 +227,31 @@ pub fn sensitivity(
         metric: None,
         metric_description: String::new(),
     };
-    let explored = explore_surface_with(
+    // An output's points are one batch at an installed back end (issue #480).
+    let in_batches = |points: &[Vec<f64>]| {
+        let ProtocolTarget::Output { endpoint, time, .. } = target else {
+            unreachable!("only an output's points are batched");
+        };
+        mantra_exec::scope(policy.num_threads, || {
+            evaluator.simulate_batch_at_coordinates(points, |_, s| output(s, endpoint, *time))
+        })
+        .and_then(|values| values)
+        .map_err(|error| error.to_string())
+    };
+    let batch = match (mantra_engine::ode_batch::is_installed(), target) {
+        (false, _) => None,
+        (true, ProtocolTarget::Output { .. }) => {
+            mantra_engine::ode_batch::check(plan, &policy.generic_ode_solver)?;
+            Some(&in_batches as &ObjectiveBatch<'_>)
+        }
+        (true, ProtocolTarget::Metric { .. }) => {
+            return Err(MantraError::Unsupported(format!(
+                "`{name}` is a derived metric, whose reducer solves the model itself: a back end \
+                 takes a protocol output's points only"
+            )))
+        }
+    };
+    let explored = explore_surface_in_batches(
         exploration,
         &context,
         lineage,
@@ -234,6 +259,7 @@ pub fn sensitivity(
             threads: policy.num_threads,
             ..ExploreOptions::default()
         },
+        batch,
     )
     .map_err(MantraError::Validation)?;
     Ok(Sensitivity {

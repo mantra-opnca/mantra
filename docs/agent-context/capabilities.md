@@ -300,7 +300,10 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   a run's batches of value-only `generic_ode` solves on an NVIDIA device, off by default, the output
   the same bytes or the item solved by the engine and counted. It takes `tsit45_jet` or `vern7_jet`,
   never `bdf`, and no derivative. `ode_batch::batched` is the one entry: a workload asks only
-  whether a back end is installed, to take the batched route, and no result depends on the answer. Where it is faster is measured, not assumed
+  whether a back end is installed, to take the batched route, and no result depends on the answer.
+  A generation of a population search is one batch where its objective evaluates together
+  (`SearchObjective::evaluate_together`, #480: the QSP residual cost); any other objective, and
+  every search without a back end, scores a candidate at a time. Where it is faster is measured, not assumed
   (`validation/accelerator_g3/`); nothing turns it on by itself.
 - Issue #425, mode searches and sensitivities: every pass of a conditional-mode search
   (`SubjectModeSensitivities`) and every first-order sensitivity read

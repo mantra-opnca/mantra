@@ -6,6 +6,7 @@
 //! keeps its weight in the report, and every summary names the weight it is over.
 
 use crate::cohort::{read_ledger, CandidateStatus, Ledger};
+use crate::points::SOLVES_AT_ONCE;
 use crate::protocol::QspProtocol;
 use crate::vp::{ExperimentMetrics, VpEvaluator, VpOutput, VpSimulation};
 use crate::vpop::{VpopReport, VpopStatus};
@@ -173,7 +174,7 @@ pub fn run(
     let batch = if mantra_engine::ode_batch::is_installed() {
         let points: Vec<Vec<f64>> = weighted.iter().map(|w| w.2.clone()).collect();
         Some(mantra_exec::scope(policy.num_threads, || {
-            evaluator.simulate_batch(&points, |_, simulation| simulation)
+            evaluator.simulate_batch(&points, SOLVES_AT_ONCE, |_, simulation| simulation)
         })??)
     } else {
         None

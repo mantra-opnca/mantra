@@ -512,7 +512,9 @@ crates/
                        KL-regularized target discrepancy; `vpop_simulation.rs` (`qsp simulate --vpop`)
                        gives weighted summaries, paired contrasts and derived metrics by VP;
                        `sensitivity.rs` (`qsp sensitivity`) explores a protocol output or metric as a
-                       `supplied_quantity`. Slice 5 (research, docs/qsp-sbi.md): `surrogate.rs`
+                       `supplied_quantity`; `points.rs` (#480) is the one batch of many points'
+                       experiments at an installed back end, which cohorts, VPops, ABC, sensitivities
+                       and a cost search's candidates share. Slice 5 (research, docs/qsp-sbi.md): `surrogate.rs`
                        (`qsp surrogate-cohort`) screens candidates by Gaussian-process surrogates
                        of the rules' margins (`surrogate_screened`, never simulated or accepted);
                        `abc.rs` (`qsp abc`) is one patient's ABC-SMC, a sample of

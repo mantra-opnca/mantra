@@ -15,6 +15,7 @@ pub mod compile;
 pub mod equilibrium;
 pub mod fit;
 pub mod measurements;
+mod points;
 pub mod profile;
 pub mod protocol;
 pub mod reduction;

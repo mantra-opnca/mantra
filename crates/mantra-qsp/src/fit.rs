@@ -226,6 +226,22 @@ pub fn fit(
             protocol.id
         )));
     }
+    if mantra_engine::ode_batch::is_installed() {
+        // Issue #480: only a search of the cost scores many points without a derivative.
+        let batched = matches!(
+            request.objective,
+            ObjectiveDeclaration::WeightedResidualCost { .. }
+        ) && request.global_search.is_some();
+        if !batched {
+            return Err(MantraError::Unsupported(format!(
+                "a back end scores the candidates of a population search under \
+                 {WEIGHTED_RESIDUAL_COST_NAME}; this request has none (a local fit reads \
+                 derivatives, and {DETERMINISTIC_MECHANISTIC_LIKELIHOOD_NAME}'s search scores by \
+                 the population evaluation)"
+            )));
+        }
+        mantra_engine::ode_batch::check(&compiled.plan, &policy.generic_ode_solver)?;
+    }
     match &request.objective {
         ObjectiveDeclaration::DeterministicMechanisticLikelihood => fit_likelihood(
             package,

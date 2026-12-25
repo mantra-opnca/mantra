@@ -19,6 +19,7 @@ use crate::cohort::{
 };
 use crate::compile::sha256_hex;
 use crate::measurements::MeasuredRecord;
+use crate::points::SOLVES_AT_ONCE;
 use crate::protocol::QspProtocol;
 use crate::request::InputDigests;
 use crate::vp::{VpEvaluator, VpSimulation};
@@ -495,6 +496,7 @@ pub fn run(
     let plan = package.compile()?;
     check_constraints(&request.axes, &request.constraints, &plan, &evaluator)?;
     let (scored, unscored) = scored_records(request, measurements, &evaluator)?;
+    mantra_engine::ode_batch::check(evaluator.plan(), &policy.generic_ode_solver)?;
     let AbcKernel::Gaussian { covariance_scale } = request.kernel;
 
     let tolerance_of = |generation: usize, last: Option<&Population>| -> Option<f64> {
@@ -531,23 +533,25 @@ pub fn run(
             Some(population) => Some(kernel_factor(population, covariance_scale)?),
             None => None,
         };
-        let outcomes = mantra_exec::map_outer(
-            mantra_exec::Axis::Draw,
-            policy.num_threads,
-            request.particles,
-            |particle| {
-                propose_particle(
-                    request,
-                    &plan,
-                    &evaluator,
-                    &scored,
-                    generation,
-                    particle,
-                    tolerance,
-                    last.as_ref().zip(lower.as_ref()),
-                )
-            },
-        )?;
+        let sampler = Sampler {
+            request,
+            plan: &plan,
+            evaluator: &evaluator,
+            scored: &scored,
+            generation,
+            tolerance,
+            last: last.as_ref().zip(lower.as_ref()),
+        };
+        let outcomes = if mantra_engine::ode_batch::is_installed() {
+            mantra_exec::scope(policy.num_threads, || sampler.in_rounds(SOLVES_AT_ONCE))??
+        } else {
+            mantra_exec::map_outer(
+                mantra_exec::Axis::Draw,
+                policy.num_threads,
+                request.particles,
+                |particle| sampler.particle(particle),
+            )?
+        };
         let mut counts = Counts::default();
         let mut short = 0;
         let mut accepted = Vec::new();
@@ -714,21 +718,134 @@ pub fn run(
     })
 }
 
-/// One particle of one generation: proposals in order on its own streams until one is accepted
-/// or the attempts run out.
-#[allow(clippy::too_many_arguments)]
-fn propose_particle(
-    request: &AbcRequest,
-    plan: &mantra_model::ExecutableModelPlan,
-    evaluator: &VpEvaluator,
-    scored: &[Scored],
+/// What one simulated proposal gave: its distance and scored records, or its failure's kind.
+type Reading = std::result::Result<(f64, Vec<f64>), String>;
+
+/// One generation's sampler: each particle's proposals in order on its own streams until one is
+/// accepted or the attempts run out.
+struct Sampler<'a> {
+    request: &'a AbcRequest,
+    plan: &'a mantra_model::ExecutableModelPlan,
+    evaluator: &'a VpEvaluator,
+    scored: &'a [Scored],
     generation: usize,
-    particle: usize,
     tolerance: Option<f64>,
-    last: Option<(&Population, &Vec<Vec<f64>>)>,
-) -> ParticleOutcome {
-    let mut counts = Counts::default();
-    for attempt in 0..request.max_attempts_per_particle {
+    last: Option<(&'a Population, &'a Vec<Vec<f64>>)>,
+}
+
+impl Sampler<'_> {
+    /// A particle's proposals one after another, each simulated before the next is drawn.
+    fn particle(&self, particle: usize) -> ParticleOutcome {
+        let mut counts = Counts::default();
+        for attempt in 0..self.request.max_attempts_per_particle {
+            let point = self.propose(particle, attempt);
+            let accepted = self.judge(&mut counts, point, |point| {
+                self.read(self.evaluator.simulate(point))
+            });
+            if let Some((chart, distance, simulated)) = accepted {
+                return ParticleOutcome::Accepted {
+                    chart,
+                    distance,
+                    simulated,
+                    counts,
+                };
+            }
+        }
+        ParticleOutcome::Exhausted { counts }
+    }
+
+    /// Every particle's outcome, its proposals simulated in batches at the installed back end. A
+    /// round draws ahead, twice as many attempts of each particle still running as the round
+    /// before, and reads them in the particle's own order: a proposal past the accepted one is
+    /// neither read nor counted, and each has its own stream, so the outcomes are
+    /// [`Self::particle`]'s.
+    fn in_rounds(&self, solves_at_once: usize) -> Result<Vec<ParticleOutcome>> {
+        use mantra_exec::Axis;
+        let attempts = self.request.max_attempts_per_particle;
+        let points_at_once = solves_at_once / self.evaluator.experiments_simulated().max(1);
+        let mut outcomes: Vec<Option<ParticleOutcome>> = Vec::new();
+        outcomes.resize_with(self.request.particles, || None);
+        let mut running: Vec<(usize, Counts)> = (0..self.request.particles)
+            .map(|particle| (particle, Counts::default()))
+            .collect();
+        let (mut next, mut ahead) = (0, 1);
+        while !running.is_empty() && next < attempts {
+            let round = ahead
+                .min((points_at_once / running.len()).max(1))
+                .min(attempts - next);
+            let drawn = mantra_exec::map_indexed(Axis::Draw, running.len() * round, |k| {
+                self.propose(running[k / round].0, next + k % round)
+            });
+            let points: Vec<Vec<f64>> = drawn.iter().flatten().cloned().collect();
+            let mut readings = self
+                .evaluator
+                .simulate_batch(&points, solves_at_once, |_, simulation| {
+                    self.read(simulation)
+                })?
+                .into_iter();
+            let mut drawn = drawn.into_iter();
+            running.retain_mut(|(particle, counts)| {
+                let mut accepted = None;
+                for point in drawn.by_ref().take(round) {
+                    let reading = point
+                        .is_some()
+                        .then(|| readings.next().expect("one per simulated proposal"));
+                    if accepted.is_none() {
+                        accepted = self.judge(counts, point, |_| reading.expect("simulated"));
+                    }
+                }
+                let Some((chart, distance, simulated)) = accepted else {
+                    return true;
+                };
+                outcomes[*particle] = Some(ParticleOutcome::Accepted {
+                    chart,
+                    distance,
+                    simulated,
+                    counts: std::mem::take(counts),
+                });
+                false
+            });
+            next += round;
+            ahead = ahead.saturating_mul(2);
+        }
+        for (particle, counts) in running {
+            outcomes[particle] = Some(ParticleOutcome::Exhausted { counts });
+        }
+        Ok(outcomes
+            .into_iter()
+            .map(|outcome| outcome.expect("accepted or exhausted"))
+            .collect())
+    }
+
+    /// Counts one proposal, and gives it back in the charts where it is accepted.
+    fn judge(
+        &self,
+        counts: &mut Counts,
+        point: Option<Vec<f64>>,
+        read: impl FnOnce(&[f64]) -> Reading,
+    ) -> Option<(Vec<f64>, f64, Vec<f64>)> {
+        counts.proposals += 1;
+        let Some(point) = point else {
+            counts.outside_support += 1;
+            return None;
+        };
+        counts.simulated += 1;
+        match read(&point) {
+            Err(kind) => {
+                *counts.failed.entry(kind).or_default() += 1;
+                None
+            }
+            Ok((distance, simulated)) => self
+                .tolerance
+                .is_none_or(|t| distance <= t)
+                .then(|| (to_chart(&self.request.axes, &point), distance, simulated)),
+        }
+    }
+
+    /// One proposal, or `None` outside the prior's support.
+    fn propose(&self, particle: usize, attempt: usize) -> Option<Vec<f64>> {
+        let request = self.request;
+        let generation = self.generation;
         let mut rng = mantra_engine::rng::KeyedRng::new(
             request.seed,
             Some("qsp_abc"),
@@ -736,8 +853,7 @@ fn propose_particle(
             &format!("{generation}/{attempt}"),
             PARTICLE_PURPOSE,
         );
-        counts.proposals += 1;
-        let point = match last {
+        let point = match self.last {
             None => crate::cohort::draw_from(&request.axes, &mut rng),
             Some((population, lower)) => {
                 // An ancestor by its weight, then the Gaussian perturbation in the charts.
@@ -759,22 +875,19 @@ fn propose_particle(
                 to_natural(&request.axes, &chart)
             }
         };
-        if point.iter().any(|v| !v.is_finite())
-            || !violations(&request.axes, &request.constraints, plan, &point).is_empty()
-        {
-            counts.outside_support += 1;
-            continue;
-        }
-        counts.simulated += 1;
-        let outputs = match evaluator.simulate(&point) {
+        let inside = point.iter().all(|v| v.is_finite())
+            && violations(&request.axes, &request.constraints, self.plan, &point).is_empty();
+        inside.then_some(point)
+    }
+
+    /// The distance of a simulation's scored records from the observed ones.
+    fn read(&self, simulation: VpSimulation) -> Reading {
+        let outputs = match simulation {
             VpSimulation::Simulated { outputs } => outputs,
-            failed => {
-                let key = crate::cohort::failed_status(failed).key().to_string();
-                *counts.failed.entry(key).or_default() += 1;
-                continue;
-            }
+            failed => return Err(crate::cohort::failed_status(failed).key().to_string()),
         };
-        let simulated: Vec<f64> = scored
+        let simulated: Vec<f64> = self
+            .scored
             .iter()
             .map(|s| {
                 outputs
@@ -784,7 +897,8 @@ fn propose_particle(
                     .expect("a declared output")
             })
             .collect();
-        let distance = scored
+        let distance = self
+            .scored
             .iter()
             .zip(&simulated)
             .map(|(s, v)| {
@@ -793,14 +907,6 @@ fn propose_particle(
             })
             .sum::<f64>()
             .sqrt();
-        if tolerance.is_none_or(|t| distance <= t) {
-            return ParticleOutcome::Accepted {
-                chart: to_chart(&request.axes, &point),
-                distance,
-                simulated,
-                counts,
-            };
-        }
+        Ok((distance, simulated))
     }
-    ParticleOutcome::Exhausted { counts }
 }

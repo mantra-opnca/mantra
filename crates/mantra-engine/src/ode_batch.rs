@@ -876,6 +876,20 @@ impl Installed {
         self.report.lock().expect("the report").clone()
     }
 
+    /// [`Self::batch`], its refusal named.
+    fn taken(
+        &self,
+        plan: &ExecutableModelPlan,
+        solver: &GenericOdeSolverPolicy,
+    ) -> Result<Arc<OdeBatch>> {
+        self.batch(plan, solver).map_err(|refusal| {
+            MantraError::Unsupported(format!(
+                "{} does not run this model: {refusal}",
+                self.name()
+            ))
+        })
+    }
+
     fn batch(
         &self,
         plan: &ExecutableModelPlan,
@@ -912,15 +926,19 @@ pub fn batched<R: Send>(
         let indices: Vec<usize> = (0..items.len()).collect();
         return Ok(mantra_exec::map(axis, &indices, |&item| work(item)));
     };
-    let batch = installed.batch(plan, solver).map_err(|refusal| {
-        MantraError::Unsupported(format!(
-            "{} does not run this model: {refusal}",
-            installed.name()
-        ))
-    })?;
+    let batch = installed.taken(plan, solver)?;
     let (results, report) = batch.evaluate(subjects, items, work);
     installed.report.lock().expect("the report").add(&report);
     Ok(results)
+}
+
+/// Refuses by name a plan or solver the installed back end has no form of, before any work: what
+/// [`batched`] would say at its first batch. Nothing is refused where none is installed.
+pub fn check(plan: &ExecutableModelPlan, solver: &GenericOdeSolverPolicy) -> Result<()> {
+    match mantra_exec::context::<Installed>() {
+        Some(installed) => installed.taken(plan, solver).map(|_| ()),
+        None => Ok(()),
+    }
 }
 
 /// Whether a back end is installed for the running work.

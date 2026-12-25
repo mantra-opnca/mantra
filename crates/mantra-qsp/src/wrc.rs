@@ -351,11 +351,36 @@ impl<'a> WeightedResidualCost<'a> {
         })
     }
 
+    /// [`Self::subject_values`] at each of `points`, every replicate of every point one item of a
+    /// batch at the installed back end (issue #480). An error is the back end's refusal of the
+    /// model; a point's own is its entry.
+    fn subject_values_together(
+        &self,
+        points: &[Vec<f64>],
+    ) -> Result<Vec<Result<Vec<Result<f64>>>>> {
+        mantra_exec::scope(self.policy.num_threads, || {
+            crate::points::over_points(
+                &self.policy.generic_ode_solver,
+                &self.population.subjects,
+                points.len(),
+                crate::points::SOLVES_AT_ONCE,
+                |at| self.plan.with_free_fixed_coordinates(&points[at]),
+                |plan, k| self.bound_value(plan, k),
+                |_, point| point.map(|(_, values)| values),
+            )
+        })?
+    }
+
     fn subject_value(&self, plan: &ExecutableModelPlan, k: usize) -> Result<f64> {
         let subject = &self.population.subjects[k];
-        let records = &self.records[k];
         let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)?;
-        let plan = bound.as_ref().unwrap_or(plan);
+        self.bound_value(bound.as_ref().unwrap_or(plan), k)
+    }
+
+    /// Replicate `k`'s cost under a plan with its covariates bound.
+    fn bound_value(&self, plan: &ExecutableModelPlan, k: usize) -> Result<f64> {
+        let subject = &self.population.subjects[k];
+        let records = &self.records[k];
         let predictions =
             mantra_engine::simulate_subject(plan, subject, &[], self.policy.generic_ode_solver)?;
         let (mut cost, mut scored) = (0.0, 0);
@@ -759,17 +784,16 @@ struct CostSearch<'a, 'b> {
     space: &'b SearchSpace,
 }
 
-impl SearchObjective for CostSearch<'_, '_> {
-    fn evaluate(&self, point: &[f64]) -> Evaluation {
+impl CostSearch<'_, '_> {
+    /// A candidate's evaluation from its replicates' costs.
+    fn scored(&self, values: Result<Vec<Result<f64>>>) -> Evaluation {
         let failed = |reason: FailureReason, detail: String| CandidateOutcome::Failed {
             reason,
             detail,
             unconverged_blocks: Vec::new(),
         };
         let subjects = self.cost.population.subjects.len() as u64;
-        let full = self.space.full(point);
-        // A score reads no derivative: the value-only solve (`subject_values`).
-        let outcome = match self.cost.subject_values(&full) {
+        let outcome = match values {
             Err(error) => failed(FailureReason::EvaluationError, error.to_string()),
             Ok(costs) => {
                 let mut scored = Vec::with_capacity(costs.len());
@@ -808,6 +832,23 @@ impl SearchObjective for CostSearch<'_, '_> {
                 mode_iterations: 0,
             },
         }
+    }
+}
+
+impl SearchObjective for CostSearch<'_, '_> {
+    /// A score reads no derivative: the value-only solve (`subject_values`).
+    fn evaluate(&self, point: &[f64]) -> Evaluation {
+        self.scored(self.cost.subject_values(&self.space.full(point)))
+    }
+
+    fn evaluates_together(&self) -> bool {
+        mantra_engine::ode_batch::is_installed()
+    }
+
+    fn evaluate_together(&self, points: &[Vec<f64>]) -> Result<Vec<Evaluation>> {
+        let full: Vec<Vec<f64>> = points.iter().map(|point| self.space.full(point)).collect();
+        let values = self.cost.subject_values_together(&full)?;
+        Ok(values.into_iter().map(|v| self.scored(v)).collect())
     }
 
     fn name(&self) -> String {

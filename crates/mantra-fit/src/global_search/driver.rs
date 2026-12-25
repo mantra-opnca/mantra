@@ -212,16 +212,12 @@ pub(crate) fn drive(
         }
         // Proven scale profiling (issue #306, stage 6), where the search declares it: a sampled
         // candidate is scored, and archived, at its profiled point, mirrored into the box.
-        let evaluate = |index: usize| {
-            let candidate = &proposed[index];
-            if candidate.outside {
-                return (None, not_evaluated());
-            }
+        let profiled = |candidate: &Proposed| {
             let sampled = matches!(
                 candidate.origin,
                 Origin::Initial | Origin::Offspring | Origin::Immigrant | Origin::PilotInitial
             );
-            let profiled = sampled
+            sampled
                 .then(|| objective.profile(&candidate.point))
                 .flatten()
                 .map(|mut point| {
@@ -231,7 +227,14 @@ pub(crate) fn drive(
                         &context.space.high,
                     );
                     point
-                });
+                })
+        };
+        let evaluate = |index: usize| {
+            let candidate = &proposed[index];
+            if candidate.outside {
+                return (None, not_evaluated());
+            }
+            let profiled = profiled(candidate);
             let evaluation = objective.evaluate(profiled.as_deref().unwrap_or(&candidate.point));
             (profiled, evaluation)
         };
@@ -240,12 +243,33 @@ pub(crate) fn drive(
         // subject's stream at once both build it). An execution detail: no value changes.
         let warm = (context.archive.is_empty() && !proposed.is_empty()).then(|| evaluate(0));
         let skip = usize::from(warm.is_some());
-        let rest = mantra_exec::map_outer(
-            mantra_exec::Axis::Candidate,
-            context.threads,
-            proposed.len() - skip,
-            |index| evaluate(index + skip),
-        )?;
+        let rest = if objective.evaluates_together() {
+            let rest = &proposed[skip..];
+            mantra_exec::scope(context.threads, || {
+                let profiled: Vec<Option<Vec<f64>>> = rest
+                    .iter()
+                    .map(|c| (!c.outside).then(|| profiled(c)).flatten())
+                    .collect();
+                let inside = rest.iter().zip(&profiled).filter(|(c, _)| !c.outside);
+                let points: Vec<Vec<f64>> = inside
+                    .map(|(c, profiled)| profiled.as_ref().unwrap_or(&c.point).clone())
+                    .collect();
+                let mut evaluations = objective.evaluate_together(&points)?.into_iter();
+                let evaluation = |candidate: &Proposed| match candidate.outside {
+                    true => not_evaluated(),
+                    false => evaluations.next().expect("one per point"),
+                };
+                let evaluated: Vec<Evaluation> = rest.iter().map(evaluation).collect();
+                Ok::<_, mantra_types::MantraError>(profiled.into_iter().zip(evaluated).collect())
+            })??
+        } else {
+            mantra_exec::map_outer(
+                mantra_exec::Axis::Candidate,
+                context.threads,
+                proposed.len() - skip,
+                |index| evaluate(index + skip),
+            )?
+        };
         let evaluations: Vec<(Option<Vec<f64>>, Evaluation)> =
             warm.into_iter().chain(rest).collect();
         let first = context.archive.len();

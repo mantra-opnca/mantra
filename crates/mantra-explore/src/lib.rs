@@ -25,7 +25,7 @@ pub use minimize::{least_squares, minimize, MinimizeResult, MinimizeSettings, St
 pub use report::*;
 pub use request::*;
 pub use run::{
-    chi_square_quantile, explore_surface, explore_surface_with, point_table_ndjson,
-    run_exploration, run_exploration_with, BlockMemo, Exploration, ExploreOptions, SurfaceBlocks,
-    SurfaceContext,
+    chi_square_quantile, explore_surface, explore_surface_in_batches, explore_surface_with,
+    point_table_ndjson, run_exploration, run_exploration_with, BlockMemo, Exploration,
+    ExploreOptions, ObjectiveBatch, SurfaceBlocks, SurfaceContext,
 };

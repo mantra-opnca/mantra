@@ -175,79 +175,64 @@ impl VpEvaluator {
         self.simulate_plan(self.plan_at(values))
     }
 
-    /// [`Self::simulate`] at each of `points`, every experiment of every point one item of a
-    /// batch at the installed back end (`mantra_engine::ode_batch`), and `finish` of each point's
-    /// place and outcome on the enclosing pool. An error is the back end's refusal of the model; a
-    /// point's failure is its outcome.
+    /// [`Self::simulate`] at each of `points`, in batches of at most `solves_at_once` solves at the
+    /// installed back end ([`crate::points::over_points`]), and `finish` of each point's place and
+    /// outcome on the enclosing pool. An error is the back end's refusal of the model; a point's
+    /// failure is its outcome.
     pub fn simulate_batch<R: Send>(
+        &self,
+        points: &[Vec<f64>],
+        solves_at_once: usize,
+        finish: impl Fn(usize, VpSimulation) -> R + Sync + Send,
+    ) -> Result<Vec<R>> {
+        self.simulate_plans(
+            points.len(),
+            solves_at_once,
+            |at| self.plan_at(&points[at]),
+            finish,
+        )
+    }
+
+    /// [`Self::simulate_at_coordinates`] at each of `points`, as [`Self::simulate_batch`].
+    pub(crate) fn simulate_batch_at_coordinates<R: Send>(
         &self,
         points: &[Vec<f64>],
         finish: impl Fn(usize, VpSimulation) -> R + Sync + Send,
     ) -> Result<Vec<R>> {
-        use mantra_exec::Axis;
+        self.simulate_plans(
+            points.len(),
+            crate::points::SOLVES_AT_ONCE,
+            |at| self.compiled.plan.with_free_fixed_coordinates(&points[at]),
+            finish,
+        )
+    }
+
+    fn simulate_plans<R: Send>(
+        &self,
+        points: usize,
+        solves_at_once: usize,
+        plan_at: impl Fn(usize) -> Result<mantra_model::ExecutableModelPlan> + Sync + Send,
+        finish: impl Fn(usize, VpSimulation) -> R + Sync + Send,
+    ) -> Result<Vec<R>> {
         let subjects = &self.compiled.population.subjects;
-        let plans = mantra_exec::map(Axis::Candidate, points, |point| {
-            self.plan_at(point).map(|plan| {
-                let bound: Vec<_> = subjects
-                    .iter()
-                    .map(|s| mantra_engine::covariates::bind_subject_covariates(&plan, s))
-                    .collect();
-                (plan, bound)
-            })
-        });
-        let mut items = Vec::new();
-        for (plan, bound) in plans.iter().flatten() {
-            for (bound, subject) in bound.iter().zip(subjects) {
-                if let Ok(bound) = bound {
-                    items.push((bound.as_ref().unwrap_or(plan), subject));
-                }
-            }
-        }
-        let indices: Vec<usize> = (0..items.len()).collect();
-        let predictions = mantra_engine::ode_batch::batched(
-            Axis::Subject,
+        crate::points::over_points(
             &self.solver,
-            &items,
-            &indices,
-            |at| {
-                mantra_engine::simulate_subject(items[at].0, items[at].1, &[], self.solver)
+            subjects,
+            points,
+            solves_at_once,
+            plan_at,
+            |plan, subject| {
+                mantra_engine::simulate_subject(plan, &subjects[subject], &[], self.solver)
                     .map(output_values)
             },
-        )?;
-        drop(items);
-        let mut predictions = predictions.into_iter();
-        // Each point with its bound subjects' predictions, taken by the one task that reads it.
-        let simulated: Vec<_> = plans
-            .into_iter()
-            .map(|plan| {
-                let bound = plan.iter().flat_map(|(_, bound)| bound);
-                let bound = bound.filter(|bound| bound.is_ok()).count();
-                let of_point: Vec<_> = predictions.by_ref().take(bound).collect();
-                std::sync::Mutex::new(Some((plan, of_point)))
-            })
-            .collect();
-        Ok(mantra_exec::map_indexed(
-            Axis::Candidate,
-            simulated.len(),
-            |at| {
-                let point = simulated[at].lock().expect("one reader").take();
-                let (plan, of_point) = point.expect("one reader");
-                let outcome = match plan {
-                    Ok((plan, bound)) => {
-                        let mut of_point = of_point.into_iter();
-                        let of_subjects = bound
-                            .into_iter()
-                            .map(|bound| {
-                                bound.and_then(|_| of_point.next().expect("one per bound subject"))
-                            })
-                            .collect();
-                        self.outcome(plan, Some(of_subjects))
-                    }
+            |at, point| {
+                let outcome = match point {
+                    Ok((plan, of_subjects)) => self.outcome(plan, Some(of_subjects)),
                     Err(error) => self.simulate_plan(Err(error)),
                 };
                 finish(at, outcome)
             },
-        ))
+        )
     }
 
     /// How many items [`Self::simulate_batch`] makes of a point.

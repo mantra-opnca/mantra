@@ -4,6 +4,7 @@
 //! whatever it is; none is dropped.
 
 use crate::compile::sha256_hex;
+use crate::points::SOLVES_AT_ONCE;
 use crate::protocol::QspProtocol;
 use crate::request::InputDigests;
 use crate::vp::{VpEvaluator, VpOutput, VpSimulation};
@@ -530,11 +531,11 @@ pub fn run_in_batches(
     // A row is written where it was made, so that no more than its line outlives its candidate.
     let lines = candidates(
         request,
-        &plan,
         &evaluator,
         policy,
         0..request.candidates,
         solves_at_once,
+        |index| drawn(request, &plan, index),
         |row| {
             let held: Vec<bool> = row.rules.iter().map(|r| r.margin >= 0.0).collect();
             (row.status.key(), held, json(&row))
@@ -638,67 +639,65 @@ pub(crate) fn check_units(axes: &[CohortAxis], evaluator: &VpEvaluator) -> Resul
     Ok(())
 }
 
-pub(crate) fn candidate(
-    request: &CohortRequest,
-    plan: &mantra_model::ExecutableModelPlan,
-    evaluator: &VpEvaluator,
-    index: usize,
-) -> LedgerRow {
-    match drawn(request, plan, index) {
-        Ok(point) => {
-            let simulation = evaluator.simulate(&point);
-            row_of(request, index, point, simulation)
-        }
-        Err(row) => *row,
-    }
-}
-
-/// The solves one batch of an installed back end holds, and so the plans held together.
-pub(crate) const SOLVES_AT_ONCE: usize = 1 << 16;
-
 /// `finish` of the row of each candidate in `range`, in order: each on a thread of its own, or in
-/// batches at an installed back end. The bytes are the same.
+/// batches at an installed back end. `draw` is a candidate's point, or its row where it is not
+/// simulated. The bytes are the same.
 pub(crate) fn candidates<R: Send>(
     request: &CohortRequest,
-    plan: &mantra_model::ExecutableModelPlan,
     evaluator: &VpEvaluator,
     policy: &RuntimePolicy,
     range: std::ops::Range<usize>,
     solves_at_once: usize,
+    draw: impl Fn(usize) -> std::result::Result<Vec<f64>, Box<LedgerRow>> + Sync + Send,
     finish: impl Fn(LedgerRow) -> R + Sync + Send,
 ) -> Result<Vec<R>> {
     use mantra_exec::Axis;
     if !mantra_engine::ode_batch::is_installed() {
         return mantra_exec::map_outer(Axis::Candidate, policy.num_threads, range.len(), |k| {
-            finish(candidate(request, plan, evaluator, range.start + k))
+            let index = range.start + k;
+            finish(match draw(index) {
+                Ok(point) => {
+                    let simulation = evaluator.simulate(&point);
+                    row_of(request, index, point, simulation)
+                }
+                Err(row) => *row,
+            })
         });
     }
-    let at_once = (solves_at_once / evaluator.experiments_simulated().max(1)).max(1);
-    let indices: Vec<usize> = range.collect();
     mantra_exec::scope(policy.num_threads, || {
-        let mut rows = Vec::with_capacity(indices.len());
-        for part in indices.chunks(at_once) {
-            let found = mantra_exec::map(Axis::Candidate, part, |&k| drawn(request, plan, k));
-            let drawn = part.iter().zip(&found);
-            let (of_point, points): (Vec<usize>, Vec<Vec<f64>>) = drawn
-                .filter_map(|(&index, found)| Some((index, found.as_ref().ok()?.clone())))
-                .unzip();
-            let simulated = evaluator.simulate_batch(&points, |at, simulation| {
-                let point = points[at].clone();
-                finish(row_of(request, of_point[at], point, simulation))
-            })?;
-            let mut simulated = simulated.into_iter();
-            rows.extend(found.into_iter().map(|found| match found {
-                Ok(_) => simulated.next().expect("one per point"),
-                Err(row) => finish(*row),
-            }));
+        // Every candidate is drawn before any is simulated, so that a batch holds only solves.
+        let drawn = mantra_exec::map_indexed(Axis::Candidate, range.len(), |k| {
+            draw(range.start + k).map_err(|row| finish(*row))
+        });
+        let mut points = Vec::new();
+        let mut of_point = Vec::new();
+        let mut rows: Vec<Option<R>> = Vec::with_capacity(drawn.len());
+        for (k, drawn) in drawn.into_iter().enumerate() {
+            rows.push(match drawn {
+                Ok(point) => {
+                    points.push(point);
+                    of_point.push(k);
+                    None
+                }
+                Err(row) => Some(row),
+            });
         }
-        Ok(rows)
+        let simulated = evaluator.simulate_batch(&points, solves_at_once, |at, simulation| {
+            let index = range.start + of_point[at];
+            finish(row_of(request, index, points[at].clone(), simulation))
+        })?;
+        for (k, row) in of_point.iter().zip(simulated) {
+            rows[*k] = Some(row);
+        }
+        Ok(rows
+            .into_iter()
+            .map(|row| row.expect("drawn or simulated"))
+            .collect())
     })?
 }
 
 /// Candidate `index`'s point, or its row where the point breaks a declared constraint.
-fn drawn(
+pub(crate) fn drawn(
     request: &CohortRequest,
     plan: &mantra_model::ExecutableModelPlan,
     index: usize,

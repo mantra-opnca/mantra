@@ -23,6 +23,15 @@ pub struct Evaluation {
 /// An objective a search ranks candidates by, at a point of its search space.
 pub trait SearchObjective: Sync {
     fn evaluate(&self, point: &[f64]) -> Evaluation;
+    /// Whether [`Self::evaluate_together`] takes a generation's points in one call.
+    fn evaluates_together(&self) -> bool {
+        false
+    }
+    /// [`Self::evaluate`] of each of `points`, in order, on the enclosing pool (issue #480). An
+    /// error is a refusal of the whole batch; a point's failure is its evaluation.
+    fn evaluate_together(&self, points: &[Vec<f64>]) -> mantra_types::Result<Vec<Evaluation>> {
+        Ok(points.iter().map(|point| self.evaluate(point)).collect())
+    }
     /// The objective's name, as the report and the archive's header carry it.
     fn name(&self) -> String;
     /// `point` with its proven scale coordinate replaced by the closed-form `eta = 0` profile,
