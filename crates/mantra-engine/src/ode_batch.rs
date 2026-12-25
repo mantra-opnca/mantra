@@ -476,17 +476,23 @@ fn problem(
 const MAX_ARMS: usize = 16;
 
 /// What became of a batch's items. Every item is in exactly one count.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct OdeBatchReport {
     /// Items every solve of which was the back end's.
     pub solved: usize,
     /// Items the engine solved, by reason.
     pub engine: BTreeMap<String, usize>,
+    /// Wall seconds of the items' passes up to their first solve, of the back end, and of their
+    /// passes over its answers.
+    pub seconds: [f64; 3],
 }
 
 impl OdeBatchReport {
     pub fn add(&mut self, other: &Self) {
         self.solved += other.solved;
+        for (sum, seconds) in self.seconds.iter_mut().zip(other.seconds) {
+            *sum += seconds;
+        }
         for (reason, count) in &other.engine {
             *self.engine.entry(reason.clone()).or_default() += count;
         }
@@ -527,6 +533,8 @@ impl OdeBatch {
         items: &[usize],
         work: impl Fn(usize) -> R + Sync + Send,
     ) -> (Vec<R>, OdeBatchReport) {
+        let mut clock = std::time::Instant::now();
+        let mut lap = || std::mem::replace(&mut clock, std::time::Instant::now()).elapsed();
         let mut problem = self.problem.lock().expect("the batch's problem").clone();
         let schedules: Vec<_> = subjects
             .iter()
@@ -552,6 +560,7 @@ impl OdeBatch {
                 _ => Item::Done(result, "the item has no solve of this kind".into()),
             }
         });
+        let captured_in = lap();
         let lanes: Vec<usize> = indices
             .iter()
             .copied()
@@ -628,6 +637,7 @@ impl OdeBatch {
             pending = again;
         }
         *self.problem.lock().expect("the batch's problem") = problem.clone();
+        let solved_in = lap();
         let passes: Vec<_> = captured
             .into_iter()
             .zip(outcomes)
@@ -681,6 +691,7 @@ impl OdeBatch {
                 result
             })
             .collect();
+        report.seconds = [captured_in, solved_in, lap()].map(|time| time.as_secs_f64());
         (results, report)
     }
 

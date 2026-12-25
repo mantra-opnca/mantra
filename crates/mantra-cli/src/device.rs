@@ -78,6 +78,10 @@ pub(crate) fn account(device: &Installed) -> String {
         report.solved + engine,
         device.start_seconds()
     );
+    line.push_str(&format!(
+        "\n  {:.3} s before the solves, {:.3} s in them, {:.3} s after",
+        report.seconds[0], report.seconds[1], report.seconds[2]
+    ));
     for (reason, items) in &report.engine {
         line.push_str(&format!("\n  {items} on this machine's threads: {reason}"));
     }
