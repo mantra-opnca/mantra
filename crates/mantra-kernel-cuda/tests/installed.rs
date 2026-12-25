@@ -63,12 +63,12 @@ fn policy() -> RuntimePolicy {
     }
 }
 
-/// A result without its wall times.
+/// A result without its wall times and the thread count it records.
 fn untimed(mut value: Value) -> Value {
     fn walk(value: &mut Value) {
         match value {
             Value::Object(map) => {
-                map.retain(|key, _| !key.ends_with("seconds"));
+                map.retain(|key, _| !key.ends_with("seconds") && key != "threads");
                 map.values_mut().for_each(walk);
             }
             Value::Array(items) => items.iter_mut().for_each(walk),
@@ -232,13 +232,14 @@ fn a_support_distribution_is_the_same_bytes() {
     );
 }
 
-/// Two experiments a candidate, a constraint some candidates break and rules some fail: every
-/// status a candidate's own evaluation gives, from one batch.
-#[test]
-fn a_virtual_patient_cohort_is_the_same_bytes() {
+fn binding_package() -> mantra_model::ModelPackage {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let model = std::fs::read(root.join("fixtures/reactions/binding.model.json")).unwrap();
-    let package = load_model_package(&model).unwrap().package;
+    load_model_package(&model).unwrap().package
+}
+
+/// The binding model observed in two experiments.
+fn binding_protocol() -> mantra_qsp::QspProtocol {
     let experiment = |id: &str| {
         json!({
             "id": id, "condition": "baseline", "split": "calibration",
@@ -246,7 +247,7 @@ fn a_virtual_patient_cohort_is_the_same_bytes() {
             "outputs": [{"endpoint": "COMPLEX", "times": [0.5, 2.0, 8.0, 40.0]}]
         })
     };
-    let protocol = serde_json::from_value(json!({
+    serde_json::from_value(json!({
         "schema_version": "mantra.qsp-protocol/v1alpha1",
         "id": "binding-cohort",
         "context_of_use": {"question": "Which constants bind?", "intended_outputs": ["complex"]},
@@ -254,32 +255,69 @@ fn a_virtual_patient_cohort_is_the_same_bytes() {
         "conditions": [{"id": "baseline", "values": {}}],
         "experiments": [experiment("start"), experiment("again")]
     }))
-    .unwrap();
-    let request = serde_json::from_value(json!({
+    .unwrap()
+}
+
+fn binding_axes() -> Value {
+    json!([
+        {"parameter": "KON", "unit": "L/(nmol.h)", "lower": 0.05, "upper": 5.0,
+         "measure": {"kind": "uniform", "chart": "log"}},
+        {"parameter": "KOFF", "unit": "1/h", "lower": 0.02, "upper": 2.0,
+         "measure": {"kind": "log_normal", "median": 0.2, "sd_log": 1.5}}
+    ])
+}
+
+fn affinity() -> Value {
+    json!([{
+        "id": "affinity",
+        "expression": {"op": "divide",
+                       "numerator": {"op": "fixed", "id": "KOFF"},
+                       "denominator": {"op": "fixed", "id": "KON"}},
+        "upper": 2.0
+    }])
+}
+
+fn cohort_request(candidates: usize) -> Value {
+    json!({
         "schema_version": "mantra.qsp-cohort-request/v1alpha1",
-        "axes": [
-            {"parameter": "KON", "unit": "L/(nmol.h)", "lower": 0.05, "upper": 5.0,
-             "measure": {"kind": "uniform", "chart": "log"}},
-            {"parameter": "KOFF", "unit": "1/h", "lower": 0.02, "upper": 2.0,
-             "measure": {"kind": "log_normal", "median": 0.2, "sd_log": 1.5}}
-        ],
-        "constraints": [{
-            "id": "affinity",
-            "expression": {"op": "divide",
-                           "numerator": {"op": "fixed", "id": "KOFF"},
-                           "denominator": {"op": "fixed", "id": "KON"}},
-            "upper": 2.0
-        }],
+        "axes": binding_axes(),
+        "constraints": affinity(),
         "rules": [
             {"id": "late_complex", "experiment": "start", "endpoint": "COMPLEX",
              "read": {"kind": "at", "time": 40.0}, "lower": 1.0, "upper": 2.2},
             {"id": "early_peak", "experiment": "again", "endpoint": "COMPLEX",
              "read": {"kind": "maximum_over", "times": [0.5, 2.0]}, "lower": 0.6}
         ],
-        "candidates": 40,
+        "candidates": candidates,
         "seed": 11
-    }))
-    .unwrap();
+    })
+}
+
+/// `run` alone and at a back end, at one, three and every thread: one result.
+fn hold_at_any_threads(name: &'static str, run: impl Fn(&RuntimePolicy) -> Value) {
+    let first = untimed(run(&policy()));
+    for num_threads in [Some(1), Some(3), None] {
+        let policy = RuntimePolicy {
+            num_threads,
+            ..policy()
+        };
+        hold(name, || {
+            let found = run(&policy);
+            assert!(
+                untimed(found.clone()) == first,
+                "{name}: {num_threads:?} threads"
+            );
+            found
+        });
+    }
+}
+
+/// Two experiments a candidate, a constraint some candidates break and rules some fail: every
+/// status a candidate's own evaluation gives, from one batch.
+#[test]
+fn a_virtual_patient_cohort_is_the_same_bytes() {
+    let (package, protocol) = (binding_package(), binding_protocol());
+    let request = serde_json::from_value(cohort_request(40)).unwrap();
     let bytes = |run: mantra_qsp::cohort::CohortRun| json!({"report": run.report, "ledger": String::from_utf8(run.ledger).unwrap()});
     hold("cohort", || {
         bytes(mantra_qsp::cohort::run(&package, &protocol, &request, &policy()).unwrap())
@@ -330,4 +368,439 @@ fn a_plan_with_no_batched_form_is_refused_by_name() {
         refused.contains("host C does not run this model"),
         "{refused}"
     );
+}
+
+/// Candidates past the hold-out are screened or simulated, each in its place.
+#[test]
+fn a_surrogate_cohort_is_the_same_bytes() {
+    let (package, protocol) = (binding_package(), binding_protocol());
+    let request = serde_json::from_value(json!({
+        "schema_version": "mantra.qsp-surrogate-cohort-request/v1alpha1",
+        "cohort": cohort_request(120),
+        "pilot": 30,
+        "holdout": 10,
+        "surrogate": {"length_scales": [0.1, 0.4, 1.6], "sweeps": 2, "nugget": 1e-6, "z": 0.5}
+    }))
+    .unwrap();
+    hold_at_any_threads("surrogate", |policy| {
+        let run = mantra_qsp::surrogate::run(&package, &protocol, &request, policy).unwrap();
+        let ledger = String::from_utf8(run.ledger).unwrap();
+        let rest: Vec<&str> = ledger.lines().skip(41).collect();
+        let screened = |l: &&&str| l.contains("surrogate_screened");
+        let of_rest = rest.iter().filter(screened).count();
+        assert!(of_rest > 0 && of_rest < rest.len(), "{of_rest}");
+        json!({"report": run.report, "ledger": ledger})
+    });
+}
+
+/// Particles that take one attempt and many, proposals outside the support, proposals with no plan
+/// (a rate below zero), a second generation on the first's particles, and one that runs out.
+#[test]
+fn an_abc_sample_is_the_same_bytes_and_counts_no_proposal_past_the_accepted_one() {
+    let (package, protocol) = (binding_package(), binding_protocol());
+    let rows: Vec<Value> = [
+        ("start", 0.5, 1.0),
+        ("start", 8.0, 1.9),
+        ("again", 40.0, 1.9),
+    ]
+    .map(|(experiment, time, value)| {
+        json!({"experiment": experiment, "endpoint": "COMPLEX", "time": time,
+                   "record": {"kind": "observation", "value": value}})
+    })
+    .into();
+    let measurements = serde_json::from_value(json!({
+        "schema_version": "mantra.qsp-measurements/v1alpha1",
+        "protocol": "binding-cohort",
+        "rows": rows
+    }))
+    .unwrap();
+    let request = |tolerances: Value, attempts: usize| {
+        let mut axes = binding_axes();
+        axes[0]["lower"] = json!(-1.0);
+        axes[0]["measure"] = json!({"kind": "uniform", "chart": "natural"});
+        serde_json::from_value(json!({
+            "schema_version": "mantra.qsp-abc-request/v1alpha1",
+            "axes": axes,
+            "constraints": affinity(),
+            "distance": {"kind": "scaled_euclidean", "scales": {"COMPLEX": 1.0}},
+            "schedule": {"kind": "fixed", "tolerances": tolerances},
+            "kernel": {"kind": "gaussian", "covariance_scale": 2.0},
+            "particles": 25,
+            "max_attempts_per_particle": attempts,
+            "levels": [0.05, 0.5, 0.95],
+            "seed": 5
+        }))
+        .unwrap()
+    };
+    for (tolerances, attempts, completes) in [
+        (json!([1.2, 0.6]), 300, true),
+        (json!([1.2, 0.3]), 6, false),
+    ] {
+        let request = request(tolerances, attempts);
+        hold_at_any_threads("abc", |policy| {
+            let report =
+                mantra_qsp::abc::run(&package, &protocol, &measurements, &request, policy).unwrap();
+            let first = &report.generations[0];
+            assert!(
+                first.outside_support > 0 && !first.failed.is_empty(),
+                "{first:?}"
+            );
+            assert!(first.simulated > 25, "{first:?}");
+            assert_eq!(report.generations.iter().all(|g| g.completed), completes);
+            serde_json::to_value(&report).unwrap()
+        });
+    }
+}
+
+#[test]
+fn a_sensitivity_of_an_output_is_the_same_bytes() {
+    use mantra_qsp::sensitivity::{sensitivity, ProtocolTarget};
+    let (package, protocol) = (binding_package(), binding_protocol());
+    let target = ProtocolTarget::Output {
+        experiment: "again".into(),
+        endpoint: "COMPLEX".into(),
+        time: 8.0,
+    };
+    let explored = |design: Value, summary: Value, far: f64, policy: &RuntimePolicy| {
+        // `KON` overflows at the far end of its range: a failed point keeps its place.
+        let axis = |coordinate: &str, max: f64| {
+            json!({"coordinate": coordinate,
+                   "range": {"kind": "chart_offset_from_anchor", "min": -1.0, "max": max}})
+        };
+        let request = serde_json::from_value(json!({
+            "schema_version": "mantra.surface-exploration-request/v1alpha1",
+            "anchor": {"kind": "model"},
+            "axes": [axis("log_KON", far), axis("log_KOFF", 1.0)],
+            "nuisance_treatment": {"kind": "held_at_anchor"},
+            "evaluands": [{"id": "q", "kind": "supplied_quantity",
+                           "supplied": {"name": target.name(), "likelihood_scale": false}}],
+            "design": design,
+            "summaries": summary
+        }))
+        .unwrap();
+        let lineage = mantra_explore::Lineage {
+            model_sha256: "m".into(),
+            events_sha256: "e".into(),
+            request_sha256: "r".into(),
+            runtime_policy_sha256: "p".into(),
+            engine_version: "test".into(),
+        };
+        sensitivity(
+            &package, &protocol, &request, &target, None, policy, lineage,
+        )
+        .map(|run| json!({"result": run.result, "points": run.exploration.points}))
+    };
+    for (name, far, design, summary) in [
+        (
+            "morris",
+            900.0,
+            json!({"kind": "morris", "scheme": {"kind": "trajectory", "levels": 4, "jump": 2},
+                   "trajectories": 8, "seed": 3}),
+            json!([{"kind": "morris_elementary_effects", "evaluand": "q"}]),
+        ),
+        (
+            "saltelli",
+            2.0,
+            json!({"kind": "saltelli_sobol", "log2_points": 3, "replicates": 2, "seed": 3}),
+            json!([]),
+        ),
+        (
+            "grid",
+            900.0,
+            json!({"kind": "tensor_grid", "points_per_axis": 5}),
+            json!([]),
+        ),
+    ] {
+        hold_at_any_threads(name, |policy| {
+            let found = explored(design.clone(), summary.clone(), far, policy).unwrap();
+            let failed = found["points"].to_string().contains("evaluation_failed");
+            assert_eq!(failed, far > 2.0, "{name}");
+            found
+        });
+    }
+}
+
+/// Every search that scores through the driver: candidates that cannot be solved keep their place
+/// and their reason, and the local fits are the threads' own.
+#[test]
+fn a_cost_search_is_the_same_bytes() {
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/models/qsp-ligand-receptor-signal");
+    let read = |file: &str| std::fs::read(directory.join(file)).unwrap();
+    let package = load_model_package(&read("model.json")).unwrap().package;
+    let protocol = serde_json::from_slice(&read("protocol.json")).unwrap();
+    let measurements = serde_json::from_slice(&read("measurements.json")).unwrap();
+    let request = |search: Option<(&str, Value)>| {
+        let mut request: Value = serde_json::from_slice(&read("request-wrc.json")).unwrap();
+        request["max_iterations"] = json!(3);
+        if let Some((optimizer, search)) = search {
+            request["optimizer"] = json!(optimizer);
+            request["global_search"] = search;
+        }
+        serde_json::from_value::<mantra_qsp::QspCalibrationRequest>(request).unwrap()
+    };
+    let search = |algorithm: Value, evaluations: usize| {
+        let mut search = json!({
+            "schema_version": "mantra.global-search-request/v1alpha1",
+            "algorithm": algorithm,
+            "coordinates": [
+                {"label": "log_KON", "range": {"offset": [-1.0, 1.0]}},
+                {"label": "log_KDEG", "range": {"offset": [-1.0, 1.0]}},
+                {"label": "log_KSYN", "range": {"absolute": [-2.5, 60.0]}}
+            ],
+            "held": "package_values", "box_policy": {"kind": "reflect"},
+            "budget": {"evaluations": evaluations}, "seed": 480,
+            "polish": {"optimizer": "rtr", "representatives": 1,
+                       "alternative_optimum_tolerance": 0.01}
+        });
+        if search["algorithm"]["kind"] != "multistart" {
+            search["inventory"] = json!({"cluster_radius": 0.05, "value_quantile": 0.1});
+        }
+        search
+    };
+    let ess = |cooperation: Value| {
+        json!({"kind": "ess", "refset_size": 5, "diverse_points": 20, "include_package_start": true,
+               "go_beyond": true, "stagnation": 20, "proximity": 0.001,
+               "local": {"optimizer": "rtr", "first_after": 1, "every": 2, "balance": 0.5,
+                         "max_fits": 1, "max_iterations": 2},
+               "cooperation": cooperation})
+    };
+    let multistart = json!({"kind": "multistart", "starts": 30, "include_package_start": true,
+                            "same_optimum_radius": 0.001});
+    let workers = json!({"other_workers": [{"refset_size": 6, "diverse_points": 20,
+                                            "local_every": 3, "balance": 0.0}],
+                         "exchange_every": 1, "threshold": 0.5, "cooperative_stagnation": 30});
+    for (name, optimizer, search) in [
+        ("multistart", "multistart", search(multistart, 31)),
+        ("ess", "ess", search(ess(Value::Null), 70)),
+        ("cooperative", "ess", search(ess(workers), 110)),
+    ] {
+        let request = request(Some((optimizer, search)));
+        hold_at_any_threads(name, |policy| {
+            let result =
+                mantra_qsp::fit::fit(&package, &protocol, &measurements, &request, policy).unwrap();
+            let search = result.wrc.as_deref().unwrap().search.as_deref().unwrap();
+            assert!(!search.report.totals.failed.is_empty(), "{name}");
+            serde_json::to_value(&result).unwrap()
+        });
+    }
+
+    // What has no batch is refused before any work.
+    let refused = |request, policy: &RuntimePolicy| {
+        let installed = Installed::new(Arc::new(HostCompiler::default()));
+        let run = || mantra_qsp::fit::fit(&package, &protocol, &measurements, &request, policy);
+        let refused = installed.run(run).unwrap_err().to_string();
+        assert_eq!(installed.report(), Default::default());
+        refused
+    };
+    let said = refused(request(None), &policy());
+    assert!(said.contains("this request has none"), "{said}");
+    let multistart = search(
+        json!({"kind": "multistart", "starts": 4, "include_package_start": false,
+               "same_optimum_radius": 0.001}),
+        4,
+    );
+    let said = refused(
+        request(Some(("multistart", multistart))),
+        &RuntimePolicy::default(),
+    );
+    assert!(said.contains("does not run this model"), "{said}");
+}
+
+/// A draw bank's draws, a round of redraws of subjects out of the bank's order, and draws whose
+/// term is zero or fails, which keep their place and reason.
+#[test]
+fn a_draw_bank_and_its_redraws_are_the_same_bytes() {
+    use mantra_fit::uncertainty::{record_parameter_uncertainty, ParameterUncertaintyRequest};
+    use mantra_postre::individual::{build_individual_bank, redraw_subjects, TailSubject};
+    let name = "indirect-response-type-1";
+    let (plan, population) = example(name, 7);
+    let model = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/models")
+        .join(name)
+        .join("model.json");
+    let package = load_model_package(&std::fs::read(model).unwrap())
+        .unwrap()
+        .package;
+    let config = FitConfig {
+        max_iterations: 1,
+        ..Default::default()
+    };
+    let mut fit =
+        mantra_fit::fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(), &config)
+            .unwrap();
+    let request = ParameterUncertaintyRequest::default();
+    let missing =
+        record_parameter_uncertainty(&package, &mut fit, &population, &policy(), &request);
+    assert!(missing.is_none(), "{missing:?}");
+    // One step is no fit; the bank's bytes are what is compared here, so it is taken for one.
+    fit.converged = true;
+    fit.uncertainty.as_mut().unwrap().qualification.qualified = true;
+    for proposal_scale in [1.0, 60.0] {
+        let request = serde_json::from_value(json!({
+            "schema_version": "mantra.postre-request/v1alpha1",
+            "bank": {"axes": ["CL", "KIN", "IC50"],
+                     "design": {"kind": "importance_draws", "draws": 100,
+                                "proposal_scale": proposal_scale},
+                     "seed": 480}
+        }))
+        .unwrap();
+        hold_at_any_threads("draw-bank", |policy| {
+            let inputs = mantra_postre::BankInputs {
+                package: &package,
+                fit: &fit,
+                population: &population,
+                policy,
+                parent: None,
+            };
+            let mut bank = build_individual_bank(&inputs, &request).unwrap();
+            let tails: Vec<TailSubject> = [5, 2]
+                .map(|index| TailSubject {
+                    subject: bank.subjects[index].subject.clone(),
+                    index,
+                    pareto_k: 1.0,
+                    effective_sample_size: 10.0,
+                    mean: bank.subjects[index].mode.iter().map(|m| m + 0.1).collect(),
+                    covariance: bank.subjects[index].covariance.clone(),
+                })
+                .into();
+            for round in [1, 2] {
+                bank = redraw_subjects(&inputs, &bank, &tails, round).unwrap();
+            }
+            let drawn: Vec<usize> = bank.subjects.iter().map(|s| s.draws.len()).collect();
+            assert_eq!(drawn, [100, 100, 300, 100, 100, 300, 100]);
+            let without = bank.subjects.iter().flat_map(|s| &s.log_likelihood);
+            let without = without.filter(|term| term.is_none()).count();
+            assert_eq!(without > 0, proposal_scale > 1.0, "{without}");
+            serde_json::to_value(&bank).unwrap()
+        });
+    }
+}
+
+/// Every parameter draw is a plan of its own, and each subject's effect draws follow one another
+/// through them. A model with a covariate to bind to each, and far draws that fail.
+#[test]
+fn a_held_out_density_is_the_same_bytes() {
+    use mantra_fit::geometric_uncertainty::coordinates_of;
+    use mantra_fit::posterior_sampling::{held_out_density, HeldOutParameters};
+    let neural = package(
+        Path::new("fixtures/neural_hybrid_ode.model.json"),
+        Path::new("fixtures/neural_hybrid_ode.events.json"),
+        6,
+    );
+    for (name, (plan, population), far) in [
+        ("held-out", example("indirect-response-type-1", 5), false),
+        ("held-out-far", example("indirect-response-type-1", 3), true),
+        ("held-out-covariate", neural, false),
+    ] {
+        let base = coordinates_of(&plan).unwrap();
+        let draws: Vec<Vec<f64>> = (0..9)
+            .map(|s| {
+                let moved = |(j, c): (usize, &f64)| c + 0.02 * ((s * 7 + j * 3) % 5) as f64;
+                base.iter().enumerate().map(moved).collect()
+            })
+            .collect();
+        let request = serde_json::from_value(json!({
+            "schema_version": "mantra.held-out-density-request/v1alpha1",
+            "seed": 480, "effect_draws": if far { 40 } else { 7 },
+            "proposal": {"kind": "student_t", "degrees_of_freedom": 4.0},
+            "proposal_scale": if far { 300.0 } else { 1.0 },
+            "minimum_effective_sample_size": 2.0
+        }))
+        .unwrap();
+        hold_at_any_threads(name, |policy| {
+            let of = |parameters| {
+                held_out_density(&plan, &population, policy, parameters, &request).unwrap()
+            };
+            let report = of(HeldOutParameters::Draws(&draws));
+            let subjects = report.subjects.iter();
+            let lost: usize = subjects.map(|s| s.zero_weight_draws + s.failed_draws).sum();
+            assert_eq!(lost + report.failures.len() > 0, far, "{lost}");
+            json!([report, of(HeldOutParameters::Point)])
+        });
+    }
+}
+
+/// A posterior sample's draws reach the back end through the population simulator, one plan a
+/// replicate, for new subjects and for the sampled ones at their own effects.
+#[test]
+fn a_posterior_predictive_simulation_is_the_same_bytes() {
+    use mantra_fit::posterior_sampling::{
+        posterior_predictive, PosteriorPredictiveRequest, PosteriorSamplingPolicy,
+        PredictiveSubjects,
+    };
+    let (plan, population) = example("friberg-myelosuppression", 4);
+    let lognormal = |parameter: &str, mean: f64| {
+        json!({"kind": "scalar", "parameter": parameter, "measure": "natural",
+               "family": {"kind": "lognormal", "mu": mantra_types::math::ln(mean), "sigma": 0.3}})
+    };
+    let mut factors: Vec<Value> = [
+        ("CL", 35.0),
+        ("V", 50.0),
+        ("CIRC0", 5.05),
+        ("MTT", 88.7),
+        ("GAMMA", 0.161),
+        ("SLOPE", 10.6),
+        ("PROP_CP", 0.15),
+        ("PROP_ANC", 0.273),
+    ]
+    .map(|(parameter, mean)| lognormal(parameter, mean))
+    .into();
+    factors.push(json!({
+        "kind": "inverse_wishart", "block": "IIV", "effects": ["ETA_CIRC0", "ETA_SLOPE"],
+        "input": {"convention": "mode", "df": 8.0,
+                  "matrix": [[0.16, 0.0], [0.0, 0.3]]}
+    }));
+    let config = FitConfig {
+        population_objective: PopulationObjective::BayesianJointContinuous,
+        population_prior: Some(Box::new(
+            serde_json::from_value(json!({
+                "schema_version": mantra_fit::population_prior::POPULATION_PRIOR_SCHEMA,
+                "factors": factors
+            }))
+            .unwrap(),
+        )),
+        posterior_sampling: Some(PosteriorSamplingPolicy {
+            seed: 480,
+            chains: 2,
+            warmup: 5,
+            draws: 6,
+            retain_latent: true,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let stage = mantra_fit::stage::fit_stage(
+        "posterior",
+        OptimizerKind::MetropolisGibbs,
+        &plan,
+        &population,
+        &policy(),
+        &config,
+    )
+    .unwrap();
+    let sample = stage.posterior_sample().unwrap();
+    let draws = sample.verified_draws(None).unwrap();
+    let simulation = SimulationConfig {
+        generic_ode_solver: policy().generic_ode_solver,
+        ..Default::default()
+    };
+    for subjects in [PredictiveSubjects::New, PredictiveSubjects::Sampled] {
+        let request = PosteriorPredictiveRequest { subjects, thin: 2 };
+        hold_at_any_threads("posterior-predictive", |policy| {
+            let report = posterior_predictive(
+                sample,
+                &draws,
+                &plan,
+                &population,
+                policy,
+                &simulation,
+                &request,
+                "hash",
+            );
+            let report = report.unwrap();
+            assert_eq!(report.replicate_draws.len(), 6);
+            serde_json::to_value(&report).unwrap()
+        });
+    }
 }

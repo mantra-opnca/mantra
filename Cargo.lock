@@ -2353,9 +2353,12 @@ dependencies = [
  "mantra-data",
  "mantra-engine",
  "mantra-exec",
+ "mantra-explore",
  "mantra-fit",
  "mantra-model",
+ "mantra-postre",
  "mantra-qsp",
+ "mantra-types",
  "serde_json",
 ]
 
