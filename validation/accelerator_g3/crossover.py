@@ -9,9 +9,13 @@ which the binary reports. Nothing is dropped: a cell that fails or times out is 
 
 Standard library only, so that it runs on a machine with the binary and the fixtures alone.
 
-Usage: crossover.py --mantra BIN --models DIR --work DIR --out FILE [--subjects 32,256]
-                    [--draws 64,1024] [--workloads importance,simulate] [--cases a,b] [--repeats 2]
-                    [--limit SECONDS]
+Usage: crossover.py --mantra BIN --models DIR[;DIR] --work DIR --out FILE
+                    (--protocol FILE --mode smoke|full |
+                     [--subjects 32,256] [--draws 64,1024] [--workloads importance,simulate]
+                     [--cases a,b] [--repeats 2] [--limit SECONDS])
+
+A recorded run reads its cells, repeats and limit from the committed protocol; the free grid is for
+exploring.
 """
 
 import argparse
@@ -146,6 +150,26 @@ def run(binary, arguments, device, output, limit):
     return found
 
 
+def declared(protocol, mode):
+    """The protocol's cells in its order: (case, workload, subjects, draws)."""
+    return [(block["case"], block["workload"], subjects, draws)
+            for block in protocol[mode] for subjects, draws in block["cells"]]
+
+
+def explored(a):
+    return [(case, workload, subjects, draws)
+            for case in a.cases.split(",") for subjects in map(int, a.subjects.split(","))
+            for workload in a.workloads.split(",") for draws in map(int, a.draws.split(","))]
+
+
+def directory_of(models, case):
+    """The case's directory: under the first of `models` that has it, or a path of its own."""
+    for root in models.split(";"):
+        if (Path(root) / case / "model.json").exists():
+            return Path(root) / case
+    raise SystemExit(f"no case `{case}` under {models}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for name in ("mantra", "models", "work", "out"):
@@ -157,51 +181,59 @@ def main():
     parser.add_argument("--cases", default="friberg-myelosuppression,indirect-response-type-1")
     parser.add_argument("--repeats", type=int, default=2)
     parser.add_argument("--limit", type=float, default=600)
+    parser.add_argument("--protocol")
+    parser.add_argument("--mode", choices=("smoke", "full"))
     a = parser.parse_args()
+    if (a.protocol is None) != (a.mode is None):
+        parser.error("--protocol and --mode go together")
+    if a.protocol:
+        protocol = json.loads(Path(a.protocol).read_text())
+        a.repeats, a.limit = protocol["repeats"], protocol["cell_limit_seconds"]
+        cells = declared(protocol, a.mode)
+    else:
+        cells = explored(a)
     work, out = Path(a.work), Path(a.out)
     work.mkdir(parents=True, exist_ok=True)
     # One row a cell, appended as it ends: a run that stops goes on from where it was.
     done = [json.loads(line) for line in out.read_text().splitlines()] if out.exists() else []
     known = {(r["case"], r["workload"], r["subjects"], r["draws"]) for r in done}
-    for directory in a.cases.split(","):
-        directory = Path(a.models) / directory
+    for name, workload, subjects, draws in cells:
+        directory = directory_of(a.models, name)
         case = directory.name
+        if (case, workload, subjects, draws) in known:
+            continue
         model = str(directory / "model.json")
-        source = json.loads((directory / "events.json").read_text())
-        for subjects in map(int, a.subjects.split(",")):
-            events = work / f"{case}-{subjects}.json"
+        events = work / f"{case}-{subjects}.json"
+        if not events.exists():
+            source = json.loads((directory / "events.json").read_text())
             events.write_bytes(json.dumps(population(source, subjects)).encode())
-            for workload in a.workloads.split(","):
-                for draws in map(int, a.draws.split(",")):
-                    if (case, workload, subjects, draws) in known:
-                        continue
-                    arguments = command(workload, model, str(events), draws, work)
-                    row = {"case": case, "workload": workload, "subjects": subjects, "draws": draws}
-                    outputs = {}
-                    for device in ("off", "cuda"):
-                        output = work / f"out-{device}.json"
-                        output.unlink(missing_ok=True)
-                        runs = [run(a.mantra, arguments, device, output, a.limit)
-                                for _ in range(a.repeats)]
-                        row[device] = min(runs, key=lambda r: ("failure" in r, r["seconds"]))
-                        row[device]["all_seconds"] = [r["seconds"] for r in runs]
-                        if output.exists():
-                            outputs[device] = without_run_fields(json.loads(output.read_text()))
-                    row["same_bytes"] = (json.dumps(outputs["off"]) == json.dumps(outputs["cuda"])
-                                         if len(outputs) == 2 else None)
-                    warm = row["cuda"]["seconds"] - row["cuda"].get("start_seconds", 0.0)
-                    # A run that failed has no speed.
-                    ended = not any("failure" in row[device] for device in ("off", "cuda"))
-                    row["cold_ratio"] = row["off"]["seconds"] / row["cuda"]["seconds"] if ended else None
-                    row["warm_ratio"] = row["off"]["seconds"] / warm if ended else None
-                    with out.open("a", newline="\n") as handle:
-                        handle.write(json.dumps(row) + "\n")
-                    print(f"{case[:28]:28} {workload:13} {subjects:5} x {draws:6} off "
-                          f"{row['off']['seconds']:8.2f} cuda {row['cuda']['seconds']:8.2f} "
-                          + (f"cold x{row['cold_ratio']:.2f} warm x{row['warm_ratio']:.2f} " if ended else "")
-                          + f"same {row['same_bytes']} "
-                          + " | ".join(f"{d}: {row[d]['failure'][:160]}" for d in ("off", "cuda")
-                                       if "failure" in row[d]), flush=True)
+        arguments = command(workload, model, str(events), draws, work)
+        row = {"case": case, "workload": workload, "subjects": subjects, "draws": draws}
+        outputs = {}
+        for device in ("off", "cuda"):
+            output = work / f"out-{device}.json"
+            output.unlink(missing_ok=True)
+            runs = [run(a.mantra, arguments, device, output, a.limit)
+                    for _ in range(a.repeats)]
+            row[device] = min(runs, key=lambda r: ("failure" in r, r["seconds"]))
+            row[device]["all_seconds"] = [r["seconds"] for r in runs]
+            if output.exists():
+                outputs[device] = without_run_fields(json.loads(output.read_text()))
+        row["same_bytes"] = (json.dumps(outputs["off"]) == json.dumps(outputs["cuda"])
+                             if len(outputs) == 2 else None)
+        warm = row["cuda"]["seconds"] - row["cuda"].get("start_seconds", 0.0)
+        # A run that failed has no speed.
+        ended = not any("failure" in row[device] for device in ("off", "cuda"))
+        row["cold_ratio"] = row["off"]["seconds"] / row["cuda"]["seconds"] if ended else None
+        row["warm_ratio"] = row["off"]["seconds"] / warm if ended else None
+        with out.open("a", newline="\n") as handle:
+            handle.write(json.dumps(row) + "\n")
+        print(f"{case[:28]:28} {workload:13} {subjects:5} x {draws:6} off "
+              f"{row['off']['seconds']:8.2f} cuda {row['cuda']['seconds']:8.2f} "
+              + (f"cold x{row['cold_ratio']:.2f} warm x{row['warm_ratio']:.2f} " if ended else "")
+              + f"same {row['same_bytes']} "
+              + " | ".join(f"{d}: {row[d]['failure'][:160]}" for d in ("off", "cuda")
+                           if "failure" in row[d]), flush=True)
 
 
 if __name__ == "__main__":

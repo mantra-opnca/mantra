@@ -1,0 +1,327 @@
+{
+ "id": "accelerator-g3-crossover",
+ "issues": [
+  425,
+  88
+ ],
+ "tier": "X, research",
+ "question": "For which workloads and sizes does `mantra --device cuda` finish sooner, end to end, than the same command on all of the same host's threads?",
+ "seen_before_writing": "Exploratory runs of some of these workloads on the same host, at other sizes, were read before this file was written, and the cells were sized from them. The recorded run is a confirmation on declared cells, not a blind test.",
+ "arms": {
+  "off": "the shipped binary's best host path: every thread, compiled kernel programs where they hold the bits",
+  "cuda": "the same binary and command with `--device cuda`"
+ },
+ "host_rule": "Both arms run on one host, in fresh processes, one after the other, with nothing else started on it. Times from different hosts are never divided.",
+ "stepper": "tsit45_jet on value-only solves, in both arms. The default stepper (bdf) is refused on the device, so no cell speaks for it.",
+ "build": "release profile, at the committed revision the report names",
+ "repeats": 2,
+ "kept_time": "the faster of the repeats; every repeat is in the report",
+ "cell_limit_seconds": 900,
+ "times": {
+  "cold": "the whole process, device start and compilation included",
+  "warm": "the whole process less the device start and compilation the binary reports"
+ },
+ "same_bytes": "The two arms' outputs are equal once wall times, thread counts and the execution record are removed. One cell that differs fails the study.",
+ "claims": {
+  "faster": "warm ratio at least 2 (issue #88's target)",
+  "crossover": "the fewest items at which a case and workload is faster, with every larger measured cell faster too; otherwise none is stated",
+  "never": "no claim for another GPU, another stepper, a cell not listed, or a derivative"
+ },
+ "failures": "A cell that fails or passes the limit is a row with its reason and no ratio. Items the engine solved in place of the device are counted with their reasons.",
+ "cases": {
+  "friberg-myelosuppression": "examples/models: five-state semi-mechanistic myelosuppression",
+  "indirect-response-type-1": "examples/models: a small turnover model",
+  "neural-w4": "neural_case.py --width 4: a neural ODE",
+  "neural-w32": "neural_case.py --width 32: a wider one, whose host mode search is a large share of both arms",
+  "qsp-ligand-receptor-signal": "examples/models: a QSP protocol; `subjects` is not read, `draws` is candidates",
+  "tolerance-moderator": "examples/models: the NPAG case"
+ },
+ "full": [
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "importance",
+   "cells": [
+    [
+     32,
+     64
+    ],
+    [
+     32,
+     1024
+    ],
+    [
+     32,
+     16384
+    ],
+    [
+     256,
+     64
+    ],
+    [
+     256,
+     1024
+    ],
+    [
+     2048,
+     64
+    ]
+   ]
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "importance",
+   "cells": [
+    [
+     32,
+     64
+    ],
+    [
+     32,
+     1024
+    ],
+    [
+     32,
+     16384
+    ],
+    [
+     256,
+     64
+    ],
+    [
+     256,
+     1024
+    ],
+    [
+     2048,
+     64
+    ]
+   ]
+  },
+  {
+   "case": "neural-w4",
+   "workload": "importance",
+   "cells": [
+    [
+     32,
+     64
+    ],
+    [
+     32,
+     1024
+    ],
+    [
+     32,
+     16384
+    ],
+    [
+     256,
+     64
+    ],
+    [
+     256,
+     1024
+    ],
+    [
+     2048,
+     64
+    ]
+   ]
+  },
+  {
+   "case": "neural-w32",
+   "workload": "importance",
+   "cells": [
+    [
+     32,
+     64
+    ],
+    [
+     32,
+     1024
+    ],
+    [
+     256,
+     64
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "simulate",
+   "cells": [
+    [
+     32,
+     64
+    ],
+    [
+     32,
+     1024
+    ],
+    [
+     256,
+     1024
+    ]
+   ]
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "simulate",
+   "cells": [
+    [
+     32,
+     64
+    ],
+    [
+     32,
+     1024
+    ],
+    [
+     256,
+     1024
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "importance-em",
+   "cells": [
+    [
+     32,
+     1024
+    ],
+    [
+     256,
+     1024
+    ]
+   ]
+  },
+  {
+   "case": "tolerance-moderator",
+   "workload": "npag",
+   "cells": [
+    [
+     32,
+     64
+    ],
+    [
+     32,
+     1024
+    ],
+    [
+     256,
+     64
+    ]
+   ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "cohort",
+   "cells": [
+    [
+     1,
+     2000
+    ],
+    [
+     1,
+     10000
+    ],
+    [
+     1,
+     50000
+    ]
+   ]
+  }
+ ],
+ "smoke": [
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "importance",
+   "cells": [
+    [
+     4,
+     16
+    ]
+   ]
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "importance",
+   "cells": [
+    [
+     4,
+     16
+    ]
+   ]
+  },
+  {
+   "case": "neural-w4",
+   "workload": "importance",
+   "cells": [
+    [
+     4,
+     16
+    ]
+   ]
+  },
+  {
+   "case": "neural-w32",
+   "workload": "importance",
+   "cells": [
+    [
+     4,
+     16
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "simulate",
+   "cells": [
+    [
+     4,
+     16
+    ]
+   ]
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "simulate",
+   "cells": [
+    [
+     4,
+     16
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "importance-em",
+   "cells": [
+    [
+     4,
+     16
+    ]
+   ]
+  },
+  {
+   "case": "tolerance-moderator",
+   "workload": "npag",
+   "cells": [
+    [
+     4,
+     16
+    ]
+   ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "cohort",
+   "cells": [
+    [
+     1,
+     200
+    ]
+   ]
+  }
+ ]
+}
