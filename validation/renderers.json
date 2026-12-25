@@ -197,6 +197,14 @@
   ]
  },
  {
+  "script": "render_field_fit_cost.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/field_fit_cost/reports/field_fit_cost.json"
+  ]
+ },
+ {
   "script": "render_krylov_stage_solves.py",
   "args": [],
   "write": true,

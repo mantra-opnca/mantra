@@ -4401,6 +4401,13 @@ krylov-stage-solves:
     python3 validation/scripts/krylov_stage_solves.py .
     python3 validation/scripts/render_krylov_stage_solves.py .
 
+# Issue #165: a short fit of a 1D field at 16 to 512 cells by the matrix exponential, the default stepper and
+# `rodas4_jet` (one thread; under ten minutes after a release build, each fit stopped at a minute).
+field-fit-cost:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/field_fit_cost.py .
+    python3 validation/scripts/render_field_fit_cost.py .
+
 # Issue #425 (tier X, research), on demand: kernel programs, and the same programs with their steps compiled by
 # Cranelift (mantra-kernel-jit), against the engine's per-subject functions, the first-order lane passes and the
 # #88 spike's hand-lowered kernel on the 300-subject sparse study, under validation/kernel_program/protocol.json;

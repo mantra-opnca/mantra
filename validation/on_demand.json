@@ -1285,6 +1285,10 @@
    "class": "record",
    "note": "issue #53: where the Laplace information can stand for the exact marginal's, under the frozen protocol (protocol.json)"
   },
+  "field-fit-cost": {
+   "class": "record",
+   "note": "issue #165: a field's fit by cell count and route, behind the advice on which route to name"
+  },
   "krylov-stage-solves": {
    "class": "record",
    "note": "issue #165: operation counts behind the decision to add no Krylov solver"
