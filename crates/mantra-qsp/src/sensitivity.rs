@@ -185,7 +185,7 @@ pub fn sensitivity(
     };
     let natural = |c: &[f64]| -> std::result::Result<Vec<f64>, String> {
         let candidate = plan
-            .with_fixed_coordinates(c)
+            .with_free_fixed_coordinates(c)
             .map_err(|error| error.to_string())?;
         Ok(candidate
             .fixed_parameter_ids

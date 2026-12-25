@@ -480,7 +480,9 @@ fn fit_residual_cost(
         },
     )?;
     mantra_exec::progress::stage("ledger and uncertainty");
-    let reported_plan = compiled.plan.with_fixed_coordinates(&optimum.coordinates)?;
+    let reported_plan = compiled
+        .plan
+        .with_free_fixed_coordinates(&optimum.coordinates)?;
     let reported = cost_ledger(
         &compiled,
         &cost,

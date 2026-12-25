@@ -240,7 +240,7 @@ impl<'a> WeightedResidualCost<'a> {
     /// Each replicate's terms at the chart coordinates `z` of the plan's estimated parameters,
     /// in subject order, every failure kept with its subject.
     pub fn subject_costs(&self, z: &[f64]) -> Result<Vec<Result<SubjectCost>>> {
-        let plan = self.plan.with_fixed_coordinates(z)?;
+        let plan = self.plan.with_free_fixed_coordinates(z)?;
         let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
         mantra_exec::scope(self.policy.num_threads, || {
             mantra_exec::map(Axis::Subject, &indices, |&k| self.subject_cost(&plan, k))
@@ -344,7 +344,7 @@ impl<'a> WeightedResidualCost<'a> {
     /// with [`Self::subject_costs`]'s value to the solver's tolerance, not bit for bit, since a
     /// solve that carries sensitivities controls its steps on them too.
     pub fn subject_values(&self, z: &[f64]) -> Result<Vec<Result<f64>>> {
-        let plan = self.plan.with_fixed_coordinates(z)?;
+        let plan = self.plan.with_free_fixed_coordinates(z)?;
         let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
         mantra_exec::scope(self.policy.num_threads, || {
             mantra_exec::map(Axis::Subject, &indices, |&k| self.subject_value(&plan, k))
@@ -692,7 +692,7 @@ impl SearchChart for CostChart<'_> {
         Ok(self.plan.fixed_coordinates())
     }
     fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
-        self.plan.with_fixed_coordinates(coordinates)
+        self.plan.with_free_fixed_coordinates(coordinates)
     }
     fn chart_units(&self, plan: &ExecutableModelPlan) -> Result<Vec<ChartUnit>> {
         Ok(mantra_fit::chart_units::fixed_chart_units(plan))

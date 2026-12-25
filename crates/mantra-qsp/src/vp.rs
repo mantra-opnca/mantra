@@ -162,7 +162,7 @@ impl VpEvaluator {
         for ((index, domain), value) in self.slots.iter().zip(values) {
             coordinates[*index] = domain.to_coordinate(*value)?;
         }
-        self.compiled.plan.with_fixed_coordinates(&coordinates)
+        self.compiled.plan.with_free_fixed_coordinates(&coordinates)
     }
 
     /// Simulates the protocol's declared outputs with the axes at `values`, experiments on the
@@ -238,7 +238,7 @@ impl VpEvaluator {
 
     /// [`Self::simulate`] at every fixed chart coordinate.
     pub fn simulate_at_coordinates(&self, coordinates: &[f64]) -> VpSimulation {
-        self.simulate_plan(self.compiled.plan.with_fixed_coordinates(coordinates))
+        self.simulate_plan(self.compiled.plan.with_free_fixed_coordinates(coordinates))
     }
 
     fn simulate_plan(&self, plan: Result<mantra_model::ExecutableModelPlan>) -> VpSimulation {
@@ -364,7 +364,7 @@ impl VpEvaluator {
         policy: &mantra_model::RuntimePolicy,
     ) -> Vec<ExperimentMetrics> {
         self.metrics_of(
-            self.compiled.plan.with_fixed_coordinates(coordinates),
+            self.compiled.plan.with_free_fixed_coordinates(coordinates),
             request,
             policy,
         )

@@ -539,7 +539,7 @@ impl BranchRun {
         let boundary = self.boundary.map(|mut evidence| {
             // Natural values at the boundary point, by the plan's own chart.
             if let Some(point) = self.points.last() {
-                if let Ok(moved) = plan.with_fixed_coordinates(&point.coordinates) {
+                if let Ok(moved) = plan.with_free_fixed_coordinates(&point.coordinates) {
                     for (load, (_, value)) in evidence
                         .loads
                         .iter_mut()

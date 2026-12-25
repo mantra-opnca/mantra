@@ -400,7 +400,7 @@ impl Surface<'_> {
 
     fn at(&self, c: &[f64]) -> Result<ExecutableModelPlan> {
         let (fixed, residual) = c.split_at(self.fixed().min(c.len()));
-        let candidate = self.plan.with_fixed_coordinates(fixed)?;
+        let candidate = self.plan.with_free_fixed_coordinates(fixed)?;
         if self.residuals {
             candidate.with_residual_log_coordinates(residual)
         } else {

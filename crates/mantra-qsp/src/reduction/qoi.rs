@@ -158,7 +158,10 @@ impl QoiModel {
         order: Order<'_>,
         solver: GenericOdeSolverPolicy,
     ) -> Result<Evaluation> {
-        let plan = self.compiled.plan.with_fixed_coordinates(coordinates)?;
+        let plan = self
+            .compiled
+            .plan
+            .with_free_fixed_coordinates(coordinates)?;
         let p = coordinates.len();
         let n = self.keys.len();
         type Row = (usize, f64, Vec<f64>, f64);
