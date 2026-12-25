@@ -100,6 +100,11 @@ def run(binary, arguments, device, output, limit):
     started = re.search(r"started and compiled in ([\d.]+) s", done.stderr)
     if started:
         found["start_seconds"] = float(started[1])
+    phases = re.search(
+        r"([\d.]+) s before the solves, ([\d.]+) s in them, ([\d.]+) s after", done.stderr
+    )
+    if phases:
+        found["phase_seconds"] = [float(value) for value in phases.groups()]
     left = re.findall(r"^  (\d+) on this machine's threads: (.*)$", done.stderr, re.M)
     if left:
         found["engine"] = {reason: int(items) for items, reason in left}

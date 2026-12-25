@@ -125,7 +125,11 @@ pub fn pack(problem: &OdeBatchProblem, lanes: &OdeLanes, range: std::ops::Range<
     packed
 }
 
-/// The lanes' ends and states from what a run left in `states`, `saved` and `out`.
+/// Lanes read together: their numbers lie side by side in every row.
+const BLOCK: usize = 64;
+
+/// The lanes' ends and states from what a run left in `states`, `saved` and `out`, on the threads of
+/// the current region.
 pub fn unpack(
     problem: &OdeBatchProblem,
     lanes: &OdeLanes,
@@ -136,28 +140,57 @@ pub fn unpack(
 ) -> Vec<LaneStates> {
     let count = range.len();
     let width = problem.compartments * problem.entries;
-    let of = |rows: &[f64], from: usize, numbers: usize, lane: usize| -> Vec<f64> {
-        (from..from + numbers)
-            .map(|i| rows[i * count + lane])
-            .collect()
+    let numbers = |lane: usize| match states[lane].status {
+        DONE => {
+            lanes.schedules[lanes.schedule[range.start + lane]]
+                .times
+                .len()
+                * width
+        }
+        NO_ARM => width,
+        _ => 0,
     };
-    range
-        .enumerate()
-        .map(|(lane, at)| {
-            let targets = lanes.schedules[lanes.schedule[at]].times.len();
+    let blocks: Vec<usize> = (0..count).step_by(BLOCK).collect();
+    let found = mantra_exec::map(mantra_exec::Axis::Point, &blocks, |&from| {
+        let block = from..(from + BLOCK).min(count);
+        let kept: Vec<(usize, &[f64])> = block
+            .clone()
+            .map(|lane| {
+                let of = if states[lane].status == DONE {
+                    out
+                } else {
+                    saved
+                };
+                (numbers(lane), of)
+            })
+            .collect();
+        let mut rows: Vec<Vec<f64>> = kept.iter().map(|k| Vec::with_capacity(k.0)).collect();
+        for i in 0..kept.iter().map(|k| k.0).max().unwrap_or(0) {
+            for ((row, (numbers, of)), lane) in rows.iter_mut().zip(&kept).zip(block.clone()) {
+                if i < *numbers {
+                    row.push(of[i * count + lane]);
+                }
+            }
+        }
+        let ended = rows.into_iter().zip(block).map(|(row, lane)| {
             let (end, states) = match states[lane].status {
-                DONE => (LaneEnd::Done, of(out, 0, targets * width, lane)),
-                NO_ARM => (LaneEnd::NoArm(of(saved, 0, width, lane)), Vec::new()),
-                3 => (LaneEnd::Unfinished("the step budget"), Vec::new()),
-                4 => (LaneEnd::Unfinished("the smallest step"), Vec::new()),
-                5 => (LaneEnd::Unfinished("the rejected-step budget"), Vec::new()),
-                6 => (
-                    LaneEnd::Unfinished("a state that is not finite"),
-                    Vec::new(),
-                ),
-                _ => (LaneEnd::Unfinished("the lane did not end"), Vec::new()),
+                DONE => (LaneEnd::Done, row),
+                NO_ARM => (LaneEnd::NoArm(row), Vec::new()),
+                other => (LaneEnd::Unfinished(why(other)), Vec::new()),
             };
             LaneStates { end, states }
-        })
-        .collect()
+        });
+        ended.collect::<Vec<_>>()
+    });
+    found.into_iter().flatten().collect()
+}
+
+fn why(status: i32) -> &'static str {
+    match status {
+        3 => "the step budget",
+        4 => "the smallest step",
+        5 => "the rejected-step budget",
+        6 => "a state that is not finite",
+        _ => "the lane did not end",
+    }
 }

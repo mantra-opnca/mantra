@@ -13,12 +13,12 @@ publish.workspace = true
 [dependencies]
 mantra-engine = { path = "../mantra-engine" }
 mantra-model = { path = "../mantra-model" }
+mantra-exec = { path = "../mantra-exec" }
 cudarc = { version = "=0.19.10", default-features = false, features = ["std", "driver", "nvrtc", "dynamic-loading", "cuda-11070"] }
 libloading = "0.9"
 
 [dev-dependencies]
 mantra-data = { path = "../mantra-data" }
-mantra-exec = { path = "../mantra-exec" }
 mantra-fit = { path = "../mantra-fit" }
 serde_json.workspace = true
 mantra-qsp = { path = "../mantra-qsp" }

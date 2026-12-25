@@ -4852,6 +4852,43 @@ where
         watch.begin(state.time, &values);
     }
 
+    // The jet steppers read the tape themselves: none of the implicit system below is theirs.
+    if crate::tsit45_jet::ExplicitPair::of(method).is_some() {
+        let dimension = fixed
+            .values()
+            .next()
+            .map_or(0, |value| value.derivatives.len());
+        let here = targets.iter().take_while(|&&t| t == base_time).count();
+        let mut results = vec![state.clone(); here];
+        let remaining_targets = &targets[here..];
+        let raw = tsit45_jet_value_run(
+            method,
+            ode,
+            plan,
+            &state.compartments,
+            &state.infusion_rates,
+            fixed,
+            random,
+            &BTreeMap::new(),
+            base_time,
+            remaining_targets,
+            tolerances,
+            crate::model_events_detect::again(&mut watch),
+        )?;
+        results.extend(raw.into_iter().zip(remaining_targets).map(|(y, &time)| {
+            OdeState {
+                compartments: y
+                    .into_iter()
+                    .map(|value| ForwardValue::constant(value, dimension))
+                    .collect(),
+                infusion_rates: state.infusion_rates.clone(),
+                transit_history: state.transit_history.clone(),
+                time,
+            }
+        }));
+        return Ok(results);
+    }
+
     let y0: Vec<f64> = state.compartments.iter().map(|c| c.value).collect();
     let compartment_ids = ode.compartments.clone();
     let fixed_values: BTreeMap<SemanticId, f64> = fixed
@@ -5123,31 +5160,7 @@ where
         }
         GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
         GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
-            let raw = tsit45_jet_value_run(
-                method,
-                ode,
-                plan,
-                &state.compartments,
-                &infusion_rates,
-                fixed,
-                random,
-                &BTreeMap::new(),
-                base_time,
-                remaining_targets,
-                tolerances,
-                crate::model_events_detect::again(&mut watch),
-            )?;
-            results.extend(raw.into_iter().zip(remaining_targets).map(|(y, &time)| {
-                OdeState {
-                    compartments: y
-                        .into_iter()
-                        .map(|value| ForwardValue::constant(value, dimension))
-                        .collect(),
-                    infusion_rates: infusion_rates.clone(),
-                    transit_history: transit_history.clone(),
-                    time,
-                }
-            }));
+            unreachable!("the explicit jet steppers returned above")
         }
     }
 
