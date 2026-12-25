@@ -1,0 +1,33 @@
+## Download the study
+
+The [installation guide](installation.html) describes how to build the `mantra` command. Save the model and the synthetic event data in an empty directory. If you choose the ZIP file, extract it first.
+
+{{oral-files}}
+
+In `model.json`, absorption and elimination are first order. Clearance, volume of distribution and the absorption rate constant vary among participants. The starting values for these population parameters are 3 L/h, 25 L and 0.8 per hour.
+
+In `events.json`, each of 24 participants receives a single 100 mg oral dose and provides seven samples over 24 hours. Fourteen concentrations fall below 0.1 mg/L. For each of these records, the likelihood includes the probability of a result below the limit. [Study references](downloads/oral/README.txt)
+
+## Fit the model
+
+Open a terminal in the directory containing the two JSON files. The `fit` command estimates the population parameters. The option `--threads 1` runs the fit on one thread.
+
+{{oral-command}}
+
+## Read the result
+
+Open `fit.json`. The following fields come from the fit and the population evaluation at the reported estimates.
+
+{{result}}
+
+Check the top-level `converged` flag and compare the evaluated and total subject counts. Here the optimizer reaches the stopping criterion and all 24 participants contribute to the **LaplaceContinuous** objective, a Laplace approximation to the marginal negative log likelihood. A failed evaluation warrants inspecting the subject report even if the optimizer has stopped.
+
+Under `model.parameters`, the value for `CL` is approximately **3.95 L/h**. This is the typical clearance. For participant s01 the estimate is **2.99 L/h**. With a lower clearance, concentrations tend to remain higher late in the dosing interval.
+
+{{profile}}
+
+The curve uses the individual parameters in `diagnostics.subjects`. The samples on the graph also contribute to the fit. Agreement here tells us less about predicting a new observation than a comparison with a withheld sample.
+
+[Chapter 1](https://book.mantra.tools/introduction.html#sec-oral) derives the oral concentration curve and examines a withheld observation in a separate synthetic study. *Draft awaiting human review.*
+
+<a class="more" href="examples.html">Explore other models {{arrow}}</a>

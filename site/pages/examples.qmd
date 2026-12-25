@@ -1,0 +1,59 @@
+<p class="lead">Each study pairs a model with synthetic event data. Save the two files in a separate directory for each study. Run the command in that directory with <a href="installation.html">MANTRA installed</a>.</p>
+
+<section id="repeated-dosing">
+
+<p class="eyebrow">Pharmacokinetics</p>
+
+## Repeated oral doses
+
+Sixteen participants receive 200 mg every 12 hours for seven doses. Absorption starts after a lag. At each subsequent dose, the trough sample precedes administration even though both records have the same time.
+
+{{repeat-figure}}
+
+{{repeat-files}}
+
+{{repeat-command}}
+
+In `simulate.json`, compare the predictions at 12 and 72 hours for participant s01 in replicate 0. Both are predose samples. The increase from 2.94 to 6.49 mg/L reflects drug remaining from preceding doses.
+
+{{repeat-links}}
+
+</section>
+<section id="indirect-response">
+
+<p class="eyebrow">Pharmacodynamics</p>
+
+## Inhibition of production
+
+In [Dayneka, Garg and Jusko’s model I](https://doi.org/10.1007/BF01061691), the drug inhibits production of the measured response. The response continues to fall while the rate of loss exceeds the rate of production. Here, eight participants per group receive 10, 100 or 1,000 mg intravenously. The simulation includes between-participant variability and residual error.
+
+{{response-figure}}
+
+{{response-files}}
+
+{{response-command}}
+
+In `simulate.json`, select the `RESPONSE` records for s01. Of the sampled times, the lowest predicted response occurs at 8 hours. Compare `prediction` with `simulated_observation` to see the effect of residual error.
+
+{{response-links}}
+
+</section>
+<section id="weekly-counts">
+
+<p class="eyebrow">Count data</p>
+
+## Weekly seizure counts
+
+This adaptation of the [count model described by Trocóniz and colleagues](https://doi.org/10.1007/s10928-009-9131-y) uses a negative binomial distribution for weekly seizure counts. The model integrates a concentration-dependent seizure rate over each week. After two baseline weeks, participants receive placebo or one of two daily doses. Participant s01 belongs to the placebo group.
+
+{{counts-figure}}
+
+{{counts-files}}
+
+{{counts-command}}
+
+In `diagnostics.json`, find the first week for s01 under `residuals`. The observed count is 3. The population prediction (`pred`) is 10.5 and the individual prediction (`ipred`) is 3.61. The individual prediction accounts for the estimated baseline rate for this participant.
+
+{{counts-links}}
+
+</section>

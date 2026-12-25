@@ -1,0 +1,58 @@
+<section class="hero">
+{{field}}
+<div class="wrap">
+<div class="intro">
+
+# MANTRA
+
+Population modeling and simulation for pharmacokinetics and pharmacodynamics.
+
+<div class="actions">
+<a class="button" href="getting-started.html">Get started {{arrow}}</a>
+<a class="outline" href="https://book.mantra.tools/">{{book}} Read the book</a>
+</div>
+
+</div>
+</div>
+</section>
+
+<section class="wrap example" aria-labelledby="first">
+<div>
+
+<p class="eyebrow">Worked example</p>
+
+## A single oral dose {#first}
+
+In this synthetic study, 24 participants receive 100 mg each. Fit a nonlinear mixed-effects model and compare the fitted curve with each participant’s concentrations.
+
+{{oral-files}}
+
+{{oral-command}}
+
+<a class="more" href="getting-started.html">Run the example {{arrow}}</a>
+
+</div>
+
+{{profile}}
+
+</section>
+
+<section class="reading">
+<div class="wrap">
+<div class="cover" aria-hidden="true"></div>
+<div>
+
+<p class="eyebrow">The book</p>
+
+## Population Modeling and Inference with *MANTRA*
+
+From the first estimate of clearance to the design of a sampling schedule, the book follows the statistical methods behind the commands. The [review index](https://book.mantra.tools/review.html) identifies the drafts awaiting scientific review.
+
+<div class="actions">
+<a class="more" href="https://book.mantra.tools/">Read online {{external}}</a>
+<a class="more" href="https://book.mantra.tools/mantra-book.pdf">{{download}} Working PDF</a>
+</div>
+
+</div>
+</div>
+</section>

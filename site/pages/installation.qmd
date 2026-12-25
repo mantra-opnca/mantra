@@ -1,0 +1,53 @@
+## Build from source
+
+The [MANTRA source repository](https://github.com/jprybylski/mantra) is private. Sign in to GitHub with an account that has access. The command line program builds without the private submodules or R.
+
+Install [Rust with rustup](https://rustup.rs/) and the [native build tools](https://doc.rust-lang.org/book/ch01-01-installation.html) for your system. On macOS, these are the Command Line Tools for Xcode. On Linux, install a C compiler and linker. On Windows, use the MSVC toolchain with Visual Studio C++ Build Tools and a Windows SDK.
+
+Clone the repository and open the directory containing `Cargo.toml` and `rust-toolchain.toml`.
+
+```sh
+git clone https://github.com/jprybylski/mantra.git
+cd mantra
+```
+
+Install the executable with [Cargo](https://doc.rust-lang.org/cargo/commands/cargo-install.html).
+
+```sh
+cargo install --locked --path crates/mantra-cli
+```
+
+Rustup selects the toolchain specified in the repository. Cargo builds the executable using the dependency versions in `Cargo.lock`.
+
+## Check the installation
+
+Open a new terminal and run
+
+```sh
+mantra --version
+```
+
+The version for this build is `{{version}}`.
+
+<details>
+<summary>The shell cannot find mantra</summary>
+
+Look for the installation directory in the last lines of the Cargo output. If Cargo used the default location, run the executable there directly.
+
+**macOS and Linux**
+
+```sh
+"$HOME/.cargo/bin/mantra" --version
+```
+
+**Windows PowerShell**
+
+```powershell
+& "$HOME\.cargo\bin\mantra.exe" --version
+```
+
+If the direct command prints the version, add the directory containing the executable to `PATH` and reopen the terminal. A custom Cargo installation root changes this directory.
+
+</details>
+
+<a class="button" href="getting-started.html">Fit the oral dose model {{arrow}}</a>

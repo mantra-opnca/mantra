@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="$description">
+<meta name="theme-color" content="#0c222e">
+<title>$title</title>
+<link rel="canonical" href="https://mantra.tools/$path">
+<link rel="icon" type="image/png" href="assets/mantra.png">
+<link rel="preload" href="assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script>try { const t = localStorage.getItem('mantra-theme'); if (t) document.documentElement.dataset.theme = t } catch {}</script>
+<script src="assets/site.js" defer></script>
+</head>
+<body class="$page">
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap mast">
+    <a class="brand" href="./" aria-label="MANTRA home"><img src="assets/mantra.png" width="54" height="54" alt="">MANTRA</a>
+    <button hidden class="icon theme" aria-label="Switch theme"></button>
+    <button hidden class="icon menu" aria-expanded="false" aria-controls="nav" aria-label="Open navigation">$menu</button>
+    <nav id="nav" aria-label="Main">
+      $nav
+      <a href="https://book.mantra.tools/" class="book-link">Read the book $external</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+$body
+</main>
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="./"><img src="assets/mantra.png" width="46" height="46" alt="">MANTRA</a>
+    <a href="https://book.mantra.tools/mantra-book.pdf">Working PDF $download</a>
+    <a href="https://book.mantra.tools/review.html">Chapter reviews $external</a>
+    <a href="#main">Back to top $up</a>
+  </div>
+</footer>
+</body>
+</html>
