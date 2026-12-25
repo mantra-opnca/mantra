@@ -4498,6 +4498,9 @@ pub trait Frontend {
     /// Told once, as a command ends without an error, what its result carries (issue #464):
     /// [`outcome::recorded`] listens. The default ignores it.
     fn completed(&self, _completion: &outcome::Completion) {}
+    /// Told once, as a command that opened a device ends with a result or an error, what the
+    /// device did (issue #482): [`outcome::recorded`] listens. The default ignores it.
+    fn device_ended(&self, _device: &outcome::DeviceOutcome) {}
     /// A line for a person that is neither the result nor a warning (issue #336: `mantra model
     /// --summary`). The binary prints it on stderr; the default drops it, so a binding's or the
     /// explorer's capture of a command is unchanged.
@@ -5347,7 +5350,9 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
     let observed = || match &device {
         Some(device) => {
             let outcome = device.run(work);
-            frontend.note(&device::account(device));
+            let ended = device::ended(device);
+            frontend.note(&device::account(&ended));
+            frontend.device_ended(&ended);
             outcome
         }
         None => work(),

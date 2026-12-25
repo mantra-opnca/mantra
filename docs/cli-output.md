@@ -250,6 +250,11 @@ and `--format json` writes the full report there or to `--output`.
 | `failure` | ran and wrote its report, and the report says its subject failed: a bundle that does not verify (exit status 1), or a run bundle that is `failed` |
 | `error` | gave no result: a refused command line, an error or a panic; `error` holds the message and its causes, outermost first |
 
+`device` (issue #482) is there where `--device` asked for a device and it opened, on an error too
+but not after a panic: its `name`, `items_on_device`, `items_on_host` by reason, `start_seconds`
+(starting and compiling) and the wall seconds before, in and after the batches' solves. The results
+are the same bytes wherever an item was solved.
+
 `warnings` holds each warning as it is printed after `warning: `. The exit status and both streams
 are what they are without the variable. A file already at `FILE` is removed at the start, so one that
 is there afterwards is this run's; a path that cannot be written is refused before any work. No

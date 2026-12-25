@@ -574,6 +574,8 @@ crates/
                        invocation ended as `mantra.command-outcome/v1alpha1`, for a binding from
                        `outcome::recorded` and from the binary under `MANTRA_OUTCOME`, and the caller's
                        `MANTRA_FRONTEND`; both variables are taken out of the environment at the start.
+                       Under `--device` its `device` (#482, `device.rs`'s `ended`) says what the
+                       device and the host solved; `tests/device_outcome.rs` holds it to a stand-in.
                        `mantra project` (#288, `src/project_cli.rs`) is a command group whose leaves the spec
                        names `project init` etc.; `Ctx::write_bundle` is the one bundle-writing site and, under the
                        hidden `--record-run PROJECT --attempt ID` a submission injects, publishes the run as a

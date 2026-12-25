@@ -49,6 +49,10 @@ impl Frontend for Guarded<'_> {
         self.inner.completed(completion);
     }
 
+    fn device_ended(&self, device: &crate::outcome::DeviceOutcome) {
+        self.inner.device_ended(device);
+    }
+
     fn note(&self, text: &str) {
         self.reporter.before_print(false);
         self.inner.note(text);

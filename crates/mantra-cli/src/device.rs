@@ -8,6 +8,7 @@ use anyhow::{bail, Result};
 use mantra_api::engine::ode_batch::{Installed, OdeBatchBackend};
 use mantra_api::fit::OptimizerKind;
 
+use super::outcome::DeviceOutcome;
 use super::qsp_cli::QspCommand;
 use super::{Cli, Command};
 
@@ -67,22 +68,40 @@ pub(crate) fn requested(cli: &Cli) -> Result<Option<Arc<Installed>>> {
     }
 }
 
-/// What the device solved and what the engine did, for a person.
-pub(crate) fn account(device: &Installed) -> String {
+/// What the device solved and what the engine did.
+pub(crate) fn ended(device: &Installed) -> DeviceOutcome {
     let report = device.report();
-    let engine: usize = report.engine.values().sum();
+    let [before, within, after] = report.seconds;
+    DeviceOutcome {
+        name: device.name(),
+        items_on_device: report.solved as u64,
+        items_on_host: report
+            .engine
+            .into_iter()
+            .map(|(reason, items)| (reason, items as u64))
+            .collect(),
+        start_seconds: device.start_seconds(),
+        before_solves_seconds: before,
+        in_solves_seconds: within,
+        after_solves_seconds: after,
+    }
+}
+
+/// [`ended`], for a person.
+pub(crate) fn account(device: &DeviceOutcome) -> String {
+    let on_host: u64 = device.items_on_host.values().sum();
     let mut line = format!(
         "{}: {} of {} items solved on the device, started and compiled in {:.3} s",
-        device.name(),
-        report.solved,
-        report.solved + engine,
-        device.start_seconds()
+        device.name,
+        device.items_on_device,
+        device.items_on_device + on_host,
+        device.start_seconds
     );
     line.push_str(&format!(
         "\n  {:.3} s before the solves, {:.3} s in them, {:.3} s after",
-        report.seconds[0], report.seconds[1], report.seconds[2]
+        device.before_solves_seconds, device.in_solves_seconds, device.after_solves_seconds
     ));
-    for (reason, items) in &report.engine {
+    for (reason, items) in &device.items_on_host {
         line.push_str(&format!("\n  {items} on this machine's threads: {reason}"));
     }
     line

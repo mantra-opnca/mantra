@@ -1,5 +1,58 @@
 {
   "$defs": {
+    "DeviceOutcome": {
+      "additionalProperties": false,
+      "description": "What the device solved and what the host's threads did instead.",
+      "properties": {
+        "after_solves_seconds": {
+          "format": "double",
+          "type": "number"
+        },
+        "before_solves_seconds": {
+          "description": "Wall seconds of the batches' passes before their solves, in them (`start_seconds` may\noverlap these) and after them.",
+          "format": "double",
+          "type": "number"
+        },
+        "in_solves_seconds": {
+          "format": "double",
+          "type": "number"
+        },
+        "items_on_device": {
+          "description": "The items every solve of which was the device's.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "items_on_host": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "The items the host's threads solved, by reason. With `items_on_device`, every item handed\nto a batch; there are none where the command stopped before its first.",
+          "type": "object"
+        },
+        "name": {
+          "description": "The device's name, as the binary prints it.",
+          "type": "string"
+        },
+        "start_seconds": {
+          "description": "Seconds of starting the device and compiling for it.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "items_on_device",
+        "items_on_host",
+        "start_seconds",
+        "before_solves_seconds",
+        "in_solves_seconds",
+        "after_solves_seconds"
+      ],
+      "type": "object"
+    },
     "OutcomeStatus": {
       "description": "How a command ended.",
       "oneOf": [
@@ -31,6 +84,17 @@
   "additionalProperties": false,
   "description": "The outcome of one invocation.",
   "properties": {
+    "device": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DeviceOutcome"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What a device did of the command's work (issue #482), where one was asked for (`--device`)\nand opened; absent after a panic. No result depends on it."
+    },
     "error": {
       "description": "The error and what caused it, outermost first; empty unless `status` is `error`.",
       "items": {

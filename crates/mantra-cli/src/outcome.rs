@@ -55,6 +55,30 @@ pub struct CommandOutcome {
     pub warnings: Vec<String>,
     /// The error and what caused it, outermost first; empty unless `status` is `error`.
     pub error: Vec<String>,
+    /// What a device did of the command's work (issue #482), where one was asked for (`--device`)
+    /// and opened; absent after a panic. No result depends on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device: Option<DeviceOutcome>,
+}
+
+/// What the device solved and what the host's threads did instead.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DeviceOutcome {
+    /// The device's name, as the binary prints it.
+    pub name: String,
+    /// The items every solve of which was the device's.
+    pub items_on_device: u64,
+    /// The items the host's threads solved, by reason. With `items_on_device`, every item handed
+    /// to a batch; there are none where the command stopped before its first.
+    pub items_on_host: BTreeMap<String, u64>,
+    /// Seconds of starting the device and compiling for it.
+    pub start_seconds: f64,
+    /// Wall seconds of the batches' passes before their solves, in them (`start_seconds` may
+    /// overlap these) and after them.
+    pub before_solves_seconds: f64,
+    pub in_solves_seconds: f64,
+    pub after_solves_seconds: f64,
 }
 
 /// What a command that ended without an error says of its result, handed to
@@ -75,6 +99,7 @@ impl CommandOutcome {
             failures: BTreeMap::new(),
             warnings,
             error: Vec::new(),
+            device: None,
         }
     }
 
@@ -139,6 +164,7 @@ pub fn recorded(
         declared,
         warnings: Mutex::new(Vec::new()),
         completion: Mutex::new(Completion::default()),
+        device: Mutex::new(None),
     };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&recorder)));
     let warnings = recorder
@@ -149,13 +175,17 @@ pub fn recorded(
         .completion
         .into_inner()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let outcome = match &result {
+    let mut outcome = match &result {
         Ok(result) => CommandOutcome::of(result, completion, warnings),
         Err(panic) => CommandOutcome {
             error: vec![panic_message(panic.as_ref())],
             ..CommandOutcome::new(OutcomeStatus::Error, warnings)
         },
     };
+    outcome.device = recorder
+        .device
+        .into_inner()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     (outcome, result)
 }
 
@@ -173,6 +203,7 @@ struct Recorder<'a> {
     declared: Option<bundle::BundleFrontend>,
     warnings: Mutex<Vec<String>>,
     completion: Mutex<Completion>,
+    device: Mutex<Option<DeviceOutcome>>,
 }
 
 impl Frontend for Recorder<'_> {
@@ -224,6 +255,13 @@ impl Frontend for Recorder<'_> {
             *kept = completion.clone();
         }
         self.inner.completed(completion);
+    }
+
+    fn device_ended(&self, device: &DeviceOutcome) {
+        if let Ok(mut kept) = self.device.lock() {
+            *kept = Some(device.clone());
+        }
+        self.inner.device_ended(device);
     }
 }
 
