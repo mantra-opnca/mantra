@@ -522,8 +522,15 @@ impl Driver<'_> {
             let at_old = bound_old.as_ref().unwrap_or(&self.model);
             let bound_new = bind(&candidate.plan)?;
             let at_new = bound_new.as_ref().unwrap_or(&candidate.plan);
-            let observation = |plan: &ExecutableModelPlan, eta: &[f64], which: &str| {
-                match mantra_engine::observation_nll_at_eta(plan, subject, eta, solver) {
+            // Each plan and the subject are the same at every point (issue #425).
+            let value = |plan| {
+                mantra_engine::kernel_program::SubjectValue::of_bound_plan(plan, subject, solver)
+            };
+            let (mut at_old, mut at_new) = (value(at_old), value(at_new));
+            let observation = |plan: &mut mantra_engine::kernel_program::SubjectValue<'_>,
+                               eta: &[f64],
+                               which: &str| {
+                match plan.observation_nll(eta) {
                     Ok(value) if value.is_finite() => Ok(value),
                     Ok(value) => Err(format!(
                         "subject {id}'s point has the observation term {value} at the {which}"
@@ -536,12 +543,12 @@ impl Driver<'_> {
             for point in &candidate.points[i] {
                 let observation_old = match point.observation {
                     Some(value) => value,
-                    None => observation(at_old, &old.latent(&point.z), "iterate")?,
+                    None => observation(&mut at_old, &old.latent(&point.z), "iterate")?,
                 };
                 let shifted: Vec<f64> = point.z.iter().zip(shift).map(|(z, d)| z - d).collect();
                 let eta_new = old.latent(&shifted);
                 let z_new = new.coordinates(&eta_new).map_err(|e| e.to_string())?;
-                let observation_new = observation(at_new, &eta_new, "candidate")?;
+                let observation_new = observation(&mut at_new, &eta_new, "candidate")?;
                 changes.push(
                     (observation_old - observation_new)
                         + 0.5 * (squared_norm(&point.z) - squared_norm(&z_new))

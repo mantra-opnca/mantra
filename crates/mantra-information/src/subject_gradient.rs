@@ -220,14 +220,15 @@ impl SubjectPoint<'_> {
         Ok((joint.conditional_nll, joint.latent_gradient))
     }
 
-    /// The observation term's value alone, on the engine's value-only pass.
-    pub fn observation_value(&self, w: &[f64]) -> Result<f64> {
-        mantra_engine::observation_nll_at_eta(
+    /// The observation term's value alone, on the engine's value-only pass: a function of `w` for
+    /// a caller that evaluates many, whose plan and subject are prepared once (issue #425).
+    pub fn observation_values(&self) -> impl FnMut(&[f64]) -> Result<f64> + '_ {
+        let mut value = mantra_engine::kernel_program::SubjectValue::of_bound_plan(
             self.bound.as_ref().unwrap_or(self.point.model),
             self.subject,
-            &self.point.basis.eta(w),
             self.point.solver,
-        )
+        );
+        move |w| value.observation_nll(&self.point.basis.eta(w))
     }
 
     /// The observation term's value and gradient over the original plan's `[fixed; residual;

@@ -366,11 +366,12 @@ impl<'a> VariationalObjective<'a> {
             let p = &posteriors[i];
             let divergence = self.family.divergence(self.k, p, &mut vec![0.0; p.len()])?;
             let mut rng = KeyedRng::new(self.seed, Some(EVALUATION_RUN), 0, subject, "evaluation");
+            let mut value_at = at.observation_values();
             let mut values = Vec::with_capacity(draws);
             let (mut failed, mut first) = (0, None);
             for s in 0..draws {
                 let e = rng.sample_standard_normal_vector(d);
-                match at.observation_value(&self.family.draw(self.k, p, &e)) {
+                match value_at(&self.family.draw(self.k, p, &e)) {
                     Ok(v) if v.is_finite() => values.push(v),
                     found => {
                         failed += 1;

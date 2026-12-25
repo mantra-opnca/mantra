@@ -129,10 +129,11 @@ pub struct FirstOrderProgram<'a> {
 /// program by `&mut`; passes on several threads each take a clone.
 #[derive(Debug, Clone)]
 pub struct SubjectProgram {
-    columns: StreamColumns,
+    /// Shared by the clones: a pass reads them.
+    columns: std::sync::Arc<StreamColumns>,
     rows: Vec<Prediction>,
     /// The plan bound to the subject's covariates, where a value program bound one.
-    bound: Option<Box<ExecutableModelPlan>>,
+    bound: Option<std::sync::Arc<ExecutableModelPlan>>,
 }
 
 impl SubjectProgram {
@@ -165,7 +166,7 @@ impl SubjectProgram {
         }
         crate::record_data::attach_record_data(model, subject, rows.iter_mut()).map_err(records)?;
         Ok(Self {
-            columns,
+            columns: std::sync::Arc::new(columns),
             rows,
             bound: None,
         })
@@ -849,7 +850,7 @@ impl<'a> SubjectModeSensitivities<'a> {
         // Bound to the subject's covariates, as a value program's subject is.
         let bound = crate::covariates::bind_subject_covariates(model, subject)
             .map_err(|error| ProgramRefusal::Records(error.to_string()))?
-            .map(Box::new);
+            .map(std::sync::Arc::new);
         let mut program = SubjectProgram::new(kernel, bound.as_deref().unwrap_or(model), subject)?;
         program.bound = bound;
         Ok((kernel, program))
@@ -1009,7 +1010,7 @@ impl<'a> ValueProgram<'a> {
     ) -> std::result::Result<SubjectProgram, ProgramRefusal> {
         let bound = crate::covariates::bind_subject_covariates(self.model, subject)
             .map_err(|error| ProgramRefusal::Records(error.to_string()))?
-            .map(Box::new);
+            .map(std::sync::Arc::new);
         let mut program =
             SubjectProgram::new(self.kernel, bound.as_deref().unwrap_or(self.model), subject)?;
         program.bound = bound;
@@ -1079,6 +1080,21 @@ impl<'a> ValueProgram<'a> {
                 .map(|rows| predictions.extend(rows.iter().map(|row| row.prediction))),
             in_program: false,
         }
+    }
+
+    /// The predictions [`crate::simulate_subject_predictions`] returns for `subject` at `eta`, bit
+    /// for bit, or `None` where the program does not complete and that function is the caller's to
+    /// run. `program` is one of `subject`'s that nothing has run, read and left as it is: passes on
+    /// several threads share it.
+    pub(crate) fn predictions(
+        &self,
+        program: &SubjectProgram,
+        subject: &SubjectEvents,
+        eta: &[f64],
+    ) -> Option<Vec<Prediction>> {
+        let mut program = program.clone();
+        self.predict(&mut program, subject, eta)?;
+        Some(program.rows)
     }
 
     /// Writes each row's prediction at `eta`, or `None` where the program does not complete.

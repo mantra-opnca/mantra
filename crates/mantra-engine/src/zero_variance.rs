@@ -492,7 +492,20 @@ pub fn observation_nll_at_eta_or_zero_density(
     eta: &[f64],
     solver: GenericOdeSolverPolicy,
 ) -> Result<f64> {
-    match crate::observation_nll_at_eta(plan, subject, eta, solver) {
+    let found = crate::observation_nll_at_eta(plan, subject, eta, solver);
+    or_zero_density(plan, subject, eta, solver, found)
+}
+
+/// `found`, the observation term of `subject` at `eta`, with a zero density read as the infinite
+/// term it is.
+pub(crate) fn or_zero_density(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    solver: GenericOdeSolverPolicy,
+    found: Result<f64>,
+) -> Result<f64> {
+    match found {
         Err(error) if is_zero_density(plan, subject, eta, solver, &error) => Ok(f64::INFINITY),
         other => other,
     }

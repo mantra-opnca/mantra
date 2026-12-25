@@ -71,12 +71,20 @@ pub fn support_log_likelihoods(
         mantra_exec::map(Axis::Subject, &population.subjects, |subject| {
             let bound = crate::covariates::bind_subject_covariates(plan, subject)?;
             let plan = bound.as_ref().unwrap_or(plan);
+            // The plan and the subject are the same at every support point (issue #425).
+            let mut value =
+                crate::kernel_program::SubjectValue::of_bound_plan(plan, subject, solver);
             Ok(points
                 .iter()
                 .map(|eta| {
-                    match crate::zero_variance::observation_nll_at_eta_or_zero_density(
-                        plan, subject, eta, solver,
-                    ) {
+                    let found = crate::zero_variance::or_zero_density(
+                        plan,
+                        subject,
+                        eta,
+                        solver,
+                        value.observation_nll(eta),
+                    );
+                    match found {
                         Ok(value) if value.is_nan() => {
                             Err("the observation term is not a number".to_string())
                         }

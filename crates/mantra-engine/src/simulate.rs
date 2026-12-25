@@ -528,6 +528,59 @@ pub fn simulate_subject_stochastic(
     simulate_subject_stochastic_drawn(model, subject, replicate, config, None)
 }
 
+/// The subjects' value programs under one plan, shared by the replicates of a simulation (issue
+/// #425): a subject's covariates are bound and its records lowered once, not once per replicate.
+struct SharedPredictions<'a> {
+    model: &'a ExecutableModelPlan,
+    program: crate::kernel_program::ValueProgram<'a>,
+    /// By the subject's position in the simulation's order; `None` inside where it has no program.
+    subjects: Vec<std::sync::OnceLock<Option<crate::kernel_program::SubjectProgram>>>,
+}
+
+impl<'a> SharedPredictions<'a> {
+    fn new(
+        model: &'a ExecutableModelPlan,
+        subjects: usize,
+        config: &SimulationConfig,
+    ) -> Option<Self> {
+        let program =
+            crate::kernel_program::ValueProgram::new(model, config.generic_ode_solver).ok()?;
+        Some(Self {
+            model,
+            program,
+            subjects: (0..subjects).map(|_| std::sync::OnceLock::new()).collect(),
+        })
+    }
+}
+
+/// One subject of [`SharedPredictions`].
+#[derive(Clone, Copy)]
+struct SharedSubject<'a> {
+    shared: &'a SharedPredictions<'a>,
+    index: usize,
+    subject: &'a SubjectEvents,
+}
+
+impl SharedSubject<'_> {
+    /// [`simulate_subject_predictions`] at `eta`, bit for bit, where the program is one of this
+    /// `model` and `subject` themselves: not of a class's plan, nor of a subject whose event times
+    /// this replicate drew.
+    fn predictions(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+    ) -> Option<Vec<crate::Prediction>> {
+        if !std::ptr::eq(self.shared.model, model) || !std::ptr::eq(self.subject, subject) {
+            return None;
+        }
+        let program = &self.shared.program;
+        let prepared =
+            self.shared.subjects[self.index].get_or_init(|| program.subject(subject).ok());
+        program.predictions(prepared.as_ref()?, subject, eta)
+    }
+}
+
 /// [`simulate_subject_stochastic`] with what its guards read and the draws a caller supplies
 /// (issue #326, `crate::simulation_draws`): supplied random effects replace the subject's draw,
 /// supplied residuals the draws at their records, and a measured read draws every record on its
@@ -538,6 +591,17 @@ pub fn simulate_subject_stochastic_drawn(
     replicate: usize,
     config: &SimulationConfig,
     draws: Option<&crate::simulation_draws::DrawsRequest>,
+) -> Result<Vec<SimulatedRecord>> {
+    simulate_subject_stochastic_shared(model, subject, replicate, config, draws, None)
+}
+
+fn simulate_subject_stochastic_shared(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    replicate: usize,
+    config: &SimulationConfig,
+    draws: Option<&crate::simulation_draws::DrawsRequest>,
+    shared: Option<SharedSubject<'_>>,
 ) -> Result<Vec<SimulatedRecord>> {
     crate::reject_occasion_level_random_effects(model, "simulate_subject_stochastic")?;
     crate::reject_group_level_random_effects(model, "simulate_subject_stochastic")?;
@@ -612,7 +676,13 @@ noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simula
             || predictions_with_grid(model, subject, &eta, config),
         )?
     } else {
-        predictions_with_grid(model, subject, &eta, config)?
+        match shared
+            .filter(|_| !has_grid(subject, config))
+            .and_then(|shared| shared.predictions(model, subject, &eta))
+        {
+            Some(predictions) => predictions,
+            None => predictions_with_grid(model, subject, &eta, config)?,
+        }
     };
     add_residual_noise(
         model,
@@ -1675,8 +1745,15 @@ fn simulate_population_stochastic_replicates_drawn(
         };
     let recorded: std::sync::Mutex<Vec<crate::model_events::SimulatedModelEvents>> =
         std::sync::Mutex::new(Vec::new());
+    // One plan for every replicate is what the replicates can share a subject's program of.
+    let shared = match replicate_models {
+        [model] if replicates.len() > 1 => {
+            SharedPredictions::new(model, ordered_subjects.len(), config)
+        }
+        _ => None,
+    };
     let simulate_one =
-        |replicate: usize, subject: &SubjectEvents| -> Result<Vec<SimulatedRecord>> {
+        |replicate: usize, index: usize, subject: &SubjectEvents| -> Result<Vec<SimulatedRecord>> {
             let model = model_for(replicate);
             let draws = replicate_draws.of(replicate);
             if model.group_chain.is_empty() && !model.model_events.is_empty() {
@@ -1698,7 +1775,12 @@ fn simulate_population_stochastic_replicates_drawn(
                 }
                 records
             } else if model.group_chain.is_empty() {
-                simulate_subject_stochastic_drawn(model, subject, replicate, config, draws)
+                let shared = shared.as_ref().map(|shared| SharedSubject {
+                    shared,
+                    index,
+                    subject,
+                });
+                simulate_subject_stochastic_shared(model, subject, replicate, config, draws, shared)
             } else if draws.is_some() {
                 Err(MantraError::Unsupported(
                     "measured guard reads and supplied draws are defined for single-level plans \
@@ -1732,22 +1814,19 @@ fn simulate_population_stochastic_replicates_drawn(
     {
         let execute_simulation =
             || -> Vec<std::result::Result<Vec<SimulatedRecord>, SimulationFailure>> {
-                mantra_exec::map(
-                    REPLICATE_SUBJECT,
-                    &tasks,
-                    |(replicate, _subj_idx, subject)| {
-                        let outcome =
-                            simulate_one(*replicate, subject).map_err(|err| SimulationFailure {
-                                replicate: *replicate,
-                                subject: subject.subject.clone(),
-                                error_kind: classify_simulation_error(&err),
-                                message: err.to_string(),
-                                eta: None,
-                            });
-                        subjects_done.tick();
-                        outcome
-                    },
-                )
+                mantra_exec::map(REPLICATE_SUBJECT, &tasks, |(replicate, index, subject)| {
+                    let outcome = simulate_one(*replicate, *index, subject).map_err(|err| {
+                        SimulationFailure {
+                            replicate: *replicate,
+                            subject: subject.subject.clone(),
+                            error_kind: classify_simulation_error(&err),
+                            message: err.to_string(),
+                            eta: None,
+                        }
+                    });
+                    subjects_done.tick();
+                    outcome
+                })
             };
 
         let results =
@@ -1769,21 +1848,17 @@ fn simulate_population_stochastic_replicates_drawn(
         (records, failures, sim_fail)
     } else {
         let execute_simulation = || -> Result<Vec<Vec<SimulatedRecord>>> {
-            mantra_exec::try_map(
-                REPLICATE_SUBJECT,
-                &tasks,
-                |(replicate, _subj_idx, subject)| {
-                    let outcome = simulate_one(*replicate, subject);
-                    subjects_done.tick();
-                    outcome
+            mantra_exec::try_map(REPLICATE_SUBJECT, &tasks, |(replicate, index, subject)| {
+                let outcome = simulate_one(*replicate, *index, subject);
+                subjects_done.tick();
+                outcome
                         .map_err(|err| {
                             MantraError::Numerical(format!(
                                 "replicate {} subject {} failed simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",
                                 replicate, subject.subject.0, err
                             ))
                         })
-                },
-            )
+            })
         };
 
         let results =
@@ -2268,6 +2343,128 @@ mod tests {
     };
     use mantra_types::Unit;
     use std::collections::BTreeMap;
+
+    /// Fails for a shared program that differs from the per-subject prediction in any field of any
+    /// record, for one a replicate changed for the next, and for a sweep that shares nothing.
+    #[test]
+    fn a_subject_s_shared_program_predicts_what_the_subject_s_own_pass_does() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut directories: Vec<_> = std::fs::read_dir(root.join("validation"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path().join("fixtures"))
+            .chain(std::iter::once(root.join("fixtures")))
+            .filter(|directory| directory.is_dir())
+            .collect();
+        directories.sort();
+        let files = |directory: &std::path::Path, suffix: &str| -> Vec<std::path::PathBuf> {
+            let mut paths: Vec<_> = std::fs::read_dir(directory)
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .filter(|path| path.to_string_lossy().ends_with(suffix))
+                .collect();
+            paths.sort();
+            paths
+        };
+        let config = SimulationConfig {
+            replicates: 3,
+            ..Default::default()
+        };
+        let policy = RuntimePolicy::default();
+        let (mut shared_passes, mut own_passes, mut reports) = (0, 0, 0);
+        for directory in directories {
+            let populations: Vec<_> = files(&directory, ".events.json")
+                .iter()
+                .filter_map(|path| {
+                    let document =
+                        mantra_data::load_event_document(&std::fs::read(path).unwrap()).ok()?;
+                    let mut found = mantra_data::compile_event_document(&document.document).ok()?;
+                    found.subjects.truncate(2);
+                    Some(found)
+                })
+                .collect();
+            for path in files(&directory, ".model.json") {
+                let Some(plan) = mantra_model::load_model_package(&std::fs::read(&path).unwrap())
+                    .ok()
+                    .and_then(|loaded| loaded.package.compile().ok())
+                else {
+                    continue;
+                };
+                let Some(shared) = SharedPredictions::new(&plan, 1, &config) else {
+                    continue;
+                };
+                for population in &populations {
+                    for subject in &population.subjects {
+                        let shared = SharedPredictions {
+                            model: shared.model,
+                            program: crate::kernel_program::ValueProgram::new(
+                                &plan,
+                                config.generic_ode_solver,
+                            )
+                            .unwrap(),
+                            subjects: vec![std::sync::OnceLock::new()],
+                        };
+                        let at = SharedSubject {
+                            shared: &shared,
+                            index: 0,
+                            subject,
+                        };
+                        for scale in [0.0, 0.31, -0.7, 0.0] {
+                            let eta = vec![scale; plan.eta_dimension()];
+                            match at.predictions(&plan, subject, &eta) {
+                                Some(found) => {
+                                    let expected = simulate_subject_predictions(
+                                        &plan,
+                                        subject,
+                                        &eta,
+                                        config.generic_ode_solver,
+                                    )
+                                    .unwrap();
+                                    assert_eq!(
+                                        format!("{found:?}"),
+                                        format!("{expected:?}"),
+                                        "{} at {scale}",
+                                        path.display()
+                                    );
+                                    shared_passes += 1;
+                                }
+                                None => own_passes += 1,
+                            }
+                        }
+                    }
+                    let Ok(report) =
+                        simulate_population_stochastic(&plan, population, &config, &policy, "hash")
+                    else {
+                        continue;
+                    };
+                    if !plan.group_chain.is_empty() {
+                        continue;
+                    }
+                    let mut subjects: Vec<_> = population.subjects.iter().collect();
+                    subjects.sort_by(|a, b| a.subject.cmp(&b.subject));
+                    let expected: Vec<_> = (0..config.replicates)
+                        .flat_map(|replicate| {
+                            subjects.iter().map(move |subject| (replicate, subject))
+                        })
+                        .flat_map(|(replicate, subject)| {
+                            simulate_subject_stochastic(&plan, subject, replicate, &config).unwrap()
+                        })
+                        .collect();
+                    assert_eq!(
+                        format!("{:?}", report.records),
+                        format!("{expected:?}"),
+                        "{}",
+                        path.display()
+                    );
+                    reports += 1;
+                }
+            }
+        }
+        println!("{shared_passes} shared, {own_passes} own, {reports} reports");
+        assert!(
+            shared_passes > 1_000 && reports > 100,
+            "{shared_passes} shared passes, {reports} reports"
+        );
+    }
 
     fn test_model() -> ExecutableModelPlan {
         let model = ScientificModel {
