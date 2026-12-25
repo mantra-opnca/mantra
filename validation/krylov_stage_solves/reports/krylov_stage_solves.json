@@ -983,7 +983,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "none",
    "iterations": 64,
-   "reached": 9.12987066863733e-15,
+   "reached": 1.1706545711414226e-14,
    "krylov_operations_six_stages": 1719552,
    "direct_operations_six_stages": 1266,
    "krylov_over_direct": 1358.255924170616
@@ -995,7 +995,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "diagonal",
    "iterations": 64,
-   "reached": 1.3210853373108233e-14,
+   "reached": 1.2372015339763086e-14,
    "krylov_operations_six_stages": 1744128,
    "direct_operations_six_stages": 1266,
    "krylov_over_direct": 1377.6682464454977
@@ -1019,7 +1019,7 @@
    "relative_residual": 0.0001,
    "preconditioner": "none",
    "iterations": 64,
-   "reached": 3.656388000387322e-13,
+   "reached": 4.2566633052078864e-13,
    "krylov_operations_six_stages": 1719552,
    "direct_operations_six_stages": 1266,
    "krylov_over_direct": 1358.255924170616
@@ -1031,7 +1031,7 @@
    "relative_residual": 0.0001,
    "preconditioner": "diagonal",
    "iterations": 64,
-   "reached": 3.7692371204344593e-13,
+   "reached": 3.5767995627417683e-13,
    "krylov_operations_six_stages": 1744128,
    "direct_operations_six_stages": 1266,
    "krylov_over_direct": 1377.6682464454977
@@ -1055,7 +1055,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "none",
    "iterations": 64,
-   "reached": 3.656388000387322e-13,
+   "reached": 4.2566633052078864e-13,
    "krylov_operations_six_stages": 1719552,
    "direct_operations_six_stages": 1266,
    "krylov_over_direct": 1358.255924170616
@@ -1067,7 +1067,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "diagonal",
    "iterations": 64,
-   "reached": 3.7692371204344593e-13,
+   "reached": 3.5767995627417683e-13,
    "krylov_operations_six_stages": 1744128,
    "direct_operations_six_stages": 1266,
    "krylov_over_direct": 1377.6682464454977
@@ -1415,7 +1415,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "none",
    "iterations": 80,
-   "reached": 7.785436443673678e-11,
+   "reached": 7.785432315963459e-11,
    "krylov_operations_six_stages": 5282880,
    "direct_operations_six_stages": 2546,
    "krylov_over_direct": 2074.9725058915947
@@ -1427,7 +1427,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "diagonal",
    "iterations": 80,
-   "reached": 8.560635095047742e-11,
+   "reached": 8.560657956328974e-11,
    "krylov_operations_six_stages": 5344320,
    "direct_operations_six_stages": 2546,
    "krylov_over_direct": 2099.10447761194
@@ -1451,7 +1451,7 @@
    "relative_residual": 0.0001,
    "preconditioner": "none",
    "iterations": 128,
-   "reached": 6.679800487598402e-13,
+   "reached": 6.89077053479232e-13,
    "krylov_operations_six_stages": 13171200,
    "direct_operations_six_stages": 2546,
    "krylov_over_direct": 5173.291437549096
@@ -1463,7 +1463,7 @@
    "relative_residual": 0.0001,
    "preconditioner": "diagonal",
    "iterations": 128,
-   "reached": 9.990030547002695e-13,
+   "reached": 9.1835458273462e-13,
    "krylov_operations_six_stages": 13269504,
    "direct_operations_six_stages": 2546,
    "krylov_over_direct": 5211.90259230165
@@ -1487,7 +1487,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "none",
    "iterations": 128,
-   "reached": 6.679800487598402e-13,
+   "reached": 6.89077053479232e-13,
    "krylov_operations_six_stages": 13171200,
    "direct_operations_six_stages": 2546,
    "krylov_over_direct": 5173.291437549096
@@ -1499,7 +1499,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "diagonal",
    "iterations": 128,
-   "reached": 9.990030547002695e-13,
+   "reached": 9.1835458273462e-13,
    "krylov_operations_six_stages": 13269504,
    "direct_operations_six_stages": 2546,
    "krylov_over_direct": 5211.90259230165
@@ -1847,7 +1847,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "none",
    "iterations": 82,
-   "reached": 7.662066382384404e-11,
+   "reached": 7.66206018888059e-11,
    "krylov_operations_six_stages": 11082792,
    "direct_operations_six_stages": 5106,
    "krylov_over_direct": 2170.542890716804
@@ -1859,7 +1859,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "diagonal",
    "iterations": 82,
-   "reached": 7.38573430266088e-11,
+   "reached": 7.385739597067914e-11,
    "krylov_operations_six_stages": 11208744,
    "direct_operations_six_stages": 5106,
    "krylov_over_direct": 2195.210340775558
@@ -1883,7 +1883,7 @@
    "relative_residual": 0.0001,
    "preconditioner": "none",
    "iterations": 239,
-   "reached": 9.573446013824588e-05,
+   "reached": 9.57344601350809e-05,
    "krylov_operations_six_stages": 89937612,
    "direct_operations_six_stages": 5106,
    "krylov_over_direct": 17614.10340775558
@@ -1895,7 +1895,7 @@
    "relative_residual": 0.0001,
    "preconditioner": "diagonal",
    "iterations": 237,
-   "reached": 9.932549962440732e-05,
+   "reached": 9.932549962373792e-05,
    "krylov_operations_six_stages": 88820964,
    "direct_operations_six_stages": 5106,
    "krylov_over_direct": 17395.410105757932
@@ -1919,7 +1919,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "none",
    "iterations": 256,
-   "reached": 5.282355967368706e-13,
+   "reached": 5.455447170735683e-13,
    "krylov_operations_six_stages": 103019520,
    "direct_operations_six_stages": 5106,
    "krylov_over_direct": 20176.16921269095
@@ -1931,7 +1931,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "diagonal",
    "iterations": 256,
-   "reached": 9.979531112046654e-13,
+   "reached": 9.85576202749607e-13,
    "krylov_operations_six_stages": 103412736,
    "direct_operations_six_stages": 5106,
    "krylov_over_direct": 20253.179788484136
@@ -2279,7 +2279,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "none",
    "iterations": 81,
-   "reached": 8.595651381930845e-11,
+   "reached": 8.595660354996413e-11,
    "krylov_operations_six_stages": 21647412,
    "direct_operations_six_stages": 10226,
    "krylov_over_direct": 2116.8992763543906
@@ -2291,7 +2291,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "diagonal",
    "iterations": 81,
-   "reached": 8.704222071852918e-11,
+   "reached": 8.704220487003167e-11,
    "krylov_operations_six_stages": 21896244,
    "direct_operations_six_stages": 10226,
    "krylov_over_direct": 2141.232544494426
@@ -2315,7 +2315,7 @@
    "relative_residual": 0.0001,
    "preconditioner": "none",
    "iterations": 265,
-   "reached": 9.966858364292313e-05,
+   "reached": 9.966858364241362e-05,
    "krylov_operations_six_stages": 220612500,
    "direct_operations_six_stages": 10226,
    "krylov_over_direct": 21573.68472521025
@@ -2327,7 +2327,7 @@
    "relative_residual": 0.0001,
    "preconditioner": "diagonal",
    "iterations": 266,
-   "reached": 9.488724815332828e-05,
+   "reached": 9.488724815490976e-05,
    "krylov_operations_six_stages": 223079304,
    "direct_operations_six_stages": 10226,
    "krylov_over_direct": 21814.913358106787
@@ -2351,7 +2351,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "none",
    "iterations": 512,
-   "reached": 1.408714293303496e-12,
+   "reached": 1.3995015600044913e-12,
    "krylov_operations_six_stages": 814737408,
    "direct_operations_six_stages": 10226,
    "krylov_over_direct": 79673.12810483083
@@ -2363,7 +2363,7 @@
    "relative_residual": 1e-10,
    "preconditioner": "diagonal",
    "iterations": 512,
-   "reached": 1.3329570850252646e-12,
+   "reached": 1.353569347563543e-12,
    "krylov_operations_six_stages": 816310272,
    "direct_operations_six_stages": 10226,
    "krylov_over_direct": 79826.93839233326

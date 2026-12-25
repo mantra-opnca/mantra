@@ -1343,6 +1343,13 @@
    ],
    "seconds": 665.5
   },
+  "krylov-stage-solves": {
+   "head": "0b0ead4c9aa538737f5cd7e026829dc217ad5bca",
+   "reports": [
+    "validation/krylov_stage_solves/reports/krylov_stage_solves.json"
+   ],
+   "seconds": 42.6
+  },
   "laplace-curvature-mutations": {
    "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
    "reports": [
