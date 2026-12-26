@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use mantra_data::SubjectEvents;
+use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::contracted_adjoint::ContractedAdjointPass;
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, GenericOdeSolverPolicy,
@@ -23,7 +23,7 @@ pub fn solver(method: GenericOdeSolverMethod) -> GenericOdeSolverPolicy {
 
 pub struct Items {
     pub plan: ExecutableModelPlan,
-    subjects: Vec<SubjectEvents>,
+    population: SegmentedPopulation,
     bound: Vec<ExecutableModelPlan>,
     etas: Vec<Vec<f64>>,
 }
@@ -63,10 +63,19 @@ impl Items {
             .collect();
         Self {
             plan,
-            subjects: events.subjects,
+            population: events,
             bound,
             etas,
         }
+    }
+
+    /// The first `count` subjects, as many as there have to be.
+    #[allow(dead_code)] // The host's test runs no search.
+    pub fn population(&self, count: usize) -> SegmentedPopulation {
+        let mut population = self.population.clone();
+        assert!(population.subjects.len() >= count, "{count} subjects");
+        population.subjects.truncate(count);
+        population
     }
 
     pub fn items(&self) -> Vec<(&ExecutableModelPlan, &SubjectEvents, &[f64])> {
@@ -74,10 +83,10 @@ impl Items {
             .iter()
             .enumerate()
             .map(|(item, eta)| {
-                let subject = item % self.subjects.len();
+                let subject = item % self.population.subjects.len();
                 (
                     &self.bound[subject],
-                    &self.subjects[subject],
+                    &self.population.subjects[subject],
                     eta.as_slice(),
                 )
             })

@@ -1,23 +1,39 @@
 //! Times the contracted adjoint's prototype on a CUDA device against the engine on every thread
-//! (issue #480), one JSON line a size, and exits 1 where a bit differs or the device did nothing.
+//! (issue #480), then the mode search's passes and whole searches of as many subjects, one JSON line
+//! each, and exits 1 where a bit differs or the device did nothing. The engine runs its compiled steps
+//! and tapes, as the `mantra` binary does. EVENTS must hold as many subjects as the most lanes.
 //!
 //! `effects MODEL EVENTS LANES[,LANES...] [--threads N] [--runs N] [--forward N] [--back N]
 //! [--capacity N] [--gib N] [--keep-stages]`
 
 #[path = "../support/effects_items.rs"]
 mod effects_items;
+#[path = "../support/search_passes.rs"]
+mod search_passes;
 
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Instant;
 
 use effects_items::{bits, directions, solver, Items};
 use mantra_engine::contracted_adjoint::batch::effects::EffectsAdjoint;
+use mantra_engine::kernel_program::{
+    higher_order_steps, higher_order_tapes, tape_program::TapePrograms,
+};
 use mantra_exec::Axis;
-use mantra_kernel_cuda::device::Device;
+use mantra_kernel_cuda::device::{Device, DeviceOdeSolver};
 use mantra_kernel_cuda::effects_device::{DeviceEffects, Settings};
+use mantra_kernel_jit::Cranelift;
 use mantra_model::GenericOdeSolverMethod;
+use search_passes::Searches;
 
 fn main() {
+    higher_order_steps::install(Arc::new(Cranelift));
+    higher_order_tapes::install(Arc::new(Cranelift));
+    TapePrograms::new(Arc::new(Cranelift)).run(time);
+}
+
+fn time() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let option = |name: &str, otherwise: usize| {
         arguments
@@ -37,11 +53,19 @@ fn main() {
         numbers: option("--gib", 4) << 27,
         capacity: option("--capacity", 1024),
     };
-    let device = Device::open().unwrap_or_else(|error| {
-        eprintln!("{error}");
-        std::process::exit(2);
-    });
-    let device = DeviceEffects::new(device, settings);
+    let open = || {
+        Device::open().unwrap_or_else(|error| {
+            eprintln!("{error}");
+            std::process::exit(2);
+        })
+    };
+    let device = DeviceEffects::new(open(), settings);
+    let searches = Searches {
+        backend: Arc::new(DeviceOdeSolver::new(open())),
+        solver: solver(GenericOdeSolverMethod::Tsit45Jet),
+        threads,
+        runs,
+    };
     let mut failed = false;
     for lanes in arguments[2].split(',') {
         let lanes: usize = lanes.parse().expect("a count of lanes");
@@ -84,7 +108,8 @@ fn main() {
                     "phases": phases, "reports": reports,
                 })
             );
-            different > 0 || solved == 0
+            let searched = searches.time(&held.plan, &held.population(lanes));
+            different > 0 || solved == 0 || !searched
         });
         failed |= ran.expect("the threads");
     }
