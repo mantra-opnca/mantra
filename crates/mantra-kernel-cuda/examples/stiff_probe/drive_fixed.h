@@ -1,8 +1,8 @@
 /* A research variant of `drive.h`'s drive, another numerical method: `RODAS4`'s formulas and step
  * control with the stage matrix eliminated in one fixed order without pivoting, in place. `num` is
  * the number the matrix, the right-hand sides and the increments are held in; where that is
- * `float` the state, the slopes, the error norm and the step control stay `double`. A lane with a
- * pivot `SMALL_PIVOT` of its diagonal entry or less ends in SINGULAR, for the engine to solve. */
+ * `float` the state, the slopes, the error norm and the step control stay `double`. A lane whose
+ * pivot `factor` refuses, too many digits being lost, ends in SINGULAR, for the engine to solve. */
 FN void advance(Lane *lane, const real *times, int count, const double *leaf, int stride,
                 double *state, double *out, int attempts, double *work, int ws) {
     static const real A[6][5] = A_ROWS;
