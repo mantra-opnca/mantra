@@ -26,6 +26,9 @@
 
 use super::*;
 
+mod program;
+pub use program::{SweepFunction, SweepOp, SweepProgram};
+
 /// What the jets hold their entries in: `f64`, or [`Tangent`], a number with its derivative along
 /// each of a few directions. The same program run on tangents is the exact derivative of what it
 /// computes on `f64`: a sweep that gives a gradient then gives the Hessian's action (issue #455).
@@ -984,6 +987,10 @@ impl ContractedTape {
 
     pub fn state_leaves(&self) -> &[SemanticId] {
         &self.state_leaves
+    }
+
+    pub fn output_count(&self) -> usize {
+        self.outputs.len()
     }
 
     /// Operations walked at each stage; the others are walked once per segment.

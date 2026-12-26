@@ -288,7 +288,7 @@ pub fn steps(points: usize) -> Vec<Case> {
     cases
 }
 
-fn packages() -> Vec<PathBuf> {
+pub fn packages() -> Vec<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut directories: Vec<_> = std::fs::read_dir(root.join("validation"))
         .unwrap()
