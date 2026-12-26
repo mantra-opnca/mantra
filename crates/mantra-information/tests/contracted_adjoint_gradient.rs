@@ -83,7 +83,7 @@ fn every_term_is_the_forward_realization_s_on_the_same_stepper() {
             let values = &contracted.gradient.gradient.values;
             let largest = values.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
             for (name, value) in names.iter().zip(values) {
-                if name.contains("BASE") || name.contains("WASH") {
+                if ["BASE", "WASH", "CONC0"].iter().any(|id| name.contains(id)) {
                     assert!(value.abs() > 1e-3 * largest, "{label}: {name} {value:e}");
                 }
             }
@@ -573,6 +573,35 @@ fn failures_are_named_and_counted_as_the_forward_realization_does() {
 }
 
 /// Every feature outside the envelope is refused by its own name.
+/// A start is one amount per subject, so one that reads a covariate that changes within the subject is
+/// refused before any gradient is asked for, and the contracted adjoint needs no rule for it.
+#[test]
+fn a_start_on_a_changing_covariate_is_refused_when_the_plan_is_bound() {
+    let (_, mut model, events) = declared_states().pop().unwrap();
+    let start = model["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|parameter| parameter["id"] == "START_i")
+        .unwrap();
+    let relative = json!({"op": "divide", "numerator": {"op": "covariate", "id": "WT"},
+        "denominator": {"op": "fixed", "id": "WT_REF"}});
+    start["expression"] = json!({"op": "multiply", "args": [start["expression"].take(), relative]});
+    let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let declarations = &population(&events).declarations;
+    let message = mantra_engine::covariates::bind_series_backed_covariates(plan, declarations)
+        .expect_err("accepted")
+        .to_string();
+    assert!(
+        message.contains("initial state reads individual parameter START_i"),
+        "{message}"
+    );
+}
+
 #[test]
 fn a_plan_outside_the_envelope_is_refused_by_name() {
     let refusal = |model: &Value, policy: &RuntimePolicy| {

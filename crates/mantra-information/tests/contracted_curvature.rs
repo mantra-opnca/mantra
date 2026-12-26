@@ -109,7 +109,7 @@ fn the_matrix_is_the_dense_closure_s_and_symmetric() {
             // The row of a parameter only a declared amount reads, which would be zero with that
             // amount's derivative dropped.
             for (id, row) in plan.fixed_parameter_ids.iter().zip(&matrix) {
-                if ["BASE", "WASH"].contains(&id.0.as_str()) {
+                if ["BASE", "WASH", "CONC0"].contains(&id.0.as_str()) {
                     let row = row.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
                     assert!(row > 1e-3 * largest(&matrix), "{label}: {} {row:e}", id.0);
                 }

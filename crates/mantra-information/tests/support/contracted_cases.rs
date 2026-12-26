@@ -172,9 +172,10 @@ pub fn saturable() -> (Value, Value) {
 }
 
 /// [`saturable`] with declared state values: a constant start; a start that reads a fixed effect; one
-/// that reads it with a random effect, twice; a reset of one state mid-record to such a start; and
-/// resets to a state assignment, whose value is not the start's, one state left as it is. `BASE` and
-/// `WASH` enter through the declared amounts alone.
+/// that reads it with a random effect, twice; a reset of one state mid-record to such a start; resets
+/// to a state assignment, whose value is not the start's, one state left as it is; a start that
+/// multiplies another individual parameter; and a start and a reset to it while a covariate the
+/// dynamics read changes. `BASE`, `WASH` and `CONC0` enter through the declared amounts alone.
 pub fn declared_states() -> Vec<(&'static str, Value, Value)> {
     let fixed = |id: &str| json!({"op": "fixed", "id": id});
     let effect = |id: &str| json!({"op": "random_effect", "id": id});
@@ -195,10 +196,17 @@ pub fn declared_states() -> Vec<(&'static str, Value, Value)> {
         let (mut model, mut events) = saturable();
         let scientific = &mut model["scientific_model"];
         for id in parameters {
+            let (value, symbol) = match *id {
+                "BASE" => (45.0, "mg"),
+                "WASH" => (70.0, "mg"),
+                "CONC0" => (1.8, "mg/L"),
+                "WT_REF" => (80.0, "kg"),
+                other => panic!("no parameter {other}"),
+            };
             scientific["parameters"].as_array_mut().unwrap().insert(
                 0,
-                json!({"id": id, "value": if *id == "BASE" { 45.0 } else { 70.0 },
-                    "unit": {"symbol": "mg"}, "domain": "positive", "role": "structural"}),
+                json!({"id": id, "value": value, "unit": {"symbol": symbol}, "domain": "positive",
+                    "role": "structural"}),
             );
         }
         for (id, expression) in amounts {
@@ -215,6 +223,36 @@ pub fn declared_states() -> Vec<(&'static str, Value, Value)> {
                 for (key, value) in reset.as_object().unwrap() {
                     record[key] = value.clone();
                 }
+            }
+        }
+        (model, events)
+    };
+    let product = json!({"op": "multiply",
+        "args": [fixed("CONC0"), {"op": "individual", "id": "V_i"}]});
+    let weight = json!({"op": "divide", "numerator": {"op": "covariate", "id": "WT"},
+        "denominator": fixed("WT_REF")});
+    // `WT` rises twice before the reset, in the dynamics alone: a start that reads a covariate that
+    // changes within the subject is refused when the plan is bound.
+    let changing = |(mut model, mut events): (Value, Value)| {
+        let scientific = &mut model["scientific_model"];
+        scientific["covariates"] = json!([{"id": "WT", "imputation": "step_forward"}]);
+        let maximum = &mut scientific["individual_parameters"][0]["expression"];
+        *maximum = json!({"op": "multiply", "args": [maximum.take(), weight]});
+        events["series"] = json!([{"id": "WT", "missingness": {"policy": "forbidden"},
+            "value": {"type": "numeric", "unit": "kg", "lower": 20.0, "upper": 200.0}}]);
+        let records = events["records"].as_array_mut().unwrap();
+        for record in records.iter_mut() {
+            if record["time"] == 0.0 {
+                record["order"] = json!(1);
+            }
+        }
+        for subject in ["s0", "s1", "s2"] {
+            for (time, value) in [(0.0, 60.0), (4.5, 90.0), (10.5, 120.0)] {
+                let row = records.len();
+                records.push(
+                    json!({"kind": "series_event", "series": "WT", "value": value,
+                    "subject": subject, "time": time, "order": 0, "source_row": row}),
+                );
             }
         }
         (model, events)
@@ -275,6 +313,24 @@ pub fn declared_states() -> Vec<(&'static str, Value, Value)> {
                     {"id": "washout", "values": {"Central": individual("WASH_i")}}]}),
                 json!({"assignment": "washout"}),
             ),
+        ),
+        (
+            "a start on another individual parameter",
+            case(
+                &["CONC0"],
+                &[("START_i", &product)],
+                started(individual("START_i")),
+                json!({}),
+            ),
+        ),
+        (
+            "a start, a reset to it and a changing covariate in the dynamics",
+            changing(case(
+                &["BASE", "WT_REF"],
+                &[("START_i", &curved)],
+                started(individual("START_i")),
+                json!({"compartments": ["Central"]}),
+            )),
         ),
     ]
     .into_iter()
