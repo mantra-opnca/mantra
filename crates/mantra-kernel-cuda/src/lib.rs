@@ -9,6 +9,7 @@
 pub mod device;
 pub mod emit;
 pub mod gradient;
+pub mod gradient_device;
 pub mod gradient_lanes;
 mod nvrtc;
 pub mod ode;

@@ -2,6 +2,8 @@
 //! the engine takes them. What runs the arrays is the caller's: the device, or in the tests the
 //! host's C compiler.
 
+use std::ops::Range;
+
 use mantra_engine::contracted_adjoint::batch::{
     Given, LaneSweep, SweepLanes, SweepOperation, SweepProblem,
 };
@@ -37,6 +39,8 @@ const KEPT_FULL: i32 = 7;
 /// The arrays of a launch; a per-lane array is strided by the lane count.
 pub struct Packed {
     pub lanes: usize,
+    /// The place of the first of them in the batch.
+    first: usize,
     pub ops: Vec<Op>,
     pub backs: Vec<Back>,
     pub ranges: Vec<i32>,
@@ -76,8 +80,24 @@ fn strided(rows: &[Vec<f64>], width: usize) -> Vec<f64> {
     .concat()
 }
 
-/// The lanes, on the threads of the current region.
-pub fn pack(problem: &SweepProblem, lanes: &SweepLanes, room: Room) -> Packed {
+/// The numbers one lane has on the device with room for `capacity` steps.
+pub fn numbers_per_lane(room: &PerLane, capacity: usize) -> usize {
+    let n = room.compartments;
+    // Its leaves and their cotangents, `saved`, `z` and `last`, its amounts and theirs, and by
+    // target the state, the prediction and its cotangent.
+    2 * room.leaves
+        + 5 * n
+        + 2 * room.amounts
+        + room.targets * (n + 3)
+        + room.replaced
+        + room.runs
+        + room.held
+        + room.back
+        + capacity * room.step
+}
+
+/// The lanes in `range`, on the threads of the current region.
+pub fn pack(problem: &SweepProblem, lanes: &SweepLanes, range: Range<usize>, room: Room) -> Packed {
     let n = problem.solve.compartments;
     let (mut ops, mut backs, mut ranges) = (Vec::new(), Vec::new(), Vec::new());
     let (mut times, mut reads) = (Vec::new(), Vec::new());
@@ -149,25 +169,28 @@ pub fn pack(problem: &SweepProblem, lanes: &SweepLanes, room: Room) -> Packed {
         back: room.jets,
         step: n + 2,
     };
-    let columns = strided(&lanes.amounts, amounts);
-    let count = lanes.schedule.len();
+    let columns = strided(&lanes.amounts[range.clone()], amounts);
+    let count = range.len();
     let mut saved = columns[..n * count].to_vec();
     saved.resize(3 * n * count, 0.0);
     Packed {
         lanes: count,
+        first: range.start,
         ops,
         backs,
         ranges,
         times,
         reads,
-        schedule: lanes.schedule.iter().map(|&at| at as i32).collect(),
-        states: lanes
-            .schedule
+        schedule: lanes.schedule[range.clone()]
+            .iter()
+            .map(|&at| at as i32)
+            .collect(),
+        states: lanes.schedule[range.clone()]
             .iter()
             .map(|&at| LaneState::at(lanes.schedules[at].start))
             .collect(),
         sweeps: vec![SweepState::default(); count],
-        leaves: strided(&lanes.leaves, per_lane.leaves),
+        leaves: strided(&lanes.leaves[range], per_lane.leaves),
         saved,
         amounts: columns,
         room: per_lane,
@@ -283,7 +306,9 @@ impl Packed {
     pub fn predictions(&self, lanes: &SweepLanes, prediction: &[f64]) -> Vec<Option<Vec<f64>>> {
         let indices: Vec<usize> = (0..self.lanes).collect();
         mantra_exec::map(mantra_exec::Axis::Point, &indices, |&lane| {
-            let targets = lanes.schedules[lanes.schedule[lane]].times.len();
+            let targets = lanes.schedules[lanes.schedule[self.first + lane]]
+                .times
+                .len();
             (self.states[lane].status() == DONE).then(|| {
                 let of = (0..targets).map(|target| prediction[target * self.lanes + lane]);
                 of.collect()
@@ -298,7 +323,7 @@ impl Packed {
             if given.is_none() {
                 continue;
             }
-            let schedule = &lanes.schedules[lanes.schedule[lane]];
+            let schedule = &lanes.schedules[lanes.schedule[self.first + lane]];
             let sweep = &mut self.sweeps[lane];
             sweep.run = sweep.kept;
             sweep.op = schedule.operations.len() as i32;
@@ -338,7 +363,7 @@ impl Packed {
             let end = match state.status() {
                 DONE if given[lane].is_some() => {
                     leaves = numbers(total, self.room.leaves);
-                    amounts = numbers(closed, lanes.amounts[lane].len());
+                    amounts = numbers(closed, lanes.amounts[self.first + lane].len());
                     LaneEnd::Done
                 }
                 DONE => LaneEnd::Unfinished("the records have no score at the predictions"),
