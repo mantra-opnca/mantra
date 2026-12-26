@@ -5496,6 +5496,21 @@ pub struct CompiledInitialValue {
     pub source: InitialValueSource,
 }
 
+impl CompiledInitialValue {
+    /// Refuses a value no state may start at or be reset to. A hidden chain's logit state holds a
+    /// logit, not an amount (issue #385).
+    pub fn check(&self, value: f64) -> Result<()> {
+        let amount = !is_held_value_compartment(&self.compartment);
+        if !value.is_finite() || (amount && value < 0.0) {
+            return Err(MantraError::Numerical(format!(
+                "initial amount for compartment {} must be finite and non-negative; got {value}",
+                self.compartment
+            )));
+        }
+        Ok(())
+    }
+}
+
 impl CompiledComponent {
     /// Every amount an event-scoped parameter may read (issue #99): the addressable compartments
     /// of [`Self::compartment_names`], then, for the absorption-history kernels, their absorption
@@ -13581,15 +13596,7 @@ feed-forward affine block"
                     &mut visiting,
                 )?,
             };
-            // A hidden chain's logit state holds a logit, not an amount (issue #385).
-            let amount = !is_held_value_compartment(&entry.compartment);
-            if !value.value().is_finite() || (amount && value.value() < 0.0) {
-                return Err(MantraError::Numerical(format!(
-                    "initial amount for compartment {} must be finite and non-negative; got {}",
-                    entry.compartment,
-                    value.value()
-                )));
-            }
+            entry.check(value.value())?;
             amounts[entry.index] = Some(value);
         }
         Ok(amounts)

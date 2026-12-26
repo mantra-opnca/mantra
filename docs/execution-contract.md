@@ -785,14 +785,21 @@ gradient on the same stepper to rounding, at any solver tolerance.
 - **What it covers.** One Gaussian subject-level random-effect block of at most six effects, one
   `generic_ode` on the integrator under `tsit45_jet` or `vern7_jet`, smooth dynamics and outputs, and
   continuous endpoints scored record by record; boluses, fixed-rate infusions and resets at recorded
-  times; step-valued series covariates.
+  times; step-valued series covariates; declared initial states and state assignments.
+- **Declared state values** (issue #480). A start, or a reset, that reads the parameters or the random
+  effects is a function of them like any other: its expression is walked forward on the random
+  effects' second-order jets at the state start and at each reset, and its transpose takes what the
+  sweep brings back there, in the gradient and, on tangents, in the Hessian. The instants, the values
+  the covariates have there and the check of a value are the forward passes' own
+  (`mantra-engine::initial_state`).
 - **What it refuses, by name, before anything runs** (`mantra_engine::contracted_adjoint::refusal`):
   every other latent structure, approximation, optimizer and stepper; model-triggered events, clocks
-  and reads of `time`; doses, lags, durations and initial states read from the model; transit input;
-  the matrix exponential and the affine split; processed values; algebraic, delayed, stochastic and
-  spatial models; hidden chains and likelihoods that read the state; `abs`, `min`, `max`, `select`
-  and `relu` on a differentiated path; the factored joint pass and the full closure asked for
-  beside it.
+  and reads of `time`; doses, lags and durations read from the model; transit input; the matrix
+  exponential and the affine split; processed values; algebraic, delayed, stochastic and spatial
+  models; hidden chains and likelihoods that read the state; `abs`, `min`, `max`, `select` and
+  `relu` on a differentiated path, a declared amount's included; the factored joint pass and the
+  full closure asked for beside it. An equilibrated start is a subject's own, so it is refused by
+  name when that subject is solved.
 - **Why.** `network_forward` carries every weight through the solve. Here the integrated system does
   not grow with the weights. `validation/contracted_adjoint/` holds the predeclared comparison and
   its decision.

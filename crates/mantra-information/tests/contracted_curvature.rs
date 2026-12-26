@@ -60,12 +60,17 @@ fn all_cases() -> Vec<Case> {
     let held = plan.with_held_parameters(&held).unwrap();
     let (neural_plan, neural_population) = setting(&neural_model, &neural_events);
     let (narrow_plan, narrow_population) = setting(&narrow, &events);
-    vec![
+    let mut all = vec![
         ("neural", neural_plan, neural_population),
         ("saturable", plan, saturable_population.clone()),
         ("held", held, saturable_population),
         ("nearly singular Omega", narrow_plan, narrow_population),
-    ]
+    ];
+    all.extend(declared_states().into_iter().map(|(label, model, events)| {
+        let (plan, population) = setting(&model, &events);
+        (label, plan, population)
+    }));
+    all
 }
 
 fn setting(model: &Value, events: &Value) -> (ExecutableModelPlan, SegmentedPopulation) {
@@ -77,6 +82,10 @@ fn setting(model: &Value, events: &Value) -> (ExecutableModelPlan, SegmentedPopu
 fn the_matrix_is_the_dense_closure_s_and_symmetric() {
     for (label, plan, population) in all_cases() {
         for method in EXPLICIT {
+            // The dense closure has no fourth-order `vern7_jet` pass of a declared amount.
+            if plan.declares_state_values() && method == GenericOdeSolverMethod::Vern7Jet {
+                continue;
+            }
             // The dense closure takes its second derivatives with the second-order method, whose
             // steps are otherwise others.
             let mut policy = policy(method);
@@ -97,6 +106,14 @@ fn the_matrix_is_the_dense_closure_s_and_symmetric() {
                 "{label} {method:?}: {apart:e} from the dense closure, asymmetry {asymmetry:e}"
             );
             assert!(apart < 1e-11, "{label}, {method:?}: {apart:e}");
+            // The row of a parameter only a declared amount reads, which would be zero with that
+            // amount's derivative dropped.
+            for (id, row) in plan.fixed_parameter_ids.iter().zip(&matrix) {
+                if ["BASE", "WASH"].contains(&id.0.as_str()) {
+                    let row = row.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+                    assert!(row > 1e-3 * largest(&matrix), "{label}: {} {row:e}", id.0);
+                }
+            }
             assert!(asymmetry < 1e-12, "{label}, {method:?}: {asymmetry:e}");
         }
     }
@@ -176,7 +193,7 @@ fn moved_gradient(
 #[test]
 fn it_is_the_derivative_of_the_gradient_and_needs_the_weight_s_tangent() {
     for (label, plan, population) in all_cases() {
-        if label != "neural" && label != "saturable" {
+        if !["neural", "saturable", "a state assignment"].contains(&label) {
             continue;
         }
         let mut policy = policy(GenericOdeSolverMethod::Vern7Jet);

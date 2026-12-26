@@ -25,14 +25,15 @@ use std::collections::BTreeMap;
 
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
-    CompiledOdeComponent, ContractedJet, ContractedTape, DualNumber, EtaJet, ExecutableModelPlan,
-    ForwardValue, GenericOdeBackendChoice, GenericOdeSolverMethod, GenericOdeSolverPolicy,
-    GradingPolicy, HigherOrderDual, LikelihoodFamily, ResidualError, SmoothJet, SweepScalar,
-    Tangent, CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
+    CompiledInitialValue, CompiledOdeComponent, ContractedJet, ContractedTape, DualNumber, EtaJet,
+    ExecutableModelPlan, ForwardValue, GenericOdeBackendChoice, GenericOdeSolverMethod,
+    GenericOdeSolverPolicy, GradingPolicy, HigherOrderDual, LikelihoodFamily, ResidualError,
+    SmoothJet, SweepScalar, Tangent, CONTRACTED_DIRECTIONS, CONTRACTED_SECOND,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
 use crate::explicit_flat::ExplicitTableau;
+use crate::initial_state::{InitialAmounts, InitialState};
 use crate::ode::{self, OdeDoseEffect};
 use crate::tsit45_jet::ExplicitPair;
 use crate::{ConditionalJoint, Prediction};
@@ -152,8 +153,6 @@ fn sweep_refusal(
         "the plan has processed values"
     } else if crate::covariates::has_smooth_series_covariate(model) {
         "a covariate is interpolated smoothly in time"
-    } else if sweep == Sweep::Contracted && model.declares_state_values() {
-        "the plan declares initial states or state assignments"
     } else if model.algebraic().is_some() {
         "the component has algebraic variables"
     } else if model.has_delays() {
@@ -194,7 +193,7 @@ fn sweep_refusal(
                 }
             }
         }
-        return Tapes::of(model).err();
+        return Tapes::of(model, sweep).err();
     };
     Some(reason.into())
 }
@@ -212,11 +211,57 @@ struct Tapes {
     dynamics: ContractedTape,
     /// By endpoint; `None` observes a compartment.
     readouts: Vec<Option<ContractedTape>>,
+    /// The declared initial state and state assignments, where the contracted sweep has any. The
+    /// gradient's sweep closes on their first derivatives instead.
+    amounts: Option<AmountTapes>,
+}
+
+/// The values a plan's state starts at and is reset to, one output per declared value.
+#[derive(Debug, Clone)]
+struct AmountTapes {
+    initial: ContractedTape,
+    assigned: BTreeMap<String, ContractedTape>,
+}
+
+impl AmountTapes {
+    /// The declared values an instant applies, and their tape.
+    fn at<'a>(
+        &'a self,
+        model: &'a ExecutableModelPlan,
+        assignment: Option<&str>,
+    ) -> Result<(&'a [CompiledInitialValue], &'a ContractedTape)> {
+        let Some(id) = assignment else {
+            return Ok((&model.initial_state, &self.initial));
+        };
+        let values = &model.assignment(id)?.values;
+        let tape = self.assigned.get(id).ok_or_else(|| {
+            MantraError::Validation(format!("the state assignment `{id}` has no tape"))
+        })?;
+        Ok((values, tape))
+    }
 }
 
 impl Tapes {
-    fn of(model: &ExecutableModelPlan) -> std::result::Result<Self, String> {
+    fn of(model: &ExecutableModelPlan, sweep: Sweep) -> std::result::Result<Self, String> {
+        let amounts = if sweep == Sweep::Contracted && model.declares_state_values() {
+            let of = |values: &[CompiledInitialValue]| {
+                model
+                    .contracted_state_values(values)
+                    .map_err(|reason| format!("a declared initial or assigned amount: {reason}"))
+            };
+            Some(AmountTapes {
+                initial: of(&model.initial_state)?,
+                assigned: model
+                    .assignments
+                    .iter()
+                    .map(|assignment| Ok((assignment.id.0.clone(), of(&assignment.values)?)))
+                    .collect::<std::result::Result<_, String>>()?,
+            })
+        } else {
+            None
+        };
         Ok(Self {
+            amounts,
             dynamics: model.contracted_dynamics()?,
             readouts: (0..model.endpoints.len())
                 .map(|endpoint| model.contracted_readout(endpoint))
@@ -278,7 +323,7 @@ impl ContractedAdjoint {
         if let Some(reason) = refusal(model, solver) {
             return Err(refused(&reason));
         }
-        let tapes = Tapes::of(model).map_err(|reason| refused(&reason))?;
+        let tapes = Tapes::of(model, Sweep::Contracted).map_err(|reason| refused(&reason))?;
         Ok(Self { tapes })
     }
 
@@ -377,7 +422,8 @@ impl ExplicitAdjoint {
         if let Some(reason) = Self::refusal(model, solver) {
             return Err(Sweep::Gradient.refused(&reason));
         }
-        let tapes = Tapes::of(model).map_err(|reason| Sweep::Gradient.refused(&reason))?;
+        let tapes =
+            Tapes::of(model, Sweep::Gradient).map_err(|reason| Sweep::Gradient.refused(&reason))?;
         Ok(Self { tapes })
     }
 
@@ -682,6 +728,66 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
         })
     }
 
+    /// The fixed-effect and covariate leaves at the plan's own values, before any series.
+    fn plan_leaves(&self) -> BTreeMap<SemanticId, ForwardValue> {
+        self.model
+            .seed_fixed_and_random(&self.eta_values)
+            .0
+            .into_iter()
+            .map(|(id, value)| (id, ForwardValue::constant(value.value, 0)))
+            .collect()
+    }
+
+    /// The declared amounts at the start and at each reset with the derivatives a jet carries: at
+    /// the instants, the leaves and the rules of [`crate::initial_state`], as the forward passes
+    /// take them.
+    fn amounts<J: SmoothJet<Scalar = T>>(
+        &self,
+        tapes: &AmountTapes,
+        leaves: &BTreeMap<SemanticId, ForwardValue>,
+        random: &BTreeMap<SemanticId, J>,
+    ) -> Result<InitialState<J>> {
+        let states = self.model.kernel.compartment_names().len();
+        let mut slots = Vec::new();
+        InitialState::evaluate(self.model, self.subject, |instant| {
+            let assignment = instant.assignment.as_ref().map(|id| id.0.as_str());
+            let (values, tape) = tapes.at(self.model, assignment)?;
+            self.begin(tape, leaves, random, &mut slots)?;
+            let mut amounts: InitialAmounts<J> = vec![None; states];
+            for (output, entry) in values.iter().enumerate() {
+                let amount = tape.output(output, &slots);
+                entry.check(amount.value().value())?;
+                amounts[entry.index] = Some(amount);
+            }
+            Ok(amounts)
+        })
+    }
+
+    /// The transpose of [`Self::amounts`] at one instant: the cotangents `bar` of the states in
+    /// `set`, which take their declared values there, into the leaves'.
+    fn pull_amounts<const C: usize>(
+        &self,
+        (values, tape): (&[CompiledInitialValue], &ContractedTape),
+        set: &[usize],
+        bar: &[ContractedJet<C, T>],
+        leaves: &BTreeMap<SemanticId, ForwardValue>,
+        random: &BTreeMap<SemanticId, ContractedJet<C, T>>,
+        leaf: &mut LeafCotangents<C, T>,
+    ) -> Result<()> {
+        let given: Vec<ContractedJet<C, T>> = values
+            .iter()
+            .map(|entry| match set.contains(&entry.index) {
+                true => bar[entry.index],
+                false => ContractedJet::zero(),
+            })
+            .collect();
+        let (mut slots, mut back) = (Vec::new(), Vec::new());
+        self.begin(tape, leaves, random, &mut slots)?;
+        tape.begin_pull(&mut back);
+        tape.pull_stage(&slots, &given, &mut back, &mut [])?;
+        leaf.end(tape, &slots, &mut back)
+    }
+
     /// The order of the state's changes: the loop of
     /// `ode::simulate_subject_ode_forward_higher_order_driven` for what the pass covers, with the
     /// solves left to be done.
@@ -697,12 +803,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                 }
             },
         )?;
-        let mut fixed: BTreeMap<SemanticId, ForwardValue> = model
-            .seed_fixed_and_random(&self.eta_values)
-            .0
-            .into_iter()
-            .map(|(id, value)| (id, ForwardValue::constant(value.value, 0)))
-            .collect();
+        let mut fixed = self.plan_leaves();
         ode::require_bound_covariates(model, &fixed)?;
         ode::check_endpoint_readouts(model)?;
         let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject)?;
@@ -1066,15 +1167,30 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
         // Forward: the declared stepper's steps on the random effects' second-order jets.
         let mut observation_nll = 0.0;
         let mut hessian = vec![vec![T::constant(0.0); Q]; Q];
-        // The declared initial and reset amounts with their first derivatives, which the gradient's
-        // sweep closes on; the contracted sweep refused a plan that declares any.
-        let initial = crate::initial_state::first_order(model, self.subject, &self.eta_values)?;
-        let amount = |amounts: &[Option<ForwardValue>], index: usize| {
-            let declared = amounts.get(index).and_then(Option::as_ref);
-            EtaJet::<Q, S, T>::constant(T::constant(declared.map_or(0.0, |amount| amount.value)))
+        // The declared initial and reset amounts. The contracted sweep takes them on its jets and
+        // sweeps their expressions back; the gradient's closes on their first derivatives.
+        let amount_leaves = self.plan_leaves();
+        let (initial, declared) = match &self.tapes.amounts {
+            Some(tapes) => (
+                InitialState::constant(Vec::new()),
+                self.amounts(tapes, &amount_leaves, &random)?,
+            ),
+            None => {
+                let initial =
+                    crate::initial_state::first_order(model, self.subject, &self.eta_values)?;
+                let declared = initial.clone().map(|amounts| {
+                    let jet = |amount: ForwardValue| EtaJet::constant(T::constant(amount.value));
+                    amounts.into_iter().map(|amount| amount.map(jet)).collect()
+                });
+                (initial, declared)
+            }
+        };
+        let amount = |amounts: &[Option<EtaJet<Q, S, T>>], index: usize| {
+            let declared = amounts.get(index).copied().flatten();
+            declared.unwrap_or_else(|| EtaJet::constant(T::constant(0.0)))
         };
         let mut state: Vec<EtaJet<Q, S, T>> = (0..n)
-            .map(|index| amount(initial.at_start(), index))
+            .map(|index| amount(declared.at_start(), index))
             .collect();
         let mut steps: Vec<Vec<Step<Q, S, T>>> = Vec::with_capacity(timeline.spans.len());
         let mut scored: Vec<Option<ScoredRecord<Q, S, T>>> =
@@ -1092,7 +1208,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                     time,
                     assignment,
                 } => {
-                    let restored = initial.at_reset(*time, assignment.as_deref());
+                    let restored = declared.at_reset(*time, assignment.as_deref());
                     for &index in indices {
                         state[index] = amount(restored, index);
                     }
@@ -1213,7 +1329,7 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
         };
         let mut residual = vec![ContractedJet::<C, T>::zero(); sigma.len()];
         let mut bar = vec![ContractedJet::<C, T>::zero(); n];
-        // What the declared amounts add over `[fixed; eta]`.
+        // What the declared amounts add to the gradient's sweep over `[fixed; eta]`.
         let mut from_amounts = vec![T::constant(0.0); fixed_count + model.eta_ids.len()];
         let mut close =
             |bar: &[ContractedJet<C, T>], amounts: &[Option<ForwardValue>], index: usize| {
@@ -1233,9 +1349,22 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                     time,
                     assignment,
                 } => {
-                    let restored = initial.at_reset(*time, assignment.as_deref());
+                    if let Some(tapes) = &self.tapes.amounts {
+                        self.pull_amounts(
+                            tapes.at(model, assignment.as_deref())?,
+                            indices,
+                            &bar,
+                            &amount_leaves,
+                            &random,
+                            &mut leaf,
+                        )?;
+                    } else {
+                        let restored = initial.at_reset(*time, assignment.as_deref());
+                        for &index in indices {
+                            close(&bar, restored, index);
+                        }
+                    }
                     for &index in indices {
-                        close(&bar, restored, index);
                         bar[index] = ContractedJet::zero();
                     }
                     continue;
@@ -1351,8 +1480,20 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
                 }
             }
         }
-        for index in 0..n {
-            close(&bar, initial.at_start(), index);
+        if let Some(tapes) = &self.tapes.amounts {
+            let all: Vec<usize> = (0..n).collect();
+            self.pull_amounts(
+                tapes.at(model, None)?,
+                &all,
+                &bar,
+                &amount_leaves,
+                &random,
+                &mut leaf,
+            )?;
+        } else {
+            for index in 0..n {
+                close(&bar, initial.at_start(), index);
+            }
         }
         let mut pass = self.gather(observation_nll, &leaf, &residual, &slopes, work)?;
         let (fixed, eta) = from_amounts.split_at(fixed_count);
@@ -1586,7 +1727,7 @@ mod tests {
             let events = mantra_data::compile_event_document(&events.document).unwrap();
             let plan = crate::covariates::bind_series_backed_covariates(plan, &events.declarations)
                 .unwrap();
-            let tapes = Tapes::of(&plan).unwrap();
+            let tapes = Tapes::of(&plan, Sweep::Gradient).unwrap();
             let mut entries = 0;
             for (s, subject) in events.subjects.iter().take(4).enumerate() {
                 let bound = crate::covariates::bind_subject_covariates(&plan, subject).unwrap();

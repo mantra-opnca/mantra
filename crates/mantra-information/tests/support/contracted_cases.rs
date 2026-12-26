@@ -171,6 +171,117 @@ pub fn saturable() -> (Value, Value) {
     (model, events)
 }
 
+/// [`saturable`] with declared state values: a constant start; a start that reads a fixed effect; one
+/// that reads it with a random effect, twice; a reset of one state mid-record to such a start; and
+/// resets to a state assignment, whose value is not the start's, one state left as it is. `BASE` and
+/// `WASH` enter through the declared amounts alone.
+pub fn declared_states() -> Vec<(&'static str, Value, Value)> {
+    let fixed = |id: &str| json!({"op": "fixed", "id": id});
+    let effect = |id: &str| json!({"op": "random_effect", "id": id});
+    let literal = |value: f64| json!({"source": "literal", "value": value});
+    let individual = |id: &str| json!({"source": "individual", "id": id});
+    let exp = |arg: Value| json!({"op": "exp", "arg": arg});
+    // `BASE exp(ETA_VMAX) (1 + ETA_V^2)`: curved in both effects at once.
+    let curved = json!({"op": "multiply", "args": [fixed("BASE"), exp(effect("ETA_VMAX")),
+        {"op": "add", "args": [{"op": "constant", "value": 1.0},
+            {"op": "multiply", "args": [effect("ETA_V"), effect("ETA_V")]}]}]});
+    // `WASH exp(ETA_V) / (1 + BASE / KM)`.
+    let washout = json!({"op": "divide",
+        "numerator": {"op": "multiply", "args": [fixed("WASH"), exp(effect("ETA_V"))]},
+        "denominator": {"op": "add", "args": [{"op": "constant", "value": 1.0},
+            {"op": "divide", "numerator": fixed("BASE"),
+             "denominator": fixed("KM")}]}});
+    let case = |parameters: &[&str], amounts: &[(&str, &Value)], component: Value, reset: Value| {
+        let (mut model, mut events) = saturable();
+        let scientific = &mut model["scientific_model"];
+        for id in parameters {
+            scientific["parameters"].as_array_mut().unwrap().insert(
+                0,
+                json!({"id": id, "value": if *id == "BASE" { 45.0 } else { 70.0 },
+                    "unit": {"symbol": "mg"}, "domain": "positive", "role": "structural"}),
+            );
+        }
+        for (id, expression) in amounts {
+            scientific["individual_parameters"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"id": id, "unit": {"symbol": "mg"}, "expression": expression}));
+        }
+        for (key, value) in component.as_object().unwrap() {
+            scientific["components"][0][key] = value.clone();
+        }
+        for record in events["records"].as_array_mut().unwrap() {
+            if record["kind"] == "reset" {
+                for (key, value) in reset.as_object().unwrap() {
+                    record[key] = value.clone();
+                }
+            }
+        }
+        (model, events)
+    };
+    let started = |value: Value| json!({"initial_state": {"Central": value}});
+    let base = fixed("BASE");
+    [
+        (
+            "a constant start",
+            case(&[], &[], started(literal(45.0)), json!({})),
+        ),
+        (
+            "a start on a fixed effect",
+            case(
+                &["BASE"],
+                &[("BASE_i", &base)],
+                started(individual("BASE_i")),
+                json!({}),
+            ),
+        ),
+        (
+            "a start on random effects",
+            case(
+                &["BASE"],
+                &[("BASE_i", &curved)],
+                started(individual("BASE_i")),
+                json!({}),
+            ),
+        ),
+        (
+            "a reset of one state",
+            case(
+                &["BASE"],
+                &[("BASE_i", &curved)],
+                json!({"initial_state": {"Central": individual("BASE_i"),
+                    "Depot": literal(20.0)}}),
+                json!({"compartments": ["Central"]}),
+            ),
+        ),
+        (
+            "a state assignment",
+            case(
+                &["BASE", "WASH"],
+                &[("BASE_i", &curved), ("WASH_i", &washout)],
+                json!({"initial_state": {"Central": individual("BASE_i")},
+                    "assignments": [
+                        {"id": "unused", "values": {"Depot": literal(5.0)}},
+                        {"id": "washout", "values": {"Central": individual("WASH_i")}}]}),
+                json!({"assignment": "washout"}),
+            ),
+        ),
+        (
+            "a state assignment from a zero start",
+            case(
+                &["BASE", "WASH"],
+                &[("WASH_i", &washout)],
+                json!({"assignments": [
+                    {"id": "washout", "values": {"Central": individual("WASH_i")}}]}),
+                json!({"assignment": "washout"}),
+            ),
+        ),
+    ]
+    .into_iter()
+    .map(|(label, (model, events))| (label, model, events))
+    .collect()
+}
+
 pub fn neural() -> (Value, Value) {
     (
         read_json("fixtures/neural_hybrid_ode.model.json"),

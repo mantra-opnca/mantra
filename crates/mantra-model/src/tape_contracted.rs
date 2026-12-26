@@ -1238,6 +1238,30 @@ impl ExecutableModelPlan {
             .map_err(|error| error.to_string())?;
         ContractedTape::build(&tape).map(Some)
     }
+
+    /// The values the state starts at or an assignment sets (`Self::initial_state`, a
+    /// [`CompiledAssignment`]'s), laid out likewise with one output per entry of `values`. They
+    /// read no state, so the walk is [`ContractedTape::begin`]'s alone.
+    pub fn contracted_state_values(
+        &self,
+        values: &[CompiledInitialValue],
+    ) -> std::result::Result<ContractedTape, String> {
+        let definitions: BTreeMap<SemanticId, &Expression> = self
+            .individual_parameter_definitions
+            .iter()
+            .map(|(id, expression)| (id.clone(), expression))
+            .collect();
+        let expressions: Vec<Expression> = values
+            .iter()
+            .map(|entry| match &entry.source {
+                InitialValueSource::Literal { value } => Expression::Constant { value: *value },
+                InitialValueSource::Individual { id } => Expression::Individual { id: id.clone() },
+            })
+            .collect();
+        let tape = build_generic_ode_tape(&expressions, &definitions)
+            .map_err(|error| error.to_string())?;
+        ContractedTape::build(&tape)
+    }
 }
 
 #[cfg(test)]
