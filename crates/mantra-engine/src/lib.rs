@@ -9105,7 +9105,7 @@ pub(crate) fn damped_newton_direction(
     solve_cholesky(&lower, gradient)
 }
 
-/// Outcome of an accepted [`backtracking_line_search`] step: the new point, plus the objective
+/// Outcome of an accepted [`BacktrackingSearch`] step: the new point, plus the objective
 /// values at the starting and accepted points — exposed (rather than requiring the caller to
 /// recompute them) so `damped_newton_eta_search` can form an actual/predicted reduction ratio for
 /// its trust-radius/damping bookkeeping without an extra objective evaluation.
@@ -9253,6 +9253,10 @@ pub(crate) enum SearchStep {
 /// condition is always satisfiable for small enough `alpha`. Shared by `evaluate_subject` for
 /// every kernel.
 ///
+/// It names the point it needs the objective at ([`Self::at`]) and takes the value
+/// ([`Self::advance`]), so that one set of decisions serves a subject searched alone and many
+/// searched together (issue #480).
+///
 /// `noise_floor` maps the objective value at `eta` to the smallest decrease the objective can
 /// resolve (see [`conditional_objective_resolution`]: the solver floor for `generic_ode`, the
 /// rounding error of the objective otherwise). When the predicted decrease
@@ -9264,6 +9268,122 @@ pub(crate) enum SearchStep {
 ///
 /// A Newton step (`step`) the objective was asked about and could not judge
 /// ([`step_is_undecidable`]) is taken on the same terms, after its one evaluation.
+struct BacktrackingSearch {
+    eta: Vec<f64>,
+    direction: Vec<f64>,
+    directional_derivative: f64,
+    armijo_c1: f64,
+    step: SearchStep,
+    /// The objective at `eta`, once it is known.
+    current: Option<f64>,
+    alpha: f64,
+    trial: u64,
+    candidate: Vec<f64>,
+}
+
+impl BacktrackingSearch {
+    /// The step lengths tried.
+    const TRIALS: u64 = 20;
+
+    fn new(
+        eta: Vec<f64>,
+        direction: Vec<f64>,
+        gradient: &[f64],
+        armijo_c1: f64,
+        step: SearchStep,
+    ) -> Self {
+        let directional_derivative = gradient.iter().zip(&direction).map(|(g, d)| g * d).sum();
+        Self {
+            eta,
+            direction,
+            directional_derivative,
+            armijo_c1,
+            step,
+            current: None,
+            alpha: 1.0,
+            trial: 0,
+            candidate: Vec::new(),
+        }
+    }
+
+    /// Where the search needs the objective next.
+    fn at(&self) -> &[f64] {
+        match self.current {
+            None => &self.eta,
+            Some(_) => &self.candidate,
+        }
+    }
+
+    /// Takes the objective at [`Self::at`]: the search's end, or `None` where it goes on. A
+    /// failure at the starting point is the search's; one at a candidate refuses the candidate.
+    fn advance(
+        &mut self,
+        value: Result<f64>,
+        noise_floor: impl Fn(f64) -> f64,
+    ) -> Result<Option<Option<LineSearchOutcome>>> {
+        let Some(current) = self.current else {
+            let current = value?;
+            self.propose();
+            if self.directional_derivative.abs() < noise_floor(current) {
+                telemetry::record_line_search(telemetry::LineSearchEnd::NoiseStep);
+                return Ok(Some(Some(self.outcome(current, current, true))));
+            }
+            self.current = Some(current);
+            return Ok(None);
+        };
+        if let Ok(value) = value {
+            if value.is_finite()
+                && value <= current - self.armijo_c1 * self.alpha * self.directional_derivative
+            {
+                telemetry::record_line_search(telemetry::LineSearchEnd::Accepted {
+                    trials: self.trial,
+                });
+                return Ok(Some(Some(self.outcome(current, value, false))));
+            }
+            if self.trial == 1
+                && self.step == SearchStep::Newton
+                && step_is_undecidable(current, value, self.directional_derivative)
+            {
+                telemetry::record_line_search(telemetry::LineSearchEnd::Undecided);
+                return Ok(Some(Some(self.outcome(current, current, true))));
+            }
+        }
+        if self.trial == Self::TRIALS {
+            telemetry::record_line_search(telemetry::LineSearchEnd::Exhausted {
+                trials: Self::TRIALS,
+            });
+            return Ok(Some(None));
+        }
+        self.alpha *= 0.5;
+        self.propose();
+        Ok(None)
+    }
+
+    /// The next candidate, at the current step length.
+    fn propose(&mut self) {
+        self.trial += 1;
+        let alpha = self.alpha;
+        self.candidate.clear();
+        self.candidate.extend(
+            self.eta
+                .iter()
+                .zip(&self.direction)
+                .map(|(x, d)| x - alpha * d),
+        );
+    }
+
+    fn outcome(&mut self, starting: f64, accepted: f64, noise_step: bool) -> LineSearchOutcome {
+        LineSearchOutcome {
+            point: std::mem::take(&mut self.candidate),
+            starting_objective: starting,
+            accepted_objective: accepted,
+            noise_step,
+        }
+    }
+}
+
+/// A [`BacktrackingSearch`] run on `objective` to its end.
+#[cfg(test)]
 pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>, N: Fn(f64) -> f64>(
     objective: F,
     noise_floor: N,
@@ -9273,54 +9393,14 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>, N: Fn(f64) 
     armijo_c1: f64,
     step: SearchStep,
 ) -> Result<Option<LineSearchOutcome>> {
-    let current = objective(eta)?;
-    let directional_derivative: f64 = gradient.iter().zip(direction).map(|(g, d)| g * d).sum();
-    if directional_derivative.abs() < noise_floor(current) {
-        telemetry::record_line_search(telemetry::LineSearchEnd::NoiseStep);
-        let candidate: Vec<f64> = eta.iter().zip(direction).map(|(x, d)| x - d).collect();
-        return Ok(Some(LineSearchOutcome {
-            point: candidate,
-            starting_objective: current,
-            accepted_objective: current,
-            noise_step: true,
-        }));
-    }
-    let mut alpha = 1.0;
-    for trial in 1..=20 {
-        let candidate: Vec<f64> = eta
-            .iter()
-            .zip(direction)
-            .map(|(x, d)| x - alpha * d)
-            .collect();
-        if let Ok(cand_obj) = objective(&candidate) {
-            if cand_obj.is_finite()
-                && cand_obj <= current - armijo_c1 * alpha * directional_derivative
-            {
-                telemetry::record_line_search(telemetry::LineSearchEnd::Accepted { trials: trial });
-                return Ok(Some(LineSearchOutcome {
-                    point: candidate,
-                    starting_objective: current,
-                    accepted_objective: cand_obj,
-                    noise_step: false,
-                }));
-            }
-            if trial == 1
-                && step == SearchStep::Newton
-                && step_is_undecidable(current, cand_obj, directional_derivative)
-            {
-                telemetry::record_line_search(telemetry::LineSearchEnd::Undecided);
-                return Ok(Some(LineSearchOutcome {
-                    point: candidate,
-                    starting_objective: current,
-                    accepted_objective: current,
-                    noise_step: true,
-                }));
-            }
+    let mut search =
+        BacktrackingSearch::new(eta.to_vec(), direction.to_vec(), gradient, armijo_c1, step);
+    loop {
+        let value = objective(search.at());
+        if let Some(end) = search.advance(value, &noise_floor)? {
+            return Ok(end);
         }
-        alpha *= 0.5;
     }
-    telemetry::record_line_search(telemetry::LineSearchEnd::Exhausted { trials: 20 });
-    Ok(None)
 }
 
 /// Exact positive root `tau` of `||step + tau*p||^2 = delta^2` — the flat-Euclidean boundary
@@ -9442,7 +9522,7 @@ struct TrustRegionFailure {
 /// bookkeeping mirroring `mantra-fit::rtr`'s population-level optimizer exactly (shrink
 /// `rho<0.25`, grow `rho>0.75` when the step used most of the radius, accept `rho>1e-4`; initial
 /// `delta=1.0`, `delta_min=1e-12`, `delta_max=100.0`). Generic over the coordinate space via
-/// `objective`/`gradient_hessian` closures (mirroring [`backtracking_line_search`]'s closure
+/// `objective`/`gradient_hessian` closures (mirroring [`BacktrackingSearch`]'s closure
 /// convention) so both the identifiability-subspace loop and the full-dimension loop in
 /// [`evaluate_subject_detailed_inner`] can share one implementation without duplicating the
 /// accept/reject bookkeeping.
@@ -9450,7 +9530,7 @@ struct TrustRegionFailure {
 /// `noise_floor` is the objective's rounding error at a value (see
 /// [`conditional_objective_rounding_floor`]). A step whose predicted reduction is below it cannot be
 /// judged by `rho`, so it is taken unevaluated with the radius left alone, exactly as
-/// [`backtracking_line_search`]'s noise step is, and the search stops (converged, flagged) once
+/// [`BacktrackingSearch`]'s noise step is, and the search stops (converged, flagged) once
 /// such a step no longer halves the gradient.
 ///
 /// `gradient_norm_of` is the norm the search stops on and reports (see [`SearchNorms`]). The
@@ -9611,7 +9691,7 @@ struct DampedNewtonSearchOutcome {
     iterations: usize,
     converged: bool,
     /// `converged` is `true` but the gradient norm is still above `tolerance`: the search stopped
-    /// because a noise-floor step (see [`backtracking_line_search`]) no longer halved it.
+    /// because a noise-floor step (see [`BacktrackingSearch`]) no longer halved it.
     stopped_at_noise_floor: bool,
     gradient_norm: Option<f64>,
     last_eval: Option<SubjectModeCarrier>,
@@ -9626,7 +9706,7 @@ struct DampedNewtonSearchFailure {
 }
 
 /// Standard Armijo sufficient-decrease constant (Nocedal & Wright §3.1) for
-/// [`backtracking_line_search`]'s accept condition.
+/// [`BacktrackingSearch`]'s accept condition.
 const DAMPED_NEWTON_ARMIJO_C1: f64 = 1e-4;
 
 /// Ceiling on the Levenberg-Marquardt damping [`damped_newton_eta_search`] carries across
@@ -9659,7 +9739,7 @@ const DAMPED_NEWTON_RADIUS_MAX: f64 = 100.0;
 /// the step also used most/all of the radius, grows the radius (the model was accurate and the
 /// radius was the binding constraint). Fixes issue #150: the previous per-call-fresh Gershgorin damping (see
 /// [`damped_newton_direction`]) combined with a bare `objective decreased at all` line-search
-/// accept rule (see [`backtracking_line_search`]) let `DampedNewton` accept a long run of
+/// accept rule (see [`BacktrackingSearch`]) let `DampedNewton` accept a long run of
 /// negligible-progress steps on stiff `generic_ode` surfaces, exhausting `eta_max_iterations`
 /// without ever reaching a stationary point on some seeds, while an unbounded full Newton step
 /// from other seeds could satisfy Armijo yet still travel far enough to break the next
@@ -9691,98 +9771,217 @@ fn damped_newton_eta_search<
     max_iterations: usize,
     norms: SearchNorms<'_>,
 ) -> std::result::Result<DampedNewtonSearchOutcome, DampedNewtonSearchFailure> {
-    let mut point = initial.to_vec();
-    let mut damping = 0.0_f64;
-    let mut radius = DAMPED_NEWTON_INITIAL_RADIUS;
-    let mut converged = false;
-    let mut iterations = 0;
-    let mut last_gradient_norm = None;
-    let mut last_eval: Option<SubjectModeCarrier> = None;
-    let mut stopped_at_noise_floor = false;
-    // Gradient norm at the point a noise-floor step was taken from, while the next gradient is
-    // still pending.
-    let mut pending_noise_step_from: Option<f64> = None;
-
-    for iteration in 0..max_iterations {
-        iterations = iteration + 1;
-        let (gradient, curvature, eval) = match gradient_curvature(&point) {
-            Ok(res) => res,
-            Err((error, error_kind)) => {
-                return Err(DampedNewtonSearchFailure {
-                    error,
-                    error_kind,
-                    iterations,
-                    point,
-                    gradient_norm: last_gradient_norm,
-                });
+    let mut search = DampedNewtonSearch::new(initial.to_vec(), tolerance, max_iterations);
+    loop {
+        match search.need() {
+            Some(ModePass::Curvature) => {
+                let read = gradient_curvature(search.at());
+                search.take_curvature(read, norms)?;
             }
+            Some(ModePass::Objective) => {
+                let value = objective(search.at());
+                search.take_objective(value, &noise_floor, norms)?;
+            }
+            None => return Ok(search.finish()),
+        }
+    }
+}
+
+/// The pass a conditional-mode search needs next, at its own [`DampedNewtonSearch::at`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ModePass {
+    /// The conditional objective alone.
+    Objective,
+    /// Its gradient and curvature.
+    Curvature,
+}
+
+/// [`damped_newton_eta_search`] as a machine that names the pass it needs next and takes its
+/// result. Every decision of the search is here, so a subject searched alone and many searched
+/// together, a pass of each at a time, take the same steps (issue #480).
+struct DampedNewtonSearch {
+    point: Vec<f64>,
+    tolerance: f64,
+    max_iterations: usize,
+    damping: f64,
+    radius: f64,
+    converged: bool,
+    iterations: usize,
+    last_gradient_norm: Option<f64>,
+    last_eval: Option<SubjectModeCarrier>,
+    stopped_at_noise_floor: bool,
+    /// Gradient norm at the point a noise-floor step was taken from, while the next gradient is
+    /// still pending.
+    pending_noise_step_from: Option<f64>,
+    stage: DampedNewtonStage,
+}
+
+enum DampedNewtonStage {
+    Curvature,
+    LineSearch(DampedNewtonStep),
+    Ended,
+}
+
+/// The step a line search is judging, with the local model that proposed it.
+struct DampedNewtonStep {
+    search: BacktrackingSearch,
+    gradient: Vec<f64>,
+    curvature: Vec<Vec<f64>>,
+    gradient_norm: f64,
+    capped: bool,
+}
+
+impl DampedNewtonSearch {
+    fn new(initial: Vec<f64>, tolerance: f64, max_iterations: usize) -> Self {
+        let mut search = Self {
+            point: initial,
+            tolerance,
+            max_iterations,
+            damping: 0.0,
+            radius: DAMPED_NEWTON_INITIAL_RADIUS,
+            converged: false,
+            iterations: 0,
+            last_gradient_norm: None,
+            last_eval: None,
+            stopped_at_noise_floor: false,
+            pending_noise_step_from: None,
+            stage: DampedNewtonStage::Ended,
+        };
+        search.next_iteration();
+        search
+    }
+
+    /// The pass the search needs, or `None` where it has ended.
+    fn need(&self) -> Option<ModePass> {
+        match &self.stage {
+            DampedNewtonStage::Curvature => Some(ModePass::Curvature),
+            DampedNewtonStage::LineSearch(_) => Some(ModePass::Objective),
+            DampedNewtonStage::Ended => None,
+        }
+    }
+
+    /// Where it needs it.
+    fn at(&self) -> &[f64] {
+        match &self.stage {
+            DampedNewtonStage::LineSearch(step) => step.search.at(),
+            DampedNewtonStage::Curvature | DampedNewtonStage::Ended => &self.point,
+        }
+    }
+
+    fn next_iteration(&mut self) {
+        self.stage = if self.iterations < self.max_iterations {
+            self.iterations += 1;
+            DampedNewtonStage::Curvature
+        } else {
+            DampedNewtonStage::Ended
+        };
+    }
+
+    fn failure(&mut self, error: MantraError, kind: SubjectErrorKind) -> DampedNewtonSearchFailure {
+        self.stage = DampedNewtonStage::Ended;
+        DampedNewtonSearchFailure {
+            error,
+            error_kind: kind,
+            iterations: self.iterations,
+            point: std::mem::take(&mut self.point),
+            gradient_norm: self.last_gradient_norm,
+        }
+    }
+
+    /// Takes the gradient and curvature at the point.
+    fn take_curvature(
+        &mut self,
+        read: GradientCurvatureResult,
+        norms: SearchNorms<'_>,
+    ) -> std::result::Result<(), DampedNewtonSearchFailure> {
+        // Ended, unless the end of this pass proposes a step.
+        self.stage = DampedNewtonStage::Ended;
+        let (gradient, curvature, eval) = match read {
+            Ok(read) => read,
+            Err((error, kind)) => return Err(self.failure(error, kind)),
         };
         if eval.is_some() {
-            last_eval = eval;
+            self.last_eval = eval;
         }
 
         let gradient_norm = (norms.gradient)(&gradient);
-        last_gradient_norm = Some(gradient_norm);
-        if gradient_norm <= tolerance {
-            converged = true;
-            break;
+        self.last_gradient_norm = Some(gradient_norm);
+        if gradient_norm <= self.tolerance {
+            self.converged = true;
+            return Ok(());
         }
         // A noise-floor step moved the point without an objective check. Gradients come from the
         // sensitivity equations and stay informative below the objective's resolution, so keep
         // stepping while the gradient at least halves, and stop (the mode is as precise as the
         // objective allows) once it does not.
-        if let Some(previous_norm) = pending_noise_step_from.take() {
+        if let Some(previous_norm) = self.pending_noise_step_from.take() {
             if gradient_norm >= 0.5 * previous_norm {
-                converged = true;
-                stopped_at_noise_floor = true;
-                break;
+                self.converged = true;
+                self.stopped_at_noise_floor = true;
+                return Ok(());
             }
         }
-        if damping > DAMPED_NEWTON_DAMPING_CEILING || radius <= DAMPED_NEWTON_RADIUS_MIN {
-            break;
+        if self.damping > DAMPED_NEWTON_DAMPING_CEILING || self.radius <= DAMPED_NEWTON_RADIUS_MIN {
+            return Ok(());
         }
 
-        let mut direction = match damped_newton_direction(&gradient, &curvature, &mut damping) {
-            Ok(dir) => dir,
-            Err(err) => {
-                return Err(DampedNewtonSearchFailure {
-                    error: err,
-                    error_kind: SubjectErrorKind::CurvatureSolveFailed,
-                    iterations,
-                    point,
-                    gradient_norm: Some(gradient_norm),
-                });
-            }
+        let mut direction = match damped_newton_direction(&gradient, &curvature, &mut self.damping)
+        {
+            Ok(direction) => direction,
+            Err(error) => return Err(self.failure(error, SubjectErrorKind::CurvatureSolveFailed)),
         };
         let direction_norm = (norms.step)(&direction);
-        let capped = direction_norm > radius;
+        let capped = direction_norm > self.radius;
         if capped && direction_norm > 0.0 {
-            let scale = radius / direction_norm;
+            let scale = self.radius / direction_norm;
             for component in &mut direction {
                 *component *= scale;
             }
         }
+        let step = if capped || self.damping > 0.0 {
+            SearchStep::Shortened
+        } else {
+            SearchStep::Newton
+        };
+        self.stage = DampedNewtonStage::LineSearch(DampedNewtonStep {
+            search: BacktrackingSearch::new(
+                self.point.clone(),
+                direction,
+                &gradient,
+                DAMPED_NEWTON_ARMIJO_C1,
+                step,
+            ),
+            gradient,
+            curvature,
+            gradient_norm,
+            capped,
+        });
+        Ok(())
+    }
 
-        match backtracking_line_search(
-            &objective,
-            &noise_floor,
-            &point,
-            &direction,
-            &gradient,
-            DAMPED_NEWTON_ARMIJO_C1,
-            if capped || damping > 0.0 {
-                SearchStep::Shortened
-            } else {
-                SearchStep::Newton
-            },
-        ) {
+    /// Takes the objective at the line search's point.
+    fn take_objective(
+        &mut self,
+        value: Result<f64>,
+        noise_floor: impl Fn(f64) -> f64,
+        norms: SearchNorms<'_>,
+    ) -> std::result::Result<(), DampedNewtonSearchFailure> {
+        let DampedNewtonStage::LineSearch(from) = &mut self.stage else {
+            unreachable!("the search asked for no objective");
+        };
+        let end = match from.search.advance(value, &noise_floor) {
+            Ok(None) => return Ok(()),
+            Ok(Some(end)) => end,
+            Err(error) => return Err(self.failure(error, SubjectErrorKind::LineSearchFailed)),
+        };
+        match end {
             // No objective was evaluated at the new point, so there is no actual reduction to
             // form `rho` from: leave the radius and damping alone.
-            Ok(Some(outcome)) if outcome.noise_step => {
-                pending_noise_step_from = Some(gradient_norm);
-                point = outcome.point;
+            Some(outcome) if outcome.noise_step => {
+                self.pending_noise_step_from = Some(from.gradient_norm);
+                self.point = outcome.point;
             }
-            Ok(Some(outcome)) => {
+            Some(outcome) => {
                 // Actual/predicted-reduction ratio for the step actually taken, against the raw
                 // (undamped) curvature — same quality signal `trust_region_eta_search` uses to
                 // grow/shrink its own radius, reused here to drive both the step-length radius
@@ -9792,18 +9991,17 @@ fn damped_newton_eta_search<
                 let step: Vec<f64> = outcome
                     .point
                     .iter()
-                    .zip(&point)
+                    .zip(&self.point)
                     .map(|(new, old)| new - old)
                     .collect();
                 let step_norm = (norms.step)(&step);
-                let dim = step.len();
-                let mut h_step = vec![0.0; dim];
-                for i in 0..dim {
-                    for j in 0..dim {
-                        h_step[i] += curvature[i][j] * step[j];
+                let mut h_step = vec![0.0; step.len()];
+                for (h, row) in h_step.iter_mut().zip(&from.curvature) {
+                    for (c, s) in row.iter().zip(&step) {
+                        *h += c * s;
                     }
                 }
-                let g_dot_step: f64 = gradient.iter().zip(&step).map(|(g, s)| g * s).sum();
+                let g_dot_step: f64 = from.gradient.iter().zip(&step).map(|(g, s)| g * s).sum();
                 let step_h_step: f64 = step.iter().zip(&h_step).map(|(s, hs)| s * hs).sum();
                 let pred_reduction = -g_dot_step - 0.5 * step_h_step;
                 let rho = agreement_ratio(
@@ -9814,8 +10012,8 @@ fn damped_newton_eta_search<
                 );
 
                 if rho < 0.25 {
-                    radius = (radius * 0.25).max(DAMPED_NEWTON_RADIUS_MIN);
-                    damping *= 10.0;
+                    self.radius = (self.radius * 0.25).max(DAMPED_NEWTON_RADIUS_MIN);
+                    self.damping *= 10.0;
                 } else if rho > 0.75 {
                     // Damping relaxes on every well-predicted step; only the radius growth is
                     // gated on the step having used the radius. Gating both on the radius left
@@ -9823,37 +10021,32 @@ fn damped_newton_eta_search<
                     // start (~1e4) permanently in place: the resulting tiny steps never reach
                     // 0.8 * radius, so damping never decayed and the search crept along at
                     // steepest-descent length until the iteration cap (issue #190).
-                    if capped || step_norm >= 0.8 * radius {
-                        radius = (radius * 2.0).min(DAMPED_NEWTON_RADIUS_MAX);
+                    if from.capped || step_norm >= 0.8 * self.radius {
+                        self.radius = (self.radius * 2.0).min(DAMPED_NEWTON_RADIUS_MAX);
                     }
-                    damping *= 0.1;
+                    self.damping *= 0.1;
                 }
-                point = outcome.point;
+                self.point = outcome.point;
             }
-            Ok(None) => {
-                radius = (radius * 0.25).max(DAMPED_NEWTON_RADIUS_MIN);
-                damping *= 10.0;
-            }
-            Err(err) => {
-                return Err(DampedNewtonSearchFailure {
-                    error: err,
-                    error_kind: SubjectErrorKind::LineSearchFailed,
-                    iterations,
-                    point,
-                    gradient_norm: Some(gradient_norm),
-                });
+            None => {
+                self.radius = (self.radius * 0.25).max(DAMPED_NEWTON_RADIUS_MIN);
+                self.damping *= 10.0;
             }
         }
+        self.next_iteration();
+        Ok(())
     }
 
-    Ok(DampedNewtonSearchOutcome {
-        point,
-        iterations,
-        converged,
-        stopped_at_noise_floor,
-        gradient_norm: last_gradient_norm,
-        last_eval,
-    })
+    fn finish(self) -> DampedNewtonSearchOutcome {
+        DampedNewtonSearchOutcome {
+            point: self.point,
+            iterations: self.iterations,
+            converged: self.converged,
+            stopped_at_noise_floor: self.stopped_at_noise_floor,
+            gradient_norm: self.last_gradient_norm,
+            last_eval: self.last_eval,
+        }
+    }
 }
 
 fn classify_subject_error(err: &MantraError) -> SubjectErrorKind {
