@@ -5,15 +5,17 @@
       "description": "What the device solved and what the host's threads did instead.",
       "properties": {
         "after_solves_seconds": {
+          "description": "As `before_solves_seconds`, of the passes over the device's answers.",
           "format": "double",
           "type": "number"
         },
         "before_solves_seconds": {
-          "description": "Wall seconds of the batches' passes before their solves, in them (`start_seconds` may\noverlap these) and after them.",
+          "description": "Seconds of the batches' passes on the host before their solves, summed over the batches that\nran at once (a sampler's chains), so more than passed where several did.",
           "format": "double",
           "type": "number"
         },
         "in_solves_seconds": {
+          "description": "Seconds in which at least one batch was at the device, each moment once however many waited:\nnever more than the command took. `start_seconds` may overlap it.",
           "format": "double",
           "type": "number"
         },

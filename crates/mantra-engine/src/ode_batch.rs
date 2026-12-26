@@ -29,6 +29,7 @@ pub mod records;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::lanes::recorded::{ScalarProgram, ScalarScratch};
@@ -881,7 +882,8 @@ pub struct OdeBatchReport {
     /// Items the engine solved, by reason.
     pub engine: BTreeMap<String, usize>,
     /// Wall seconds of the items' passes up to their first solve, of the back end, and of their
-    /// passes over its answers.
+    /// passes over its answers. Of batches that ran at once these are sums; [`Installed::report`]
+    /// counts the back end's by the clock.
     pub seconds: [f64; 3],
 }
 
@@ -1557,10 +1559,97 @@ fn leaves_in(schedule: &OdeSchedule, operation: usize, first: &[f64], entries: u
 
 type BatchKey = (TapeIdentity, GenericOdeSolverPolicy, OdeBatchOrder);
 
+/// The time in which at least one caller was inside, each moment once however many were.
+#[derive(Default)]
+struct BusyClock(Mutex<Busy>);
+
+#[derive(Default)]
+struct Busy {
+    inside: usize,
+    since: Option<Instant>,
+    before: Duration,
+}
+
+impl BusyClock {
+    fn during<R>(&self, work: impl FnOnce() -> R) -> R {
+        /// Leaves on a panic as well.
+        struct Inside<'a>(&'a BusyClock);
+        impl Drop for Inside<'_> {
+            fn drop(&mut self) {
+                let mut busy = self.0 .0.lock().expect("the busy clock");
+                busy.inside -= 1;
+                if busy.inside == 0 {
+                    let since = busy.since.take().expect("the first caller's start");
+                    busy.before += since.elapsed();
+                }
+            }
+        }
+        {
+            let mut busy = self.0.lock().expect("the busy clock");
+            busy.inside += 1;
+            busy.since.get_or_insert_with(Instant::now);
+        }
+        let _inside = Inside(self);
+        work()
+    }
+
+    fn seconds(&self) -> f64 {
+        let busy = self.0.lock().expect("the busy clock");
+        let now = busy.since.map_or(Duration::ZERO, |since| since.elapsed());
+        (busy.before + now).as_secs_f64()
+    }
+}
+
+/// A back end whose calls run on a clock. Its callers can be many at once (a sampler's chains), and
+/// the seconds each of them waits add up to more than passed.
+struct Clocked {
+    backend: Arc<dyn OdeBatchBackend>,
+    clock: BusyClock,
+}
+
+impl OdeBatchBackend for Clocked {
+    fn name(&self) -> String {
+        self.backend.name()
+    }
+
+    fn start_seconds(&self) -> f64 {
+        self.backend.start_seconds()
+    }
+
+    fn solve(
+        &self,
+        problem: &OdeBatchProblem,
+        lanes: &OdeLanes,
+    ) -> std::result::Result<Vec<LaneStates>, String> {
+        self.clock.during(|| self.backend.solve(problem, lanes))
+    }
+
+    fn score(
+        &self,
+        problem: &OdeBatchProblem,
+        scoring: &OdeScoring,
+        lanes: &OdeLanes,
+        records: &OdeRecords,
+    ) -> std::result::Result<Vec<LaneScore>, String> {
+        let score = || self.backend.score(problem, scoring, lanes, records);
+        self.clock.during(score)
+    }
+
+    fn sweep(
+        &self,
+        problem: &SweepProblem,
+        lanes: &SweepLanes,
+        records: &RecordCotangents<'_>,
+    ) -> std::result::Result<Vec<LaneSweep>, String> {
+        let sweep = || self.backend.sweep(problem, lanes, records);
+        self.clock.during(sweep)
+    }
+}
+
 /// A back end installed for the work of a run, with what it was asked and did. Reached as task
 /// context, so the work's own code names no device.
 pub struct Installed {
-    backend: Arc<dyn OdeBatchBackend>,
+    backend: Arc<Clocked>,
     /// One batch per right-hand side, solver options and order: their arms are kept across calls.
     batches: Mutex<Vec<(BatchKey, Arc<OdeBatch>)>>,
     /// Each gradient problem asked (issue #484), before it had arms and with those met so far.
@@ -1571,7 +1660,10 @@ pub struct Installed {
 impl Installed {
     pub fn new(backend: Arc<dyn OdeBatchBackend>) -> Arc<Self> {
         Arc::new(Self {
-            backend,
+            backend: Arc::new(Clocked {
+                backend,
+                clock: BusyClock::default(),
+            }),
             batches: Mutex::default(),
             sweeps: Mutex::default(),
             report: Mutex::default(),
@@ -1592,12 +1684,16 @@ impl Installed {
         self.backend.start_seconds()
     }
 
+    /// What the batches so far came to. The seconds before and after the back end's calls are summed
+    /// over the batches that ran at once; those in its calls count each moment once.
     pub fn report(&self) -> OdeBatchReport {
-        self.report.lock().expect("the report").clone()
+        let mut report = self.report.lock().expect("the report").clone();
+        report.seconds[1] = self.backend.clock.seconds();
+        report
     }
 
     pub(crate) fn backend(&self) -> Arc<dyn OdeBatchBackend> {
-        Arc::clone(&self.backend)
+        Arc::clone(&self.backend) as _
     }
 
     pub(crate) fn count(&self, report: &OdeBatchReport) {
@@ -1633,7 +1729,7 @@ impl Installed {
         if let Some((_, batch)) = known {
             return Ok(Arc::clone(batch));
         }
-        let backend = Arc::clone(&self.backend);
+        let backend = self.backend();
         let batch = Arc::new(OdeBatch::of_order(backend, plan, solver, order)?);
         if let Some(key) = key {
             batches.push((key, Arc::clone(&batch)));
@@ -1722,4 +1818,78 @@ pub fn takes(
 /// Whether a back end is installed for the running work.
 pub fn is_installed() -> bool {
     mantra_exec::context::<Installed>().is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Barrier;
+
+    const CALL: Duration = Duration::from_millis(200);
+
+    /// Holds each call for `CALL`, the first two until both are inside.
+    struct Slow(Barrier, Mutex<usize>);
+
+    impl OdeBatchBackend for Slow {
+        fn name(&self) -> String {
+            "slow".into()
+        }
+
+        fn solve(
+            &self,
+            _: &OdeBatchProblem,
+            _: &OdeLanes,
+        ) -> std::result::Result<Vec<LaneStates>, String> {
+            let call = {
+                let mut calls = self.1.lock().unwrap();
+                *calls += 1;
+                *calls
+            };
+            if call <= 2 {
+                self.0.wait();
+            }
+            std::thread::sleep(CALL);
+            Ok(Vec::new())
+        }
+    }
+
+    /// Two chains that wait for the device together pass one stretch of time, not two, and the time
+    /// between calls is nobody's.
+    #[test]
+    fn callers_at_once_do_not_make_the_device_s_seconds_exceed_the_elapsed_ones() {
+        let model = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../examples/models/friberg-myelosuppression/model.json"
+        );
+        let package = mantra_model::load_model_package(&std::fs::read(model).unwrap()).unwrap();
+        let plan = package.package.compile().unwrap();
+        let solver = GenericOdeSolverPolicy {
+            value_only: GenericOdeSolverMethod::Tsit45Jet,
+            ..GenericOdeSolverPolicy::default()
+        };
+        let problem = problem(&plan, &solver, OdeBatchOrder::Value).unwrap();
+        let installed = Installed::new(Arc::new(Slow(Barrier::new(2), Mutex::new(0))));
+        let ask = || {
+            let answer = installed.backend().solve(&problem, &OdeLanes::default());
+            assert_eq!(answer, Ok(Vec::new()));
+        };
+        let elapsed = Instant::now();
+        std::thread::scope(|threads| {
+            threads.spawn(ask);
+            threads.spawn(ask);
+        });
+        let together = installed.report().seconds[1];
+        let passed = elapsed.elapsed().as_secs_f64();
+        assert!(together <= passed, "{together} s of {passed} s");
+        assert!(together >= CALL.as_secs_f64(), "{together} s");
+        std::thread::sleep(CALL);
+        ask();
+        let after = installed.report().seconds[1];
+        let passed = elapsed.elapsed().as_secs_f64();
+        assert!(after >= together + CALL.as_secs_f64(), "{after} s");
+        assert!(
+            after <= passed - CALL.as_secs_f64(),
+            "{after} s of {passed} s"
+        );
+    }
 }

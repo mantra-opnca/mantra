@@ -85,10 +85,13 @@ pub struct DeviceOutcome {
     pub record_sets_checked: u64,
     /// Seconds of starting the device and compiling for it.
     pub start_seconds: f64,
-    /// Wall seconds of the batches' passes before their solves, in them (`start_seconds` may
-    /// overlap these) and after them.
+    /// Seconds of the batches' passes on the host before their solves, summed over the batches that
+    /// ran at once (a sampler's chains), so more than passed where several did.
     pub before_solves_seconds: f64,
+    /// Seconds in which at least one batch was at the device, each moment once however many waited:
+    /// never more than the command took. `start_seconds` may overlap it.
     pub in_solves_seconds: f64,
+    /// As `before_solves_seconds`, of the passes over the device's answers.
     pub after_solves_seconds: f64,
 }
 
