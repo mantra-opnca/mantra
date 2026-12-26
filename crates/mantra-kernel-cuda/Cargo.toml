@@ -22,6 +22,7 @@ mantra-data = { path = "../mantra-data" }
 mantra-fit = { path = "../mantra-fit" }
 serde_json.workspace = true
 mantra-qsp = { path = "../mantra-qsp" }
+mantra-kernel-jit = { path = "../mantra-kernel-jit" }
 mantra-postre = { path = "../mantra-postre" }
 mantra-types = { path = "../mantra-types" }
 mantra-explore = { path = "../mantra-explore" }
