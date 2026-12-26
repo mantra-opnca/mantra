@@ -767,8 +767,9 @@ gradient on the same stepper to rounding, at any solver tolerance.
   ...}`, and `gradient_realization: contracted_adjoint` for a plan with networks. It is the same bits
   at every thread count. It is never chosen automatically, never a fallback, and a forward fit keeps
   its bytes.
-- **Who reads it.** `bfgs`, `lbfgs` and `rtr`, and a population search polished by one, under
-  `LaplaceContinuous`. `rtr` also steps on its Hessian (below). The default uncertainty report, which
+- **Who reads it.** `bfgs`, `lbfgs`, `rbfgs` and `rtr`, and a population search polished by one, under
+  `LaplaceContinuous`. `rtr`, its conventional step included, also steps on its Hessian (below);
+  `rbfgs` keeps its expected-information metric, which reads no gradient of the objective. The default uncertainty report, which
   is conditional on a network's weights, still reads the forward closure's Hessian;
   `network_weights: included` reads this one where a weight is free.
 - **The Hessian.** `mantra-information`'s `PopulationContractedCurvature` runs the gradient's own
