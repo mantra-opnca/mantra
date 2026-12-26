@@ -605,6 +605,9 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   from one has been measured. On the two example models of 24 subjects each, with two chains, every
   such run ended later with the device than without (a bit check, not a timing study).
 
+What is not built (Laplace fits, stiff models) and how to pick it up is in
+[`docs/accelerator-followup/`](accelerator-followup/README.md).
+
 `mantra-kernel-cuda` is the one crate that depends on a device runtime, under the same fence as
 the code generator. NVIDIA devices only: nothing here is a portable device path.
 
