@@ -117,10 +117,21 @@ Seconds are the faster of two runs.
 | qsp-ligand-receptor-signal | cohort | 1 | 50,000 | 6.95 | 8.17 | 0.85 | 0.90 | 1.05 | 250,000 | 0 |
 <!-- cells:end -->
 
+## What a first run costs
+
+Seconds of the device's start and compilation in the smoke cells: the first run of each, begun with an
+empty store of compiled kernels, and the second, which finds them there. A model's later workloads can
+reuse what its earlier ones compiled.
+
+<!-- starts:start -->
+<!-- starts:end -->
+
 **What it does not show.** The device runs explicit steppers on value solves only, so both arms name
 `tsit45_jet`; the default stepper (`bdf`) is refused there and is not compared. Another card, host or model
 may cross elsewhere.
 
-To run it: `crossover.py --mantra BIN --models DIRS --work DIR --out ROWS --protocol protocol.json --mode
-full` on a host with a CUDA device (28 minutes there), then `validation/scripts/render_accelerator_g3.py
-. --rows ROWS --environment FILE` here. `neural_case.py` writes the two networks.
+To run it, on a host with a CUDA device and NVRTC 12.9, with `neural_case.py` having written the two
+networks and `CUDA_CACHE_PATH` naming a new empty folder: `crossover.py --mantra BIN --models DIRS --work
+DIR --out SMOKE --protocol protocol.json --mode smoke`, then the same with `--mode full` and another
+`--out`. Then `validation/scripts/render_accelerator_g3.py . --rows ROWS --smoke SMOKE --environment FILE`
+here.

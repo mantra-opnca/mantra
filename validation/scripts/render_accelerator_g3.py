@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""The device crossover study's report and page (issues #425 and #88).
+"""The device crossover study's report and page (issues #425, #88 and #480).
 
-`--rows FILE --environment FILE` builds `reports/crossover.json` from the rows `crossover.py` wrote on
-the CUDA host: it refuses a cell the protocol does not declare, a missing one, and a cell whose two arms
-gave different bytes. Without them it renders the page from the report; `--check` writes nothing and
-fails when the page is out of date or the report was made under another protocol.
+`--rows FILE --smoke FILE --environment FILE` builds `reports/crossover.json` from the full and the smoke
+rows `crossover.py` wrote on the CUDA host. It refuses a cell the protocol does not declare, a missing
+one, a cell whose two arms gave different bytes, a device arm that solved nothing there, a row of a run
+without a device (`--stand-in`) and another compiler than the declared one. Of the smoke rows it keeps
+the starts alone, with an empty store of compiled kernels and with a filled one. Without them it renders
+the page from the report; `--check` writes nothing and fails when the page is out of date or the report
+was made under another protocol.
 
-    python3 validation/scripts/render_accelerator_g3.py [ROOT] [--check | --rows FILE --environment FILE]
+    python3 validation/scripts/render_accelerator_g3.py [ROOT]
+        [--check | --rows FILE --smoke FILE --environment FILE]
 """
 
 import argparse
@@ -16,6 +20,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "accelerator_g3"))
+from crossover import declared, items  # noqa: E402
 from readme_blocks import render, table  # noqa: E402
 
 COMMAND = "python3 validation/scripts/render_accelerator_g3.py"
@@ -27,25 +33,40 @@ def digest(protocol):
     return hashlib.sha256(protocol.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
-def declared(protocol):
-    return [(b["case"], b["workload"], s, d) for b in protocol["full"] for s, d in b["cells"]]
-
-
-def build(protocol_path, rows_path, environment_path):
-    protocol = json.loads(protocol_path.read_text())
-    rows = [json.loads(line) for line in rows_path.read_text().splitlines() if line.strip()]
-    keys = [tuple(row[k] for k in KEY) for row in rows]
-    cells = declared(protocol)
+def read_rows(path, protocol, mode):
+    """The rows of one mode in the protocol's order, or the reason they are not a recorded run."""
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    keys, cells = [tuple(row[k] for k in KEY) for row in rows], declared(protocol, mode)
     if sorted(keys) != sorted(cells):
-        raise SystemExit(f"not the declared cells: missing {sorted(set(cells) - set(keys))}, "
+        raise SystemExit(f"{mode}: not the declared cells: missing {sorted(set(cells) - set(keys))}, "
                          f"undeclared {sorted(set(keys) - set(cells))}, or a cell twice")
-    different = [key for key, row in zip(keys, rows) if row["same_bytes"] is False
-                 or (row["same_bytes"] is None and row["warm_ratio"] is not None)]
-    if different:
-        raise SystemExit(f"the two arms differ or were not compared, which fails the study: {different}")
+    for key, row in zip(keys, rows):
+        if "stand_in" in row:
+            raise SystemExit(f"{mode}: {key} was run without a device")
+        if row["same_bytes"] is False or (row["same_bytes"] is None and ended(row)):
+            raise SystemExit(f"{mode}: the two arms differ or were not compared, which fails the study: {key}")
+        if ended(row):
+            if not row["cuda"].get("solved"):
+                raise SystemExit(f"{mode}: the device solved nothing: {key}")
+            if row["cuda"].get("compiler") != protocol["compiler"]:
+                raise SystemExit(f"{mode}: compiled by NVRTC {row['cuda'].get('compiler')}, "
+                                 f"not {protocol['compiler']}: {key}")
     rows.sort(key=lambda row: cells.index(tuple(row[k] for k in KEY)))
+    return rows
+
+
+def ended(row):
+    return row["warm_ratio"] is not None
+
+
+def build(protocol_path, rows_path, smoke_path, environment_path):
+    protocol = json.loads(protocol_path.read_text())
+    starts = [{"case": row["case"], "workload": row["workload"],
+               "start_seconds": row["cuda"]["all_start_seconds"]}
+              for row in read_rows(smoke_path, protocol, "smoke")]
     return {"study": protocol["id"], "protocol_sha256": digest(protocol_path),
-            "environment": json.loads(environment_path.read_text()), "rows": rows}
+            "environment": json.loads(environment_path.read_text()), "starts": starts,
+            "rows": read_rows(rows_path, protocol, "full")}
 
 
 def groups(rows):
@@ -55,21 +76,21 @@ def groups(rows):
     return held
 
 
+def size(row):
+    return items(row["workload"], row["subjects"], row["draws"])
+
+
 def crossover(rows):
-    """The fewest items at which the device is faster by the declared rule, with every larger cell
-    faster too."""
-    found = None
-    for row in sorted(rows, key=lambda r: r["subjects"] * r["draws"], reverse=True):
-        if row["warm_ratio"] is None or row["warm_ratio"] < FASTER:
-            break
-        found = row["subjects"] * row["draws"]
-    return found
+    """The fewest items at which the device is faster by the declared rule, with every other cell of
+    as many items or more faster too."""
+    slow = [size(row) for row in rows if not ended(row) or row["warm_ratio"] < FASTER]
+    return min((size(row) for row in rows if size(row) > max(slow, default=0)), default=None)
 
 
 def opening(rows):
     """The most that opening the device can have taken, in any cell: it comes before the phases the
     binary times, and is the same step in every process, so no whole run less its phases is shorter."""
-    return min(row["cuda"]["seconds"] - sum(row["cuda"]["phase_seconds"]) for row in rows)
+    return min(row["cuda"]["seconds"] - sum(row["cuda"]["phase_seconds"]) for row in rows if ended(row))
 
 
 def bound(row, opened):
@@ -82,38 +103,36 @@ def bound(row, opened):
     return row["off"]["seconds"] / (warm - min(solves, warm - before - after))
 
 
-def verify(rows, held):
-    """What the page says in words."""
-    assert all(row["same_bytes"] and row["warm_ratio"] is not None for row in rows)
-    assert sum(sum(row["cuda"].get("engine", {}).values()) for row in rows) == 1
-    at = {key: crossover(cells) for key, cells in held.items()}
-    importance = {case: at[case, "importance"] for case, workload in held if workload == "importance"}
-    assert importance == {"friberg-myelosuppression": 32768, "indirect-response-type-1": 262144,
-                          "neural-w4": 262144, "neural-w32": 32768}
-    assert at["friberg-myelosuppression", "simulate"] == 32768
-    assert at["indirect-response-type-1", "simulate"] is None
-    assert at["tolerance-moderator", "npag"] == 16384
-    best = max(rows, key=lambda row: row["warm_ratio"])
-    assert (best["case"], best["subjects"], best["draws"]) == ("friberg-myelosuppression", 32, 16384)
-    assert 7 < best["warm_ratio"] < 8
+def verify(report, protocol):
+    """What must hold whatever the times are. The assertions on what the page says in words belong
+    here too, and are written with those words from the recorded report."""
+    rows = report["rows"]
+    assert [tuple(row[k] for k in KEY) for row in rows] == declared(protocol, "full")
+    assert [(s["case"], s["workload"]) for s in report["starts"]] == [
+        (case, workload) for case, workload, _, _ in declared(protocol, "smoke")]
     for row in rows:
-        if row["workload"] in ("cohort", "importance-em"):
-            assert row["warm_ratio"] < 1
-        if row["case"].startswith("neural") and row["subjects"] * row["draws"] == 256:
-            assert row["warm_ratio"] < 1.05
-    # What a faster device could change.
-    opened = opening(rows)
-    crossing = [row for row in rows if row["warm_ratio"] < FASTER <= bound(row, opened)]
-    assert len(crossing) == 10
-    long = [row for row in crossing if row["off"]["seconds"] > 2.2]
-    assert [(row["case"], row["subjects"], row["draws"]) for row in long] == [("neural-w4", 2048, 64)]
-    for row in rows:
-        items = row["subjects"] * row["draws"]
-        if (row["workload"] in ("cohort", "importance-em")
-                or (row["case"], row["workload"]) == ("indirect-response-type-1", "simulate")
-                and items > 2048 or row["case"] == "neural-w32" and items < 32768):
-            assert bound(row, opened) < 1.7
-    assert max(bound(row, opened) / row["warm_ratio"] for row in rows if row["warm_ratio"] >= FASTER) < 2.5
+        assert row["items"] == size(row) > 0
+        for device in ("off", "cuda"):
+            assert "failure" in row[device] or len(row[device]["all_seconds"]) == protocol["repeats"]
+        assert ended(row) == (not any("failure" in row[device] for device in ("off", "cuda")))
+        if ended(row):
+            arm = row["cuda"]
+            assert row["same_bytes"] is True
+            assert arm["compiler"] == protocol["compiler"]
+            assert 0 < arm["solved"] <= arm["items"]
+            assert arm["items"] - arm["solved"] == sum(arm.get("engine", {}).values())
+            assert row["cold_ratio"] <= row["warm_ratio"] <= bound(row, opening(rows)) * (1 + 1e-9)
+
+
+CLASSES = ((16, "o", "up to 16 items a subject"), (256, "s", "17 to 256"), (2048, "^", "257 to 2,048"),
+           (float("inf"), "v", "over 2,048"))
+
+
+def mark(row):
+    """The marker of a cell: its items a subject, or a diamond where nothing is a subject."""
+    if row["case"].startswith("qsp-"):
+        return "D"
+    return next(shape for most, shape, _ in CLASSES if size(row) / row["subjects"] <= most)
 
 
 def figure(held, path):
@@ -124,32 +143,42 @@ def figure(held, path):
     from matplotlib.ticker import FuncFormatter, NullFormatter
     import dashboard_style as style
     style.use()
-    shapes = ((64, "o", "64 draws a subject"), (1024, "s", "1,024 draws"), (16384, "^", "16,384 draws"),
-              (None, "D", "candidates"))
-    drawing, axes = plt.subplots(3, 3, figsize=(10.5, 8.6), sharex=True, sharey=True)
-    for axis, ((case, workload), rows) in zip(axes.flat, held.items()):
+    rows = [row for cells in held.values() for row in cells]
+    ratios = [row["warm_ratio"] for row in rows if ended(row)]
+    low, high = min(0.5, min(ratios)) / 1.4, max(4, max(ratios)) * 1.4
+    columns = 4
+    lines = -(-len(held) // columns)
+    drawing, axes = plt.subplots(lines, columns, figsize=(12, 2.35 * lines + 1), sharex=True, sharey=True,
+                                 layout="constrained")
+    for axis in axes.flat[len(held):]:
+        axis.set_axis_off()
+    for axis, ((case, workload), cells) in zip(axes.flat, held.items()):
         axis.axhline(FASTER, color=style.TEXT_LIGHT, linewidth=1, linestyle="--")
         axis.axhline(1, color=style.TEXT_MUTED, linewidth=0.8)
-        for draws, shape, _ in shapes:
-            chosen = [r for r in rows if (None if workload == "cohort" else r["draws"]) == draws]
-            axis.plot([r["subjects"] * r["draws"] for r in chosen], [r["warm_ratio"] for r in chosen],
-                      shape, color=style.TEAL, markersize=8, markeredgecolor=style.BG_CARD)
+        for row in cells:
+            if ended(row):
+                axis.plot(size(row), row["warm_ratio"], mark(row), color=style.TEAL, markersize=8,
+                          markeredgecolor=style.BG_CARD)
+            else:
+                axis.plot(size(row), low * 1.2, "x", color=style.TEXT_MUTED, markersize=8)
         axis.set_xscale("log")
         axis.set_yscale("log")
-        axis.set_yticks([1, 2, 4, 8])
+        axis.set_yticks([2.0 ** k for k in range(-4, 6) if low <= 2.0 ** k <= high])
         axis.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}x"))
         axis.yaxis.set_minor_formatter(NullFormatter())
-        axis.set_ylim(0.7, 10)
+        axis.set_ylim(low, high)
         axis.grid(True)
-        axis.set_title(f"{case}\n{workload}", fontsize=10, loc="left")
-    drawing.supxlabel("items (subjects x draws, or candidates)", color=style.TEXT_MUTED, fontsize=10)
+        axis.set_title(f"{workload}\n{case}", fontsize=9, loc="left")
+    drawing.supxlabel("items (as the page counts them for each workload)", color=style.TEXT_MUTED, fontsize=10)
     drawing.supylabel("host seconds over device seconds, start left out", color=style.TEXT_MUTED,
                       fontsize=10)
+    shapes = [(shape, label) for _, shape, label in CLASSES] + [("D", "candidates, no subjects")]
     marks = [Line2D([], [], marker=shape, linestyle="", color=style.TEAL, markersize=8, label=label)
-             for _, shape, label in shapes]
+             for shape, label in shapes if any(ended(row) and mark(row) == shape for row in rows)]
+    if not all(ended(row) for row in rows):
+        marks.append(Line2D([], [], marker="x", linestyle="", color=style.TEXT_MUTED, label="no ratio"))
     marks.append(Line2D([], [], color=style.TEXT_LIGHT, linestyle="--", label="2x, the declared line"))
-    drawing.legend(handles=marks, loc="upper center", ncols=5, fontsize=9, frameon=False)
-    drawing.tight_layout(rect=(0.01, 0.01, 1, 0.95))
+    drawing.legend(handles=marks, loc="outside upper center", ncols=len(marks), fontsize=9, frameon=False)
     path.parent.mkdir(exist_ok=True)
     drawing.savefig(path, dpi=130)
 
@@ -167,43 +196,49 @@ def main():
     parser.add_argument("root", nargs="?", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--rows", type=Path)
+    parser.add_argument("--smoke", type=Path)
     parser.add_argument("--environment", type=Path)
     args = parser.parse_args()
     folder = args.root / "validation/accelerator_g3"
     path = folder / "reports/crossover.json"
-    if (args.rows is None) != (args.environment is None) or (args.rows and args.check):
-        parser.error("--rows and --environment go together, without --check")
+    given = [args.rows, args.smoke, args.environment]
+    if any(given) and (not all(given) or args.check):
+        parser.error("--rows, --smoke and --environment go together, without --check")
     if args.rows:
         path.parent.mkdir(exist_ok=True)
-        report = build(folder / "protocol.json", args.rows, args.environment)
+        report = build(folder / "protocol.json", *given)
         path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     report = json.loads(path.read_text())
     if report["protocol_sha256"] != digest(folder / "protocol.json"):
         raise SystemExit("the report was made under another protocol")
     held = groups(report["rows"])
-    verify(report["rows"], held)
+    verify(report, json.loads((folder / "protocol.json").read_text()))
     if not args.check:
         figure(held, folder / "assets/crossover.png")
     opened = opening(report["rows"])
-    cells = [[row["case"], row["workload"], row["subjects"], f"{row['draws']:,}",
+    cells = [[row["case"], row["workload"], row["subjects"], f"{row['draws']:,}", f"{size(row):,}",
               seconds(row["off"]), seconds(row["cuda"]), ratio(row["cold_ratio"]),
-              ratio(row["warm_ratio"]), ratio(None if row["warm_ratio"] is None else bound(row, opened)), f"{row['cuda'].get('solved', 0):,}",
-              f"{sum(row['cuda'].get('engine', {}).values()):,}"]
+              ratio(row["warm_ratio"]), ratio(bound(row, opened) if ended(row) else None),
+              f"{row['cuda'].get('solved', 0):,}", f"{sum(row['cuda'].get('engine', {}).values()):,}"]
              for rows in held.values() for row in rows]
     summary = []
     for (case, workload), rows in held.items():
-        at, ended = crossover(rows), [r["warm_ratio"] for r in rows if r["warm_ratio"] is not None]
+        at, ratios = crossover(rows), [r["warm_ratio"] for r in rows if ended(r)]
         summary.append([case, workload, f"{at:,}" if at else "none",
-                        f"{min(ended):.2f} to {max(ended):.2f}" if ended else "none",
-                        sum(r["warm_ratio"] is None for r in rows)])
+                        f"{min(ratios):.2f} to {max(ratios):.2f}" if ratios else "none",
+                        sum(not ended(r) for r in rows)])
     environment = [[name, value] for name, value in report["environment"].items()]
+    starts = [[s["case"], s["workload"], *("none" if t is None else f"{t:.1f}" for t in s["start_seconds"])]
+              for s in report["starts"]]
     render(folder / "README.md", {
+        "starts": table(["model", "workload", "first run", "second run"], [":---", ":---", "---:", "---:"],
+                        starts),
         "environment": table(["", ""], ["---", "---"], environment),
         "crossover": table(["model", "workload", "faster from (items)", "warm ratios", "cells with no ratio"],
                            [":---", ":---", "---:", "---:", "---:"], summary),
-        "cells": table(["model", "workload", "subjects", "draws", "host s", "device s", "cold ratio",
+        "cells": table(["model", "workload", "subjects", "draws", "items", "host s", "device s", "cold ratio",
                         "warm ratio", "at most, solves free", "solved on the device", "left to the engine"],
-                       [":---", ":---"] + ["---:"] * 9, cells)}, args.check, COMMAND)
+                       [":---", ":---"] + ["---:"] * 10, cells)}, args.check, COMMAND)
 
 
 if __name__ == "__main__":
