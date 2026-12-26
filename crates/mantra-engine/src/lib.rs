@@ -95,6 +95,7 @@ mod rodas4;
 mod rodas4_jet;
 mod rodas4_jet_primal;
 mod rodas4_jet_sparse;
+mod rodas4_static;
 pub mod sde_kalman;
 pub mod sde_simulation;
 mod second_order_pass;

@@ -169,9 +169,9 @@ fn kisao(solver: &GenericOdeSolverPolicy, exponential: bool) -> (&'static str, &
     }
     match solver.value_only {
         GenericOdeSolverMethod::Bdf => ("KISAO:0000288", "backward differentiation formula"),
-        GenericOdeSolverMethod::Rodas4 | GenericOdeSolverMethod::Rodas4Jet => {
-            ("KISAO:0000033", "Rosenbrock method")
-        }
+        GenericOdeSolverMethod::Rodas4
+        | GenericOdeSolverMethod::Rodas4Jet
+        | GenericOdeSolverMethod::Rodas4StaticBdf => ("KISAO:0000033", "Rosenbrock method"),
         GenericOdeSolverMethod::Tsit45
         | GenericOdeSolverMethod::Tsit45Jet
         | GenericOdeSolverMethod::Vern7Jet => ("KISAO:0000302", "embedded Runge-Kutta method"),

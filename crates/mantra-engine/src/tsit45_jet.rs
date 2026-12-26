@@ -270,7 +270,13 @@ impl ExplicitPair {
         match method {
             M::Tsit45Jet => Some(Self::Tsit5),
             M::Vern7Jet => Some(Self::Vern7),
-            M::Bdf | M::Auto | M::Tsit45 | M::Esdirk34 | M::Rodas4 | M::Rodas4Jet => None,
+            M::Bdf
+            | M::Auto
+            | M::Tsit45
+            | M::Esdirk34
+            | M::Rodas4
+            | M::Rodas4Jet
+            | M::Rodas4StaticBdf => None,
         }
     }
 

@@ -882,6 +882,41 @@ dense solve under each implicit method, the adjoint included, and holds `auto`'s
 structure. Its cost against dense is measured with the optimizer benchmarks. Until then, no
 speedup is claimed.
 
+## The fixed elimination order (issue #483, research)
+
+`--generic-ode-solver-value-only rodas4_static_bdf` is a declared method for value-only solves of a
+`generic_ode`. It takes `rodas4_jet`'s steps (its tableau, step control and record timeline, from
+the same code) and differs in two things (`mantra-engine`'s `rodas4_static.rs`):
+
+- **One elimination order.** Every stage matrix `I / (h d) - J` is eliminated in one order chosen
+  once from the pattern of `J`, by symmetric minimum degree with ties to the lowest position. No
+  rows are exchanged, so every solve of a model does the same operations in the same order. Where
+  recorded programs are in force (the `mantra` binary) the elimination runs as one, recorded from
+  the plain form and holding its bits.
+- **`bdf` for a solve that gives up.** A solve ends without a result where a pivot is refused, the
+  step falls below its least size, too many steps are rejected or the step budget runs out. `bdf`
+  then solves it from its start at the declared tolerances. This is part of the declared method,
+  not a silent fallback: the solves handed over are counted by reason on stderr and in the outcome
+  record (`static_order`), with a warning where they are more than half. Where `bdf` fails too, the
+  error names both.
+
+A pivot `v` begins as `d - g`, the shift less the Jacobian's diagonal entry, and the elimination
+takes terms from it whose sizes sum to `o`. It is accepted where `|v| > 1e-6 (d + |g| + o)` and
+`|d - g| >= 1e-6 o`. The test is a safeguard: a constructed two-state matrix shows a wrong answer
+that it prevents, but no model has been found where a solve is wrong without it. In the strong
+feedback systems tried it refused pivots of solves that were accurate with the test off, which
+costs time and changes no answer beyond the tolerance.
+
+**Its error at a tolerance is not `bdf`'s at the same one.** On the systems measured, the error of
+`bdf` at its default `rtol` of `1e-8` was reached at an `rtol` between `5e-8` and `3e-7`, depending
+on the system. A comparison of speed has to say at which error it was made.
+
+It is refused by name at every derivative order, and for a plan with delayed states, algebraic
+variables, process noise, transit dosing, model events, processed values, smooth covariates or
+dynamics that read time. A component the matrix exponential solves does not use it. The results are
+the same bits on any number of threads (`tests/rodas4_static_bdf.rs`). It is never chosen
+automatically.
+
 ## A Laplace fit's cost at the same bits (issue #434)
 
 Every change below is on by default and leaves every result's bits as they were;

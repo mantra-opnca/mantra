@@ -786,3 +786,27 @@ fn a_linear_field_runs_on_the_matrix_exponential_and_agrees_with_the_integrator(
         assert!((a - b).abs() < 1e-9, "{a} vs {b}");
     }
 }
+
+/// A field is an ordinary `generic_ode` to `rodas4_static_bdf` (issue #483): a nonlinear one's
+/// values are a tight `bdf`'s.
+#[test]
+fn a_field_under_the_fixed_elimination_order_is_a_tight_bdfs() {
+    let spec = Spec {
+        reaction: Some(michaelis_menten()),
+        parameters: vec![
+            parameter("D", "cm2/h", DIFFUSIVITY, "structural", "positive"),
+            parameter("VMAX", "mg/L/h", VMAX, "structural", "positive"),
+            parameter("KM", "mg/L", KM, "structural", "positive"),
+        ],
+        ..base(32)
+    };
+    let mut fixed_order = solver(GenericOdeSolverMethod::Rodas4StaticBdf, 1e-9, 1e-12);
+    fixed_order.first_order = GenericOdeSolverMethod::Bdf;
+    let (values_of, reference) = (
+        values(&spec, &TIMES, fixed_order),
+        values(&spec, &TIMES, tight()),
+    );
+    for (ours, exact) in values_of.iter().flatten().zip(reference.iter().flatten()) {
+        assert!((ours - exact).abs() < 1e-7, "{ours} against {exact}");
+    }
+}

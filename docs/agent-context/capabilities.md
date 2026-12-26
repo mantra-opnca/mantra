@@ -319,6 +319,12 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   (`mode_search.rs`) is the entry for the mode searches of many points and subjects, a pass at a
   time and bit for bit: SIR's candidates and a surface bank's points use it too. Where it is faster is measured, not assumed
   (`validation/accelerator_g3/`); nothing turns it on by itself.
+- Issue #483, `rodas4_static_bdf` (research, declared, `docs/execution-contract.md` "The fixed
+  elimination order"): value-only solves by `rodas4_jet`'s steps with every stage matrix eliminated
+  in one order and no row exchanges, and `bdf` for a solve that gives up, counted by reason
+  (`telemetry`'s `static_order`, the outcome record). One generic elimination (`rodas4_static.rs`)
+  is the processor's form and, recorded, the program; never write a second. Its error at a
+  tolerance is not `bdf`'s at the same one: say so beside every ratio.
 - Issue #425, mode searches and sensitivities: every pass of a conditional-mode search
   (`SubjectModeSensitivities`) and every first-order sensitivity read
   (`kernel_program::simulate_subject_with_sensitivities`) run through subject programs where the

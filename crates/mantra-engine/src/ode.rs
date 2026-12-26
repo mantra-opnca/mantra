@@ -2366,6 +2366,79 @@ fn rodas4_jet_directional_unsupported() -> MantraError {
     )
 }
 
+/// `GenericOdeSolverMethod::Rodas4StaticBdf` (issue #483) is a value-only method.
+fn rodas4_static_value_only() -> MantraError {
+    MantraError::Unsupported(
+        "rodas4_static_bdf solves values only (`--generic-ode-solver-value-only`); select another \
+         method for the first-, second- and higher-order solves"
+            .into(),
+    )
+}
+
+/// Why `rodas4_static_bdf` does not solve this plan (issue #483), decided from the plan and never
+/// from a solve: its programs are functions of the state alone, between events the data place.
+fn refuse_static_order(
+    ode: &CompiledOdeComponent,
+    plan: &ExecutableModelPlan,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    watched: bool,
+) -> Result<()> {
+    let why = if plan.has_delays() {
+        "delayed states"
+    } else if ode.algebraic.is_some() {
+        "algebraic variables"
+    } else if ode.process_noise.is_some() {
+        "process noise"
+    } else if !matches!(ode.dosing, CompiledGenericOdeDosing::Direct { .. }) {
+        "a transit input"
+    } else if !plan.model_events.is_empty() || watched {
+        "events located inside the solve"
+    } else if !plan.processed.is_empty() {
+        "processed values"
+    } else if !smooth.is_empty() || plan.dynamics_read_time() {
+        "dynamics that read time (a clock, a smooth covariate, or a dose input the model times)"
+    } else {
+        return Ok(());
+    };
+    Err(MantraError::Unsupported(format!(
+        "rodas4_static_bdf does not solve a model with {why}; select bdf or another method for \
+         --generic-ode-solver-value-only"
+    )))
+}
+
+/// One solve of `rodas4_static_bdf`: the fixed-order Rodas4 solve, and `bdf` from the same start
+/// where that gives up, as the method declares. A failure of any other kind (an error of the
+/// right-hand side, say) is not a reason to try again and propagates.
+fn solve_static_order<T>(
+    fixed_order: impl FnOnce() -> Result<T>,
+    from_the_start: impl FnOnce(GenericOdeSolverMethod) -> Result<T>,
+) -> Result<T> {
+    use crate::telemetry::StaticOrderReturn as Return;
+    use mantra_types::OdeSolverFailureKind as Kind;
+    let attempt = fixed_order();
+    let reason = match &attempt {
+        Err(MantraError::OdeSolverFailure { kind, .. }) => match kind {
+            Kind::SingularStageMatrix => Some(Return::Pivot),
+            Kind::MinimumStepSizeReached => Some(Return::StepSize),
+            Kind::NonlinearSolverDiverged => Some(Return::Rejections),
+            Kind::StepBudgetExceeded => Some(Return::StepBudget),
+            Kind::NonFiniteState | Kind::Other => None,
+        },
+        _ => None,
+    };
+    crate::telemetry::record_static_order_solve(reason);
+    let (Err(first), Some(_)) = (&attempt, reason) else {
+        return attempt;
+    };
+    from_the_start(GenericOdeSolverMethod::Bdf).map_err(|error| match error {
+        MantraError::OdeSolverFailure { kind, message } => MantraError::OdeSolverFailure {
+            kind,
+            message: format!("{message} (bdf, to which rodas4_static_bdf returned after: {first})"),
+        },
+        other => other,
+    })
+}
+
 /// What one `generic_ode` integrator solve runs under beyond its method: the policy's tolerances
 /// (which it dereferences to) and whether the declared affine split is in force (issue #437,
 /// `GenericOdeBackendChoice::AffineSplit`), which the explicit jet steppers alone run.
@@ -2390,6 +2463,11 @@ impl Integration {
     /// order that does not run it: the split is one law at every order, so every order's method
     /// is an explicit jet stepper.
     pub(crate) fn of(solver: &GenericOdeSolverPolicy) -> Result<Self> {
+        if [solver.first_order, solver.second_order, solver.higher_order]
+            .contains(&GenericOdeSolverMethod::Rodas4StaticBdf)
+        {
+            return Err(rodas4_static_value_only());
+        }
         // Issue #22: the declared floor on an algebraic root's relative pivot, for this solve.
         mantra_model::algebraic::set_pivot_floor(solver.tolerances.algebraic_pivot_floor);
         let affine_split = solver.backend == mantra_model::GenericOdeBackendChoice::AffineSplit;
@@ -2457,6 +2535,7 @@ fn closure_time_base(method: GenericOdeSolverMethod, segment_start: f64) -> f64 
     match method {
         GenericOdeSolverMethod::Rodas4
         | GenericOdeSolverMethod::Rodas4Jet
+        | GenericOdeSolverMethod::Rodas4StaticBdf
         | GenericOdeSolverMethod::Tsit45Jet
         | GenericOdeSolverMethod::Vern7Jet => 0.0,
         _ => segment_start,
@@ -3301,6 +3380,7 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
                 })
                 .collect()
         }
+        GenericOdeSolverMethod::Rodas4StaticBdf => return Err(rodas4_static_value_only()),
         GenericOdeSolverMethod::Rodas4Jet => {
             let results = crate::rodas4_jet::drive_rodas4_jet_run(
                 plan,
@@ -3978,6 +4058,7 @@ where
                 })
                 .collect()
         }
+        GenericOdeSolverMethod::Rodas4StaticBdf => return Err(rodas4_static_value_only()),
         GenericOdeSolverMethod::Rodas4Jet => {
             let abs_targets: Vec<f64> = dts.iter().map(|&dt| base_time + dt).collect();
             let raw = crate::rodas4_jet::drive_rodas4_jet_run(
@@ -4259,6 +4340,21 @@ fn solve_ode_segment_value_only(
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<OdeState> {
+    if method == GenericOdeSolverMethod::Rodas4StaticBdf {
+        refuse_static_order(ode, plan, smooth, watch.is_some())?;
+        return solve_static_order(
+            || {
+                solve_ode_segment_value_only_in::<DenseAlgebra>(
+                    ode, plan, state, target, fixed, random, method, tolerances, smooth, None,
+                )
+            },
+            |bdf| {
+                solve_ode_segment_value_only(
+                    ode, plan, state, target, fixed, random, bdf, tolerances, smooth, None,
+                )
+            },
+        );
+    }
     if tolerances.sparse(ode, method) {
         solve_ode_segment_value_only_in::<SparseAlgebra>(
             ode, plan, state, target, fixed, random, method, tolerances, smooth, watch,
@@ -4504,6 +4600,7 @@ where
             extract(&results[0])
         }
         GenericOdeSolverMethod::Rodas4Jet
+        | GenericOdeSolverMethod::Rodas4StaticBdf
         | GenericOdeSolverMethod::Tsit45Jet
         | GenericOdeSolverMethod::Vern7Jet => {
             unreachable!("a jet stepper returned before the implicit system was built")
@@ -4615,12 +4712,13 @@ where
         method,
         GenericOdeSolverMethod::Rodas4
             | GenericOdeSolverMethod::Rodas4Jet
+            | GenericOdeSolverMethod::Rodas4StaticBdf
             | GenericOdeSolverMethod::Tsit45Jet
             | GenericOdeSolverMethod::Vern7Jet
     ) {
         return Err(MantraError::Unsupported(
             "ode_output_integral needs a diffsol-backed generic_ode solver (bdf, esdirk34 or \
-             tsit45); the native steppers (rodas4, rodas4_jet, tsit45_jet, vern7_jet) have no output \
+             tsit45); the native steppers (rodas4, rodas4_jet, rodas4_static_bdf, tsit45_jet, vern7_jet) have no output \
              integration"
                 .into(),
         ));
@@ -4742,6 +4840,7 @@ where
         GenericOdeSolverMethod::Tsit45 => drive!(problem.tsit45()),
         GenericOdeSolverMethod::Rodas4
         | GenericOdeSolverMethod::Rodas4Jet
+        | GenericOdeSolverMethod::Rodas4StaticBdf
         | GenericOdeSolverMethod::Tsit45Jet
         | GenericOdeSolverMethod::Vern7Jet => unreachable!(),
     };
@@ -4791,6 +4890,21 @@ fn solve_ode_run_value_only(
     tolerances: Integration,
     watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<OdeState>> {
+    if method == GenericOdeSolverMethod::Rodas4StaticBdf {
+        refuse_static_order(ode, plan, &BTreeMap::new(), watch.is_some())?;
+        return solve_static_order(
+            || {
+                solve_ode_run_value_only_in::<DenseAlgebra>(
+                    ode, plan, state, targets, fixed, random, method, tolerances, None,
+                )
+            },
+            |bdf| {
+                solve_ode_run_value_only(
+                    ode, plan, state, targets, fixed, random, bdf, tolerances, None,
+                )
+            },
+        );
+    }
     if tolerances.sparse(ode, method) {
         solve_ode_run_value_only_in::<SparseAlgebra>(
             ode, plan, state, targets, fixed, random, method, tolerances, watch,
@@ -5180,6 +5294,7 @@ where
                     .map(|(y, &time)| extract(y, time)),
             );
         }
+        GenericOdeSolverMethod::Rodas4StaticBdf => return Err(rodas4_static_value_only()),
         GenericOdeSolverMethod::Rodas4Jet
         | GenericOdeSolverMethod::Tsit45Jet
         | GenericOdeSolverMethod::Vern7Jet => {
@@ -5193,11 +5308,14 @@ where
 /// Whether `method`'s value-only solve is a jet stepper on jets that carry no derivative
 /// ([`jet_value_run`]), which reads the tape itself.
 fn steps_values_natively(method: GenericOdeSolverMethod) -> bool {
-    method == GenericOdeSolverMethod::Rodas4Jet
-        || crate::tsit45_jet::ExplicitPair::of(method).is_some()
+    matches!(
+        method,
+        GenericOdeSolverMethod::Rodas4Jet | GenericOdeSolverMethod::Rodas4StaticBdf
+    ) || crate::tsit45_jet::ExplicitPair::of(method).is_some()
 }
 
-/// A value-only solve under `tsit45_jet`, `vern7_jet` (issue #434) or `rodas4_jet` (issue #425):
+/// A value-only solve under `tsit45_jet`, `vern7_jet` (issue #434), `rodas4_jet` (issue #425) or
+/// the fixed-order attempt of `rodas4_static_bdf` (issue #483):
 /// the jet stepper on jets that carry no derivative, so its values are those the first-order
 /// solve under the method computes (every order's, under the explicit pairs), and a value-only
 /// watcher sees each accepted step with its continuous extension.
@@ -5234,6 +5352,24 @@ fn jet_value_run(
         }) {
             return states;
         }
+    }
+    if method == GenericOdeSolverMethod::Rodas4StaticBdf {
+        return crate::rodas4_jet::drive_values_by(
+            plan,
+            &ode.compartments,
+            fixed,
+            random,
+            smooth,
+            infusion_rates,
+            compartments,
+            base_time,
+            targets,
+            tolerances.rtol,
+            &atol,
+            tolerances.step_budget,
+            watch,
+            &mut crate::rodas4_static::FixedOrder::new(&ode.jacobian_pattern),
+        );
     }
     let Some(pair) = crate::tsit45_jet::ExplicitPair::of(method) else {
         return crate::rodas4_jet::drive_values(
@@ -8459,6 +8595,7 @@ fn solve_ode_segment_directional(
             )?;
             extract(&results[0])
         }
+        GenericOdeSolverMethod::Rodas4StaticBdf => return Err(rodas4_static_value_only()),
         GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_directional_unsupported()),
         GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
             return Err(tsit45_jet_directional_unsupported(method))
@@ -8769,6 +8906,7 @@ fn solve_ode_run_directional(
                     .map(|(y, &time)| extract(y, time)),
             );
         }
+        GenericOdeSolverMethod::Rodas4StaticBdf => return Err(rodas4_static_value_only()),
         GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_directional_unsupported()),
         GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
             return Err(tsit45_jet_directional_unsupported(method))
@@ -12820,6 +12958,7 @@ fn solve_ode_segment_second_order(
             )?;
             extract(&results[0])
         }
+        GenericOdeSolverMethod::Rodas4StaticBdf => return Err(rodas4_static_value_only()),
         GenericOdeSolverMethod::Rodas4Jet => {
             let results = crate::rodas4_jet::drive_rodas4_jet_run(
                 plan,
@@ -13344,6 +13483,7 @@ fn solve_ode_run_second_order(
                     .map(|(y, &time)| extract(y, time)),
             );
         }
+        GenericOdeSolverMethod::Rodas4StaticBdf => return Err(rodas4_static_value_only()),
         GenericOdeSolverMethod::Rodas4Jet
         | GenericOdeSolverMethod::Tsit45Jet
         | GenericOdeSolverMethod::Vern7Jet => {
@@ -16460,6 +16600,7 @@ fn solve_ode_segment_higher_order(
             )?;
             extract(&results[0])
         }
+        GenericOdeSolverMethod::Rodas4StaticBdf => return Err(rodas4_static_value_only()),
         GenericOdeSolverMethod::Rodas4Jet => {
             let results = crate::rodas4_jet::drive_higher_order(
                 plan,
@@ -16932,6 +17073,7 @@ fn solve_ode_run_higher_order(
                     .map(|(y, &time)| extract(y, time)),
             );
         }
+        GenericOdeSolverMethod::Rodas4StaticBdf => return Err(rodas4_static_value_only()),
         GenericOdeSolverMethod::Rodas4Jet
         | GenericOdeSolverMethod::Tsit45Jet
         | GenericOdeSolverMethod::Vern7Jet => {

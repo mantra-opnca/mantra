@@ -257,6 +257,10 @@ where empty), `record_sets_checked` (the distinct sets of records whose first nu
 checked), `start_seconds` (starting and compiling) and the wall seconds before, in and after the batches' solves. The results
 are the same bytes wherever an item was solved, and the counts do not depend on the thread count.
 
+`static_order` (issue #483) is there where `--generic-ode-solver-value-only rodas4_static_bdf` was
+asked for and a solve ran: `solves`, and `returned_to_bdf`, the solves handed to `bdf` by reason.
+They do not depend on the thread count, except where a failed solve ends a batch early. The fallback is part of that method (`docs/execution-contract.md`, "The fixed elimination order").
+
 `warnings` holds each warning as it is printed after `warning: `. The exit status and both streams
 are what they are without the variable. A file already at `FILE` is removed at the start, so one that
 is there afterwards is this run's; a path that cannot be written is refused before any work. No

@@ -185,6 +185,10 @@ struct EngineCounters {
     auto_explicit_fallbacks: AtomicU64,
     auto_explicit_given_up_on_pace: AtomicU64,
     auto_explicit_steps_discarded: AtomicU64,
+    /// Issue #483: the solves `rodas4_static_bdf` was asked for, and those `bdf` answered, by
+    /// reason ([`StaticOrderReturn`]).
+    static_order_solves: AtomicU64,
+    static_order_returned: [AtomicU64; 4],
     /// Issue #17, stage 0: the per-call structural work a population evaluation repeats, read by
     /// [`Recorder::execution`]; kept out of [`TelemetrySnapshot`] so the `--solver-telemetry`
     /// document does not change shape.
@@ -245,6 +249,8 @@ impl EngineCounters {
             auto_explicit_fallbacks: AtomicU64::new(0),
             auto_explicit_given_up_on_pace: AtomicU64::new(0),
             auto_explicit_steps_discarded: AtomicU64::new(0),
+            static_order_solves: AtomicU64::new(0),
+            static_order_returned: Default::default(),
             covariate_plan_binds: AtomicU64::new(0),
             plan_body_copies: AtomicU64::new(0),
             plan_compiles: AtomicU64::new(0),
@@ -682,6 +688,58 @@ fn mammillary_exponential_rows(c: &EngineCounters) -> Vec<MatrixExponentialTelem
     rows
 }
 
+/// Why the fixed-order attempt of a `rodas4_static_bdf` solve gave up (issue #483).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StaticOrderReturn {
+    Pivot,
+    StepSize,
+    Rejections,
+    StepBudget,
+}
+
+/// Each [`StaticOrderReturn`], in its order, as a result states it.
+const STATIC_ORDER_RETURNS: [&str; 4] = [
+    "the fixed elimination order refused a stage matrix",
+    "the step fell below its least size",
+    "too many steps were rejected",
+    "the step budget ran out",
+];
+
+/// The solves `rodas4_static_bdf` was asked for (issue #483). Counts of the declared method's own
+/// decisions, which follow from each solve's inputs: the same on any number of threads, except
+/// where a solve's failure ends a batch, whose later solves may then not have run.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StaticOrderSolves {
+    /// The solves asked of the method.
+    pub solves: u64,
+    /// Of those, the ones handed to `bdf`, by reason.
+    pub returned_to_bdf: std::collections::BTreeMap<String, u64>,
+}
+
+/// Records one solve of `rodas4_static_bdf`, and why it went to `bdf` where it did.
+pub(crate) fn record_static_order_solve(returned: Option<StaticOrderReturn>) {
+    each(|c| {
+        c.static_order_solves.fetch_add(1, Ordering::Relaxed);
+        if let Some(reason) = returned {
+            c.static_order_returned[reason as usize].fetch_add(1, Ordering::Relaxed);
+        }
+    });
+}
+
+fn static_order_of(c: &EngineCounters) -> Option<StaticOrderSolves> {
+    let solves = c.static_order_solves.load(Ordering::Relaxed);
+    (solves > 0).then(|| StaticOrderSolves {
+        solves,
+        returned_to_bdf: STATIC_ORDER_RETURNS
+            .iter()
+            .zip(&c.static_order_returned)
+            .map(|(reason, count)| (reason.to_string(), count.load(Ordering::Relaxed)))
+            .filter(|(_, count)| *count > 0)
+            .collect(),
+    })
+}
+
 /// Records the explicit attempt of one `Auto` solve, and whether it fell back.
 pub(crate) fn record_auto_explicit_attempt(fell_back: bool) {
     each(|c| {
@@ -903,6 +961,9 @@ pub struct TelemetrySnapshot {
     /// away.
     #[serde(default)]
     pub auto_explicit_steps_discarded: u64,
+    /// Issue #483: absent where no solve was asked of `rodas4_static_bdf`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub static_order: Option<StaticOrderSolves>,
     /// Issue #14: failed solves by kind, across every order.
     #[serde(default)]
     pub solver_failures: SolverFailureCounts,
@@ -1015,6 +1076,7 @@ fn snapshot_of(c: &EngineCounters) -> TelemetrySnapshot {
         auto_explicit_fallbacks: c.auto_explicit_fallbacks.load(Ordering::Relaxed),
         auto_explicit_given_up_on_pace: c.auto_explicit_given_up_on_pace.load(Ordering::Relaxed),
         auto_explicit_steps_discarded: c.auto_explicit_steps_discarded.load(Ordering::Relaxed),
+        static_order: static_order_of(c),
         solver_failures: {
             let load = |kind| c.failures_by_kind[failure_index(kind)].load(Ordering::Relaxed);
             SolverFailureCounts {

@@ -591,6 +591,7 @@ fn other_steppers_are_refused_by_name_at_second_and_higher_order() {
         GenericOdeSolverMethod::Rodas4Jet,
         GenericOdeSolverMethod::Tsit45Jet,
         GenericOdeSolverMethod::Vern7Jet,
+        GenericOdeSolverMethod::Rodas4StaticBdf,
     ] {
         let second = crate::ode::simulate_subject_ode_forward_second_order_probing(
             &plan,

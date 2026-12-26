@@ -4722,6 +4722,44 @@
       ]
     },
     {
+      "method": "rodas4-static-bdf",
+      "name": "GenericOdeSolverMethod::Rodas4StaticBdf",
+      "title": "Rodas4 in a fixed elimination order, with bdf as its declared fallback",
+      "surfaces": [
+        {
+          "command": "mantra",
+          "flag": "--generic-ode-solver-value-only",
+          "value": "rodas4_static_bdf"
+        },
+        {
+          "command": "mantra",
+          "flag": "--generic-ode-solver-first-order",
+          "value": "rodas4_static_bdf"
+        },
+        {
+          "command": "mantra",
+          "flag": "--generic-ode-solver-second-order",
+          "value": "rodas4_static_bdf"
+        },
+        {
+          "command": "mantra",
+          "flag": "--generic-ode-solver-higher-order",
+          "value": "rodas4_static_bdf"
+        }
+      ],
+      "doc": "docs/execution-contract.md",
+      "variant": "MANTRA's own construction (issue #483, `rodas4_static.rs`), research, for value-only solves; the other three flags parse it and the engine refuses it by name. The Rodas4 tableau, step control and record timeline are `rodas4_jet`'s. Every stage matrix is eliminated in one symmetric minimum-degree order chosen once from the pattern of the state Jacobian, with no row exchanges; each pivot is tested against the numbers it was summed from. A solve that gives up (a refused pivot, a step below its least size, too many rejected steps, the step budget) is solved from its start by `bdf`, counted by reason.",
+      "credits": [
+        {
+          "key": "hairer1996",
+          "role": "origin",
+          "claim": "Source of the Rodas4 tableau the stepper reuses.",
+          "status": "pending",
+          "pending_reason": "book (Springer), no readable copy fetched."
+        }
+      ]
+    },
+    {
       "method": "tsit45-jet",
       "name": "GenericOdeSolverMethod::Tsit45Jet",
       "title": "Tsitouras 5(4) on the derivative jets",

@@ -88,7 +88,11 @@ pub struct Cli {
     /// #434: `tsit45` on the physical-width jets, every step decided by the state's value alone,
     /// so every order takes the same steps; not on the matrix-free directional path) or
     /// `vern7_jet` (issue #437: Verner's 7(6) pair the same way, a step landing on every output
-    /// time; refused with model events, windows, outputs and transit dosing). Omitting a
+    /// time; refused with model events, windows, outputs and transit dosing), or, at this order
+    /// alone, `rodas4_static_bdf` (issue #483, research: the `rodas4` steps with every stage matrix
+    /// eliminated in one fixed order, and `bdf` for each solve that gives up, counted by reason on
+    /// stderr and in the outcome record; its error at a tolerance is not `bdf`'s at the same one;
+    /// refused where the dynamics read time). Omitting a
     /// `--generic-ode-solver-*` flag keeps that order's default: `bdf`, except `auto` at second order.
     #[arg(long, global = true, value_name = "METHOD")]
     generic_ode_solver_value_only: Option<String>,
@@ -990,9 +994,10 @@ fn parse_generic_ode_solver_method(value: &str) -> Result<model::GenericOdeSolve
         "rodas4_jet" => Ok(model::GenericOdeSolverMethod::Rodas4Jet),
         "tsit45_jet" => Ok(model::GenericOdeSolverMethod::Tsit45Jet),
         "vern7_jet" => Ok(model::GenericOdeSolverMethod::Vern7Jet),
+        "rodas4_static_bdf" => Ok(model::GenericOdeSolverMethod::Rodas4StaticBdf),
         other => anyhow::bail!(
             "unrecognized generic_ode solver method '{other}' (expected bdf, auto, tsit45, \
-             esdirk34, rodas4, rodas4_jet, tsit45_jet, or vern7_jet)"
+             esdirk34, rodas4, rodas4_jet, tsit45_jet, vern7_jet, or rodas4_static_bdf)"
         ),
     }
 }
@@ -4539,6 +4544,10 @@ pub trait Frontend {
     /// Told once, as a command that opened a device ends with a result or an error, what the
     /// device did (issue #482): [`outcome::recorded`] listens. The default ignores it.
     fn device_ended(&self, _device: &outcome::DeviceOutcome) {}
+    /// Told once, as a command whose value-only solves were asked of `rodas4_static_bdf` ends with
+    /// a result or an error, how many of them `bdf` answered and why (issue #483):
+    /// [`outcome::recorded`] listens. The default ignores it.
+    fn static_order_ended(&self, _solves: &outcome::StaticOrderSolves) {}
     /// A line for a person that is neither the result nor a warning (issue #336: `mantra model
     /// --summary`). The binary prints it on stderr; the default drops it, so a binding's or the
     /// explorer's capture of a command is unchanged.
@@ -5375,9 +5384,11 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
     };
     let solver_telemetry = cli.solver_telemetry.clone();
     // The command's own work is what `--solver-telemetry` counts, on every thread it fans out to.
-    let recorder = solver_telemetry
-        .as_ref()
-        .map(|_| engine::telemetry::Recorder::new());
+    // `rodas4_static_bdf` (issue #483) says in every result how much of the work `bdf` did.
+    let static_order = generic_ode_solver_policy_from_cli(&cli)?.value_only
+        == model::GenericOdeSolverMethod::Rodas4StaticBdf;
+    let recorder =
+        (solver_telemetry.is_some() || static_order).then(engine::telemetry::Recorder::new);
     let device = device::requested(&cli)?;
     let work = || match reporter.observer() {
         Some(observer) => {
@@ -5399,6 +5410,13 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
         Some(recorder) => recorder.run(observed),
         None => observed(),
     };
+    if let Some(solves) = recorder.as_ref().and_then(|r| r.snapshot().static_order) {
+        frontend.note(&outcome::static_order_account(&solves));
+        frontend.static_order_ended(&solves);
+        if let Some(warning) = outcome::mostly_returned(&solves) {
+            frontend.warning(&warning);
+        }
+    }
     let outcome = match (solver_telemetry, &recorder) {
         (Some(path), Some(recorder)) => {
             write_json_file(&recorder.snapshot(), path.as_path()).and(outcome)
@@ -11694,6 +11712,7 @@ mod tests {
             ("rodas4_jet", M::Rodas4Jet),
             ("tsit45_jet", M::Tsit45Jet),
             ("vern7_jet", M::Vern7Jet),
+            ("rodas4_static_bdf", M::Rodas4StaticBdf),
         ] {
             let first = solver_policy(&["--generic-ode-solver-first-order", text]).unwrap();
             assert_eq!(first.first_order, method, "{text}");
@@ -11712,7 +11731,7 @@ mod tests {
         assert_eq!(
             message(&["--generic-ode-solver-value-only", "euler"]),
             "unrecognized generic_ode solver method 'euler' (expected bdf, auto, tsit45, esdirk34, \
-             rodas4, rodas4_jet, tsit45_jet, or vern7_jet)"
+             rodas4, rodas4_jet, tsit45_jet, vern7_jet, or rodas4_static_bdf)"
         );
         assert_eq!(
             message(&["--generic-ode-state-atol", "central"]),

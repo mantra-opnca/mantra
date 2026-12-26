@@ -123,6 +123,7 @@ gradient was 90% wrong with no error. The default floor refuses it.
 | --- | --- |
 | `bdf`, `tsit45`, `esdirk34`, `rodas4`, `auto` at value, first and second order | runs |
 | `tsit45_jet`, `vern7_jet`, `rodas4_jet` (value, first, second) | runs |
+| `rodas4_static_bdf` (issue #483) | refused by name |
 | third and fourth order (`simulate_subject_with_joint_higher_order_sensitivities`) | runs |
 | directional (matrix-free) sensitivities | runs |
 | population evaluation, thread counts 1/2/8 | runs, same bits |

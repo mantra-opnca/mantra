@@ -26,6 +26,7 @@ use std::sync::{Arc, Mutex, TryLockError};
 use mantra_model::{ExecutableModelPlan, TapeIdentity};
 
 use super::compiled::{ProgramBackend, RunnableProgram};
+use crate::rodas4_static::{EliminationPrograms, Rows};
 
 /// The most branches of one tape, at one width, that are made runnable.
 pub const MAX_VARIANTS: usize = 8;
@@ -56,6 +57,8 @@ struct Shared {
 pub struct TapePrograms {
     backend: Arc<dyn ProgramBackend>,
     tapes: Mutex<HashMap<(TapeIdentity, usize, u8), Arc<Shared>>>,
+    /// The fixed-order eliminations (issue #483), by the pattern each is a function of.
+    eliminations: Mutex<HashMap<Rows, Arc<EliminationPrograms>>>,
     programs: AtomicU64,
     in_program: AtomicU64,
     walked: AtomicU64,
@@ -90,6 +93,7 @@ impl TapePrograms {
         Arc::new(Self {
             backend,
             tapes: Mutex::default(),
+            eliminations: Mutex::default(),
             programs: AtomicU64::new(0),
             in_program: AtomicU64::new(0),
             walked: AtomicU64::new(0),
@@ -114,6 +118,27 @@ impl TapePrograms {
             second_order_in_program: self.second_order_in_program.load(Ordering::Relaxed),
         }
     }
+}
+
+/// The programs of the fixed-order elimination over `rows` and the back end that makes them, for
+/// work run in a [`TapePrograms`].
+pub(crate) fn elimination_programs(
+    rows: &Rows,
+) -> Option<(Arc<EliminationPrograms>, Arc<dyn ProgramBackend>)> {
+    if IN_FORCE.load(Ordering::Relaxed) == 0 {
+        return None;
+    }
+    let programs = mantra_exec::context::<TapePrograms>()?;
+    let mut kept = programs
+        .eliminations
+        .lock()
+        .expect("the elimination programs");
+    let of = match kept.get(rows) {
+        Some(of) => of.clone(),
+        None => kept.entry(rows.clone()).or_default().clone(),
+    };
+    drop(kept);
+    Some((of, programs.backend.clone()))
 }
 
 /// One closure's hold on its tape's programs.

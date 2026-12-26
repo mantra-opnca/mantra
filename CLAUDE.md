@@ -89,6 +89,8 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
   The explicit jet steppers' flat drive and their lane loop at a subject's points (#437) hold
   bits; `vern7_jet` and `--generic-ode-backend affine_split` (#437, a feed-forward affine block
   in closed form) are declared.
+  `rodas4_static_bdf` (#483, research, `--generic-ode-solver-value-only`) is declared: Rodas4 in one
+  elimination order, with `bdf` for each solve that gives up, counted by reason.
   The contracted adjoint (#455, `--ode-gradient contracted_adjoint`) is declared: the Laplace
   gradient, and its Hessian by tangents, by one backward sweep per subject, for many weights.
 

@@ -102,6 +102,32 @@
           "type": "string"
         }
       ]
+    },
+    "StaticOrderSolves": {
+      "additionalProperties": false,
+      "description": "The solves `rodas4_static_bdf` was asked for (issue #483). Counts of the declared method's own\ndecisions, which follow from each solve's inputs: the same on any number of threads, except\nwhere a solve's failure ends a batch, whose later solves may then not have run.",
+      "properties": {
+        "returned_to_bdf": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Of those, the ones handed to `bdf`, by reason.",
+          "type": "object"
+        },
+        "solves": {
+          "description": "The solves asked of the method.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "solves",
+        "returned_to_bdf"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.command-outcome/v1alpha1",
@@ -138,6 +164,17 @@
     },
     "schema_version": {
       "const": "mantra.command-outcome/v1alpha1"
+    },
+    "static_order": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StaticOrderSolves"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The solves asked of `rodas4_static_bdf` and those it handed to `bdf`, by reason (issue\n#483), where `--generic-ode-solver-value-only` selected it and a solve ran. The fallback\nis part of that method, so the results are the declared method's either way."
     },
     "status": {
       "$ref": "#/$defs/OutcomeStatus"

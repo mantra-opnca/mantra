@@ -53,7 +53,7 @@ never beside another component, so it meets none of the others.
 **Slice 1, as built** (`docs/differential-dae.md`, `mantra-model`'s `algebraic.rs`).
 
 - **Runs.** `generic_ode.algebraic` (id, optional unit, constraint, optional guess) by nested
-  elimination, under every integrator: `bdf`, `tsit45`, `esdirk34`, `rodas4` and `auto` at value,
+  elimination, under every integrator but `rodas4_static_bdf`, which refuses it by name: `bdf`, `tsit45`, `esdirk34`, `rodas4` and `auto` at value,
   first and second order; `tsit45_jet` and `vern7_jet` at value, first and second, `rodas4_jet` at
   value, first and second; third and fourth order; directional sensitivities; population evaluation, the
   same bits at 1, 2 and 8 threads. The pivot floor is `--algebraic-pivot-floor` (default `1e-6`).

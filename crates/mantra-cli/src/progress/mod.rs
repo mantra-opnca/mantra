@@ -53,6 +53,10 @@ impl Frontend for Guarded<'_> {
         self.inner.device_ended(device);
     }
 
+    fn static_order_ended(&self, solves: &crate::outcome::StaticOrderSolves) {
+        self.inner.static_order_ended(solves);
+    }
+
     fn note(&self, text: &str) {
         self.reporter.before_print(false);
         self.inner.note(text);

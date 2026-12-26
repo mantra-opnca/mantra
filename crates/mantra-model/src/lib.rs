@@ -31644,6 +31644,15 @@ pub enum GenericOdeSolverMethod {
     /// or guard), a window or output integral, a directional solve and transit dosing are refused
     /// by name. Fewer steps than `Tsit45Jet` at tight tolerances; a stiff model fails by name.
     Vern7Jet,
+    /// Issue #483, research: `Rodas4Jet`'s tableau, step control and record timeline, with every
+    /// stage matrix eliminated in one order chosen once from the pattern of the state Jacobian
+    /// and no row exchanges, and `Bdf` for any single solve this gives up: a pivot lost to
+    /// cancellation, a step below its least size, too many rejected steps, or the step budget.
+    /// The fallback is part of the declared method and is counted by reason. `value_only` alone;
+    /// every other order, and dynamics that read time, refuse it by name
+    /// (`docs/execution-contract.md`).
+    #[serde(rename = "rodas4_static_bdf")]
+    Rodas4StaticBdf,
 }
 
 /// Per-derivative-order `generic_ode` solver selection (issue #137). A single scalar is

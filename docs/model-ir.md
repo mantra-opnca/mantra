@@ -2430,7 +2430,7 @@ pointwise may still run on the matrix exponential. Every stepper evaluates the d
 absolute time: the Rosenbrock steppers (`rodas4`, `rodas4_jet`) take each stage at its own time
 with the `h d_i f_t` term whenever the right-hand side reads time (the event time, a smooth
 covariate or a transit input), and `tsit45_jet` (issue #434) and `vern7_jet` (issue #437) take each stage at
-`t + c_i h`.
+`t + c_i h`; `rodas4_static_bdf` (issue #483) refuses dynamics that read time by name.
 
 **Switches.** A nonsmooth function of `time` inside the dynamics (`select` comparing it, `max`,
 `min`, `abs` or `relu` of something that reads it) switches the right-hand side at an instant every

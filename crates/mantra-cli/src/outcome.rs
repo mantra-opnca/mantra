@@ -59,6 +59,11 @@ pub struct CommandOutcome {
     /// and opened; absent after a panic. No result depends on it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device: Option<DeviceOutcome>,
+    /// The solves asked of `rodas4_static_bdf` and those it handed to `bdf`, by reason (issue
+    /// #483), where `--generic-ode-solver-value-only` selected it and a solve ran. The fallback
+    /// is part of that method, so the results are the declared method's either way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub static_order: Option<StaticOrderSolves>,
 }
 
 /// What the device solved and what the host's threads did instead.
@@ -95,6 +100,36 @@ pub struct DeviceOutcome {
     pub after_solves_seconds: f64,
 }
 
+pub use mantra_api::engine::telemetry::StaticOrderSolves;
+
+/// The solves of `rodas4_static_bdf`, for a person.
+pub(crate) fn static_order_account(solves: &StaticOrderSolves) -> String {
+    let returned: u64 = solves.returned_to_bdf.values().sum();
+    let mut line = format!(
+        "rodas4_static_bdf: {} of {} solves in the fixed elimination order",
+        solves.solves - returned,
+        solves.solves
+    );
+    for (reason, count) in &solves.returned_to_bdf {
+        line.push_str(&format!(
+            "\n  {count} handed to bdf, as the method declares: {reason}"
+        ));
+    }
+    line
+}
+
+/// The warning where `bdf` answered more than half of them.
+pub(crate) fn mostly_returned(solves: &StaticOrderSolves) -> Option<String> {
+    let returned: u64 = solves.returned_to_bdf.values().sum();
+    (2 * returned > solves.solves).then(|| {
+        format!(
+            "rodas4_static_bdf handed {returned} of {} solves to bdf after trying them; \
+             `--generic-ode-solver-value-only bdf` does this work once",
+            solves.solves
+        )
+    })
+}
+
 /// What a command that ended without an error says of its result, handed to
 /// [`Frontend::completed`].
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -114,6 +149,7 @@ impl CommandOutcome {
             warnings,
             error: Vec::new(),
             device: None,
+            static_order: None,
         }
     }
 
@@ -179,6 +215,7 @@ pub fn recorded(
         warnings: Mutex::new(Vec::new()),
         completion: Mutex::new(Completion::default()),
         device: Mutex::new(None),
+        static_order: Mutex::new(None),
     };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&recorder)));
     let warnings = recorder
@@ -200,6 +237,10 @@ pub fn recorded(
         .device
         .into_inner()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
+    outcome.static_order = recorder
+        .static_order
+        .into_inner()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     (outcome, result)
 }
 
@@ -218,6 +259,7 @@ struct Recorder<'a> {
     warnings: Mutex<Vec<String>>,
     completion: Mutex<Completion>,
     device: Mutex<Option<DeviceOutcome>>,
+    static_order: Mutex<Option<StaticOrderSolves>>,
 }
 
 impl Frontend for Recorder<'_> {
@@ -276,6 +318,13 @@ impl Frontend for Recorder<'_> {
             *kept = Some(device.clone());
         }
         self.inner.device_ended(device);
+    }
+
+    fn static_order_ended(&self, solves: &StaticOrderSolves) {
+        if let Ok(mut kept) = self.static_order.lock() {
+            *kept = Some(solves.clone());
+        }
+        self.inner.static_order_ended(solves);
     }
 }
 
@@ -359,6 +408,17 @@ impl OutcomeFile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bdf_answering_more_than_half_is_a_warning() {
+        let of = |pivots, steps| StaticOrderSolves {
+            solves: 10,
+            returned_to_bdf: [("pivots".to_string(), pivots), ("steps".to_string(), steps)].into(),
+        };
+        assert_eq!(mostly_returned(&of(3, 2)), None);
+        let warning = mostly_returned(&of(3, 3)).unwrap();
+        assert!(warning.contains("handed 6 of 10 solves"), "{warning}");
+    }
 
     struct Silent;
 
