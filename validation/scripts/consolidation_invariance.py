@@ -211,6 +211,24 @@ SUITE = {
 }
 
 
+def refusals(cases, declared):
+    """The cases that end in an error (a command line's exit code, or the error or panic that
+    `fit_characterization` writes) and match no pattern of `declared`, then the patterns of
+    `declared` that no such case matches. Two builds that refuse a case alike agree on its bytes
+    and have compared nothing else."""
+    def failed(data):
+        try:
+            document = json.loads(data)
+        except ValueError:
+            return False
+        return isinstance(document, dict) and (
+            document.get("returncode", 0) != 0 or set(document) in ({"error"}, {"panic"}))
+
+    refused = sorted(name for name, data in cases.items() if failed(data))
+    return ([n for n in refused if not any(fnmatch.fnmatch(n, p) for p in declared)],
+            [p for p in declared if not any(fnmatch.fnmatch(n, p) for n in refused)])
+
+
 def baseline_worktree(root, baseline_rev):
     """The pinned worktree under target/, checked out at `baseline_rev`. Shared by every suite."""
     worktree = root / "target/consolidation-baseline"
@@ -296,6 +314,11 @@ def run(suite, argv=None):
                     if name in cases:
                         (keep / side / (name.replace("/", "__") + ".json")).write_bytes(cases[name])
 
+        # A suite that lists its refusals is held to the list; a filtered run may leave some out.
+        undeclared, unrefused = refusals(new, suite["refusals"]) if "refusals" in suite else ([], [])
+        if args.filter:
+            unrefused = []
+
         extra = {}
         if suite.get("after"):
             extra = suite["after"](args, root, worktree, baseline_target, baseline, tmp, cli_cases)
@@ -317,7 +340,9 @@ def run(suite, argv=None):
         "expected_patterns": args.expect,
         "unexpected_differences": unexpected,
         "expected_patterns_without_a_difference": unmatched,
-        "passed": not unexpected and not unmatched and extra.get("passed", True),
+        **({"undeclared_refusals": undeclared, "declared_refusals_that_ran": unrefused}
+           if "refusals" in suite else {}),
+        "passed": not (unexpected or unmatched or undeclared or unrefused) and extra.get("passed", True),
         **{key: value for key, value in extra.items() if key != "passed"},
         "sha256": {n: {"baseline": digest(baseline, n), "new": digest(new, n)} for n in names},
     }
@@ -330,7 +355,9 @@ def run(suite, argv=None):
 
     print(f"{report['identical']}/{len(names)} cases identical to {baseline_rev[:10]}")
     for label, items in (("expected difference", expected), ("UNEXPECTED difference", unexpected),
-                         ("expected pattern matched nothing", unmatched)):
+                         ("expected pattern matched nothing", unmatched),
+                         ("UNDECLARED refusal, nothing compared", undeclared),
+                         ("declared refusal that did not refuse", unrefused)):
         for item in items:
             print(f"  {label}: {item}")
     if differing:

@@ -204,7 +204,26 @@ EXTRA = {
     "failures/fit-mixed": [
         "fit", f"{ERRORS}/oral_1eta_lognormal.model.json", f"{ERRORS}/mixed_population.events.json",
         "--capture-failures", "--max-iterations", "6", "--no-uncertainty", "--output", "{out}"],
+    # The joint fitter ends in an error on the population above, so it is held on one it fits.
+    "failures/fit-joint-captured": [
+        "fit", *SIMPLE, "--optimizer", "joint-simultaneous", "--capture-failures",
+        "--max-iterations", "6", "--no-uncertainty", "--output", "{out}"],
 }
+
+# The cases that hold an error's text, not a result. A case that refuses and is not listed here
+# fails the gate: it compared nothing it was written to compare.
+REFUSALS = [
+    # A failing subject without --capture-failures ends the run.
+    "failures/*uncaptured",
+    # An option the optimizer has no use for, and a plan with occasions given to an eta-only fitter.
+    *(f"fixed-metric/{name}/*" for name in ("bfgs", "euclidean", "joint-simultaneous", "lbfgs")),
+    "predictor/joint-simultaneous/*",
+    "mixture/joint-simultaneous/fit-weights-predictor",
+    "rejected-occasion/*",
+    # The joint fitter does not capture this population's failing subject.
+    "failures/joint-simultaneous/retry",
+    "failures/joint-simultaneous/no-retry",
+]
 
 
 def harvest(root):
@@ -550,6 +569,7 @@ SUITE = {
     "group_of": group_of,
     "normalize_outputs": True,
     "scrub": scrub,
+    "refusals": REFUSALS,
     "arguments": {"--control": {"action": "store_true"}},
     "after": control,
 }
