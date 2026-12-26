@@ -4,10 +4,11 @@
 //! wherever the gradient would not be read.
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_fit::global_search::{CoordinateBox, CoordinateRange};
 use mantra_fit::uncertainty::NetworkWeightTreatment;
 use mantra_fit::{
-    estimate_parameter_uncertainty, fit_with_optimizer, FitConfig, FitResult, GradientRealization,
-    OptimizerKind, ParameterUncertaintyRequest,
+    estimate_parameter_uncertainty, fit_with_optimizer, ConventionalTrustRegion, FitConfig,
+    FitResult, GradientRealization, OptimizerKind, ParameterUncertaintyRequest, TrustRegionStep,
 };
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, LaplaceGradientBackend,
@@ -113,6 +114,86 @@ fn the_contracted_fit_takes_the_forward_fits_steps_and_names_its_gradient() {
     }
 }
 
+/// A plan whose states start at amounts of the parameters and the random effects (issue #480), on its
+/// first three subjects: every optimizer that reads the declared derivatives takes the forward
+/// realization's steps, `rtr` under its own step and under the conventional one.
+#[test]
+fn every_reader_takes_the_forward_fits_steps_from_declared_starts() {
+    let read = |file: &str| {
+        std::fs::read(format!(
+            "{}/../../examples/models/friberg-myelosuppression/{file}.json",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap()
+    };
+    let plan = load_model_package(&read("model"))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    assert!(plan.declares_state_values());
+    let events = load_event_document(&read("events")).unwrap();
+    let mut population = compile_event_document(&events.document).unwrap();
+    population.subjects.truncate(3);
+    let short = FitConfig {
+        max_iterations: 3,
+        ..FitConfig::default()
+    };
+    let bounds = mantra_fit::estimated_coordinate_names(&plan)
+        .into_iter()
+        .map(|label| CoordinateBox {
+            label,
+            range: CoordinateRange::Offset([-3.0, 3.0]),
+            scale: None,
+        })
+        .collect();
+    let conventional = FitConfig {
+        trust_region_step: TrustRegionStep::Conventional(ConventionalTrustRegion {
+            bounds,
+            scales: Vec::new(),
+        }),
+        ..short.clone()
+    };
+    for (optimizer, config) in [
+        (OptimizerKind::Bfgs, &short),
+        (OptimizerKind::Lbfgs, &short),
+        (OptimizerKind::Rbfgs, &short),
+        (OptimizerKind::Rtr, &short),
+        (OptimizerKind::Rtr, &conventional),
+    ] {
+        let run = |ode_gradient| {
+            let mut policy = policy(ode_gradient);
+            policy.generic_ode_solver.second_order = GenericOdeSolverMethod::Tsit45Jet;
+            fit_with_optimizer(optimizer, &plan, &population, &policy, config).unwrap()
+        };
+        let forward = run(OdeGradientRealization::Forward);
+        let contracted = run(OdeGradientRealization::ContractedAdjoint);
+        let label = &contracted.optimizer;
+        assert_eq!(
+            contracted.execution.as_ref().map(|e| e.ode_gradient),
+            Some(OdeGradientRealization::ContractedAdjoint),
+            "{label}"
+        );
+        assert!(
+            contracted.objective < contracted.iterations[0].objective,
+            "{label}"
+        );
+        assert_eq!(
+            forward.iterations.len(),
+            contracted.iterations.len(),
+            "{label}"
+        );
+        for (a, b) in forward.iterations.iter().zip(&contracted.iterations) {
+            assert!(
+                (a.objective - b.objective).abs() < 1e-7 * a.objective.abs(),
+                "{label}: {} {}",
+                a.objective,
+                b.objective
+            );
+        }
+    }
+}
+
 #[test]
 fn a_fit_that_would_not_read_the_contracted_gradient_is_refused_by_name() {
     let (plan, population) = hybrid();
@@ -125,12 +206,15 @@ fn a_fit_that_would_not_read_the_contracted_gradient_is_refused_by_name() {
         error
     };
     for optimizer in [
-        OptimizerKind::Rbfgs,
+        OptimizerKind::NaturalGradient,
         OptimizerKind::Saem,
         OptimizerKind::Variational,
     ] {
         let error = refusal(optimizer, &contracted, &config());
-        assert!(error.contains("only bfgs and lbfgs, which"), "{error}");
+        assert!(
+            error.contains("only bfgs, lbfgs and rbfgs, which"),
+            "{error}"
+        );
     }
     let other = FitConfig {
         marginal_approximation: MarginalApproximation::LaplaceExpectedCurvatureContinuous,

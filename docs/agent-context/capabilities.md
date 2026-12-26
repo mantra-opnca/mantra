@@ -356,9 +356,12 @@ gradient: `ExecutionPolicy::ode_gradient = contracted_adjoint` (`--ode-gradient 
 One forward solve on the random effects' second-order jets and one backward sweep of its accepted
 steps per subject, the inverse Hessian held as the contraction's weight, so the integrated system does
 not grow with the structural parameters. It is the forward gradient on the same stepper
-(`tsit45_jet` or `vern7_jet`) to rounding, thread-invariant, read by `bfgs`, `lbfgs` and `rtr`, named in
+(`tsit45_jet` or `vern7_jet`) to rounding, thread-invariant, read by `bfgs`, `lbfgs`, `rbfgs` (#480)
+and `rtr`, the conventional step included, named in
 `execution` and `gradient_realization`, and refused by name outside its envelope
-(`contracted_adjoint::refusal`). The default stays `forward`, byte-identical. Its two rules: the
+(`contracted_adjoint::refusal`). Declared initial states and state assignments are in it (#480): their
+expressions are walked and swept back at the start and at each reset, by `initial_state`'s own
+instants and rules; an equilibrated start is refused. The default stays `forward`, byte-identical. Its two rules: the
 gradient's weight is never differentiated (`the_inverse_hessian_is_a_held_weight`), and a step decision
 reads the state's value alone, or the sweep is not the transpose of the solve. The **observed Hessian**
 is the same sweep on dual numbers (`mantra-information`'s `contracted_curvature.rs`,

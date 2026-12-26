@@ -252,7 +252,7 @@ impl BatchedAdjoint {
         if tableau.first_same_as_last && tableau.a[last][..last] != tableau.b[..last] {
             return Err("the pair's last stage is not at its new state".into());
         }
-        let tapes = Tapes::of(model)?;
+        let tapes = Tapes::of(model, Sweep::Gradient)?;
         let failed = |error: MantraError| error.to_string();
         let compartments = &ode::generic_ode_kernel(model).map_err(failed)?.compartments;
         let (mut fixed_leaves, mut random_leaves) = (Vec::new(), Vec::new());

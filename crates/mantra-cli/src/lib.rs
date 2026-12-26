@@ -738,7 +738,7 @@ pub struct RuntimePolicyArgs {
     /// narrower set of models, and refused by name by every other fit. `contracted_adjoint` (issue #455) is the `LaplaceContinuous` gradient of a
     /// `generic_ode` with subject-level random effects by one forward solve and one backward sweep
     /// per subject, for a model with many structural parameters such as a neural ODE: read under
-    /// `bfgs`, `lbfgs` or `rtr`, which also takes its Hessian from that sweep, with
+    /// `bfgs`, `lbfgs`, `rbfgs` or `rtr`, which also takes its Hessian from that sweep, with
     /// `--generic-ode-solver-higher-order tsit45_jet` or `vern7_jet`; read by an uncertainty request that
     /// includes a network's weights; refused by name outside its envelope. A command that takes no gradient is unchanged under any value.
     #[arg(long, default_value = "forward", value_parser = clap::builder::PossibleValuesParser::new(types::OdeGradientRealization::NAMES))]

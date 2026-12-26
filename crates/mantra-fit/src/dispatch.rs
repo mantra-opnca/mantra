@@ -145,7 +145,7 @@ pub(crate) fn bind_for_fit<'a>(
 /// before anything runs. The checkpointed adjoint (issue #329, slice 5) is the gradient of a plan with no random effect, integrated by `bdf`, under an
 /// optimizer that steps on a gradient alone, or a population search (which takes no gradient)
 /// polished by one. The contracted adjoint (issue #455) is the `LaplaceContinuous` gradient of a
-/// plan with random effects under the same optimizers. Every other fit, stage and structure would
+/// plan with random effects under the same optimizers, `rbfgs` and `rtr`. Every other fit, stage and structure would
 /// ignore either.
 pub fn refuse_ode_gradient_unless_read(
     optimizer: OptimizerKind,
@@ -242,10 +242,12 @@ fn refuse_contracted_adjoint(
     };
     if !matches!(
         reader,
-        Some(OptimizerKind::Bfgs | OptimizerKind::Lbfgs | OptimizerKind::Rtr)
+        Some(
+            OptimizerKind::Bfgs | OptimizerKind::Lbfgs | OptimizerKind::Rbfgs | OptimizerKind::Rtr
+        )
     ) {
         return refuse(format!(
-            "only bfgs and lbfgs, which step on its gradient, and rtr, which steps on its Hessian \
+            "only bfgs, lbfgs and rbfgs, which step on its gradient, and rtr, which steps on its Hessian \
              too, read it (a population search reads it in a polish by one); {} would ignore it",
             optimizer.name()
         ));

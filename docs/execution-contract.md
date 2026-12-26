@@ -770,8 +770,9 @@ gradient on the same stepper to rounding, at any solver tolerance.
   ...}`, and `gradient_realization: contracted_adjoint` for a plan with networks. It is the same bits
   at every thread count. It is never chosen automatically, never a fallback, and a forward fit keeps
   its bytes.
-- **Who reads it.** `bfgs`, `lbfgs` and `rtr`, and a population search polished by one, under
-  `LaplaceContinuous`. `rtr` also steps on its Hessian (below). The default uncertainty report, which
+- **Who reads it.** `bfgs`, `lbfgs`, `rbfgs` and `rtr`, and a population search polished by one, under
+  `LaplaceContinuous`. `rtr`, its conventional step included, also steps on its Hessian (below);
+  `rbfgs` keeps its expected-information metric, which reads no gradient of the objective. The default uncertainty report, which
   is conditional on a network's weights, still reads the forward closure's Hessian;
   `network_weights: included` reads this one where a weight is free.
 - **The Hessian.** `mantra-information`'s `PopulationContractedCurvature` runs the gradient's own
@@ -788,17 +789,49 @@ gradient on the same stepper to rounding, at any solver tolerance.
 - **What it covers.** One Gaussian subject-level random-effect block of at most six effects, one
   `generic_ode` on the integrator under `tsit45_jet` or `vern7_jet`, smooth dynamics and outputs, and
   continuous endpoints scored record by record; boluses, fixed-rate infusions and resets at recorded
-  times; step-valued series covariates.
+  times; step-valued series covariates; declared initial states and state assignments.
+- **Declared state values** (issue #480). A start, or a reset, that reads the parameters or the random
+  effects is a function of them like any other: its expression is walked forward on the random
+  effects' second-order jets at the state start and at each reset, and its transpose takes what the
+  sweep brings back there, in the gradient and, on tangents, in the Hessian. The instants, the values
+  the covariates have there and the check of a value are the forward passes' own
+  (`mantra-engine::initial_state`).
 - **What it refuses, by name, before anything runs** (`mantra_engine::contracted_adjoint::refusal`):
   every other latent structure, approximation, optimizer and stepper; model-triggered events, clocks
-  and reads of `time`; doses, lags, durations and initial states read from the model; transit input;
-  the matrix exponential and the affine split; processed values; algebraic, delayed, stochastic and
-  spatial models; hidden chains and likelihoods that read the state; `abs`, `min`, `max`, `select`
-  and `relu` on a differentiated path; the factored joint pass and the full closure asked for
-  beside it.
+  and reads of `time`; doses, lags and durations read from the model; transit input; the matrix
+  exponential and the affine split; processed values; algebraic, delayed, stochastic and spatial
+  models; hidden chains and likelihoods that read the state; `abs`, `min`, `max`, `select` and
+  `relu` on a differentiated path, a declared amount's included; the factored joint pass and the
+  full closure asked for beside it. An equilibrated start is a subject's own, so it is refused by
+  name when that subject is solved.
 - **Why.** `network_forward` carries every weight through the solve. Here the integrated system does
   not grow with the weights. `validation/contracted_adjoint/` holds the predeclared comparison and
   its decision.
+- **When to declare it on an ordinary ODE model.** It needs two declarations together:
+  `--generic-ode-solver-higher-order tsit45_jet` (or `vern7_jet`) and
+  `--ode-gradient contracted_adjoint`. Both steppers are explicit, so the pair is for models that are
+  not stiff: on a stiff model stability holds an explicit stepper to very short steps, and the
+  default methods are the ones to use (`bdf`, and at the second order `auto`, which turns to `bdf`
+  where the explicit solve fails as a stiff one does). Nothing chooses the pair for you, and no
+  default changes.
+- **What it saved on one such model** (issue #480). Whole fits of the friberg neutrophil model, 2 random
+  effects, 300 simulated subjects, declared initial states, no uncertainty report: seconds of wall
+  time, 5 threads, `tsit45_jet` at every order in the last two columns. This is one model on one Mac in
+  use for other work, one run of each fit, so read the ratios as rough and as no promise for another
+  model.
+
+  | Optimizer | Default | Forward gradient, `tsit45_jet` | Contracted adjoint, `tsit45_jet` |
+  | --- | ---: | ---: | ---: |
+  | `rtr --trust-region-step conventional` | 111 | 63 | 27 |
+  | `rtr` | 180 | 104 | 41 |
+  | `rbfgs` | 106 | 33 | 21 |
+  | `lbfgs` | 207 | 91 | 49 |
+  | `bfgs` | 236 | 85 | 44 |
+
+  All fifteen fits converged. The two `tsit45_jet` columns took the same iterations and ended within
+  `4e-6` of one objective. The default ended within `2e-5` of them, but `lbfgs` stopped `7e-4` above,
+  after 66 iterations where the others took 80. So part of the difference from the default is the
+  stepper's and part the gradient's.
 
 ## The sparse linear solver (issue #329, slice 5)
 
