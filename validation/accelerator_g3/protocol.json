@@ -2,38 +2,43 @@
  "id": "accelerator-g3-crossover",
  "issues": [
   425,
-  88
+  88,
+  480,
+  481,
+  484,
+  485
  ],
  "tier": "X, research",
  "question": "For which workloads and sizes does `mantra --device cuda` finish sooner, end to end, than the same command on all of the same host's threads?",
- "seen_before_writing": "Exploratory runs of some of these workloads on the same host, at other sizes, were read before this file was written, and the cells were sized from them. The recorded run is a confirmation on declared cells, not a blind test.",
+ "seen_before_writing": "This is the second recorded run. The first (2026-12-25, code 679970c68), which this file and its report replace, was read in full. Exploratory runs of most added workloads were read at these or nearby sizes, on the same card and host: the banks, the held-out density, the posterior predictive simulation and the QSP commands on 2026-12-25 (code 4c0a4ffce); SAEM at 24 to 1,000 subjects, Gibbs, the variational bound and its encoder on 2026-12-25 and 2026-12-26. SIR at 300 subjects and surface banks at 30 and 300 were run for equal bytes, beside other work. On 2026-12-26 this study's own smoke mode was run whole on that card and host, and its cells `surface-bank` 256 x 64, `sir` 256 x 200 and `importance-em-second` 32 x 64 once each, to size them (code 8d56dc3f9); none of those cells was changed after it. The population searches (`cma-es`, `gage`, `multistart`, `ess`) were added after that smoke run and had no timing on any device: their equal bytes were held by a test of another model at 3 subjects, and their sizes come from processor runs on another machine. SAEM, Gibbs and the variational cells were also run on a rented A100 on 2026-12-26 (code 8d56dc3f9), at up to 3,000 subjects. The cells were sized from all of these. The recorded run is a confirmation on declared cells, not a blind test.",
  "arms": {
   "off": "the shipped binary's best host path: every thread, compiled kernel programs where they hold the bits",
   "cuda": "the same binary and command with `--device cuda`"
  },
  "host_rule": "Both arms run on one host, in fresh processes, one after the other, with nothing else started on it. Times from different hosts are never divided.",
- "stepper": "tsit45_jet on value-only solves, in both arms. The default stepper (bdf) is refused on the device, so no cell speaks for it.",
- "build": "release profile, at the committed revision the report names",
+ "stepper": "tsit45_jet in both arms, named for every order of solve the workload gives the device: values everywhere; second order too for `saem`, `metropolis-gibbs`, `importance-em-second` and the population searches; first order for the variational workloads; every order for `sir` and `surface-bank`. The default stepper (bdf) is refused on the device, so no cell speaks for it.",
+ "build": "release profile (never the `heavy` one), at the committed revision the report names",
  "repeats": 2,
  "kept_time": "the faster of the repeats; every repeat is in the report",
  "cell_limit_seconds": 900,
  "times": {
-  "cold": "the whole process, device start and compilation included",
-  "warm": "the whole process less the device start and compilation the binary reports"
+  "cold": "the whole process, device start and compilation included, with the store filled: what a second and later run of a command costs",
+  "warm": "the whole process less the device start and compilation the binary reports",
+  "first_ever": "the start with an empty store is the smoke rows' first `all_start_seconds`. It is stated beside the table and enters no ratio."
  },
- "same_bytes": "The two arms' outputs are equal once wall times, thread counts and the execution record are removed. One cell that differs fails the study.",
+ "same_bytes": "The two arms' outputs, and the candidate ledger where a command writes one, are equal once wall times, thread counts and the execution record are removed. One cell that differs fails the study.",
  "claims": {
   "faster": "warm ratio at least 2 (issue #88's target)",
   "crossover": "the fewest items at which a case and workload is faster, with every larger measured cell faster too; otherwise none is stated",
-  "never": "no claim for another GPU, another stepper, a cell not listed, or a derivative"
+  "never": "no claim for another GPU or host, another stepper or a cell not listed; and none for a derivative solve alone: where a workload gives the device derivatives, the ratio is the whole command's"
  },
  "failures": "A cell that fails or passes the limit is a row with its reason and no ratio. Items the engine solved in place of the device are counted with their reasons.",
  "cases": {
-  "friberg-myelosuppression": "examples/models: five-state semi-mechanistic myelosuppression",
+  "friberg-myelosuppression": "examples/models: six-state semi-mechanistic myelosuppression",
   "indirect-response-type-1": "examples/models: a small turnover model",
   "neural-w4": "neural_case.py --width 4: a neural ODE",
   "neural-w32": "neural_case.py --width 32: a wider one, whose host mode search is a large share of both arms",
-  "qsp-ligand-receptor-signal": "examples/models: a QSP protocol; `subjects` is not read, `draws` is candidates",
+  "qsp-ligand-receptor-signal": "examples/models: a QSP protocol; `subjects` is not read, `draws` is candidates (particles, starts), and log2 of the design's base points for `sensitivity`",
   "tolerance-moderator": "examples/models: the NPAG case"
  },
  "full": [
@@ -238,6 +243,300 @@
      50000
     ]
    ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "abc",
+   "cells": [
+    [
+     1,
+     100
+    ],
+    [
+     1,
+     1000
+    ],
+    [
+     1,
+     4000
+    ]
+   ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "sensitivity",
+   "cells": [
+    [
+     1,
+     8
+    ],
+    [
+     1,
+     11
+    ],
+    [
+     1,
+     14
+    ]
+   ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "surrogate",
+   "cells": [
+    [
+     1,
+     2000
+    ],
+    [
+     1,
+     10000
+    ],
+    [
+     1,
+     50000
+    ]
+   ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "search",
+   "cells": [
+    [
+     1,
+     100
+    ],
+    [
+     1,
+     1000
+    ],
+    [
+     1,
+     10000
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "draw-bank",
+   "cells": [
+    [
+     32,
+     64
+    ],
+    [
+     32,
+     1024
+    ],
+    [
+     32,
+     8192
+    ],
+    [
+     256,
+     256
+    ]
+   ]
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "draw-bank",
+   "cells": [
+    [
+     32,
+     1024
+    ],
+    [
+     32,
+     8192
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "held-out",
+   "cells": [
+    [
+     32,
+     1
+    ],
+    [
+     32,
+     8
+    ],
+    [
+     32,
+     64
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "predictive",
+   "cells": [
+    [
+     32,
+     8
+    ],
+    [
+     32,
+     1
+    ],
+    [
+     256,
+     1
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "surface-bank",
+   "cells": [
+    [
+     32,
+     64
+    ],
+    [
+     256,
+     64
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "sir",
+   "cells": [
+    [
+     32,
+     200
+    ],
+    [
+     256,
+     200
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "importance-em-second",
+   "cells": [
+    [
+     8,
+     64
+    ],
+    [
+     32,
+     64
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "saem",
+   "cells": [
+    [
+     24,
+     2
+    ],
+    [
+     300,
+     2
+    ],
+    [
+     1000,
+     2
+    ],
+    [
+     3000,
+     2
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "metropolis-gibbs",
+   "cells": [
+    [
+     24,
+     4
+    ],
+    [
+     300,
+     4
+    ],
+    [
+     1000,
+     4
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "variational",
+   "cells": [
+    [
+     300,
+     4
+    ],
+    [
+     3000,
+     4
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "variational-encoder",
+   "cells": [
+    [
+     300,
+     4
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "cma-es",
+   "cells": [
+    [
+     300,
+     9
+    ],
+    [
+     1000,
+     9
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "gage",
+   "cells": [
+    [
+     100,
+     20
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "multistart",
+   "cells": [
+    [
+     100,
+     16
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "ess",
+   "cells": [
+    [
+     100,
+     5
+    ]
+   ]
   }
  ],
  "smoke": [
@@ -330,17 +629,223 @@
      200
     ]
    ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "abc",
+   "cells": [
+    [
+     1,
+     50
+    ]
+   ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "sensitivity",
+   "cells": [
+    [
+     1,
+     5
+    ]
+   ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "surrogate",
+   "cells": [
+    [
+     1,
+     1000
+    ]
+   ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "search",
+   "cells": [
+    [
+     1,
+     20
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "draw-bank",
+   "cells": [
+    [
+     4,
+     16
+    ]
+   ]
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "draw-bank",
+   "cells": [
+    [
+     8,
+     16
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "held-out",
+   "cells": [
+    [
+     4,
+     1
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "predictive",
+   "cells": [
+    [
+     4,
+     8
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "surface-bank",
+   "cells": [
+    [
+     4,
+     8
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "sir",
+   "cells": [
+    [
+     4,
+     20
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "importance-em-second",
+   "cells": [
+    [
+     4,
+     16
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "saem",
+   "cells": [
+    [
+     4,
+     2
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "metropolis-gibbs",
+   "cells": [
+    [
+     4,
+     4
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "variational",
+   "cells": [
+    [
+     4,
+     4
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "variational-encoder",
+   "cells": [
+    [
+     4,
+     4
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "cma-es",
+   "cells": [
+    [
+     4,
+     9
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "gage",
+   "cells": [
+    [
+     4,
+     8
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "multistart",
+   "cells": [
+    [
+     4,
+     4
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "ess",
+   "cells": [
+    [
+     4,
+     3
+    ]
+   ]
   }
  ],
  "training_batch": {
   "cells": "neural-w4 and neural-w32, 4 subjects x 64 draws: 256 value-only solves, the size of a neural training batch",
   "reading": "A gradient carries at least the work of its value solve on either side. If the device is not faster at 256 value solves, a device gradient for training batches is not built. This is an inference: no device gradient exists or is timed, and a gradient's own ratio could differ.",
-  "added": "before the recorded run, after exploratory timings at this size"
+  "added": "before the recorded run, after exploratory timings at this size",
+  "superseded": "A device gradient has been built since (#484), so this reading decides nothing any more. The cells stay as value-only solves of that size; the `variational` cells time whole training steps, at larger sizes and for another model."
  },
  "importance_em": {
   "cells": "8 and 32 subjects x 64 draws, reduced from 32 and 256 x 1024",
   "why": "Both arms passed 200 s at 32 x 1024 and 250 s at 256 x 1024 in probes, so those cells would have given no ratio. A sample of the host run found its time in the M-step's second-order derivative solves, one at each draw, which the device does not take.",
   "reading": "No gain is expected at any size for this model. A model whose M-step is closed form is not in the study.",
-  "changed": "before the recorded run"
- }
+  "changed": "before the recorded run",
+  "superseded": "The device now takes the M-step's second-order solves where their method is named. `importance-em` keeps the first run's command, which does not name it; `importance-em-second` is the same cells with it named, in both arms."
+ },
+ "population_searches": {
+  "objective": "`LaplaceContinuous`: every candidate is a cold mode search of every subject. A generation is one batch on the device, which the engine splits past 8,192 searches: at 1,000 subjects 8 candidates, then 1.",
+  "coordinates": "The six structural parameters, each a factor of two either way; the rest held.",
+  "generation": "`cma-es`: 9, the tutorial's default for six coordinates. `gage`: 20. `multistart`: its 16 starts, all at once. `ess`: a reference set of 5, so 20 children. None was enlarged for the device.",
+  "budget": "Two generations for `cma-es` and `gage` (18 and 40 candidates), 16 starts, and 51 candidates for `ess` (26 to open, 20 children, up to 5 that go on past a better child). A search of use spends many times this.",
+  "local_fits": "`cma-es` and `gage` run none. `multistart` and `ess` must end in one: a single `rtr` fit from the best point, one iteration, on this machine's threads in both arms. `ess` runs none inside its search.",
+  "uncertainty": "Not computed (`--no-uncertainty`): it would run on the threads in both arms.",
+  "failures": "A candidate that fails is part of the search in both arms, and equal bytes cover the archive of every candidate, whose SHA-256 the output holds."
+ },
+ "compiler": "12.9",
+ "compiler_store": "NVRTC 12.9, the version the device names in every row. From 12.9 on it keeps what it compiled in the driver's store. The smoke mode runs first, by the same binary, with `CUDA_CACHE_PATH` at a new empty folder, and the full run then uses that folder: every kernel of a full cell is in it, or is compiled in that cell's first run.",
+ "device_did_the_work": "A device arm that ended and solved no item on the device fails the study.",
+ "size": "Items: subjects x draws, or candidates. For `sensitivity` the design's points, 8 x 2^draws; for `predictive` subjects x (256 / draws), draws being the thinning of 256 posterior draws; for `held-out` subjects x 256 x draws; for `saem` and `metropolis-gibbs` subjects x chains; for the variational workloads subjects x draws a step; for `sir` and `surface-bank` subjects x points. For the population searches subjects x the candidates of a generation: for `ess` the ordered pairs of its reference set, draws x (draws - 1). Sizes compare cells of one workload only: a chain is solved many times and a draw once.",
+ "fixed_work": "`saem`, `metropolis-gibbs`, the variational workloads and the population searches run a stated number of iterations or candidates (7; 20 sweeps a chain; 20 steps, 100 of the encoder's; the searches' budgets are under `population_searches`), far from convergence. They time an iteration's cost at a size, not a finished analysis."
 }

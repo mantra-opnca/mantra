@@ -1,1164 +1,3287 @@
 {
  "study": "accelerator-g3-crossover",
- "protocol_sha256": "c72a8cb6a4baad655edf810a9891c95b10961fb8af5b3039ba36d1dde7e13e72",
+ "protocol_sha256": "20e70cbaac628809e514326fd0b6032366b98fa84e896f9303c1fc5afc5a5b55",
  "environment": {
-  "Device": "NVIDIA GeForce RTX 4070 SUPER, 12 GB, driver 617.42; its double precision runs at 1/64 of its single",
-  "Host processor": "Intel Core i9-10850K, 20 threads",
-  "System": "Windows 11 Pro",
-  "Revision": "code of `679970c68`, release build; the protocol of `9f6b290dd`",
-  "Date": "2026-12-25",
-  "Machine state": "a personal machine, not idle (about 14% processor load before the run)"
+  "Device": "NVIDIA GeForce RTX 4070 SUPER, 12282 MiB, driver 617.42; its double precision runs at 1/64 of its single",
+  "Host processor": "Intel(R) Core(TM) i9-10850K CPU @ 3.60GHz, 20 threads",
+  "System": "Ubuntu 24.04.2 LTS in WSL 2 on Windows 11 Pro",
+  "Revision": "code of `62aa3ac2d`, release build; the protocol of `202af8451`",
+  "Compiler": "NVRTC 12.9, its store filled by the smoke run",
+  "Date": "2026-12-26",
+  "Machine state": "a personal machine with its usual desktop programs; nothing else started (0% load inside WSL before the run)"
  },
+ "starts": [
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "importance",
+   "start_seconds": [
+    1.599,
+    0.438
+   ]
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "importance",
+   "start_seconds": [
+    1.386,
+    0.42
+   ]
+  },
+  {
+   "case": "neural-w4",
+   "workload": "importance",
+   "start_seconds": [
+    1.508,
+    0.413
+   ]
+  },
+  {
+   "case": "neural-w32",
+   "workload": "importance",
+   "start_seconds": [
+    12.495,
+    0.712
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "simulate",
+   "start_seconds": [
+    1.415,
+    0.423
+   ]
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "simulate",
+   "start_seconds": [
+    1.246,
+    0.418
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "importance-em",
+   "start_seconds": [
+    0.373,
+    0.418
+   ]
+  },
+  {
+   "case": "tolerance-moderator",
+   "workload": "npag",
+   "start_seconds": [
+    1.439,
+    0.406
+   ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "cohort",
+   "start_seconds": [
+    1.293,
+    0.421
+   ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "abc",
+   "start_seconds": [
+    0.413,
+    0.407
+   ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "sensitivity",
+   "start_seconds": [
+    0.41,
+    0.409
+   ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "surrogate",
+   "start_seconds": [
+    0.384,
+    0.409
+   ]
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "search",
+   "start_seconds": [
+    0.417,
+    0.399
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "draw-bank",
+   "start_seconds": [
+    0.427,
+    0.419
+   ]
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "draw-bank",
+   "start_seconds": [
+    0.422,
+    0.414
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "held-out",
+   "start_seconds": [
+    0.411,
+    0.426
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "predictive",
+   "start_seconds": [
+    0.419,
+    0.404
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "surface-bank",
+   "start_seconds": [
+    4.143,
+    0.452
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "sir",
+   "start_seconds": [
+    0.455,
+    0.461
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "importance-em-second",
+   "start_seconds": [
+    13.703,
+    0.493
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "saem",
+   "start_seconds": [
+    18.01,
+    0.791
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "metropolis-gibbs",
+   "start_seconds": [
+    0.445,
+    0.446
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "variational",
+   "start_seconds": [
+    3.212,
+    0.524
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "variational-encoder",
+   "start_seconds": [
+    0.479,
+    0.532
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "cma-es",
+   "start_seconds": [
+    0.483,
+    0.464
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "gage",
+   "start_seconds": [
+    0.429,
+    0.453
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "multistart",
+   "start_seconds": [
+    0.426,
+    0.453
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "ess",
+   "start_seconds": [
+    0.469,
+    0.471
+   ]
+  }
+ ],
  "rows": [
   {
    "case": "friberg-myelosuppression",
    "workload": "importance",
    "subjects": 32,
    "draws": 64,
+   "items": 2048,
    "off": {
-    "seconds": 0.3298142999410629,
+    "seconds": 0.29068158892914653,
     "all_seconds": [
-     0.34541169996373355,
-     0.3298142999410629
+     0.29068158892914653,
+     0.29333685291931033
     ]
    },
    "cuda": {
-    "seconds": 0.7306389000732452,
+    "seconds": 0.6548321659211069,
     "solved": 2048,
     "items": 2048,
-    "start_seconds": 0.488,
+    "start_seconds": 0.417,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.002,
-     0.379,
-     0.009
+     0.005,
+     0.085,
+     0.003
     ],
     "all_seconds": [
-     0.7306389000732452,
-     0.7588734999299049
+     0.7009148290380836,
+     0.6548321659211069
+    ],
+    "all_start_seconds": [
+     0.448,
+     0.417
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 0.45140533840724834,
-   "warm_ratio": 1.3592803950294128
+   "cold_ratio": 0.44390242883115694,
+   "warm_ratio": 1.2222131005844292
   },
   {
    "case": "friberg-myelosuppression",
    "workload": "importance",
    "subjects": 32,
    "draws": 1024,
+   "items": 32768,
    "off": {
-    "seconds": 2.7423284999094903,
+    "seconds": 2.60563424997963,
     "all_seconds": [
-     2.7423284999094903,
-     2.746655900031328
+     2.60563424997963,
+     2.614737671101466
     ]
    },
    "cuda": {
-    "seconds": 1.1038216999731958,
+    "seconds": 0.9378700021188706,
     "solved": 32768,
     "items": 32768,
-    "start_seconds": 0.486,
+    "start_seconds": 0.426,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.028,
-     0.584,
-     0.135
+     0.047,
+     0.277,
+     0.006
     ],
     "all_seconds": [
-     1.1183811000082642,
-     1.1038216999731958
+     0.9562769429758191,
+     0.9378700021188706
+    ],
+    "all_start_seconds": [
+     0.417,
+     0.426
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 2.4843944452044044,
-   "warm_ratio": 4.438705374104643
+   "cold_ratio": 2.778246712329944,
+   "warm_ratio": 5.0904218633514065
   },
   {
    "case": "friberg-myelosuppression",
    "workload": "importance",
    "subjects": 32,
    "draws": 16384,
+   "items": 524288,
    "off": {
-    "seconds": 46.92549209995195,
+    "seconds": 43.98028289084323,
     "all_seconds": [
-     47.13777390005998,
-     46.92549209995195
+     43.98028289084323,
+     46.01481176679954
     ]
    },
    "cuda": {
-    "seconds": 6.762703000102192,
+    "seconds": 4.631949863163754,
     "solved": 524288,
     "items": 524288,
-    "start_seconds": 0.48,
+    "start_seconds": 0.415,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.461,
-     3.704,
-     2.044
+     0.383,
+     3.087,
+     0.069
     ],
     "all_seconds": [
-     6.817045799922198,
-     6.762703000102192
+     4.743763414910063,
+     4.631949863163754
+    ],
+    "all_start_seconds": [
+     0.424,
+     0.415
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 6.938866323013572,
-   "warm_ratio": 7.468997356581822
+   "cold_ratio": 9.494982499832897,
+   "warm_ratio": 10.429406162739424
   },
   {
    "case": "friberg-myelosuppression",
    "workload": "importance",
    "subjects": 256,
    "draws": 64,
+   "items": 16384,
    "off": {
-    "seconds": 2.1364000998437405,
+    "seconds": 1.8845150899142027,
     "all_seconds": [
-     2.1364000998437405,
-     2.2794832000508904
+     1.8845150899142027,
+     1.9402583660557866
     ]
    },
    "cuda": {
-    "seconds": 1.5707829999737442,
+    "seconds": 1.4511721399612725,
     "solved": 16384,
     "items": 16384,
-    "start_seconds": 0.484,
+    "start_seconds": 0.428,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.015,
-     0.493,
-     0.063
+     0.027,
+     0.194,
+     0.004
     ],
     "all_seconds": [
-     1.6635479000397027,
-     1.5707829999737442
+     1.4817654250655323,
+     1.4511721399612725
+    ],
+    "all_start_seconds": [
+     0.419,
+     0.428
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 1.360086084379224,
-   "warm_ratio": 1.9658019125210406
+   "cold_ratio": 1.2986158140856363,
+   "warm_ratio": 1.8418358126771632
   },
   {
    "case": "friberg-myelosuppression",
    "workload": "importance",
    "subjects": 256,
    "draws": 1024,
+   "items": 262144,
    "off": {
-    "seconds": 22.992442900082096,
+    "seconds": 22.186863119946793,
     "all_seconds": [
-     22.992442900082096,
-     23.10600890009664
+     22.186863119946793,
+     22.23183265211992
     ]
    },
    "cuda": {
-    "seconds": 5.285387700190768,
+    "seconds": 4.124181518098339,
     "solved": 262143,
     "items": 262144,
-    "start_seconds": 0.485,
+    "start_seconds": 0.438,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.232,
-     3.041,
-     0.956
+     0.234,
+     2.378,
+     0.051
     ],
     "engine": {
      "the step budget": 1
     },
     "all_seconds": [
-     5.340935199987143,
-     5.285387700190768
+     4.232241464080289,
+     4.124181518098339
+    ],
+    "all_start_seconds": [
+     0.442,
+     0.438
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 4.350190412569398,
-   "warm_ratio": 4.7897054021633245
+   "cold_ratio": 5.37970092310029,
+   "warm_ratio": 6.018928533772464
   },
   {
    "case": "friberg-myelosuppression",
    "workload": "importance",
    "subjects": 2048,
    "draws": 64,
+   "items": 131072,
    "off": {
-    "seconds": 17.282733300002292,
+    "seconds": 16.651062603807077,
     "all_seconds": [
-     17.282733300002292,
-     17.426380000077188
+     16.651062603807077,
+     16.92445983015932
     ]
    },
    "cuda": {
-    "seconds": 8.612278799992055,
+    "seconds": 8.08505952381529,
     "solved": 131072,
     "items": 131072,
-    "start_seconds": 0.488,
+    "start_seconds": 0.411,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.123,
-     1.362,
-     0.458
+     0.173,
+     1.0,
+     0.018
     ],
     "all_seconds": [
-     8.612278799992055,
-     8.62174450000748
+     8.54978725896217,
+     8.08505952381529
+    ],
+    "all_start_seconds": [
+     0.434,
+     0.411
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 2.0067549717524513,
-   "warm_ratio": 2.127294462127419
+   "cold_ratio": 2.0594854688156388,
+   "warm_ratio": 2.1697854378289625
   },
   {
    "case": "indirect-response-type-1",
    "workload": "importance",
    "subjects": 32,
    "draws": 64,
+   "items": 2048,
    "off": {
-    "seconds": 0.1268213998991996,
+    "seconds": 0.08204956096597016,
     "all_seconds": [
-     0.1375758999492973,
-     0.1268213998991996
+     0.08524851500988007,
+     0.08204956096597016
     ]
    },
    "cuda": {
-    "seconds": 0.5331786000169814,
+    "seconds": 0.5544522078707814,
     "solved": 2048,
     "items": 2048,
-    "start_seconds": 0.384,
+    "start_seconds": 0.416,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.002,
-     0.246,
-     0.005
-    ],
-    "all_seconds": [
-     0.5479916001204401,
-     0.5331786000169814
-    ]
-   },
-   "same_bytes": true,
-   "cold_ratio": 0.23785913368458605,
-   "warm_ratio": 0.850131318330935
-  },
-  {
-   "case": "indirect-response-type-1",
-   "workload": "importance",
-   "subjects": 32,
-   "draws": 1024,
-   "off": {
-    "seconds": 0.5705069000832736,
-    "all_seconds": [
-     0.5705069000832736,
-     0.5943638999015093
-    ]
-   },
-   "cuda": {
-    "seconds": 0.6733679999597371,
-    "solved": 32768,
-    "items": 32768,
-    "start_seconds": 0.38,
-    "phase_seconds": [
-     0.026,
-     0.283,
-     0.08
-    ],
-    "all_seconds": [
-     0.6733679999597371,
-     0.6833254999946803
-    ]
-   },
-   "same_bytes": true,
-   "cold_ratio": 0.8472438549461605,
-   "warm_ratio": 1.9446800610890491
-  },
-  {
-   "case": "indirect-response-type-1",
-   "workload": "importance",
-   "subjects": 32,
-   "draws": 16384,
-   "off": {
-    "seconds": 8.459021400194615,
-    "all_seconds": [
-     8.612368599977344,
-     8.459021400194615
-    ]
-   },
-   "cuda": {
-    "seconds": 3.149082399904728,
-    "solved": 524288,
-    "items": 524288,
-    "start_seconds": 0.379,
-    "phase_seconds": [
-     0.447,
-     0.897,
-     1.325
-    ],
-    "all_seconds": [
-     3.1997666000388563,
-     3.149082399904728
-    ]
-   },
-   "same_bytes": true,
-   "cold_ratio": 2.686186109468121,
-   "warm_ratio": 3.0537074999955047
-  },
-  {
-   "case": "indirect-response-type-1",
-   "workload": "importance",
-   "subjects": 256,
-   "draws": 64,
-   "off": {
-    "seconds": 0.558479999890551,
-    "all_seconds": [
-     0.558479999890551,
-     0.56063920003362
-    ]
-   },
-   "cuda": {
-    "seconds": 0.7716993000358343,
-    "solved": 16384,
-    "items": 16384,
-    "start_seconds": 0.383,
-    "phase_seconds": [
-     0.014,
-     0.262,
-     0.038
-    ],
-    "all_seconds": [
-     0.7716993000358343,
-     0.8053878999780864
-    ]
-   },
-   "same_bytes": true,
-   "cold_ratio": 0.7237015763324104,
-   "warm_ratio": 1.4367918847269974
-  },
-  {
-   "case": "indirect-response-type-1",
-   "workload": "importance",
-   "subjects": 256,
-   "draws": 1024,
-   "off": {
-    "seconds": 4.291726700030267,
-    "all_seconds": [
-     4.291726700030267,
-     4.318096800008789
-    ]
-   },
-   "cuda": {
-    "seconds": 1.9954907998908311,
-    "solved": 262144,
-    "items": 262144,
-    "start_seconds": 0.381,
-    "phase_seconds": [
-     0.216,
-     0.583,
-     0.639
-    ],
-    "all_seconds": [
-     2.04004850005731,
-     1.9954907998908311
-    ]
-   },
-   "same_bytes": true,
-   "cold_ratio": 2.150712346188245,
-   "warm_ratio": 2.6582540453748424
-  },
-  {
-   "case": "indirect-response-type-1",
-   "workload": "importance",
-   "subjects": 2048,
-   "draws": 64,
-   "off": {
-    "seconds": 3.8070284998975694,
-    "all_seconds": [
-     3.8070284998975694,
-     3.8314779999200255
-    ]
-   },
-   "cuda": {
-    "seconds": 2.861550400033593,
-    "solved": 131072,
-    "items": 131072,
-    "start_seconds": 0.373,
-    "phase_seconds": [
-     0.115,
-     0.411,
-     0.293
-    ],
-    "all_seconds": [
-     2.872893000021577,
-     2.861550400033593
-    ]
-   },
-   "same_bytes": true,
-   "cold_ratio": 1.3304076349145821,
-   "warm_ratio": 1.5298177203267325
-  },
-  {
-   "case": "neural-w4",
-   "workload": "importance",
-   "subjects": 4,
-   "draws": 64,
-   "off": {
-    "seconds": 0.16474609985016286,
-    "all_seconds": [
-     0.17152370000258088,
-     0.16474609985016286
-    ]
-   },
-   "cuda": {
-    "seconds": 0.6229138001799583,
-    "solved": 256,
-    "items": 256,
-    "start_seconds": 0.442,
-    "phase_seconds": [
-     0.001,
-     0.32,
+     0.007,
+     0.066,
      0.001
     ],
     "all_seconds": [
-     0.6229138001799583,
-     0.6380558998789638
+     0.5544522078707814,
+     0.5639355778694153
+    ],
+    "all_start_seconds": [
+     0.416,
+     0.434
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 0.2644765612875619,
-   "warm_ratio": 0.9106331285191447
+   "cold_ratio": 0.14798310801404965,
+   "warm_ratio": 0.5926200977780555
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "importance",
+   "subjects": 32,
+   "draws": 1024,
+   "items": 32768,
+   "off": {
+    "seconds": 0.4955691259820014,
+    "all_seconds": [
+     0.4955691259820014,
+     0.49714010511524975
+    ]
+   },
+   "cuda": {
+    "seconds": 0.6603533418383449,
+    "solved": 32768,
+    "items": 32768,
+    "start_seconds": 0.413,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.043,
+     0.096,
+     0.007
+    ],
+    "all_seconds": [
+     0.670535699930042,
+     0.6603533418383449
+    ],
+    "all_start_seconds": [
+     0.419,
+     0.413
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.7504605407196033,
+   "warm_ratio": 2.003486681436773
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "importance",
+   "subjects": 32,
+   "draws": 16384,
+   "items": 524288,
+   "off": {
+    "seconds": 8.08711684285663,
+    "all_seconds": [
+     8.08711684285663,
+     8.351648190058768
+    ]
+   },
+   "cuda": {
+    "seconds": 2.0575339540373534,
+    "solved": 524288,
+    "items": 524288,
+    "start_seconds": 0.425,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.364,
+     0.657,
+     0.069
+    ],
+    "all_seconds": [
+     2.0575339540373534,
+     2.1388497271109372
+    ],
+    "all_start_seconds": [
+     0.425,
+     0.428
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 3.9304901029642076,
+   "warm_ratio": 4.953720455771662
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "importance",
+   "subjects": 256,
+   "draws": 64,
+   "items": 16384,
+   "off": {
+    "seconds": 0.42505898512899876,
+    "all_seconds": [
+     0.4400930760893971,
+     0.42505898512899876
+    ]
+   },
+   "cuda": {
+    "seconds": 0.7646566599141806,
+    "solved": 16384,
+    "items": 16384,
+    "start_seconds": 0.419,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.022,
+     0.071,
+     0.003
+    ],
+    "all_seconds": [
+     0.7646566599141806,
+     0.8156909509561956
+    ],
+    "all_start_seconds": [
+     0.419,
+     0.435
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.555882146082013,
+   "warm_ratio": 1.2297144375419586
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "importance",
+   "subjects": 256,
+   "draws": 1024,
+   "items": 262144,
+   "off": {
+    "seconds": 4.1490889131091535,
+    "all_seconds": [
+     4.18753844499588,
+     4.1490889131091535
+    ]
+   },
+   "cuda": {
+    "seconds": 1.5079535411205143,
+    "solved": 262144,
+    "items": 262144,
+    "start_seconds": 0.42,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.219,
+     0.372,
+     0.036
+    ],
+    "all_seconds": [
+     1.5079535411205143,
+     1.5235150270164013
+    ],
+    "all_start_seconds": [
+     0.42,
+     0.419
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 2.7514699889401713,
+   "warm_ratio": 3.8136636871790395
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "importance",
+   "subjects": 2048,
+   "draws": 64,
+   "items": 131072,
+   "off": {
+    "seconds": 3.5861103299539536,
+    "all_seconds": [
+     3.5861103299539536,
+     3.734814246185124
+    ]
+   },
+   "cuda": {
+    "seconds": 2.7178971101529896,
+    "solved": 131072,
+    "items": 131072,
+    "start_seconds": 0.377,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.147,
+     0.219,
+     0.016
+    ],
+    "all_seconds": [
+     2.7178971101529896,
+     2.7255683809053153
+    ],
+    "all_start_seconds": [
+     0.377,
+     0.419
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 1.3194430048722825,
+   "warm_ratio": 1.5319384668382894
+  },
+  {
+   "case": "neural-w4",
+   "workload": "importance",
+   "subjects": 4,
+   "draws": 64,
+   "items": 256,
+   "off": {
+    "seconds": 0.10057168593630195,
+    "all_seconds": [
+     0.1089279679581523,
+     0.10057168593630195
+    ]
+   },
+   "cuda": {
+    "seconds": 0.5731285440269858,
+    "solved": 256,
+    "items": 256,
+    "start_seconds": 0.416,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.003,
+     0.072,
+     0.002
+    ],
+    "all_seconds": [
+     0.5818843198940158,
+     0.5731285440269858
+    ],
+    "all_start_seconds": [
+     0.417,
+     0.416
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.1754784105318728,
+   "warm_ratio": 0.6400599366530719
   },
   {
    "case": "neural-w4",
    "workload": "importance",
    "subjects": 32,
    "draws": 64,
+   "items": 2048,
    "off": {
-    "seconds": 0.333220399916172,
+    "seconds": 0.17869028798304498,
     "all_seconds": [
-     0.333220399916172,
-     0.33774290001019835
+     0.17900558398105204,
+     0.17869028798304498
     ]
    },
    "cuda": {
-    "seconds": 0.762612400110811,
+    "seconds": 0.6159922420047224,
     "solved": 2048,
     "items": 2048,
-    "start_seconds": 0.445,
+    "start_seconds": 0.421,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.004,
-     0.323,
-     0.006
+     0.006,
+     0.074,
+     0.001
     ],
     "all_seconds": [
-     0.7641225999686867,
-     0.762612400110811
+     0.6355356671847403,
+     0.6159922420047224
+    ],
+    "all_start_seconds": [
+     0.418,
+     0.421
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 0.436945950351389,
-   "warm_ratio": 1.04914165756726
+   "cold_ratio": 0.2900852897132349,
+   "warm_ratio": 0.9163969096715008
   },
   {
    "case": "neural-w4",
    "workload": "importance",
    "subjects": 32,
    "draws": 1024,
+   "items": 32768,
    "off": {
-    "seconds": 1.3389763999730349,
+    "seconds": 1.2422147411853075,
     "all_seconds": [
-     1.3389763999730349,
-     1.43517450010404
+     1.2422147411853075,
+     1.363070416962728
     ]
    },
    "cuda": {
-    "seconds": 1.0595451998524368,
+    "seconds": 0.836789065040648,
     "solved": 32768,
     "items": 32768,
-    "start_seconds": 0.45,
+    "start_seconds": 0.418,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.063,
-     0.461,
-     0.097
+     0.072,
+     0.186,
+     0.006
     ],
     "all_seconds": [
-     1.0595451998524368,
-     1.0613633000757545
+     0.8491548930760473,
+     0.836789065040648
+    ],
+    "all_start_seconds": [
+     0.415,
+     0.418
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 1.2637274937959369,
-   "warm_ratio": 2.196681066961374
+   "cold_ratio": 1.4845016421491664,
+   "warm_ratio": 2.966206247683991
   },
   {
    "case": "neural-w4",
    "workload": "importance",
    "subjects": 32,
    "draws": 16384,
+   "items": 524288,
    "off": {
-    "seconds": 19.30665190005675,
+    "seconds": 20.19074023491703,
     "all_seconds": [
-     19.506219499977306,
-     19.30665190005675
+     20.19074023491703,
+     20.19768554205075
     ]
    },
    "cuda": {
-    "seconds": 5.468131199944764,
+    "seconds": 3.7104739870410413,
     "solved": 524288,
     "items": 524288,
-    "start_seconds": 0.44,
+    "start_seconds": 0.412,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.997,
-     2.35,
-     1.509
+     0.871,
+     1.856,
+     0.087
     ],
     "all_seconds": [
-     5.468131199944764,
-     5.598470399854705
+     3.7935374611988664,
+     3.7104739870410413
+    ],
+    "all_start_seconds": [
+     0.372,
+     0.412
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 3.5307587170278163,
-   "warm_ratio": 3.83972715355336
+   "cold_ratio": 5.441552832719994,
+   "warm_ratio": 6.121236764104214
   },
   {
    "case": "neural-w4",
    "workload": "importance",
    "subjects": 256,
    "draws": 64,
+   "items": 16384,
    "off": {
-    "seconds": 1.0964203998446465,
+    "seconds": 0.8561136850621551,
     "all_seconds": [
-     1.0964203998446465,
-     1.1038884001318365
+     0.8561136850621551,
+     0.9176148290280253
     ]
    },
    "cuda": {
-    "seconds": 1.1543592000380158,
+    "seconds": 1.022213275078684,
     "solved": 16384,
     "items": 16384,
-    "start_seconds": 0.449,
+    "start_seconds": 0.425,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.032,
-     0.41,
-     0.051
+     0.045,
+     0.155,
+     0.004
     ],
     "all_seconds": [
-     1.1927272998727858,
-     1.1543592000380158
+     1.022213275078684,
+     1.044149470049888
+    ],
+    "all_start_seconds": [
+     0.425,
+     0.428
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 0.9498086902313757,
-   "warm_ratio": 1.554414261252358
+   "cold_ratio": 0.837509848418136,
+   "warm_ratio": 1.4335141578180097
   },
   {
    "case": "neural-w4",
    "workload": "importance",
    "subjects": 256,
    "draws": 1024,
+   "items": 262144,
    "off": {
-    "seconds": 9.291409299941733,
+    "seconds": 9.633733849041164,
     "all_seconds": [
-     9.291409299941733,
-     9.458087699953467
+     9.633733849041164,
+     9.678266986040398
     ]
    },
    "cuda": {
-    "seconds": 3.3968641001265496,
+    "seconds": 2.469328463776037,
     "solved": 262144,
     "items": 262144,
-    "start_seconds": 0.458,
+    "start_seconds": 0.414,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.497,
-     1.352,
-     0.763
+     0.472,
+     0.976,
+     0.043
     ],
     "all_seconds": [
-     3.418040999909863,
-     3.3968641001265496
+     2.6467608630191535,
+     2.469328463776037
+    ],
+    "all_start_seconds": [
+     0.436,
+     0.414
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 2.735290263627439,
-   "warm_ratio": 3.1615648030617134
+   "cold_ratio": 3.9013577943816724,
+   "warm_ratio": 4.687199160051589
   },
   {
    "case": "neural-w4",
    "workload": "importance",
    "subjects": 2048,
    "draws": 64,
+   "items": 131072,
    "off": {
-    "seconds": 7.094817599980161,
+    "seconds": 7.462190795922652,
     "all_seconds": [
-     7.094817599980161,
-     7.148241200018674
+     7.462190795922652,
+     7.544683984015137
     ]
    },
    "cuda": {
-    "seconds": 4.40219089994207,
+    "seconds": 4.136017025914043,
     "solved": 131072,
     "items": 131072,
-    "start_seconds": 0.453,
+    "start_seconds": 0.413,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.261,
-     0.837,
-     0.366
+     0.334,
+     0.554,
+     0.022
     ],
     "all_seconds": [
-     4.521375899901614,
-     4.40219089994207
+     4.280268570873886,
+     4.136017025914043
+    ],
+    "all_start_seconds": [
+     0.425,
+     0.413
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 1.6116560506436746,
-   "warm_ratio": 1.7965243463121099
+   "cold_ratio": 1.8041973108835396,
+   "warm_ratio": 2.0043396911650166
   },
   {
    "case": "neural-w32",
    "workload": "importance",
    "subjects": 4,
    "draws": 64,
+   "items": 256,
    "off": {
-    "seconds": 4.98045439994894,
+    "seconds": 3.2350476519204676,
     "all_seconds": [
-     5.307825000025332,
-     4.98045439994894
+     3.2350476519204676,
+     3.307918837061152
     ]
    },
    "cuda": {
-    "seconds": 10.824139499804005,
+    "seconds": 3.716907941037789,
     "solved": 256,
     "items": 256,
-    "start_seconds": 5.889,
+    "start_seconds": 0.703,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.016,
-     6.206,
-     0.025
+     0.027,
+     0.651,
+     0.002
     ],
     "all_seconds": [
-     10.824139499804005,
-     10.991928400006145
+     3.782292610965669,
+     3.716907941037789
+    ],
+    "all_start_seconds": [
+     0.702,
+     0.703
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 0.4601247424831435,
-   "warm_ratio": 1.0091820910324287
+   "cold_ratio": 0.8703599075464908,
+   "warm_ratio": 1.0733730808003819
   },
   {
    "case": "neural-w32",
    "workload": "importance",
    "subjects": 32,
    "draws": 64,
+   "items": 2048,
    "off": {
-    "seconds": 13.14234929997474,
+    "seconds": 4.831066505052149,
     "all_seconds": [
-     13.14234929997474,
-     13.585864099906757
+     4.831066505052149,
+     5.5355698328930885
     ]
    },
    "cuda": {
-    "seconds": 18.006615899968892,
+    "seconds": 4.660746837966144,
     "solved": 2048,
     "items": 2048,
-    "start_seconds": 6.063,
+    "start_seconds": 0.706,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.137,
-     6.526,
-     0.177
+     0.1,
+     0.815,
+     0.003
     ],
     "all_seconds": [
-     18.406776699936017,
-     18.006615899968892
+     4.660746837966144,
+     4.663120962912217
+    ],
+    "all_start_seconds": [
+     0.706,
+     0.717
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 0.7298622557944074,
-   "warm_ratio": 1.1003660373914879
+   "cold_ratio": 1.0365434281258514,
+   "warm_ratio": 1.2215867925282118
   },
   {
    "case": "neural-w32",
    "workload": "importance",
    "subjects": 32,
    "draws": 1024,
+   "items": 32768,
    "off": {
-    "seconds": 47.73043899983168,
+    "seconds": 30.112726231105626,
     "all_seconds": [
-     58.608300500083715,
-     47.73043899983168
+     30.112726231105626,
+     31.828572044847533
     ]
    },
    "cuda": {
-    "seconds": 25.22756510018371,
+    "seconds": 8.85095589607954,
     "solved": 32768,
     "items": 32768,
-    "start_seconds": 5.786,
+    "start_seconds": 0.696,
+    "compiler": "12.9",
     "phase_seconds": [
-     2.303,
-     8.922,
-     2.625
+     1.679,
+     3.299,
+     0.009
     ],
     "all_seconds": [
-     25.357718999963254,
-     25.22756510018371
+     9.13304984383285,
+     8.85095589607954
+    ],
+    "all_start_seconds": [
+     0.708,
+     0.696
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 1.8919954744060534,
-   "warm_ratio": 2.455071839837661
+   "cold_ratio": 3.4022004611325447,
+   "warm_ratio": 3.692567637990806
   },
   {
    "case": "neural-w32",
    "workload": "importance",
    "subjects": 256,
    "draws": 64,
+   "items": 16384,
    "off": {
-    "seconds": 38.02306260005571,
+    "seconds": 23.471456550993025,
     "all_seconds": [
-     39.355996099999174,
-     38.02306260005571
+     23.471456550993025,
+     23.729076326126233
     ]
    },
    "cuda": {
-    "seconds": 30.94365889998153,
+    "seconds": 14.374720295891166,
     "solved": 16384,
     "items": 16384,
-    "start_seconds": 6.0,
+    "start_seconds": 0.678,
+    "compiler": "12.9",
     "phase_seconds": [
-     1.129,
-     7.668,
-     1.331
-    ],
-    "all_seconds": [
-     31.623304799897596,
-     30.94365889998153
-    ]
-   },
-   "same_bytes": true,
-   "cold_ratio": 1.2287836652723187,
-   "warm_ratio": 1.524357863957315
-  },
-  {
-   "case": "friberg-myelosuppression",
-   "workload": "simulate",
-   "subjects": 32,
-   "draws": 64,
-   "off": {
-    "seconds": 0.22883850010111928,
-    "all_seconds": [
-     0.22939689992927015,
-     0.22883850010111928
-    ]
-   },
-   "cuda": {
-    "seconds": 0.6628254998940974,
-    "solved": 2048,
-    "items": 2048,
-    "start_seconds": 0.481,
-    "phase_seconds": [
-     0.007,
-     0.391,
-     0.01
-    ],
-    "all_seconds": [
-     0.664625400211662,
-     0.6628254998940974
-    ]
-   },
-   "same_bytes": true,
-   "cold_ratio": 0.34524697697611484,
-   "warm_ratio": 1.2585610942051808
-  },
-  {
-   "case": "friberg-myelosuppression",
-   "workload": "simulate",
-   "subjects": 32,
-   "draws": 1024,
-   "off": {
-    "seconds": 3.1090532999951392,
-    "all_seconds": [
-     3.1090532999951392,
-     3.2059786999598145
-    ]
-   },
-   "cuda": {
-    "seconds": 1.7498148998711258,
-    "solved": 32768,
-    "items": 32768,
-    "start_seconds": 0.483,
-    "phase_seconds": [
-     0.075,
-     0.638,
-     0.136
-    ],
-    "all_seconds": [
-     1.7498148998711258,
-     1.760184200014919
-    ]
-   },
-   "same_bytes": true,
-   "cold_ratio": 1.7767898194398286,
-   "warm_ratio": 2.4542285540779685
-  },
-  {
-   "case": "friberg-myelosuppression",
-   "workload": "simulate",
-   "subjects": 256,
-   "draws": 1024,
-   "off": {
-    "seconds": 26.411537799984217,
-    "all_seconds": [
-     26.411537799984217,
-     27.556223599938676
-    ]
-   },
-   "cuda": {
-    "seconds": 10.153041200013831,
-    "solved": 262144,
-    "items": 262144,
-    "start_seconds": 0.477,
-    "phase_seconds": [
-     0.553,
-     2.399,
-     1.129
-    ],
-    "all_seconds": [
-     10.153041200013831,
-     10.223636799957603
-    ]
-   },
-   "same_bytes": true,
-   "cold_ratio": 2.6013425218788866,
-   "warm_ratio": 2.729580957132186
-  },
-  {
-   "case": "indirect-response-type-1",
-   "workload": "simulate",
-   "subjects": 32,
-   "draws": 64,
-   "off": {
-    "seconds": 0.10545890009962022,
-    "all_seconds": [
-     0.10545890009962022,
-     0.10670959996059537
-    ]
-   },
-   "cuda": {
-    "seconds": 0.5223964001052082,
-    "solved": 2048,
-    "items": 2048,
-    "start_seconds": 0.393,
-    "phase_seconds": [
-     0.005,
-     0.25,
+     0.956,
+     2.215,
      0.007
     ],
     "all_seconds": [
-     0.5556379000190645,
-     0.5223964001052082
+     14.430195937864482,
+     14.374720295891166
+    ],
+    "all_start_seconds": [
+     0.729,
+     0.678
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 0.2018752427818823,
-   "warm_ratio": 0.8150064454179167
+   "cold_ratio": 1.632828748514992,
+   "warm_ratio": 1.7136552432945682
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "simulate",
+   "subjects": 32,
+   "draws": 64,
+   "items": 2048,
+   "off": {
+    "seconds": 0.20498154708184302,
+    "all_seconds": [
+     0.20498154708184302,
+     0.20601413305848837
+    ]
+   },
+   "cuda": {
+    "seconds": 0.6137707580346614,
+    "solved": 2048,
+    "items": 2048,
+    "start_seconds": 0.403,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.018,
+     0.094,
+     0.035
+    ],
+    "all_seconds": [
+     0.6362882438115776,
+     0.6137707580346614
+    ],
+    "all_start_seconds": [
+     0.42,
+     0.403
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.3339708586609907,
+   "warm_ratio": 0.9725331397637886
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "simulate",
+   "subjects": 32,
+   "draws": 1024,
+   "items": 32768,
+   "off": {
+    "seconds": 3.008761008037254,
+    "all_seconds": [
+     3.008761008037254,
+     3.3610614528879523
+    ]
+   },
+   "cuda": {
+    "seconds": 2.1622829609550536,
+    "solved": 32768,
+    "items": 32768,
+    "start_seconds": 0.41,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.193,
+     0.313,
+     0.534
+    ],
+    "all_seconds": [
+     2.3158022260759026,
+     2.1622829609550536
+    ],
+    "all_start_seconds": [
+     0.443,
+     0.41
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 1.391474225329104,
+   "warm_ratio": 1.7170520258882032
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "simulate",
+   "subjects": 256,
+   "draws": 1024,
+   "items": 262144,
+   "off": {
+    "seconds": 26.07445262791589,
+    "all_seconds": [
+     26.07445262791589,
+     28.64929874916561
+    ]
+   },
+   "cuda": {
+    "seconds": 13.428209045901895,
+    "solved": 262144,
+    "items": 262144,
+    "start_seconds": 0.451,
+    "compiler": "12.9",
+    "phase_seconds": [
+     1.404,
+     1.865,
+     4.084
+    ],
+    "all_seconds": [
+     14.158917064080015,
+     13.428209045901895
+    ],
+    "all_start_seconds": [
+     0.419,
+     0.451
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 1.9417669578113588,
+   "warm_ratio": 2.0092496418673327
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "simulate",
+   "subjects": 32,
+   "draws": 64,
+   "items": 2048,
+   "off": {
+    "seconds": 0.09993770811706781,
+    "all_seconds": [
+     0.09993770811706781,
+     0.10079989698715508
+    ]
+   },
+   "cuda": {
+    "seconds": 0.6074560428969562,
+    "solved": 2048,
+    "items": 2048,
+    "start_seconds": 0.441,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.012,
+     0.055,
+     0.038
+    ],
+    "all_seconds": [
+     0.6120848781429231,
+     0.6074560428969562
+    ],
+    "all_start_seconds": [
+     0.443,
+     0.441
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.1645184195394043,
+   "warm_ratio": 0.6003849807899961
   },
   {
    "case": "indirect-response-type-1",
    "workload": "simulate",
    "subjects": 32,
    "draws": 1024,
+   "items": 32768,
    "off": {
-    "seconds": 1.1478970001917332,
+    "seconds": 1.193501787027344,
     "all_seconds": [
-     1.1478970001917332,
-     1.1888298001140356
+     1.193501787027344,
+     1.2491832568775862
     ]
    },
    "cuda": {
-    "seconds": 1.379799600224942,
+    "seconds": 1.9569097240455449,
     "solved": 32768,
     "items": 32768,
-    "start_seconds": 0.4,
+    "start_seconds": 0.46,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.063,
-     0.308,
-     0.091
+     0.272,
+     0.107,
+     0.578
     ],
     "all_seconds": [
-     1.379799600224942,
-     1.3930043000727892
+     2.1307709000539035,
+     1.9569097240455449
+    ],
+    "all_start_seconds": [
+     0.588,
+     0.46
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 0.831930231031084,
-   "warm_ratio": 1.171563042001854
+   "cold_ratio": 0.6098910810050053,
+   "warm_ratio": 0.7973104642555122
   },
   {
    "case": "indirect-response-type-1",
    "workload": "simulate",
    "subjects": 256,
    "draws": 1024,
+   "items": 262144,
    "off": {
-    "seconds": 9.329895399976522,
+    "seconds": 11.039920261129737,
     "all_seconds": [
-     9.329895399976522,
-     9.679926499957219
+     11.49621582007967,
+     11.039920261129737
     ]
    },
    "cuda": {
-    "seconds": 7.960154800210148,
+    "seconds": 11.62929711304605,
     "solved": 262144,
     "items": 262144,
-    "start_seconds": 0.378,
+    "start_seconds": 0.407,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.45,
-     0.768,
-     0.746
+     0.804,
+     0.43,
+     4.48
     ],
     "all_seconds": [
-     7.960154800210148,
-     8.625949200009927
+     12.409374801907688,
+     11.62929711304605
+    ],
+    "all_start_seconds": [
+     0.423,
+     0.407
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 1.1720746184144826,
-   "warm_ratio": 1.23050711121302
+   "cold_ratio": 0.9493196496583499,
+   "warm_ratio": 0.9837487058060245
   },
   {
    "case": "friberg-myelosuppression",
    "workload": "importance-em",
    "subjects": 8,
    "draws": 64,
+   "items": 512,
    "off": {
-    "seconds": 14.577480199979618,
+    "seconds": 16.290983950020745,
     "all_seconds": [
-     14.632845100015402,
-     14.577480199979618
+     16.290983950020745,
+     16.350986848119646
     ]
    },
    "cuda": {
-    "seconds": 15.395631999941543,
+    "seconds": 17.167705236934125,
     "solved": 2048,
     "items": 2048,
-    "start_seconds": 0.494,
+    "start_seconds": 0.41,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.003,
-     0.95,
-     0.009
+     0.011,
+     0.548,
+     0.007
     ],
     "all_seconds": [
-     16.08323430013843,
-     15.395631999941543
+     17.634308612905443,
+     17.167705236934125
+    ],
+    "all_start_seconds": [
+     0.431,
+     0.41
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 0.9468581867918751,
-   "warm_ratio": 0.9782472282255261
+   "cold_ratio": 0.9489319466513657,
+   "warm_ratio": 0.9721488544932321
   },
   {
    "case": "friberg-myelosuppression",
    "workload": "importance-em",
    "subjects": 32,
    "draws": 64,
+   "items": 2048,
    "off": {
-    "seconds": 45.71250759996474,
+    "seconds": 48.33832360710949,
     "all_seconds": [
-     45.71250759996474,
-     46.315782400080934
+     48.87655910803005,
+     48.33832360710949
     ]
    },
    "cuda": {
-    "seconds": 46.58662660000846,
+    "seconds": 50.267299393191934,
     "solved": 8192,
     "items": 8192,
-    "start_seconds": 0.488,
+    "start_seconds": 0.425,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.009,
-     1.228,
-     0.031
+     0.022,
+     0.94,
+     0.01
     ],
     "all_seconds": [
-     47.134243899956346,
-     46.58662660000846
+     50.267299393191934,
+     50.32596753817052
+    ],
+    "all_start_seconds": [
+     0.425,
+     0.447
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 0.9812366967982274,
-   "warm_ratio": 0.9916240671681171
+   "cold_ratio": 0.9616256331776658,
+   "warm_ratio": 0.9698253129491878
   },
   {
    "case": "tolerance-moderator",
    "workload": "npag",
    "subjects": 32,
    "draws": 64,
+   "items": 2048,
    "off": {
-    "seconds": 0.20289039984345436,
+    "seconds": 0.20813501090742648,
     "all_seconds": [
-     0.21944120014086366,
-     0.20289039984345436
+     0.20813501090742648,
+     0.21524460799992085
     ]
    },
    "cuda": {
-    "seconds": 0.5562617001123726,
+    "seconds": 0.5859526549465954,
     "solved": 7392,
     "items": 7392,
-    "start_seconds": 0.404,
+    "start_seconds": 0.378,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.009,
-     0.294,
-     0.027
+     0.021,
+     0.085,
+     0.01
     ],
     "all_seconds": [
-     0.5562617001123726,
-     0.5634351000189781
+     0.5859526549465954,
+     0.6197187860962003
+    ],
+    "all_start_seconds": [
+     0.378,
+     0.408
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 0.36473911434576145,
-   "warm_ratio": 1.3325110628195838
+   "cold_ratio": 0.35520789802786407,
+   "warm_ratio": 1.0008769109530142
   },
   {
    "case": "tolerance-moderator",
    "workload": "npag",
    "subjects": 32,
    "draws": 1024,
+   "items": 32768,
    "off": {
-    "seconds": 0.8608343999367207,
+    "seconds": 0.8786900851409882,
     "all_seconds": [
-     0.8608343999367207,
-     0.9922553000506014
+     0.8786900851409882,
+     0.9463302451185882
     ]
    },
    "cuda": {
-    "seconds": 0.7850091999862343,
+    "seconds": 0.7862259710673243,
     "solved": 41216,
     "items": 41216,
-    "start_seconds": 0.393,
+    "start_seconds": 0.415,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.045,
-     0.361,
-     0.15
+     0.063,
+     0.155,
+     0.012
     ],
     "all_seconds": [
-     0.7850091999862343,
-     0.7928965999744833
+     0.7862259710673243,
+     0.7883047419600189
+    ],
+    "all_start_seconds": [
+     0.415,
+     0.423
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 1.0965914793760583,
-   "warm_ratio": 2.1959545846550275
+   "cold_ratio": 1.117605011124399,
+   "warm_ratio": 2.3669951825154816
   },
   {
    "case": "tolerance-moderator",
    "workload": "npag",
    "subjects": 256,
    "draws": 64,
+   "items": 16384,
    "off": {
-    "seconds": 1.3756617000326514,
+    "seconds": 1.2488302409183234,
     "all_seconds": [
-     1.3878252999857068,
-     1.3756617000326514
+     1.2488302409183234,
+     1.347797665046528
     ]
    },
    "cuda": {
-    "seconds": 1.0259111002087593,
+    "seconds": 0.9477763730101287,
     "solved": 58112,
     "items": 58112,
-    "start_seconds": 0.404,
+    "start_seconds": 0.41,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.064,
-     0.39,
-     0.211
+     0.075,
+     0.162,
+     0.019
     ],
     "all_seconds": [
-     1.0303760000970215,
-     1.0259111002087593
+     0.9505646589677781,
+     0.9477763730101287
+    ],
+    "all_start_seconds": [
+     0.413,
+     0.41
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 1.340917063625418,
-   "warm_ratio": 2.2119909092648093
+   "cold_ratio": 1.3176423009491685,
+   "warm_ratio": 2.3222110594561247
   },
   {
    "case": "qsp-ligand-receptor-signal",
    "workload": "cohort",
    "subjects": 1,
    "draws": 2000,
+   "items": 2000,
    "off": {
-    "seconds": 0.30861049983650446,
+    "seconds": 0.2339239849243313,
     "all_seconds": [
-     0.31968320021405816,
-     0.30861049983650446
+     0.24636171385645866,
+     0.2339239849243313
     ]
    },
    "cuda": {
-    "seconds": 0.8060262000653893,
+    "seconds": 0.7982121289242059,
     "solved": 10000,
     "items": 10000,
-    "start_seconds": 0.419,
+    "start_seconds": 0.402,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.056,
-     0.322,
-     0.037
+     0.063,
+     0.104,
+     0.027
     ],
     "all_seconds": [
-     0.8109108000062406,
-     0.8060262000653893
+     0.7982121289242059,
+     0.8087803840171546
+    ],
+    "all_start_seconds": [
+     0.402,
+     0.416
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 0.3828789930295917,
-   "warm_ratio": 0.7973891684448333
+   "cold_ratio": 0.29305992285484744,
+   "warm_ratio": 0.5904008682406596
   },
   {
    "case": "qsp-ligand-receptor-signal",
    "workload": "cohort",
    "subjects": 1,
    "draws": 10000,
+   "items": 10000,
    "off": {
-    "seconds": 1.352688399842009,
+    "seconds": 1.0726155580487102,
     "all_seconds": [
-     1.352688399842009,
-     1.4527235999703407
+     1.0726155580487102,
+     1.1694530271925032
     ]
    },
    "cuda": {
-    "seconds": 2.1242031999863684,
+    "seconds": 1.8640424809418619,
     "solved": 50000,
     "items": 50000,
-    "start_seconds": 0.429,
+    "start_seconds": 0.408,
+    "compiler": "12.9",
     "phase_seconds": [
-     0.279,
-     0.509,
-     0.186
+     0.259,
+     0.223,
+     0.118
     ],
     "all_seconds": [
-     2.1440718001686037,
-     2.1242031999863684
+     1.8640424809418619,
+     1.8922135799657553
+    ],
+    "all_start_seconds": [
+     0.408,
+     0.425
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 0.63679802377225,
-   "warm_ratio": 0.7979505936827433
+   "cold_ratio": 0.5754244171016638,
+   "warm_ratio": 0.7366650163633093
   },
   {
    "case": "qsp-ligand-receptor-signal",
    "workload": "cohort",
    "subjects": 1,
    "draws": 50000,
+   "items": 50000,
    "off": {
-    "seconds": 6.951866700081155,
+    "seconds": 5.747507484862581,
     "all_seconds": [
-     6.951866700081155,
-     7.085373200010508
+     5.747507484862581,
+     5.758916725870222
     ]
    },
    "cuda": {
-    "seconds": 8.174735999898985,
+    "seconds": 4.782630615169182,
     "solved": 250000,
     "items": 250000,
     "start_seconds": 0.421,
+    "compiler": "12.9",
     "phase_seconds": [
-     1.309,
-     1.359,
-     0.893
+     0.679,
+     0.812,
+     0.624
     ],
     "all_seconds": [
-     8.174735999898985,
-     8.264786100015044
+     4.9183124240953475,
+     4.782630615169182
+    ],
+    "all_start_seconds": [
+     0.424,
+     0.421
     ]
    },
    "same_bytes": true,
-   "cold_ratio": 0.8504087104668651,
-   "warm_ratio": 0.8965828473102158
+   "cold_ratio": 1.2017460572081557,
+   "warm_ratio": 1.3177428333507886
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "abc",
+   "subjects": 1,
+   "draws": 100,
+   "items": 100,
+   "off": {
+    "seconds": 0.2736898069269955,
+    "all_seconds": [
+     0.2736898069269955,
+     0.2805887109134346
+    ]
+   },
+   "cuda": {
+    "seconds": 1.0221937338355929,
+    "solved": 16495,
+    "items": 16495,
+    "start_seconds": 0.406,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.121,
+     0.25,
+     0.076
+    ],
+    "all_seconds": [
+     1.0890900059603155,
+     1.0221937338355929
+    ],
+    "all_start_seconds": [
+     0.448,
+     0.406
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.267747490390129,
+   "warm_ratio": 0.44416194436670287
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "abc",
+   "subjects": 1,
+   "draws": 1000,
+   "items": 1000,
+   "off": {
+    "seconds": 1.9237167399842292,
+    "all_seconds": [
+     1.9237167399842292,
+     2.0930542938876897
+    ]
+   },
+   "cuda": {
+    "seconds": 2.597985874861479,
+    "solved": 139230,
+    "items": 139230,
+    "start_seconds": 0.426,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.505,
+     0.555,
+     0.382
+    ],
+    "all_seconds": [
+     2.6282835251186043,
+     2.597985874861479
+    ],
+    "all_start_seconds": [
+     0.419,
+     0.426
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.740464664799919,
+   "warm_ratio": 0.8856948667343045
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "abc",
+   "subjects": 1,
+   "draws": 4000,
+   "items": 4000,
+   "off": {
+    "seconds": 9.687152963830158,
+    "all_seconds": [
+     9.82067421800457,
+     9.687152963830158
+    ]
+   },
+   "cuda": {
+    "seconds": 7.884288567118347,
+    "solved": 490005,
+    "items": 490005,
+    "start_seconds": 0.435,
+    "compiler": "12.9",
+    "phase_seconds": [
+     1.107,
+     1.162,
+     1.257
+    ],
+    "all_seconds": [
+     7.884288567118347,
+     7.907415186986327
+    ],
+    "all_start_seconds": [
+     0.435,
+     0.463
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 1.2286654504543009,
+   "warm_ratio": 1.3004131705395188
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "sensitivity",
+   "subjects": 1,
+   "draws": 8,
+   "items": 2048,
+   "off": {
+    "seconds": 0.21531573007814586,
+    "all_seconds": [
+     0.21951747289858758,
+     0.21531573007814586
+    ]
+   },
+   "cuda": {
+    "seconds": 0.8012146430555731,
+    "solved": 10240,
+    "items": 10240,
+    "start_seconds": 0.405,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.063,
+     0.096,
+     0.032
+    ],
+    "all_seconds": [
+     0.8012146430555731,
+     0.8032892099581659
+    ],
+    "all_start_seconds": [
+     0.405,
+     0.425
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.26873663873266396,
+   "warm_ratio": 0.5434320357714434
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "sensitivity",
+   "subjects": 1,
+   "draws": 11,
+   "items": 16384,
+   "off": {
+    "seconds": 1.6301680959295481,
+    "all_seconds": [
+     1.6301680959295481,
+     1.7657082250807434
+    ]
+   },
+   "cuda": {
+    "seconds": 2.3406617110595107,
+    "solved": 81920,
+    "items": 81920,
+    "start_seconds": 0.404,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.364,
+     0.318,
+     0.192
+    ],
+    "all_seconds": [
+     2.4005218620877713,
+     2.3406617110595107
+    ],
+    "all_start_seconds": [
+     0.42,
+     0.404
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.6964560868523139,
+   "warm_ratio": 0.8417412739769168
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "sensitivity",
+   "subjects": 1,
+   "draws": 14,
+   "items": 131072,
+   "off": {
+    "seconds": 14.037846114952117,
+    "all_seconds": [
+     14.037846114952117,
+     14.112991444999352
+    ]
+   },
+   "cuda": {
+    "seconds": 8.69866666989401,
+    "solved": 655360,
+    "items": 655360,
+    "start_seconds": 0.415,
+    "compiler": "12.9",
+    "phase_seconds": [
+     1.486,
+     1.598,
+     1.668
+    ],
+    "all_seconds": [
+     8.69866666989401,
+     8.716278354870155
+    ],
+    "all_start_seconds": [
+     0.415,
+     0.417
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 1.6137928544310072,
+   "warm_ratio": 1.6946415970564073
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "surrogate",
+   "subjects": 1,
+   "draws": 2000,
+   "items": 2000,
+   "off": {
+    "seconds": 0.2830716979224235,
+    "all_seconds": [
+     0.2830716979224235,
+     0.28958610794506967
+    ]
+   },
+   "cuda": {
+    "seconds": 0.8806610789615661,
+    "solved": 9995,
+    "items": 9995,
+    "start_seconds": 0.427,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.065,
+     0.124,
+     0.031
+    ],
+    "all_seconds": [
+     0.9070425061509013,
+     0.8806610789615661
+    ],
+    "all_start_seconds": [
+     0.426,
+     0.427
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.3214309167111237,
+   "warm_ratio": 0.623971751269421
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "surrogate",
+   "subjects": 1,
+   "draws": 10000,
+   "items": 10000,
+   "off": {
+    "seconds": 1.2233559619635344,
+    "all_seconds": [
+     1.2233559619635344,
+     1.2816741599235684
+    ]
+   },
+   "cuda": {
+    "seconds": 2.036851766053587,
+    "solved": 49970,
+    "items": 49970,
+    "start_seconds": 0.408,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.26,
+     0.263,
+     0.131
+    ],
+    "all_seconds": [
+     2.0516144630964845,
+     2.036851766053587
+    ],
+    "all_start_seconds": [
+     0.422,
+     0.408
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.6006111894601903,
+   "warm_ratio": 0.7510542011612906
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "surrogate",
+   "subjects": 1,
+   "draws": 50000,
+   "items": 50000,
+   "off": {
+    "seconds": 6.241666889050975,
+    "all_seconds": [
+     6.241666889050975,
+     6.257658862974495
+    ]
+   },
+   "cuda": {
+    "seconds": 5.571529495064169,
+    "solved": 249710,
+    "items": 249710,
+    "start_seconds": 0.4,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.786,
+     0.845,
+     0.609
+    ],
+    "all_seconds": [
+     5.796023064991459,
+     5.571529495064169
+    ],
+    "all_start_seconds": [
+     0.424,
+     0.4
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 1.1202788919237496,
+   "warm_ratio": 1.2069286069059784
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "search",
+   "subjects": 1,
+   "draws": 100,
+   "items": 100,
+   "off": {
+    "seconds": 0.13887328607961535,
+    "all_seconds": [
+     0.14530529803596437,
+     0.13887328607961535
+    ]
+   },
+   "cuda": {
+    "seconds": 0.6108431820757687,
+    "solved": 800,
+    "items": 800,
+    "start_seconds": 0.407,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.008,
+     0.065,
+     0.004
+    ],
+    "all_seconds": [
+     0.6165351029485464,
+     0.6108431820757687
+    ],
+    "all_start_seconds": [
+     0.406,
+     0.407
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.2273468709394379,
+   "warm_ratio": 0.6812751089609462
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "search",
+   "subjects": 1,
+   "draws": 1000,
+   "items": 1000,
+   "off": {
+    "seconds": 0.23830031603574753,
+    "all_seconds": [
+     0.24935606284998357,
+     0.23830031603574753
+    ]
+   },
+   "cuda": {
+    "seconds": 0.7379336301237345,
+    "solved": 8000,
+    "items": 8000,
+    "start_seconds": 0.406,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.046,
+     0.083,
+     0.025
+    ],
+    "all_seconds": [
+     0.7484913840889931,
+     0.7379336301237345
+    ],
+    "all_start_seconds": [
+     0.418,
+     0.406
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.3229291989250985,
+   "warm_ratio": 0.717915554223646
+  },
+  {
+   "case": "qsp-ligand-receptor-signal",
+   "workload": "search",
+   "subjects": 1,
+   "draws": 10000,
+   "items": 10000,
+   "off": {
+    "seconds": 1.7435354709159583,
+    "all_seconds": [
+     1.7435354709159583,
+     1.8149708891287446
+    ]
+   },
+   "cuda": {
+    "seconds": 2.3588756409008056,
+    "solved": 80000,
+    "items": 80000,
+    "start_seconds": 0.42,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.361,
+     0.304,
+     0.247
+    ],
+    "all_seconds": [
+     2.404489913955331,
+     2.3588756409008056
+    ],
+    "all_start_seconds": [
+     0.433,
+     0.42
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.739138359260914,
+   "warm_ratio": 0.8992507998635271
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "draw-bank",
+   "subjects": 32,
+   "draws": 64,
+   "items": 2048,
+   "off": {
+    "seconds": 0.25386990001425147,
+    "all_seconds": [
+     0.25507328286767006,
+     0.25386990001425147
+    ]
+   },
+   "cuda": {
+    "seconds": 0.5977160600014031,
+    "solved": 2048,
+    "items": 2048,
+    "start_seconds": 0.408,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.006,
+     0.085,
+     0.001
+    ],
+    "all_seconds": [
+     0.618131279014051,
+     0.5977160600014031
+    ],
+    "all_start_seconds": [
+     0.428,
+     0.408
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.4247332755516985,
+   "warm_ratio": 1.3381571386859599
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "draw-bank",
+   "subjects": 32,
+   "draws": 1024,
+   "items": 32768,
+   "off": {
+    "seconds": 2.862229341175407,
+    "all_seconds": [
+     2.862229341175407,
+     2.9462123829871416
+    ]
+   },
+   "cuda": {
+    "seconds": 0.9025738560594618,
+    "solved": 32768,
+    "items": 32768,
+    "start_seconds": 0.41,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.052,
+     0.279,
+     0.005
+    ],
+    "all_seconds": [
+     0.9296996819321066,
+     0.9025738560594618
+    ],
+    "all_start_seconds": [
+     0.427,
+     0.41
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 3.171185739493481,
+   "warm_ratio": 5.81076178925316
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "draw-bank",
+   "subjects": 32,
+   "draws": 8192,
+   "items": 262144,
+   "off": {
+    "seconds": 22.740477388957515,
+    "all_seconds": [
+     22.740477388957515,
+     22.855829362059012
+    ]
+   },
+   "cuda": {
+    "seconds": 2.8912266560364515,
+    "solved": 262144,
+    "items": 262144,
+    "start_seconds": 0.378,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.296,
+     1.596,
+     0.031
+    ],
+    "all_seconds": [
+     2.8912266560364515,
+     2.958663725061342
+    ],
+    "all_start_seconds": [
+     0.378,
+     0.419
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 7.865338866283202,
+   "warm_ratio": 9.048319352469772
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "draw-bank",
+   "subjects": 256,
+   "draws": 256,
+   "items": 65536,
+   "off": {
+    "seconds": 5.7952155910898,
+    "all_seconds": [
+     5.935863269958645,
+     5.7952155910898
+    ]
+   },
+   "cuda": {
+    "seconds": 1.4369560081977397,
+    "solved": 65536,
+    "items": 65536,
+    "start_seconds": 0.413,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.084,
+     0.462,
+     0.008
+    ],
+    "all_seconds": [
+     1.4856199389323592,
+     1.4369560081977397
+    ],
+    "all_start_seconds": [
+     0.431,
+     0.413
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 4.032980521344061,
+   "warm_ratio": 5.659633367736113
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "draw-bank",
+   "subjects": 32,
+   "draws": 1024,
+   "items": 32768,
+   "off": {
+    "seconds": 0.6080785731319338,
+    "all_seconds": [
+     0.6297317761927843,
+     0.6080785731319338
+    ]
+   },
+   "cuda": {
+    "seconds": 0.7280932299327105,
+    "solved": 32768,
+    "items": 32768,
+    "start_seconds": 0.418,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.048,
+     0.11,
+     0.006
+    ],
+    "all_seconds": [
+     0.7437422149814665,
+     0.7280932299327105
+    ],
+    "all_start_seconds": [
+     0.423,
+     0.418
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.8351658113729908,
+   "warm_ratio": 1.9609540436077413
+  },
+  {
+   "case": "indirect-response-type-1",
+   "workload": "draw-bank",
+   "subjects": 32,
+   "draws": 8192,
+   "items": 262144,
+   "off": {
+    "seconds": 4.3283162149600685,
+    "all_seconds": [
+     4.3283162149600685,
+     4.365547054912895
+    ]
+   },
+   "cuda": {
+    "seconds": 1.707151805050671,
+    "solved": 262144,
+    "items": 262144,
+    "start_seconds": 0.413,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.286,
+     0.358,
+     0.033
+    ],
+    "all_seconds": [
+     1.707151805050671,
+     1.7641655751504004
+    ],
+    "all_start_seconds": [
+     0.413,
+     0.455
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 2.535402066854621,
+   "warm_ratio": 3.344519706318841
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "held-out",
+   "subjects": 32,
+   "draws": 1,
+   "items": 8192,
+   "off": {
+    "seconds": 0.8555687840562314,
+    "all_seconds": [
+     0.8555687840562314,
+     0.8631748801562935
+    ]
+   },
+   "cuda": {
+    "seconds": 0.8316866129171103,
+    "solved": 8192,
+    "items": 8192,
+    "start_seconds": 0.42,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.052,
+     0.12,
+     0.003
+    ],
+    "all_seconds": [
+     0.8679113159887493,
+     0.8316866129171103
+    ],
+    "all_start_seconds": [
+     0.436,
+     0.42
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 1.0287153487481964,
+   "warm_ratio": 2.078204044561665
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "held-out",
+   "subjects": 32,
+   "draws": 8,
+   "items": 65536,
+   "off": {
+    "seconds": 5.669222401920706,
+    "all_seconds": [
+     5.669222401920706,
+     5.83359889104031
+    ]
+   },
+   "cuda": {
+    "seconds": 1.3387310390826315,
+    "solved": 65536,
+    "items": 65536,
+    "start_seconds": 0.437,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.101,
+     0.485,
+     0.012
+    ],
+    "all_seconds": [
+     1.3551771480124444,
+     1.3387310390826315
+    ],
+    "all_start_seconds": [
+     0.43,
+     0.437
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 4.234773256475441,
+   "warm_ratio": 6.2870436485010455
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "held-out",
+   "subjects": 32,
+   "draws": 64,
+   "items": 524288,
+   "off": {
+    "seconds": 44.34214447205886,
+    "all_seconds": [
+     45.26853662286885,
+     44.34214447205886
+    ]
+   },
+   "cuda": {
+    "seconds": 4.700301385950297,
+    "solved": 524288,
+    "items": 524288,
+    "start_seconds": 0.423,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.403,
+     3.125,
+     0.076
+    ],
+    "all_seconds": [
+     4.700301385950297,
+     4.711149931885302
+    ],
+    "all_start_seconds": [
+     0.423,
+     0.42
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 9.433893878507932,
+   "warm_ratio": 10.36685060765417
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "predictive",
+   "subjects": 32,
+   "draws": 8,
+   "items": 1024,
+   "off": {
+    "seconds": 0.11944648204371333,
+    "all_seconds": [
+     0.11944648204371333,
+     0.1236837247852236
+    ]
+   },
+   "cuda": {
+    "seconds": 0.5978106048423797,
+    "solved": 1024,
+    "items": 1024,
+    "start_seconds": 0.422,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.01,
+     0.092,
+     0.019
+    ],
+    "all_seconds": [
+     0.5987503919750452,
+     0.5978106048423797
+    ],
+    "all_start_seconds": [
+     0.427,
+     0.422
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.199806562607244,
+   "warm_ratio": 0.6794043064171313
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "predictive",
+   "subjects": 32,
+   "draws": 1,
+   "items": 8192,
+   "off": {
+    "seconds": 0.7898687049746513,
+    "all_seconds": [
+     0.7898687049746513,
+     0.7993567700032145
+    ]
+   },
+   "cuda": {
+    "seconds": 0.9273252931889147,
+    "solved": 8192,
+    "items": 8192,
+    "start_seconds": 0.4,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.055,
+     0.13,
+     0.129
+    ],
+    "all_seconds": [
+     0.9630277070682496,
+     0.9273252931889147
+    ],
+    "all_start_seconds": [
+     0.413,
+     0.4
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.8517709058257503,
+   "warm_ratio": 1.4978775248917946
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "predictive",
+   "subjects": 256,
+   "draws": 1,
+   "items": 65536,
+   "off": {
+    "seconds": 6.805081235943362,
+    "all_seconds": [
+     6.832390004070476,
+     6.805081235943362
+    ]
+   },
+   "cuda": {
+    "seconds": 3.8538846268784255,
+    "solved": 65536,
+    "items": 65536,
+    "start_seconds": 0.418,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.421,
+     0.515,
+     1.025
+    ],
+    "all_seconds": [
+     4.139645103830844,
+     3.8538846268784255
+    ],
+    "all_start_seconds": [
+     0.366,
+     0.418
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 1.7657719145202722,
+   "warm_ratio": 1.9805907284278994
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "surface-bank",
+   "subjects": 32,
+   "draws": 64,
+   "items": 2048,
+   "off": {
+    "seconds": 7.1657529070507735,
+    "all_seconds": [
+     7.1657529070507735,
+     7.985995581140742
+    ]
+   },
+   "cuda": {
+    "seconds": 14.150923329871148,
+    "solved": 50000,
+    "items": 50000,
+    "start_seconds": 0.468,
+    "compiler": "12.9",
+    "phase_seconds": [
+     1.921,
+     10.345,
+     0.334
+    ],
+    "all_seconds": [
+     14.150923329871148,
+     14.363886490929872
+    ],
+    "all_start_seconds": [
+     0.468,
+     0.809
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.5063805901572941,
+   "warm_ratio": 0.5237004355207663
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "surface-bank",
+   "subjects": 256,
+   "draws": 64,
+   "items": 16384,
+   "off": {
+    "seconds": 52.9051098478958,
+    "all_seconds": [
+     52.9051098478958,
+     53.76049720798619
+    ]
+   },
+   "cuda": {
+    "seconds": 40.00911209709011,
+    "solved": 315973,
+    "items": 315973,
+    "start_seconds": 0.451,
+    "compiler": "12.9",
+    "phase_seconds": [
+     10.356,
+     19.39,
+     1.648
+    ],
+    "all_seconds": [
+     40.43426206288859,
+     40.00911209709011
+    ],
+    "all_start_seconds": [
+     0.469,
+     0.451
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 1.3223265170072,
+   "warm_ratio": 1.3374022935686938
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "sir",
+   "subjects": 32,
+   "draws": 200,
+   "items": 6400,
+   "off": {
+    "seconds": 16.0962951190304,
+    "all_seconds": [
+     16.0962951190304,
+     16.69423178699799
+    ]
+   },
+   "cuda": {
+    "seconds": 11.912807579850778,
+    "solved": 113672,
+    "items": 113672,
+    "start_seconds": 0.453,
+    "compiler": "12.9",
+    "phase_seconds": [
+     3.472,
+     6.479,
+     0.549
+    ],
+    "all_seconds": [
+     11.938267693854868,
+     11.912807579850778
+    ],
+    "all_start_seconds": [
+     0.456,
+     0.453
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 1.3511756159190835,
+   "warm_ratio": 1.4045868577524576
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "sir",
+   "subjects": 256,
+   "draws": 200,
+   "items": 51200,
+   "off": {
+    "seconds": 135.80210130498745,
+    "all_seconds": [
+     135.80210130498745,
+     135.87323769391514
+    ]
+   },
+   "cuda": {
+    "seconds": 83.26870029978454,
+    "solved": 941162,
+    "items": 941162,
+    "start_seconds": 0.441,
+    "compiler": "12.9",
+    "phase_seconds": [
+     29.071,
+     41.595,
+     4.672
+    ],
+    "all_seconds": [
+     83.67564781499095,
+     83.26870029978454
+    ],
+    "all_start_seconds": [
+     0.481,
+     0.441
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 1.630890128176275,
+   "warm_ratio": 1.6395734858443332
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "importance-em-second",
+   "subjects": 8,
+   "draws": 64,
+   "items": 512,
+   "off": {
+    "seconds": 3.516659929184243,
+    "all_seconds": [
+     3.516659929184243,
+     3.5785967560950667
+    ]
+   },
+   "cuda": {
+    "seconds": 3.2378804669715464,
+    "solved": 5118,
+    "items": 5118,
+    "start_seconds": 0.504,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.024,
+     2.291,
+     0.05
+    ],
+    "all_seconds": [
+     3.274111864855513,
+     3.2378804669715464
+    ],
+    "all_start_seconds": [
+     0.533,
+     0.504
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 1.0860993681071385,
+   "warm_ratio": 1.2863254160778361
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "importance-em-second",
+   "subjects": 32,
+   "draws": 64,
+   "items": 2048,
+   "off": {
+    "seconds": 10.4822808210738,
+    "all_seconds": [
+     10.4822808210738,
+     10.48488565091975
+    ]
+   },
+   "cuda": {
+    "seconds": 5.15692924708128,
+    "solved": 20476,
+    "items": 20476,
+    "start_seconds": 0.497,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.055,
+     3.44,
+     0.166
+    ],
+    "all_seconds": [
+     5.222963246051222,
+     5.15692924708128
+    ],
+    "all_start_seconds": [
+     0.516,
+     0.497
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 2.0326594216910316,
+   "warm_ratio": 2.2494506386849795
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "saem",
+   "subjects": 24,
+   "draws": 2,
+   "items": 48,
+   "off": {
+    "seconds": 1.6061360710300505,
+    "all_seconds": [
+     1.6145408540032804,
+     1.6061360710300505
+    ]
+   },
+   "cuda": {
+    "seconds": 12.990023280028254,
+    "solved": 3264,
+    "items": 3264,
+    "start_seconds": 0.795,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.227,
+     11.891,
+     0.109
+    ],
+    "all_seconds": [
+     12.990023280028254,
+     13.014231238979846
+    ],
+    "all_start_seconds": [
+     0.795,
+     0.812
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.123643817752,
+   "warm_ratio": 0.1317042234482991
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "saem",
+   "subjects": 300,
+   "draws": 2,
+   "items": 600,
+   "off": {
+    "seconds": 15.676103226142004,
+    "all_seconds": [
+     15.676103226142004,
+     16.65019420394674
+    ]
+   },
+   "cuda": {
+    "seconds": 16.48574773594737,
+    "solved": 41400,
+    "items": 41400,
+    "start_seconds": 0.815,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.299,
+     13.648,
+     0.304
+    ],
+    "all_seconds": [
+     16.627469738014042,
+     16.48574773594737
+    ],
+    "all_start_seconds": [
+     0.802,
+     0.815
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.9508882143064747,
+   "warm_ratio": 1.0003417507757046
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "saem",
+   "subjects": 1000,
+   "draws": 2,
+   "items": 2000,
+   "off": {
+    "seconds": 52.97724606585689,
+    "all_seconds": [
+     52.97724606585689,
+     54.43781025195494
+    ]
+   },
+   "cuda": {
+    "seconds": 25.034844622015953,
+    "solved": 138000,
+    "items": 138000,
+    "start_seconds": 0.827,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.438,
+     17.756,
+     0.774
+    ],
+    "all_seconds": [
+     25.31680349004455,
+     25.034844622015953
+    ],
+    "all_start_seconds": [
+     0.825,
+     0.827
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 2.1161403981420377,
+   "warm_ratio": 2.1884330014939226
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "saem",
+   "subjects": 3000,
+   "draws": 2,
+   "items": 6000,
+   "off": {
+    "seconds": 169.82153404690325,
+    "all_seconds": [
+     169.82153404690325,
+     170.843248242978
+    ]
+   },
+   "cuda": {
+    "seconds": 53.12401979509741,
+    "solved": 425999,
+    "items": 426000,
+    "start_seconds": 0.789,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.924,
+     31.766,
+     2.347
+    ],
+    "engine": {
+     "the step budget": 1
+    },
+    "all_seconds": [
+     53.498597997939214,
+     53.12401979509741
+    ],
+    "all_start_seconds": [
+     0.809,
+     0.789
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 3.196699622918508,
+   "warm_ratio": 3.2448928979446308
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "metropolis-gibbs",
+   "subjects": 24,
+   "draws": 4,
+   "items": 96,
+   "off": {
+    "seconds": 2.109591703861952,
+    "all_seconds": [
+     2.109591703861952,
+     2.3838776180054992
+    ]
+   },
+   "cuda": {
+    "seconds": 11.423848126083612,
+    "solved": 28800,
+    "items": 28800,
+    "start_seconds": 0.455,
+    "compiler": "12.9",
+    "phase_seconds": [
+     1.274,
+     8.023,
+     0.49
+    ],
+    "all_seconds": [
+     11.453725198982283,
+     11.423848126083612
+    ],
+    "all_start_seconds": [
+     0.445,
+     0.455
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.18466559434077262,
+   "warm_ratio": 0.1923257282453754
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "metropolis-gibbs",
+   "subjects": 300,
+   "draws": 4,
+   "items": 1200,
+   "off": {
+    "seconds": 27.579699471825734,
+    "all_seconds": [
+     27.579699471825734,
+     28.533610174898058
+    ]
+   },
+   "cuda": {
+    "seconds": 15.73756083403714,
+    "solved": 359999,
+    "items": 360000,
+    "start_seconds": 0.444,
+    "compiler": "12.9",
+    "phase_seconds": [
+     1.727,
+     9.817,
+     0.688
+    ],
+    "engine": {
+     "the step budget": 1
+    },
+    "all_seconds": [
+     15.823002293938771,
+     15.73756083403714
+    ],
+    "all_start_seconds": [
+     0.438,
+     0.444
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 1.7524761151154034,
+   "warm_ratio": 1.8033536970961486
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "metropolis-gibbs",
+   "subjects": 1000,
+   "draws": 4,
+   "items": 4000,
+   "off": {
+    "seconds": 94.29377895104699,
+    "all_seconds": [
+     94.29377895104699,
+     94.61103548295796
+    ]
+   },
+   "cuda": {
+    "seconds": 28.261480526067317,
+    "solved": 1199998,
+    "items": 1200000,
+    "start_seconds": 0.449,
+    "compiler": "12.9",
+    "phase_seconds": [
+     3.287,
+     15.761,
+     1.044
+    ],
+    "engine": {
+     "the step budget": 2
+    },
+    "all_seconds": [
+     28.62290481594391,
+     28.261480526067317
+    ],
+    "all_start_seconds": [
+     0.444,
+     0.449
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 3.3364769713346756,
+   "warm_ratio": 3.3903404934583206
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "variational",
+   "subjects": 300,
+   "draws": 4,
+   "items": 1200,
+   "off": {
+    "seconds": 19.30003621103242,
+    "all_seconds": [
+     19.30003621103242,
+     20.431943729985505
+    ]
+   },
+   "cuda": {
+    "seconds": 9.454665196826681,
+    "solved": 48600,
+    "items": 48600,
+    "start_seconds": 0.521,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.209,
+     8.219,
+     0.077
+    ],
+    "all_seconds": [
+     9.507858775090426,
+     9.454665196826681
+    ],
+    "all_start_seconds": [
+     0.546,
+     0.521
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 2.041324130389111,
+   "warm_ratio": 2.160371559244012
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "variational",
+   "subjects": 3000,
+   "draws": 4,
+   "items": 12000,
+   "off": {
+    "seconds": 198.75165355415083,
+    "all_seconds": [
+     198.75165355415083,
+     202.19217131682672
+    ]
+   },
+   "cuda": {
+    "seconds": 38.66591174900532,
+    "solved": 486000,
+    "items": 486000,
+    "start_seconds": 0.529,
+    "compiler": "12.9",
+    "phase_seconds": [
+     1.6,
+     32.523,
+     0.235
+    ],
+    "all_seconds": [
+     38.728396544000134,
+     38.66591174900532
+    ],
+    "all_start_seconds": [
+     0.519,
+     0.529
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 5.140229327691044,
+   "warm_ratio": 5.211529839180926
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "variational-encoder",
+   "subjects": 300,
+   "draws": 4,
+   "items": 1200,
+   "off": {
+    "seconds": 59.76190048502758,
+    "all_seconds": [
+     59.76190048502758,
+     62.2717354549095
+    ]
+   },
+   "cuda": {
+    "seconds": 28.983143341029063,
+    "solved": 123000,
+    "items": 123000,
+    "start_seconds": 0.54,
+    "compiler": "12.9",
+    "phase_seconds": [
+     0.378,
+     9.851,
+     0.203
+    ],
+    "all_seconds": [
+     28.983143341029063,
+     28.984294624999166
+    ],
+    "all_start_seconds": [
+     0.54,
+     0.548
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 2.0619537288223513,
+   "warm_ratio": 2.1011004222877645
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "cma-es",
+   "subjects": 300,
+   "draws": 9,
+   "items": 2700,
+   "off": {
+    "seconds": 26.9415923259221,
+    "all_seconds": [
+     26.9415923259221,
+     28.791059731971473
+    ]
+   },
+   "cuda": {
+    "seconds": 34.00635723606683,
+    "solved": 111820,
+    "items": 111820,
+    "start_seconds": 0.47,
+    "compiler": "12.9",
+    "phase_seconds": [
+     3.905,
+     19.359,
+     0.738
+    ],
+    "all_seconds": [
+     34.00635723606683,
+     34.158759445883334
+    ],
+    "all_start_seconds": [
+     0.47,
+     0.477
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.792251641035756,
+   "warm_ratio": 0.8033547631985396
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "cma-es",
+   "subjects": 1000,
+   "draws": 9,
+   "items": 9000,
+   "off": {
+    "seconds": 90.2863077451475,
+    "all_seconds": [
+     90.2863077451475,
+     95.9218567891512
+    ]
+   },
+   "cuda": {
+    "seconds": 71.73940243688412,
+    "solved": 373264,
+    "items": 373264,
+    "start_seconds": 0.468,
+    "compiler": "12.9",
+    "phase_seconds": [
+     11.939,
+     25.485,
+     1.92
+    ],
+    "all_seconds": [
+     71.89250211580656,
+     71.73940243688412
+    ],
+    "all_start_seconds": [
+     0.47,
+     0.468
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 1.258531639214319,
+   "warm_ratio": 1.26679572252142
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "gage",
+   "subjects": 100,
+   "draws": 20,
+   "items": 2000,
+   "off": {
+    "seconds": 19.360670713009313,
+    "all_seconds": [
+     19.360670713009313,
+     20.01705362694338
+    ]
+   },
+   "cuda": {
+    "seconds": 30.9956181331072,
+    "solved": 90011,
+    "items": 90011,
+    "start_seconds": 0.454,
+    "compiler": "12.9",
+    "phase_seconds": [
+     3.209,
+     22.987,
+     0.645
+    ],
+    "all_seconds": [
+     30.9956181331072,
+     31.117783186025918
+    ],
+    "all_start_seconds": [
+     0.454,
+     0.468
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.6246260561692006,
+   "warm_ratio": 0.633911098902199
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "multistart",
+   "subjects": 100,
+   "draws": 16,
+   "items": 1600,
+   "off": {
+    "seconds": 20.549527321010828,
+    "all_seconds": [
+     20.549527321010828,
+     21.94261020096019
+    ]
+   },
+   "cuda": {
+    "seconds": 28.979133734013885,
+    "solved": 35324,
+    "items": 35324,
+    "start_seconds": 0.45,
+    "compiler": "12.9",
+    "phase_seconds": [
+     1.442,
+     13.352,
+     0.295
+    ],
+    "all_seconds": [
+     29.018839672906324,
+     28.979133734013885
+    ],
+    "all_start_seconds": [
+     0.479,
+     0.45
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.7091146170767377,
+   "warm_ratio": 0.7202997298340901
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "ess",
+   "subjects": 100,
+   "draws": 5,
+   "items": 2000,
+   "off": {
+    "seconds": 33.391126916976646,
+    "all_seconds": [
+     33.391126916976646,
+     34.02381278993562
+    ]
+   },
+   "cuda": {
+    "seconds": 55.934964103857055,
+    "solved": 107212,
+    "items": 107212,
+    "start_seconds": 0.467,
+    "compiler": "12.9",
+    "phase_seconds": [
+     4.225,
+     37.081,
+     0.865
+    ],
+    "all_seconds": [
+     55.982198460027575,
+     55.934964103857055
+    ],
+    "all_start_seconds": [
+     0.422,
+     0.467
+    ]
+   },
+   "same_bytes": true,
+   "cold_ratio": 0.5969634101306972,
+   "warm_ratio": 0.6019894087775747
   }
  ]
 }
