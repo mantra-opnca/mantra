@@ -117,6 +117,11 @@ pub use fixed_jet::{FirstOrderFixed, FlatCarrier, SecondOrderFixed};
 pub fn log_standard_normal_cdf_with_mills(z: f64) -> (f64, f64) {
     special_functions::ln_ndtr_with_mills(z)
 }
+
+/// The value of [`log_standard_normal_cdf_with_mills`] alone.
+pub fn log_standard_normal_cdf(z: f64) -> f64 {
+    special_functions::ln_ndtr(z)
+}
 pub use flat_square::FlatSquare;
 pub use higher_order_dual::{
     literal_shapes, with_graded_literals, with_theta_linear_literals, GradingPolicy,

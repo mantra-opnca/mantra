@@ -5549,22 +5549,18 @@ pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> 
                 ),
             };
         } else if let Some(lloq) = gaussian_censoring_limit(row)? {
-            let (z, jacobian) = match residual {
-                ResidualError::LogNormal { sigma_log } => {
-                    if row.prediction <= 0.0 {
-                        return Err(MantraError::Numerical(
-                            "lognormal prediction must be positive".into(),
-                        ));
-                    }
-                    ((math::ln(lloq) - math::ln(row.prediction)) / sigma_log, 0.0)
+            if matches!(residual, ResidualError::LogNormal { .. }) && row.prediction <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lognormal prediction must be positive".into(),
+                ));
+            }
+            nll += match GaussianLaw::of(residual) {
+                Some((law, scales)) => law.censored_term(lloq, row.prediction, scales).0,
+                None => {
+                    let sd = residual.variance(row.prediction, row.lag).sqrt();
+                    -mantra_model::log_standard_normal_cdf((lloq - row.prediction) / sd)
                 }
-                _ => (
-                    (lloq - row.prediction) / residual.variance(row.prediction, row.lag).sqrt(),
-                    0.0,
-                ),
             };
-            let (ln_probability, _) = mantra_model::log_standard_normal_cdf_with_mills(z);
-            nll += -ln_probability + jacobian;
         }
     }
     Ok(nll)

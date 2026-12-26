@@ -767,6 +767,16 @@ impl LaneScalar for Recorded {
         self.unary(ScalarOp::Exp(self.at), math::exp(self.value))
     }
 
+    fn ln_ndtr(self) -> Self {
+        let rule = OuterRule::Special(crate::SpecialUnary::LogNdtr);
+        self.host(HostFunction::Outer { rule, order: 0 })
+    }
+
+    fn sqrt(self) -> Self {
+        let rule = OuterRule::Sqrt;
+        self.host(HostFunction::Outer { rule, order: 0 })
+    }
+
     fn ln(self) -> Self {
         self.unary(ScalarOp::Ln(self.at), math::ln(self.value))
     }

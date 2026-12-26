@@ -98,6 +98,36 @@ impl GaussianLaw {
         )
     }
 
+    /// The negative log probability of an observation below `limit` at `prediction`,
+    /// `-ln Phi(z)`, and the lanes whose record the engine refuses: a variance that is not
+    /// positive and finite or, for [`Self::LogNormal`], a prediction that is not positive. The
+    /// value there is the arithmetic's own, and may be finite.
+    #[inline]
+    pub fn censored_term<S: LaneScalar>(
+        self,
+        limit: S,
+        prediction: S,
+        scales: [S; 2],
+    ) -> (S, S::Mask)
+    where
+        FirstOrderFixed<0, S>: JetAlgebra<Scalar = S>,
+    {
+        let carried = |number: S| <FirstOrderFixed<0, S> as JetAlgebra>::from_value(number, 0);
+        let variance = self.variance(&carried(prediction), &scales.map(carried));
+        let variance = variance.value;
+        let zero = S::splat(0.0);
+        let refused = variance.at_most(zero).or(variance.is_finite().not());
+        let (z, refused) = if self == Self::LogNormal {
+            (
+                (limit.ln() - prediction.ln()) / scales[0],
+                refused.or(prediction.at_most(zero)),
+            )
+        } else {
+            ((limit - prediction) / variance.sqrt(), refused)
+        };
+        (-z.ln_ndtr(), refused)
+    }
+
     /// [`Self::variance`] of numbers.
     #[inline]
     pub(crate) fn variance_of_value(self, prediction: f64, scales: [f64; 2]) -> f64 {
