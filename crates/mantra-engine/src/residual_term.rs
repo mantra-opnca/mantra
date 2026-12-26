@@ -9,8 +9,8 @@
 
 use crate::state_likelihood::reads_state;
 use crate::{
-    hidden_markov, record_nll_joint_derivatives, sde_kalman, simulate_subject_predictions,
-    Prediction, SecondOrderJoint, SubjectEvents,
+    hidden_markov, observation_nll_for_plan_with_eta, record_nll_joint_derivatives, sde_kalman,
+    simulate_subject_predictions, telemetry, Prediction, SecondOrderJoint, SubjectEvents,
 };
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::{MantraError, Result};
@@ -53,7 +53,7 @@ impl ResidualTerm {
     /// parameters through each record's prediction alone. A likelihood that reads the state, a
     /// clock or a hidden chain, process noise, a residual scale with its own random effect, and a
     /// residual parameter the structural model reads each have another path.
-    fn reads_predictions_alone(model: &ExecutableModelPlan) -> bool {
+    pub fn reads_predictions_alone(model: &ExecutableModelPlan) -> bool {
         model.residual_effect_bindings.is_empty()
             && model.iov_lumped.is_empty()
             && model.clocks.is_empty()
@@ -132,5 +132,35 @@ impl ResidualTerm {
             );
         }
         Ok((value, gradient, hessian))
+    }
+}
+
+/// A subject's scored rows at one state, held while the residual parameters alone move: the value
+/// [`crate::observation_nll_at_eta`] has there, bit for bit, without its solve. For a plan
+/// [`ResidualTerm::reads_predictions_alone`] accepts.
+#[derive(Debug, Clone)]
+pub struct HeldPredictions {
+    rows: Vec<Prediction>,
+}
+
+impl HeldPredictions {
+    /// The rows of `subject` at `eta` under `model`, the plan bound to it. None where they cannot
+    /// be computed, or a record's likelihood reads more than its prediction.
+    pub fn at(
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        solver: GenericOdeSolverPolicy,
+    ) -> Option<Self> {
+        telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Value);
+        let rows = simulate_subject_predictions(model, subject, eta, solver).ok()?;
+        (!rows.iter().any(reads_state)).then_some(Self { rows })
+    }
+
+    /// The observation term at `model`'s residual parameters. None where the rows cannot be scored
+    /// there: the caller evaluates the subject as it would without them, which names why or scores
+    /// it another way.
+    pub fn observation_nll(&self, model: &ExecutableModelPlan, eta: &[f64]) -> Option<f64> {
+        observation_nll_for_plan_with_eta(&self.rows, model, eta).ok()
     }
 }

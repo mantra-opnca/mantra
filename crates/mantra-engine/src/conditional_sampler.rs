@@ -30,6 +30,7 @@
 //! [`KernelCounts::zero_density`].
 
 use crate::prior_whitening::PriorWhitening;
+use crate::residual_term::HeldPredictions;
 use crate::rng::KeyedRng;
 use crate::SubjectEvents;
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
@@ -230,6 +231,33 @@ impl ConditionalChain {
         solver: GenericOdeSolverPolicy,
     ) -> Result<()> {
         let value = observation(model, subject, whitening, &self.z, solver)?;
+        self.refreshed(subject, value)
+    }
+
+    /// [`Self::refresh`], with the subject's predictions at the state where they can be held.
+    pub fn refresh_holding(
+        &mut self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        whitening: &PriorWhitening,
+        solver: GenericOdeSolverPolicy,
+    ) -> Result<Option<HeldPredictions>> {
+        let mut held = None;
+        let value = observation_through(model, whitening, &self.z, |eta| {
+            held = HeldPredictions::at(model, subject, eta, solver);
+            match held.as_ref().and_then(|h| h.observation_nll(model, eta)) {
+                Some(value) => Ok(value),
+                None => {
+                    held = None;
+                    crate::observation_nll_at_eta(model, subject, eta, solver)
+                }
+            }
+        })?;
+        self.refreshed(subject, value)?;
+        Ok(held)
+    }
+
+    fn refreshed(&mut self, subject: &SubjectEvents, value: f64) -> Result<()> {
         if !value.is_finite() {
             return Err(MantraError::Numerical(format!(
                 "conditional sampler: subject {} has no density at its chain's state",

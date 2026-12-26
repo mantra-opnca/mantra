@@ -1,0 +1,3013 @@
+{
+ "cases": [
+  {
+   "name": "exchange-15 equal error",
+   "arguments": [
+    "0.3",
+    "40960,163840",
+    "",
+    "3",
+    "40960,163840",
+    "0,12,14,16,18",
+    "18",
+    "3e-7"
+   ],
+   "seconds": 63.14951632800512,
+   "rows": [
+    {
+     "device": {
+      "device": "NVIDIA A100-SXM4-80GB",
+      "device_bytes": 85094825984
+     },
+     "row": "machine",
+     "threads": 27
+    },
+    {
+     "arms": 1,
+     "attempt_operations": [
+      5708,
+      241,
+      2
+     ],
+     "case": "exchange-15",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 8,
+     "filled": 1,
+     "load_seconds": 0.582009965,
+     "operations_and_divisions_per_attempt": [
+      8656.0,
+      243.0
+     ],
+     "orders": 0,
+     "pattern": 59,
+     "ptx_seconds": 0.770760701,
+     "reads_time": false,
+     "registers": 242,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      207,
+      0,
+      0
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 3632,
+     "states": 15,
+     "text_bytes": 62365,
+     "threads_per_block": 256
+    },
+    {
+     "attempts": 52651,
+     "case": "exchange-15",
+     "looped": 52651,
+     "met": 1,
+     "most_common": 256,
+     "row": "orders",
+     "spread": 0.3,
+     "written": 0
+    },
+    {
+     "arms": 1,
+     "attempt_operations": [
+      3316,
+      199,
+      2
+     ],
+     "case": "exchange-15",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 8,
+     "filled": 141,
+     "load_seconds": 0.801525664,
+     "operations_and_divisions_per_attempt": [
+      6264.0,
+      201.0
+     ],
+     "orders": 1,
+     "pattern": 59,
+     "ptx_seconds": 0.814034486,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      207,
+      0,
+      0
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 4976,
+     "states": 15,
+     "text_bytes": 78577,
+     "threads_per_block": 256
+    },
+    {
+     "attempts": 52651,
+     "case": "exchange-15",
+     "looped": 0,
+     "met": 0,
+     "most_common": null,
+     "row": "orders",
+     "spread": 0.3,
+     "written": 1
+    },
+    {
+     "attempts": {
+      "least": 184,
+      "median": 206,
+      "most": 231,
+      "total": 8427784
+     },
+     "bytes_per_lane": 3104,
+     "capture_seconds": 1.760191779,
+     "case": "exchange-15",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "lanes": 1000,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "device_free_after": 83638550528,
+     "device_free_before": 83739213824,
+     "distinct": 10240,
+     "end_to_end_ms_per_solve": 0.019225958764648436,
+     "ended": {
+      "done": 40960,
+      "no_arm": 0,
+      "rejections": 0,
+      "running": 0,
+      "singular": 0,
+      "step_budget": 0,
+      "step_size": 0
+     },
+     "exchanged": 0,
+     "lanes": 40960,
+     "launches": 6,
+     "ms_per_solve": 0.009501400952148437,
+     "occupancy": 0.9643903358929009,
+     "occupancy_without_regrouping": 0.94302581638499,
+     "prepare_ms_per_solve": 0.0097245578125,
+     "rejected": 41180,
+     "row": "lanes",
+     "seconds_in_launches_out": [
+      0.002362554,
+      0.279164532,
+      0.064391551
+     ],
+     "spread": 0.3,
+     "stack_bytes_per_thread": 4976,
+     "us_per_attempt": 0.033124310257595595,
+     "whole_seconds": 0.389177383
+    },
+    {
+     "attempts": {
+      "least": 184,
+      "median": 206,
+      "most": 231,
+      "total": 33711136
+     },
+     "bytes_per_lane": 3104,
+     "capture_seconds": 1.584702617,
+     "case": "exchange-15",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "lanes": 1000,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "device_free_after": 83235897344,
+     "device_free_before": 83638550528,
+     "distinct": 10240,
+     "end_to_end_ms_per_solve": 0.018267950732421878,
+     "ended": {
+      "done": 163840,
+      "no_arm": 0,
+      "rejections": 0,
+      "running": 0,
+      "singular": 0,
+      "step_budget": 0,
+      "step_size": 0
+     },
+     "exchanged": 0,
+     "lanes": 163840,
+     "launches": 6,
+     "ms_per_solve": 0.009380192041015626,
+     "occupancy": 0.9475194770385907,
+     "occupancy_without_regrouping": 0.94302581638499,
+     "prepare_ms_per_solve": 0.00888775869140625,
+     "rejected": 164720,
+     "row": "lanes",
+     "seconds_in_launches_out": [
+      0.013269563,
+      1.112776112,
+      0.228699465
+     ],
+     "spread": 0.3,
+     "stack_bytes_per_thread": 4976,
+     "us_per_attempt": 0.033009154956985136,
+     "whole_seconds": 1.5368506640000001
+    },
+    {
+     "case": "exchange-15",
+     "median_worst_error": {
+      "bdf": 8.902537577600797e-07,
+      "rodas4_jet": 7.121826536927426e-07
+     },
+     "row": "accuracy",
+     "spread": 0.3
+    },
+    {
+     "as_written": false,
+     "case": "exchange-15",
+     "failed": 0,
+     "fastest_pass": 0.0625338425,
+     "in_program": 1386741,
+     "method": "Bdf",
+     "ms_per_solve": 0.0625338425,
+     "programs": 2,
+     "row": "host_cold",
+     "slowest_pass": 0.0625338425,
+     "solves": 2000,
+     "spread": 0.3,
+     "threads": 27,
+     "walked": 90446
+    },
+    {
+     "as_written": false,
+     "case": "exchange-15",
+     "failed": 0,
+     "fastest_pass": 0.0446633175,
+     "in_program": 50224358,
+     "method": "Bdf",
+     "ms_per_solve": 0.0454492985,
+     "programs": 2,
+     "row": "host",
+     "slowest_pass": 0.0470690815,
+     "solves": 68000,
+     "spread": 0.3,
+     "threads": 27,
+     "walked": 0
+    },
+    {
+     "as_written": false,
+     "case": "exchange-15",
+     "failed": 0,
+     "fastest_pass": 0.155071448,
+     "in_program": 61760800,
+     "method": "Rodas4Jet",
+     "ms_per_solve": 0.15563584474999997,
+     "programs": 2,
+     "row": "host",
+     "slowest_pass": 0.156256465,
+     "solves": 20000,
+     "spread": 0.3,
+     "threads": 27,
+     "walked": 0
+    },
+    {
+     "case": "exchange-15",
+     "functions": {
+      "_ZN41_INTERNAL_00000000_15_default_program_run13starting_stepEPKdiPiS1_dPdS3_": {
+       "f64": 217,
+       "f64_div": 51,
+       "ld_local": 89,
+       "ld_param": 11,
+       "st_local": 31,
+       "st_param": 13
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run15solve_exchangedEPKdPKiPd": {
+       "f64": 238,
+       "f64_div": 1,
+       "ld_local": 180,
+       "ld_param": 3,
+       "st_local": 45
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run17factor_exchangingEPdPi": {
+       "f64": 29,
+       "f64_div": 1,
+       "ld_local": 56,
+       "ld_param": 2,
+       "st_local": 55,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run3rhsEPKdiPiS1_Pd": {
+       "f64": 416,
+       "ld_global": 122,
+       "ld_local": 32,
+       "ld_param": 13,
+       "st_local": 31,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run5m_powEdd": {
+       "f64": 153,
+       "f64_div": 3,
+       "ld_param": 4,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve0EPKdPdi": {
+       "f64": 252,
+       "f64_div": 15,
+       "ld_local": 156,
+       "ld_param": 2,
+       "st_local": 15
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor0EPKdPdi": {
+       "f64": 711,
+       "f64_div": 63,
+       "ld_local": 59,
+       "ld_param": 9,
+       "st_local": 141,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run8jacobianEPKdiPiPdS1_S3_i": {
+       "f64": 237,
+       "ld_local": 133,
+       "ld_param": 21,
+       "st_local": 89,
+       "st_param": 41
+      },
+      "peak": {
+       "f64": 98,
+       "ld_param": 2,
+       "st_global": 1
+      },
+      "quotients": {
+       "f64": 17,
+       "f64_div": 40,
+       "ld_param": 2,
+       "st_global": 1
+      },
+      "run": {
+       "f64": 867,
+       "f64_div": 22,
+       "ld_global": 96,
+       "ld_local": 363,
+       "ld_param": 25,
+       "st_global": 57,
+       "st_local": 415,
+       "st_param": 36
+      }
+     },
+     "row": "listing",
+     "spread": 0.3
+    },
+    {
+     "case": "exchange-15",
+     "gdivisions": 468.17340989007914,
+     "gops": 4513.365416663619,
+     "row": "peak",
+     "spread": 0.3
+    },
+    {
+     "arms": 1,
+     "attempt_operations": [
+      3316,
+      199,
+      2
+     ],
+     "case": "exchange-15",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: false, factors: Written, sink: false }",
+     "colours": 8,
+     "filled": 141,
+     "load_seconds": 0.838851029,
+     "operations_and_divisions_per_attempt": [
+      6264.0,
+      201.0
+     ],
+     "orders": 1,
+     "pattern": 59,
+     "ptx_seconds": 0.797902328,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      207,
+      0,
+      0
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 4976,
+     "states": 15,
+     "text_bytes": 78599,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.06046285383621231,
+     "case": "exchange-15",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 6,
+     "occupancy": 0.9643903358929009,
+     "row": "variant",
+     "slowest_of_three": 0.033427524073251225,
+     "spread": 0.3,
+     "us_per_attempt": 0.030054915667385936,
+     "variant": "best"
+    },
+    {
+     "arithmetic_share": 0.062156498210983145,
+     "case": "exchange-15",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 6,
+     "occupancy": 0.9694739031366298,
+     "row": "variant",
+     "slowest_of_three": 0.02943783715741539,
+     "spread": 0.3,
+     "us_per_attempt": 0.02923597733721332,
+     "variant": "best"
+    },
+    {
+     "arms": 1,
+     "attempt_operations": [
+      3316,
+      199,
+      2
+     ],
+     "case": "exchange-15",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Written, sink: false }",
+     "colours": 8,
+     "filled": 141,
+     "load_seconds": 0.872588927,
+     "operations_and_divisions_per_attempt": [
+      6264.0,
+      201.0
+     ],
+     "orders": 1,
+     "pattern": 59,
+     "ptx_seconds": 0.888768875,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      207,
+      0,
+      0
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 5040,
+     "states": 15,
+     "text_bytes": 78613,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.054621203311160764,
+     "case": "exchange-15",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 6,
+     "occupancy": 0.9643903358929009,
+     "row": "variant",
+     "slowest_of_three": 0.03690837897739868,
+     "spread": 0.3,
+     "us_per_attempt": 0.03326924093386887,
+     "variant": "lean, sums by state"
+    },
+    {
+     "arithmetic_share": 0.055560022353358794,
+     "case": "exchange-15",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 6,
+     "occupancy": 0.949057674636493,
+     "row": "variant",
+     "slowest_of_three": 0.03286315577646702,
+     "spread": 0.3,
+     "us_per_attempt": 0.03270707778876527,
+     "variant": "lean, sums by state"
+    },
+    {
+     "arms": 1,
+     "attempt_operations": [
+      3316,
+      199,
+      2
+     ],
+     "case": "exchange-15",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: false, factors: Columns, sink: false }",
+     "colours": 8,
+     "filled": 141,
+     "load_seconds": 0.765867572,
+     "operations_and_divisions_per_attempt": [
+      6264.0,
+      201.0
+     ],
+     "orders": 1,
+     "pattern": 59,
+     "ptx_seconds": 0.774838298,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      207,
+      0,
+      0
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 4928,
+     "states": 15,
+     "text_bytes": 78445,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.060991846788301024,
+     "case": "exchange-15",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 6,
+     "occupancy": 0.9643903358929009,
+     "row": "variant",
+     "slowest_of_three": 0.03421404210870742,
+     "spread": 0.3,
+     "us_per_attempt": 0.02979424412846941,
+     "variant": "lean, elimination by column"
+    },
+    {
+     "arithmetic_share": 0.06353435532415283,
+     "case": "exchange-15",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 6,
+     "occupancy": 0.9684472088516597,
+     "row": "variant",
+     "slowest_of_three": 0.028760391587842323,
+     "spread": 0.3,
+     "us_per_attempt": 0.028601942426037738,
+     "variant": "lean, elimination by column"
+    },
+    {
+     "arms": 1,
+     "attempt_operations": [
+      3316,
+      199,
+      2
+     ],
+     "case": "exchange-15",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: false, factors: Written, sink: true }",
+     "colours": 8,
+     "filled": 141,
+     "load_seconds": 0.881837063,
+     "operations_and_divisions_per_attempt": [
+      6264.0,
+      201.0
+     ],
+     "orders": 1,
+     "pattern": 59,
+     "ptx_seconds": 0.769032318,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      207,
+      0,
+      0
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 4992,
+     "states": 15,
+     "text_bytes": 78717,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.0597443700518657,
+     "case": "exchange-15",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 6,
+     "occupancy": 0.9643903358929009,
+     "row": "variant",
+     "slowest_of_three": 0.03343902342513454,
+     "spread": 0.3,
+     "us_per_attempt": 0.030416355072106004,
+     "variant": "lean, right-hand side by output"
+    },
+    {
+     "arithmetic_share": 0.06200186685661462,
+     "case": "exchange-15",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 6,
+     "occupancy": 0.9699952120508996,
+     "row": "variant",
+     "slowest_of_three": 0.029380722025705883,
+     "spread": 0.3,
+     "us_per_attempt": 0.02930889125095717,
+     "variant": "lean, right-hand side by output"
+    },
+    {
+     "arms": 1,
+     "attempt_operations": [
+      3316,
+      199,
+      2
+     ],
+     "case": "exchange-15",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 8,
+     "filled": 141,
+     "load_seconds": 0.825756126,
+     "operations_and_divisions_per_attempt": [
+      6264.0,
+      201.0
+     ],
+     "orders": 1,
+     "pattern": 59,
+     "ptx_seconds": 0.78688847,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      207,
+      0,
+      0
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 4976,
+     "states": 15,
+     "text_bytes": 78577,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.05553189808933582,
+     "case": "exchange-15",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 6,
+     "occupancy": 0.9643903358929009,
+     "row": "variant",
+     "slowest_of_three": 0.03683896998817998,
+     "spread": 0.3,
+     "us_per_attempt": 0.032723642367373254,
+     "variant": "lean, sums and right-hand side, by column"
+    },
+    {
+     "arithmetic_share": 0.05582158948489417,
+     "case": "exchange-15",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 6,
+     "occupancy": 0.949057674636493,
+     "row": "variant",
+     "slowest_of_three": 0.0326934752946051,
+     "spread": 0.3,
+     "us_per_attempt": 0.03255381994360078,
+     "variant": "lean, sums and right-hand side, by column"
+    },
+    {
+     "row": "finished",
+     "seconds": 62.995344721
+    }
+   ],
+   "case_seconds": 63.1500667979999,
+   "card_memory_peak_mib": 1787,
+   "host_memory_peak_so_far_mib": 2111
+  },
+  {
+   "name": "cascade-25 equal error",
+   "arguments": [
+    "0.3",
+    "40960,163840",
+    "",
+    "3",
+    "40960,163840",
+    "0,12,14,16,18",
+    "18",
+    "5e-8"
+   ],
+   "seconds": 192.285201591003,
+   "rows": [
+    {
+     "device": {
+      "device": "NVIDIA A100-SXM4-80GB",
+      "device_bytes": 85094825984
+     },
+     "row": "machine",
+     "threads": 27
+    },
+    {
+     "arms": 1,
+     "attempt_operations": [
+      18862,
+      516,
+      2
+     ],
+     "case": "cascade-25",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 6,
+     "filled": 1,
+     "load_seconds": 1.036209539,
+     "operations_and_divisions_per_attempt": [
+      21204.0,
+      830.0
+     ],
+     "orders": 0,
+     "pattern": 77,
+     "ptx_seconds": 1.504896489,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 12,
+     "rhs_operations": [
+      141,
+      24,
+      2
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 8176,
+     "states": 25,
+     "text_bytes": 67372,
+     "threads_per_block": 256
+    },
+    {
+     "attempts": 256,
+     "case": "cascade-25",
+     "looped": 0,
+     "met": 0,
+     "most_common": null,
+     "row": "orders",
+     "spread": 0.3,
+     "written": 0
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      18862,
+      516,
+      2
+     ],
+     "case": "cascade-25",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 6,
+     "filled": 1,
+     "load_seconds": 1.321415851,
+     "operations_and_divisions_per_attempt": [
+      21804.0,
+      854.0
+     ],
+     "orders": 0,
+     "pattern": 77,
+     "ptx_seconds": 1.7552027319999999,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 12,
+     "rhs_operations": [
+      141,
+      24,
+      4
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 8176,
+     "states": 25,
+     "text_bytes": 91259,
+     "threads_per_block": 256
+    },
+    {
+     "attempts": 177067,
+     "case": "cascade-25",
+     "looped": 177067,
+     "met": 37,
+     "most_common": 93,
+     "row": "orders",
+     "spread": 0.3,
+     "written": 0
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      3584,
+      266,
+      2
+     ],
+     "case": "cascade-25",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 6,
+     "filled": 152,
+     "load_seconds": 2.114723382,
+     "operations_and_divisions_per_attempt": [
+      6526.0,
+      604.0
+     ],
+     "orders": 3,
+     "pattern": 77,
+     "ptx_seconds": 2.072111819,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 12,
+     "rhs_operations": [
+      141,
+      24,
+      4
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 9392,
+     "states": 25,
+     "text_bytes": 129916,
+     "threads_per_block": 256
+    },
+    {
+     "attempts": 177067,
+     "case": "cascade-25",
+     "looped": 3161,
+     "met": 50,
+     "most_common": 31,
+     "row": "orders",
+     "spread": 0.3,
+     "written": 3
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      3584,
+      266,
+      2
+     ],
+     "case": "cascade-25",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 6,
+     "filled": 154,
+     "load_seconds": 3.165743447,
+     "operations_and_divisions_per_attempt": [
+      6526.0,
+      604.0
+     ],
+     "orders": 6,
+     "pattern": 77,
+     "ptx_seconds": 2.316691961,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 12,
+     "rhs_operations": [
+      141,
+      24,
+      4
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 9408,
+     "states": 25,
+     "text_bytes": 169677,
+     "threads_per_block": 256
+    },
+    {
+     "attempts": 177067,
+     "case": "cascade-25",
+     "looped": 1508,
+     "met": 50,
+     "most_common": 19,
+     "row": "orders",
+     "spread": 0.3,
+     "written": 6
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      3584,
+      266,
+      2
+     ],
+     "case": "cascade-25",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 6,
+     "filled": 158,
+     "load_seconds": 4.503207547,
+     "operations_and_divisions_per_attempt": [
+      6526.0,
+      604.0
+     ],
+     "orders": 9,
+     "pattern": 77,
+     "ptx_seconds": 2.6252977140000002,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 12,
+     "rhs_operations": [
+      141,
+      24,
+      4
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 9472,
+     "states": 25,
+     "text_bytes": 212174,
+     "threads_per_block": 256
+    },
+    {
+     "attempts": 177067,
+     "case": "cascade-25",
+     "looped": 1139,
+     "met": 47,
+     "most_common": 9,
+     "row": "orders",
+     "spread": 0.3,
+     "written": 9
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      3584,
+      266,
+      2
+     ],
+     "case": "cascade-25",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 6,
+     "filled": 182,
+     "load_seconds": 6.251135556,
+     "operations_and_divisions_per_attempt": [
+      6526.0,
+      604.0
+     ],
+     "orders": 12,
+     "pattern": 77,
+     "ptx_seconds": 2.959637041,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 12,
+     "rhs_operations": [
+      141,
+      24,
+      4
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 9776,
+     "states": 25,
+     "text_bytes": 261258,
+     "threads_per_block": 256
+    },
+    {
+     "attempts": 177067,
+     "case": "cascade-25",
+     "looped": 1039,
+     "met": 45,
+     "most_common": 6,
+     "row": "orders",
+     "spread": 0.3,
+     "written": 12
+    },
+    {
+     "attempts": {
+      "least": 412,
+      "median": 696,
+      "most": 972,
+      "total": 28486968
+     },
+     "bytes_per_lane": 4792,
+     "capture_seconds": 1.360492189,
+     "case": "cascade-25",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "lanes": 1000,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "device_free_after": 82508185600,
+     "device_free_before": 82675957760,
+     "distinct": 10240,
+     "end_to_end_ms_per_solve": 0.09417911379394532,
+     "ended": {
+      "done": 40960,
+      "no_arm": 0,
+      "rejections": 0,
+      "running": 0,
+      "singular": 0,
+      "step_budget": 0,
+      "step_size": 0
+     },
+     "exchanged": 145548,
+     "lanes": 40960,
+     "launches": 19,
+     "ms_per_solve": 0.08333465734863281,
+     "occupancy": 0.9630451503605668,
+     "occupancy_without_regrouping": 0.8202050471732881,
+     "prepare_ms_per_solve": 0.010844456445312503,
+     "rejected": 308884,
+     "row": "lanes",
+     "seconds_in_launches_out": [
+      0.002538045,
+      3.270120187,
+      0.094949824
+     ],
+     "spread": 0.3,
+     "stack_bytes_per_thread": 9776,
+     "us_per_attempt": 0.11479355005418618,
+     "whole_seconds": 3.413387565
+    },
+    {
+     "attempts": {
+      "least": 412,
+      "median": 696,
+      "most": 972,
+      "total": 113947872
+     },
+     "bytes_per_lane": 4792,
+     "capture_seconds": 1.258282933,
+     "case": "cascade-25",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "lanes": 1000,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "device_free_after": 81904205824,
+     "device_free_before": 82508185600,
+     "distinct": 10240,
+     "end_to_end_ms_per_solve": 0.0788818333618164,
+     "ended": {
+      "done": 163840,
+      "no_arm": 0,
+      "rejections": 0,
+      "running": 0,
+      "singular": 0,
+      "step_budget": 0,
+      "step_size": 0
+     },
+     "exchanged": 582192,
+     "lanes": 163840,
+     "launches": 40,
+     "ms_per_solve": 0.0686608577758789,
+     "occupancy": 0.9839908478074945,
+     "occupancy_without_regrouping": 0.8202050471732881,
+     "prepare_ms_per_solve": 0.010220975585937498,
+     "rejected": 1235536,
+     "row": "lanes",
+     "seconds_in_launches_out": [
+      0.016819279,
+      10.609235302,
+      0.404988289
+     ],
+     "spread": 0.3,
+     "stack_bytes_per_thread": 9776,
+     "us_per_attempt": 0.09310604152396983,
+     "whole_seconds": 11.249394938
+    },
+    {
+     "case": "cascade-25",
+     "median_worst_error": {
+      "bdf": 8.76843561805379e-08,
+      "rodas4_jet": 8.591585877840843e-08
+     },
+     "row": "accuracy",
+     "spread": 0.3
+    },
+    {
+     "as_written": false,
+     "case": "cascade-25",
+     "failed": 0,
+     "fastest_pass": 0.1236136685,
+     "in_program": 2310074,
+     "method": "Bdf",
+     "ms_per_solve": 0.1236136685,
+     "programs": 5,
+     "row": "host_cold",
+     "slowest_pass": 0.1236136685,
+     "solves": 2000,
+     "spread": 0.3,
+     "threads": 27,
+     "walked": 141981
+    },
+    {
+     "as_written": false,
+     "case": "cascade-25",
+     "failed": 0,
+     "fastest_pass": 0.0928039905,
+     "in_program": 41684935,
+     "method": "Bdf",
+     "ms_per_solve": 0.09327477135294117,
+     "programs": 5,
+     "row": "host",
+     "slowest_pass": 0.0937689915,
+     "solves": 34000,
+     "spread": 0.3,
+     "threads": 27,
+     "walked": 0
+    },
+    {
+     "as_written": false,
+     "case": "cascade-25",
+     "failed": 0,
+     "fastest_pass": 0.557103807,
+     "in_program": 54011946,
+     "method": "Rodas4Jet",
+     "ms_per_solve": 0.5577845865,
+     "programs": 5,
+     "row": "host",
+     "slowest_pass": 0.5585659845,
+     "solves": 6000,
+     "spread": 0.3,
+     "threads": 27,
+     "walked": 0
+    },
+    {
+     "case": "cascade-25",
+     "functions": {
+      "_ZN41_INTERNAL_00000000_15_default_program_run13starting_stepEPKdiPiS1_dPdS3_": {
+       "f64": 348,
+       "f64_div": 81,
+       "ld_local": 149,
+       "ld_param": 19,
+       "st_local": 51,
+       "st_param": 13
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run15solve_exchangedEPKdPKiPd": {
+       "f64": 98,
+       "f64_div": 1,
+       "ld_local": 175,
+       "ld_param": 3,
+       "st_local": 99
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run17factor_exchangingEPdPi": {
+       "f64": 29,
+       "f64_div": 1,
+       "ld_local": 76,
+       "ld_param": 2,
+       "st_local": 85,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run3rhsEPKdiPiS1_Pd": {
+       "f64": 584,
+       "f64_div": 96,
+       "ld_global": 252,
+       "ld_local": 103,
+       "ld_param": 17,
+       "st_local": 102,
+       "st_param": 13
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run4m_lnEd": {
+       "f64": 30,
+       "f64_div": 3,
+       "ld_param": 1,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run5m_expEd": {
+       "f64": 35,
+       "f64_div": 1,
+       "ld_param": 1,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run5m_powEdd": {
+       "f64": 153,
+       "f64_div": 3,
+       "ld_param": 4,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve0EPKdPdi": {
+       "f64": 250,
+       "f64_div": 25,
+       "ld_local": 175,
+       "ld_param": 2,
+       "st_local": 25
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve1EPKdPdi": {
+       "f64": 254,
+       "f64_div": 25,
+       "ld_local": 177,
+       "ld_param": 2,
+       "st_local": 25
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve2EPKdPdi": {
+       "f64": 240,
+       "f64_div": 25,
+       "ld_local": 170,
+       "ld_param": 2,
+       "st_local": 25
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve3EPKdPdi": {
+       "f64": 250,
+       "f64_div": 25,
+       "ld_local": 175,
+       "ld_param": 2,
+       "st_local": 25
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve4EPKdPdi": {
+       "f64": 248,
+       "f64_div": 25,
+       "ld_local": 174,
+       "ld_param": 2,
+       "st_local": 25
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve5EPKdPdi": {
+       "f64": 258,
+       "f64_div": 25,
+       "ld_local": 179,
+       "ld_param": 2,
+       "st_local": 25
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve6EPKdPdi": {
+       "f64": 262,
+       "f64_div": 25,
+       "ld_local": 181,
+       "ld_param": 2,
+       "st_local": 25
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve7EPKdPdi": {
+       "f64": 266,
+       "f64_div": 25,
+       "ld_local": 183,
+       "ld_param": 2,
+       "st_local": 25
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve8EPKdPdi": {
+       "f64": 264,
+       "f64_div": 25,
+       "ld_local": 182,
+       "ld_param": 2,
+       "st_local": 25
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve9EPKdPdi": {
+       "f64": 286,
+       "f64_div": 25,
+       "ld_local": 193,
+       "ld_param": 2,
+       "st_local": 25
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor0EPKdPdi": {
+       "f64": 273,
+       "f64_div": 50,
+       "ld_local": 77,
+       "ld_param": 2,
+       "st_local": 150,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor1EPKdPdi": {
+       "f64": 298,
+       "f64_div": 52,
+       "ld_local": 77,
+       "ld_param": 2,
+       "st_local": 152,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor2EPKdPdi": {
+       "f64": 278,
+       "f64_div": 53,
+       "ld_local": 77,
+       "ld_param": 2,
+       "st_local": 145,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor3EPKdPdi": {
+       "f64": 300,
+       "f64_div": 53,
+       "ld_local": 77,
+       "ld_param": 2,
+       "st_local": 150,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor4EPKdPdi": {
+       "f64": 313,
+       "f64_div": 55,
+       "ld_local": 77,
+       "ld_param": 2,
+       "st_local": 149,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor5EPKdPdi": {
+       "f64": 310,
+       "f64_div": 52,
+       "ld_local": 77,
+       "ld_param": 2,
+       "st_local": 154,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor6EPKdPdi": {
+       "f64": 330,
+       "f64_div": 54,
+       "ld_local": 77,
+       "ld_param": 2,
+       "st_local": 156,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor7EPKdPdi": {
+       "f64": 345,
+       "f64_div": 56,
+       "ld_local": 77,
+       "ld_param": 2,
+       "st_local": 158,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor8EPKdPdi": {
+       "f64": 377,
+       "f64_div": 59,
+       "ld_local": 77,
+       "ld_param": 2,
+       "st_local": 157,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor9EPKdPdi": {
+       "f64": 437,
+       "f64_div": 62,
+       "ld_local": 77,
+       "ld_param": 2,
+       "st_local": 168,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7solve10EPKdPdi": {
+       "f64": 314,
+       "f64_div": 25,
+       "ld_local": 207,
+       "ld_param": 2,
+       "st_local": 25
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7solve11EPKdPdi": {
+       "f64": 276,
+       "f64_div": 25,
+       "ld_local": 188,
+       "ld_param": 2,
+       "st_local": 25
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run8factor10EPKdPdi": {
+       "f64": 568,
+       "f64_div": 70,
+       "ld_local": 77,
+       "ld_param": 2,
+       "st_local": 182,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run8factor11EPKdPdi": {
+       "f64": 389,
+       "f64_div": 58,
+       "ld_local": 77,
+       "ld_param": 2,
+       "st_local": 163,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run8jacobianEPKdiPiPdS1_S3_i": {
+       "f64": 331,
+       "ld_local": 179,
+       "ld_param": 32,
+       "st_local": 127,
+       "st_param": 31
+      },
+      "peak": {
+       "f64": 98,
+       "ld_param": 2,
+       "st_global": 1
+      },
+      "quotients": {
+       "f64": 17,
+       "f64_div": 40,
+       "ld_param": 2,
+       "st_global": 1
+      },
+      "run": {
+       "f64": 1427,
+       "f64_div": 32,
+       "ld_global": 146,
+       "ld_local": 561,
+       "ld_param": 46,
+       "st_global": 87,
+       "st_local": 915,
+       "st_param": 102
+      }
+     },
+     "row": "listing",
+     "spread": 0.3
+    },
+    {
+     "case": "cascade-25",
+     "gdivisions": 469.86138307438307,
+     "gops": 4525.878696697956,
+     "row": "peak",
+     "spread": 0.3
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      3584,
+      266,
+      2
+     ],
+     "case": "cascade-25",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: false, factors: Written, sink: false }",
+     "colours": 6,
+     "filled": 182,
+     "load_seconds": 6.981635617,
+     "operations_and_divisions_per_attempt": [
+      6526.0,
+      604.0
+     ],
+     "orders": 12,
+     "pattern": 77,
+     "ptx_seconds": 3.270954429,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 12,
+     "rhs_operations": [
+      141,
+      24,
+      4
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 9840,
+     "states": 25,
+     "text_bytes": 246310,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.04271429570059694,
+     "case": "cascade-25",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 9,
+     "occupancy": 0.9971337052129735,
+     "row": "variant",
+     "slowest_of_three": 0.06431055302508593,
+     "spread": 0.3,
+     "us_per_attempt": 0.0638525207203806,
+     "variant": "best"
+    },
+    {
+     "arithmetic_share": 0.06406890253518957,
+     "case": "cascade-25",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 6,
+     "occupancy": 0.9897183721312824,
+     "row": "variant",
+     "slowest_of_three": 0.04261599809513138,
+     "spread": 0.3,
+     "us_per_attempt": 0.042570035436158886,
+     "variant": "best"
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      3584,
+      266,
+      2
+     ],
+     "case": "cascade-25",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Written, sink: false }",
+     "colours": 6,
+     "filled": 182,
+     "load_seconds": 6.846211593,
+     "operations_and_divisions_per_attempt": [
+      6526.0,
+      604.0
+     ],
+     "orders": 12,
+     "pattern": 77,
+     "ptx_seconds": 3.522275633,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 12,
+     "rhs_operations": [
+      141,
+      24,
+      4
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 9824,
+     "states": 25,
+     "text_bytes": 246324,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.044168365882864824,
+     "case": "cascade-25",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 9,
+     "occupancy": 0.9971337052129735,
+     "row": "variant",
+     "slowest_of_three": 0.06237725551321896,
+     "spread": 0.3,
+     "us_per_attempt": 0.0617504269574287,
+     "variant": "lean, sums by state"
+    },
+    {
+     "arithmetic_share": 0.06617534318432985,
+     "case": "cascade-25",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 6,
+     "occupancy": 0.9905549926601991,
+     "row": "variant",
+     "slowest_of_three": 0.041404912966202405,
+     "spread": 0.3,
+     "us_per_attempt": 0.04121498008225932,
+     "variant": "lean, sums by state"
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      3584,
+      266,
+      2
+     ],
+     "case": "cascade-25",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: false, factors: Columns, sink: false }",
+     "colours": 6,
+     "filled": 182,
+     "load_seconds": 6.04531643,
+     "operations_and_divisions_per_attempt": [
+      6526.0,
+      604.0
+     ],
+     "orders": 12,
+     "pattern": 77,
+     "ptx_seconds": 2.701090054,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 12,
+     "rhs_operations": [
+      141,
+      24,
+      4
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 9776,
+     "states": 25,
+     "text_bytes": 260922,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.04352319908004571,
+     "case": "cascade-25",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 9,
+     "occupancy": 0.9971337052129735,
+     "row": "variant",
+     "slowest_of_three": 0.06339221900801607,
+     "spread": 0.3,
+     "us_per_attempt": 0.06266578534961786,
+     "variant": "lean, elimination by column"
+    },
+    {
+     "arithmetic_share": 0.06484780919014611,
+     "case": "cascade-25",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 6,
+     "occupancy": 0.9901478910512174,
+     "row": "variant",
+     "slowest_of_three": 0.04212988437685558,
+     "spread": 0.3,
+     "us_per_attempt": 0.04205871386158211,
+     "variant": "lean, elimination by column"
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      3584,
+      266,
+      2
+     ],
+     "case": "cascade-25",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: false, factors: Written, sink: true }",
+     "colours": 6,
+     "filled": 182,
+     "load_seconds": 6.822615743,
+     "operations_and_divisions_per_attempt": [
+      6526.0,
+      604.0
+     ],
+     "orders": 12,
+     "pattern": 77,
+     "ptx_seconds": 3.344687456,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 12,
+     "rhs_operations": [
+      141,
+      24,
+      4
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 9808,
+     "states": 25,
+     "text_bytes": 246632,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.044576706747898404,
+     "case": "cascade-25",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 9,
+     "occupancy": 0.9971337052129735,
+     "row": "variant",
+     "slowest_of_three": 0.061917167411394594,
+     "spread": 0.3,
+     "us_per_attempt": 0.06118476779147476,
+     "variant": "lean, right-hand side by output"
+    },
+    {
+     "arithmetic_share": 0.06667817474733713,
+     "case": "cascade-25",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 6,
+     "occupancy": 0.9907751682358145,
+     "row": "variant",
+     "slowest_of_three": 0.04120082313861835,
+     "spread": 0.3,
+     "us_per_attempt": 0.04090417084171538,
+     "variant": "lean, right-hand side by output"
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      3584,
+      266,
+      2
+     ],
+     "case": "cascade-25",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 6,
+     "filled": 182,
+     "load_seconds": 6.157715724,
+     "operations_and_divisions_per_attempt": [
+      6526.0,
+      604.0
+     ],
+     "orders": 12,
+     "pattern": 77,
+     "ptx_seconds": 2.910488596,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 12,
+     "rhs_operations": [
+      141,
+      24,
+      4
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 9776,
+     "states": 25,
+     "text_bytes": 261258,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.04327661546948651,
+     "case": "cascade-25",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 9,
+     "occupancy": 0.9971337052129735,
+     "row": "variant",
+     "slowest_of_three": 0.06404806305702995,
+     "spread": 0.3,
+     "us_per_attempt": 0.06302284551808071,
+     "variant": "lean, sums and right-hand side, by column"
+    },
+    {
+     "arithmetic_share": 0.06245086554710511,
+     "case": "cascade-25",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 6,
+     "occupancy": 0.9893213456107222,
+     "row": "variant",
+     "slowest_of_three": 0.043767050140875036,
+     "spread": 0.3,
+     "us_per_attempt": 0.04367298078873878,
+     "variant": "lean, sums and right-hand side, by column"
+    },
+    {
+     "row": "finished",
+     "seconds": 192.130259233
+    }
+   ],
+   "case_seconds": 192.28575614199508,
+   "card_memory_peak_mib": 3057,
+   "host_memory_peak_so_far_mib": 2899
+  },
+  {
+   "name": "binding-22 equal error",
+   "arguments": [
+    "0.3",
+    "40960,163840",
+    "",
+    "3",
+    "40960,163840",
+    "0,12,14,16,18",
+    "18",
+    "7.5e-8"
+   ],
+   "seconds": 161.11171187498257,
+   "rows": [
+    {
+     "device": {
+      "device": "NVIDIA A100-SXM4-80GB",
+      "device_bytes": 85094825984
+     },
+     "row": "machine",
+     "threads": 27
+    },
+    {
+     "arms": 1,
+     "attempt_operations": [
+      13866,
+      423,
+      2
+     ],
+     "case": "binding-22",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 8,
+     "filled": 1,
+     "load_seconds": 0.854353185,
+     "operations_and_divisions_per_attempt": [
+      20286.0,
+      607.0
+     ],
+     "orders": 0,
+     "pattern": 88,
+     "ptx_seconds": 1.203855419,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      205,
+      3,
+      10
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 6928,
+     "states": 22,
+     "text_bytes": 70122,
+     "threads_per_block": 256
+    },
+    {
+     "attempts": 0,
+     "case": "binding-22",
+     "looped": 0,
+     "met": 0,
+     "most_common": null,
+     "row": "orders",
+     "spread": 0.3,
+     "written": 0
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      13866,
+      423,
+      2
+     ],
+     "case": "binding-22",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 8,
+     "filled": 1,
+     "load_seconds": 1.046953548,
+     "operations_and_divisions_per_attempt": [
+      20986.0,
+      635.0
+     ],
+     "orders": 0,
+     "pattern": 88,
+     "ptx_seconds": 1.486278887,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      205,
+      3,
+      12
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 6944,
+     "states": 22,
+     "text_bytes": 96387,
+     "threads_per_block": 256
+    },
+    {
+     "attempts": 268499,
+     "case": "binding-22",
+     "looped": 268499,
+     "met": 1,
+     "most_common": 256,
+     "row": "orders",
+     "spread": 0.3,
+     "written": 0
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      7002,
+      328,
+      2
+     ],
+     "case": "binding-22",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 8,
+     "filled": 286,
+     "load_seconds": 1.601832117,
+     "operations_and_divisions_per_attempt": [
+      14122.0,
+      540.0
+     ],
+     "orders": 1,
+     "pattern": 88,
+     "ptx_seconds": 1.617002742,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      205,
+      3,
+      12
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 9664,
+     "states": 22,
+     "text_bytes": 139484,
+     "threads_per_block": 256
+    },
+    {
+     "attempts": 268499,
+     "case": "binding-22",
+     "looped": 4913,
+     "met": 2,
+     "most_common": 59,
+     "row": "orders",
+     "spread": 0.3,
+     "written": 1
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      7002,
+      328,
+      2
+     ],
+     "case": "binding-22",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 8,
+     "filled": 289,
+     "load_seconds": 3.044404017,
+     "operations_and_divisions_per_attempt": [
+      14122.0,
+      540.0
+     ],
+     "orders": 3,
+     "pattern": 88,
+     "ptx_seconds": 2.204843068,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      205,
+      3,
+      12
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 9696,
+     "states": 22,
+     "text_bytes": 225365,
+     "threads_per_block": 256
+    },
+    {
+     "attempts": 268499,
+     "case": "binding-22",
+     "looped": 12,
+     "met": 1,
+     "most_common": 1,
+     "row": "orders",
+     "spread": 0.3,
+     "written": 3
+    },
+    {
+     "attempts": {
+      "least": 627,
+      "median": 1049,
+      "most": 1453,
+      "total": 42995828
+     },
+     "bytes_per_lane": 4256,
+     "capture_seconds": 1.126834586,
+     "case": "binding-22",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "lanes": 1000,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "device_free_after": 82527059968,
+     "device_free_before": 82694832128,
+     "distinct": 10240,
+     "end_to_end_ms_per_solve": 0.08710233474121093,
+     "ended": {
+      "done": 40960,
+      "no_arm": 0,
+      "rejections": 0,
+      "running": 0,
+      "singular": 0,
+      "step_budget": 0,
+      "step_size": 0
+     },
+     "exchanged": 3884,
+     "lanes": 40960,
+     "launches": 25,
+     "ms_per_solve": 0.07765435749511718,
+     "occupancy": 0.9704048362086586,
+     "occupancy_without_regrouping": 0.8169310841506984,
+     "prepare_ms_per_solve": 0.00944797724609375,
+     "rejected": 205684,
+     "row": "lanes",
+     "seconds_in_launches_out": [
+      0.006579522,
+      3.04608716,
+      0.085788728
+     ],
+     "spread": 0.3,
+     "stack_bytes_per_thread": 9696,
+     "us_per_attempt": 0.07084610999932366,
+     "whole_seconds": 3.180722483
+    },
+    {
+     "attempts": {
+      "least": 627,
+      "median": 1049,
+      "most": 1453,
+      "total": 171983312
+     },
+     "bytes_per_lane": 4256,
+     "capture_seconds": 1.110920378,
+     "case": "binding-22",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "lanes": 1000,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "device_free_after": 82023743488,
+     "device_free_before": 82527059968,
+     "distinct": 10240,
+     "end_to_end_ms_per_solve": 0.07557023947753908,
+     "ended": {
+      "done": 163840,
+      "no_arm": 0,
+      "rejections": 0,
+      "running": 0,
+      "singular": 0,
+      "step_budget": 0,
+      "step_size": 0
+     },
+     "exchanged": 15536,
+     "lanes": 163840,
+     "launches": 40,
+     "ms_per_solve": 0.06525107307128906,
+     "occupancy": 0.97830669714547,
+     "occupancy_without_regrouping": 0.8169310841506984,
+     "prepare_ms_per_solve": 0.01031916640625,
+     "rejected": 822736,
+     "row": "lanes",
+     "seconds_in_launches_out": [
+      0.014215144,
+      10.112067753,
+      0.348322852
+     ],
+     "spread": 0.3,
+     "stack_bytes_per_thread": 9696,
+     "us_per_attempt": 0.05879679624381231,
+     "whole_seconds": 10.690735812
+    },
+    {
+     "case": "binding-22",
+     "median_worst_error": {
+      "bdf": 2.0933990061833898e-07,
+      "rodas4_jet": 1.2147099990986983e-07
+     },
+     "row": "accuracy",
+     "spread": 0.3
+    },
+    {
+     "as_written": false,
+     "case": "binding-22",
+     "failed": 0,
+     "fastest_pass": 0.1364167555,
+     "in_program": 2668844,
+     "method": "Bdf",
+     "ms_per_solve": 0.1364167555,
+     "programs": 5,
+     "row": "host_cold",
+     "slowest_pass": 0.1364167555,
+     "solves": 2000,
+     "spread": 0.3,
+     "threads": 27,
+     "walked": 135246
+    },
+    {
+     "as_written": false,
+     "case": "binding-22",
+     "failed": 0,
+     "fastest_pass": 0.1047039705,
+     "in_program": 42061350,
+     "method": "Bdf",
+     "ms_per_solve": 0.10527759543333334,
+     "programs": 5,
+     "row": "host",
+     "slowest_pass": 0.107207955,
+     "solves": 30000,
+     "spread": 0.3,
+     "threads": 27,
+     "walked": 0
+    },
+    {
+     "as_written": false,
+     "case": "binding-22",
+     "failed": 0,
+     "fastest_pass": 1.6958883935,
+     "in_program": 31670920,
+     "method": "Rodas4Jet",
+     "ms_per_solve": 1.6958883935,
+     "programs": 5,
+     "row": "host",
+     "slowest_pass": 1.6958883935,
+     "solves": 2000,
+     "spread": 0.3,
+     "threads": 27,
+     "walked": 0
+    },
+    {
+     "case": "binding-22",
+     "functions": {
+      "_ZN41_INTERNAL_00000000_15_default_program_run13starting_stepEPKdiPiS1_dPdS3_": {
+       "f64": 309,
+       "f64_div": 72,
+       "ld_local": 109,
+       "ld_param": 18,
+       "st_local": 45,
+       "st_param": 13
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run15solve_exchangedEPKdPKiPd": {
+       "f64": 86,
+       "f64_div": 1,
+       "ld_local": 143,
+       "ld_param": 3,
+       "st_local": 76
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run17factor_exchangingEPdPi": {
+       "f64": 29,
+       "f64_div": 1,
+       "ld_local": 70,
+       "ld_param": 2,
+       "st_local": 76,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run3rhsEPKdiPiS1_Pd": {
+       "f64": 888,
+       "f64_div": 12,
+       "ld_global": 236,
+       "ld_local": 91,
+       "ld_param": 79,
+       "st_local": 90,
+       "st_param": 45
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run4m_lnEd": {
+       "f64": 30,
+       "f64_div": 3,
+       "ld_param": 1,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run5m_expEd": {
+       "f64": 35,
+       "f64_div": 1,
+       "ld_param": 1,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run5m_powEdd": {
+       "f64": 153,
+       "f64_div": 3,
+       "ld_param": 4,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve0EPKdPdi": {
+       "f64": 528,
+       "f64_div": 22,
+       "ld_local": 308,
+       "ld_param": 2,
+       "st_local": 22
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve1EPKdPdi": {
+       "f64": 534,
+       "f64_div": 22,
+       "ld_local": 311,
+       "ld_param": 2,
+       "st_local": 22
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve2EPKdPdi": {
+       "f64": 530,
+       "f64_div": 22,
+       "ld_local": 309,
+       "ld_param": 2,
+       "st_local": 22
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor0EPKdPdi": {
+       "f64": 2203,
+       "f64_div": 136,
+       "ld_local": 88,
+       "ld_param": 2,
+       "st_local": 286,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor1EPKdPdi": {
+       "f64": 2146,
+       "f64_div": 136,
+       "ld_local": 88,
+       "ld_param": 2,
+       "st_local": 289,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor2EPKdPdi": {
+       "f64": 2205,
+       "f64_div": 136,
+       "ld_local": 88,
+       "ld_param": 2,
+       "st_local": 287,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run8jacobianEPKdiPiPdS1_S3_i": {
+       "f64": 352,
+       "ld_local": 169,
+       "ld_param": 21,
+       "st_local": 132,
+       "st_param": 41
+      },
+      "peak": {
+       "f64": 98,
+       "ld_param": 2,
+       "st_global": 1
+      },
+      "quotients": {
+       "f64": 17,
+       "f64_div": 40,
+       "ld_param": 2,
+       "st_global": 1
+      },
+      "run": {
+       "f64": 1259,
+       "f64_div": 29,
+       "ld_global": 131,
+       "ld_local": 451,
+       "ld_param": 29,
+       "st_global": 78,
+       "st_local": 507,
+       "st_param": 48
+      }
+     },
+     "row": "listing",
+     "spread": 0.3
+    },
+    {
+     "case": "binding-22",
+     "gdivisions": 471.1444663822186,
+     "gops": 4541.422901576474,
+     "row": "peak",
+     "spread": 0.3
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      7002,
+      328,
+      2
+     ],
+     "case": "binding-22",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: false, factors: Written, sink: false }",
+     "colours": 8,
+     "filled": 289,
+     "load_seconds": 3.677178031,
+     "operations_and_divisions_per_attempt": [
+      14122.0,
+      540.0
+     ],
+     "orders": 3,
+     "pattern": 88,
+     "ptx_seconds": 3.062707749,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      205,
+      3,
+      12
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 10048,
+     "states": 22,
+     "text_bytes": 232732,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.06450274510416651,
+     "case": "binding-22",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 8,
+     "occupancy": 0.9998917196466967,
+     "row": "variant",
+     "slowest_of_three": 0.0668549883008302,
+     "spread": 0.3,
+     "us_per_attempt": 0.06597770922667998,
+     "variant": "best"
+    },
+    {
+     "arithmetic_share": 0.09201184160146582,
+     "case": "binding-22",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 6,
+     "occupancy": 0.9996699666305756,
+     "row": "variant",
+     "slowest_of_three": 0.0464405977191347,
+     "spread": 0.3,
+     "us_per_attempt": 0.04625212675601481,
+     "variant": "best"
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      7002,
+      328,
+      2
+     ],
+     "case": "binding-22",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Written, sink: false }",
+     "colours": 8,
+     "filled": 289,
+     "load_seconds": 4.060889443,
+     "operations_and_divisions_per_attempt": [
+      14122.0,
+      540.0
+     ],
+     "orders": 3,
+     "pattern": 88,
+     "ptx_seconds": 3.621311964,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      205,
+      3,
+      12
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 10096,
+     "states": 22,
+     "text_bytes": 232746,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.06158405168516059,
+     "case": "binding-22",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 8,
+     "occupancy": 0.9998917196466967,
+     "row": "variant",
+     "slowest_of_three": 0.0708700162882793,
+     "spread": 0.3,
+     "us_per_attempt": 0.06910463414395362,
+     "variant": "lean, sums by state"
+    },
+    {
+     "arithmetic_share": 0.08718190436263862,
+     "case": "binding-22",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 5,
+     "occupancy": 0.9999522923524641,
+     "row": "variant",
+     "slowest_of_three": 0.04906630253906251,
+     "spread": 0.3,
+     "us_per_attempt": 0.048814526270306295,
+     "variant": "lean, sums by state"
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      7002,
+      328,
+      2
+     ],
+     "case": "binding-22",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: false, factors: Columns, sink: false }",
+     "colours": 8,
+     "filled": 289,
+     "load_seconds": 3.019087314,
+     "operations_and_divisions_per_attempt": [
+      14122.0,
+      540.0
+     ],
+     "orders": 3,
+     "pattern": 88,
+     "ptx_seconds": 2.320701648,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      205,
+      3,
+      12
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 9664,
+     "states": 22,
+     "text_bytes": 225130,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.07113139377634536,
+     "case": "binding-22",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 9,
+     "occupancy": 0.9999065258322539,
+     "row": "variant",
+     "slowest_of_three": 0.062186760480302306,
+     "spread": 0.3,
+     "us_per_attempt": 0.059829326192967054,
+     "variant": "lean, elimination by column"
+    },
+    {
+     "arithmetic_share": 0.09781422302767671,
+     "case": "binding-22",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 6,
+     "occupancy": 0.9994789217826437,
+     "row": "variant",
+     "slowest_of_three": 0.04372712165588129,
+     "spread": 0.3,
+     "us_per_attempt": 0.0435084308710522,
+     "variant": "lean, elimination by column"
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      7002,
+      328,
+      2
+     ],
+     "case": "binding-22",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: false, factors: Written, sink: true }",
+     "colours": 8,
+     "filled": 289,
+     "load_seconds": 3.829261414,
+     "operations_and_divisions_per_attempt": [
+      14122.0,
+      540.0
+     ],
+     "orders": 3,
+     "pattern": 88,
+     "ptx_seconds": 3.402471856,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      205,
+      3,
+      12
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 10032,
+     "states": 22,
+     "text_bytes": 232953,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.06352638923914017,
+     "case": "binding-22",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 8,
+     "occupancy": 0.9998917196466967,
+     "row": "variant",
+     "slowest_of_three": 0.06823142475328947,
+     "spread": 0.3,
+     "us_per_attempt": 0.06699174015360668,
+     "variant": "lean, right-hand side by output"
+    },
+    {
+     "arithmetic_share": 0.09106738582330225,
+     "case": "binding-22",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 6,
+     "occupancy": 0.9996145784711501,
+     "row": "variant",
+     "slowest_of_three": 0.04687545001900783,
+     "spread": 0.3,
+     "us_per_attempt": 0.046731805490307574,
+     "variant": "lean, right-hand side by output"
+    },
+    {
+     "arms": 2,
+     "attempt_operations": [
+      7002,
+      328,
+      2
+     ],
+     "case": "binding-22",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: true, factors: Columns, sink: true }",
+     "colours": 8,
+     "filled": 289,
+     "load_seconds": 3.292110245,
+     "operations_and_divisions_per_attempt": [
+      14122.0,
+      540.0
+     ],
+     "orders": 3,
+     "pattern": 88,
+     "ptx_seconds": 2.506058578,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      205,
+      3,
+      12
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 9696,
+     "states": 22,
+     "text_bytes": 225365,
+     "threads_per_block": 256
+    },
+    {
+     "arithmetic_share": 0.06481280867834455,
+     "case": "binding-22",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 40960,
+     "launches": 8,
+     "occupancy": 0.9998917196466967,
+     "row": "variant",
+     "slowest_of_three": 0.06786029618724546,
+     "spread": 0.3,
+     "us_per_attempt": 0.06566207278450031,
+     "variant": "lean, sums and right-hand side, by column"
+    },
+    {
+     "arithmetic_share": 0.09034358418412206,
+     "case": "binding-22",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "lanes": 163840,
+     "launches": 5,
+     "occupancy": 0.9998611303985557,
+     "row": "variant",
+     "slowest_of_three": 0.04763404115188953,
+     "spread": 0.3,
+     "us_per_attempt": 0.04710620459923377,
+     "variant": "lean, sums and right-hand side, by column"
+    },
+    {
+     "row": "finished",
+     "seconds": 160.964380131
+    }
+   ],
+   "case_seconds": 161.11227553599747,
+   "card_memory_peak_mib": 3013,
+   "host_memory_peak_so_far_mib": 2899
+  },
+  {
+   "name": "exchange-15 default tolerance, present kernel",
+   "arguments": [
+    "0.3",
+    "40960",
+    "",
+    "0",
+    "",
+    "",
+    "0"
+   ],
+   "seconds": 10.196906080003828,
+   "rows": [
+    {
+     "device": {
+      "device": "NVIDIA A100-SXM4-80GB",
+      "device_bytes": 85094825984
+     },
+     "row": "machine",
+     "threads": 27
+    },
+    {
+     "arms": 1,
+     "attempt_operations": [
+      5708,
+      241,
+      2
+     ],
+     "case": "exchange-15",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: false, factors: Written, sink: false }",
+     "colours": 8,
+     "filled": 1,
+     "load_seconds": 0.660665851,
+     "operations_and_divisions_per_attempt": [
+      8656.0,
+      243.0
+     ],
+     "orders": 0,
+     "pattern": 59,
+     "ptx_seconds": 0.794792133,
+     "reads_time": false,
+     "registers": 254,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      207,
+      0,
+      0
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 3632,
+     "states": 15,
+     "text_bytes": 61993,
+     "threads_per_block": 256
+    },
+    {
+     "attempts": 122417,
+     "case": "exchange-15",
+     "looped": 122417,
+     "met": 1,
+     "most_common": 256,
+     "row": "orders",
+     "spread": 0.3,
+     "written": 0
+    },
+    {
+     "arms": 1,
+     "attempt_operations": [
+      3316,
+      199,
+      2
+     ],
+     "case": "exchange-15",
+     "choices": "Choices { hollow: None, remember: true, hoist: true, global_work: false, inline: false, twice: 0, fuse: false, factors: Written, sink: false }",
+     "colours": 8,
+     "filled": 141,
+     "load_seconds": 0.919629948,
+     "operations_and_divisions_per_attempt": [
+      6264.0,
+      201.0
+     ],
+     "orders": 1,
+     "pattern": 59,
+     "ptx_seconds": 0.864680773,
+     "reads_time": false,
+     "registers": 255,
+     "rhs_evaluations_per_attempt": 14,
+     "rhs_operations": [
+      207,
+      0,
+      0
+     ],
+     "row": "kernel",
+     "spread": 0.3,
+     "stack_bytes": 4976,
+     "states": 15,
+     "text_bytes": 78359,
+     "threads_per_block": 256
+    },
+    {
+     "attempts": 122417,
+     "case": "exchange-15",
+     "looped": 0,
+     "met": 0,
+     "most_common": null,
+     "row": "orders",
+     "spread": 0.3,
+     "written": 1
+    },
+    {
+     "attempts": {
+      "least": 427,
+      "median": 478,
+      "most": 535,
+      "total": 19593224
+     },
+     "bytes_per_lane": 3104,
+     "capture_seconds": 1.051511296,
+     "case": "exchange-15",
+     "compared": {
+      "different": 0,
+      "ended_otherwise": 0,
+      "engine_failed": 0,
+      "lanes": 1000,
+      "other_steps": 0,
+      "same_bits": 1000
+     },
+     "device_free_after": 83638550528,
+     "device_free_before": 83739213824,
+     "distinct": 10240,
+     "end_to_end_ms_per_solve": 0.024695670458984374,
+     "ended": {
+      "done": 40960,
+      "no_arm": 0,
+      "rejections": 0,
+      "running": 0,
+      "singular": 0,
+      "step_budget": 0,
+      "step_size": 0
+     },
+     "exchanged": 0,
+     "lanes": 40960,
+     "launches": 11,
+     "ms_per_solve": 0.016924797802734374,
+     "occupancy": 0.9577299503215957,
+     "occupancy_without_regrouping": 0.9422834537821334,
+     "prepare_ms_per_solve": 0.007770872656250001,
+     "rejected": 44404,
+     "row": "lanes",
+     "seconds_in_launches_out": [
+      0.002274524,
+      0.59051737,
+      0.063378149
+     ],
+     "spread": 0.3,
+     "stack_bytes_per_thread": 4976,
+     "us_per_attempt": 0.03013885667820671,
+     "whole_seconds": 0.693239718
+    },
+    {
+     "case": "exchange-15",
+     "functions": {
+      "_ZN41_INTERNAL_00000000_15_default_program_run13starting_stepEPKdiPiS1_dPdS3_": {
+       "f64": 217,
+       "f64_div": 51,
+       "ld_local": 89,
+       "ld_param": 11,
+       "st_local": 31,
+       "st_param": 13
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run15solve_exchangedEPKdPKiPd": {
+       "f64": 238,
+       "f64_div": 1,
+       "ld_local": 180,
+       "ld_param": 3,
+       "st_local": 45
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run17factor_exchangingEPdPi": {
+       "f64": 29,
+       "f64_div": 1,
+       "ld_local": 56,
+       "ld_param": 2,
+       "st_local": 55,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run3rhsEPKdiPiS1_Pd": {
+       "f64": 416,
+       "ld_global": 122,
+       "ld_local": 31,
+       "ld_param": 90,
+       "st_local": 31,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run5m_powEdd": {
+       "f64": 153,
+       "f64_div": 3,
+       "ld_param": 4,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run6solve0EPKdPdi": {
+       "f64": 252,
+       "f64_div": 15,
+       "ld_local": 156,
+       "ld_param": 2,
+       "st_local": 15
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run7factor0EPKdPdi": {
+       "f64": 724,
+       "f64_div": 63,
+       "ld_local": 59,
+       "ld_param": 2,
+       "st_local": 527,
+       "st_param": 1
+      },
+      "_ZN41_INTERNAL_00000000_15_default_program_run8jacobianEPKdiPiPdS1_S3_i": {
+       "f64": 237,
+       "ld_local": 133,
+       "ld_param": 21,
+       "st_local": 89,
+       "st_param": 41
+      },
+      "peak": {
+       "f64": 98,
+       "ld_param": 2,
+       "st_global": 1
+      },
+      "quotients": {
+       "f64": 17,
+       "f64_div": 40,
+       "ld_param": 2,
+       "st_global": 1
+      },
+      "run": {
+       "f64": 869,
+       "f64_div": 22,
+       "ld_global": 40,
+       "ld_local": 278,
+       "ld_param": 26,
+       "st_global": 57,
+       "st_local": 550,
+       "st_param": 36
+      }
+     },
+     "row": "listing",
+     "spread": 0.3
+    },
+    {
+     "case": "exchange-15",
+     "gdivisions": 471.15771942548827,
+     "gops": 4538.231792279828,
+     "row": "peak",
+     "spread": 0.3
+    },
+    {
+     "row": "finished",
+     "seconds": 10.022671929
+    }
+   ],
+   "case_seconds": 10.197412999987137,
+   "card_memory_peak_mib": 1389,
+   "host_memory_peak_so_far_mib": 2899
+  }
+ ],
+ "threads_set": 27,
+ "ways": {
+  "places": [
+   0,
+   12,
+   14,
+   16,
+   18
+  ],
+  "all_together": 18,
+  "names": [
+   "present kernel",
+   "stage sums a state at a time",
+   "elimination by column",
+   "right-hand side by output",
+   "all three reductions"
+  ]
+ },
+ "build": {
+  "stiff_probe_commit": "dd1a6b9f9 (a local commit) with 41e48d450's cache fix",
+  "profile": "release (opt-level 3, thin LTO, codegen-units 1)",
+  "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+  "target": "x86_64-unknown-linux-gnu, no target-cpu flag",
+  "rustflags": "--remap-path-prefix (build folders to /src, /cargo, /rust)",
+  "link": "gcc of Ubuntu 20.04, strip=symbols",
+  "sha256": {
+   "stiff_probe": "6e519b1492b60781cf5eb7f00ae45cd7afa7e99c3959395494e014612bfa2577"
+  }
+ },
+ "machines": [
+  {
+   "card": {
+    "name": "NVIDIA A100-SXM4-80GB",
+    "driver_version": "595.112.13",
+    "memory.total": "81920 MiB",
+    "memory.free": "81153 MiB",
+    "clocks.max.sm": "1410 MHz",
+    "clocks.max.memory": "1593 MHz",
+    "power.limit": "400.00 W",
+    "ecc.mode.current": "Enabled",
+    "mig.mode.current": "Disabled",
+    "pcie.link.gen.current": "4",
+    "pcie.link.width.current": "16",
+    "utilization.gpu": "0 %"
+   },
+   "cuda_version": "13.2",
+   "processor": "AMD EPYC 7763 64-Core Processor",
+   "processor_threads": 256,
+   "threads_allowed": 256,
+   "processor_quota": null,
+   "load_before": [
+    3.9892578125,
+    4.5908203125,
+    5.74658203125
+   ],
+   "memory": "MemTotal:       2101176704 kB",
+   "c_library": [
+    "glibc",
+    "2.35"
+   ],
+   "libraries": {
+    "libcuda.so.1": true,
+    "libcuda.so": true,
+    "libnvrtc.so.13": false,
+    "libnvrtc.so.12": true,
+    "libnvrtc.so.11.2": false
+   },
+   "library_path": null
+  }
+ ],
+ "card_memory_before_mib": 0,
+ "seconds": 428.7418304440216
+}

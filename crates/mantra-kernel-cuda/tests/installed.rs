@@ -1073,11 +1073,47 @@ fn a_gibbs_sample_is_the_same_bytes() {
     let friberg = "friberg-myelosuppression";
     let run = || hold_stage("gibbs", friberg, 3, optimizer, &config, false);
     let report = run();
-    assert_eq!(report.scored, report.solved, "{report:?}");
+    // The solves not scored are for the predictions the residual walks score, one of each subject
+    // in each of the two chains' eight sweeps.
+    assert_eq!(report.solved - report.scored, 3 * 2 * 8, "{report:?}");
     assert_eq!((report.checked, report.engine.len()), (3, 0), "{report:?}");
     for _ in 0..4 {
         assert_eq!(run(), report);
     }
+}
+
+/// No solve of a Gibbs sample is left to the threads: the back end scores every term the sampler
+/// reports but those of the residual walks, whose predictions are held (issue #480).
+#[test]
+fn a_gibbs_sample_s_population_blocks_are_solved_at_the_back_end() {
+    let (plan, population) = example("friberg-myelosuppression", 3);
+    let (policy, config) = (policy(), gibbs_config());
+    let installed = Installed::new(Arc::new(HostCompiler {
+        name: "gibbs-blocks",
+        ..Default::default()
+    }));
+    let gibbs = OptimizerKind::MetropolisGibbs;
+    let stage = installed.run(|| {
+        mantra_fit::stage::fit_stage("blocks", gibbs, &plan, &population, &policy, &config)
+    });
+    let stage = serde_json::to_value(stage.unwrap()).unwrap();
+    // Two chains of eight sweeps, two residual walks a sweep, three subjects.
+    let (passes, rescored) = (passes(&stage).unwrap(), 2 * 8 * 2 * 3);
+    let report = installed.report();
+    assert_eq!(passes, 768);
+    assert_eq!(report.scored as u64, passes - rescored, "{report:?}");
+}
+
+/// The subject passes a stage result reports, warm-up included.
+fn passes(value: &serde_json::Value) -> Option<u64> {
+    let of = |key: &str| value.get(key)?.as_u64();
+    let here = of("warmup_subject_passes").zip(of("sampling_subject_passes"));
+    here.map(|(warmup, sampling)| warmup + sampling)
+        .or_else(|| match value {
+            serde_json::Value::Object(fields) => fields.values().find_map(passes),
+            serde_json::Value::Array(items) => items.iter().find_map(passes),
+            _ => None,
+        })
 }
 
 /// Every file under `folder`, with its bytes.

@@ -119,7 +119,8 @@ fn fit_in_region(
             threads,
         )?;
         let rows = gibbs_rows(&target, &runs, threads)?;
-        let (chains, counts, reasons, diagnostics) = gibbs_report(&runs, &rules, n);
+        let (chains, counts, reasons, diagnostics) =
+            gibbs_report(&runs, &rules, population.subjects.len());
         (rows, chains, counts, reasons, diagnostics)
     };
 
@@ -576,7 +577,11 @@ fn nuts_report(runs: &[ChainRun], rules: &PosteriorSamplingPolicy, n: u64) -> Re
     (chains, counts, reasons, diagnostics)
 }
 
-fn gibbs_report(runs: &[GibbsChainRun], rules: &PosteriorSamplingPolicy, n: u64) -> Report {
+fn gibbs_report(
+    runs: &[GibbsChainRun],
+    rules: &PosteriorSamplingPolicy,
+    subjects: usize,
+) -> Report {
     let mut reasons = Vec::new();
     let mut counts = SampleCounts {
         chains: runs.len(),
@@ -593,22 +598,13 @@ fn gibbs_report(runs: &[GibbsChainRun], rules: &PosteriorSamplingPolicy, n: u64)
         warmup_subject_passes: 0,
         sampling_subject_passes: 0,
     };
-    // One subject's term per subject proposal; every subject's per population proposal that reads
-    // the data (the mean shear and the walks; Omega's draw and walk read none).
-    let passes = |counts: &super::gibbs::GibbsCounts| -> u64 {
-        counts
-            .subjects
-            .iter()
-            .map(|k| k.proposed as u64)
-            .sum::<u64>()
-            + n * (counts.mean.proposed + counts.walk.proposed) as u64
-    };
     let mut diagnostics = Vec::new();
     for run in runs {
         counts.failed_proposals += run.sampling.failed();
         counts.warmup_failed_proposals += run.warmup.failed();
-        counts.warmup_subject_passes += passes(&run.warmup);
-        counts.sampling_subject_passes += passes(&run.sampling);
+        let [warmup, sampling] = run.subject_passes(subjects);
+        counts.warmup_subject_passes += warmup;
+        counts.sampling_subject_passes += sampling;
     }
     let first = |failures: fn(&GibbsChainRun) -> &[GibbsFailure]| {
         runs.iter()

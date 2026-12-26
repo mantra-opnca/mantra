@@ -492,8 +492,11 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   and `complete_data_louis` refuse any other, `auto` included, before any draw, and `importance-em`
   keeps its M-step on the threads. The chains of a sampler advance together, one proposal of each
   at a time: every chain reads its own streams in its own order, so no draw depends on the batch.
-  `metropolis-gibbs` batches the subjects' sweeps of all its chains, the chains a sweep at a time in
-  step, and not its walks on the population coordinates; with no device each chain is a task of its own.
+  `metropolis-gibbs` takes its chains a block at a time in step: the subjects' sweeps, then the
+  subjects read again after a move of Omega or of the mu-referenced coefficients and at each
+  proposal of the walk on the population coordinates, are batches over all the chains. The
+  proposals of a residual parameter score predictions held on the host, with or without a device,
+  where the observation term reads nothing else. With no device each chain is a task of its own.
 - **Mode searches of many points (issues #480, #485).** `evaluate_populations_together` evaluates a
   population at many parameter points with every (point, subject) search advanced a pass at a time:
   a round's trials are one value batch and its curvatures one second-order batch. The search is the
@@ -567,25 +570,43 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   example a cohort, a surrogate cohort, ABC, a sensitivity design and a cost search were 1.0 to
   1.5 times as fast at 8,000 to 655,360 items, and never twice. In an earlier `heavy` build most
   smaller batches were slower on the device; those were not repeated.
-- **SAEM, not a recorded study** (issue #480): one short fit of one model, a myelosuppression model
-  with two chains, on one card, the same RTX 4070 SUPER, against the same 20 host threads. A sweep's
-  batch is only as large as the subjects times the chains, so the number of subjects decides. Seconds
-  of the whole command, the start included; every run gave the same bytes:
+- **SAEM, Gibbs and `variational`, not a recorded study** (issue #480): short runs of one
+  myelosuppression model, on two machines. The first is an RTX 4070 SUPER beside an i9 with 20
+  threads. The second is a rented server: an A100 (SXM4, 80 GB) beside an EPYC 7763 limited to 27
+  threads. A batch is only as large as the subjects times the chains (or draws), so the number of
+  subjects decides. Seconds of the whole command, start included, under NVRTC 12.9 with the store of
+  kernels filled; every case gave the same bytes with its card as without:
 
-  | Subjects | Without the device | With it, NVRTC 12.9 | With it, NVRTC 12.4 |
-  |---:|---:|---:|---:|
-  | 24 | 1.6 | 12.8 | 30.4 |
-  | 100 | 4.7 | 15.2 | 32.9 |
-  | 300 | 13.9 | 18.0 | 35.6 |
-  | 1,000 | 49.2 | 27.1 | not run |
+  | Run | Subjects | i9, 20 threads | RTX 4070 SUPER | EPYC 7763, 27 threads | A100 |
+  |---|---:|---:|---:|---:|---:|
+  | `saem`, 2 chains | 24 | 1.6 | 12.8 | 1.1 | 11.0 |
+  | `saem`, 2 chains | 100 | 4.7 | 15.2 | not run | not run |
+  | `saem`, 2 chains | 300 | 13.9 | 18.0 | 6.8 | 16.1 |
+  | `saem`, 2 chains | 1,000 | 49.2 | 27.1 | 21.8 | 22.8 |
+  | `saem`, 2 chains | 3,000 | 170.3 | 53.0 | 69.4 | 35.5 |
+  | `metropolis-gibbs`, 4 chains | 300 | 31.8 | 24.3 | 17.3 | 14.8 |
+  | `metropolis-gibbs`, 4 chains | 1,000 | 108.2 | 76.7 | 56.5 | 35.8 |
+  | `metropolis-gibbs`, 4 chains | 3,000 | not run | not run | 167.3 | 91.2 |
+  | `variational`, encoder, 4 draws | 300 | 63.0 | 30.9 | 24.4 | 14.8 |
+  | `variational`, 4 draws | 3,000 | 199.5 | 35.4 | 74.9 | 21.7 |
 
-  Medians of three runs, but one run each under 12.9 at 24, 100 and 300; the store of kernels was
-  filled. At 1,000 subjects the device was 1.8 times as fast. A straight line between 300 and 1,000
-  puts the two level near 410 subjects under 12.9.
-- **Not shown to pay: Gibbs and Louis.** `metropolis-gibbs` and `complete_data_louis` take a device
-  for the same bytes, and no gain from one has been measured. On the two example models of 24 subjects
-  each, with two chains, every such run ended later with the device than without (a bit check, not a
-  timing study).
+  One to three runs a cell, the fastest or the median: a difference of a few percent says nothing.
+  - SAEM at 1,000 subjects was 1.8 times as fast on the RTX 4070 SUPER as on the i9's 20 threads.
+    On the A100 there was no gain at 1,000 against the EPYC's 27 threads, and 1.95 times at 3,000.
+  - Gibbs at 1,000 subjects was 1.4 times as fast on the RTX 4070 SUPER as on the i9's 20 threads,
+    and 1.6 times on the A100 as on the EPYC's 27 threads; 1.8 times there at 3,000. These runs are
+    from before its blocks on the population coordinates were batched: at 1,000 subjects the
+    A100 was solving for under 5 of the 36 s.
+  - `variational` at 3,000 subjects was 5.6 times as fast on the RTX 4070 SUPER as on the i9's 20
+    threads, and 3.4 times on the A100 as on the EPYC's 27 threads.
+  - An older toolkit costs more at each start: under NVRTC 12.4 the RTX 4070 SUPER took 30.4, 32.9
+    and 35.6 s for SAEM at 24, 100 and 300 subjects. An empty store cost the A100 26 s once.
+- **Not shown to pay: Louis.** `complete_data_louis` takes a device for the same bytes, and no gain
+  from one has been measured. On the two example models of 24 subjects each, with two chains, every
+  such run ended later with the device than without (a bit check, not a timing study).
+
+What is not built (Laplace fits, stiff models) and how to pick it up is in
+[`docs/accelerator-followup/`](accelerator-followup/README.md).
 
 `mantra-kernel-cuda` is the one crate that depends on a device runtime, under the same fence as
 the code generator. NVIDIA devices only: nothing here is a portable device path.

@@ -1,0 +1,1734 @@
+{
+ "cases": [
+  {
+   "name": "saem-24 (empty store, then filled)",
+   "subjects": 24,
+   "lanes": 48,
+   "runs": [
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 30.81886686105281,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 3216 of 3216 items solved on the device, started and compiled in 22.683 s (NVRTC 12.9)",
+      "  0.043 s before the solves, 29.796 s in them, 0.073 s after"
+     ],
+     "solved_items": [
+      3216.0,
+      3216.0
+     ],
+     "start_seconds": [
+      22.683
+     ],
+     "phase_seconds": [
+      0.043,
+      29.796,
+      0.073
+     ],
+     "digest": "6e93361558b091d31d2beb9a2b308c9703a9b6ee0386761f6b488d781937b284",
+     "store_kib_after": 6356
+    },
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 8.764965699985623,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 3216 of 3216 items solved on the device, started and compiled in 0.642 s (NVRTC 12.9)",
+      "  0.042 s before the solves, 7.887 s in them, 0.061 s after"
+     ],
+     "solved_items": [
+      3216.0,
+      3216.0
+     ],
+     "start_seconds": [
+      0.642
+     ],
+     "phase_seconds": [
+      0.042,
+      7.887,
+      0.061
+     ],
+     "digest": "6e93361558b091d31d2beb9a2b308c9703a9b6ee0386761f6b488d781937b284",
+     "store_kib_after": 6356
+    },
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 1.0995756248012185,
+     "digest": "6e93361558b091d31d2beb9a2b308c9703a9b6ee0386761f6b488d781937b284",
+     "store_kib_after": 6356
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card": 8.764965699985623,
+    "off": 1.0995756248012185
+   },
+   "case_seconds": 40.74739337293431,
+   "ended": true,
+   "card_memory_peak_mib": 11933,
+   "host_memory_peak_so_far_mib": 757
+  },
+  {
+   "name": "saem-1000",
+   "subjects": 1000,
+   "lanes": 2000,
+   "runs": [
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 17.71100899623707,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 136000 of 136000 items solved on the device, started and compiled in 0.642 s (NVRTC 12.9)",
+      "  0.290 s before the solves, 13.347 s in them, 0.946 s after"
+     ],
+     "solved_items": [
+      136000.0,
+      136000.0
+     ],
+     "start_seconds": [
+      0.642
+     ],
+     "phase_seconds": [
+      0.29,
+      13.347,
+      0.946
+     ],
+     "digest": "a1796a3d9012b74d45e505844ccc684efdb34cd808448522501ab5d0aaac38e7",
+     "store_kib_after": 6356
+    },
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 21.28492320375517,
+     "digest": "a1796a3d9012b74d45e505844ccc684efdb34cd808448522501ab5d0aaac38e7",
+     "store_kib_after": 6356
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card": 17.71100899623707,
+    "off": 21.28492320375517
+   },
+   "case_seconds": 39.27963797328994,
+   "ended": true,
+   "card_memory_peak_mib": 12093,
+   "host_memory_peak_so_far_mib": 757
+  },
+  {
+   "name": "gibbs-1000",
+   "subjects": 1000,
+   "lanes": 4000,
+   "runs": [
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 30.847702543716878,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 639998 of 640000 items solved on the device, started and compiled in 0.515 s (NVRTC 12.9)",
+      "  1.105 s before the solves, 3.439 s in them, 0.273 s after",
+      "  2 on this machine's threads: the step budget"
+     ],
+     "solved_items": [
+      639998.0,
+      640000.0
+     ],
+     "start_seconds": [
+      0.515
+     ],
+     "phase_seconds": [
+      1.105,
+      3.439,
+      0.273
+     ],
+     "digest": "4f36a0e05b27ffdd0e024a7321a551f2c7f10811fce90b3e8d47c1a814f4803d",
+     "store_kib_after": 6356
+    },
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 44.50037777796388,
+     "digest": "4f36a0e05b27ffdd0e024a7321a551f2c7f10811fce90b3e8d47c1a814f4803d",
+     "store_kib_after": 6356
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card": 30.847702543716878,
+    "off": 44.50037777796388
+   },
+   "case_seconds": 75.3741959920153,
+   "ended": true,
+   "card_memory_peak_mib": 559,
+   "host_memory_peak_so_far_mib": 757
+  },
+  {
+   "name": "encoder-300",
+   "subjects": 300,
+   "lanes": 1200,
+   "runs": [
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 17.360704858787358,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 123000 of 123000 items solved on the device, started and compiled in 2.479 s (NVRTC 12.9)",
+      "  0.131 s before the solves, 6.659 s in them, 0.052 s after"
+     ],
+     "solved_items": [
+      123000.0,
+      123000.0
+     ],
+     "start_seconds": [
+      2.479
+     ],
+     "phase_seconds": [
+      0.131,
+      6.659,
+      0.052
+     ],
+     "digest": "2b9140c4c4fd047cf380fdaffe9136d240b04ee7c5c2dc6cdbf3ff616a6f923b",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 20.79009471088648,
+     "digest": "2b9140c4c4fd047cf380fdaffe9136d240b04ee7c5c2dc6cdbf3ff616a6f923b",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card": 17.360704858787358,
+    "off": 20.79009471088648
+   },
+   "case_seconds": 38.291607667226344,
+   "ended": true,
+   "card_memory_peak_mib": 1205,
+   "host_memory_peak_so_far_mib": 757
+  },
+  {
+   "name": "variational-3000",
+   "subjects": 3000,
+   "lanes": 12000,
+   "runs": [
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 15.13316996814683,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 486000 of 486000 items solved on the device, started and compiled in 0.518 s (NVRTC 12.9)",
+      "  0.906 s before the solves, 10.409 s in them, 0.190 s after"
+     ],
+     "solved_items": [
+      486000.0,
+      486000.0
+     ],
+     "start_seconds": [
+      0.518
+     ],
+     "phase_seconds": [
+      0.906,
+      10.409,
+      0.19
+     ],
+     "digest": "ffdee089011f312cb571100f8231836782366ea6068be1dfda70ef6f5dff5db9",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 64.08951385924593,
+     "digest": "ffdee089011f312cb571100f8231836782366ea6068be1dfda70ef6f5dff5db9",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card": 15.13316996814683,
+    "off": 64.08951385924593
+   },
+   "case_seconds": 79.4244279959239,
+   "ended": true,
+   "card_memory_peak_mib": 1653,
+   "host_memory_peak_so_far_mib": 757
+  },
+  {
+   "name": "saem-3000",
+   "subjects": 3000,
+   "lanes": 6000,
+   "runs": [
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 30.258492846041918,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 425999 of 426000 items solved on the device, started and compiled in 0.721 s (NVRTC 12.9)",
+      "  0.676 s before the solves, 18.984 s in them, 2.481 s after",
+      "  1 on this machine's threads: the step budget"
+     ],
+     "solved_items": [
+      425999.0,
+      426000.0
+     ],
+     "start_seconds": [
+      0.721
+     ],
+     "phase_seconds": [
+      0.676,
+      18.984,
+      2.481
+     ],
+     "digest": "4a1d596d645b6bdf6cabf65f3334c92c4a80c026242964969ec1455aa2b1436b",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 67.97136248415336,
+     "digest": "4a1d596d645b6bdf6cabf65f3334c92c4a80c026242964969ec1455aa2b1436b",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card": 30.258492846041918,
+    "off": 67.97136248415336
+   },
+   "case_seconds": 98.92585039837286,
+   "ended": true,
+   "card_memory_peak_mib": 12413,
+   "host_memory_peak_so_far_mib": 1554
+  },
+  {
+   "name": "gibbs-3000",
+   "subjects": 3000,
+   "lanes": 12000,
+   "runs": [
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 73.87876393366605,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 1919994 of 1920000 items solved on the device, started and compiled in 0.467 s (NVRTC 12.9)",
+      "  3.294 s before the solves, 4.214 s in them, 0.629 s after",
+      "  6 on this machine's threads: the step budget"
+     ],
+     "solved_items": [
+      1919994.0,
+      1920000.0
+     ],
+     "start_seconds": [
+      0.467
+     ],
+     "phase_seconds": [
+      3.294,
+      4.214,
+      0.629
+     ],
+     "digest": "15ba582c25239b0ca3a6c7add7df8651727c8ae2fcd0d8da11d86fa6106c0814",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 131.97948131524026,
+     "digest": "15ba582c25239b0ca3a6c7add7df8651727c8ae2fcd0d8da11d86fa6106c0814",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card": 73.87876393366605,
+    "off": 131.97948131524026
+   },
+   "case_seconds": 205.87898701801896,
+   "ended": true,
+   "card_memory_peak_mib": 559,
+   "host_memory_peak_so_far_mib": 1554
+  },
+  {
+   "name": "saem-1000 split",
+   "subjects": 1000,
+   "lanes": 2000,
+   "runs": [
+    {
+     "arm": "card-split",
+     "round": 0,
+     "seconds": 17.746694075874984,
+     "command_seconds": 17.6763,
+     "parts": [
+      {
+       "name": "batch: schedules",
+       "seconds": 0.1405,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "batch: passes to the first solve",
+       "seconds": 0.1514,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "batch: request",
+       "seconds": 0.1584,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "device: source and kernel",
+       "seconds": 0.3048,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "device: pack",
+       "seconds": 0.1126,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "device: copy up",
+       "seconds": 0.0519,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "device: bytes up",
+       "seconds": 0.0,
+       "times": 1359,
+       "count": 247919020
+      },
+      {
+       "name": "device: allocate and zero",
+       "seconds": 0.0048,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "device: lanes to run",
+       "seconds": 0.0008,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "device: running lanes up",
+       "seconds": 0.0144,
+       "times": 1259,
+       "count": 0
+      },
+      {
+       "name": "device: kernel, scored",
+       "seconds": 0.8842,
+       "times": 919,
+       "count": 0
+      },
+      {
+       "name": "device: launches",
+       "seconds": 0.0,
+       "times": 1259,
+       "count": 1259
+      },
+      {
+       "name": "device: lanes launched, scored",
+       "seconds": 0.0,
+       "times": 919,
+       "count": 1058802
+      },
+      {
+       "name": "device: lane states down",
+       "seconds": 0.0414,
+       "times": 1259,
+       "count": 0
+      },
+      {
+       "name": "device: bytes down",
+       "seconds": 0.0,
+       "times": 1319,
+       "count": 1512312000
+      },
+      {
+       "name": "device: copy down",
+       "seconds": 0.7595,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "device: free",
+       "seconds": 0.012,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "device: unpack",
+       "seconds": 0.2174,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "batch: back end",
+       "seconds": 13.4714,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "batch: answers",
+       "seconds": 0.0006,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "batch: scores held against the engine",
+       "seconds": 0.0748,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "batch: passes over the answers",
+       "seconds": 0.9129,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "batch: results",
+       "seconds": 0.0022,
+       "times": 60,
+       "count": 0
+      },
+      {
+       "name": "device: kernel, derivatives",
+       "seconds": 11.008,
+       "times": 340,
+       "count": 0
+      },
+      {
+       "name": "device: lanes launched, derivatives",
+       "seconds": 0.0,
+       "times": 340,
+       "count": 533953
+      }
+     ],
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 136000 of 136000 items solved on the device, started and compiled in 0.705 s (NVRTC 12.9)",
+      "  0.292 s before the solves, 13.415 s in them, 0.915 s after"
+     ],
+     "solved_items": [
+      136000.0,
+      136000.0
+     ],
+     "start_seconds": [
+      0.705
+     ],
+     "phase_seconds": [
+      0.292,
+      13.415,
+      0.915
+     ],
+     "digest": "a1796a3d9012b74d45e505844ccc684efdb34cd808448522501ab5d0aaac38e7",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card-split": 17.746694075874984
+   },
+   "case_seconds": 17.919869164936244,
+   "ended": true,
+   "card_memory_peak_mib": 12093,
+   "host_memory_peak_so_far_mib": 1554
+  },
+  {
+   "name": "saem-3000 split",
+   "subjects": 3000,
+   "lanes": 6000,
+   "runs": [
+    {
+     "arm": "card-split",
+     "round": 0,
+     "seconds": 30.24888065084815,
+     "command_seconds": 30.1511,
+     "parts": [
+      {
+       "name": "batch: schedules",
+       "seconds": 0.3742,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "batch: passes to the first solve",
+       "seconds": 0.3609,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "batch: request",
+       "seconds": 0.5309,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "device: source and kernel",
+       "seconds": 0.2943,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "device: pack",
+       "seconds": 0.3817,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "device: copy up",
+       "seconds": 0.1115,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "device: bytes up",
+       "seconds": 0.0,
+       "times": 1429,
+       "count": 748710504
+      },
+      {
+       "name": "device: allocate and zero",
+       "seconds": 0.0111,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "device: lanes to run",
+       "seconds": 0.0037,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "device: running lanes up",
+       "seconds": 0.0178,
+       "times": 1327,
+       "count": 0
+      },
+      {
+       "name": "device: kernel, scored",
+       "seconds": 1.0195,
+       "times": 1041,
+       "count": 0
+      },
+      {
+       "name": "device: launches",
+       "seconds": 0.0,
+       "times": 1327,
+       "count": 1327
+      },
+      {
+       "name": "device: lanes launched, scored",
+       "seconds": 0.0,
+       "times": 1041,
+       "count": 3159934
+      },
+      {
+       "name": "device: lane states down",
+       "seconds": 0.1006,
+       "times": 1327,
+       "count": 0
+      },
+      {
+       "name": "device: bytes down",
+       "seconds": 0.0,
+       "times": 1389,
+       "count": 4996440000
+      },
+      {
+       "name": "device: copy down",
+       "seconds": 2.5559,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "device: free",
+       "seconds": 0.0585,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "device: unpack",
+       "seconds": 0.5339,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "batch: back end",
+       "seconds": 19.2721,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "batch: answers",
+       "seconds": 0.0021,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "batch: scores held against the engine",
+       "seconds": 0.1406,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "batch: passes over the answers",
+       "seconds": 2.3781,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "batch: results",
+       "seconds": 0.0059,
+       "times": 62,
+       "count": 0
+      },
+      {
+       "name": "device: kernel, derivatives",
+       "seconds": 14.0637,
+       "times": 286,
+       "count": 0
+      },
+      {
+       "name": "device: lanes launched, derivatives",
+       "seconds": 0.0,
+       "times": 286,
+       "count": 1803072
+      }
+     ],
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 425999 of 426000 items solved on the device, started and compiled in 0.575 s (NVRTC 12.9)",
+      "  0.735 s before the solves, 19.171 s in them, 2.384 s after",
+      "  1 on this machine's threads: the step budget"
+     ],
+     "solved_items": [
+      425999.0,
+      426000.0
+     ],
+     "start_seconds": [
+      0.575
+     ],
+     "phase_seconds": [
+      0.735,
+      19.171,
+      2.384
+     ],
+     "digest": "4a1d596d645b6bdf6cabf65f3334c92c4a80c026242964969ec1455aa2b1436b",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card-split": 30.24888065084815
+   },
+   "case_seconds": 30.629412251058966,
+   "ended": true,
+   "card_memory_peak_mib": 12413,
+   "host_memory_peak_so_far_mib": 1554
+  },
+  {
+   "name": "saem-300",
+   "subjects": 300,
+   "lanes": 600,
+   "runs": [
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 12.885278455447406,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 40200 of 40200 items solved on the device, started and compiled in 0.575 s (NVRTC 12.9)",
+      "  0.122 s before the solves, 11.110 s in them, 0.297 s after"
+     ],
+     "solved_items": [
+      40200.0,
+      40200.0
+     ],
+     "start_seconds": [
+      0.575
+     ],
+     "phase_seconds": [
+      0.122,
+      11.11,
+      0.297
+     ],
+     "digest": "30aa5f0b07d94e267c96bf4b3f66d369c4889333b5716d706cad08b1d0aa71b5",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 6.6959891598671675,
+     "digest": "30aa5f0b07d94e267c96bf4b3f66d369c4889333b5716d706cad08b1d0aa71b5",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card": 12.885278455447406,
+    "off": 6.6959891598671675
+   },
+   "case_seconds": 19.711526575963944,
+   "ended": true,
+   "card_memory_peak_mib": 11965,
+   "host_memory_peak_so_far_mib": 1554
+  },
+  {
+   "name": "gibbs-300",
+   "subjects": 300,
+   "lanes": 1200,
+   "runs": [
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 14.324438421055675,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 191999 of 192000 items solved on the device, started and compiled in 0.465 s (NVRTC 12.9)",
+      "  0.411 s before the solves, 2.917 s in them, 0.124 s after",
+      "  1 on this machine's threads: the step budget"
+     ],
+     "solved_items": [
+      191999.0,
+      192000.0
+     ],
+     "start_seconds": [
+      0.465
+     ],
+     "phase_seconds": [
+      0.411,
+      2.917,
+      0.124
+     ],
+     "digest": "77f373cc60ca7906ee142da79afe09d199e8fb83b8d4495110e8685301a8ee5f",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 14.065215213689953,
+     "digest": "77f373cc60ca7906ee142da79afe09d199e8fb83b8d4495110e8685301a8ee5f",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card": 14.324438421055675,
+    "off": 14.065215213689953
+   },
+   "case_seconds": 28.42217094777152,
+   "ended": true,
+   "card_memory_peak_mib": 559,
+   "host_memory_peak_so_far_mib": 1554
+  },
+  {
+   "name": "gibbs-1000 split",
+   "subjects": 1000,
+   "lanes": 4000,
+   "runs": [
+    {
+     "arm": "card-split",
+     "round": 0,
+     "seconds": 33.203504770994186,
+     "command_seconds": 33.1388,
+     "parts": [
+      {
+       "name": "batch: schedules",
+       "seconds": 0.8132,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "batch: passes to the first solve",
+       "seconds": 0.4645,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "batch: request",
+       "seconds": 0.7021,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "device: source and kernel",
+       "seconds": 0.0449,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "device: pack",
+       "seconds": 0.1796,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "device: copy up",
+       "seconds": 0.0889,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "device: bytes up",
+       "seconds": 0.0,
+       "times": 3317,
+       "count": 305950216
+      },
+      {
+       "name": "device: allocate and zero",
+       "seconds": 0.0018,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "device: lanes to run",
+       "seconds": 0.0051,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "device: running lanes up",
+       "seconds": 0.0371,
+       "times": 3037,
+       "count": 0
+      },
+      {
+       "name": "device: kernel, scored",
+       "seconds": 3.0112,
+       "times": 3037,
+       "count": 0
+      },
+      {
+       "name": "device: launches",
+       "seconds": 0.0,
+       "times": 3037,
+       "count": 3037
+      },
+      {
+       "name": "device: lanes launched, scored",
+       "seconds": 0.0,
+       "times": 3037,
+       "count": 7532554
+      },
+      {
+       "name": "device: lane states down",
+       "seconds": 0.1714,
+       "times": 3037,
+       "count": 0
+      },
+      {
+       "name": "device: bytes down",
+       "seconds": 0.0,
+       "times": 3177,
+       "count": 767936000
+      },
+      {
+       "name": "device: copy down",
+       "seconds": 0.007,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "device: free",
+       "seconds": 0.026,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "device: unpack",
+       "seconds": 0.008,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "batch: back end",
+       "seconds": 3.9385,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "batch: answers",
+       "seconds": 0.003,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "batch: scores held against the engine",
+       "seconds": 0.329,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "batch: passes over the answers",
+       "seconds": 0.2903,
+       "times": 140,
+       "count": 0
+      },
+      {
+       "name": "batch: results",
+       "seconds": 0.008,
+       "times": 140,
+       "count": 0
+      }
+     ],
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 639998 of 640000 items solved on the device, started and compiled in 0.450 s (NVRTC 12.9)",
+      "  1.278 s before the solves, 3.582 s in them, 0.298 s after",
+      "  2 on this machine's threads: the step budget"
+     ],
+     "solved_items": [
+      639998.0,
+      640000.0
+     ],
+     "start_seconds": [
+      0.45
+     ],
+     "phase_seconds": [
+      1.278,
+      3.582,
+      0.298
+     ],
+     "digest": "4f36a0e05b27ffdd0e024a7321a551f2c7f10811fce90b3e8d47c1a814f4803d",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card-split": 33.203504770994186
+   },
+   "case_seconds": 33.22718941885978,
+   "ended": true,
+   "card_memory_peak_mib": 559,
+   "host_memory_peak_so_far_mib": 1554
+  },
+  {
+   "name": "encoder-300 split",
+   "subjects": 300,
+   "lanes": 1200,
+   "runs": [
+    {
+     "arm": "card-split",
+     "round": 0,
+     "seconds": 16.05763685470447,
+     "command_seconds": 15.9364,
+     "parts": [
+      {
+       "name": "device: pack",
+       "seconds": 0.1181,
+       "times": 105,
+       "count": 0
+      },
+      {
+       "name": "device: copy up",
+       "seconds": 0.0349,
+       "times": 105,
+       "count": 0
+      },
+      {
+       "name": "device: running lanes up",
+       "seconds": 0.0434,
+       "times": 3494,
+       "count": 0
+      },
+      {
+       "name": "device: kernel, gradient",
+       "seconds": 4.1348,
+       "times": 3482,
+       "count": 0
+      },
+      {
+       "name": "device: launches",
+       "seconds": 0.0,
+       "times": 3494,
+       "count": 3494
+      },
+      {
+       "name": "device: lanes launched, gradient",
+       "seconds": 0.0,
+       "times": 3482,
+       "count": 4062319
+      },
+      {
+       "name": "device: lane states down",
+       "seconds": 0.0897,
+       "times": 3494,
+       "count": 0
+      },
+      {
+       "name": "device: copy down",
+       "seconds": 0.0077,
+       "times": 209,
+       "count": 0
+      },
+      {
+       "name": "device: unpack",
+       "seconds": 0.0723,
+       "times": 105,
+       "count": 0
+      },
+      {
+       "name": "batch: schedules",
+       "seconds": 0.0013,
+       "times": 1,
+       "count": 0
+      },
+      {
+       "name": "batch: passes to the first solve",
+       "seconds": 0.001,
+       "times": 1,
+       "count": 0
+      },
+      {
+       "name": "batch: request",
+       "seconds": 0.0007,
+       "times": 1,
+       "count": 0
+      },
+      {
+       "name": "device: source and kernel",
+       "seconds": 0.0258,
+       "times": 1,
+       "count": 0
+      },
+      {
+       "name": "device: bytes up",
+       "seconds": 0.0,
+       "times": 14,
+       "count": 234788
+      },
+      {
+       "name": "device: allocate and zero",
+       "seconds": 0.0,
+       "times": 1,
+       "count": 0
+      },
+      {
+       "name": "device: lanes to run",
+       "seconds": 0.0,
+       "times": 1,
+       "count": 0
+      },
+      {
+       "name": "device: kernel, scored",
+       "seconds": 0.0099,
+       "times": 12,
+       "count": 0
+      },
+      {
+       "name": "device: lanes launched, scored",
+       "seconds": 0.0,
+       "times": 12,
+       "count": 6919
+      },
+      {
+       "name": "device: bytes down",
+       "seconds": 0.0,
+       "times": 13,
+       "count": 410400
+      },
+      {
+       "name": "device: free",
+       "seconds": 0.0001,
+       "times": 1,
+       "count": 0
+      },
+      {
+       "name": "batch: back end",
+       "seconds": 0.0375,
+       "times": 1,
+       "count": 0
+      },
+      {
+       "name": "batch: answers",
+       "seconds": 0.0,
+       "times": 1,
+       "count": 0
+      },
+      {
+       "name": "batch: scores held against the engine",
+       "seconds": 0.0061,
+       "times": 1,
+       "count": 0
+      },
+      {
+       "name": "batch: passes over the answers",
+       "seconds": 0.0006,
+       "times": 1,
+       "count": 0
+      },
+      {
+       "name": "batch: results",
+       "seconds": 0.0,
+       "times": 1,
+       "count": 0
+      }
+     ],
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 123000 of 123000 items solved on the device, started and compiled in 0.426 s (NVRTC 12.9)",
+      "  0.153 s before the solves, 4.807 s in them, 0.069 s after"
+     ],
+     "solved_items": [
+      123000.0,
+      123000.0
+     ],
+     "start_seconds": [
+      0.426
+     ],
+     "phase_seconds": [
+      0.153,
+      4.807,
+      0.069
+     ],
+     "digest": "2b9140c4c4fd047cf380fdaffe9136d240b04ee7c5c2dc6cdbf3ff616a6f923b",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card-split": 16.05763685470447
+   },
+   "case_seconds": 16.164800226688385,
+   "ended": true,
+   "card_memory_peak_mib": 1205,
+   "host_memory_peak_so_far_mib": 1554
+  },
+  {
+   "name": "saem-1000 again",
+   "subjects": 1000,
+   "lanes": 2000,
+   "runs": [
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 26.182741339784116,
+     "digest": "a1796a3d9012b74d45e505844ccc684efdb34cd808448522501ab5d0aaac38e7",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 18.496698276139796,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 136000 of 136000 items solved on the device, started and compiled in 0.777 s (NVRTC 12.9)",
+      "  0.345 s before the solves, 13.509 s in them, 0.944 s after"
+     ],
+     "solved_items": [
+      136000.0,
+      136000.0
+     ],
+     "start_seconds": [
+      0.777
+     ],
+     "phase_seconds": [
+      0.345,
+      13.509,
+      0.944
+     ],
+     "digest": "a1796a3d9012b74d45e505844ccc684efdb34cd808448522501ab5d0aaac38e7",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "off": 26.182741339784116,
+    "card": 18.496698276139796
+   },
+   "case_seconds": 44.97924125101417,
+   "ended": true,
+   "card_memory_peak_mib": 12093,
+   "host_memory_peak_so_far_mib": 1554
+  },
+  {
+   "name": "gibbs-1000 again",
+   "subjects": 1000,
+   "lanes": 4000,
+   "runs": [
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 55.31519678700715,
+     "digest": "4f36a0e05b27ffdd0e024a7321a551f2c7f10811fce90b3e8d47c1a814f4803d",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 35.58251763274893,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 639998 of 640000 items solved on the device, started and compiled in 0.450 s (NVRTC 12.9)",
+      "  1.332 s before the solves, 3.511 s in them, 0.301 s after",
+      "  2 on this machine's threads: the step budget"
+     ],
+     "solved_items": [
+      639998.0,
+      640000.0
+     ],
+     "start_seconds": [
+      0.45
+     ],
+     "phase_seconds": [
+      1.332,
+      3.511,
+      0.301
+     ],
+     "digest": "4f36a0e05b27ffdd0e024a7321a551f2c7f10811fce90b3e8d47c1a814f4803d",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "off": 55.31519678700715,
+    "card": 35.58251763274893
+   },
+   "case_seconds": 90.90987787209451,
+   "ended": true,
+   "card_memory_peak_mib": 559,
+   "host_memory_peak_so_far_mib": 1554
+  },
+  {
+   "name": "saem-300 again",
+   "subjects": 300,
+   "lanes": 600,
+   "runs": [
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 7.950074289925396,
+     "digest": "30aa5f0b07d94e267c96bf4b3f66d369c4889333b5716d706cad08b1d0aa71b5",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 13.359802879858762,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 40200 of 40200 items solved on the device, started and compiled in 0.743 s (NVRTC 12.9)",
+      "  0.179 s before the solves, 11.215 s in them, 0.326 s after"
+     ],
+     "solved_items": [
+      40200.0,
+      40200.0
+     ],
+     "start_seconds": [
+      0.743
+     ],
+     "phase_seconds": [
+      0.179,
+      11.215,
+      0.326
+     ],
+     "digest": "30aa5f0b07d94e267c96bf4b3f66d369c4889333b5716d706cad08b1d0aa71b5",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "off": 7.950074289925396,
+    "card": 13.359802879858762
+   },
+   "case_seconds": 21.454161535948515,
+   "ended": true,
+   "card_memory_peak_mib": 11965,
+   "host_memory_peak_so_far_mib": 1554
+  },
+  {
+   "name": "gibbs-300 again",
+   "subjects": 300,
+   "lanes": 1200,
+   "runs": [
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 16.298246081918478,
+     "digest": "77f373cc60ca7906ee142da79afe09d199e8fb83b8d4495110e8685301a8ee5f",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 14.793636101298034,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 191999 of 192000 items solved on the device, started and compiled in 0.446 s (NVRTC 12.9)",
+      "  0.419 s before the solves, 2.948 s in them, 0.132 s after",
+      "  1 on this machine's threads: the step budget"
+     ],
+     "solved_items": [
+      191999.0,
+      192000.0
+     ],
+     "start_seconds": [
+      0.446
+     ],
+     "phase_seconds": [
+      0.419,
+      2.948,
+      0.132
+     ],
+     "digest": "77f373cc60ca7906ee142da79afe09d199e8fb83b8d4495110e8685301a8ee5f",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "off": 16.298246081918478,
+    "card": 14.793636101298034
+   },
+   "case_seconds": 31.117014413233846,
+   "ended": true,
+   "card_memory_peak_mib": 559,
+   "host_memory_peak_so_far_mib": 1554
+  },
+  {
+   "name": "encoder-300 again",
+   "subjects": 300,
+   "lanes": 1200,
+   "runs": [
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 21.138456461951137,
+     "digest": "2b9140c4c4fd047cf380fdaffe9136d240b04ee7c5c2dc6cdbf3ff616a6f923b",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 15.499090970028192,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 123000 of 123000 items solved on the device, started and compiled in 0.524 s (NVRTC 12.9)",
+      "  0.124 s before the solves, 4.707 s in them, 0.052 s after"
+     ],
+     "solved_items": [
+      123000.0,
+      123000.0
+     ],
+     "start_seconds": [
+      0.524
+     ],
+     "phase_seconds": [
+      0.124,
+      4.707,
+      0.052
+     ],
+     "digest": "2b9140c4c4fd047cf380fdaffe9136d240b04ee7c5c2dc6cdbf3ff616a6f923b",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "off": 21.138456461951137,
+    "card": 15.499090970028192
+   },
+   "case_seconds": 36.828915325924754,
+   "ended": true,
+   "card_memory_peak_mib": 1205,
+   "host_memory_peak_so_far_mib": 1554
+  },
+  {
+   "name": "variational-3000 again",
+   "subjects": 3000,
+   "lanes": 12000,
+   "runs": [
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 15.194493799936026,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 486000 of 486000 items solved on the device, started and compiled in 0.557 s (NVRTC 12.9)",
+      "  0.912 s before the solves, 10.409 s in them, 0.178 s after"
+     ],
+     "solved_items": [
+      486000.0,
+      486000.0
+     ],
+     "start_seconds": [
+      0.557
+     ],
+     "phase_seconds": [
+      0.912,
+      10.409,
+      0.178
+     ],
+     "digest": "ffdee089011f312cb571100f8231836782366ea6068be1dfda70ef6f5dff5db9",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 65.3976942030713,
+     "digest": "ffdee089011f312cb571100f8231836782366ea6068be1dfda70ef6f5dff5db9",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "off",
+     "round": 1,
+     "seconds": 65.07922667497769,
+     "digest": "ffdee089011f312cb571100f8231836782366ea6068be1dfda70ef6f5dff5db9",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "card",
+     "round": 1,
+     "seconds": 15.169842700008303,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 486000 of 486000 items solved on the device, started and compiled in 0.587 s (NVRTC 12.9)",
+      "  0.928 s before the solves, 10.404 s in them, 0.183 s after"
+     ],
+     "solved_items": [
+      486000.0,
+      486000.0
+     ],
+     "start_seconds": [
+      0.587
+     ],
+     "phase_seconds": [
+      0.928,
+      10.404,
+      0.183
+     ],
+     "digest": "ffdee089011f312cb571100f8231836782366ea6068be1dfda70ef6f5dff5db9",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card": 15.169842700008303,
+    "off": 65.07922667497769
+   },
+   "case_seconds": 161.22118703601882,
+   "ended": true,
+   "card_memory_peak_mib": 1653,
+   "host_memory_peak_so_far_mib": 645
+  },
+  {
+   "name": "saem-3000 again",
+   "subjects": 3000,
+   "lanes": 6000,
+   "runs": [
+    {
+     "arm": "card",
+     "round": 0,
+     "seconds": 30.237057293765247,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 425999 of 426000 items solved on the device, started and compiled in 0.646 s (NVRTC 12.9)",
+      "  0.718 s before the solves, 18.969 s in them, 2.267 s after",
+      "  1 on this machine's threads: the step budget"
+     ],
+     "solved_items": [
+      425999.0,
+      426000.0
+     ],
+     "start_seconds": [
+      0.646
+     ],
+     "phase_seconds": [
+      0.718,
+      18.969,
+      2.267
+     ],
+     "digest": "4a1d596d645b6bdf6cabf65f3334c92c4a80c026242964969ec1455aa2b1436b",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "off",
+     "round": 0,
+     "seconds": 68.9963215040043,
+     "digest": "4a1d596d645b6bdf6cabf65f3334c92c4a80c026242964969ec1455aa2b1436b",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "off",
+     "round": 1,
+     "seconds": 68.79173773480579,
+     "digest": "4a1d596d645b6bdf6cabf65f3334c92c4a80c026242964969ec1455aa2b1436b",
+     "store_kib_after": 7614
+    },
+    {
+     "arm": "card",
+     "round": 1,
+     "seconds": 30.066129288636148,
+     "account": [
+      "cuda (NVIDIA H100 80GB HBM3): 425999 of 426000 items solved on the device, started and compiled in 0.756 s (NVRTC 12.9)",
+      "  0.693 s before the solves, 18.961 s in them, 2.166 s after",
+      "  1 on this machine's threads: the step budget"
+     ],
+     "solved_items": [
+      425999.0,
+      426000.0
+     ],
+     "start_seconds": [
+      0.756
+     ],
+     "phase_seconds": [
+      0.693,
+      18.961,
+      2.166
+     ],
+     "digest": "4a1d596d645b6bdf6cabf65f3334c92c4a80c026242964969ec1455aa2b1436b",
+     "store_kib_after": 7614
+    }
+   ],
+   "same_results": true,
+   "best_seconds": {
+    "card": 30.066129288636148,
+    "off": 68.79173773480579
+   },
+   "case_seconds": 199.45973354857415,
+   "ended": true,
+   "card_memory_peak_mib": 12413,
+   "host_memory_peak_so_far_mib": 1555
+  }
+ ],
+ "build": {
+  "commit": "8d56dc3f9a62bfe59ae3a2cbf4c4b4410a239481",
+  "profile": "release (opt-level 3, thin LTO, codegen-units 1; 16 for the command-line crate)",
+  "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+  "target": "x86_64-unknown-linux-gnu, no target-cpu flag",
+  "changed_after_the_build": "stripped; a surname in a literature citation and the build folder's path, each at the same length",
+  "sha256": {
+   "mantra": "25c2e90a893b3c9d3743348026a07c6494bcb45252258fbaf657eab6870f969f"
+  }
+ },
+ "machines": [
+  {
+   "card": {
+    "name": "NVIDIA H100 80GB HBM3",
+    "driver_version": "595.112.07",
+    "memory.total": "81559 MiB",
+    "memory.free": "81081 MiB",
+    "clocks.max.sm": "1980 MHz",
+    "clocks.max.memory": "2619 MHz",
+    "power.limit": "700.00 W",
+    "ecc.mode.current": "Enabled",
+    "mig.mode.current": "Disabled",
+    "pcie.link.gen.current": "5",
+    "pcie.link.width.current": "16",
+    "utilization.gpu": "0 %"
+   },
+   "cuda_version": "13.2",
+   "processor": "Intel(R) Xeon(R) Platinum 8470",
+   "processor_threads": 208,
+   "threads_allowed": 208,
+   "processor_quota": {
+    "text": "2210000 100000",
+    "processors": 22.1
+   },
+   "threads_used": 22,
+   "processors_used": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21
+   ],
+   "load_before": [
+    10.02001953125,
+    12.369140625,
+    11.72265625
+   ],
+   "memory": "MemTotal:       2113389444 kB",
+   "c_library": [
+    "glibc",
+    "2.35"
+   ],
+   "libraries": {
+    "libcuda.so.1": true,
+    "libcuda.so": true,
+    "libnvrtc.so.13": false,
+    "libnvrtc.so.12": true,
+    "libnvrtc.so.11.2": false
+   },
+   "library_path": null
+  },
+  {
+   "card": {
+    "name": "NVIDIA H100 80GB HBM3",
+    "driver_version": "595.112.07",
+    "memory.total": "81559 MiB",
+    "memory.free": "81081 MiB",
+    "clocks.max.sm": "1980 MHz",
+    "clocks.max.memory": "2619 MHz",
+    "power.limit": "700.00 W",
+    "ecc.mode.current": "Enabled",
+    "mig.mode.current": "Disabled",
+    "pcie.link.gen.current": "5",
+    "pcie.link.width.current": "16",
+    "utilization.gpu": "0 %"
+   },
+   "cuda_version": "13.2",
+   "processor": "Intel(R) Xeon(R) Platinum 8470",
+   "processor_threads": 208,
+   "threads_allowed": 208,
+   "processor_quota": {
+    "text": "2210000 100000",
+    "processors": 22.1
+   },
+   "threads_used": 22,
+   "processors_used": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21
+   ],
+   "load_before": [
+    27.490234375,
+    26.50244140625,
+    21.38623046875
+   ],
+   "memory": "MemTotal:       2113389444 kB",
+   "c_library": [
+    "glibc",
+    "2.35"
+   ],
+   "libraries": {
+    "libcuda.so.1": true,
+    "libcuda.so": true,
+    "libnvrtc.so.13": false,
+    "libnvrtc.so.12": true,
+    "libnvrtc.so.11.2": false
+   },
+   "library_path": null
+  }
+ ],
+ "card_memory_before_mib": 0,
+ "finished": true,
+ "seconds": 362.3378451531753
+}
