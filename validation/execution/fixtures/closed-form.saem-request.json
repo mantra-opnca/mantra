@@ -1,0 +1,17 @@
+{
+ "seed": 54,
+ "chains": 2,
+ "sweeps_per_iteration": 1,
+ "prior_independence_proposals": 2,
+ "random_walk_proposals": 2,
+ "coordinate_walk_passes": 2,
+ "acceptance_target": 0.4,
+ "adaptation_iterations": 2,
+ "burn_in_iterations": 3,
+ "accumulation_iterations": 2,
+ "step_exponent": 1.0,
+ "retained_iterations": 2,
+ "conditional_maximization_steps": 3,
+ "stationarity_test": true,
+ "stationarity_tolerance": 0.01
+}
