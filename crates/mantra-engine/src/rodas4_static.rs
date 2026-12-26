@@ -6,7 +6,8 @@
 //! list of operations, which is what a program compiled once, and many solves run together, need.
 //! [`Elimination::factor`] and [`Elimination::solve`] are written once over
 //! [`LaneScalar`]: run on `f64`, or recorded as two [`ScalarProgram`]s a back end compiles, to the
-//! same bits.
+//! same bits. It is the reference for a device's form, not a faster processor method: without a
+//! device it was slower than `bdf` on every system measured (`docs/execution-contract.md`).
 //!
 //! A fixed order can meet a pivot an exchange would have avoided. Each pivot is tested
 //! ([`PIVOT_FLOOR`]); one that fails ends the solve by name, and `bdf` then solves it from its

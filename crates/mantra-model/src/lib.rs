@@ -31648,9 +31648,10 @@ pub enum GenericOdeSolverMethod {
     /// stage matrix eliminated in one order chosen once from the pattern of the state Jacobian
     /// and no row exchanges, and `Bdf` for any single solve this gives up: a pivot lost to
     /// cancellation, a step below its least size, too many rejected steps, or the step budget.
-    /// The fallback is part of the declared method and is counted by reason. `value_only` alone;
-    /// every other order, and dynamics that read time, refuse it by name
-    /// (`docs/execution-contract.md`).
+    /// The fallback is part of the declared method and is counted by reason. It is the processor
+    /// reference of a method meant for a device: on a processor it was slower than `Bdf` on every
+    /// system measured. `value_only` alone; every other order, and dynamics that read time, refuse
+    /// it by name (`docs/execution-contract.md`).
     #[serde(rename = "rodas4_static_bdf")]
     Rodas4StaticBdf,
 }

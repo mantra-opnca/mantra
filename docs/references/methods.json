@@ -4748,7 +4748,7 @@
         }
       ],
       "doc": "docs/execution-contract.md",
-      "variant": "MANTRA's own construction (issue #483, `rodas4_static.rs`), research, for value-only solves; the other three flags parse it and the engine refuses it by name. The Rodas4 tableau, step control and record timeline are `rodas4_jet`'s. Every stage matrix is eliminated in one symmetric minimum-degree order chosen once from the pattern of the state Jacobian, with no row exchanges; each pivot is tested against the numbers it was summed from. A solve that gives up (a refused pivot, a step below its least size, too many rejected steps, the step budget) is solved from its start by `bdf`, counted by reason.",
+      "variant": "MANTRA's own construction (issue #483, `rodas4_static.rs`), research, for value-only solves; the other three flags parse it and the engine refuses it by name. The Rodas4 tableau, step control and record timeline are `rodas4_jet`'s. Every stage matrix is eliminated in one symmetric minimum-degree order chosen once from the pattern of the state Jacobian, with no row exchanges; each pivot is tested against the numbers it was summed from. A solve that gives up (a refused pivot, a step below its least size, too many rejected steps, the step budget) is solved from its start by `bdf`, counted by reason. On a processor it was slower than `bdf` on every system measured; it is the reference for a device's form.",
       "credits": [
         {
           "key": "hairer1996",
