@@ -2356,6 +2356,7 @@ dependencies = [
  "mantra-explore",
  "mantra-fit",
  "mantra-information",
+ "mantra-jobs",
  "mantra-kernel-jit",
  "mantra-model",
  "mantra-postre",

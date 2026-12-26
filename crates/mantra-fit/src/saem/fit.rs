@@ -232,11 +232,12 @@ impl Driver<'_> {
                 .map(|(chain, &(i, index))| ChainOfSubject {
                     model: plan_of(i),
                     subject: &subjects[i],
+                    whitening,
                     key: self.keys(iteration, index)[sweep],
                     chain,
                 })
                 .collect();
-            sweep_together(&mut lanes, whitening, &settings, solver)?;
+            sweep_together(&mut lanes, &settings, solver)?;
         }
         let mut scored = None;
         if let Some(precomputed) = precomputed {
@@ -329,12 +330,13 @@ impl Driver<'_> {
                 Some(ChainOfSubject {
                     model: plan_of(*i),
                     subject: &subjects[*i],
+                    whitening: new,
                     key: self.keys(1, 0)[0],
                     chain: chain.as_mut().ok()?,
                 })
             })
             .collect();
-        let mut refreshed = refresh_together(&mut lanes, new, solver)?.into_iter();
+        let mut refreshed = refresh_together(&mut lanes, solver)?.into_iter();
         let mut all = all.into_iter().map(|(_, chain)| {
             let chain = chain?;
             let outcome = refreshed.next().expect("one outcome a rebased chain");

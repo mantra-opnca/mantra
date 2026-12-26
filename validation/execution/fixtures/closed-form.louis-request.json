@@ -1,0 +1,6 @@
+{
+  "seed": 480,
+  "chains": 2,
+  "burn_in_sweeps": 5,
+  "draws": 10
+}

@@ -653,16 +653,12 @@ impl Draws<'_> {
                 .map(|(chain, &(i, index))| ChainOfSubject {
                     model: plans[i].0,
                     subject: plans[i].1,
+                    whitening: &self.whitening,
                     key: self.key(sweep, index),
                     chain,
                 })
                 .collect();
-            sweep_together(
-                &mut lanes,
-                &self.whitening,
-                &self.settings(sweep),
-                self.solver,
-            )?;
+            sweep_together(&mut lanes, &self.settings(sweep), self.solver)?;
             if sweep < self.request.burn_in_sweeps {
                 continue;
             }
