@@ -39,7 +39,9 @@ is not part of what is compared. The cases are
 - the commands that recipe reaches only through examples: adaptive Gauss-Hermite fits, surface
   exploration, decisions (a scrambled Sobol' scan among them), sampling design, importance
   sampling (SIR), derived metrics, declared outputs, identifiability, mixture classification, state
-  decoding and captured subject failures, at 1 and 4 threads where the command takes `--threads`.
+  decoding, captured subject failures, a SIR and a PostRe bank whose mode searches start from known
+  modes, the adjoint's gradients, the variational bound and the population searches, at 1 and 4
+  threads where the command takes `--threads`.
 
 A gate that cannot fail measures nothing, so `--control` rebuilds the baseline with one deliberate
 reassociation and requires the gate to notice.

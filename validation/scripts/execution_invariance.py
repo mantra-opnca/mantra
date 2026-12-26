@@ -53,6 +53,31 @@ ERRORS = "validation/error-handling/fixtures"
 IDENT = "validation/identifiability_design/fixtures"
 GEOMETRIC = "validation/geometric_uncertainty"
 GATE_FIXTURES = "validation/execution/fixtures/"
+NEURAL = ["fixtures/neural_hybrid_ode.model.json", "fixtures/neural_hybrid_ode.events.json"]
+TURNOVER = [f"examples/models/indirect-response-type-1/{part}.json" for part in ("model", "events")]
+# The explicit jet steppers at every order, which the adjoint's gradient and a device need.
+TSIT45 = [part for order in ("value-only", "first-order", "second-order", "higher-order")
+          for part in (f"--generic-ode-solver-{order}", "tsit45_jet")]
+VARIATIONAL = ["--optimizer", "variational", "--population-objective", "gaussian-variational-bound",
+               "--ode-gradient", "checkpointed_adjoint", "--no-uncertainty", "--output", "{out}"]
+
+
+def adjoint_fit(optimizer):
+    return ["fit", *NEURAL, *TSIT45, "--ode-gradient", "contracted_adjoint", "--optimizer", optimizer,
+            "--max-iterations", "3", "--no-uncertainty", "--output", "{out}"]
+
+
+def variational_fit(request):
+    return ["fit", *NEURAL, *TSIT45, *VARIATIONAL,
+            "--variational-request", f"{GATE_FIXTURES}{request}.variational-request.json"]
+
+
+def search_fit(optimizer):
+    return ["fit", *TURNOVER, *TSIT45, "--optimizer", optimizer,
+            "--search-request", f"{GATE_FIXTURES}{optimizer}.global-search-request.json",
+            "--max-iterations", "2", "--no-uncertainty", "--output", "{out}"]
+
+
 SIMPLE = [f"{BASIC}/simple_initial.model.json", f"{BASIC}/simple_population.events.json"]
 ORAL = ["fixtures/one_compartment_oral.model.json", "fixtures/one_compartment_oral.events.json"]
 
@@ -114,6 +139,31 @@ EXTRA = {
         "--fit-result", f"{GEOMETRIC}/reports/positive_fit.json",
         "--request", "validation/sir/fixtures/conventional.sir-request.json",
         "--output", "{out}", "--uncertainty-output", "{out:uncertainty}"],
+    # Mode searches from the fitted modes, and a bank's points from the base modes and cold (#480).
+    "sir/fitted-modes": [
+        "sir", f"{GEOMETRIC}/fixtures/positive_initial.model.json",
+        f"{GEOMETRIC}/fixtures/population.events.json",
+        "--fit-result", f"{GEOMETRIC}/reports/positive_fit.json",
+        "--request", "validation/sir/fixtures/conventional.sir-request.json",
+        "--mode-search-start", "fitted-modes", "--output", "{out}"],
+    "postre/surface-bank": [
+        "postre", "bank", f"{GEOMETRIC}/fixtures/positive_initial.model.json",
+        f"{GEOMETRIC}/fixtures/population.events.json",
+        "--fit-result", f"{GEOMETRIC}/reports/positive_fit.json",
+        "--request", f"{GATE_FIXTURES}surface-bank.postre-request.json", "--output", "{out}"],
+    # Solves whose own derivatives a mode search reads, the adjoint's gradient and Hessian, and the
+    # variational bound's gradient by the checkpointed adjoint, plain and with an encoder (#484).
+    "ode/turnover-rtr": ["fit", *TURNOVER, *TSIT45, "--max-iterations", "3", "--no-uncertainty",
+                         "--output", "{out}"],
+    "adjoint/neural-lbfgs": adjoint_fit("lbfgs"),
+    "adjoint/neural-rtr": adjoint_fit("rtr"),
+    "variational/bound": variational_fit("bound"),
+    "variational/encoder": variational_fit("encoder"),
+    # Generations of the population searches (#485).
+    "search/cma-es": search_fit("cma-es"),
+    "search/gage": search_fit("gage"),
+    "search/multistart": search_fit("multistart"),
+    "search/cooperative-ess": search_fit("ess"),
     "failures/evaluate-mixed": [
         "evaluate-population", f"{ERRORS}/oral_lognormal.model.json",
         f"{ERRORS}/mixed_population.events.json", "--capture-failures", "--output", "{out}"],

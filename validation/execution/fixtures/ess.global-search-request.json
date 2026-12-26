@@ -1,0 +1,70 @@
+{
+  "schema_version": "mantra.global-search-request/v1alpha1",
+  "algorithm": {
+    "kind": "ess",
+    "refset_size": 3,
+    "diverse_points": 6,
+    "include_package_start": true,
+    "go_beyond": true,
+    "stagnation": 20,
+    "proximity": 0.001,
+    "local": {
+      "optimizer": "rtr",
+      "first_after": 1,
+      "every": 2,
+      "balance": 0.5,
+      "max_fits": 1,
+      "max_iterations": 2
+    },
+    "cooperation": {
+      "other_workers": [
+        {
+          "refset_size": 4,
+          "diverse_points": 6,
+          "local_every": 3,
+          "balance": 0.0
+        }
+      ],
+      "exchange_every": 1,
+      "threshold": 0.5,
+      "cooperative_stagnation": 30
+    }
+  },
+  "coordinates": [
+    {
+      "label": "log_KIN",
+      "range": {
+        "offset": [
+          -1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "label": "log_IC50",
+      "range": {
+        "offset": [
+          -3.0,
+          3.0
+        ]
+      }
+    }
+  ],
+  "held": "package_values",
+  "box_policy": {
+    "kind": "reflect"
+  },
+  "budget": {
+    "evaluations": 40
+  },
+  "seed": 485,
+  "polish": {
+    "optimizer": "rtr",
+    "representatives": 1,
+    "alternative_optimum_tolerance": 0.01
+  },
+  "inventory": {
+    "cluster_radius": 0.05,
+    "value_quantile": 0.1
+  }
+}
