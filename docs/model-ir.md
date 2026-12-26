@@ -938,7 +938,10 @@ and CSV binding still rejects a `RESET` column (`docs/data-binding.md`).
 A reset event that names one, `{"kind": "reset", "assignment": "wash"}`, sets the states the
 assignment names to its values, evaluated at the reset's time with the same seeding as an initial
 value, so a value that reads parameters, random effects, covariates or the event time carries its
-derivatives at every order; every state it does not name keeps its amount. It is otherwise a reset:
+derivatives at every order; every state it does not name keeps its amount. The covariates are those
+constant within the subject: a value that reads one that changes within it, directly or through
+another individual parameter, is refused by name when the plan is bound to its events, as an
+initial value is. It is otherwise a reset:
 an infusion in force continues, and a reset sharing a time with another state action needs an
 explicit `order`. This is how a protocol writes a period-start state assignment (PEtab v2's
 condition table, a medium change, a washout to a set level): the values are part of the model, and
@@ -1371,9 +1374,9 @@ An `id` resolves one of two ways:
   rule the kernels apply to a structural parameter at the same instant; the absorption phase-time
   cut list, the mammillary complex-dosing split and the transit history refuse it by name) —
   `ExecutableModelPlan::series_scoped_parameters_for` rejects a series-backed read from an
-  `initial_state` source or a likelihood expression, each resolved once at t=0/per record rather
-  than once per solver segment. A series-backed *categorical* covariate reaching a `dose_values`
-  source is still refused (`series_scoped_categorical_parameters_for`); code it as a numeric series
+  `initial_state` source, a state assignment or a likelihood expression, each resolved once (at
+  t=0, at its reset, or per record) rather than once per solver segment. A series-backed
+  *categorical* covariate reaching a `dose_values` source is still refused (`series_scoped_categorical_parameters_for`); code it as a numeric series
   (`0`/`1`) to feed a dose. Its value at an arbitrary
   query time is determined by the *model's own* declared `imputation`
   (`ScientificModel.covariates: [{id, imputation}]`, default `step_forward` for any id the model

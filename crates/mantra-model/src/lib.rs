@@ -29421,9 +29421,9 @@ impl ExecutableModelPlan {
     /// `one_compartment_linear` or `mammillary_linear` kernel's own individual-parameter
     /// evaluation, or a `dose_values` source, which the dose scheduler evaluates at each dose with
     /// the covariate values in force at the dose's time (issue #237) — never a likelihood
-    /// expression or an `initial_state` source, each of which is resolved once (per record, or
-    /// once at `t=0`) and would silently freeze at whichever value happened to be resolved first
-    /// rather than tracking the covariate's declared changes. Returns the full transitive set of
+    /// expression, an `initial_state` source or a state assignment's (issue #329), each of which is
+    /// resolved once (per record, at `t=0`, or at the reset) and would not track the covariate's
+    /// declared changes. Returns the full transitive set of
     /// individual parameters depending on a series-backed covariate — `mantra_engine::ode` and the
     /// two supported analytical kernels re-evaluate exactly this set at each segment boundary.
     pub fn series_scoped_parameters_for(
@@ -29455,18 +29455,10 @@ one_compartment_linear or mammillary_linear component (issue #60, Stage 2)"
         // A `dose_values` source reading one is legal (issue #237): the dose scheduler evaluates
         // it at each dose with the values in force at the dose's time
         // (`mantra_engine::dose_events`), and the evaluators that cannot refuse it by name.
-        for value in &self.initial_state {
-            if let InitialValueSource::Individual { id } = &value.source {
-                if scoped.contains(id) {
-                    refuse_series_backed_held_value(&value.compartment, id)?;
-                    return Err(MantraError::Validation(format!(
-                        "initial state reads individual parameter {} (series-backed covariate, \
-issue #60, Stage 2), which is resolved once at t=0, not once per solver segment",
-                        id.0
-                    )));
-                }
-            }
-        }
+        self.refuse_series_backed_state_values(
+            &scoped,
+            "series-backed covariate, issue #60, Stage 2",
+        )?;
         for endpoint in &self.model.endpoints {
             if let Ok(value) = serde_json::to_value(&endpoint.likelihood) {
                 let mut raw = BTreeSet::new();
@@ -29485,6 +29477,40 @@ a series-backed covariate is not yet supported inside a likelihood expression",
             }
         }
         Ok(scoped)
+    }
+
+    /// Refuses by name a declared state value, of the initial state or of a state assignment (issue
+    /// #329), that reads one of the individual parameters `scoped`: each is evaluated once where it
+    /// applies, with the subject's constant covariates, and never at a covariate's changes.
+    fn refuse_series_backed_state_values(
+        &self,
+        scoped: &BTreeSet<SemanticId>,
+        covariate: &str,
+    ) -> Result<()> {
+        let start = self.initial_state.iter().map(|value| (None, value));
+        let assigned = self.assignments.iter().flat_map(|assignment| {
+            let values = assignment.values.iter();
+            values.map(move |value| (Some(&assignment.id.0), value))
+        });
+        for (assignment, value) in start.chain(assigned) {
+            let InitialValueSource::Individual { id } = &value.source else {
+                continue;
+            };
+            if !scoped.contains(id) {
+                continue;
+            }
+            refuse_series_backed_held_value(&value.compartment, id)?;
+            let (declared, at) = match assignment {
+                None => ("initial state".to_string(), "t=0"),
+                Some(name) => (format!("state assignment {name}"), "its reset"),
+            };
+            return Err(MantraError::Validation(format!(
+                "{declared} reads individual parameter {} ({covariate}), which is resolved once \
+at {at}, not once per solver segment",
+                id.0
+            )));
+        }
+        Ok(())
     }
 
     /// The categorical sibling of [`Self::series_scoped_parameters_for`] (issue #187 Stage 3
@@ -29550,18 +29576,10 @@ mammillary_linear structural parameter",
                 }
             }
         }
-        for value in &self.initial_state {
-            if let InitialValueSource::Individual { id } = &value.source {
-                if scoped.contains(id) {
-                    refuse_series_backed_held_value(&value.compartment, id)?;
-                    return Err(MantraError::Validation(format!(
-                        "initial state reads individual parameter {} (series-backed categorical \
-covariate, issue #187), which is resolved once at t=0, not once per solver segment",
-                        id.0
-                    )));
-                }
-            }
-        }
+        self.refuse_series_backed_state_values(
+            &scoped,
+            "series-backed categorical covariate, issue #187",
+        )?;
         Ok(scoped)
     }
 

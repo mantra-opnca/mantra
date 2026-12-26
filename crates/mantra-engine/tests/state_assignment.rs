@@ -437,3 +437,51 @@ fn the_conditional_objective_gradient_crosses_the_assignment() {
         }
     }
 }
+
+/// A state assignment's value is evaluated once, with the subject's constant covariates, so one that
+/// reads a covariate that changes within the subject is refused by name when the plan is bound: read
+/// by the value's own parameter, or by a parameter that one reads. The same covariate in the dynamics
+/// alone, and a constant one in the value, still bind.
+#[test]
+fn a_value_on_a_changing_covariate_is_refused_when_the_plan_is_bound() {
+    // `expressions` replace, or add, individual parameters.
+    let bind = |expressions: &[(&str, &str, Value)], changes: bool| {
+        let mut document = document(medium());
+        let individual = document["scientific_model"]["individual_parameters"]
+            .as_array_mut()
+            .unwrap();
+        for (id, unit, expression) in expressions {
+            individual.retain(|p| p["id"] != *id);
+            individual.push(json!({"id": id, "unit": {"symbol": unit}, "expression": expression}));
+        }
+        let plan = compile_document(&document).unwrap();
+        let declared = json!([{"id": "WT", "missingness": {"policy": "forbidden"},
+            "value": {"type": "numeric", "unit": "1", "lower": 0.1, "upper": 10.0}}]);
+        let kind = if changes { "series" } else { "covariates" };
+        let declarations = serde_json::from_value(json!({kind: declared})).unwrap();
+        mantra_engine::covariates::bind_series_backed_covariates(plan, &declarations)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    };
+    let weight = json!({"op": "covariate", "id": "WT"});
+    let scaled = json!({"op": "multiply", "args": [{"op": "fixed", "id": "AS"}, weight]});
+    let direct = [("AS_i", "mg", scaled.clone())];
+    let through = [
+        ("BASE_i", "mg", scaled),
+        ("AS_i", "mg", json!({"op": "individual", "id": "BASE_i"})),
+    ];
+    for value in [&direct[..], &through[..]] {
+        let message = bind(value, true).expect_err("accepted");
+        assert!(
+            message.contains(
+                "state assignment medium reads individual parameter AS_i (series-backed covariate"
+            ),
+            "{message}"
+        );
+        bind(value, false).unwrap();
+    }
+    let dynamics = json!({"op": "divide",
+        "numerator": {"op": "multiply", "args": [{"op": "individual", "id": "CL_i"}, weight]},
+        "denominator": {"op": "individual", "id": "V_i"}});
+    bind(&[("K_i", "1/h", dynamics)], true).unwrap();
+}
