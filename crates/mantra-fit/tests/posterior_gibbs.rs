@@ -154,20 +154,22 @@ fn a_residual_parameter_s_proposals_solve_no_subject() {
     let (runs, recorder) = mantra_engine::telemetry::record(|| {
         run_gibbs_chains(&target, &settings, &schedule(6, 4), &starts, false, None).unwrap()
     });
-    let subjects = target.subjects();
+    let subjects = target.subjects() as u64;
+    let solved = recorder.execution().conditional_nll_value_calls;
     let [warmup, sampling] = [&runs[0].warmup, &runs[0].sampling];
-    let of_subjects = |counts: &mantra_fit::posterior_sampling::gibbs::GibbsCounts| -> usize {
-        counts.subjects.iter().map(|kernel| kernel.proposed).sum()
-    };
-    assert_eq!(warmup.walk.proposed + sampling.walk.proposed, 2 * 10);
-    // The start, the subjects' proposals, and one reading of every subject after each move of
-    // Omega and of the mu-referenced coefficients.
-    let moves = 10 + warmup.mean.accepted + sampling.mean.accepted;
-    let expected = subjects * (1 + moves) + of_subjects(warmup) + of_subjects(sampling);
     assert_eq!(
-        recorder.execution().conditional_nll_value_calls,
-        expected as u64
+        [warmup.walk.proposed, sampling.walk.proposed],
+        [2 * 6, 2 * 4]
     );
+    // Of the reported passes all but the walks' are solves, and the chain's start is one more.
+    let passes: u64 = runs[0].subject_passes(target.subjects()).iter().sum();
+    assert_eq!(solved, subjects + passes - 20 * subjects);
+    // One reading of every subject after each move of Omega and of the mu-referenced coefficients.
+    let moves = [
+        warmup.omega_exact_draws + warmup.mean.accepted,
+        sampling.omega_exact_draws + sampling.mean.accepted,
+    ];
+    assert_eq!(runs[0].readings, moves);
 }
 
 #[test]

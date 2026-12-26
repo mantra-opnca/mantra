@@ -19009,7 +19009,7 @@
           "type": "integer"
         },
         "cost_kind": {
-          "description": "`gradient` (NUTS: every subject's term and gradient per leapfrog step) or `value`\n(Metropolis-within-Gibbs: one subject per subject proposal, every subject per population\nproposal).",
+          "description": "`gradient` (NUTS: every subject's term and gradient per leapfrog step) or `value`\n(Metropolis-within-Gibbs: one subject per subject proposal, every subject per population\nwalk and per move of Omega or the mu-referenced coefficients).",
           "type": "string"
         },
         "divergences": {

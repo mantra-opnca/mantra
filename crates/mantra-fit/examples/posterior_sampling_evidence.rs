@@ -215,14 +215,7 @@ fn gibbs_run(runs: &[GibbsChainRun], subjects: usize, seconds: f64) -> Value {
             })
         })
         .collect();
-    let passes: usize = runs
-        .iter()
-        .map(|run| {
-            let s = &run.sampling;
-            s.subjects.iter().map(|k| k.proposed).sum::<usize>()
-                + subjects * (s.mean.proposed + s.walk.proposed)
-        })
-        .sum();
+    let passes: u64 = runs.iter().map(|r| r.subject_passes(subjects)[1]).sum();
     json!({
         "chains": chains,
         "cost": {"kind": "value", "subject_passes": passes},

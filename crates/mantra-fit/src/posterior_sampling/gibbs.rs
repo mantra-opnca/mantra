@@ -241,6 +241,23 @@ pub struct GibbsChainRun {
     pub failures: Vec<GibbsFailure>,
     /// The same in warm-up.
     pub warmup_failures: Vec<GibbsFailure>,
+    /// How often every subject's observation term was read after Omega or the mu-referenced
+    /// coefficients moved, in warm-up and after it.
+    pub readings: [usize; 2],
+}
+
+impl GibbsChainRun {
+    /// The chain's cost in subject passes, one subject's observation term each, in warm-up and
+    /// after it: one a subject proposal, and every subject's at each population proposal that
+    /// walks and each move of Omega or the mu-referenced coefficients. A term scored from held
+    /// predictions counts as one solved for, so the count is the same on any route.
+    pub fn subject_passes(&self, subjects: usize) -> [u64; 2] {
+        [0, 1].map(|at| {
+            let counts = [&self.warmup, &self.sampling][at];
+            let of_subjects: usize = counts.subjects.iter().map(|k| k.proposed).sum();
+            (of_subjects + subjects * (counts.walk.proposed + self.readings[at])) as u64
+        })
+    }
 }
 
 /// An inverse-Wishart unit drawn exactly.
@@ -462,6 +479,9 @@ struct GibbsState {
     /// Each block's and subject's first failure in warm-up, set aside when the warm-up ended.
     #[serde(default)]
     warmup_failures: Vec<GibbsFailure>,
+    /// [`GibbsChainRun::readings`] so far.
+    #[serde(default)]
+    readings: [usize; 2],
 }
 
 /// One Metropolis-within-Gibbs chain.
@@ -557,6 +577,7 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
                 warmup_counts: None,
                 failures: BTreeMap::new(),
                 warmup_failures: Vec::new(),
+                readings: [0; 2],
             },
             holds: !blocks.rescored.is_empty(),
             held: None,
@@ -874,6 +895,7 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         if moved {
             let to = self.target.plan_at_population(&population)?;
             let before = self.state.chains.clone();
+            self.state.readings[usize::from(!adapting)] += 1;
             match self.rebase_to(&whitening, &to) {
                 Ok(()) => self.state.population = population,
                 Err(error) => {
@@ -936,7 +958,7 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
     }
 
     /// 3. The mu-referenced coefficients, by the shear that holds every individual parameter.
-    fn sweep_mean(&mut self, iteration: usize) -> Result<()> {
+    fn sweep_mean(&mut self, iteration: usize, adapting: bool) -> Result<()> {
         let Some(block) = &self.blocks.mean else {
             return Ok(());
         };
@@ -1006,6 +1028,7 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         let shift = regression.shift(&block.columns, &delta, self.state.chains.len());
         let candidate_plan = self.target.plan_at_population(&candidate)?;
         let whitening = subject_whitening(&candidate_plan)?;
+        self.state.readings[usize::from(!adapting)] += 1;
         let indices: Vec<usize> = (0..self.state.chains.len()).collect();
         let moved = mantra_exec::try_map(Axis::Subject, &indices, |&i| {
             let mut chain = self.state.chains[i].clone();
@@ -1200,7 +1223,7 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         // The subjects' sweeps moved the state.
         self.held = None;
         self.sweep_omega(iteration, adapting)?;
-        self.sweep_mean(iteration)?;
+        self.sweep_mean(iteration, adapting)?;
         self.sweep_walk(iteration, adapting)?;
         self.sweep_hyper(iteration, adapting)?;
         let plan = self.target.plan_at_population(&self.state.population)?;
@@ -1475,6 +1498,7 @@ impl<'t, 'a> RunningChain<'t, 'a> {
                 .collect(),
             failures: sampler.take_failures(),
             warmup_failures: sampler.state.warmup_failures.clone(),
+            readings: sampler.state.readings,
         }
     }
 }

@@ -148,7 +148,7 @@ pub struct SampleCounts {
     pub saturations: usize,
     /// `gradient` (NUTS: every subject's term and gradient per leapfrog step) or `value`
     /// (Metropolis-within-Gibbs: one subject per subject proposal, every subject per population
-    /// proposal).
+    /// walk and per move of Omega or the mu-referenced coefficients).
     pub cost_kind: String,
     pub warmup_subject_passes: u64,
     pub sampling_subject_passes: u64,

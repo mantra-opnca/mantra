@@ -27,8 +27,9 @@ Both samplers sample one target, written on the state each one steps in
   - mu-referenced coefficients by the shear that holds every individual parameter fixed;
   - every other coordinate by an adaptive walk.
 
-  It evaluates one subject's term per subject proposal and every subject's per population
-  proposal.
+  It evaluates one subject's term per subject proposal, and every subject's per proposal of a
+  walk on the population coordinates other than Omega's and after each move of Omega or of the
+  mu-referenced coefficients. A walk on a residual parameter scores predictions already held.
 
 **Choosing one (decided at gate GB).** Neither is a default: the request names one.
 - **`metropolis-gibbs` first, where its exact blocks apply.** That is where the random effects are
@@ -112,7 +113,8 @@ A declared summary is named in the boundary diagnostics as a summary, not an est
     (`zero_density`, omitted where none) per block, exact inverse-Wishart draws, the walks' adapted
     scales, and the first failure of each block and subject, warm-up and sampling apart.
 - **`counts`.** The totals, and the cost in subject passes (`gradient` for NUTS, `value` for
-  Metropolis-within-Gibbs). It is the unit `validation/posterior_sampling` reads effective sample
+  Metropolis-within-Gibbs, whose subject passes are the terms it evaluates, held predictions
+  scored included). It is the unit `validation/posterior_sampling` reads effective sample
   sizes against.
 - **`qualification`.** `qualified` and every reason it is not:
   - a coordinate whose R-hat is above the rule or undefined;
