@@ -179,25 +179,24 @@ impl HostKernel {
         let build = BUILDS.fetch_add(1, Ordering::Relaxed);
         let stem = format!("mantra-stiff-probe-{}-{build}", std::process::id());
         let stem = std::env::temp_dir().join(stem);
-        // Libraries kept by a machine with a compiler for one without: in order of their making.
-        let kept = std::env::var_os("HOST_KERNELS")
-            .map(|folder| std::path::Path::new(&folder).join(format!("{name}.so")));
-        if let Some(kept) = kept.as_ref().filter(|kept| kept.exists()) {
-            // SAFETY: a library this program made, which runs nothing on loading.
-            return Self(unsafe { libloading::Library::new(kept).unwrap() });
-        }
         let (text, library) = (stem.with_extension("c"), stem.with_extension("dll"));
-        std::fs::write(
-            &text,
-            format!(
+        let source = format!(
                 "{}\nvoid run(Lane *lanes, const double *times, int count, const double *leaf, double *state, \
                  double *out, int stride, int attempts) {{ int i; double work[BASE + FILLED]; \
                  for (i = 0; i < stride; i++) \
                  advance(lanes + i, times, count, leaf + i, stride, state + i, out + i, attempts, work, 1); }}\n",
                 solver.text
-            ),
-        )
-        .unwrap();
+            );
+        // Libraries kept by a machine with a compiler for one without, each beside its source.
+        let kept = std::env::var_os("HOST_KERNELS")
+            .map(|folder| std::path::Path::new(&folder).join(format!("{name}.so")));
+        if let Some(kept) = kept.as_ref().filter(|kept| kept.exists()) {
+            let of = std::fs::read_to_string(kept.with_extension("c")).unwrap();
+            assert!(of == source, "{} is of another source", kept.display());
+            // SAFETY: a library this program made, which runs nothing on loading.
+            return Self(unsafe { libloading::Library::new(kept).unwrap() });
+        }
+        std::fs::write(&text, &source).unwrap();
         let status = std::process::Command::new("gcc")
             .args([
                 "-std=c99",
@@ -215,7 +214,8 @@ impl HostKernel {
             .expect("gcc");
         assert!(status.success(), "{} did not compile", text.display());
         if let Some(kept) = kept {
-            std::fs::copy(&library, kept).unwrap();
+            std::fs::copy(&library, &kept).unwrap();
+            std::fs::write(kept.with_extension("c"), &source).unwrap();
         }
         // SAFETY: the library just built, which runs nothing on loading.
         Self(unsafe { libloading::Library::new(&library).unwrap() })
