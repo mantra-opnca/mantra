@@ -545,7 +545,7 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   each way (`mantra_exec::split`). The device is waited for at the end of each part, so such a run
   is slower. Its results are the same bytes.
 - **What a start costs.** Kernels are generated from the model and compiled at run time by the
-  toolkit's NVRTC. Any toolkit from 11.0 on works; use NVRTC 12.9 or later. From that version on it
+  toolkit's NVRTC. The oldest one tried is 11.7; use NVRTC 12.9 or later. From that version on it
   keeps what it compiled in the driver's store, where an older one compiles its part again on every
   run. For a SAEM fit of a myelosuppression model (RTX 4070 SUPER, one run each) a start took about 30 s
   with an empty store under either version; with a filled one it took 17.7 s under 12.4 and 0.5 s
