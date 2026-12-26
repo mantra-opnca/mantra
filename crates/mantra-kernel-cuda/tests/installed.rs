@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use host_c::HostCompiler;
 use mantra_data::SegmentedPopulation;
-use mantra_engine::ode_batch::{Installed, OdeBatchReport};
+use mantra_engine::ode_batch::{Installed, OdeBatchOrder, OdeBatchReport};
 use mantra_engine::simulate::{simulate_population_stochastic, SimulationConfig};
 use mantra_fit::{
     AscentRule, FitConfig, ImportanceEmPolicy, ImportanceSamplingPolicy, OptimizerKind,
@@ -969,6 +969,62 @@ fn a_saem_fit_is_the_same_bytes() {
         // subjects, who all have a censored record, included; the rest are the stage's
         // second-order passes, as many in both, which read the states.
         assert_eq!(report.scored + 120, report.solved, "{name}: {report:?}");
+    }
+}
+
+/// The M-step's passes reach the back end over the fixed effects the closed form leaves alone, and
+/// over no other: fewer directions than the joint pass has, and not its first ones. The fit is the
+/// threads' own.
+#[test]
+fn the_m_step_s_passes_are_solved_over_the_effects_it_moves() {
+    let mut policy = policy();
+    policy.generic_ode_solver.second_order = GenericOdeSolverMethod::Tsit45Jet;
+    for (name, example_name, moved, positions) in [
+        (
+            "moved-friberg",
+            "friberg-myelosuppression",
+            &["CL", "V", "MTT", "GAMMA"][..],
+            &[0, 1, 3, 4][..],
+        ),
+        (
+            "moved-indirect",
+            "indirect-response-type-1",
+            &["V", "KOUT"][..],
+            &[1, 3][..],
+        ),
+    ] {
+        let (plan, population) = example(example_name, 3);
+        let at = |id: &&str| plan.fixed_parameter_ids.iter().position(|p| p.0 == *id);
+        let found: Vec<usize> = moved.iter().filter_map(at).collect();
+        assert_eq!(found, positions, "{name}");
+        let run = || {
+            let config = saem_config();
+            let saem = OptimizerKind::Saem;
+            let stage =
+                mantra_fit::stage::fit_stage(name, saem, &plan, &population, &policy, &config);
+            untimed(serde_json::to_value(stage.unwrap()).unwrap())
+        };
+        let host = Arc::new(HostCompiler {
+            name,
+            ..Default::default()
+        });
+        let installed = Installed::new(host.clone());
+        let batched = installed.run(run);
+        assert!(batched == run(), "{name}: the back end moved the result");
+        let report = installed.report();
+        let solves = host.solves.lock().unwrap();
+        let (mut calls, mut lanes) = (0, 0);
+        for &(order, count) in solves.iter() {
+            if let OdeBatchOrder::Second { width } = order {
+                assert_eq!(width, moved.len(), "{name}");
+                (calls, lanes) = (calls + 1, lanes + count);
+            }
+        }
+        println!("{name}: {calls} second-order calls, {lanes} lanes, {report:?}");
+        assert!(OdeBatchOrder::joint(&plan) != OdeBatchOrder::Second { width: moved.len() });
+        // Every item solved and not scored is one of these passes.
+        assert_eq!(report.solved - report.scored, 120, "{name}: {report:?}");
+        assert!(lanes >= 120, "{name}: {lanes} lanes");
     }
 }
 

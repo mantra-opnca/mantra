@@ -21,6 +21,7 @@
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::conditional_nll_joint_higher_order_derivatives;
+use mantra_engine::moved_pass::{observation_nll_over, ObservationTerm};
 use mantra_engine::ode_batch::{self, OdeBatchOrder};
 use mantra_engine::residual_term::ResidualTerm;
 use mantra_exec::reduce::Accumulator;
@@ -85,8 +86,8 @@ pub struct ConditionalSurrogate<'a> {
     last: Option<(Vec<f64>, SurrogateValue)>,
 }
 
-/// Joint second-order passes by subject and draw.
-type JointPasses = HashMap<(usize, usize), Result<(f64, Vec<f64>, Vec<Vec<f64>>)>>;
+/// Second-order passes over the surrogate's coordinates, by subject and draw.
+type JointPasses = HashMap<(usize, usize), Result<ObservationTerm>>;
 
 /// What one surrogate evaluation found.
 #[derive(Debug, Clone)]
@@ -322,7 +323,8 @@ impl<'a> ConditionalSurrogate<'a> {
     /// predictions answer for it needs no pass.
     fn batched_joint_passes(&self, plan: &ExecutableModelPlan) -> Result<JointPasses> {
         let solver = self.policy.generic_ode_solver;
-        let order = OdeBatchOrder::joint(plan);
+        let joint: Vec<usize> = self.coordinates.iter().map(|c| c.joint).collect();
+        let order = OdeBatchOrder::over(plan, &solver, &joint);
         if !ode_batch::takes(plan, &solver, order) {
             return Ok(JointPasses::new());
         }
@@ -351,11 +353,12 @@ impl<'a> ConditionalSurrogate<'a> {
         let passes =
             ode_batch::batched_of_order(Axis::Point, &solver, order, &plans, &items, |item| {
                 let (i, at) = draws[item];
-                mantra_engine::observation_nll_joint_gradient_hessian(
+                observation_nll_over(
                     plans[i].0,
                     plans[i].1,
                     &self.points[i][at].eta,
                     solver,
+                    &joint,
                 )
             })?;
         Ok(draws.into_iter().zip(passes).collect())
@@ -405,24 +408,23 @@ impl<'a> ConditionalSurrogate<'a> {
                     let eta_at = |j: usize| p + r + j;
                     let Some(c) = &point.covariance else {
                         // A draw: the observation term's value, gradient and Hessian are all of
-                        // `Q` here, and the second-order pass is the whole cost.
+                        // `Q` here, and the second-order pass is the whole cost: it carries the
+                        // coordinates `Q` moves alone, where the plan admits that (issue #480).
                         let own;
                         let pass = match batched.get(&(i, at)) {
                             Some(pass) => pass,
                             None => {
-                                own = mantra_engine::observation_nll_joint_gradient_hessian(
-                                    plan, subject, &point.eta, solver,
-                                );
+                                own =
+                                    observation_nll_over(plan, subject, &point.eta, solver, &joint);
                                 &own
                             }
                         };
-                        let (term, joint_gradient, joint_hessian) =
-                            pass.as_ref().map_err(Clone::clone)?;
+                        let (term, by_moved, curvature) = pass.as_ref().map_err(Clone::clone)?;
                         value += point.weight * term;
-                        for (ai, &a) in joint.iter().enumerate() {
-                            gradient[ai] += point.weight * joint_gradient[a];
-                            for (bi, &b) in joint.iter().enumerate() {
-                                hessian[ai][bi] += point.weight * joint_hessian[a][b];
+                        for ai in 0..k {
+                            gradient[ai] += point.weight * by_moved[ai];
+                            for bi in 0..k {
+                                hessian[ai][bi] += point.weight * curvature[ai][bi];
                             }
                         }
                         continue;

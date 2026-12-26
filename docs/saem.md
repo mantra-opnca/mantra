@@ -97,6 +97,15 @@ moves within the solver's tolerance against the pass below; on a closed form it 
 A structural parameter with no random effect is what keeps a model on the pass below, and there the
 M-step can be most of the stage's time.
 
+That pass differentiates each record in the coordinates the surrogate moves, and in no other
+(`mantra_engine::moved_pass`, issue #480): the latent vector is held, and so is every fixed effect
+the closed form has already moved. Each entry is the joint pass's own to the last bit. A `generic_ode`
+model that is integrated takes it under the second-order methods `tsit45_jet`, `vern7_jet` and
+`rodas4_jet`, whose steps are decided by the state's value; under every other method, the default
+`auto` included, the steps depend on which derivatives are carried, and the joint pass over every
+fixed and random effect stays. So does it for a hidden chain, process noise, lumped occasions and a
+residual parameter read by the structural model.
+
 **A residual scale near zero** (issue #448). Where a scale `s` is one part of a record's variance, as
 the proportional part of a combined error is, the surrogate near `s = 0` is `Q_0 + k s^2`. Its
 derivatives in the chart's `ln s` vanish with `s^2`, so a gradient test passes there even where a

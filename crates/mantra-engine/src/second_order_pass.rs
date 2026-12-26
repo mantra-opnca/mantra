@@ -38,7 +38,7 @@ type LeafMaps = (
     BTreeMap<SemanticId, SecondOrderDual>,
 );
 
-/// The coordinate a second-order pass is seeded in. The three differ in what they seed and in
+/// The coordinate a second-order pass is seeded in. They differ in what they seed and in
 /// nothing a kernel does with the seeds.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum SecondOrderSeeding<'a> {
@@ -48,6 +48,9 @@ pub(crate) enum SecondOrderSeeding<'a> {
     Joint,
     /// The joint `[fixed_log; eta; group]` at a subject's resolved group vector.
     JointWithGroup(&'a [f64]),
+    /// The fixed effects at these indices alone, every other one and `eta` held constant: the
+    /// EM M-step's draws (issue #480).
+    Moved(&'a [usize]),
 }
 
 impl SecondOrderSeeding<'_> {
@@ -64,6 +67,7 @@ impl SecondOrderSeeding<'_> {
             Self::JointWithGroup(group) => {
                 initial_state::joint_second_order_with_group(model, subject, eta, group)
             }
+            Self::Moved(moved) => initial_state::moved_second_order(model, subject, eta, moved),
         }
     }
 
@@ -79,6 +83,7 @@ impl SecondOrderSeeding<'_> {
             Self::JointWithGroup(group) => {
                 dose_events::styles::joint_second_order_with_group(model, eta, group)
             }
+            Self::Moved(moved) => dose_events::styles::moved_second_order(model, eta, moved),
         }
     }
 
@@ -90,6 +95,7 @@ impl SecondOrderSeeding<'_> {
             Self::JointWithGroup(group) => {
                 ode::seed_joint_second_order_with_group(model, eta, group)
             }
+            Self::Moved(moved) => model.seed_moved_second_order(eta, moved),
         }
     }
 
@@ -103,6 +109,10 @@ impl SecondOrderSeeding<'_> {
             Self::Joint => model.joint_second_order_individual_values(eta),
             Self::JointWithGroup(group) => {
                 model.joint_second_order_individual_values_with_group(eta, group)
+            }
+            Self::Moved(moved) => {
+                let (fixed, random) = model.seed_moved_second_order(eta, moved);
+                model.individual_values_forward(&fixed, &random)
             }
         }
     }
@@ -118,6 +128,10 @@ impl SecondOrderSeeding<'_> {
             Self::JointWithGroup(group) => {
                 model.joint_second_order_mammillary_values_with_group(eta, group)
             }
+            Self::Moved(moved) => {
+                let (fixed, random) = model.seed_moved_second_order(eta, moved);
+                model.mammillary_values_forward(&fixed, &random)
+            }
         }
     }
 
@@ -131,6 +145,10 @@ impl SecondOrderSeeding<'_> {
             Self::Joint => model.joint_second_order_michaelis_menten_values(eta),
             Self::JointWithGroup(group) => {
                 model.joint_second_order_michaelis_menten_values_with_group(eta, group)
+            }
+            Self::Moved(moved) => {
+                let (fixed, random) = model.seed_moved_second_order(eta, moved);
+                model.michaelis_menten_values_forward(&fixed, &random)
             }
         }
     }
@@ -146,6 +164,10 @@ impl SecondOrderSeeding<'_> {
             Self::JointWithGroup(group) => {
                 model.joint_second_order_zero_order_elimination_values_with_group(eta, group)
             }
+            Self::Moved(moved) => {
+                let (fixed, random) = model.seed_moved_second_order(eta, moved);
+                model.zero_order_elimination_values_forward(&fixed, &random)
+            }
         }
     }
 
@@ -159,6 +181,10 @@ impl SecondOrderSeeding<'_> {
             Self::Joint => model.joint_second_order_transit_absorption_values(eta),
             Self::JointWithGroup(group) => {
                 model.joint_second_order_transit_absorption_values_with_group(eta, group)
+            }
+            Self::Moved(moved) => {
+                let (fixed, random) = model.seed_moved_second_order(eta, moved);
+                model.transit_absorption_values_forward(&fixed, &random)
             }
         }
     }

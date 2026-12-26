@@ -331,6 +331,7 @@ impl DeviceOdeSolver {
         kernel: &CudaFunction,
         packed: &Packed,
         records: Option<&PackedRecords>,
+        [ran, launched]: [&'static str; 2],
         split: &mut Lap,
     ) -> Result<Ended, DeviceError> {
         let stream = &self.device.stream;
@@ -447,9 +448,9 @@ impl DeviceOdeSolver {
                 })
             }
             .map_err(|error| failed("launching")(&error))?;
-            self.lap(split, "device: kernel")?;
+            self.lap(split, ran)?;
             split.count("device: launches", 1);
-            split.count("device: lanes launched", active.len());
+            split.count(launched, active.len());
             ended = stream
                 .clone_dtoh(&states)
                 .map_err(|error| failed("copying outputs")(&error))?;
@@ -489,6 +490,15 @@ impl DeviceOdeSolver {
         let kernel = self.kernel(problem, scoring.map(|(scoring, _)| scoring))?;
         // The first of a problem compiles, which `start_seconds` also counts.
         split.end("device: source and kernel");
+        // A pass of values and one of derivatives cost differently by far, so each has its parts.
+        let parts = match (scoring, problem.entries) {
+            (Some(_), _) => ["device: kernel, scored", "device: lanes launched, scored"],
+            (None, 1) => ["device: kernel, values", "device: lanes launched, values"],
+            (None, _) => [
+                "device: kernel, derivatives",
+                "device: lanes launched, derivatives",
+            ],
+        };
         let count = lanes.schedule.len();
         let numbers = match scoring {
             None => numbers_per_lane(problem, lanes),
@@ -504,7 +514,7 @@ impl DeviceOdeSolver {
             let records =
                 scoring.map(|(scoring, records)| pack_records(scoring, records, range.clone()));
             split.end("device: pack");
-            let ended = self.run(&kernel, &packed, records.as_ref(), &mut split)?;
+            let ended = self.run(&kernel, &packed, records.as_ref(), parts, &mut split)?;
             self.lap(&mut split, "device: free")?;
             results.extend(take(range, records.as_ref(), ended));
             split.end("device: unpack");

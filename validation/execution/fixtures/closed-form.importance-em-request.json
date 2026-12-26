@@ -1,0 +1,36 @@
+{
+ "seed": 7,
+ "draws": 6,
+ "proposal": {
+  "kind": "student_t",
+  "degrees_of_freedom": 4.0
+ },
+ "proposal_scale": 1.0,
+ "iterations": 2,
+ "ascent": {
+  "alpha": 0.25,
+  "beta": 0.25,
+  "gamma": 0.05,
+  "tolerance": 0.001,
+  "growth_divisor": 3,
+  "maximum_draws": 8
+ },
+ "conditional_maximization_steps": 3,
+ "proposal_policy": {
+  "kind": "hybrid",
+  "mode_refresh_every": 5,
+  "refresh_below_effective_sample_size": 1.0
+ },
+ "failed_subject": "refuse_iteration",
+ "final_evaluation": {
+  "seed": 3,
+  "draws": 6,
+  "proposal": {
+   "kind": "student_t",
+   "degrees_of_freedom": 4.0
+  },
+  "proposal_scale": 1.0,
+  "minimum_effective_sample_size": 1.0,
+  "population_updates": 0
+ }
+}
