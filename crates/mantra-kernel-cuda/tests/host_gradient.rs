@@ -20,7 +20,7 @@ use mantra_engine::contracted_adjoint::batch::{
 use mantra_engine::ode_batch::{LaneStates, OdeBatchBackend, OdeBatchProblem, OdeLanes};
 use mantra_kernel_cuda::gradient::source;
 use mantra_kernel_cuda::gradient_lanes::{pack, Arrays};
-use mantra_model::GenericOdeSolverMethod;
+use mantra_model::{load_model_package, GenericOdeSolverMethod};
 
 extern "C" {
     fn dlopen(path: *const c_char, mode: c_int) -> *mut c_void;
@@ -175,4 +175,80 @@ fn a_batched_gradient_is_the_engine_s_on_the_pair_with_a_continuous_extension() 
 #[test]
 fn a_batched_gradient_is_the_engine_s_on_the_pair_that_lands_on_every_record() {
     holds_most(GenericOdeSolverMethod::Vern7Jet);
+}
+
+/// A variational run with its gradients taken together is the run without: the plain bound, steps
+/// that cannot be evaluated and an encoder with a pretraining, at any thread count. A run whose
+/// gradients no batch takes is refused by name.
+#[test]
+fn a_variational_run_with_batched_gradients_is_the_run_without() {
+    use mantra_engine::ode_batch::Installed;
+    use mantra_fit::{fit_variational, FitConfig, PopulationObjective, VariationalPolicy};
+    use mantra_model::RuntimePolicy;
+    use mantra_types::OdeGradientRealization;
+    use serde_json::{json, Value};
+
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let read = |name: &str| std::fs::read(root.join(name)).unwrap();
+    let package = load_model_package(&read("neural_hybrid_ode.model.json")).unwrap();
+    let plan = package.package.compile().unwrap();
+    let events = mantra_data::load_event_document(&read("neural_hybrid_ode.events.json")).unwrap();
+    let population = mantra_data::compile_event_document(&events.document).unwrap();
+    let mut policy = RuntimePolicy::default();
+    policy.generic_ode_solver.value_only = GenericOdeSolverMethod::Tsit45Jet;
+    policy.generic_ode_solver.first_order = GenericOdeSolverMethod::Tsit45Jet;
+    policy.execution.ode_gradient = OdeGradientRealization::CheckpointedAdjoint;
+    let run = |request: &Value, policy: &RuntimePolicy| {
+        let rules: VariationalPolicy = serde_json::from_value(request.clone()).unwrap();
+        let config = FitConfig {
+            population_objective: PopulationObjective::GaussianVariationalBound,
+            variational: Some(rules),
+            ..FitConfig::default()
+        };
+        fit_variational(&plan, &population, policy, &config)
+    };
+    let plain = |rate: f64| {
+        json!({"seed": 4, "family": {"kind": "structured"}, "draws": 2, "draw_rule": "fresh",
+            "schedule": {"kind": "joint", "optimizer": "adam"},
+            "posterior_optimizer": "natural_gradient",
+            "adam": {"learning_rate": rate, "final_learning_rate": rate},
+            "posterior_start": "prior", "iterations": 3, "gradient_tolerance": 1e-3,
+            "posterior_tolerance": 1e-5, "evaluation_draws": 4})
+    };
+    let mut encoder = plain(0.01);
+    encoder["amortization"] = json!({"observation_input": "typical_difference",
+        "reads_doses": true, "initial_sd": 0.1, "batch_subjects": 2,
+        "adam": {"learning_rate": 0.01, "final_learning_rate": 0.01},
+        "pretraining_iterations": 2, "warmup_iterations": 1, "gap_steps": 0});
+    for (name, request) in [
+        ("plain", plain(0.01)),
+        ("long steps", plain(40.0)),
+        ("encoder", encoder),
+    ] {
+        let alone = serde_json::to_string(&run(&request, &policy).unwrap()).unwrap();
+        for threads in [1, 4] {
+            let mut policy = policy.clone();
+            policy.num_threads = Some(threads);
+            let installed = Installed::new(Arc::new(HostSweeps::default()));
+            let found = installed.run(|| run(&request, &policy)).unwrap();
+            assert!(serde_json::to_string(&found).unwrap() == alone, "{name}");
+            let report = installed.report();
+            println!("{name}, {threads} threads: {report:?}");
+            assert!(report.solved > 0, "{name}");
+        }
+    }
+    let refusal = |request: &Value, policy: &RuntimePolicy| {
+        let installed = Installed::new(Arc::new(HostSweeps::default()));
+        let refused = installed.run(|| run(request, policy));
+        refused.unwrap_err().to_string()
+    };
+    let mut other = plain(0.01);
+    other["draw_rule"] = "fixed".into();
+    other["draws"] = 8.into();
+    other["schedule"] = json!({"kind": "profiled", "posterior_steps": 1});
+    let why = refusal(&other, &policy);
+    assert!(why.contains("`joint` schedule"), "{why}");
+    policy.execution.ode_gradient = OdeGradientRealization::Forward;
+    let why = refusal(&plain(0.01), &policy);
+    assert!(why.contains("`checkpointed_adjoint` route"), "{why}");
 }

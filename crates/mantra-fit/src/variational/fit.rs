@@ -810,7 +810,24 @@ fn fit_in_region(
         rules.draws,
         rules.draw_rule == DrawRule::Fixed,
     )?;
-    let gradient_route = objective.point(initial)?.route();
+    let gradient_route = {
+        let point = objective.point(initial)?;
+        point.check_batches()?;
+        // The closing draws are value solves.
+        mantra_engine::ode_batch::check(initial, &policy.generic_ode_solver)?;
+        if mantra_engine::ode_batch::is_installed()
+            && rules.amortization.is_none()
+            && !matches!(rules.schedule, VariationalSchedule::Joint { .. })
+        {
+            return Err(MantraError::Unsupported(
+                "a device takes the variational stage's gradients under the `joint` schedule or \
+                 with an encoder (`amortization`): the others search each subject's posterior by \
+                 itself"
+                    .into(),
+            ));
+        }
+        point.route()
+    };
     let coordinates = coordinates_of(initial)?;
     let prior = crate::population_prior::bound_for(
         config,

@@ -307,6 +307,9 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   second-order solves of at most 12 coordinates (#480: SAEM's scores and M-step, the Louis
   information's blocks): a workload asks only
   whether a back end is installed, to take the batched route, and no result depends on the answer.
+  `contracted_adjoint::batch::gradients` is the entry for gradients by the checkpointed adjoint
+  (#484: the variational bound's and its encoder's, `PopulationPoint::gradients_together`), whose
+  route the run must declare.
   A generation of a population search is one batch where its objective evaluates together
   (`SearchObjective::evaluate_together`, #480: the QSP residual cost); any other objective, and
   every search without a back end, scores a candidate at a time. Where it is faster is measured, not assumed

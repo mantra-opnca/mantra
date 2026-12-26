@@ -112,7 +112,10 @@ crates/
                        `ode.rs`, `ode_drive.h` and `ode_lanes.rs` are the explicit `generic_ode`
                        stepper around a generated right-hand side, `DeviceOdeSolver` its back end of
                        `mantra-engine`'s `ode_batch.rs` (`--device cuda`; `tests/installed.rs` holds
-                       each workload to the engine's bytes); `nvrtc.rs` finds the compiler of any
+                       each workload to the engine's bytes); `sweep.rs`, `sweep.h`, `gradient*.rs`
+                       and `gradient_drive.h` are the checkpointed adjoint's backward pass (#484,
+                       `tests/host_sweep.rs`, `tests/host_gradient.rs`);
+                       `nvrtc.rs` finds the compiler of any
                        toolkit from 11.0 on. `value.rs`, `value_drive.h` and `value_device.rs` (#480)
                        are the back end of `mantra-engine`'s `value_batch.rs`: whole items, random
                        effects in and the observation term out, over records uploaded once; a new

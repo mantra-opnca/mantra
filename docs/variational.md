@@ -35,7 +35,7 @@ The divergence is exact. The expectation is taken over reparameterized draws, `w
 | Posterior family | `family` | `mean_field`; `low_rank` with a `rank`; `structured` (full covariance by its Cholesky factor) |
 | Schedule | `schedule` | `joint`; `alternating`; `profiled` |
 | Optimizer and geometry | `schedule.optimizer`, `posterior_optimizer`, `population_optimizer` | L-BFGS, Adam, natural gradient |
-| Gradient route | runtime policy | `forward`, `network_reverse`, `checkpointed_adjoint` (`--ode-gradient`); reported as `gradient_route`. The first derivatives are all it reads, so the ODE method is `--generic-ode-solver-first-order` |
+| Gradient route | runtime policy | `forward`, `network_reverse`, `checkpointed_adjoint` (`--ode-gradient`); reported as `gradient_route`. `--device cuda` takes `checkpointed_adjoint` on an explicit pair (#484), with the same result. The first derivatives are all it reads, so the ODE method is `--generic-ode-solver-first-order` |
 
 - **`joint`** moves the shared parameters and every posterior at once: `lbfgs`, `adam` or
   `natural_gradient_adam`.

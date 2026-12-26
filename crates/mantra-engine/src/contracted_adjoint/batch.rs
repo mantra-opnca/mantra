@@ -11,7 +11,9 @@
 use super::*;
 use std::sync::{Arc, Mutex};
 
-use crate::ode_batch::{LaneEnd, OdeBatchBackend, OdeBatchOrder, OdeBatchProblem, OdeBatchReport};
+use crate::ode_batch::{
+    Installed, LaneEnd, OdeBatchBackend, OdeBatchOrder, OdeBatchProblem, OdeBatchReport,
+};
 use mantra_model::{SweepOp, SweepProgram};
 
 /// What an endpoint's records read.
@@ -27,7 +29,7 @@ pub enum SweepReadout {
 
 /// The equations and read-outs every lane of a batch sweeps. The walks' leaves stand by their
 /// places among a lane's: `fixed` fixed effects and covariates, then `random` random effects.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SweepProblem {
     /// The value solve that chooses the steps. An arm's leaves are the right-hand side's own.
     pub solve: OdeBatchProblem,
@@ -723,6 +725,70 @@ impl GradientBatch {
             .collect();
         report.seconds = [prepared, solved, lap()].map(|time| time.as_secs_f64());
         (results, report)
+    }
+}
+
+/// The items one turn of [`gradients`] lays out and holds.
+const ITEMS_AT_ONCE: usize = 1 << 13;
+
+fn installed_batch(
+    installed: &Installed,
+    plan: &ExecutableModelPlan,
+    solver: GenericOdeSolverPolicy,
+) -> Result<GradientBatch> {
+    GradientBatch::new(installed.backend(), plan, solver).map_err(|why| {
+        MantraError::Unsupported(format!(
+            "{} does not run this model's checkpointed adjoint: {why}",
+            installed.name()
+        ))
+    })
+}
+
+/// [`ExplicitAdjoint::observation_gradient`] of every item (see [`GradientBatch::evaluate`]) at the
+/// back end installed for the running work, or `None` where none is. `plan` is the items' own
+/// before their covariates are bound; one the back end has no form of is refused by name.
+pub fn gradients(
+    plan: &ExecutableModelPlan,
+    solver: GenericOdeSolverPolicy,
+    items: &[(&ExecutableModelPlan, &SubjectEvents, &[f64])],
+) -> Option<Result<Vec<Gradient>>> {
+    let installed = mantra_exec::context::<Installed>()?;
+    let batch = match installed_batch(&installed, plan, solver) {
+        Ok(batch) => batch,
+        Err(refusal) => return Some(Err(refusal)),
+    };
+    // The plan is another at every point of a fit, and its equations are the same.
+    let bare = &batch.adjoint.problem;
+    let known = |sweeps: &[(SweepProblem, Arc<SweepProblem>)]| {
+        sweeps.iter().position(|(problem, _)| problem == bare)
+    };
+    {
+        let sweeps = installed.sweeps.lock().expect("the sweeps");
+        if let Some(at) = known(&sweeps) {
+            *batch.problem.lock().expect("the batch's problem") = Arc::clone(&sweeps[at].1);
+        }
+    }
+    let mut results = Vec::with_capacity(items.len());
+    for turn in items.chunks(ITEMS_AT_ONCE) {
+        let (found, report) = batch.evaluate(turn);
+        installed.count(&report);
+        results.extend(found);
+    }
+    let met = batch.problem.lock().expect("the batch's problem").clone();
+    let mut sweeps = installed.sweeps.lock().expect("the sweeps");
+    match known(&sweeps) {
+        Some(at) => sweeps[at].1 = met,
+        None => sweeps.push((bare.clone(), met)),
+    }
+    Some(Ok(results))
+}
+
+/// Refuses by name, before any work, a plan or solver the installed back end has no backward pass
+/// for. Nothing is refused where none is installed.
+pub fn check(plan: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> Result<()> {
+    match mantra_exec::context::<Installed>() {
+        Some(installed) => installed_batch(&installed, plan, solver).map(|_| ()),
+        None => Ok(()),
     }
 }
 

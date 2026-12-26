@@ -104,7 +104,7 @@ impl OdeBatchOrder {
 }
 
 /// The equations every lane of a batch solves.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct OdeBatchProblem {
     /// The right-hand side, by what it computes: a solve of a plan with another tape is not this
     /// problem's.
@@ -1563,6 +1563,8 @@ pub struct Installed {
     backend: Arc<dyn OdeBatchBackend>,
     /// One batch per right-hand side, solver options and order: their arms are kept across calls.
     batches: Mutex<Vec<(BatchKey, Arc<OdeBatch>)>>,
+    /// Each gradient problem asked (issue #484), before it had arms and with those met so far.
+    pub(crate) sweeps: Mutex<Vec<(SweepProblem, Arc<SweepProblem>)>>,
     report: Mutex<OdeBatchReport>,
 }
 
@@ -1571,6 +1573,7 @@ impl Installed {
         Arc::new(Self {
             backend,
             batches: Mutex::default(),
+            sweeps: Mutex::default(),
             report: Mutex::default(),
         })
     }
@@ -1591,6 +1594,14 @@ impl Installed {
 
     pub fn report(&self) -> OdeBatchReport {
         self.report.lock().expect("the report").clone()
+    }
+
+    pub(crate) fn backend(&self) -> Arc<dyn OdeBatchBackend> {
+        Arc::clone(&self.backend)
+    }
+
+    pub(crate) fn count(&self, report: &OdeBatchReport) {
+        self.report.lock().expect("the report").add(report);
     }
 
     /// [`Self::batch`], its refusal named.
@@ -1674,7 +1685,7 @@ pub fn batched_of_order<R: Send>(
     for (at, turn_items) in items.chunks(turn.max(1)).enumerate() {
         let from = at * turn.max(1);
         let (found, report) = batch.evaluate(subjects, turn_items, |item| work(from + item));
-        installed.report.lock().expect("the report").add(&report);
+        installed.count(&report);
         results.extend(found);
     }
     Ok(results)

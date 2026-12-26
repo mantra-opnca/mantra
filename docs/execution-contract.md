@@ -448,8 +448,8 @@ generator (`check_optional_backends.py`).
 second-order, on the machine's first CUDA device. It is runtime policy, like `--threads`: the output is the same bytes.
 `off` is the default.
 
-- **What takes it.** `simulate`, `fit` with `importance-sampling`, `importance-em`, `npag`, `saem`
-  or `metropolis-gibbs`, `information --kind complete_data_louis`, and `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
+- **What takes it.** `simulate`, `fit` with `importance-sampling`, `importance-em`, `npag`, `saem`,
+  `variational` or `metropolis-gibbs`, `information --kind complete_data_louis`, and `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
   ahead in rounds, each on its own stream, and read in the particle's order), `qsp sensitivity` of
   a protocol output (not of a derived metric, and not a profile), and `qsp fit` with a population
   search of `WeightedResidualCost` (its candidates' scores; its local fits read derivatives and
@@ -489,6 +489,15 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   keeps its M-step on the threads. The chains of a sampler advance together, one proposal of each
   at a time: every chain reads its own streams in its own order, so no draw depends on the batch.
   `metropolis-gibbs` batches its subjects' sweeps, not its walks on the population coordinates.
+- **Gradients by one backward pass (issue #484).** The checkpointed adjoint's items are batched too
+  (`contracted_adjoint::batch`), for any number of parameters. The back end solves forward and keeps
+  each accepted step's start, the host scores the predictions, and the back end sweeps back over the
+  steps, all of it generated from the same walk as the engine's sweep. The kept steps stay on the
+  device, and lanes that outgrow the room for them are run again with more. `variational` takes it,
+  the plain bound under the `joint` schedule and the encoder's, with its closing draws as value
+  solves. It needs `--ode-gradient checkpointed_adjoint` and a first-order method `tsit45_jet` or
+  `vern7_jet`; another route or schedule is refused by name. It has not been timed on a device yet,
+  and `tests/host_gradient.rs` holds its source, compiled as C, and whole runs to the engine's bytes.
 - **Limits.** The value-only method must be `tsit45_jet` or `vern7_jet`: the default `bdf` is
   refused by name. So are delays, algebraic states, transit dosing, model events, processed values
   and the affine split. A covariate that steps within a subject is part of its schedule. A subject

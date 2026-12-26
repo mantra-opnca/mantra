@@ -85,6 +85,29 @@ impl Trainer<'_, '_> {
         batch
     }
 
+    /// The batch's terms at a device, where one is installed for the run: the encoder is read
+    /// first, and its own sweep then takes the terms from here.
+    fn terms_together(
+        &self,
+        plan: &ExecutableModelPlan,
+        encoder: Option<&AmortizedEncoder>,
+        batch: &[usize],
+    ) -> Result<Option<Vec<SubjectTerm>>> {
+        if !mantra_engine::ode_batch::is_installed() {
+            return Ok(None);
+        }
+        let inputs = &self.inputs;
+        let posteriors = encoder.map(|encoder| {
+            mantra_exec::map(Axis::Subject, batch, |&i| encoder.posterior(&inputs[i]))
+        });
+        let asked: Vec<_> = batch
+            .iter()
+            .enumerate()
+            .map(|(place, &i)| (i, posteriors.as_ref().map(|p| p[place].as_slice())))
+            .collect();
+        self.objective.terms_together(plan, &asked)
+    }
+
     /// The bound estimated from `batch` at `coordinates`, with both gradients. Without an encoder
     /// it is the observation term at the prior mean, the pretraining's objective.
     fn evaluate(
@@ -98,16 +121,24 @@ impl Trainer<'_, '_> {
         let objective = &*self.objective;
         let point = objective.point(&plan)?;
         let inputs = &self.inputs;
+        let together = self.terms_together(&plan, encoder, batch)?;
+        let places: Vec<usize> = (0..batch.len()).collect();
         let found: Vec<(SubjectTerm, Vec<f64>)> =
-            mantra_exec::try_map(Axis::Subject, batch, |&i| {
+            mantra_exec::try_map(Axis::Subject, &places, |&place| {
+                let i = batch[place];
                 let at = point.subject(&objective.population.subjects[i])?;
+                let term = |p: Option<&[f64]>| match (&together, p) {
+                    (Some(terms), _) => Ok(terms[place].clone()),
+                    (None, Some(p)) => objective.subject_term(&at, i, p),
+                    (None, None) => objective.typical_term(&at, i),
+                };
                 match encoder {
                     Some(encoder) => encoder.with_gradient(&inputs[i], |p| {
-                        let term = objective.subject_term(&at, i, p)?;
+                        let term = term(Some(p))?;
                         let by_posterior = term.posterior_gradient.clone();
                         Ok((term, by_posterior))
                     }),
-                    None => Ok((objective.typical_term(&at, i)?, Vec::new())),
+                    None => Ok((term(None)?, Vec::new())),
                 }
             })?;
         let order = objective.policy.execution.reduction();
