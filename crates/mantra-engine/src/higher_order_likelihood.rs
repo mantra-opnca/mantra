@@ -35,13 +35,15 @@ use mantra_types::{MantraError, Result};
 /// `likelihood_derivatives::gaussian_style_nll_sensitivities`'s formula (not its hand-derived
 /// partials).
 fn gaussian_dual<T: DualNumber>(r: T, v: T) -> Result<T> {
-    // The term `observation_nll` scores with (issue #480). The variances still part from it: here
-    // `sigma_prop^2 pred^2` is formed factor by factor, there `(sigma_prop pred)^2`, which rounds
-    // otherwise, so a proportional or combined term agrees with that one to rounding only.
-    match mantra_model::residual_law::gaussian_term(r, v) {
-        (term, false) => Ok(term),
-        (_, true) => Err(mantra_model::log_of_a_non_positive_value()),
-    }
+    // Not `residual_law::gaussian_term`, though the values agree to the bit: that one's logarithm is
+    // `DualNumber::log`, whose third and fourth outer derivatives are products where `log_owned`'s
+    // are `powi`, and a Laplace gradient reads their last bits (issue #480).
+    let log_term = v
+        .clone()
+        .scale_owned(2.0 * std::f64::consts::PI)
+        .log_owned()?;
+    let ratio = r.clone().multiply_owned(&r).divide_owned(&v);
+    Ok(log_term.add_owned(&ratio).scale_owned(0.5))
 }
 
 /// `nll = -ln(Phi(z))`, the censored/BLQ link shared by every residual kernel — the
@@ -425,5 +427,80 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// [`gaussian_dual`] as it was before issue #480 and must stay, written out.
+    fn owned_arithmetic<T: DualNumber>(r: &T, v: &T) -> T {
+        let log_term = v.clone().scale_owned(2.0 * std::f64::consts::PI);
+        let log_term = log_term.log_owned().unwrap();
+        let ratio = r.clone().multiply_owned(r).divide_owned(v);
+        log_term.add_owned(&ratio).scale_owned(0.5)
+    }
+
+    /// The bits of every entry: the value, `d1`, `d2`, `d3` and `d4`.
+    fn entry_bits(jet: &HigherOrderDual) -> Vec<u64> {
+        let mut entries = Vec::new();
+        jet.push_entries(&mut entries);
+        entries.into_iter().map(f64::to_bits).collect()
+    }
+
+    /// Issue #480: a Laplace gradient reads the last bits of the third and fourth derivatives, so
+    /// the term is held to its arithmetic in every entry, on both carriers production scores a
+    /// record over, and not in its value alone.
+    #[test]
+    fn the_gaussian_term_keeps_every_bit_of_every_derivative() {
+        use mantra_model::residual_law::gaussian_term;
+        use mantra_model::scaled::Scaled;
+
+        const N: usize = 3;
+        let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut uniform = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 11) as f64 / (1_u64 << 53) as f64
+        };
+        let mut jet = |value: f64, order: u8| {
+            let shape = HigherOrderDual::constant_through_order(0.0, N, order).shape();
+            let mut entries: Vec<f64> = (0..shape.entries())
+                .map(|_| 4.0 * uniform() - 2.0)
+                .collect();
+            entries[0] = value * (0.5 + uniform());
+            for i in 0..N {
+                for j in 0..i {
+                    entries[1 + N + i * N + j] = entries[1 + N + j * N + i];
+                }
+            }
+            assert!(entries.iter().all(|entry| *entry != 0.0));
+            HigherOrderDual::from_entries(&shape, &entries)
+        };
+        // Entries in which the term written over `JetAlgebra` differs.
+        let mut rerouted = 0;
+        for case in 0..400 {
+            let order = 3 + (case % 2) as u8;
+            let size = 2f64.powi(case % 21 - 10);
+            let (r, v) = (jet(size, order), jet(size, order));
+            let expected = entry_bits(&owned_arithmetic(&r, &v));
+            let found = gaussian_dual(r.clone(), v.clone()).unwrap();
+            assert_eq!(entry_bits(&found), expected, "case {case}");
+
+            let [scaled_r, scaled_v] = [&r, &v].map(|x| Scaled::from_plain(x.clone()));
+            let scaled = gaussian_dual(scaled_r.clone(), scaled_v.clone()).unwrap();
+            let scaled_expected = owned_arithmetic(&scaled_r, &scaled_v);
+            assert_eq!(scaled.exponent(), scaled_expected.exponent());
+            assert_eq!(
+                entry_bits(scaled.unit()),
+                entry_bits(scaled_expected.unit()),
+                "case {case}"
+            );
+
+            let (other, undefined) = gaussian_term(r, v);
+            assert!(!undefined);
+            let other = entry_bits(&other);
+            rerouted += other.iter().zip(&expected).filter(|(a, b)| a != b).count();
+            // The values agree, so a test of values alone passes on either.
+            assert_eq!(other[0], expected[0], "case {case}");
+        }
+        assert!(rerouted > 0, "the control");
     }
 }
