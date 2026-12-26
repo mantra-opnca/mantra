@@ -5,17 +5,18 @@
   88,
   480,
   481,
-  484
+  484,
+  485
  ],
  "tier": "X, research",
  "question": "For which workloads and sizes does `mantra --device cuda` finish sooner, end to end, than the same command on all of the same host's threads?",
- "seen_before_writing": "This is the second recorded run. The first (2026-12-25, code 679970c68), which this file and its report replace, was read in full. Exploratory runs of most added workloads were read at these or nearby sizes, on the same card and host: the banks, the held-out density, the posterior predictive simulation and the QSP commands on 2026-12-25 (code 4c0a4ffce); SAEM at 24 to 1,000 subjects, Gibbs, the variational bound and its encoder on 2026-12-25 and 2026-12-26. SIR at 300 subjects and surface banks at 30 and 300 were run for equal bytes, beside other work. On 2026-12-26 this study's own smoke mode was run whole on that card and host, and its cells `surface-bank` 256 x 64, `sir` 256 x 200 and `importance-em-second` 32 x 64 once each, to size them (code 8d56dc3f9); no cell was changed after it. SAEM, Gibbs and the variational cells were also run on a rented A100 on 2026-12-26 (code 8d56dc3f9), at up to 3,000 subjects. The cells were sized from all of these. The recorded run is a confirmation on declared cells, not a blind test.",
+ "seen_before_writing": "This is the second recorded run. The first (2026-12-25, code 679970c68), which this file and its report replace, was read in full. Exploratory runs of most added workloads were read at these or nearby sizes, on the same card and host: the banks, the held-out density, the posterior predictive simulation and the QSP commands on 2026-12-25 (code 4c0a4ffce); SAEM at 24 to 1,000 subjects, Gibbs, the variational bound and its encoder on 2026-12-25 and 2026-12-26. SIR at 300 subjects and surface banks at 30 and 300 were run for equal bytes, beside other work. On 2026-12-26 this study's own smoke mode was run whole on that card and host, and its cells `surface-bank` 256 x 64, `sir` 256 x 200 and `importance-em-second` 32 x 64 once each, to size them (code 8d56dc3f9); none of those cells was changed after it. The population searches (`cma-es`, `gage`, `multistart`, `ess`) were added after that smoke run and had no timing on any device: their equal bytes were held by a test of another model at 3 subjects, and their sizes come from processor runs on another machine. SAEM, Gibbs and the variational cells were also run on a rented A100 on 2026-12-26 (code 8d56dc3f9), at up to 3,000 subjects. The cells were sized from all of these. The recorded run is a confirmation on declared cells, not a blind test.",
  "arms": {
   "off": "the shipped binary's best host path: every thread, compiled kernel programs where they hold the bits",
   "cuda": "the same binary and command with `--device cuda`"
  },
  "host_rule": "Both arms run on one host, in fresh processes, one after the other, with nothing else started on it. Times from different hosts are never divided.",
- "stepper": "tsit45_jet in both arms, named for every order of solve the workload gives the device: values everywhere; second order too for `saem`, `metropolis-gibbs` and `importance-em-second`; first order for the variational workloads; every order for `sir` and `surface-bank`. The default stepper (bdf) is refused on the device, so no cell speaks for it.",
+ "stepper": "tsit45_jet in both arms, named for every order of solve the workload gives the device: values everywhere; second order too for `saem`, `metropolis-gibbs`, `importance-em-second` and the population searches; first order for the variational workloads; every order for `sir` and `surface-bank`. The default stepper (bdf) is refused on the device, so no cell speaks for it.",
  "build": "release profile (never the `heavy` one), at the committed revision the report names",
  "repeats": 2,
  "kept_time": "the faster of the repeats; every repeat is in the report",
@@ -492,6 +493,50 @@
      4
     ]
    ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "cma-es",
+   "cells": [
+    [
+     300,
+     9
+    ],
+    [
+     1000,
+     9
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "gage",
+   "cells": [
+    [
+     100,
+     20
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "multistart",
+   "cells": [
+    [
+     100,
+     16
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "ess",
+   "cells": [
+    [
+     100,
+     5
+    ]
+   ]
   }
  ],
  "smoke": [
@@ -734,6 +779,46 @@
      4
     ]
    ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "cma-es",
+   "cells": [
+    [
+     4,
+     9
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "gage",
+   "cells": [
+    [
+     4,
+     8
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "multistart",
+   "cells": [
+    [
+     4,
+     4
+    ]
+   ]
+  },
+  {
+   "case": "friberg-myelosuppression",
+   "workload": "ess",
+   "cells": [
+    [
+     4,
+     3
+    ]
+   ]
   }
  ],
  "training_batch": {
@@ -749,9 +834,18 @@
   "changed": "before the recorded run",
   "superseded": "The device now takes the M-step's second-order solves where their method is named. `importance-em` keeps the first run's command, which does not name it; `importance-em-second` is the same cells with it named, in both arms."
  },
+ "population_searches": {
+  "objective": "`LaplaceContinuous`: every candidate is a cold mode search of every subject. A generation is one batch on the device, which the engine splits past 8,192 searches: at 1,000 subjects 8 candidates, then 1.",
+  "coordinates": "The six structural parameters, each a factor of two either way; the rest held.",
+  "generation": "`cma-es`: 9, the tutorial's default for six coordinates. `gage`: 20. `multistart`: its 16 starts, all at once. `ess`: a reference set of 5, so 20 children. None was enlarged for the device.",
+  "budget": "Two generations for `cma-es` and `gage` (18 and 40 candidates), 16 starts, and 51 candidates for `ess` (26 to open, 20 children, up to 5 that go on past a better child). A search of use spends many times this.",
+  "local_fits": "`cma-es` and `gage` run none. `multistart` and `ess` must end in one: a single `rtr` fit from the best point, one iteration, on this machine's threads in both arms. `ess` runs none inside its search.",
+  "uncertainty": "Not computed (`--no-uncertainty`): it would run on the threads in both arms.",
+  "failures": "A candidate that fails is part of the search in both arms, and equal bytes cover the archive of every candidate, whose SHA-256 the output holds."
+ },
  "compiler": "12.9",
  "compiler_store": "NVRTC 12.9, the version the device names in every row. From 12.9 on it keeps what it compiled in the driver's store. The smoke mode runs first, by the same binary, with `CUDA_CACHE_PATH` at a new empty folder, and the full run then uses that folder: every kernel of a full cell is in it, or is compiled in that cell's first run.",
  "device_did_the_work": "A device arm that ended and solved no item on the device fails the study.",
- "size": "Items: subjects x draws, or candidates. For `sensitivity` the design's points, 8 x 2^draws; for `predictive` subjects x (256 / draws), draws being the thinning of 256 posterior draws; for `held-out` subjects x 256 x draws; for `saem` and `metropolis-gibbs` subjects x chains; for the variational workloads subjects x draws a step; for `sir` and `surface-bank` subjects x points. Sizes compare cells of one workload only: a chain is solved many times and a draw once.",
- "fixed_work": "`saem`, `metropolis-gibbs` and the variational workloads run a stated number of iterations (7; 20 sweeps a chain; 20 steps, 100 of the encoder's), far from convergence. They time an iteration's cost at a size, not a finished analysis."
+ "size": "Items: subjects x draws, or candidates. For `sensitivity` the design's points, 8 x 2^draws; for `predictive` subjects x (256 / draws), draws being the thinning of 256 posterior draws; for `held-out` subjects x 256 x draws; for `saem` and `metropolis-gibbs` subjects x chains; for the variational workloads subjects x draws a step; for `sir` and `surface-bank` subjects x points. For the population searches subjects x the candidates of a generation: for `ess` the ordered pairs of its reference set, draws x (draws - 1). Sizes compare cells of one workload only: a chain is solved many times and a draw once.",
+ "fixed_work": "`saem`, `metropolis-gibbs`, the variational workloads and the population searches run a stated number of iterations or candidates (7; 20 sweeps a chain; 20 steps, 100 of the encoder's; the searches' budgets are under `population_searches`), far from convergence. They time an iteration's cost at a size, not a finished analysis."
 }

@@ -87,6 +87,8 @@ def items(workload, subjects, draws):
         return subjects * kept // draws
     if workload == "held-out":
         return subjects * kept * draws
+    if workload == "ess":
+        return subjects * draws * (draws - 1)
     return subjects * draws
 
 
@@ -115,6 +117,38 @@ def variational(draws, encoder):
             "observation_input": "typical_difference", "reads_doses": True, "initial_sd": 0.1,
             "adam": adam, "pretraining_iterations": 0, "warmup_iterations": 0, "gap_steps": 0}
     return request
+
+
+def population_search(workload, model, draws):
+    """A stated number of candidates over the structural parameters, each a factor of two either
+    way, scored by `LaplaceContinuous`. `draws` is the generation; for `ess` the reference set, whose
+    ordered pairs are the generation. Local fits run only where the request must have one."""
+    stops = {"sigma_tolerance": 1e-6, "flat_window": 10, "flat_resolution": 1e-6,
+             "max_consecutive_refusals": 2}
+    polish = {"optimizer": "rtr", "representatives": 1, "alternative_optimum_tolerance": 0.01}
+    algorithm, evaluations, rest = {
+        "cma-es": ({"kind": "cma_es", "population": draws, "initial_step": 0.3,
+                    "initial_mean": "package_start", "restarts": {"kind": "none"}},
+                   2 * draws, {"stops": stops}),
+        "gage": ({"kind": "gage", "population": draws, "elite_fraction": 0.25,
+                  "max_parents": max(2, draws // 4), "archive_size": draws,
+                  "initial_population": "sobol", "include_package_start": True,
+                  "crossover": {"kind": "uniform", "split": 0.5},
+                  "mutation": {"kind": "random_reset", "per_gene_probability": 0.2},
+                  "engineering": {}}, 2 * draws, {"stops": stops}),
+        "multistart": ({"kind": "multistart", "starts": draws - 1, "include_package_start": True,
+                        "same_optimum_radius": 0.05}, draws, {"polish": polish}),
+        "ess": ({"kind": "ess", "refset_size": draws, "diverse_points": 5 * draws,
+                 "include_package_start": True, "go_beyond": True, "stagnation": 20,
+                 "proximity": 0.001}, 5 * draws + 1 + draws * draws,
+                {"inventory": {"cluster_radius": 0.05, "value_quantile": 0.05}, "polish": polish}),
+    }[workload]
+    source = json.loads(Path(model).read_text())["scientific_model"]
+    return {"schema_version": "mantra.global-search-request/v1alpha1", "algorithm": algorithm,
+            "coordinates": [{"label": f"log_{p['id']}", "range": {"offset": [-0.7, 0.7]}}
+                            for p in source["parameters"] if p.get("role") == "structural"],
+            "held": "package_values", "box_policy": {"kind": "reflect"},
+            "budget": {"evaluations": evaluations}, "seed": 485, **rest}
 
 
 def command(workload, model, events, draws, work):
@@ -166,6 +200,12 @@ def command(workload, model, events, draws, work):
                 "--population-objective", "gaussian-variational-bound", "--variational-request",
                 str(rules), "--ode-gradient",
                 "checkpointed_adjoint"] + solver("value-only", "first-order")
+    if workload in ("cma-es", "gage", "multistart", "ess"):
+        # One iteration for the local fit `multistart` and `ess` must end in.
+        rules.write_bytes(json.dumps(population_search(workload, model, draws)).encode())
+        return ["fit", model, events, "--no-uncertainty", "--optimizer", workload,
+                "--search-request", str(rules), "--max-iterations",
+                "1"] + solver("value-only", "second-order")
     if workload == "npag":
         effects = random_effects(json.loads(Path(model).read_text()))
         rules.write_bytes(json.dumps({
