@@ -9,12 +9,16 @@ use cudarc::driver::{
     ValidAsZeroBits,
 };
 use cudarc::nvrtc::Ptx;
+use mantra_engine::ode_batch::records::{LaneScore, OdeRecords, OdeScoring};
 use mantra_engine::ode_batch::{LaneStates, OdeBatchBackend, OdeBatchProblem, OdeLanes};
 use mantra_exec::split::Lap;
 use mantra_model::lanes::recorded::ScalarProgram;
 
 use crate::emit::{function_source, EmitRefusal, MATH};
-use crate::ode_lanes::{numbers_per_lane, pack, unpack, LaneState, Op, Packed};
+use crate::ode_lanes::{
+    numbers_per_lane, numbers_per_scored_lane, pack, pack_records, unpack, unpack_scores,
+    LaneState, Op, Packed, PackedRecords, Read,
+};
 
 /// Why the device did not run something. No result is read after one.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -228,6 +232,8 @@ impl Device {
 // SAFETY: both are `repr(C)` structs of numbers, laid out as `ode_drive.h` declares them.
 unsafe impl DeviceRepr for Op {}
 unsafe impl DeviceRepr for LaneState {}
+// SAFETY: as those, in `records.h`.
+unsafe impl DeviceRepr for Read {}
 
 /// The step attempts of one launch: a device that also draws the display stops a kernel that
 /// holds it for seconds.
@@ -235,8 +241,9 @@ const ATTEMPTS_PER_LAUNCH: i32 = 64;
 /// The numbers one batch holds on the device at most (2 GiB of them).
 const NUMBERS_PER_BATCH: usize = 1 << 28;
 
-/// What a run leaves of `Packed`'s lane states and saved numbers, and the state array.
-type Ended = (Vec<LaneState>, Vec<f64>, Vec<f64>);
+/// What a run leaves of `Packed`'s lane states and saved numbers, and its results: the state array,
+/// or the lanes' sums and the record each is at.
+type Ended = (Vec<LaneState>, Vec<f64>, Vec<f64>, Vec<i32>);
 
 /// The engine's batched `generic_ode` solves on a [`Device`]. A problem's kernel is compiled once
 /// and kept under its own text.
@@ -253,16 +260,37 @@ impl DeviceOdeSolver {
         }
     }
 
-    fn kernel(&self, problem: &OdeBatchProblem) -> Result<CudaFunction, DeviceError> {
-        let mut source = crate::ode::source(problem).map_err(DeviceError::Refused)?;
-        source.push_str(
+    /// The kernel of `problem`'s solves, with the records scored under `scoring`.
+    fn kernel(
+        &self,
+        problem: &OdeBatchProblem,
+        scoring: Option<&OdeScoring>,
+    ) -> Result<CudaFunction, DeviceError> {
+        let source = match scoring {
+            None => crate::ode::source(problem),
+            Some(scoring) => crate::ode::score_source(problem, scoring),
+        };
+        let mut source = source.map_err(DeviceError::Refused)?;
+        let (results, call) = match scoring {
+            None => (
+                "double *out",
+                "solve_lane(active[at], states, ops, ranges, times, schedule, leaf, saved, out, \
+                 stride, attempts)",
+            ),
+            Some(_) => (
+                "const Read *reads, const int *read_ranges, const int *table, \
+                 const double *read_leaf, const double *scales, double *sums, int *next",
+                "score_lane(active[at], states, ops, ranges, times, schedule, leaf, saved, reads, \
+                 read_ranges, table, read_leaf, scales, sums, next, stride, attempts)",
+            ),
+        };
+        source.push_str(&format!(
             "extern \"C\" __global__ void run(LaneState *states, const Op *ops, const int *ranges, \
-             const double *times, const int *schedule, double *leaf, double *saved, double *out, \
-             int stride, const int *active, int count, int attempts) {\n\
+             const double *times, const int *schedule, double *leaf, double *saved, {results}, \
+             int stride, const int *active, int count, int attempts) {{\n\
              int at = blockIdx.x * blockDim.x + threadIdx.x;\n\
-             if (at < count) solve_lane(active[at], states, ops, ranges, times, schedule, leaf, saved, \
-             out, stride, attempts);\n}\n",
-        );
+             if (at < count) {call};\n}}\n"
+        ));
         let mut kernels = self.kernels.lock().expect("the kernels");
         if let Some(kernel) = kernels.get(&source) {
             return Ok(kernel.clone());
@@ -286,6 +314,7 @@ impl DeviceOdeSolver {
         &self,
         kernel: &CudaFunction,
         packed: &Packed,
+        records: Option<&PackedRecords>,
         split: &mut Lap,
     ) -> Result<Ended, DeviceError> {
         let stream = &self.device.stream;
@@ -315,7 +344,31 @@ impl DeviceOdeSolver {
         let (ranges, schedule) = (whole(&packed.ranges)?, whole(&packed.schedule)?);
         let (times, leaves) = (up(&packed.times)?, up(&packed.leaves)?);
         let mut saved = up(&packed.saved)?;
+        let mut scored = match records {
+            None => None,
+            Some(records) => Some((
+                self.device.up(&records.reads)?,
+                self.device.up(&records.ranges)?,
+                self.device.up(&records.table)?,
+                self.device.up(&records.leaves)?,
+                self.device.up(&records.scales)?,
+                self.device.up(&records.sums)?,
+                self.device.up(&records.next)?,
+            )),
+        };
         self.lap(split, "device: copy up")?;
+        if let Some(records) = records {
+            split.count(
+                "device: bytes up",
+                size_of_val(&records.reads[..])
+                    + size_of_val(&records.ranges[..])
+                    + size_of_val(&records.table[..])
+                    + size_of_val(&records.leaves[..])
+                    + size_of_val(&records.scales[..])
+                    + size_of_val(&records.sums[..])
+                    + size_of_val(&records.next[..]),
+            );
+        }
         split.count(
             "device: bytes up",
             size_of_val(&packed.ops[..])
@@ -327,7 +380,11 @@ impl DeviceOdeSolver {
                 + size_of_val(&packed.saved[..]),
         );
         let mut out = stream
-            .alloc_zeros::<f64>(packed.out.max(1))
+            .alloc_zeros::<f64>(if records.is_some() {
+                1
+            } else {
+                packed.out.max(1)
+            })
             .map_err(|error| failed("allocating")(&error))?;
         self.lap(split, "device: allocate and zero")?;
         let stride = packed.lanes as i32;
@@ -347,8 +404,19 @@ impl DeviceOdeSolver {
                 .arg(&times)
                 .arg(&schedule)
                 .arg(&leaves)
-                .arg(&mut saved)
-                .arg(&mut out)
+                .arg(&mut saved);
+            match &mut scored {
+                None => launch.arg(&mut out),
+                Some((reads, ranges, table, leaves, scales, sums, next)) => launch
+                    .arg(reads)
+                    .arg(ranges)
+                    .arg(table)
+                    .arg(leaves)
+                    .arg(scales)
+                    .arg(sums)
+                    .arg(next),
+            };
+            launch
                 .arg(&stride)
                 .arg(&list)
                 .arg(&count)
@@ -373,18 +441,59 @@ impl DeviceOdeSolver {
             split.end("device: lane states down");
             split.count("device: bytes down", size_of_val(&ended[..]));
         }
-        let down = |numbers| {
-            stream
-                .clone_dtoh(numbers)
-                .map_err(|error| failed("copying outputs")(&error))
+        // A lane's saved state is read where it lacked a path, and beside the states' array.
+        let lacking = ended.iter().any(LaneState::lacks_a_path);
+        let saved = if records.is_none() || lacking {
+            self.device.down(&saved)?
+        } else {
+            Vec::new()
         };
-        let (saved, out) = (down(&saved)?, down(&out)?);
+        let (out, next) = match &scored {
+            None => (self.device.down(&out)?, Vec::new()),
+            Some((.., sums, next)) => (self.device.down(sums)?, self.device.down(next)?),
+        };
         split.end("device: copy down");
         split.count(
             "device: bytes down",
-            size_of_val(&saved[..]) + size_of_val(&out[..]),
+            size_of_val(&saved[..]) + size_of_val(&out[..]) + size_of_val(&next[..]),
         );
-        Ok((ended, saved, out))
+        Ok((ended, saved, out, next))
+    }
+
+    /// Runs every lane in turns the device holds; `take` reads what each turn left.
+    fn run_all<T>(
+        &self,
+        problem: &OdeBatchProblem,
+        lanes: &OdeLanes,
+        scoring: Option<(&OdeScoring, &OdeRecords)>,
+        take: impl Fn(std::ops::Range<usize>, Option<&PackedRecords>, Ended) -> Vec<T>,
+    ) -> Result<Vec<T>, DeviceError> {
+        self.device.bind()?;
+        let mut split = Lap::start();
+        let kernel = self.kernel(problem, scoring.map(|(scoring, _)| scoring))?;
+        // The first of a problem compiles, which `start_seconds` also counts.
+        split.end("device: source and kernel");
+        let count = lanes.schedule.len();
+        let numbers = match scoring {
+            None => numbers_per_lane(problem, lanes),
+            Some((scoring, _)) => {
+                numbers_per_scored_lane(problem) + scoring.leaves + 2 * scoring.endpoints.len()
+            }
+        };
+        let chunk = (NUMBERS_PER_BATCH / numbers).max(1);
+        let mut results = Vec::with_capacity(count);
+        for from in (0..count).step_by(chunk) {
+            let range = from..(from + chunk).min(count);
+            let packed = pack(problem, lanes, range.clone());
+            let records =
+                scoring.map(|(scoring, records)| pack_records(scoring, records, range.clone()));
+            split.end("device: pack");
+            let ended = self.run(&kernel, &packed, records.as_ref(), &mut split)?;
+            self.lap(&mut split, "device: free")?;
+            results.extend(take(range, records.as_ref(), ended));
+            split.end("device: unpack");
+        }
+        Ok(results)
     }
 }
 
@@ -403,27 +512,25 @@ impl OdeBatchBackend for DeviceOdeSolver {
         problem: &OdeBatchProblem,
         lanes: &OdeLanes,
     ) -> Result<Vec<LaneStates>, String> {
-        let bound = self.device.context.bind_to_thread();
-        bound.map_err(|error| failed("binding")(&error).to_string())?;
-        let mut split = Lap::start();
-        let kernel = self.kernel(problem).map_err(|error| error.to_string())?;
-        // The first of a problem compiles, which `start_seconds` also counts.
-        split.end("device: source and kernel");
-        let count = lanes.schedule.len();
-        let chunk = (NUMBERS_PER_BATCH / numbers_per_lane(problem, lanes)).max(1);
-        let mut results = Vec::with_capacity(count);
-        for from in (0..count).step_by(chunk) {
-            let range = from..(from + chunk).min(count);
-            let packed = pack(problem, lanes, range.clone());
-            split.end("device: pack");
-            let (states, saved, out) = self
-                .run(&kernel, &packed, &mut split)
-                .map_err(|error| error.to_string())?;
-            self.lap(&mut split, "device: free")
-                .map_err(|error| error.to_string())?;
-            results.extend(unpack(problem, lanes, range, &states, &saved, &out));
-            split.end("device: unpack");
-        }
-        Ok(results)
+        let take = |range, _: Option<&PackedRecords>, (states, saved, out, _): Ended| {
+            unpack(problem, lanes, range, &states, &saved, &out)
+        };
+        self.run_all(problem, lanes, None, take)
+            .map_err(|error| error.to_string())
+    }
+
+    fn score(
+        &self,
+        problem: &OdeBatchProblem,
+        scoring: &OdeScoring,
+        lanes: &OdeLanes,
+        records: &OdeRecords,
+    ) -> Result<Vec<LaneScore>, String> {
+        let take = |_, packed: Option<&PackedRecords>, (states, saved, sums, next): Ended| {
+            let packed = packed.expect("a scored run's records");
+            unpack_scores(problem, packed, &states, &saved, &sums, &next)
+        };
+        self.run_all(problem, lanes, Some((scoring, records)), take)
+            .map_err(|error| error.to_string())
     }
 }
