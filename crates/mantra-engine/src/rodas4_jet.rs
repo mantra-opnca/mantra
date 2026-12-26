@@ -858,12 +858,14 @@ fn build_jet_fd_jacobian<T: DualNumber, F: FnMut(&[T]) -> Vec<T>>(
 }
 
 /// [`build_jet_fd_jacobian`]'s entries on `pattern`, the columns of a group perturbed together, or
-/// `None` where an evaluation is not finite. Its other entries are zero.
-fn build_sparse_jet_fd_jacobian<T: StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
+/// `None` where an evaluation is not finite. Its other entries are zero. Before them, the
+/// right-hand side at `y` they are differences from.
+#[allow(clippy::type_complexity)]
+pub(crate) fn build_sparse_jet_fd_jacobian<T: StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
     rhs: &mut F,
     y: &[T],
     pattern: &JacobianPattern,
-) -> Option<Vec<SparseRow<T>>> {
+) -> Option<(Vec<T>, Vec<SparseRow<T>>)> {
     let (mut entries, mut buffer) = (Vec::new(), Vec::new());
     let mut finite = |f: &[T]| {
         f.iter().all(|jet| {
@@ -917,7 +919,8 @@ fn build_sparse_jet_fd_jacobian<T: StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
             .map(|entry| entry.expect("every column has a group"));
         columns.iter().copied().zip(entries).collect()
     });
-    Some(rows.collect())
+    let rows = rows.collect();
+    Some((f0, rows))
 }
 
 /// `W = I/(gamma*dt) - J` built from a jet-valued Jacobian, entrywise — the jet analogue of
@@ -1077,6 +1080,72 @@ pub(crate) trait StageLinearSolve: DualNumber + crate::explicit_flat::FlatJet {
     fn solve_stage(factored: &Self::Factored, r: &mut [Self]) -> Result<()>;
 }
 
+/// How a step's stage matrix `W = I/(gamma dt) - J` is made and solved: all that a method on this
+/// module's tableau, step control and record timeline may do in its own way.
+pub(crate) trait StageMatrix<T> {
+    /// What the method's failures call it.
+    const NAME: &'static str;
+    /// Factors `W` at `y` for a step of `dt`, `rhs` being the right-hand side at the step's start.
+    /// It hands back `rhs(y)` where it has it; the stepper evaluates it otherwise.
+    fn factor<F: FnMut(&[T]) -> Vec<T>>(
+        &mut self,
+        rhs: &mut F,
+        y: &[T],
+        dt: f64,
+    ) -> Result<Option<Vec<T>>>;
+    /// `W x = r`, `x` in the place of `r`.
+    fn solve(&mut self, r: &mut [T]) -> Result<()>;
+    /// The Jacobians differenced over `attempts` step attempts.
+    fn jacobians(&self, attempts: u64) -> u64 {
+        attempts
+    }
+}
+
+/// `rodas4_jet`'s: a Jacobian at every attempt, eliminated with row exchanges ([`JetLu`], or over
+/// `pattern` where it is given).
+pub(crate) struct Exchanging<'a, T: StageLinearSolve> {
+    pattern: Option<&'a JacobianPattern>,
+    factored: Option<T::Factored>,
+}
+
+impl<'a, T: StageLinearSolve> Exchanging<'a, T> {
+    pub(crate) fn over(pattern: Option<&'a JacobianPattern>) -> Self {
+        Self {
+            pattern,
+            factored: None,
+        }
+    }
+}
+
+impl<T: StageLinearSolve> StageMatrix<T> for Exchanging<'_, T> {
+    const NAME: &'static str = "rodas4_jet";
+
+    fn factor<F: FnMut(&[T]) -> Vec<T>>(
+        &mut self,
+        rhs: &mut F,
+        y: &[T],
+        dt: f64,
+    ) -> Result<Option<Vec<T>>> {
+        let sparse = self
+            .pattern
+            .and_then(|pattern| build_sparse_jet_fd_jacobian(rhs, y, pattern));
+        self.factored = Some(match sparse {
+            Some((_, jacobian)) => {
+                T::factor_sparse_stage(build_sparse_jet_stage_matrix(jacobian, dt, RODAS4.gamma))?
+            }
+            None => {
+                let jacobian = build_jet_fd_jacobian(rhs, y, y.len());
+                T::factor_stage(build_jet_stage_matrix(&jacobian, dt, RODAS4.gamma))?
+            }
+        });
+        Ok(None)
+    }
+
+    fn solve(&mut self, r: &mut [T]) -> Result<()> {
+        T::solve_stage(self.factored.as_ref().expect("a factored stage matrix"), r)
+    }
+}
+
 /// [`JetLu`] over every column, or over the nonzero ones.
 pub(crate) enum JetFactor<T: DualNumber> {
     Dense(JetLu<T>),
@@ -1219,7 +1288,7 @@ impl<T: DualNumber> AcceptedJetStep<T> {
 /// minus the `physical_stride`/`physical_count` split — every entry of `y` is a physical
 /// compartment here, so the RMS error norm always runs over every entry.
 #[allow(clippy::too_many_arguments)]
-fn rodas4_jet_stages<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Vec<T>>(
+fn rodas4_jet_stages<T: DualNumber, F: FnMut(&[T], f64) -> Vec<T>, M: StageMatrix<T>>(
     rhs: &mut F,
     y: &[T],
     t: f64,
@@ -1227,22 +1296,13 @@ fn rodas4_jet_stages<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Ve
     rtol: f64,
     atol: &[f64],
     non_autonomous: bool,
-    pattern: Option<&JacobianPattern>,
+    matrix: &mut M,
 ) -> Result<(Vec<T>, Vec<Vec<T>>, f64)> {
     let n = y.len();
-    let sparse = pattern
-        .and_then(|pattern| build_sparse_jet_fd_jacobian(&mut |v: &[T]| rhs(v, t), y, pattern));
-    let factored = match sparse {
-        Some(jacobian) => {
-            T::factor_sparse_stage(build_sparse_jet_stage_matrix(jacobian, dt, RODAS4.gamma))?
-        }
-        None => {
-            let jacobian = build_jet_fd_jacobian(&mut |v: &[T]| rhs(v, t), y, n);
-            T::factor_stage(build_jet_stage_matrix(&jacobian, dt, RODAS4.gamma))?
-        }
+    let f0 = match matrix.factor(&mut |v: &[T]| rhs(v, t), y, dt)? {
+        Some(f0) => f0,
+        None => rhs(y, t),
     };
-
-    let f0 = rhs(y, t);
     // `f_t` for a non-autonomous run (issue #303), the one-sided second-order difference of
     // `rodas4.rs`'s `rodas4_stages`.
     let f_t: Option<Vec<T>> = non_autonomous.then(|| {
@@ -1297,7 +1357,7 @@ fn rodas4_jet_stages<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Ve
                 }
             }
         }
-        T::solve_stage(&factored, &mut stage_rhs)?;
+        matrix.solve(&mut stage_rhs)?;
         stages.push(stage_rhs);
     }
 
@@ -1323,7 +1383,7 @@ fn rodas4_jet_stages<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Ve
 /// Drives one accept/reject-controlled step, jet analogue of `rodas4.rs`'s `attempt_step`
 /// (identical Hairer & Wanner I-controller, same `MIN_RELATIVE_STEP`/budget conventions).
 #[allow(clippy::too_many_arguments)]
-fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Vec<T>>(
+fn attempt_jet_step<T: DualNumber, F: FnMut(&[T], f64) -> Vec<T>, M: StageMatrix<T>>(
     rhs: &mut F,
     y: &[T],
     t: f64,
@@ -1334,7 +1394,7 @@ fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Vec
     rejects_budget: &mut usize,
     rejected_attempts: &mut u64,
     non_autonomous: bool,
-    pattern: Option<&JacobianPattern>,
+    matrix: &mut M,
 ) -> Result<AcceptedJetStep<T>> {
     let min_dt = (t_stop - t) * MIN_RELATIVE_STEP;
     let mut dt = dt_guess.min(t_stop - t);
@@ -1343,14 +1403,15 @@ fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Vec
             return Err(MantraError::OdeSolverFailure {
                 kind: OdeSolverFailureKind::MinimumStepSizeReached,
                 message: format!(
-                    "rodas4_jet step size underflowed below {min_dt:e} at t={t} without an \
+                    "{} step size underflowed below {min_dt:e} at t={t} without an \
                      acceptable local error{}",
+                    M::NAME,
                     crate::ode::algebraic_note()
                 ),
             });
         }
         let (y_new, stages, err_norm) =
-            rodas4_jet_stages(rhs, y, t, dt, rtol, atol, non_autonomous, pattern)?;
+            rodas4_jet_stages(rhs, y, t, dt, rtol, atol, non_autonomous, matrix)?;
         let err_norm = crate::step_trace::error_norm(err_norm);
 
         // A non-finite norm is a rejection at the controller's largest shrink, as in `rodas4.rs`'s
@@ -1380,8 +1441,9 @@ fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Vec
             return Err(MantraError::OdeSolverFailure {
                 kind: OdeSolverFailureKind::NonlinearSolverDiverged,
                 message: format!(
-                    "rodas4_jet exceeded its per-solve rejected-step budget at t={t} (last \
+                    "{} exceeded its per-solve rejected-step budget at t={t} (last \
                      weighted error norm {err_norm:e}){}",
+                    M::NAME,
                     crate::ode::algebraic_note()
                 ),
             });
@@ -1411,6 +1473,7 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
     solve_order: telemetry::SolveOrder,
     budget: usize,
 ) -> Result<Vec<Vec<T>>> {
+    let pattern = JacobianPattern::of(plan, compartments.len());
     drive_with_program(
         plan,
         compartments,
@@ -1427,6 +1490,7 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
         budget,
         None,
         None,
+        &mut Exchanging::over(pattern.as_ref()),
     )
 }
 
@@ -1452,7 +1516,46 @@ pub(crate) fn drive_values(
     budget: usize,
     dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<Vec<f64>>> {
-    type Value = FirstOrderFixed<0>;
+    let pattern = JacobianPattern::of(plan, compartments.len());
+    drive_values_by(
+        plan,
+        compartments,
+        fixed,
+        random,
+        continuous,
+        infusion_rates,
+        y0,
+        base_time,
+        targets,
+        rtol,
+        atol,
+        budget,
+        dense,
+        &mut Exchanging::over(pattern.as_ref()),
+    )
+}
+
+/// The value-only solve's carrier: a number.
+pub(crate) type Value = FirstOrderFixed<0>;
+
+/// [`drive_values`] with its stage matrices made and solved by `matrix`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn drive_values_by<M: StageMatrix<Value>>(
+    plan: &ExecutableModelPlan,
+    compartments: &[SemanticId],
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    infusion_rates: &[f64],
+    y0: &[ForwardValue],
+    base_time: f64,
+    targets: &[f64],
+    rtol: f64,
+    atol: &[f64],
+    budget: usize,
+    dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
+    matrix: &mut M,
+) -> Result<Vec<Vec<f64>>> {
     let value = |jet: &ForwardValue| Value::constant(jet.value, 0);
     let values = |map: &BTreeMap<SemanticId, ForwardValue>| -> BTreeMap<SemanticId, Value> {
         map.iter()
@@ -1485,6 +1588,7 @@ pub(crate) fn drive_values(
         budget,
         program,
         dense,
+        matrix,
     )?;
     Ok(states
         .into_iter()
@@ -1514,6 +1618,7 @@ pub(crate) fn drive_higher_order(
 ) -> Result<Vec<Vec<HigherOrderDual>>> {
     let program = HigherOrderProgram::for_plan(plan, fixed, random, continuous)
         .map(|program| -> Box<dyn RhsProgram<_>> { Box::new(program) });
+    let pattern = JacobianPattern::of(plan, compartments.len());
     drive_with_program(
         plan,
         compartments,
@@ -1530,11 +1635,12 @@ pub(crate) fn drive_higher_order(
         budget,
         program,
         None,
+        &mut Exchanging::over(pattern.as_ref()),
     )
 }
 
 #[allow(clippy::too_many_arguments)]
-fn drive_with_program<T: DualNumber + StageLinearSolve>(
+fn drive_with_program<T: DualNumber, M: StageMatrix<T>>(
     plan: &ExecutableModelPlan,
     compartments: &[SemanticId],
     fixed: &BTreeMap<SemanticId, T>,
@@ -1550,6 +1656,7 @@ fn drive_with_program<T: DualNumber + StageLinearSolve>(
     budget: usize,
     program: Option<Box<dyn RhsProgram<T>>>,
     mut dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
+    matrix: &mut M,
 ) -> Result<Vec<Vec<T>>> {
     if targets.is_empty() {
         return Ok(Vec::new());
@@ -1591,7 +1698,6 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
 
     let leaves = JetRhsLeaves::resolve(plan, compartments, fixed, random, continuous)
         .map(|leaves| leaves.with_program(program));
-    let pattern = JacobianPattern::of(plan, n);
     let mut scratch: Vec<T> = Vec::new();
     let mut rhs_evaluations: u64 = 0;
     let mut rhs = |y: &[T], t: f64| -> Vec<T> {
@@ -1640,8 +1746,9 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
                 return Err(MantraError::OdeSolverFailure {
                     kind: OdeSolverFailureKind::StepBudgetExceeded,
                     message: format!(
-                        "rodas4_jet solve exceeded the {budget}-step budget without \
+                        "{} solve exceeded the {budget}-step budget without \
                          reaching the target time{}",
+                        M::NAME,
                         crate::ode::algebraic_note()
                     ),
                 });
@@ -1658,7 +1765,7 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
                 &mut rejects_budget,
                 &mut rejected_attempts,
                 non_autonomous,
-                pattern.as_ref(),
+                &mut *matrix,
             )?;
             dt_guess = step.next_dt;
             t = step.t_start + step.dt;
@@ -1707,8 +1814,8 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
     };
     let result = steps();
 
-    // Recorded whether the run finished or failed (issue #14): one forward-differenced Jacobian,
-    // one factorization and one back-solve per stage on every attempt.
+    // Recorded whether the run finished or failed (issue #14): one factorization and one back-solve
+    // per stage on every attempt, and the Jacobians the stage matrix was differenced from.
     let attempts = accepted_steps + rejected_attempts;
     telemetry::record_segment_solve(
         solve_order,
@@ -1723,7 +1830,7 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
             linear_solver_setups_from_convergence_fail: 0,
             linear_solver_setups_from_error_test_fail: rejected_attempts,
             rhs_evaluations,
-            jacobian_evaluations: attempts,
+            jacobian_evaluations: matrix.jacobians(attempts),
             jacobian_products: 0,
             back_solves: attempts * STAGES as u64,
             domain_rollbacks: 0,
@@ -2067,7 +2174,7 @@ mod tests {
             &mut rejects_budget,
             &mut rejected_attempts,
             false,
-            None,
+            &mut Exchanging::over(None),
         )
         .expect_err("persistently non-finite trial state should fail, not hang or panic");
         match err {
@@ -2109,7 +2216,7 @@ mod tests {
             &mut rejects_budget,
             &mut rejected_attempts,
             false,
-            None,
+            &mut Exchanging::over(None),
         )
         .expect("a transient non-finite trial is a rejection, not a failure");
         assert!(rejected_attempts >= 1);
@@ -2161,9 +2268,17 @@ mod tests {
             };
             let atol = vec![1e-10; n];
             let mut run = |pattern| {
-                let (y, stages, norm) =
-                    rodas4_jet_stages(&mut rhs, &y, 0.0, 0.01, 1e-8, &atol, false, pattern)
-                        .unwrap();
+                let (y, stages, norm) = rodas4_jet_stages(
+                    &mut rhs,
+                    &y,
+                    0.0,
+                    0.01,
+                    1e-8,
+                    &atol,
+                    false,
+                    &mut Exchanging::over(pattern),
+                )
+                .unwrap();
                 let mut bits = vec![norm.to_bits()];
                 for jet in y.iter().chain(stages.iter().flatten()) {
                     let mut entries = vec![0.0; T::shape_entries(&jet.flat_shape())];
@@ -2212,7 +2327,7 @@ mod tests {
                     &mut budget,
                     &mut rejected,
                     false,
-                    pattern,
+                    &mut Exchanging::over(pattern),
                 )
                 .expect_err("a singular stage matrix");
                 assert!(
