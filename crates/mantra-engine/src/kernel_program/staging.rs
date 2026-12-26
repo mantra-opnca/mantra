@@ -14,6 +14,8 @@
 //! (`kernel_steps::one_compartment::GapMemo`); this is that reuse, found from the program and
 //! not written by hand, so it holds for any recorded step.
 
+use std::collections::HashMap;
+
 use mantra_model::lanes::recorded::{ScalarOp, ScalarProgram};
 
 /// A program split by [`stage`].
@@ -102,6 +104,79 @@ fn with_operands(op: &ScalarOp, to: impl Fn(u32) -> u32) -> ScalarOp {
             when_set: to(when_set),
             otherwise: to(otherwise),
         },
+    }
+}
+
+/// `program` with every operation written once and none that nothing reads (issue #483): an
+/// operation on the operands of an earlier one of its kind is that one, and gives its bits. The
+/// guards stay, each once, so it answers and stops exactly where `program` does.
+pub(crate) fn compact(program: &ScalarProgram) -> ScalarProgram {
+    let mut known = HashMap::new();
+    let mut ops: Vec<ScalarOp> = Vec::new();
+    let mut at: Vec<u32> = Vec::with_capacity(program.ops.len());
+    for op in &program.ops {
+        let op = with_operands(op, |operand| at[operand as usize]);
+        // What tells it from another of its kind on the same operands.
+        let own = match op {
+            ScalarOp::Input(index) => u64::from(index),
+            ScalarOp::Const(value) => value.to_bits(),
+            ScalarOp::MaskConst(truth)
+            | ScalarOp::Guard {
+                expected: truth, ..
+            } => u64::from(truth),
+            ScalarOp::Host { function, .. } => u64::from(function.code()),
+            ScalarOp::HostTest { test, .. } => u64::from(test.code()),
+            ScalarOp::Add(..)
+            | ScalarOp::Sub(..)
+            | ScalarOp::Mul(..)
+            | ScalarOp::Div(..)
+            | ScalarOp::Neg(_)
+            | ScalarOp::Exp(_)
+            | ScalarOp::Ln(_)
+            | ScalarOp::Squared(_)
+            | ScalarOp::Abs(_)
+            | ScalarOp::Select { .. }
+            | ScalarOp::Less(..)
+            | ScalarOp::AtMost(..)
+            | ScalarOp::Equals(..)
+            | ScalarOp::IsFinite(_)
+            | ScalarOp::IsPositiveZero(_)
+            | ScalarOp::And(..)
+            | ScalarOp::Or(..)
+            | ScalarOp::Not(_) => 0,
+        };
+        let key = (std::mem::discriminant(&op), operands(&op).0, own);
+        at.push(*known.entry(key).or_insert_with(|| {
+            ops.push(op);
+            ops.len() as u32 - 1
+        }));
+    }
+    let outputs = program.outputs.iter().map(|&output| at[output as usize]);
+    let outputs: Vec<u32> = outputs.collect();
+
+    let mut read = vec![false; ops.len()];
+    for &output in &outputs {
+        read[output as usize] = true;
+    }
+    for (at, op) in ops.iter().enumerate().rev() {
+        if read[at] || matches!(op, ScalarOp::Guard { .. }) {
+            read[at] = true;
+            let (operands, count) = operands(op);
+            for &operand in &operands[..count] {
+                read[operand as usize] = true;
+            }
+        }
+    }
+    let mut kept = Vec::new();
+    let mut place = vec![u32::MAX; ops.len()];
+    for (at, op) in ops.iter().enumerate().filter(|(at, _)| read[*at]) {
+        place[at] = kept.len() as u32;
+        kept.push(with_operands(op, |operand| place[operand as usize]));
+    }
+    ScalarProgram {
+        inputs: program.inputs,
+        ops: kept,
+        outputs: outputs.iter().map(|&at| place[at as usize]).collect(),
     }
 }
 
@@ -397,6 +472,63 @@ mod tests {
             held >= 30 && stopped >= 30,
             "{held} held, {stopped} stopped"
         );
+    }
+
+    /// A compacted program answers and stops where the program does, with its bits. An operation
+    /// is merged with its twin alone: not with one on the same operands in the other order, one of
+    /// another kind, `-0.0` with `0.0`, or two guards that expect opposite answers.
+    #[test]
+    fn a_compacted_program_is_the_program_written_once() {
+        use mantra_model::lanes::recorded::{record, Recorded};
+        use mantra_model::lanes::{LaneMask, LaneScalar};
+        let source = |at: &[Recorded]| {
+            let (x, y) = (at[0], at[1]);
+            let _unread = (x * y).exp();
+            let twice = (x - y).exp() + (x - y).exp();
+            let zeros = (x - x) * Recorded::splat(-1.0) + Recorded::splat(-0.0);
+            if x.less_than(y).all() {
+                return vec![x, x, x];
+            }
+            let backwards = if y.less_than(x).all() { y - x } else { x };
+            vec![twice, backwards, zeros + Recorded::splat(0.0) * x]
+        };
+        let (program, _) = record(&[3.0, 1.0], source).unwrap();
+        let compacted = compact(&program);
+        let exponentials = |program: &ScalarProgram| {
+            let ops = program.ops.iter();
+            ops.filter(|op| matches!(op, ScalarOp::Exp(_))).count()
+        };
+        assert_eq!((exponentials(&program), exponentials(&compacted)), (3, 1));
+        assert_eq!(program.guards(), compacted.guards());
+        let mut scratch = ScalarScratch::default();
+        for at in [
+            [3.0, 1.0],
+            [-0.0, -5.0],
+            [1.0, 3.0],
+            [2.0, 2.0],
+            [f64::NAN, 1.0],
+        ] {
+            let (mut whole, mut once) = ([0.0; 3], [0.0; 3]);
+            let held = program.evaluate(&at, &mut whole, &mut scratch);
+            assert_eq!(
+                held,
+                compacted.evaluate(&at, &mut once, &mut scratch),
+                "{at:?}"
+            );
+            if held {
+                assert_eq!(bits(&whole), bits(&once), "{at:?}");
+            }
+        }
+
+        let steps = OneCompartmentStep::new(StepOrder::Second(3), true).unwrap();
+        let (values, interval) = ARMS[0];
+        let at = inputs(&steps, true, values, interval, 3);
+        let (program, recorded) = steps.record(&at).unwrap();
+        let compacted = compact(&program);
+        assert!(compacted.ops.len() < program.ops.len());
+        let mut once = vec![0.0; recorded.len()];
+        assert!(compacted.evaluate(&at, &mut once, &mut scratch));
+        assert_eq!(bits(&recorded), bits(&once));
     }
 
     /// Whatever inputs are named early, the pair is the program. Staging by a rule that put an

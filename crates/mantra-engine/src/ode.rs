@@ -5368,7 +5368,7 @@ fn jet_value_run(
             &atol,
             tolerances.step_budget,
             watch,
-            &mut crate::rodas4_static::FixedOrder::new(&ode.jacobian_pattern),
+            &mut crate::rodas4_static::FixedOrder::new(plan, &ode.jacobian_pattern),
         );
     }
     let Some(pair) = crate::tsit45_jet::ExplicitPair::of(method) else {

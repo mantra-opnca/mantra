@@ -6,26 +6,31 @@
 //! list of operations, which is what a program compiled once, and many solves run together, need.
 //! [`Elimination::factor`] and [`Elimination::solve`] are written once over
 //! [`LaneScalar`]: run on `f64`, or recorded as two [`ScalarProgram`]s a back end compiles, to the
-//! same bits. It is the reference for a device's form, not a faster processor method: without a
-//! device it was slower than `bdf` on every system measured (`docs/execution-contract.md`).
+//! same bits. Where programs are in force the whole step is one recorded source
+//! ([`whole_step`]), and this form is its reference. Both are the reference for a device's form,
+//! not a faster processor method: without a device it was slower than `bdf` on most systems
+//! measured (`docs/execution-contract.md`).
 //!
 //! A fixed order can meet a pivot an exchange would have avoided. Each pivot is tested
 //! ([`PIVOT_FLOOR`]); one that fails ends the solve by name, and `bdf` then solves it from its
 //! start, as the method declares (`ode.rs`, `solve_static_order`).
 
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock, TryLockError};
 
 use mantra_model::lanes::recorded::{record, Recorded, ScalarProgram};
 use mantra_model::lanes::{LaneMask, LaneScalar};
-use mantra_model::DualNumber;
+use mantra_model::{DualNumber, ExecutableModelPlan, TapeIdentity};
 use mantra_types::{MantraError, OdeSolverFailureKind, Result};
 
 use crate::kernel_program::compiled::{ProgramBackend, RunnableProgram};
-use crate::rodas4::RODAS4;
-use crate::rodas4_jet::{build_sparse_jet_fd_jacobian, StageMatrix, Value};
+use crate::rodas4::{RODAS4, STAGES};
+use crate::rodas4_jet::{build_sparse_jet_fd_jacobian, JetRhsLeaves, StageMatrix, Value};
 use crate::rodas4_jet_sparse::JacobianPattern;
+
+mod whole_step;
+use whole_step::{StepPrograms, WholeStep};
 
 /// The states each state's derivative reads, its own among them, increasing.
 pub(crate) type Rows = Arc<[Box<[usize]>]>;
@@ -306,6 +311,9 @@ pub(crate) struct EliminationPrograms {
     made: OnceLock<Option<[Box<dyn RunnableProgram>; 2]>>,
     /// Held by the one solve that is compiling; only ever tried, never waited for.
     recording: Mutex<()>,
+    /// The whole step's, by the tape and the compartment of each state leaf.
+    #[allow(clippy::type_complexity)]
+    steps: Mutex<HashMap<(TapeIdentity, Vec<usize>), Arc<StepPrograms>>>,
 }
 
 impl EliminationPrograms {
@@ -355,8 +363,13 @@ fn elimination(rows: &Rows) -> Arc<Elimination> {
 }
 
 /// The stage matrices of one solve in the fixed order.
-pub(crate) struct FixedOrder {
+pub(crate) struct FixedOrder<'p> {
+    plan: &'p ExecutableModelPlan,
     elimination: Arc<Elimination>,
+    /// The whole step as programs, where a drive began that may take them.
+    whole: Option<WholeStep<'p>>,
+    /// The right-hand side's evaluations inside them.
+    evaluations: u64,
     programs: Option<(Arc<EliminationPrograms>, Arc<dyn ProgramBackend>)>,
     /// The state the Jacobian below was differenced at, its entries row by row then the shift, and
     /// the right-hand side there: a step rejected and tried again begins at the same state.
@@ -370,11 +383,14 @@ pub(crate) struct FixedOrder {
     room: Vec<f64>,
 }
 
-impl FixedOrder {
-    /// For a right-hand side of the state alone, whose Jacobian's pattern is `rows`.
-    pub(crate) fn new(rows: &Rows) -> Self {
+impl<'p> FixedOrder<'p> {
+    /// For `plan`'s right-hand side, of the state alone, whose Jacobian's pattern is `rows`.
+    pub(crate) fn new(plan: &'p ExecutableModelPlan, rows: &Rows) -> Self {
         let elimination = elimination(rows);
         Self {
+            plan,
+            whole: None,
+            evaluations: 0,
             programs: crate::kernel_program::tape_program::elimination_programs(rows),
             at: Vec::new(),
             entries: Vec::new(),
@@ -386,6 +402,12 @@ impl FixedOrder {
             elimination,
         }
     }
+
+    /// Whether the Jacobian in hand was differenced at `y`.
+    fn holds(&self, y: &[Value]) -> bool {
+        let mut pairs = self.at.iter().zip(y);
+        self.at.len() == y.len() && pairs.all(|(a, b)| a.to_bits() == b.value().to_bits())
+    }
 }
 
 fn refused(message: String) -> MantraError {
@@ -395,7 +417,7 @@ fn refused(message: String) -> MantraError {
     }
 }
 
-impl StageMatrix<Value> for FixedOrder {
+impl StageMatrix<Value> for FixedOrder<'_> {
     const NAME: &'static str = "rodas4_static_bdf";
 
     fn factor<F: FnMut(&[Value]) -> Vec<Value>>(
@@ -404,11 +426,7 @@ impl StageMatrix<Value> for FixedOrder {
         y: &[Value],
         dt: f64,
     ) -> Result<Option<Vec<Value>>> {
-        let same = |at: &[f64]| {
-            let mut pairs = at.iter().zip(y);
-            at.len() == y.len() && pairs.all(|(a, b)| a.to_bits() == b.value().to_bits())
-        };
-        if self.entries.is_empty() || !same(&self.at) {
+        if self.entries.is_empty() || !self.holds(y) {
             self.jacobians += 1;
             self.entries.clear();
             let Some((f0, rows)) = build_sparse_jet_fd_jacobian(rhs, y, &self.elimination.jacobian)
@@ -479,6 +497,98 @@ impl StageMatrix<Value> for FixedOrder {
 
     fn jacobians(&self, _attempts: u64) -> u64 {
         self.jacobians
+    }
+
+    fn begin(
+        &mut self,
+        leaves: &JetRhsLeaves<Value>,
+        infusion_rates: &[f64],
+        rtol: f64,
+        atol: &[f64],
+    ) {
+        // A watch is shown each evaluation, and the carrier the tape's walk is recorded over may
+        // round a sine and cosine apart from the walk's (`TapeProgram::for_plan`).
+        if crate::step_trace::is_watching() || self.plan.ode_tape_has_trigonometry() {
+            return;
+        }
+        let (Some((programs, backend)), Some(tape)) =
+            (&self.programs, self.plan.ode_tape_identity())
+        else {
+            return;
+        };
+        let (fixed, random, state_compartment) = leaves.parts();
+        let numbers =
+            |leaves: &[Value]| -> Vec<f64> { leaves.iter().map(DualNumber::value).collect() };
+        let steps = {
+            let mut steps = programs.steps.lock().expect("the step programs");
+            let key = (tape, state_compartment.to_vec());
+            steps.entry(key).or_default().clone()
+        };
+        let held = whole_step::Fixed {
+            fixed: &numbers(fixed),
+            random: &numbers(random),
+            state_compartment,
+            rates: infusion_rates,
+            rtol,
+            atol,
+        };
+        let entries = self.elimination.entries.len();
+        self.whole = Some(WholeStep::new(
+            self.plan,
+            steps,
+            backend.clone(),
+            entries,
+            &held,
+        ));
+    }
+
+    fn whole_attempt(
+        &mut self,
+        y: &[Value],
+        dt: f64,
+    ) -> Option<(Vec<Value>, Vec<Vec<Value>>, f64)> {
+        let mut whole = self.whole.take()?;
+        let attempt = self.attempt_in(&mut whole, y, dt);
+        self.whole = Some(whole);
+        attempt
+    }
+
+    fn evaluations(&self) -> u64 {
+        self.evaluations
+    }
+}
+
+impl FixedOrder<'_> {
+    /// [`StageMatrix::whole_attempt`] in `whole`. The Jacobian is kept where [`Self::factor`] looks
+    /// for it, so an attempt handed back to the drive's own form differences nothing again.
+    fn attempt_in(
+        &mut self,
+        whole: &mut WholeStep<'_>,
+        y: &[Value],
+        dt: f64,
+    ) -> Option<(Vec<Value>, Vec<Vec<Value>>, f64)> {
+        let numbers = |values: &[f64]| -> Vec<Value> {
+            let values = values.iter();
+            values.map(|&value| Value::constant(value, 0)).collect()
+        };
+        let state = || y.iter().map(DualNumber::value);
+        if self.entries.is_empty() || !self.holds(y) {
+            let (f0, jacobian) = whole.linearise(&self.elimination, state())?;
+            self.jacobians += 1;
+            self.evaluations += 1 + self.elimination.jacobian.groups.len() as u64;
+            self.entries.clear();
+            self.entries.extend_from_slice(jacobian);
+            self.entries.push(0.0);
+            self.f0 = numbers(f0);
+            self.at.clear();
+            self.at.extend(state());
+        }
+        let jacobian = &self.entries[..self.entries.len() - 1];
+        let f0 = self.f0.iter().map(DualNumber::value);
+        let (new, stages, norm) = whole.attempt(&self.elimination, state(), f0, jacobian, dt)?;
+        self.evaluations += STAGES as u64 - 1;
+        let stages = stages.chunks_exact(y.len()).map(numbers).collect();
+        Some((numbers(new), stages, norm))
     }
 }
 

@@ -92,8 +92,9 @@ pub struct Cli {
     /// alone, `rodas4_static_bdf` (issue #483, research: the `rodas4` steps with every stage matrix
     /// eliminated in one fixed order, and `bdf` for each solve that gives up, counted by reason on
     /// stderr and in the outcome record; its error at a tolerance is not `bdf`'s at the same one;
-    /// refused where the dynamics read time; no device runs it yet, and on a processor it was 1.2 to
-    /// 14 times slower than `bdf` at equal error on nine systems, so do not choose it for speed).
+    /// refused where the dynamics read time; no device runs it yet, and on a processor it is slower than
+    /// `bdf` on most systems measured: 0.31 to 1.8 times `bdf`'s speed at equal error on the three
+    /// timed last, so do not choose it for speed without timing your own model).
     /// Omitting a
     /// `--generic-ode-solver-*` flag keeps that order's default: `bdf`, except `auto` at second order.
     #[arg(long, global = true, value_name = "METHOD")]

@@ -449,7 +449,7 @@
         },
         {
           "const": "rodas4_static_bdf",
-          "description": "Issue #483, research: `Rodas4Jet`'s tableau, step control and record timeline, with every\nstage matrix eliminated in one order chosen once from the pattern of the state Jacobian\nand no row exchanges, and `Bdf` for any single solve this gives up: a pivot lost to\ncancellation, a step below its least size, too many rejected steps, or the step budget.\nThe fallback is part of the declared method and is counted by reason. It is the processor\nreference of a method meant for a device: on a processor it was slower than `Bdf` on every\nsystem measured. `value_only` alone; every other order, and dynamics that read time, refuse\nit by name (`docs/execution-contract.md`).",
+          "description": "Issue #483, research: `Rodas4Jet`'s tableau, step control and record timeline, with every\nstage matrix eliminated in one order chosen once from the pattern of the state Jacobian\nand no row exchanges, and `Bdf` for any single solve this gives up: a pivot lost to\ncancellation, a step below its least size, too many rejected steps, or the step budget.\nThe fallback is part of the declared method and is counted by reason. It is the processor\nreference of a method meant for a device: on a processor it was slower than `Bdf` on most\nsystems measured. `value_only` alone; every other order, and dynamics that read time, refuse\nit by name (`docs/execution-contract.md`).",
           "type": "string"
         }
       ]

@@ -90,7 +90,7 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
   bits; `vern7_jet` and `--generic-ode-backend affine_split` (#437, a feed-forward affine block
   in closed form) are declared.
   `rodas4_static_bdf` (#483, research, `--generic-ode-solver-value-only`) is declared: Rodas4 in one
-  elimination order, `bdf` for each solve that gives up; slower than `bdf` without a device.
+  elimination order, `bdf` for each solve that gives up; mostly slower than `bdf` without a device.
   The contracted adjoint (#455, `--ode-gradient contracted_adjoint`) is declared: the Laplace
   gradient, and its Hessian by tangents, by one backward sweep per subject, for many weights.
 

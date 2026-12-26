@@ -316,6 +316,87 @@ fn dynamics_that_read_time_are_refused_by_name() {
     assert!(error.contains("dynamics that read time"), "{error}");
 }
 
+/// A state lost by a power of itself, and faster above a threshold, with a fast exchange: the tape
+/// takes the power of a zero state on a path of its own, so a solve that starts at zero mixes two
+/// paths within its first step, and the kink is a selection within one.
+fn branching() -> ExecutableModelPlan {
+    let constant = |value: f64| json!({"op": "constant", "value": value});
+    let above = json!({"op": "max", "right": constant(0.0),
+        "left": {"op": "subtract", "left": state("A"), "right": constant(40.0)}});
+    let power = json!({"op": "pow", "base": {"op": "max", "left": state("A"), "right": constant(0.0)},
+        "exponent": constant(1.25)});
+    let lost = json!({"op": "add", "args": [power,
+        {"op": "multiply", "args": [constant(3.0), above]}]});
+    plan_of(&model(
+        &["A", "B"],
+        vec![
+            json!({"op": "subtract", "left": linear(&[(-500.0, "A"), (900.0, "B")]),
+                "right": lost}),
+            linear(&[(500.0, "A"), (-900.0, "B")]),
+        ],
+        "A",
+    ))
+}
+
+/// Attempts in the whole step's program are the drive's own to the bit, with the same count of
+/// steps, rejections, evaluations and Jacobians: over a branch of the right-hand side, under an
+/// inflow, and where a pivot is refused. The programs did run: outside them the right-hand side is
+/// evaluated at a solve's start and at the attempts no program answers alone.
+#[test]
+fn a_step_in_one_program_is_the_drives_own_step() {
+    let mut infused = Vec::new();
+    for (row, time) in [0.0, 0.5, 1.0, 2.0, 3.0, 5.0, 8.0].into_iter().enumerate() {
+        infused.push(if row == 0 {
+            json!({"subject": "1", "time": time, "order": 0, "source_row": row, "kind": "dose",
+                "administration": "iv", "amount": 150.0, "duration": 1.5})
+        } else {
+            json!({"subject": "1", "time": time, "order": null, "source_row": row,
+                "endpoint": "DV", "kind": "observation", "value": 1.0})
+        });
+    }
+    let infused =
+        population_of(&json!({"schema_version": "mantra.events/v1alpha5", "records": infused}));
+    let stiff = case("validation/execution/fixtures/stiff_binding");
+    let cases = [
+        ("branch, inflow", branching(), infused, true),
+        ("branch, bolus", branching(), dosed(&[0.5, 2.0, 8.0]), true),
+        ("stiff_binding", stiff.0, stiff.1, true),
+        ("refused pivot", feedback(), dosed(&[4.0, 24.0]), false),
+    ];
+    for (name, plan, population, mostly_inside) in cases {
+        for rtol in [1e-4, 1e-8] {
+            let run = || {
+                let work = || values(&plan, &population, policy(STATIC, rtol));
+                let (values, recorder) = telemetry::record(work);
+                let mut snapshot = recorder.snapshot();
+                for order in &mut snapshot.by_order {
+                    order.construction_wall_time_ns = 0;
+                    order.mean_construction_wall_time_ns = 0.0;
+                }
+                let bits: Vec<u64> = values.into_iter().map(f64::to_bits).collect();
+                (bits, snapshot)
+            };
+            let own = run();
+            let programs = TapePrograms::new(Arc::new(Interpreter));
+            for pass in ["recording", "recorded"] {
+                assert_eq!(own, programs.run(run), "{name} at {rtol:e}, {pass}");
+            }
+            let outside = programs.statistics();
+            let outside = outside.in_program + outside.walked;
+            let evaluations: u64 = own.1.by_order.iter().map(|o| o.rhs_evaluations).sum();
+            eprintln!(
+                "{name} at {rtol:e}: {outside} of {} outside",
+                2 * evaluations
+            );
+            assert!(
+                !mostly_inside || outside * 5 < 2 * evaluations,
+                "{name} at {rtol:e}: {outside} of {} evaluations outside the step's programs",
+                2 * evaluations
+            );
+        }
+    }
+}
+
 /// The same values and the same counts at 1, 2 and 8 threads, with recorded programs in force and
 /// without, over solves of both ends.
 #[test]

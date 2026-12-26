@@ -892,7 +892,7 @@ the same code) and differs in two things (`mantra-engine`'s `rodas4_static.rs`):
 - **One elimination order.** Every stage matrix `I / (h d) - J` is eliminated in one order chosen
   once from the pattern of `J`, by symmetric minimum degree with ties to the lowest position. No
   rows are exchanged, so every solve of a model does the same operations in the same order. Where
-  recorded programs are in force (the `mantra` binary) the elimination runs as one, recorded from
+  recorded programs are in force (the `mantra` binary) the elimination runs in them, recorded from
   the plain form and holding its bits.
 - **`bdf` for a solve that gives up.** A solve ends without a result where a pivot is refused, the
   step falls below its least size, too many steps are rejected or the step budget runs out. `bdf`
@@ -908,26 +908,40 @@ that it prevents, but no model has been found where a solve is wrong without it.
 feedback systems tried it refused pivots of solves that were accurate with the test off, which
 costs time and changes no answer beyond the tolerance.
 
-**Without a device it is slower than `bdf`. Do not choose it for a processor run.** It is the
-reference for a device's form, and no device runs it yet. On nine systems of 4 to 25 states it took
-1.2 to 14 times `bdf`'s time at equal error, and 3.6 to 17 times at the same `rtol`:
+**The whole step as one recorded source.** Where recorded programs are in force, an attempt runs as
+two programs written once (`rodas4_static/whole_step.rs`): the right-hand side and the Jacobian's
+differences at the step's start, then the elimination, the six stages and the error estimate. They
+are two because a rejected attempt runs only the second again. What reads only the parameters, the
+inflows and the tolerances runs once a solve. The drive's own form is the reference: a program gives
+its bits and its counts, and that form runs where a guard does not hold or a pivot is refused.
+
+**Without a device it is slower than `bdf` on most systems measured. Do not choose it for a processor
+run without timing the model at hand.** It is the reference for a device's form, and no device runs
+it yet. With the recorded step, three systems:
+
+| System | `bdf`, ms a solve | Speed against `bdf`, both at `rtol` 1e-8 | Speed against `bdf` at equal error | `rtol` of equal error |
+| --- | ---: | ---: | ---: | ---: |
+| target-mediated disposition, 4 states | 0.20 | 0.21 | 0.47 | 1e-7 |
+| binding, 22 states | 1.05 | 0.31 | 0.31 | 1e-8 |
+| cascade, 25 states | 0.93 | 0.69 | 1.8 | 3e-7 |
+
+Compiling the step, about 0.1 s once a model at 22 to 25 states, is not in these times. The other
+six systems were timed only before the step was recorded, with the elimination alone as a program.
+The three above were then at 0.23, 0.07 and 0.43 at equal error, and these were not timed again:
 
 | System | `bdf`, ms a solve | Speed against `bdf`, both at `rtol` 1e-8 | Speed against `bdf` at equal error | `rtol` of equal error |
 | --- | ---: | ---: | ---: | ---: |
 | exchange, 15 states | 0.43 | 0.21 | 0.36 | 1e-7 |
-| cascade, 25 states | 0.91 | 0.15 | 0.43 | 3e-7 |
-| binding, 22 states | 1.03 | 0.07 | 0.07 | 1e-8 |
 | bispecific, 9 states | 0.58 | 0.06 | 0.15 | 1e-7 |
-| target-mediated disposition, 4 states | 0.20 | 0.10 | 0.23 | 1e-7 |
 | Friberg myelosuppression | 0.76 | 0.28 | 0.84 | 1e-6 |
 | `stiff_binding` | 0.17 | 0.13 | 0.30 | 1e-7 |
 | `stiff_binding_8x` | 0.18 | 0.11 | 0.30 | 1e-7 |
 | `stiff_binding_64x` | 0.18 | 0.12 | 0.42 | 1e-7 |
 
-One thread of a Mac, compiled programs in force for both, 32 parameter points a system, the least of
-15 repeats. This was a development measurement, not a recorded study. The exchange system is affine
-in its state, so by default neither method solves it: the matrix exponential does, about 6 times
-faster than `bdf`.
+One thread of a Mac that ran no build but was not idle, compiled programs in force for both, 32
+parameter points a system, the least of 12 (first table) or 15 repeats. These were development
+measurements, not a recorded study. The exchange system is affine in its state, so by default
+neither method solves it: the matrix exponential does, about 6 times faster than `bdf`.
 
 **Its error at a tolerance is not `bdf`'s at the same one.** Equal error above means the loosest
 `rtol` tried at which the median and the largest error over the points were both no larger than those

@@ -484,6 +484,12 @@ impl<T: DualNumber> JetRhsLeaves<T> {
         })
     }
 
+    /// The fixed and the random leaves, and the compartment of each state leaf (empty where they
+    /// are the compartments in order).
+    pub(crate) fn parts(&self) -> (&[T], &[T], &[usize]) {
+        (&self.fixed, &self.random, &self.state_compartment)
+    }
+
     /// These leaves with the tape's recorded program tried before each walk.
     pub(crate) fn with_program(mut self, program: Option<Box<dyn RhsProgram<T>>>) -> Self {
         self.program = program.map(std::cell::RefCell::new);
@@ -1099,6 +1105,26 @@ pub(crate) trait StageMatrix<T> {
     fn jacobians(&self, attempts: u64) -> u64 {
         attempts
     }
+    /// A drive of a right-hand side of the state alone begins, at these leaves, inflows and
+    /// tolerances.
+    fn begin(
+        &mut self,
+        _leaves: &JetRhsLeaves<T>,
+        _infusion_rates: &[f64],
+        _rtol: f64,
+        _atol: &[f64],
+    ) {
+    }
+    /// What [`rodas4_jet_stages`] returns for this attempt, to the bit, from a program of the whole
+    /// step (issue #483); `None` where that function must run.
+    #[allow(clippy::type_complexity)]
+    fn whole_attempt(&mut self, _y: &[T], _dt: f64) -> Option<(Vec<T>, Vec<Vec<T>>, f64)> {
+        None
+    }
+    /// The evaluations of the right-hand side made inside [`Self::whole_attempt`].
+    fn evaluations(&self) -> u64 {
+        0
+    }
 }
 
 /// `rodas4_jet`'s: a Jacobian at every attempt, eliminated with row exchanges ([`JetLu`], or over
@@ -1410,8 +1436,10 @@ fn attempt_jet_step<T: DualNumber, F: FnMut(&[T], f64) -> Vec<T>, M: StageMatrix
                 ),
             });
         }
-        let (y_new, stages, err_norm) =
-            rodas4_jet_stages(rhs, y, t, dt, rtol, atol, non_autonomous, matrix)?;
+        let (y_new, stages, err_norm) = match matrix.whole_attempt(y, dt) {
+            Some(attempt) => attempt,
+            None => rodas4_jet_stages(rhs, y, t, dt, rtol, atol, non_autonomous, matrix)?,
+        };
         let err_norm = crate::step_trace::error_norm(err_norm);
 
         // A non-finite norm is a rejection at the controller's largest shrink, as in `rodas4.rs`'s
@@ -1698,6 +1726,9 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
 
     let leaves = JetRhsLeaves::resolve(plan, compartments, fixed, random, continuous)
         .map(|leaves| leaves.with_program(program));
+    if let (Some(leaves), false) = (&leaves, non_autonomous) {
+        matrix.begin(leaves, infusion_rates, rtol, atol);
+    }
     let mut scratch: Vec<T> = Vec::new();
     let mut rhs_evaluations: u64 = 0;
     let mut rhs = |y: &[T], t: f64| -> Vec<T> {
@@ -1829,7 +1860,7 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
             linear_solver_setups: attempts,
             linear_solver_setups_from_convergence_fail: 0,
             linear_solver_setups_from_error_test_fail: rejected_attempts,
-            rhs_evaluations,
+            rhs_evaluations: rhs_evaluations + matrix.evaluations(),
             jacobian_evaluations: matrix.jacobians(attempts),
             jacobian_products: 0,
             back_solves: attempts * STAGES as u64,

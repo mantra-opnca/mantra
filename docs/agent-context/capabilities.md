@@ -323,10 +323,12 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   elimination order"): value-only solves by `rodas4_jet`'s steps with every stage matrix eliminated
   in one order and no row exchanges, and `bdf` for a solve that gives up, counted by reason
   (`telemetry`'s `static_order`, the outcome record). One generic elimination (`rodas4_static.rs`)
-  is the processor's form and, recorded, the program; never write a second. Without a device it is
-  slower than `bdf` (1.2 to 14 times at equal error on nine systems): it is the reference for a
-  device's form, never advice for a processor run. Its error at a tolerance is not `bdf`'s at the
-  same one: say so beside every ratio.
+  is the processor's form and, recorded, the program; never write a second. In the `mantra` binary
+  the whole step is one recorded source (`rodas4_static/whole_step.rs`), its bits and counts the
+  drive's own, which stays as its reference. Without a device it is mostly slower than `bdf` (0.31
+  to 1.8 times its speed at equal error on the three systems timed with the recorded step): it is
+  the reference for a device's form, not advice for a processor run. Its error at a tolerance is not
+  `bdf`'s at the same one: say so beside every ratio.
 - Issue #425, mode searches and sensitivities: every pass of a conditional-mode search
   (`SubjectModeSensitivities`) and every first-order sensitivity read
   (`kernel_program::simulate_subject_with_sensitivities`) run through subject programs where the

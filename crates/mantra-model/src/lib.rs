@@ -13171,6 +13171,39 @@ matrix_exponential_values family instead (see issue #37)"
         record_tape(&kernel.tape, 1, width, fixed, random, state)
     }
 
+    /// The values of [`Self::ode_tape_record`]'s walk inside a recording already in progress
+    /// (issue #483): each compartment's derivative at these leaves, one number a leaf, as part of
+    /// whatever the caller records. `None`, with that recording refused by name, where
+    /// [`Self::ode_tape_record`] refuses or the walk fails at the values recorded.
+    pub fn ode_tape_walk_recorded(
+        &self,
+        fixed: &[lanes::recorded::Recorded],
+        random: &[lanes::recorded::Recorded],
+        state: &[lanes::recorded::Recorded],
+    ) -> Option<Vec<lanes::recorded::Recorded>> {
+        use lanes::recorded::refuse_recording;
+        let CompiledComponent::GenericOde(kernel) = &self.kernel else {
+            refuse_recording("ode_tape_walk_recorded requires a generic_ode component");
+            return None;
+        };
+        if kernel.algebraic.is_some() {
+            refuse_recording(algebraic::RECORDING_REFUSED);
+            return None;
+        }
+        let tape = &kernel.tape;
+        let counts = [
+            tape.fixed_leaves.len(),
+            tape.random_leaves.len(),
+            tape.state_leaves.len(),
+        ];
+        if [fixed.len(), random.len(), state.len()] != counts {
+            refuse_recording("the leaves given are not the tape's");
+            return None;
+        }
+        let walked = walk_recorded::<0>(tape, counts, &[fixed, random, state].concat());
+        (!walked.is_empty()).then_some(walked)
+    }
+
     /// [`Self::ode_tape_record`] over the second-order fixed carrier: a leaf is its value, its
     /// `width` derivatives and its `width * width` second derivatives (both triangles, row by
     /// row, as `SecondOrderFixed` stores them), and so is each compartment's output.
@@ -16260,6 +16293,49 @@ fn record_tape_higher_order(
     Ok((program, returned.into_inner()))
 }
 
+/// A tape walked over the first-order fixed carrier of `N` coordinates inside a recording: each
+/// compartment's derivative, `N + 1` numbers each. Empty, with the recording refused, where the
+/// walk fails at the values recorded.
+fn walk_recorded<const N: usize>(
+    tape: &GenericOdeTape,
+    counts: [usize; 3],
+    inputs: &[lanes::recorded::Recorded],
+) -> Vec<lanes::recorded::Recorded> {
+    use fixed_jet::RecordedTapeJet;
+    // `as_chunks::<{N + 1}>` needs an expression in a const argument, which is not stable.
+    #[allow(clippy::chunks_exact_to_as_chunks)]
+    let mut leaves = inputs.chunks_exact(N + 1).map(|leaf| {
+        RecordedTapeJet::<N>(FirstOrderFixed {
+            value: leaf[0],
+            derivatives: std::array::from_fn(|coordinate| leaf[1 + coordinate]),
+        })
+    });
+    let [fixed, random, state] =
+        counts.map(|count| leaves.by_ref().take(count).collect::<Vec<_>>());
+    let mut scratch = vec![<RecordedTapeJet<N> as DualNumber>::constant(0.0, N); tape.ops.len()];
+    if let Err(error) = execute_tape_ops_in_range(
+        &tape.ops,
+        &tape.select_branch_starts,
+        0..tape.ops.len(),
+        None,
+        N,
+        TapeLeaves::Slices {
+            fixed: &fixed,
+            random: &random,
+            state: &state,
+        },
+        &mut scratch,
+        &mut run_every_op,
+    ) {
+        lanes::recorded::refuse_recording(error.to_string());
+        return Vec::new();
+    }
+    tape.output_slot
+        .iter()
+        .flat_map(|&slot| std::iter::once(scratch[slot].0.value).chain(scratch[slot].0.derivatives))
+        .collect()
+}
+
 /// [`ExecutableModelPlan::ode_tape_record`] of a tape, over the first-order (`order` 1) or the
 /// second-order (`order` 2) fixed carrier.
 fn record_tape(
@@ -16273,7 +16349,7 @@ fn record_tape(
     (lanes::recorded::ScalarProgram, Vec<f64>),
     lanes::recorded::RecordingRefusal,
 > {
-    use fixed_jet::{RecordedSecondOrderTapeJet, RecordedTapeJet};
+    use fixed_jet::RecordedSecondOrderTapeJet;
     use lanes::recorded::{record, refuse_recording, Recorded, RecordingRefusal};
     let entries = if order == 2 {
         1 + width + width * width
@@ -16292,47 +16368,6 @@ fn record_tape(
                 given.len()
             )));
         }
-    }
-    fn walk<const N: usize>(
-        tape: &GenericOdeTape,
-        counts: [usize; 3],
-        inputs: &[Recorded],
-    ) -> Vec<Recorded> {
-        // `as_chunks::<{N + 1}>` needs an expression in a const argument, which is not stable.
-        #[allow(clippy::chunks_exact_to_as_chunks)]
-        let mut leaves = inputs.chunks_exact(N + 1).map(|leaf| {
-            RecordedTapeJet::<N>(FirstOrderFixed {
-                value: leaf[0],
-                derivatives: std::array::from_fn(|coordinate| leaf[1 + coordinate]),
-            })
-        });
-        let [fixed, random, state] =
-            counts.map(|count| leaves.by_ref().take(count).collect::<Vec<_>>());
-        let mut scratch =
-            vec![<RecordedTapeJet<N> as DualNumber>::constant(0.0, N); tape.ops.len()];
-        if let Err(error) = execute_tape_ops_in_range(
-            &tape.ops,
-            &tape.select_branch_starts,
-            0..tape.ops.len(),
-            None,
-            N,
-            TapeLeaves::Slices {
-                fixed: &fixed,
-                random: &random,
-                state: &state,
-            },
-            &mut scratch,
-            &mut run_every_op,
-        ) {
-            refuse_recording(error.to_string());
-            return Vec::new();
-        }
-        tape.output_slot
-            .iter()
-            .flat_map(|&slot| {
-                std::iter::once(scratch[slot].0.value).chain(scratch[slot].0.derivatives)
-            })
-            .collect()
     }
     fn walk_second_order<const N: usize>(
         tape: &GenericOdeTape,
@@ -16383,7 +16418,7 @@ fn record_tape(
     macro_rules! at_width {
         ($($n:literal)*) => {
             match (order, width) {
-                $((1, $n) => record(&inputs, |inputs| walk::<$n>(tape, counts, inputs)),)*
+                $((1, $n) => record(&inputs, |inputs| walk_recorded::<$n>(tape, counts, inputs)),)*
                 $((2, $n) => record(&inputs, |inputs| walk_second_order::<$n>(tape, counts, inputs)),)*
                 _ => Err(RecordingRefusal::Source(format!(
                     "{width} derivative coordinates at order {order} exceed the widest recorded \
@@ -31649,8 +31684,8 @@ pub enum GenericOdeSolverMethod {
     /// and no row exchanges, and `Bdf` for any single solve this gives up: a pivot lost to
     /// cancellation, a step below its least size, too many rejected steps, or the step budget.
     /// The fallback is part of the declared method and is counted by reason. It is the processor
-    /// reference of a method meant for a device: on a processor it was slower than `Bdf` on every
-    /// system measured. `value_only` alone; every other order, and dynamics that read time, refuse
+    /// reference of a method meant for a device: on a processor it was slower than `Bdf` on most
+    /// systems measured. `value_only` alone; every other order, and dynamics that read time, refuse
     /// it by name (`docs/execution-contract.md`).
     #[serde(rename = "rodas4_static_bdf")]
     Rodas4StaticBdf,
