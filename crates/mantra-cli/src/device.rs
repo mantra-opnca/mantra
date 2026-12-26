@@ -26,8 +26,9 @@ pub fn set_cuda(open: Opener) {
 /// Whether the command evaluates batches a device can take.
 fn takes_batches(command: &Command) -> bool {
     match command {
-        Command::Simulate { .. } | Command::HeldOutDensity { .. } => true,
-        // A draw bank's draws and redraws; the command refuses a surface bank and `--exact`.
+        Command::Simulate { .. } | Command::HeldOutDensity { .. } | Command::Sir { .. } => true,
+        // A surface bank's points, a draw bank's draws and redraws; the command refuses a method on
+        // a surface bank, which solves no model, and `--exact`.
         Command::Postre { action } => matches!(
             action,
             PostreCommand::Bank { .. }
@@ -71,7 +72,7 @@ pub(crate) fn requested(cli: &Cli) -> Result<Option<Arc<Installed>>> {
     }
     if !takes_batches(&cli.command) {
         bail!(
-            "`--device {}` is taken by `simulate`, by `fit` with `importance-sampling`, \
+            "`--device {}` is taken by `simulate`, by `sir`, by `fit` with `importance-sampling`, \
              `importance-em`, `npag`, `saem`, `variational` or `metropolis-gibbs`, by \
              `information --kind complete_data_louis`, and by `qsp cohort`, `qsp surrogate-cohort`, `qsp abc`, \
              `qsp simulate --vpop`, `qsp sensitivity` of an output and `qsp fit` with a search of \

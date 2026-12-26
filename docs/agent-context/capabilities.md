@@ -312,7 +312,9 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   route the run must declare.
   A generation of a population search is one batch where its objective evaluates together
   (`SearchObjective::evaluate_together`, #480: the QSP residual cost); any other objective, and
-  every search without a back end, scores a candidate at a time. Where it is faster is measured, not assumed
+  every search without a back end, scores a candidate at a time. `mantra_engine::evaluate_populations_together`
+  (`mode_search.rs`) is the entry for the mode searches of many points and subjects, a pass at a
+  time and bit for bit: SIR's candidates and a surface bank's points use it too. Where it is faster is measured, not assumed
   (`validation/accelerator_g3/`); nothing turns it on by itself.
 - Issue #425, mode searches and sensitivities: every pass of a conditional-mode search
   (`SubjectModeSensitivities`) and every first-order sensitivity read

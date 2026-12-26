@@ -448,14 +448,14 @@ generator (`check_optional_backends.py`).
 second-order, on the machine's first CUDA device. It is runtime policy, like `--threads`: the output is the same bytes.
 `off` is the default.
 
-- **What takes it.** `simulate`, `fit` with `importance-sampling`, `importance-em`, `npag`, `saem`,
-  `variational` or `metropolis-gibbs`, `information --kind complete_data_louis`, and `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
+- **What takes it.** `simulate`, `sir`, `fit` with `importance-sampling`, `importance-em`, `npag`,
+  `saem`, `variational` or `metropolis-gibbs`, `information --kind complete_data_louis`, and `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
   ahead in rounds, each on its own stream, and read in the particle's order), `qsp sensitivity` of
   a protocol output (not of a derived metric, and not a profile), and `qsp fit` with a population
   search of `WeightedResidualCost` (its candidates' scores; its local fits read derivatives and
   stay on the threads), `held-out-density` (each subject under each parameter draw), and `postre
-  bank` and the `postre` methods on a draw bank (its draws and redraws; not a surface bank and not
-  `--exact`). `simulate --posterior-sample` is a simulation like any other.
+  bank` (a surface bank's points, a draw bank's draws) and the `postre` methods on a draw bank (its
+  redraws; not `--exact`, and not a method on a surface bank, which solves no model). `simulate --posterior-sample` is a simulation like any other.
   Any other command refuses the flag by name. So does a program without the back end (the R
   package, a build without `mantra-cli`'s `device-cuda` feature), a machine without a CUDA driver,
   device or NVRTC, and a plan with no batched form (below).
@@ -489,6 +489,16 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   keeps its M-step on the threads. The chains of a sampler advance together, one proposal of each
   at a time: every chain reads its own streams in its own order, so no draw depends on the batch.
   `metropolis-gibbs` batches its subjects' sweeps, not its walks on the population coordinates.
+- **Mode searches of many points (issue #480).** `evaluate_populations_together` evaluates a
+  population at many parameter points with every (point, subject) search advanced a pass at a time:
+  a round's trials are one value batch and its curvatures one second-order batch. The search is the
+  engine's own (`DampedNewtonSearch`), handed its passes instead of asking for them, so a point's
+  values, failures, starts and stops are what it has alone
+  (`crates/mantra-engine/tests/populations_together.rs`, over the example library). SIR's
+  candidates and a surface bank's points go through it where a back end is installed. Both orders' methods must
+  have a batched form. A search other than damped Newton, a population mixture, a hidden chain, an
+  occasion or group structure, and an approximation other than `LaplaceContinuous` are refused by
+  name. It has not been timed on a device yet.
 - **Gradients by one backward pass (issue #484).** The checkpointed adjoint's items are batched too
   (`contracted_adjoint::batch`), for any number of parameters. The back end solves forward and keeps
   each accepted step's start, scores the records and sweeps back over the steps, all of it generated

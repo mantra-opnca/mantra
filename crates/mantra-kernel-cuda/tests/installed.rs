@@ -639,14 +639,18 @@ fn a_cost_search_is_the_same_bytes() {
     assert!(said.contains("does not run this model"), "{said}");
 }
 
-/// A draw bank's draws, a round of redraws of subjects out of the bank's order, and draws whose
-/// term is zero or fails, which keep their place and reason.
-#[test]
-fn a_draw_bank_and_its_redraws_are_the_same_bytes() {
+/// A fit of one step with its uncertainty. That is no fit; only bytes are compared here, so it is
+/// taken for one.
+fn one_step_fit(
+    name: &str,
+    subjects: usize,
+) -> (
+    mantra_model::ModelPackage,
+    SegmentedPopulation,
+    mantra_fit::FitResult,
+) {
     use mantra_fit::uncertainty::{record_parameter_uncertainty, ParameterUncertaintyRequest};
-    use mantra_postre::individual::{build_individual_bank, redraw_subjects, TailSubject};
-    let name = "indirect-response-type-1";
-    let (plan, population) = example(name, 7);
+    let (plan, population) = example(name, subjects);
     let model = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../examples/models")
         .join(name)
@@ -665,9 +669,17 @@ fn a_draw_bank_and_its_redraws_are_the_same_bytes() {
     let missing =
         record_parameter_uncertainty(&package, &mut fit, &population, &policy(), &request);
     assert!(missing.is_none(), "{missing:?}");
-    // One step is no fit; the bank's bytes are what is compared here, so it is taken for one.
     fit.converged = true;
     fit.uncertainty.as_mut().unwrap().qualification.qualified = true;
+    (package, population, fit)
+}
+
+/// A draw bank's draws, a round of redraws of subjects out of the bank's order, and draws whose
+/// term is zero or fails, which keep their place and reason.
+#[test]
+fn a_draw_bank_and_its_redraws_are_the_same_bytes() {
+    use mantra_postre::individual::{build_individual_bank, redraw_subjects, TailSubject};
+    let (package, population, fit) = one_step_fit("indirect-response-type-1", 7);
     for proposal_scale in [1.0, 60.0] {
         let request = serde_json::from_value(json!({
             "schema_version": "mantra.postre-request/v1alpha1",
@@ -1037,4 +1049,95 @@ fn an_importance_em_fit_s_m_step_is_the_same_bytes() {
         &config,
         true,
     );
+}
+
+/// [`policy`] with the second-order method a batch steps: a mode search reads both orders.
+fn searching(policy: &RuntimePolicy) -> RuntimePolicy {
+    let mut policy = policy.clone();
+    policy.generic_ode_solver.second_order = GenericOdeSolverMethod::Tsit45Jet;
+    policy
+}
+
+/// SIR's candidates, each a population of mode searches, started cold and at the fit's modes; a
+/// proposal wide enough that some candidates fail (issue #480).
+#[test]
+fn a_sir_report_is_the_same_bytes() {
+    let (package, population, fit) = one_step_fit("indirect-response-type-1", 7);
+    for (name, inflation, start) in [
+        ("sir", 1.0, "cold"),
+        ("sir-wide", 9.0, "cold"),
+        ("sir-from-fitted", 1.0, "fitted_modes"),
+    ] {
+        let request: mantra_fit::SirRequest = serde_json::from_value(json!({
+            "schema_version": mantra_fit::SIR_REQUEST_SCHEMA,
+            "schedule": [{"candidates": 12, "resamples": 6}, {"candidates": 10, "resamples": 5}],
+            "initial_variance_inflation": inflation,
+            "mode_search_start": start,
+            "seed": 480
+        }))
+        .unwrap();
+        hold_at_any_threads(name, |policy| {
+            let report = mantra_fit::estimate_sir_uncertainty(
+                &package,
+                &fit,
+                &population,
+                &searching(policy),
+                &request,
+            );
+            let mut report = serde_json::to_value(report.unwrap()).unwrap();
+            // The policy it records names the threads.
+            report["uncertainty"]["runtime_policy"]["num_threads"] = Value::Null;
+            report
+        });
+    }
+}
+
+/// A method no batch steps is refused before any candidate, by its own name.
+#[test]
+fn a_sir_report_refuses_a_second_order_method_with_no_batched_form() {
+    let (package, population, fit) = one_step_fit("indirect-response-type-1", 7);
+    let installed = Installed::new(Arc::new(HostCompiler::default()));
+    let request = mantra_fit::SirRequest::default();
+    let refused = installed.run(|| {
+        mantra_fit::estimate_sir_uncertainty(&package, &fit, &population, &policy(), &request)
+    });
+    let refused = refused.unwrap_err().to_string();
+    assert!(refused.contains("the second-order ODE method"), "{refused}");
+    assert_eq!(installed.report().solved, 0);
+}
+
+/// A surface bank's points, from the base modes and cold, in a box whose corners fail or stop
+/// short (issue #480).
+#[test]
+fn a_surface_bank_is_the_same_bytes() {
+    let (package, population, fit) = one_step_fit("indirect-response-type-1", 7);
+    for (name, inflation) in [("surface-bank", 1.0), ("surface-bank-wide", 60.0)] {
+        let request = serde_json::from_value(json!({
+            "schema_version": "mantra.postre-request/v1alpha1",
+            "bank": {"axes": ["CL", "KIN", "IC50"],
+                     "design": {"kind": "sobol_covariance", "points_per_scramble": 16,
+                                "scrambles": 1, "diagnostic_scrambles": 0,
+                                "inflation": inflation},
+                     "cold_start_control_points": 3,
+                     "seed": 480}
+        }))
+        .unwrap();
+        hold_at_any_threads(name, |policy| {
+            let mut policy = searching(policy);
+            policy.eta_max_iterations = if inflation > 1.0 { 3 } else { 100 };
+            let inputs = mantra_postre::BankInputs {
+                package: &package,
+                fit: &fit,
+                population: &population,
+                policy: &policy,
+                parent: None,
+            };
+            let bank = mantra_postre::build_bank(&inputs, &request).unwrap();
+            println!("{name}: {:?}", bank.totals);
+            let mut bank = serde_json::to_value(&bank).unwrap();
+            // Its wall time and its threads.
+            bank.as_object_mut().unwrap().remove("cost");
+            bank
+        });
+    }
 }

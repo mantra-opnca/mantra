@@ -25,6 +25,9 @@ use serde::{Deserialize, Serialize};
 use crate::metric_assembly::{add_relative_ridge, place_blocks};
 use crate::uncertainty::empirical_quantile;
 
+/// The parameter points whose plans a batch of population evaluations holds at once.
+const POINTS_AT_ONCE: usize = 1 << 8;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ExperimentalMetricKind {
@@ -1939,10 +1942,65 @@ impl<'a> PopulationMetricField<'a> {
             None,
             starts.map(|starts| &starts.classes),
         )?;
+        Self::objective_of(&evaluation)
+    }
+
+    fn objective_of(
+        evaluation: &mantra_engine::PopulationEvaluation,
+    ) -> Result<mantra_information::ObjectiveEvaluation> {
         Ok(mantra_information::ObjectiveEvaluation {
             objective: evaluation.objective_value()?,
-            blocks: mantra_information::block_evaluations::of_population_evaluation(&evaluation),
+            blocks: mantra_information::block_evaluations::of_population_evaluation(evaluation),
         })
+    }
+
+    /// Refuses by name a field whose points [`Self::laplace_evaluations_from`] does not evaluate
+    /// together, or whose solves the installed back end has no form of (issue #480).
+    pub(crate) fn check_together(&self) -> Result<()> {
+        if !matches!(
+            self.approximation.kind(),
+            mantra_model::ApproximationKind::Laplace
+        ) {
+            return Err(MantraError::Unsupported(format!(
+                "points of {} are not evaluated together, only {}'s",
+                self.approximation_label(),
+                mantra_model::LAPLACE_CONTINUOUS_NAME
+            )));
+        }
+        mantra_engine::check_populations_together(self.model, self.policy)
+    }
+
+    /// [`Self::laplace_evaluation_from`] of every point, in order and bit for bit, their mode
+    /// searches run together ([`mantra_engine::evaluate_populations_together`]). `Err` where
+    /// [`Self::check_together`] refuses; a point's failure is its own.
+    pub(crate) fn laplace_evaluations_from(
+        &self,
+        points: &[Vec<f64>],
+        starts: Option<&crate::fitted_modes::FittedModes>,
+    ) -> Result<Vec<Result<mantra_information::ObjectiveEvaluation>>> {
+        self.check_together()?;
+        let modes = starts.map(|starts| &starts.subjects);
+        let mut found = Vec::with_capacity(points.len());
+        // A turn's plans are held at once.
+        for turn in points.chunks(POINTS_AT_ONCE) {
+            let plans = mantra_exec::map(mantra_exec::Axis::Point, turn, |point| {
+                self.apply_coordinates(point)
+            });
+            let placed: Vec<_> = plans.iter().flatten().map(|plan| (plan, modes)).collect();
+            let evaluations = mantra_engine::evaluate_populations_together(
+                &placed,
+                self.population,
+                self.policy,
+            )?;
+            let mut evaluations = evaluations.into_iter();
+            for plan in plans {
+                found.push(plan.and_then(|_| {
+                    let evaluation = evaluations.next().expect("one evaluation a plan")?;
+                    Self::objective_of(&evaluation)
+                }));
+            }
+        }
+        Ok(found)
     }
 
     /// What one of this field's Laplace blocks is: a subject, whose mode search under a

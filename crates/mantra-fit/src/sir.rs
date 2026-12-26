@@ -934,16 +934,39 @@ fn block_decouple(values: &mut [Vec<f64>], fixed_dimension: usize) {
     }
 }
 
-fn draw_and_evaluate<F: SirField>(
+/// A candidate that failed, with what it is known by.
+fn failed_candidate(
+    mut record: SirCandidate,
+    disposition: SirCandidateDisposition,
+    error: &MantraError,
+) -> Evaluated {
+    record.disposition = disposition;
+    record.error = Some(error.to_string());
+    record.unconverged_blocks = Vec::new();
+    Evaluated {
+        record,
+        point: None,
+        delta_nll: None,
+        log_weight: None,
+        blocks: Vec::new(),
+        unconverged: false,
+    }
+}
+
+/// A candidate drawn, before its objective.
+struct Drawn {
+    record: SirCandidate,
+    natural: Vec<f64>,
+    point: ParameterPoint,
+}
+
+fn draw<F: SirField>(
     field: &F,
     proposal: &Proposal,
-    request: &SirRequest,
-    base_nll: f64,
-    base_unconverged: bool,
     attempt: usize,
     z: &[f64],
-) -> Evaluated {
-    let mut record = SirCandidate {
+) -> std::result::Result<Box<Drawn>, Box<Evaluated>> {
+    let record = SirCandidate {
         attempt,
         disposition: SirCandidateDisposition::Evaluated,
         standard_normal: z.to_vec(),
@@ -958,19 +981,8 @@ fn draw_and_evaluate<F: SirField>(
         error: None,
         unconverged_blocks: Vec::new(),
     };
-    let failed = |mut record: SirCandidate, disposition, error: MantraError| {
-        record.disposition = disposition;
-        record.error = Some(error.to_string());
-        record.unconverged_blocks = Vec::new();
-        Evaluated {
-            record,
-            point: None,
-            delta_nll: None,
-            log_weight: None,
-            blocks: Vec::new(),
-            unconverged: false,
-        }
-    };
+    let failed =
+        |record, disposition, error| Err(Box::new(failed_candidate(record, disposition, &error)));
     let mut transformed = proposal.center.clone();
     for (i, value) in transformed.iter_mut().enumerate() {
         *value += (0..=i).map(|j| proposal.lower[i][j] * z[j]).sum::<f64>();
@@ -989,15 +1001,41 @@ fn draw_and_evaluate<F: SirField>(
             )
         }
     };
-    let evaluated = field.parameter_point_at(&coordinates).and_then(|point| {
-        let evaluation = field.laplace_evaluation_at(&point.coordinates)?;
+    match field.parameter_point_at(&coordinates) {
+        Ok(point) => Ok(Box::new(Drawn {
+            record,
+            natural,
+            point,
+        })),
+        Err(error) => failed(record, SirCandidateDisposition::EvaluationFailed, error),
+    }
+}
+
+/// The candidate weighed by its objective.
+fn weigh(
+    drawn: Drawn,
+    evaluation: Result<mantra_information::ObjectiveEvaluation>,
+    proposal: &Proposal,
+    request: &SirRequest,
+    base_nll: f64,
+    base_unconverged: bool,
+) -> Evaluated {
+    let Drawn {
+        mut record,
+        natural,
+        point,
+    } = drawn;
+    let z = &record.standard_normal;
+    let failed = |record, disposition, error| failed_candidate(record, disposition, &error);
+    let evaluated = evaluation.and_then(|evaluation| {
         let log_jacobian = box_cox_log_abs_jacobian(&natural, &proposal.transforms)?;
-        Ok((point, evaluation, log_jacobian))
+        Ok((evaluation, log_jacobian))
     });
-    let (point, evaluation, log_jacobian) = match evaluated {
-        Ok(triple) => triple,
+    let (evaluation, log_jacobian) = match evaluated {
+        Ok(pair) => pair,
         Err(error) => return failed(record, SirCandidateDisposition::EvaluationFailed, error),
     };
+    let log_q_y = -0.5 * z.iter().map(|value| value * value).sum::<f64>();
     let nll = evaluation.objective;
     record.unconverged_blocks = evaluation.unconverged_blocks();
     if !nll.is_finite() {
@@ -1008,7 +1046,6 @@ fn draw_and_evaluate<F: SirField>(
         );
     }
     let delta_nll = nll - base_nll;
-    let log_q_y = -0.5 * z.iter().map(|value| value * value).sum::<f64>();
     let log_q_natural = log_q_y + log_jacobian;
     let log_q_declared = log_q_natural + point.log_abs_natural_jacobian_determinant;
     let log_weight = -delta_nll
@@ -1441,6 +1478,7 @@ fn run_sir_core<F: SirField>(
         mantra_exec::progress::Unit::SirIteration,
         Some(request.schedule.len()),
     );
+    let together = field.evaluates_together()?;
     for (index, stage) in request.schedule.iter().enumerate() {
         let mut attempt_number = 0usize;
         let evaluated: Vec<Evaluated> = loop {
@@ -1453,22 +1491,40 @@ fn run_sir_core<F: SirField>(
             );
             // Candidate draws are the outer axis: each evaluates the population objective, a
             // parallel region of its own, so they run on independent workers (see `mantra_exec`).
-            let evaluated: Vec<Evaluated> = mantra_exec::map_outer(
-                mantra_exec::Axis::Draw,
-                policy.num_threads,
-                normals.len(),
-                |attempt| {
-                    draw_and_evaluate(
-                        field,
-                        &proposal,
-                        request,
-                        base_nll,
-                        base_unconverged,
-                        attempt,
-                        &normals[attempt],
-                    )
-                },
-            )?;
+            let weighed = |drawn: Drawn, evaluation| {
+                let base = (base_nll, base_unconverged);
+                weigh(drawn, evaluation, &proposal, request, base.0, base.1)
+            };
+            let evaluated: Vec<Evaluated> = if together {
+                // One batch over every candidate's subjects (issue #480).
+                let drawn: Vec<_> = (0..normals.len())
+                    .map(|attempt| draw(field, &proposal, attempt, &normals[attempt]))
+                    .collect();
+                let points: Vec<Vec<f64>> = drawn
+                    .iter()
+                    .flatten()
+                    .map(|drawn| drawn.point.coordinates.clone())
+                    .collect();
+                let mut evaluations = field.laplace_evaluations_at(&points)?.into_iter();
+                let one = |drawn: std::result::Result<Box<Drawn>, Box<Evaluated>>| match drawn {
+                    Ok(drawn) => weighed(*drawn, evaluations.next().expect("one a point")),
+                    Err(failed) => *failed,
+                };
+                drawn.into_iter().map(one).collect()
+            } else {
+                mantra_exec::map_outer(
+                    mantra_exec::Axis::Draw,
+                    policy.num_threads,
+                    normals.len(),
+                    |attempt| match draw(field, &proposal, attempt, &normals[attempt]) {
+                        Ok(drawn) => {
+                            let evaluation = field.laplace_evaluation_at(&drawn.point.coordinates);
+                            weighed(*drawn, evaluation)
+                        }
+                        Err(failed) => *failed,
+                    },
+                )?
+            };
             for item in &evaluated {
                 block_evaluations.record(item.blocks.iter().cloned());
                 unconverged_candidates += usize::from(item.unconverged);
@@ -2096,6 +2152,26 @@ trait SirField: Sync {
         &self,
         coordinates: &[f64],
     ) -> Result<mantra_information::ObjectiveEvaluation>;
+    /// Whether a stage's candidates go to [`Self::laplace_evaluations_at`] together: where a back
+    /// end is installed, or else the refusal by name.
+    fn evaluates_together(&self) -> Result<bool> {
+        match mantra_engine::ode_batch::is_installed() {
+            false => Ok(false),
+            true => Err(MantraError::Unsupported(
+                "a device takes the candidates of a single-level fit alone: this structure's \
+                 blocks are searched on this machine's threads"
+                    .into(),
+            )),
+        }
+    }
+    /// [`Self::laplace_evaluation_at`] of each point, in order.
+    fn laplace_evaluations_at(
+        &self,
+        points: &[Vec<f64>],
+    ) -> Result<Vec<Result<mantra_information::ObjectiveEvaluation>>> {
+        let evaluate = |point: &Vec<f64>| self.laplace_evaluation_at(point);
+        Ok(points.iter().map(evaluate).collect())
+    }
     /// Where the searches of [`Self::laplace_evaluation_at`] start; `None` where all start cold.
     fn mode_starts(&self) -> Option<SirModeStarts>;
     fn sir_parameters(&self) -> Result<Vec<SirParameter>>;
@@ -2219,6 +2295,19 @@ impl SirField for SingleLevelSir<'_> {
     ) -> Result<mantra_information::ObjectiveEvaluation> {
         self.field
             .laplace_evaluation_from(coordinates, self.starts.as_ref())
+    }
+    fn evaluates_together(&self) -> Result<bool> {
+        if !mantra_engine::ode_batch::is_installed() {
+            return Ok(false);
+        }
+        self.field.check_together().map(|()| true)
+    }
+    fn laplace_evaluations_at(
+        &self,
+        points: &[Vec<f64>],
+    ) -> Result<Vec<Result<mantra_information::ObjectiveEvaluation>>> {
+        self.field
+            .laplace_evaluations_from(points, self.starts.as_ref())
     }
     fn mode_starts(&self) -> Option<SirModeStarts> {
         self.starts.as_ref().map(|modes| (&modes.starts).into())
@@ -2704,6 +2793,15 @@ impl<F: SirField> SirField for FreeNatural<'_, F> {
         coordinates: &[f64],
     ) -> Result<mantra_information::ObjectiveEvaluation> {
         self.inner.laplace_evaluation_at(coordinates)
+    }
+    fn evaluates_together(&self) -> Result<bool> {
+        self.inner.evaluates_together()
+    }
+    fn laplace_evaluations_at(
+        &self,
+        points: &[Vec<f64>],
+    ) -> Result<Vec<Result<mantra_information::ObjectiveEvaluation>>> {
+        self.inner.laplace_evaluations_at(points)
     }
     fn mode_starts(&self) -> Option<SirModeStarts> {
         self.inner.mode_starts()
