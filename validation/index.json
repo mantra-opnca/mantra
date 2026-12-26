@@ -1,7 +1,7 @@
 [
   {
     "dir": "accelerator_g3",
-    "evidence": "Research (issues #425, #88, #480, #481 and #484, tier X): where `mantra --device cuda` overtakes the same command on the same host's threads, end to end, over importance sampling, importance EM, NPAG, simulation, SAEM, Metropolis-within-Gibbs, variational fits, PostRe's banks, SIR, held-out densities, posterior predictive simulation and five QSP commands, each cell's two outputs held to the same bytes. The cells, the limit and the claim are in `protocol.json`, committed before the recorded run.",
+    "evidence": "Research (issues #425, #88, #480, #481, #484 and #485, tier X): where `mantra --device cuda` overtakes the same command on the same host's threads, end to end, over importance sampling, importance EM, NPAG, population searches, simulation, SAEM, Metropolis-within-Gibbs, variational fits, PostRe's banks, SIR, held-out densities, posterior predictive simulation and five QSP commands, each cell's two outputs held to the same bytes. The cells, the limit and the claim are in `protocol.json`, committed before the recorded run.",
     "tier": "on demand",
     "runs": "`validation/accelerator_g3/crossover.py --protocol validation/accelerator_g3/protocol.json` on a host with a CUDA device"
   },

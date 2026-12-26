@@ -8,7 +8,7 @@ Notes from batch 24 (December 2026), for issues #480 and #483. What runs on a CU
 | Laplace fits (#480, 3a) | Prototype of the gradient pass; no card run | `laplace-fits.md`, then `laplace-fits-design.md` | `laplace-prototype-480` | Time the prototype's passes on an A100 at 1,000 and 3,000 subjects | The new prediction is under 2x at 3,000 subjects |
 | A many-core processor or a card? | Not started | below | - | Time the study's jobs at 8 to 128 threads on a named processor | - |
 
-Also here: `backward-pass.md`, the approved design of the gradient pass that was built (#484), with its measured split; and `lanes-and-launches.md`, what sets the time of a launch. `data/` holds the exploratory rows behind the pages: `results-a100.json` and `results-h100.json` for SAEM, Gibbs and variational fits on rented cards, `first-a100.json` for an earlier rental (importance sampling, a draw bank, a held-out density, a cohort, stiff models), `stiff-cards.json` for the stiff probe.
+Also here: `long-records.md`, single runs with 100 doses a subject and the byte comparisons that were never made; `backward-pass.md`, the approved design of the gradient pass that was built (#484), with its measured split; and `lanes-and-launches.md`, what sets the time of a launch. `data/` holds the exploratory rows behind the pages: `results-a100.json` and `results-h100.json` for SAEM, Gibbs and variational fits on rented cards, `first-a100.json` for an earlier rental (importance sampling, a draw bank, a held-out density, a cohort, stiff models), `stiff-cards.json` for the stiff probe.
 
 ## Processor or card
 

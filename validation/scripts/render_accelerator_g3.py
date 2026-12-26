@@ -104,8 +104,7 @@ def bound(row, opened):
 
 
 def verify(report, protocol):
-    """What must hold whatever the times are. The assertions on what the page says in words belong
-    here too, and are written with those words from the recorded report."""
+    """What must hold whatever the times are, then what the page says in words."""
     rows = report["rows"]
     assert [tuple(row[k] for k in KEY) for row in rows] == declared(protocol, "full")
     assert [(s["case"], s["workload"]) for s in report["starts"]] == [
@@ -122,6 +121,80 @@ def verify(report, protocol):
             assert 0 < arm["solved"] <= arm["items"]
             assert arm["items"] - arm["solved"] == sum(arm.get("engine", {}).values())
             assert row["cold_ratio"] <= row["warm_ratio"] <= bound(row, opening(rows)) * (1 + 1e-9)
+    verify_prose(rows)
+
+
+def verify_prose(rows):
+    """What the page says in words, in its order."""
+    friberg, qsp = "friberg-myelosuppression", "qsp-ligand-receptor-signal"
+    small = "indirect-response-type-1"
+    cells = {tuple(row[k] for k in KEY): row for row in rows}
+    warm = {key: row["warm_ratio"] for key, row in cells.items()}
+
+    def ratio(workload, subjects, draws, case=friberg):
+        return round(warm[case, workload, subjects, draws], 1)
+
+    def seconds(workload, subjects, draws, arm):
+        return round(cells[friberg, workload, subjects, draws][arm]["seconds"], 1)
+
+    def of(workload, case=friberg):
+        return [value for key, value in warm.items() if key[:2] == (case, workload)]
+
+    assert len(rows) == 82 and all(ended(row) for row in rows)
+    assert round(sum(row["cuda"]["solved"] for row in rows) / 1e6, 1) == 12.1
+    engine = [item for row in rows for item in row["cuda"].get("engine", {}).items()]
+    assert {why for why, _ in engine} == {"the step budget"} and sum(n for _, n in engine) == 5
+    assert sum(value >= FASTER for value in warm.values()) == 29
+    assert sum(value < 1 for value in warm.values()) == 28
+    # Where it is faster.
+    assert [ratio("importance", 32, 16384, case) for case in (friberg, "neural-w4", small)] == [10.4, 6.1, 5.0]
+    assert (ratio("held-out", 32, 64), ratio("draw-bank", 32, 8192)) == (10.4, 9.0)
+    assert max(warm.values()) == max(of("importance") + of("held-out"))
+    assert [ratio("saem", n, 2) for n in (300, 1000, 3000)] == [1.0, 2.2, 3.2]
+    assert [ratio("metropolis-gibbs", n, 4) for n in (300, 1000)] == [1.8, 3.4]
+    assert [ratio("variational", n, 4) for n in (300, 3000)] == [2.2, 5.2]
+    assert ratio("variational-encoder", 300, 4) == 2.1
+    assert [ratio("npag", *n, "tolerance-moderator") for n in ((256, 64), (32, 1024))] == [2.3, 2.4]
+    assert round(warm[friberg, "importance-em-second", 32, 64], 2) == 2.25
+    assert (seconds("importance-em", 32, 64, "off"), seconds("importance-em-second", 32, 64, "off"),
+            seconds("importance-em-second", 32, 64, "cuda")) == (48.3, 10.5, 5.2)
+    # Where it is not.
+    assert [seconds("saem", 24, 2, arm) for arm in ("cuda", "off")] == [13.0, 1.6]
+    assert [seconds("metropolis-gibbs", 24, 4, arm) for arm in ("cuda", "off")] == [11.4, 2.1]
+    solving = [cells[friberg, "saem", n, 2]["cuda"]["phase_seconds"][1] for n in (24, 300)]
+    assert [round(value, 1) for value in solving] == [11.9, 13.6]
+    for workload, subjects, draws, value in (
+            ("gage", 100, 20, 0.63), ("multistart", 100, 16, 0.72), ("ess", 100, 5, 0.60),
+            ("cma-es", 300, 9, 0.80), ("cma-es", 1000, 9, 1.27), ("surface-bank", 32, 64, 0.52),
+            ("surface-bank", 256, 64, 1.34), ("sir", 32, 200, 1.40), ("sir", 256, 200, 1.64),
+            ("importance-em", 8, 64, 0.97), ("importance-em", 32, 64, 0.97)):
+        assert round(warm[friberg, workload, subjects, draws], 2) == value, (workload, subjects)
+    for workload in ("cohort", "surrogate", "abc", "sensitivity"):
+        first, second, largest = of(workload, qsp)
+        assert max(first, second) < 1 and 1.2 <= round(largest, 1) <= 1.7, workload
+    assert round(max(of("search", qsp)), 2) == 0.90
+    assert [value >= FASTER for value in of("simulate")] == [False, False, True]
+    assert ratio("simulate", 256, 1024) == 2.0 and max(of("simulate", small)) < 1
+    assert 1.95 < max(of("predictive")) == warm[friberg, "predictive", 256, 1] < FASTER
+    # Against the first run, whose own numbers are in the report of commit 8da06115b.
+    assert seconds("simulate", 256, 1024, "cuda") == 13.4 and ratio("simulate", 32, 1024) == 1.7
+    phases = cells[friberg, "simulate", 256, 1024]["cuda"]["phase_seconds"]
+    assert [round(value, 1) for value in phases] == [1.4, 1.9, 4.1]
+    # What a faster card could change.
+    most = {key: bound(row, opening(rows)) for key, row in cells.items() if warm[key] < FASTER}
+    held = {key for key, value in most.items() if value < FASTER}
+    assert (len(held), len(most)) == (28, 53)
+    for case, workload in ((small, "simulate"), (friberg, "importance-em"), (friberg, "cma-es"),
+                           (friberg, "multistart"), (friberg, "ess")):
+        assert all(key in held for key in cells if key[:2] == (case, workload)), workload
+    assert (friberg, "metropolis-gibbs", 24, 4) in held
+    assert [key for key in cells if key[0] == qsp and key not in held] == [(qsp, "sensitivity", 1, 14)]
+    longest = sorted((key for key in most if key not in held), key=lambda k: -cells[k]["off"]["seconds"])
+    assert set(longest[:9]) == {(friberg, "sir", 256, 200), (friberg, "sir", 32, 200),
+                                (friberg, "surface-bank", 256, 64), (friberg, "metropolis-gibbs", 300, 4),
+                                (friberg, "saem", 300, 2), ("neural-w32", "importance", 256, 64),
+                                (friberg, "gage", 100, 20), (qsp, "sensitivity", 1, 14),
+                                (friberg, "surface-bank", 32, 64)}
 
 
 CLASSES = ((16, "o", "up to 16 items a subject"), (256, "s", "17 to 256"), (2048, "^", "257 to 2,048"),

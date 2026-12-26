@@ -556,20 +556,27 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   folder `CUDA_CACHE_PATH` names. A container needs that folder mounted, and `CUDA_CACHE_DISABLE`
   unset. The driver must be one that supports the toolkit's version. The outcome record's
   `device.compiler` names the version used (`docs/cli-output.md`).
-- **When it pays** (`validation/accelerator_g3/`, one card, an RTX 4070 SUPER, against 20 host
-  threads; the start and compilation, 0.4 s to 6 s, left out). Importance sampling ended at least
-  twice as soon from 32,768 or 262,144 items by model, 7.5 times at best; NPAG from 16,384;
-  simulation from 32,768 for the larger of two models and never for the smaller. A QSP cohort was
-  slower at every size, and importance EM gained nothing, its time being in the M-step's
-  derivative solves. The page gives every cell and what a faster card could change at most.
-- **What later code gave, not a recorded study** (issue #480; the same card and host, `release` at
-  4c0a4ffce, warm, best of two, one model each, the same bytes with the device and without). For the
-  myelosuppression model a draw bank was 4.1 times as fast at 32,768 items and 5.3 at 262,144; a
-  held-out density 5.0 at 65,536 and 7.1 at 524,288; a posterior predictive simulation 2.0 at 8,192
-  and 2.5 at 65,536. A draw bank of an indirect-response model was 2.3 at 262,144. For the QSP
-  example a cohort, a surrogate cohort, ABC, a sensitivity design and a cost search were 1.0 to
-  1.5 times as fast at 8,000 to 655,360 items, and never twice. In an earlier `heavy` build most
-  smaller batches were slower on the device; those were not repeated.
+- **When it pays** (`validation/accelerator_g3/`, second recorded run, commit `62aa3ac2d`: one card, an
+  RTX 4070 SUPER, against 20 threads of an i9-10850K, on Linux in WSL 2; the start and compilation left
+  out; 82 cells, the same bytes in every one). Ratios are the host's time over the device's.
+  - It ended at least twice as soon for importance sampling from 32,768 items (262,144 for the smallest
+    model), 10.4 times at best; a held-out density from 8,192, 10.4 at best; a draw bank from 32,768 or
+    262,144 by model, 9.0 at best; NPAG from 16,384; SAEM at 1,000 subjects (2.2) and 3,000 (3.2);
+    Gibbs at 1,000 (3.4); a variational fit at 300 (2.2) and 3,000 (5.2), and with an encoder at 300
+    (2.1); importance EM at 32 subjects where its M-step's method is named (2.25).
+  - It ended later than the host for SAEM and Gibbs at 24 subjects (0.13 and 0.19); `gage`,
+    `multistart` and `ess` under `LaplaceContinuous` at 100 subjects (0.63, 0.72, 0.60) and `cma-es` at
+    300 (0.80); a surface bank at 32 (0.52); importance EM without its M-step's method (0.97); a small
+    model's simulation at every size; a QSP cost search at every size; and the other QSP commands
+    below their largest size. SAEM at 300 subjects was level.
+  - It ended sooner but under twice for `cma-es` at 1,000 subjects (1.27), a surface bank at 256 (1.34),
+    SIR (1.40 and 1.64), a posterior predictive simulation (1.98 at best), and the QSP cohorts, ABC and
+    sensitivity designs at their largest (1.2 to 1.7).
+  - Simulation lost ground against the first run, which was on Windows itself: the larger model at
+    262,144 items went from 2.7 to 2.0. The loss is in the host's memory work around the solves. In one run
+    with glibc kept from returning freed memory to the system (`MALLOC_TRIM_THRESHOLD_`,
+    `MALLOC_MMAP_THRESHOLD_` and `MALLOC_TOP_PAD_` set high) the device's arm took 8.8 s instead of
+    13.5 to 13.8. The page has the values, every cell, and what a faster card could change at most.
 - **SAEM, Gibbs and `variational`, not a recorded study** (issue #480): short runs of one
   myelosuppression model, on two machines. The first is an RTX 4070 SUPER beside an i9 with 20
   threads. The second is a rented server: an A100 (SXM4, 80 GB) beside an EPYC 7763 limited to 27
@@ -612,9 +619,11 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
     threads, and 3.4 times on the A100 as on the EPYC's 27 threads.
   - An older toolkit costs more at each start: under NVRTC 12.4 the RTX 4070 SUPER took 30.4, 32.9
     and 35.6 s for SAEM at 24, 100 and 300 subjects. An empty store cost the A100 26 s once.
-- **Not shown to pay: Louis.** `complete_data_louis` takes a device for the same bytes, and no gain
-  from one has been measured. On the two example models of 24 subjects each, with two chains, every
-  such run ended later with the device than without (a bit check, not a timing study).
+- **Not settled: Louis, and long dosing records.** `complete_data_louis` takes a device for the same
+  bytes and is not in the recorded study. On the two example models of 24 subjects each, with two
+  chains, every such run ended later with the device than without (a bit check, not a timing study).
+  Single exploratory runs with 100 doses a subject, Louis' among them, are in
+  [`docs/accelerator-followup/long-records.md`](accelerator-followup/long-records.md).
 
 What is not built (Laplace fits, stiff models) and how to pick it up is in
 [`docs/accelerator-followup/`](accelerator-followup/README.md).
