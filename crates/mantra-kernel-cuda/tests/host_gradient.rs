@@ -192,7 +192,7 @@ fn holds_most(method: GenericOdeSolverMethod) {
         assert!(of.as_ref().is_some_and(whole), "{wanted}");
     }
     // Left-censored records among the observed ones are scored where the solves are.
-    for wanted in ["indirect-response-type-1", "voriconazole"] {
+    for wanted in ["indirect-response-type-1", "viral-kinetics"] {
         let of = held.iter().find(|of| of.package.contains(wanted));
         let of = of.unwrap_or_else(|| panic!("{wanted}"));
         assert!(of.scored > 0 && of.scored == of.solved, "{}", of.report);

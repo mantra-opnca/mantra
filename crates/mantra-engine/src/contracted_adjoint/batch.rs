@@ -16,7 +16,6 @@ use crate::ode_batch::{
     Installed, LaneEnd, OdeBatchBackend, OdeBatchOrder, OdeBatchProblem, OdeBatchReport,
 };
 use crate::PredictionRecordState;
-use mantra_model::lanes::recorded::ScalarProgram;
 use mantra_model::{SweepOp, SweepProgram};
 
 /// What an endpoint's records read.

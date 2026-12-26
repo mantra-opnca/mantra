@@ -503,9 +503,9 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
 - **Gradients by one backward pass (issue #484).** The checkpointed adjoint's items are batched too
   (`contracted_adjoint::batch`), for any number of parameters. The back end solves forward and keeps
   each accepted step's start, scores the records and sweeps back over the steps, all of it generated
-  from the same walk as the engine's sweep. A subject whose records are all observed ones under the
-  additive, proportional, combined or lognormal law is scored on the device, by the engine's own
-  term recorded; any other subject's predictions go to the host between the two passes, and it is
+  from the same walk as the engine's sweep. A subject whose scored records are observed or
+  left-censored ones under the additive, proportional, combined or lognormal law is scored on the
+  device, by the engine's own term and its slopes recorded; any other subject's predictions go to the host between the two passes, and it is
   counted with its reason. An endpoint under any other law sends every record of its model there. The kept
   steps stay on the device. Lanes that outgrow the room for them are run again by themselves with
   twice as much, and only where more than 5% of a batch outgrew it does the next one start with
