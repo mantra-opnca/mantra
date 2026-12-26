@@ -255,12 +255,13 @@ pub fn pack_records(
                 ReadPlace::Before(at) => (2, at),
                 ReadPlace::Start => unreachable!("a table begins after the first solve"),
             };
+            let (scored, number) = read.number.parts();
             Read {
                 kind,
                 at: at as i32,
                 endpoint: read.endpoint as i32,
-                scored: i32::from(read.number.is_some()),
-                number: read.number.unwrap_or(0.0),
+                scored,
+                number,
             }
         }));
     }

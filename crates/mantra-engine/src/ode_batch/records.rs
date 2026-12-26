@@ -23,7 +23,7 @@ use mantra_model::lanes::recorded::ScalarProgram;
 use mantra_model::read_out::ReadOutTape;
 use mantra_model::residual_law::GaussianLaw;
 use mantra_model::{CompiledComponent, ExecutableModelPlan, TapeIdentity};
-use mantra_types::SemanticId;
+use mantra_types::{CensoringDirection, SemanticId};
 
 use super::{answers, OdeSchedule, MAX_ARMS};
 
@@ -38,21 +38,42 @@ pub enum ReadPlace {
     Before(usize),
 }
 
+/// What a record adds to its lane's sum.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RecordNumber {
+    /// Nothing: a missing or excluded record, whose prediction the engine forms all the same.
+    /// Where it cannot, the item is an error.
+    None,
+    /// The term of this observation.
+    Observed(f64),
+    /// The term of an observation below this limit.
+    Below(f64),
+}
+
+impl RecordNumber {
+    /// Which of the three it is, and its number.
+    pub fn parts(self) -> (i32, f64) {
+        match self {
+            Self::None => (0, 0.0),
+            Self::Observed(number) => (1, number),
+            Self::Below(limit) => (2, limit),
+        }
+    }
+}
+
 /// One record of a subject after its first solve.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OdeRead {
     pub place: ReadPlace,
     pub endpoint: usize,
-    /// The observation. `None` for a missing or excluded record, whose prediction the engine
-    /// forms all the same: where it cannot, the item is an error.
-    pub number: Option<f64>,
+    pub number: RecordNumber,
 }
 
 /// A subject's records.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct Table {
-    /// Those before the first solve: their endpoints and observations.
-    start: Vec<(usize, Option<f64>)>,
+    /// Those before the first solve: their endpoints and numbers.
+    start: Vec<(usize, RecordNumber)>,
     reads: Arc<Vec<OdeRead>>,
 }
 
@@ -78,9 +99,8 @@ pub struct OutputRead {
 /// What a back end runs for every record of a batch.
 #[derive(Debug, Clone)]
 pub struct OdeScoring {
-    /// Per endpoint: its read-out, its law and the law's term (from the observation, the
-    /// prediction and two scales, to the term and a one where it does not exist).
-    pub endpoints: Vec<(ReadOut, GaussianLaw, ScalarProgram)>,
+    /// Per endpoint: its read-out, its law and the law's [`LawTerms`].
+    pub endpoints: Vec<(ReadOut, GaussianLaw, LawTerms)>,
     /// A lane's read-out leaves.
     pub leaves: usize,
 }
@@ -125,16 +145,28 @@ enum Read {
     Output(TapeIdentity),
 }
 
-/// The law's term as a program (see [`OdeScoring::endpoints`]).
-pub(crate) fn record_term(law: GaussianLaw) -> Result<ScalarProgram, String> {
+/// A law's term of an observation and of one below a limit, each from the record's number, the
+/// prediction and two scales, to the term and a one where the engine has none.
+pub type LawTerms = [ScalarProgram; 2];
+
+pub(crate) fn record_terms(law: GaussianLaw) -> Result<LawTerms, String> {
+    Ok([record_term(law, false)?, record_term(law, true)?])
+}
+
+fn record_term(law: GaussianLaw, is_censored: bool) -> Result<ScalarProgram, String> {
     use mantra_model::lanes::recorded::{record_all_arms, Recorded};
     use mantra_model::lanes::{JetAlgebra, LaneScalar};
     type Carrier = mantra_model::FirstOrderFixed<0, Recorded>;
     record_all_arms(&[1.5, 1.25, 0.5, 0.25], |numbers| {
         let carried = |at: usize| <Carrier as JetAlgebra>::from_value(numbers[at], 0);
-        let (term, undefined) = law.term(numbers[0], &carried(1), &[carried(2), carried(3)]);
+        let (term, undefined) = if is_censored {
+            law.censored_term(numbers[0], numbers[1], [numbers[2], numbers[3]])
+        } else {
+            let (term, undefined) = law.term(numbers[0], &carried(1), &[carried(2), carried(3)]);
+            (term.value, undefined)
+        };
         let flag = Recorded::select(undefined, Recorded::splat(1.0), Recorded::splat(0.0));
-        vec![term.value, flag]
+        vec![term, flag]
     })
     .map(|(program, _)| program)
     .map_err(|why| why.to_string())
@@ -214,7 +246,7 @@ pub(super) fn scoring(plan: &ExecutableModelPlan) -> Result<OdeScoring, String> 
             }
             (None, None) => return Err("an endpoint has no read-out of its own".into()),
         };
-        endpoints.push((read, law, record_term(law)?));
+        endpoints.push((read, law, record_terms(law)?));
     }
     Ok(OdeScoring { endpoints, leaves })
 }
@@ -301,9 +333,19 @@ pub(super) fn table(
     for &(event, place) in rows {
         let record = &lowered.events[event];
         let number = match &record.event {
-            EventKind::Observation { value } => Some(*value),
-            EventKind::MissingObservation | EventKind::ExcludedObservation { .. } => None,
-            EventKind::CensoredObservation { .. } => return Err("a censored record".into()),
+            EventKind::Observation { value } => RecordNumber::Observed(*value),
+            EventKind::MissingObservation | EventKind::ExcludedObservation { .. } => {
+                RecordNumber::None
+            }
+            EventKind::CensoredObservation {
+                direction: CensoringDirection::Left,
+                lloq: Some(limit),
+                uloq: None,
+            } => RecordNumber::Below(*limit),
+            // Which the engine refuses under these laws, by its own name.
+            EventKind::CensoredObservation { .. } => {
+                return Err("a record censored other than from the left".into())
+            }
             EventKind::AggregateObservation { .. } => return Err("an aggregate record".into()),
             _ => return Err("a record that is no observation".into()),
         };
@@ -312,7 +354,9 @@ pub(super) fn table(
             .map_err(|error| error.to_string())?;
         if place == ReadPlace::Start {
             start.push((endpoint, number));
-        } else if number.is_some() || matches!(scoring.endpoints[endpoint].0, ReadOut::Output(_)) {
+        } else if number != RecordNumber::None
+            || matches!(scoring.endpoints[endpoint].0, ReadOut::Output(_))
+        {
             // A compartment's own amount is read without a way to fail.
             reads.push(OdeRead {
                 place,
@@ -341,12 +385,16 @@ impl Table {
         }
         let mut sum = 0.0;
         for (&(endpoint, number), &prediction) in self.start.iter().zip(predictions) {
-            if let Some(number) = number {
-                let scales = [scales[2 * endpoint], scales[2 * endpoint + 1]];
-                sum += scoring.endpoints[endpoint]
-                    .1
-                    .term_of_value(number, prediction, scales);
-            }
+            let scales = [scales[2 * endpoint], scales[2 * endpoint + 1]];
+            let law = scoring.endpoints[endpoint].1;
+            sum += match number {
+                RecordNumber::None => continue,
+                RecordNumber::Observed(value) => law.term_of_value(value, prediction, scales),
+                RecordNumber::Below(limit) => match law.censored_term(limit, prediction, scales) {
+                    (term, false) => term,
+                    (_, true) => return None,
+                },
+            };
         }
         sum.is_finite().then_some(sum)
     }
@@ -358,8 +406,10 @@ impl Table {
 
     /// Everything it holds, by its bits, after `schedule`'s.
     pub(super) fn bits(&self, schedule: &OdeSchedule) -> Vec<u64> {
-        let number =
-            |number: Option<f64>| [u64::from(number.is_some()), number.map_or(0, f64::to_bits)];
+        let number = |number: RecordNumber| {
+            let (kind, number) = number.parts();
+            [kind as u64, number.to_bits()]
+        };
         let mut bits = schedule.bits();
         bits.push(self.start.len() as u64);
         for &(endpoint, of) in &self.start {

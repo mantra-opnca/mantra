@@ -67,7 +67,7 @@ pub fn score_source(
     }
     text.push_str(&reads);
     text.push_str("}\nreturn 0;\n}\n");
-    let terms = scoring.endpoints.iter().map(|(_, _, term)| term);
+    let terms = scoring.endpoints.iter().map(|(_, _, terms)| terms);
     text.push_str(&crate::value::terms(terms)?);
     text.push_str(&DRIVE.replace("#include_records", RECORDS));
     Ok(text)

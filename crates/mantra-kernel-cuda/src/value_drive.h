@@ -41,10 +41,11 @@ FN int value_item(const Step *steps, int first, int last, const double *fixed,
       at[R + 1] += step->number;
     } else if (step->action == 2) {
       at[R + 2] += step->number;
-    } else if (step->action == 3) {
+    } else if (step->action == 3 || step->action == 4) {
       double prediction;
       if (!read_out(at, 1, &prediction, 1)) return UNFINISHED;
-      if (!term(step->endpoint, step->number, prediction, scales + 2 * step->endpoint, end))
+      if (!term(step->endpoint, step->action == 4, step->number, prediction,
+                scales + 2 * step->endpoint, end))
         return UNFINISHED;
       if (end[1] != 0.0) return UNFINISHED;
       sum += end[0];

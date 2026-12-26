@@ -79,17 +79,11 @@ fn untimed(mut value: Value) -> Value {
     value
 }
 
-/// As [`hold`], for work whose items are observation terms: all are
-/// scored by the back end, except those of a subject with a censored record.
+/// As [`hold`], for work whose items are observation terms: the back end scores them all.
 fn hold_scored(name: &'static str, run: impl Fn() -> Value) {
     let report = held(name, run);
     assert!(report.scored > 0, "{name}: no item was scored");
-    let censored = report.unscored.get("a censored record").unwrap_or(&0);
-    assert_eq!(
-        report.scored + censored,
-        report.solved,
-        "{name}: {report:?}"
-    );
+    assert_eq!(report.scored, report.solved, "{name}: {report:?}");
 }
 
 fn hold(name: &'static str, run: impl Fn() -> Value) {
@@ -958,17 +952,11 @@ fn a_saem_fit_is_the_same_bytes() {
         for _ in 0..2 {
             assert_eq!(run(), report, "{name}");
         }
-        assert_eq!(report.checked, 3 * usize::from(name == "saem-friberg"));
-        // The proposals' terms are formed where they are solved, but for a subject with a
-        // censored record (each of the second example's); the rest are the stage's
+        assert_eq!(report.checked, 3, "{name}");
+        // The proposals' terms are formed where they are solved, those of the second example's
+        // subjects, who all have a censored record, included; the rest are the stage's
         // second-order passes, as many in both, which read the states.
-        let censored = report.unscored.get("a censored record").unwrap_or(&0);
-        assert_eq!(
-            report.scored + censored + 120,
-            report.solved,
-            "{name}: {report:?}"
-        );
-        assert_eq!(report.scored > 0, name == "saem-friberg", "{report:?}");
+        assert_eq!(report.scored + 120, report.solved, "{name}: {report:?}");
     }
 }
 

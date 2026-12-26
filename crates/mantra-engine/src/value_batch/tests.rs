@@ -20,6 +20,8 @@ enum Defect {
     SwappedSubject,
     /// The inflow of the step before.
     StaleInflow,
+    /// A record below a limit is scored as one observed at it.
+    LimitAsObservation,
 }
 
 struct Interpreter(Defect);
@@ -29,6 +31,11 @@ fn run(program: &ScalarProgram, inputs: &[f64]) -> Option<Vec<f64>> {
     program
         .evaluate(inputs, &mut out, &mut ScalarScratch::default())
         .then_some(out)
+}
+
+/// Whether the step scores a record, observed or below a limit.
+fn is_read(step: &ValueStep) -> bool {
+    [ValueAction::Read as i32, ValueAction::ReadBelow as i32].contains(&step.action)
 }
 
 impl Interpreter {
@@ -52,7 +59,7 @@ impl Interpreter {
         let mut order: Vec<ValueStep> = steps.to_vec();
         if self.0 == Defect::DoseAfterSample {
             for i in 1..order.len() {
-                if order[i].interval == 0.0 && order[i].action == ValueAction::Read as i32 {
+                if order[i].interval == 0.0 && is_read(&order[i]) {
                     let (dose, read) = (order[i - 1], order[i]);
                     order[i - 1] = ValueStep {
                         interval: dose.interval,
@@ -87,12 +94,14 @@ impl Interpreter {
                 at[rates + 1] += step.number;
             } else if step.action == ValueAction::Depot as i32 {
                 at[rates + 2] += step.number;
-            } else if step.action == ValueAction::Read as i32 {
+            } else if is_read(step) {
                 let prediction = run(&p.read_out, &at).unwrap()[0];
                 let endpoint = step.endpoint as usize;
                 let [first, second] = [scales[2 * endpoint], scales[2 * endpoint + 1]];
+                let below = step.action == ValueAction::ReadBelow as i32
+                    && self.0 != Defect::LimitAsObservation;
                 let term = run(
-                    &p.terms[endpoint].1,
+                    &p.terms[endpoint].1[usize::from(below)],
                     &[step.number, prediction, first, second],
                 );
                 let term = term.unwrap();
@@ -211,12 +220,17 @@ fn a_batch_gives_the_engine_s_bits_under_every_law() {
             two_endpoints,
             ..RECORDS
         };
-        let subjects = items::population(5, records, 11);
+        let mut subjects = items::population(5, records, 11);
         let plan = items::plan(law, false);
         let effects = items::effects(60, 3, 5);
-        let (different, report) = held(&plan, &subjects, &effects, Defect::None);
-        assert_eq!(different, 0, "{law}");
-        assert_eq!(report.solved, 60, "{law}: {report:?}");
+        for censored in [false, true] {
+            if censored {
+                items::censor_every_third(&mut subjects);
+            }
+            let (different, report) = held(&plan, &subjects, &effects, Defect::None);
+            assert_eq!(different, 0, "{law}, censored: {censored}");
+            assert_eq!(report.solved, 60, "{law}: {report:?}");
+        }
     }
 }
 
@@ -243,15 +257,12 @@ fn a_path_met_later_is_recorded_and_no_item_is_lost() {
 #[test]
 fn an_unfinished_item_and_a_refused_subject_are_the_engine_s() {
     let mut subjects = items::population(3, RECORDS, 3);
+    // The engine refuses right censoring under these laws.
     let censored = subjects[1]
         .events
         .iter_mut()
         .find(|record| matches!(record.event, mantra_data::EventKind::Observation { .. }));
-    censored.unwrap().event = mantra_data::EventKind::CensoredObservation {
-        direction: mantra_data::CensoringDirection::Left,
-        lloq: Some(0.1),
-        uloq: None,
-    };
+    censored.unwrap().event = mantra_data::EventKind::right_censored(0.1);
     let plan = items::plan("combined", false);
     let mut effects = items::effects(9, 3, 9);
     // A clearance that is not finite: the engine's error.
@@ -259,7 +270,10 @@ fn an_unfinished_item_and_a_refused_subject_are_the_engine_s() {
     let (different, report) = held(&plan, &subjects, &effects, Defect::None);
     assert_eq!(different, 0);
     assert_eq!(report.solved, 5, "{report:?}");
-    assert_eq!(report.engine["a censored record"], 3, "{report:?}");
+    assert_eq!(
+        report.engine["a record censored other than from the left"], 3,
+        "{report:?}"
+    );
 }
 
 /// A sample before any drug has no density under proportional error: the engine names the record.
@@ -275,15 +289,25 @@ fn a_record_at_zero_variance_is_the_engine_s_error() {
     early.time = 0.0;
     early.source_row = 100_000;
     subjects[0].events.insert(0, early);
-    let plan = items::plan("proportional", false);
-    let (different, report) = held(&plan, &subjects, &items::effects(4, 3, 9), Defect::None);
-    assert_eq!((different, report.solved), (0, 0), "{report:?}");
+    for event in [
+        subjects[0].events[0].event.clone(),
+        mantra_data::EventKind::left_censored(0.1),
+    ] {
+        subjects[0].events[0].event = event;
+        for law in ["proportional", "lognormal"] {
+            let plan = items::plan(law, false);
+            let effects = items::effects(4, 3, 9);
+            let (different, report) = held(&plan, &subjects, &effects, Defect::None);
+            assert_eq!((different, report.solved), (0, 0), "{law}: {report:?}");
+        }
+    }
 }
 
 /// The comparison above notices each defect a back end could plausibly have.
 #[test]
 fn a_planted_defect_changes_a_result() {
-    let subjects = items::population(5, RECORDS, 11);
+    let mut subjects = items::population(5, RECORDS, 11);
+    items::censor_every_third(&mut subjects);
     let plan = items::plan("combined", false);
     let effects = items::effects(60, 3, 5);
     for (name, defect) in [
@@ -292,6 +316,7 @@ fn a_planted_defect_changes_a_result() {
         ("dose after sample", Defect::DoseAfterSample),
         ("swapped subject", Defect::SwappedSubject),
         ("stale inflow", Defect::StaleInflow),
+        ("limit as observation", Defect::LimitAsObservation),
     ] {
         assert!(held(&plan, &subjects, &effects, defect).0 > 0, "{name}");
     }

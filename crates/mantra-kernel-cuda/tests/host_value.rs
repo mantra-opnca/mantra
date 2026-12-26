@@ -10,7 +10,7 @@ mod host_c;
 
 use std::sync::Arc;
 
-use closed_form_items::{effects, plan, population, Records};
+use closed_form_items::{censor_every_third, effects, plan, population, Records};
 use mantra_engine::value_batch::{
     ValueBatch, ValueBatchBackend, ValueEnd, ValueItems, ValueLane, ValueProblem, ValueStep,
     ValueTables,
@@ -84,6 +84,12 @@ impl ValueBatchBackend for HostValues {
 }
 
 fn hold(law: &'static str, two_paths: bool) {
+    for censored in [false, true] {
+        hold_records(law, two_paths, censored);
+    }
+}
+
+fn hold_records(law: &'static str, two_paths: bool, censored: bool) {
     let records = Records {
         // The last record is a scored sample: a step left out at the end is then a difference.
         doses: 41,
@@ -92,7 +98,10 @@ fn hold(law: &'static str, two_paths: bool) {
         two_endpoints: law == "two endpoints",
     };
     let (plan, solver) = (plan(law, two_paths), Default::default());
-    let subjects = population(6, records, 29);
+    let mut subjects = population(6, records, 29);
+    if censored {
+        censor_every_third(&mut subjects);
+    }
     let bound: Vec<_> = subjects
         .iter()
         .map(|subject| {

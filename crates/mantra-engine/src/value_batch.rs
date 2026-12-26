@@ -36,7 +36,7 @@ use crate::kernel_program::step_program::{OneCompartmentStep, StepOrder};
 use crate::kernel_program::ValueProgram;
 use crate::kernel_steps::one_compartment::{Amounts, OneCompartmentLanes, OneCompartmentRates};
 use crate::kernel_steps::{is_observation_class, LaneKernel};
-use crate::ode_batch::records::record_term;
+use crate::ode_batch::records::{record_terms, LawTerms};
 use crate::ode_batch::OdeBatchReport;
 use crate::prepared::RecordKind;
 use crate::PredictionRecordState;
@@ -82,9 +82,8 @@ pub struct ValueProblem {
     pub step: StagedProgram,
     /// The prediction, from the step's inputs.
     pub read_out: ScalarProgram,
-    /// Each endpoint's law and its term: from the observation, the prediction and two scales, to
-    /// the term and a one where it does not exist.
-    pub terms: Vec<(GaussianLaw, ScalarProgram)>,
+    /// Each endpoint's law and its terms.
+    pub terms: Vec<(GaussianLaw, LawTerms)>,
 }
 
 /// A number no other call of this process gets.
@@ -121,6 +120,8 @@ pub enum ValueAction {
     Depot = 2,
     /// Scores the step's number, an observation, at the prediction.
     Read = 3,
+    /// Scores an observation below the step's number at the prediction.
+    ReadBelow = 4,
 }
 
 /// One record of a subject, in the engine's step order.
@@ -239,7 +240,7 @@ fn problem(
                     endpoint.id.0
                 )));
             };
-            Ok((law, record_term(law).map_err(refused)?))
+            Ok((law, record_terms(law).map_err(refused)?))
         })
         .collect::<std::result::Result<_, _>>()?;
     let Some((tape, fixed, random)) = plan.individual_value_leaves() else {
@@ -349,7 +350,12 @@ fn steps(
                     }
                     (PredictionRecordState::Missing | PredictionRecordState::Excluded, _) => {}
                     (PredictionRecordState::Censored, _) => {
-                        return Err(refused("a censored record"))
+                        let Ok(Some(limit)) = crate::gaussian_censoring_limit(row) else {
+                            return Err(refused("a record censored other than from the left"));
+                        };
+                        step.action = ValueAction::ReadBelow as i32;
+                        step.number = limit;
+                        step.endpoint = row.endpoint as i32;
                     }
                     (PredictionRecordState::Aggregate, _) => {
                         return Err(refused("an aggregate record"))

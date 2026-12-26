@@ -2,13 +2,15 @@
  * the calls below under SCORE; the generated text before this defines
  *
  *   int read_out(int endpoint, leaf, stride, y, out)    the prediction; 0 where no path holds
- *   int term(int endpoint, number, prediction, scales, out)
- *                                                       the term, and a one where it does not exist
+ *   int term(int endpoint, below, number, prediction, scales, out)
+ *                                                       the term of an observation, or of one below
+ *                                                       a limit, and a one where there is none
  *
  * A lane adds its terms in the table's order, the engine's row order. */
 enum { TARGET = 1, BEFORE = 2 };
 
-/* One record: its place's kind, the target or operation, the endpoint, whether it has a number. */
+/* One record: its place's kind, the target or operation, the endpoint, and whether its number
+ * is none (0), an observation (1) or the limit it lies below (2). */
 typedef struct { int kind; int at; int endpoint; int scored; double number; } Read;
 
 /* A lane's records. The leaves, scales, sum and next record are strided by lanes. */
@@ -31,7 +33,7 @@ FN int score_reads(const Records *r, int kind, int at, const double *y) {
         if (read->scored) {
             scales[0] = r->scales[(2 * read->endpoint) * r->stride];
             scales[1] = r->scales[(2 * read->endpoint + 1) * r->stride];
-            if (!term(read->endpoint, read->number, prediction, scales, found) || found[1] != 0.0)
+            if (!term(read->endpoint, read->scored == 2, read->number, prediction, scales, found) || found[1] != 0.0)
                 return NO_TERM;
             *r->sum += found[0];
         }

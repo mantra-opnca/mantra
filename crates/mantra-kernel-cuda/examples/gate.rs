@@ -84,14 +84,19 @@ fn values(subjects: usize, draws: usize, doses: usize) {
     let device = Arc::new(open());
     let solver = Default::default();
     let (mut solved, mut different) = (0, 0);
-    for (law, mixed, spoiled) in [
-        ("combined", false, false),
-        ("additive", true, false),
-        ("proportional", true, false),
-        ("combined", true, false),
-        ("lognormal", true, false),
-        ("two endpoints", true, false),
-        ("combined", true, true),
+    for (law, mixed, spoiled, censored) in [
+        ("combined", false, false, false),
+        ("additive", true, false, false),
+        ("proportional", true, false, false),
+        ("combined", true, false, false),
+        ("lognormal", true, false, false),
+        ("two endpoints", true, false, false),
+        ("combined", true, true, false),
+        ("additive", true, false, true),
+        ("proportional", true, false, true),
+        ("combined", true, false, true),
+        ("lognormal", true, false, true),
+        ("two endpoints", true, false, true),
     ] {
         let records = closed_form_items::Records {
             doses,
@@ -100,19 +105,18 @@ fn values(subjects: usize, draws: usize, doses: usize) {
             two_endpoints: law == "two endpoints",
         };
         let mut population = closed_form_items::population(subjects, records, 17);
+        if censored {
+            closed_form_items::censor_every_third(&mut population);
+        }
         let plan = closed_form_items::plan(law, law == "additive");
         let count = subjects * draws;
         let width = plan.eta_ids.len();
         let mut effects = closed_form_items::effects(count, width, 23);
         if spoiled {
-            // A censored subject, and an item whose clearance is not finite.
+            // A subject the engine refuses, and an item whose clearance is not finite.
             let mut events = population[0].events.iter_mut();
             let scored = events.find(|e| matches!(e.event, EventKind::Observation { .. }));
-            scored.expect("a scored record").event = EventKind::CensoredObservation {
-                direction: mantra_data::CensoringDirection::Left,
-                lloq: Some(0.1),
-                uloq: None,
-            };
+            scored.expect("a scored record").event = EventKind::right_censored(0.1);
             effects[(count - 1) * width] = 1.0e4;
         }
         let bound: Vec<_> = population
@@ -221,7 +225,7 @@ fn values(subjects: usize, draws: usize, doses: usize) {
         solved += report.solved;
         let line = serde_json::json!({
             "case": format!("{law}{}{}", if mixed { " mixed" } else { "" },
-                if spoiled { " spoiled" } else { "" }),
+                if spoiled { " spoiled" } else if censored { " censored" } else { "" }),
             "subjects": subjects, "draws": draws, "items": count, "steps": tables.steps.len(),
             "on_device": report.solved, "on_engine": report.engine, "different": unlike,
             "tables_seconds": tables_in, "lanes_seconds": lanes_in, "first_seconds": first_in,

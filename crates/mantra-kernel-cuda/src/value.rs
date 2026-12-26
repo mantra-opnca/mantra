@@ -2,6 +2,7 @@
 //! programs written out, and `value_drive.h`'s event loop over them. As with [`crate::emit`], the
 //! text is C that is also CUDA C++.
 
+use mantra_engine::ode_batch::records::LawTerms;
 use mantra_engine::value_batch::ValueProblem;
 use mantra_model::lanes::recorded::ScalarProgram;
 
@@ -51,20 +52,22 @@ pub fn source(problem: &ValueProblem) -> Result<String, EmitRefusal> {
         |output| format!("out[{output}]"),
     )?);
     text.push_str(&function_source("read_out", &problem.read_out)?);
-    text.push_str(&terms(problem.terms.iter().map(|(_, term)| term))?);
+    text.push_str(&terms(problem.terms.iter().map(|(_, terms)| terms))?);
     text.push_str(DRIVE);
     Ok(text)
 }
 
-/// `term`, each endpoint's residual term by its program.
+/// `term`, each endpoint's residual term by its programs, of an observation and of one below a
+/// limit.
 pub(crate) fn terms<'a>(
-    programs: impl Iterator<Item = &'a ScalarProgram> + Clone,
+    endpoints: impl Iterator<Item = &'a LawTerms>,
 ) -> Result<String, EmitRefusal> {
+    let programs: Vec<&ScalarProgram> = endpoints.flatten().collect();
     let mut text = String::new();
-    for (endpoint, term) in programs.clone().enumerate() {
+    for (at, term) in programs.iter().enumerate() {
         text.push_str(&body(
             format!(
-                "FN int term{endpoint}(double number, double prediction, const double *scales, \
+                "FN int term{at}(double number, double prediction, const double *scales, \
                  double *out) {{\nint stop=0;\n"
             ),
             term,
@@ -77,12 +80,12 @@ pub(crate) fn terms<'a>(
         )?);
     }
     text.push_str(
-        "FN int term(int endpoint, double number, double prediction, const double *scales, \
-         double *out) {\nswitch (endpoint) {\n",
+        "FN int term(int endpoint, int below, double number, double prediction, \
+         const double *scales, double *out) {\nswitch (2*endpoint+below) {\n",
     );
-    for endpoint in 0..programs.count() {
+    for at in 0..programs.len() {
         text.push_str(&format!(
-            "case {endpoint}: return term{endpoint}(number, prediction, scales, out);\n"
+            "case {at}: return term{at}(number, prediction, scales, out);\n"
         ));
     }
     text.push_str("}\nreturn 0;\n}\n");

@@ -469,12 +469,13 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   covariates, likelihood, failures) is the engine's, and no result depends on the back end.
 - **Scored where it is solved** (issue #480). An item that is one `observation_nll_at_eta` needs no
   states back: its records are scored as the lane reaches them, in the engine's row order, and one
-  number returns. This holds for additive, proportional, combined and lognormal residual error on a
+  number returns. This holds for additive, proportional, combined and lognormal residual error, a
+  record censored from the left included (`GaussianLaw`, one source for the engine and the device), on a
   compartment or an output whose reads are recorded (`ode_batch::records`). The first item of each
   distinct set of records is evaluated by the engine too, and a set whose number differs in a bit is
   never scored there again; the report counts the sets, not the checking evaluations, whose number
-  depends on what ran at once. Another likelihood, a residual scale with a random effect, and a
-  censored or aggregate record keep the route by states, counted with the reason. An item whose
+  depends on what ran at once. Another likelihood, a residual scale with a random effect, and an
+  aggregate record keep the route by states, counted with the reason. An item whose
   term is not a finite number is the engine's.
 - **The solver** (`mantra-kernel-cuda`). The right-hand side is generated from the tape's recorded
   program, one path through its decisions at a time. A lane that meets a state no recorded path
@@ -498,8 +499,8 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   device computes an item's whole observation term: random effects go in and one number comes out.
   A population's records are uploaded once, and parameter values, covariates and residual scales
   are inputs, so another parameter set needs no new program. It covers the one-compartment closed
-  form with additive, proportional, combined or lognormal residual error. Any other plan is refused
-  by name. A subject with a censored or aggregate record, or a covariate that varies in time, is
+  form with additive, proportional, combined or lognormal residual error, left censoring included. Any other plan is refused
+  by name. A subject with an aggregate record, or a covariate that varies in time, is
   the engine's with its reason, as is an item whose term is not a finite number.
 - **Evidence.** `examples/gate.rs` compares the device with the engine bit for bit: elementary
   functions, closed-form steps, tapes, whole solves and whole items. On a machine without a device,

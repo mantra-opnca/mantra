@@ -1,7 +1,7 @@
 //! One-compartment plans and long irregular dose records for the batched values of issue #480:
 //! the multi-route fixture under a chosen residual law, and synthetic subjects.
 
-use mantra_data::SubjectEvents;
+use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{load_model_package, ExecutableModelPlan};
 use serde_json::{json, Value};
 
@@ -169,4 +169,19 @@ pub fn effects(count: usize, width: usize, seed: u64) -> Vec<f64> {
     (0..count * width)
         .map(|_| 1.2 * (stream.next() - 0.5))
         .collect()
+}
+
+/// Every third observation of `population` made one below a limit, the observation itself.
+pub fn censor_every_third(population: &mut [SubjectEvents]) {
+    for subject in population {
+        let mut seen = 0;
+        for record in &mut subject.events {
+            if let EventKind::Observation { value } = record.event {
+                seen += 1;
+                if seen % 3 == 0 {
+                    record.event = EventKind::left_censored(value);
+                }
+            }
+        }
+    }
 }
