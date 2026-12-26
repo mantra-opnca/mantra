@@ -129,7 +129,8 @@ crates/
                        `observation_nll_at_eta` asks for the answer, and a set of records is trusted
                        only after its first item had the engine's bits. `conditional_sampler`'s
                        `sweep_together` is SAEM's and Gibbs' sweeps in such batches (Gibbs' chains in
-                       step there, `run_chains_in_step`)
+                       step there, `run_chains_in_step`, and its population blocks' readings of
+                       every subject, `mantra-fit`'s `gibbs.rs`, `read_populations`)
   mantra-reference     independent scientific oracles; shares contracts, not algorithms;
                        `marginal_information.rs` (#53) is the exact marginal's value, score and observed
                        information over any stacked latent vector, by quadrature and by importance sampling

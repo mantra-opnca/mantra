@@ -492,8 +492,11 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   and `complete_data_louis` refuse any other, `auto` included, before any draw, and `importance-em`
   keeps its M-step on the threads. The chains of a sampler advance together, one proposal of each
   at a time: every chain reads its own streams in its own order, so no draw depends on the batch.
-  `metropolis-gibbs` batches the subjects' sweeps of all its chains, the chains a sweep at a time in
-  step, and not its walks on the population coordinates; with no device each chain is a task of its own.
+  `metropolis-gibbs` takes its chains a block at a time in step: the subjects' sweeps, then the
+  subjects read again after a move of Omega or of the mu-referenced coefficients and at each
+  proposal of the walk on the population coordinates, are batches over all the chains. The
+  proposals of a residual parameter score predictions held on the host, with or without a device,
+  where the observation term reads nothing else. With no device each chain is a task of its own.
 - **Mode searches of many points (issues #480, #485).** `evaluate_populations_together` evaluates a
   population at many parameter points with every (point, subject) search advanced a pass at a time:
   a round's trials are one value batch and its curvatures one second-order batch. The search is the
