@@ -1173,7 +1173,8 @@ fn a_gibbs_chain_that_fails_partway_fails_the_run_as_on_threads() {
     let ends_with = |path: &Path, chain: usize, segment: usize| {
         path.ends_with(format!("chain-{chain}/segment-{segment}.json"))
     };
-    // The segments that cannot be written, as `(chain, segment)`, and the failure reported.
+    // The segments that cannot be written, as `(chain, segment)`, and the failure reported. A
+    // chain meets one in its first segment's place when it starts.
     for (blocked, reported) in [
         (&[(1, 1)][..], (1, 1)),
         (&[(1, 1), (0, 2)][..], (0, 2)),
@@ -1188,7 +1189,6 @@ fn a_gibbs_chain_that_fails_partway_fails_the_run_as_on_threads() {
                     std::fs::write(path.join("in-the-way"), "").unwrap();
                 }
             }
-            // A folder at a chain's first segment is met when the chain starts.
             let host = Arc::new(HostCompiler {
                 name: "gibbs-fails",
                 ..Default::default()
