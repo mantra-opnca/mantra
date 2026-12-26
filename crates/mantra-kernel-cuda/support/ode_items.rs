@@ -13,7 +13,7 @@ use mantra_model::{
 };
 
 /// What an item computes.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pass {
     Value,
     /// Value, gradient and Hessian over the random effects.

@@ -55,6 +55,7 @@ mod prior_factors;
 pub mod process_noise;
 pub mod processed_values;
 pub mod reactions;
+pub mod read_out;
 pub mod residual_law;
 pub mod spatial_fields;
 pub mod tangent;

@@ -3,6 +3,7 @@
 //! text is C that is also CUDA C++.
 
 use mantra_engine::value_batch::ValueProblem;
+use mantra_model::lanes::recorded::ScalarProgram;
 
 use crate::emit::{body, function_source, EmitRefusal, MATH};
 
@@ -50,7 +51,17 @@ pub fn source(problem: &ValueProblem) -> Result<String, EmitRefusal> {
         |output| format!("out[{output}]"),
     )?);
     text.push_str(&function_source("read_out", &problem.read_out)?);
-    for (endpoint, (_, term)) in problem.terms.iter().enumerate() {
+    text.push_str(&terms(problem.terms.iter().map(|(_, term)| term))?);
+    text.push_str(DRIVE);
+    Ok(text)
+}
+
+/// `term`, each endpoint's residual term by its program.
+pub(crate) fn terms<'a>(
+    programs: impl Iterator<Item = &'a ScalarProgram> + Clone,
+) -> Result<String, EmitRefusal> {
+    let mut text = String::new();
+    for (endpoint, term) in programs.clone().enumerate() {
         text.push_str(&body(
             format!(
                 "FN int term{endpoint}(double number, double prediction, const double *scales, \
@@ -69,12 +80,11 @@ pub fn source(problem: &ValueProblem) -> Result<String, EmitRefusal> {
         "FN int term(int endpoint, double number, double prediction, const double *scales, \
          double *out) {\nswitch (endpoint) {\n",
     );
-    for endpoint in 0..problem.terms.len() {
+    for endpoint in 0..programs.count() {
         text.push_str(&format!(
             "case {endpoint}: return term{endpoint}(number, prediction, scales, out);\n"
         ));
     }
     text.push_str("}\nreturn 0;\n}\n");
-    text.push_str(DRIVE);
     Ok(text)
 }

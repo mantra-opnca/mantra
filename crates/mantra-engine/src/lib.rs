@@ -5700,12 +5700,16 @@ pub fn observation_nll_at_eta(
     if sde_kalman::applies(model) {
         return sde_kalman::observation_nll(model, subject, eta);
     }
+    // Where a back end solved and scored this item (issue #480), its number is this one's.
+    if let Some(scored) = ode_batch::score(model, eta) {
+        return Ok(scored);
+    }
     // `simulate_subject_predictions` (not the public `simulate_subject`) — a residual-effect
     // binding only ever perturbs a downstream residual *scale*, never the mean prediction computed
     // here (issue #81 axis 3 phase 4a, mirroring phase 3's own `simulate_subject_stochastic`
     // precedent, see that function's own doc comment).
     let predictions = simulate_subject_predictions(model, subject, eta, generic_ode_solver)?;
-    observation_nll_for_plan_with_eta(&predictions, model, eta).or_else(|error| {
+    let found = observation_nll_for_plan_with_eta(&predictions, model, eta).or_else(|error| {
         // Issue #357: a prediction below `f64`'s range, read by a logarithm.
         log_space::observation_nll_rerun(
             model,
@@ -5715,7 +5719,9 @@ pub fn observation_nll_at_eta(
             generic_ode_solver,
             error,
         )
-    })
+    });
+    ode_batch::note_term(&found);
+    found
 }
 
 /// Group-aware sibling of `conditional_nll` (issue #81 axis 1 phase 4b-ii-A): data NLL plus the

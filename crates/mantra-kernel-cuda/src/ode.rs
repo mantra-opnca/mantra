@@ -4,14 +4,77 @@
 
 use std::fmt::Write;
 
+use mantra_engine::ode_batch::records::{OdeScoring, ReadOut};
 use mantra_engine::ode_batch::OdeBatchProblem;
 
 use crate::emit::{body, literal, EmitRefusal, MATH};
 
 const DRIVE: &str = include_str!("ode_drive.h");
+/// What `ode_drive.h` includes under SCORE.
+const RECORDS: &str = include_str!("records.h");
 
 /// The solver of `problem`, `math.h` first, up to and including `advance`.
 pub fn source(problem: &OdeBatchProblem) -> Result<String, EmitRefusal> {
+    let mut text = equations(problem)?;
+    text.push_str(&DRIVE.replace("#include_records\n", ""));
+    Ok(text)
+}
+
+/// The solver of `problem` with its lanes' records scored by `scoring`, up to and including
+/// `score_lane`.
+pub fn score_source(
+    problem: &OdeBatchProblem,
+    scoring: &OdeScoring,
+) -> Result<String, EmitRefusal> {
+    let mut text = equations(problem)?;
+    text.push_str("#define SCORE\n");
+    let mut reads = String::from(
+        "FN_CALLED int read_out(int endpoint, const double *leaf, int stride, const double *y, \
+         double *out) {\nswitch (endpoint) {\n",
+    );
+    for (endpoint, (read, _, _)) in scoring.endpoints.iter().enumerate() {
+        match read {
+            ReadOut::Compartment(at) => writeln!(
+                reads,
+                "case {endpoint}: *out = y[{}]; return 1;",
+                at * problem.entries
+            )
+            .expect("a string"),
+            ReadOut::Output(output) => {
+                writeln!(reads, "case {endpoint}:").expect("a string");
+                for (at, path) in output.paths.iter().enumerate() {
+                    let name = format!("read{endpoint}_{at}");
+                    text.push_str(&body(
+                        format!(
+                            "FN int {name}(const double *leaf, int stride, const double *y, \
+                             double *out) {{\nint stop=0;\n"
+                        ),
+                        path,
+                        |input| match (input as usize).checked_sub(output.leaves) {
+                            None => format!("leaf[{}*stride]", output.first_leaf + input as usize),
+                            Some(state) => {
+                                format!("y[{}]", output.state_compartments[state] * problem.entries)
+                            }
+                        },
+                        |output| format!("out[{output}]"),
+                    )?);
+                    writeln!(reads, "if ({name}(leaf, stride, y, out)) return 1;")
+                        .expect("a string");
+                }
+                reads.push_str("return 0;\n");
+            }
+        }
+    }
+    text.push_str(&reads);
+    text.push_str("}\nreturn 0;\n}\n");
+    let terms = scoring.endpoints.iter().map(|(_, _, term)| term);
+    text.push_str(&crate::value::terms(terms)?);
+    text.push_str(&DRIVE.replace("#include_records", RECORDS));
+    Ok(text)
+}
+
+/// `math.h` and what `ode_drive.h` asks to be defined before it.
+fn equations(problem: &OdeBatchProblem) -> Result<String, EmitRefusal> {
     let pair = &problem.pair;
     let (n, entries, stages) = (problem.compartments, problem.entries, pair.stages);
     let mut text = format!(
@@ -110,6 +173,5 @@ pub fn source(problem: &OdeBatchProblem) -> Result<String, EmitRefusal> {
         ));
     }
     line("} return 0.0; }".into());
-    text.push_str(DRIVE);
     Ok(text)
 }

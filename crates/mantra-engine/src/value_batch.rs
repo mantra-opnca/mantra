@@ -23,8 +23,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use mantra_data::SubjectEvents;
-use mantra_model::lanes::recorded::{record_all_arms, Recorded, ScalarProgram, ScalarScratch};
-use mantra_model::lanes::{JetAlgebra, LaneScalar};
+use mantra_model::lanes::recorded::{ScalarProgram, ScalarScratch};
+use mantra_model::lanes::JetAlgebra;
 use mantra_model::residual_law::GaussianLaw;
 use mantra_model::{
     CompiledComponent, ExecutableModelPlan, FirstOrderFixed, GenericOdeSolverPolicy, TapeIdentity,
@@ -36,6 +36,7 @@ use crate::kernel_program::step_program::{OneCompartmentStep, StepOrder};
 use crate::kernel_program::ValueProgram;
 use crate::kernel_steps::one_compartment::{Amounts, OneCompartmentLanes, OneCompartmentRates};
 use crate::kernel_steps::{is_observation_class, LaneKernel};
+use crate::ode_batch::records::record_term;
 use crate::ode_batch::OdeBatchReport;
 use crate::prepared::RecordKind;
 use crate::PredictionRecordState;
@@ -207,19 +208,6 @@ pub trait ValueBatchBackend: Send + Sync {
         tables: &Arc<ValueTables>,
         items: &ValueItems<'_>,
     ) -> std::result::Result<Vec<ValueEnd>, String>;
-}
-
-/// The law's term as a program (see [`ValueProblem::terms`]).
-fn record_term(law: GaussianLaw) -> std::result::Result<ScalarProgram, String> {
-    type Carrier = FirstOrderFixed<0, Recorded>;
-    record_all_arms(&[1.5, 1.25, 0.5, 0.25], |numbers| {
-        let carried = |at: usize| <Carrier as JetAlgebra>::from_value(numbers[at], 0);
-        let (term, undefined) = law.term(numbers[0], &carried(1), &[carried(2), carried(3)]);
-        let flag = Recorded::select(undefined, Recorded::splat(1.0), Recorded::splat(0.0));
-        vec![term.value, flag]
-    })
-    .map(|(program, _)| program)
-    .map_err(|why| why.to_string())
 }
 
 fn problem(

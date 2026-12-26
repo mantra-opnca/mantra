@@ -8011,6 +8011,7 @@ fn push_forward_value_prediction(
     let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
     let dual =
         endpoint_prediction_at_record(model, endpoint, record, &state.compartments, fixed, random)?;
+    crate::ode_batch::note_prediction(dual.value);
     let read = read_record_state(
         model,
         endpoint,

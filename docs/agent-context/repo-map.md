@@ -28,6 +28,8 @@ crates/
                        `telemetry::Recorder`, `record`) is task context, so it reaches every worker the
                        run fans out to and nothing else; there is no process-global counting switch,
                        and no test takes a process-wide lock (`check_execution_layer.py`).
+                       `split` (#480) prints where a run's batches spend their time, under
+                       `MANTRA_BATCH_SPLIT`; a device is waited for between parts only then.
                        `background::spawn_service` is the one way library code starts a thread of its
                        own (#425): a named service outside every run, with no task context, that no
                        result depends on (the engine's background program compilers)
@@ -114,7 +116,13 @@ crates/
                        toolkit from 11.0 on. `value.rs`, `value_drive.h` and `value_device.rs` (#480)
                        are the back end of `mantra-engine`'s `value_batch.rs`: whole items, random
                        effects in and the observation term out, over records uploaded once; a new
-                       residual law or kernel is recorded from the engine there, never written here
+                       residual law or kernel is recorded from the engine there, never written here.
+                       `records.h` (#480) scores a `generic_ode` lane's records where its solves reach
+                       them, one number back an item: `ode_batch/records.rs` makes the table and the
+                       scoring (a residual law's term, `mantra-model`'s `read_out.rs` for an output),
+                       `observation_nll_at_eta` asks for the answer, and a set of records is trusted
+                       only after its first item had the engine's bits. `conditional_sampler`'s
+                       `sweep_together` is SAEM's and Gibbs' sweeps in such batches
   mantra-reference     independent scientific oracles; shares contracts, not algorithms;
                        `marginal_information.rs` (#53) is the exact marginal's value, score and observed
                        information over any stacked latent vector, by quadrature and by importance sampling

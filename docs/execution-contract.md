@@ -467,6 +467,15 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   computed: the same tape, method, tolerances, times, inputs, start and leaves, bit for bit.
   Anything else is solved by the engine there and then. So everything but the solve (parameters,
   covariates, likelihood, failures) is the engine's, and no result depends on the back end.
+- **Scored where it is solved** (issue #480). An item that is one `observation_nll_at_eta` needs no
+  states back: its records are scored as the lane reaches them, in the engine's row order, and one
+  number returns. This holds for additive, proportional, combined and lognormal residual error on a
+  compartment or an output whose reads are recorded (`ode_batch::records`). The first item of each
+  distinct set of records is evaluated by the engine too, and a set whose number differs in a bit is
+  never scored there again; the report counts the sets, not the checking evaluations, whose number
+  depends on what ran at once. Another likelihood, a residual scale with a random effect, and a
+  censored or aggregate record keep the route by states, counted with the reason. An item whose
+  term is not a finite number is the engine's.
 - **The solver** (`mantra-kernel-cuda`). The right-hand side is generated from the tape's recorded
   program, one path through its decisions at a time. A lane that meets a state no recorded path
   holds hands it back, the path is recorded, and the lane is solved again. The stepper is the engine's
