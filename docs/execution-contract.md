@@ -505,7 +505,8 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   each accepted step's start, scores the records and sweeps back over the steps, all of it generated
   from the same walk as the engine's sweep. A subject whose records are all observed ones under the
   additive, proportional, combined or lognormal law is scored on the device, by the engine's own
-  term recorded; any other subject's predictions go to the host between the two passes. The kept
+  term recorded; any other subject's predictions go to the host between the two passes, and it is
+  counted with its reason. An endpoint under any other law sends every record of its model there. The kept
   steps stay on the device. Lanes that outgrow the room for them are run again by themselves with
   twice as much, and only where more than 5% of a batch outgrew it does the next one start with
   more. `variational` takes it,
@@ -513,6 +514,10 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   solves. It needs `--ode-gradient checkpointed_adjoint` and a first-order method `tsit45_jet` or
   `vern7_jet`; another route or schedule is refused by name. It has not been timed on a device yet,
   and `tests/host_gradient.rs` holds its source, compiled as C, and whole runs to the engine's bytes.
+  The engine's own gradient sweep carries one number since this issue, where it carried two and
+  read the first (with or without a device). They are the same bits wherever every second derivative
+  is finite. Where one overflows and the first derivative does not (`1 / x` at `1e-110`), the
+  gradient was NaN and is now the finite one (`one_carrier_is_the_gradient_of_the_wider_sweep`).
 - **Limits.** The value-only method must be `tsit45_jet` or `vern7_jet`: the default `bdf` is
   refused by name. So are delays, algebraic states, transit dosing, model events, processed values
   and the affine split. A covariate that steps within a subject is part of its schedule. A subject
