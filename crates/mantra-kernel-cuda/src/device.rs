@@ -550,6 +550,10 @@ impl OdeBatchBackend for DeviceOdeSolver {
         format!("cuda ({})", self.device.name())
     }
 
+    fn compiler(&self) -> Option<String> {
+        Some(self.device.compiler.name())
+    }
+
     fn start_seconds(&self) -> f64 {
         let started = self.device.started.lock().expect("the device's clock");
         started.as_secs_f64()

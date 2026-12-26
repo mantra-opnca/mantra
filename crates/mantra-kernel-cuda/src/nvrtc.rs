@@ -57,6 +57,8 @@ pub struct Compiler {
     log_size: unsafe extern "C" fn(Program, *mut usize) -> c_int,
     log: unsafe extern "C" fn(Program, *mut c_char) -> c_int,
     destroy: unsafe extern "C" fn(*mut Program) -> c_int,
+    /// Its major and minor version, where it says them.
+    version: Option<(c_int, c_int)>,
 }
 
 /// The compiler, or `None` on a machine without one.
@@ -74,7 +76,14 @@ impl Compiler {
         // leaked, so a pointer never outlives it.
         unsafe {
             let library: &'static Library = Box::leak(Box::new(Library::new(path).ok()?));
+            let ask: Option<unsafe extern "C" fn(*mut c_int, *mut c_int) -> c_int> =
+                library.get(b"nvrtcVersion\0").ok().map(|found| *found);
+            let version = ask.and_then(|ask| {
+                let (mut major, mut minor) = (0, 0);
+                (ask(&mut major, &mut minor) == 0).then_some((major, minor))
+            });
             Some(Self {
+                version,
                 create: *library.get(b"nvrtcCreateProgram\0").ok()?,
                 compile: *library.get(b"nvrtcCompileProgram\0").ok()?,
                 ptx_size: *library.get(b"nvrtcGetPTXSize\0").ok()?,
@@ -84,6 +93,15 @@ impl Compiler {
                 destroy: *library.get(b"nvrtcDestroyProgram\0").ok()?,
             })
         }
+    }
+
+    /// The compiler's name and version, as an outcome records it. From 12.9 on it keeps what it
+    /// compiled in the driver's store of kernels.
+    pub fn name(&self) -> String {
+        self.version.map_or_else(
+            || "NVRTC".into(),
+            |(major, minor)| format!("NVRTC {major}.{minor}"),
+        )
     }
 
     /// `source` as PTX under `options`, or the compiler's own message.
