@@ -1252,6 +1252,19 @@ pub(crate) mod styles {
         ))
     }
 
+    /// Second-order style over the fixed effects at `moved` alone (issue #480).
+    pub fn moved_second_order(
+        model: &ExecutableModelPlan,
+        eta: &[f64],
+        moved: &[usize],
+    ) -> Option<DoseContext<SecondOrderDual>> {
+        if !resolves_doses_at_execution(model) {
+            return None;
+        }
+        let (fixed, random) = model.seed_moved_second_order(eta, moved);
+        Some(DoseContext::new(fixed, random, moved.len()))
+    }
+
     /// Group-aware sibling of `joint_second_order` (issue #81 axis 1 phase 4b-ii-A), joint
     /// `[fixed_log; eta; group]` coordinate.
     pub fn joint_second_order_with_group(

@@ -384,7 +384,10 @@ A `generic_ode` tape is that case, and it is recorded the same way:
   pattern a program). A program is one path through the tape, never another path's numbers.
 - **Inside a solve** (`kernel_program::tape_program::TapePrograms`): work run in one takes each
   tape evaluation of its solves from a program recorded at the first point met, up to eight
-  paths per tape and width, and from the walk wherever no program's guards hold. It is task
+  paths per tape and width, and from the walk wherever no program's guards hold. One thread
+  records at a time for a tape, width and order; another that meets a new path meanwhile walks and
+  looks again at its next evaluation, so a path is recorded once and copies of one never take the
+  places of the others. It is task
   context, as a recording of the execution layer is, so it reaches the workers its work fans out
   to and nothing else. A tape with a `sin`, `cos` or `tan` is left to the walk by name: the heap
   carrier may round that pair differently from the carrier recorded.
@@ -482,8 +485,9 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   holds hands it back, the path is recorded, and the lane is solved again. The stepper is the engine's
   explicit pair written once by hand (`ode_drive.h`), with fused operations off and the elementary
   functions of `mantra_types::math` ported operation for operation (`math.h`).
-- **Second-order solves (issue #480).** The Louis information's blocks and the EM M-step's joint
-  passes are batched too, over at most 12 coordinates, with the step control on the values alone as
+- **Second-order solves (issue #480).** The Louis information's blocks and the EM M-step's
+  passes are batched too, the first over the fixed and random effects and the second over the fixed
+  effects the M-step's surrogate moves (`docs/saem.md`), at most 12 coordinates, with the step control on the values alone as
   the engine's has it. The second-order method must be named, `tsit45_jet` or `vern7_jet`: `saem`
   and `complete_data_louis` refuse any other, `auto` included, before any draw, and `importance-em`
   keeps its M-step on the threads. The chains of a sampler advance together, one proposal of each
@@ -553,6 +557,11 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   example a cohort, a surrogate cohort, ABC, a sensitivity design and a cost search were 1.0 to
   1.5 times as fast at 8,000 to 655,360 items, and never twice. In an earlier `heavy` build most
   smaller batches were slower on the device; those were not repeated.
+- **Not shown to pay: the samplers.** `saem`, `metropolis-gibbs` and `complete_data_louis` take a
+  device for the same bytes, and no gain from one has been measured. On the two example models of 24
+  subjects each, with two chains, every such run ended later with the device than without (issue
+  #480; a bit check, not a timing study). A sweep's batch is only as large as the subjects times the
+  chains.
 
 `mantra-kernel-cuda` is the one crate that depends on a device runtime, under the same fence as
 the code generator. NVIDIA devices only: nothing here is a portable device path.

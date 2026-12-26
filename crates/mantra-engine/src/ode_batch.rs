@@ -88,6 +88,18 @@ impl OdeBatchOrder {
         }
     }
 
+    /// The second-order pass of [`crate::moved_pass::observation_nll_over`] at `coordinates`.
+    pub fn over(
+        plan: &ExecutableModelPlan,
+        solver: &GenericOdeSolverPolicy,
+        coordinates: &[usize],
+    ) -> Self {
+        match crate::moved_pass::moved_fixed(plan, *solver, coordinates) {
+            Some(moved) => Self::Second { width: moved.len() },
+            None => Self::joint(plan),
+        }
+    }
+
     /// The numbers of one amount, laid out as [`FlatJet`] lays out the engine's own.
     pub fn entries(self) -> usize {
         match self {

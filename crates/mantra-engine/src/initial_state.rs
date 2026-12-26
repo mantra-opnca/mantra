@@ -325,6 +325,22 @@ pub(crate) fn joint_second_order(
     })
 }
 
+/// Second-order style over the fixed effects at `moved` alone (issue #480).
+pub(crate) fn moved_second_order(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    moved: &[usize],
+) -> Result<InitialState<SecondOrderDual>> {
+    if !needs_baseline(model, subject) {
+        return Ok(InitialState::constant(Vec::new()));
+    }
+    let (fixed, random) = model.seed_moved_second_order(eta, moved);
+    InitialState::evaluate(model, subject, |time| {
+        model.initial_state_forward(&fixed, &random, moved.len(), time)
+    })
+}
+
 /// Group-aware sibling of [`joint_second_order`] (issue #81 axis 1 phase 4b-ii-A): second-order
 /// style over the joint `[fixed_log; eta; group]` coordinate.
 pub(crate) fn joint_second_order_with_group(
