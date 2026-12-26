@@ -37,6 +37,8 @@ use crate::ode::{self, OdeDoseEffect};
 use crate::tsit45_jet::ExplicitPair;
 use crate::{ConditionalJoint, Prediction};
 
+pub mod batch;
+
 /// The most random effects the pass is compiled for.
 pub const MAX_RANDOM_EFFECTS: usize = 6;
 

@@ -8,9 +8,11 @@
 
 pub mod device;
 pub mod emit;
+pub mod gradient;
+pub mod gradient_lanes;
 mod nvrtc;
 pub mod ode;
 pub mod ode_lanes;
+pub mod sweep;
 pub mod value;
 pub mod value_device;
-pub mod sweep;

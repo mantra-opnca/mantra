@@ -38,6 +38,7 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
+use crate::contracted_adjoint::batch::{LaneSweep, RecordCotangents, SweepLanes, SweepProblem};
 pub use crate::explicit_flat::ExplicitTableau;
 use crate::explicit_flat::FlatJet;
 
@@ -204,6 +205,16 @@ pub trait OdeBatchBackend: Send + Sync {
         _records: &OdeRecords,
     ) -> std::result::Result<Vec<LaneScore>, String> {
         Err(format!("{} does not score records", self.name()))
+    }
+    /// The gradients of a batch by the checkpointed adjoint (issue #484), one result per lane, in
+    /// order; `Err` as for [`Self::solve`].
+    fn sweep(
+        &self,
+        _problem: &SweepProblem,
+        _lanes: &SweepLanes,
+        _records: &RecordCotangents<'_>,
+    ) -> std::result::Result<Vec<LaneSweep>, String> {
+        Err(format!("{} has no backward pass", self.name()))
     }
 }
 
@@ -776,7 +787,7 @@ impl OdeSchedule {
 }
 
 /// What a back end is asked once per plan: the policy's pair and tolerances, no arm recorded yet.
-fn problem(
+pub(crate) fn problem(
     plan: &ExecutableModelPlan,
     solver: &GenericOdeSolverPolicy,
     order: OdeBatchOrder,
@@ -849,7 +860,7 @@ fn problem(
 }
 
 /// The most paths of a right-hand side a batch records. A lane on another is the engine's.
-const MAX_ARMS: usize = 16;
+pub(crate) const MAX_ARMS: usize = 16;
 
 /// The numbers of lanes' states one turn of a second-order batch holds (1 GiB).
 const NUMBERS_HELD: usize = 1 << 27;
@@ -1520,7 +1531,7 @@ impl OdeBatch {
     }
 }
 
-fn answers(arm: &ScalarProgram, inputs: &[f64]) -> bool {
+pub(crate) fn answers(arm: &ScalarProgram, inputs: &[f64]) -> bool {
     let mut outputs = vec![0.0; arm.outputs.len()];
     arm.evaluate(inputs, &mut outputs, &mut ScalarScratch::default())
 }

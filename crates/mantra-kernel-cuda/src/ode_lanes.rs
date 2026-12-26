@@ -33,11 +33,44 @@ pub struct LaneState {
 }
 
 const RUNNING: i32 = 0;
-const DONE: i32 = 1;
-const NO_ARM: i32 = 2;
+pub(crate) const DONE: i32 = 1;
+pub(crate) const NO_ARM: i32 = 2;
 const NO_READ: i32 = 7;
 
+impl Op {
+    pub(crate) fn new(kind: i32, at: usize, count: usize, value: f64) -> Self {
+        Self {
+            kind,
+            at: at as i32,
+            count: count as i32,
+            pad: 0,
+            value,
+        }
+    }
+}
+
 impl LaneState {
+    pub(crate) fn at(start: f64) -> Self {
+        Self {
+            t: start,
+            ..Default::default()
+        }
+    }
+
+    pub(crate) fn status(&self) -> i32 {
+        self.status
+    }
+
+    /// The operation the lane stands at.
+    pub(crate) fn operation(&self) -> usize {
+        self.op as usize
+    }
+
+    /// A finished lane runs again.
+    pub(crate) fn resume(&mut self) {
+        self.status = RUNNING;
+    }
+
     pub fn is_running(&self) -> bool {
         self.status == RUNNING
     }
@@ -108,13 +141,7 @@ pub fn pack(problem: &OdeBatchProblem, lanes: &OdeLanes, range: std::ops::Range<
                 // The leaf's first number: a constant's derivatives stay the zeros they are.
                 OdeOperation::Leaf { leaf, value } => (3, leaf * problem.entries, 0, value),
             };
-            Op {
-                kind,
-                at: at as i32,
-                count: count as i32,
-                pad: 0,
-                value,
-            }
+            Op::new(kind, at, count, value)
         }));
     }
     let mut saved = strided(&lanes.starts, width, &range);
@@ -131,10 +158,7 @@ pub fn pack(problem: &OdeBatchProblem, lanes: &OdeLanes, range: std::ops::Range<
         leaves: strided(&lanes.leaves, leaves, &range),
         states: range
             .clone()
-            .map(|at| LaneState {
-                t: lanes.schedules[lanes.schedule[at]].start,
-                ..Default::default()
-            })
+            .map(|at| LaneState::at(lanes.schedules[lanes.schedule[at]].start))
             .collect(),
         saved,
         out: longest(lanes) * width * count,
@@ -205,7 +229,7 @@ pub fn unpack(
     found.into_iter().flatten().collect()
 }
 
-fn why(status: i32) -> &'static str {
+pub(crate) fn why(status: i32) -> &'static str {
     match status {
         3 => "the step budget",
         4 => "the smallest step",
