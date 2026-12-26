@@ -211,7 +211,8 @@ section 5; optimizers `nuts` and `metropolis-gibbs`, `--sampling-request`, `mant
 `posterior_sampling/`) is the joint posterior of the population parameters and every subject's
 random effects under a required population prior (each natural-measure factor with its Jacobian on
 the chart), sampled by NUTS on the non-centred state (`eta = B(c) w`) or Metropolis-within-Gibbs on
-the centred one (exact inverse-Wishart and mu-shear draws where they exist, walks elsewhere): a
+the centred one (exact inverse-Wishart and mu-shear draws where they exist, walks elsewhere, a
+residual parameter's on predictions held from the state's last evaluation, #480, the same bits): a
 `StagePayload::PosteriorSample`, never converged or authoritative, with chart and natural summaries
 (natural ones from the mapped draws), rank-normalized R-hat, bulk and tail ESS and MCSEs
 (`mantra_engine::chain_diagnostics`), per-chain statistics, a declared qualification rule (a failed

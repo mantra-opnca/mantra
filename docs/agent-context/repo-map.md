@@ -74,7 +74,8 @@ crates/
                        request's arms and covariates, every draw keyed `(seed, subject, covariate)`, and
                        its report; `mantra generate-events` (not `mantra-qsp`'s VPops);
                        `residual_term` (#448): a subject's records differentiated in the residual
-                       parameters alone at held predictions, the M-step's where nothing else moves;
+                       parameters alone at held predictions, the M-step's where nothing else moves, and
+                       (`HeldPredictions`, #480) its value there, Gibbs' residual walks';
                        `moved_pass` (#480): a draw's observation term over the fixed effects the
                        M-step's surrogate moves, the joint pass's own bits, or the joint pass itself;
                        `contracted_adjoint` (#455): the declared contracted-adjoint pass of one subject,

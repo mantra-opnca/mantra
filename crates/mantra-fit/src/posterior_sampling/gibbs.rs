@@ -27,7 +27,10 @@
 //!    mu-reference claim;
 //! 4. **every other coordinate** (other fixed effects, residual parameters, a coefficient whose fit
 //!    chart is not its mu-reference's): a random walk, one coordinate at a time, on value-only
-//!    evaluations of every subject.
+//!    evaluations of every subject. A residual parameter moves no prediction, so its proposals
+//!    score the predictions held from the state's last evaluation instead of solving again, where
+//!    the observation term reads the predictions alone
+//!    (`mantra_engine::residual_term::ResidualTerm::reads_predictions_alone`, issue #480).
 //!
 //! Every random walk's scale adapts during the warm-up only. A numerically failed proposal is a
 //! rejection that is counted and named, never a draw. A proposal of zero density is an ordinary
@@ -47,6 +50,7 @@ use mantra_engine::conditional_sampler::{
     SweepKey, SweepSettings,
 };
 use mantra_engine::prior_whitening::PriorWhitening;
+use mantra_engine::residual_term::{HeldPredictions, ResidualTerm};
 use mantra_engine::KeyedRng;
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
@@ -297,6 +301,9 @@ struct Blocks {
     omega_walk: Vec<usize>,
     mean: Option<MeanBlock>,
     walk: Vec<usize>,
+    /// The walked coordinates that score held predictions: the residual parameters, where the plan
+    /// allows it.
+    rescored: Vec<usize>,
 }
 
 /// Whether moving `id`'s mu-reference value by `d` moves its fit chart coordinate by exactly `d`
@@ -411,14 +418,23 @@ impl Blocks {
 
         // 4. Everything else.
         let walk: Vec<usize> = fixed
-            .chain(residual)
+            .chain(residual.clone())
             .filter(|c| !coordinates.contains(c))
             .collect();
+        let rescored = if ResidualTerm::reads_predictions_alone(plan) {
+            walk.iter()
+                .copied()
+                .filter(|c| residual.contains(c))
+                .collect()
+        } else {
+            Vec::new()
+        };
         Ok(Self {
             exact,
             omega_walk,
             mean,
             walk,
+            rescored,
         })
     }
 
@@ -457,6 +473,11 @@ struct GibbsChain<'t, 'a> {
     run: String,
     chain: usize,
     state: GibbsState,
+    /// Whether a residual parameter's proposals score held predictions.
+    holds: bool,
+    /// Every subject's predictions at the state, while its last evaluation left them. Never
+    /// checkpointed: a chain without them solves for them.
+    held: Option<Vec<HeldPredictions>>,
 }
 
 /// The plan bound to subject `i`'s covariates, or the plan itself.
@@ -537,6 +558,8 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
                 failures: BTreeMap::new(),
                 warmup_failures: Vec::new(),
             },
+            holds: !blocks.rescored.is_empty(),
+            held: None,
         })
     }
 
@@ -605,26 +628,67 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         sum.finish()
     }
 
-    /// Every subject's observation term at `plan` with its effects `eta`, or the first failure.
-    fn observations(&self, plan: &ExecutableModelPlan, eta: &[Vec<f64>]) -> Result<Vec<f64>> {
+    /// Every subject's observation term at `plan` with its effects `eta`, or the first failure:
+    /// the predictions `held` there scored, or else each subject solved, and then its predictions
+    /// as well where the chain holds them.
+    fn observations(
+        &self,
+        plan: &ExecutableModelPlan,
+        eta: &[Vec<f64>],
+        held: Option<&[HeldPredictions]>,
+    ) -> Result<(Vec<f64>, Option<Vec<HeldPredictions>>)> {
         let solver = self.target.policy().generic_ode_solver;
         let indices: Vec<usize> = (0..eta.len()).collect();
-        mantra_exec::try_map(Axis::Subject, &indices, |&i| {
+        let evaluated = mantra_exec::try_map(Axis::Subject, &indices, |&i| {
             let plan_i = bound(plan, self.target, i)?;
-            let value = mantra_engine::zero_variance::observation_nll_at_eta_or_zero_density(
+            let subject = &self.target.population().subjects[i];
+            let solved = (held.is_none() && self.holds)
+                .then(|| HeldPredictions::at(&plan_i, subject, &eta[i], solver))
+                .flatten();
+            let scored = held
+                .map(|held| &held[i])
+                .or(solved.as_ref())
+                .and_then(|rows| rows.observation_nll(&plan_i, &eta[i]));
+            let value = match scored {
+                Some(value) => value,
+                None => mantra_engine::zero_variance::observation_nll_at_eta_or_zero_density(
+                    &plan_i, subject, &eta[i], solver,
+                )?,
+            };
+            if value.is_nan() {
+                return Err(MantraError::Numerical(format!(
+                    "subject {}'s observation term is not a number",
+                    subject.subject.0
+                )));
+            }
+            Ok((value, solved.filter(|_| scored.is_some())))
+        })?;
+        let (values, solved): (Vec<f64>, Vec<_>) = evaluated.into_iter().unzip();
+        Ok((values, solved.into_iter().collect()))
+    }
+
+    /// Solves for the predictions at the state, whose effects are `eta`, where a chain that holds
+    /// them has none.
+    fn hold(&mut self, eta: &[Vec<f64>]) -> Result<()> {
+        if !self.holds || self.held.is_some() {
+            return Ok(());
+        }
+        let plan = self.target.plan_at_population(&self.state.population)?;
+        let solver = self.target.policy().generic_ode_solver;
+        let indices: Vec<usize> = (0..eta.len()).collect();
+        let held = mantra_exec::map(Axis::Subject, &indices, |&i| {
+            let plan_i = bound(&plan, self.target, i).ok()?;
+            HeldPredictions::at(
                 &plan_i,
                 &self.target.population().subjects[i],
                 &eta[i],
                 solver,
-            )?;
-            if value.is_nan() {
-                return Err(MantraError::Numerical(format!(
-                    "subject {}'s observation term is not a number",
-                    self.target.population().subjects[i].subject.0
-                )));
-            }
-            Ok(value)
-        })
+            )
+        });
+        self.held = held.into_iter().collect();
+        // A subject without them at a state that has a density: a likelihood that reads more.
+        self.holds = self.held.is_some();
+        Ok(())
     }
 
     /// The chains' states as effects under `whitening`.
@@ -640,17 +704,42 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
     /// observation term there.
     fn rebase_to(&mut self, from: &PriorWhitening, plan: &ExecutableModelPlan) -> Result<()> {
         let to = subject_whitening(plan)?;
-        let solver = self.target.policy().generic_ode_solver;
         let indices: Vec<usize> = (0..self.state.chains.len()).collect();
-        let chains = mantra_exec::try_map(Axis::Subject, &indices, |&i| {
+        let read = mantra_exec::try_map(Axis::Subject, &indices, |&i| {
             let mut chain = self.state.chains[i].clone();
-            let plan_i = bound(plan, self.target, i)?;
             chain.rebase(from, &to)?;
-            chain.refresh(&plan_i, &self.target.population().subjects[i], &to, solver)?;
-            Ok(chain)
+            let held = self.read_again(&mut chain, i, plan, &to)?;
+            Ok((chain, held))
         })?;
-        self.state.chains = chains;
+        self.take_states(read);
         Ok(())
+    }
+
+    /// Reads subject `i`'s observation term at `chain`'s state under `plan`, and its predictions
+    /// where the chain holds them.
+    fn read_again(
+        &self,
+        chain: &mut ConditionalChain,
+        i: usize,
+        plan: &ExecutableModelPlan,
+        whitening: &PriorWhitening,
+    ) -> Result<Option<HeldPredictions>> {
+        let solver = self.target.policy().generic_ode_solver;
+        let subject = &self.target.population().subjects[i];
+        let plan_i = bound(plan, self.target, i)?;
+        if self.holds {
+            chain.refresh_holding(&plan_i, subject, whitening, solver)
+        } else {
+            chain.refresh(&plan_i, subject, whitening, solver)?;
+            Ok(None)
+        }
+    }
+
+    /// Every subject's state read again, with the predictions there.
+    fn take_states(&mut self, read: Vec<(ConditionalChain, Option<HeldPredictions>)>) {
+        let (chains, held): (_, Vec<_>) = read.into_iter().unzip();
+        self.state.chains = chains;
+        self.held = held.into_iter().collect();
     }
 
     fn adapt(&mut self, walked: usize, accepted: bool, adapting: bool) {
@@ -917,7 +1006,6 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         let shift = regression.shift(&block.columns, &delta, self.state.chains.len());
         let candidate_plan = self.target.plan_at_population(&candidate)?;
         let whitening = subject_whitening(&candidate_plan)?;
-        let solver = self.target.policy().generic_ode_solver;
         let indices: Vec<usize> = (0..self.state.chains.len()).collect();
         let moved = mantra_exec::try_map(Axis::Subject, &indices, |&i| {
             let mut chain = self.state.chains[i].clone();
@@ -925,13 +1013,7 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
             for (z, d) in chain.z.iter_mut().zip(&shift[i]) {
                 *z -= d;
             }
-            let plan_i = bound(&candidate_plan, self.target, i)?;
-            chain.refresh(
-                &plan_i,
-                &self.target.population().subjects[i],
-                &whitening,
-                solver,
-            )?;
+            let held = self.read_again(&mut chain, i, &candidate_plan, &whitening)?;
             let tolerance = 1e-9 * before.abs().max(1.0);
             if (chain.observation_nll - before).abs() > tolerance {
                 return Err(MantraError::Numerical(format!(
@@ -942,11 +1024,11 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
                     chain.observation_nll
                 )));
             }
-            Ok(chain)
+            Ok((chain, held))
         });
         match moved {
-            Ok(chains) => {
-                self.state.chains = chains;
+            Ok(read) => {
+                self.take_states(read);
                 self.state.population = candidate;
                 self.state.counts.mean.accepted += 1;
             }
@@ -976,19 +1058,31 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
             let mut candidate = self.state.population.clone();
             candidate[index] += self.state.walk_scales[walked] * xi;
             self.state.counts.walk.proposed += 1;
+            let rescored = self.blocks.rescored.contains(&index);
+            if rescored {
+                self.hold(&eta)?;
+            }
             let evaluated = self
                 .target
                 .plan_at_population(&candidate)
-                .and_then(|plan| self.observations(&plan, &eta))
-                .and_then(|terms| {
+                .and_then(|plan| {
+                    let held = self.held.as_deref().filter(|_| rescored);
+                    self.observations(&plan, &eta, held)
+                })
+                .and_then(|(terms, solved)| {
                     let mut sum = Accumulator::scalar(self.order());
                     for term in &terms {
                         sum.add(term);
                     }
-                    Ok((terms, sum.finish() + self.prior_term(&candidate)?))
+                    Ok(((terms, solved), sum.finish() + self.prior_term(&candidate)?))
                 });
             let accepted = match evaluated {
-                Ok((terms, value)) if value.is_finite() && math::ln(uniform) < current - value => {
+                Ok(((terms, solved), value))
+                    if value.is_finite() && math::ln(uniform) < current - value =>
+                {
+                    if !rescored {
+                        self.held = solved;
+                    }
                     for (chain, term) in self.state.chains.iter_mut().zip(terms) {
                         chain.observation_nll = term;
                     }
@@ -1103,6 +1197,8 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         adapting: bool,
         retain_latent: bool,
     ) -> Result<GibbsDraw> {
+        // The subjects' sweeps moved the state.
+        self.held = None;
         self.sweep_omega(iteration, adapting)?;
         self.sweep_mean(iteration)?;
         self.sweep_walk(iteration, adapting)?;

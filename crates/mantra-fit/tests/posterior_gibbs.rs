@@ -139,6 +139,37 @@ fn each_block_moves_the_coordinates_it_is_exact_for() {
     assert_eq!(runs[0].walk_scales.len(), 8);
 }
 
+/// The residual parameters' walks score predictions held from the state's last evaluation (issue
+/// #480): no subject is solved for one.
+#[test]
+fn a_residual_parameter_s_proposals_solve_no_subject() {
+    let plan = plan_with(|_| {});
+    let population = population();
+    let policy = RuntimePolicy::default();
+    let prior = full_prior();
+    let target =
+        PosteriorTarget::new(&plan, &population, &policy, &prior, "metropolis-gibbs").unwrap();
+    let starts = starts(&target, 1);
+    let settings = GibbsSettings::default();
+    let (runs, recorder) = mantra_engine::telemetry::record(|| {
+        run_gibbs_chains(&target, &settings, &schedule(6, 4), &starts, false, None).unwrap()
+    });
+    let subjects = target.subjects();
+    let [warmup, sampling] = [&runs[0].warmup, &runs[0].sampling];
+    let of_subjects = |counts: &mantra_fit::posterior_sampling::gibbs::GibbsCounts| -> usize {
+        counts.subjects.iter().map(|kernel| kernel.proposed).sum()
+    };
+    assert_eq!(warmup.walk.proposed + sampling.walk.proposed, 2 * 10);
+    // The start, the subjects' proposals, and one reading of every subject after each move of
+    // Omega and of the mu-referenced coefficients.
+    let moves = 10 + warmup.mean.accepted + sampling.mean.accepted;
+    let expected = subjects * (1 + moves) + of_subjects(warmup) + of_subjects(sampling);
+    assert_eq!(
+        recorder.execution().conditional_nll_value_calls,
+        expected as u64
+    );
+}
+
 #[test]
 fn gibbs_chains_are_the_same_bits_at_every_thread_count() {
     let plan = plan_with(|_| {});
