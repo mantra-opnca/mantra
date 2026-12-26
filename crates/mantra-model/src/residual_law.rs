@@ -71,6 +71,23 @@ impl GaussianLaw {
         }
     }
 
+    /// [`Self::variance`] as the engine's derivative passes form it: `sigma_prop^2 prediction^2`
+    /// factor by factor, which rounds otherwise than `(sigma_prop prediction)^2`.
+    #[inline]
+    pub fn variance_by_factors<T: JetAlgebra>(self, prediction: &T, scales: &[T]) -> T {
+        let squared = |sd: &T| sd.multiply(sd);
+        let proportional = |sd: &T| {
+            squared(sd)
+                .multiply_owned(prediction)
+                .multiply_owned(prediction)
+        };
+        match self {
+            Self::Additive | Self::LogNormal => squared(&scales[0]),
+            Self::Proportional => proportional(&scales[0]),
+            Self::Combined => squared(&scales[0]).add_owned(&proportional(&scales[1])),
+        }
+    }
+
     /// The negative log density of `observation` at `prediction`, and the lanes in which it does
     /// not exist: a variance that is not positive or, for [`Self::LogNormal`], an observation or
     /// a prediction that is not.
@@ -81,7 +98,28 @@ impl GaussianLaw {
         prediction: &T,
         scales: &[T],
     ) -> (T, MaskOf<T>) {
-        let variance = self.variance(prediction, scales);
+        self.term_at(observation, prediction, self.variance(prediction, scales))
+    }
+
+    /// [`Self::term`] at [`Self::variance_by_factors`]: the derivative passes' term.
+    #[inline]
+    pub fn term_by_factors<T: JetAlgebra>(
+        self,
+        observation: T::Scalar,
+        prediction: &T,
+        scales: &[T],
+    ) -> (T, MaskOf<T>) {
+        let variance = self.variance_by_factors(prediction, scales);
+        self.term_at(observation, prediction, variance)
+    }
+
+    #[inline]
+    fn term_at<T: JetAlgebra>(
+        self,
+        observation: T::Scalar,
+        prediction: &T,
+        variance: T,
+    ) -> (T, MaskOf<T>) {
         let dimension = prediction.dimension();
         if self != Self::LogNormal {
             let residual = T::from_value(observation, dimension).subtract_owned(prediction);

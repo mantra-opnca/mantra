@@ -2,10 +2,10 @@
 //! the engine takes them. What runs the arrays is the caller's: the device, or in the tests the
 //! host's C compiler.
 
-use std::ops::Range;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use mantra_engine::contracted_adjoint::batch::{
-    Given, LaneSweep, SweepLanes, SweepOperation, SweepProblem,
+    Given, LaneRecords, LaneSweep, RecordSums, SweepLanes, SweepOperation, SweepProblem,
 };
 use mantra_engine::ode_batch::LaneEnd;
 
@@ -33,14 +33,26 @@ pub struct SweepState {
     flags: [u8; 4],
 }
 
+/// `turned` among [`SweepState`]'s flags.
+const TURNED: usize = 2;
+
+impl SweepState {
+    /// Whether the lane's sweep back was asked for.
+    fn is_back(&self) -> bool {
+        self.flags[TURNED] != 0
+    }
+}
+
 /// `gradient_drive.h`'s status of a lane whose steps did not fit.
 const KEPT_FULL: i32 = 7;
+/// Of a lane one of whose records has no likelihood at its prediction.
+const NO_SCORE: i32 = 9;
 
 /// The arrays of a launch; a per-lane array is strided by the lane count.
 pub struct Packed {
     pub lanes: usize,
-    /// The place of the first of them in the batch.
-    first: usize,
+    /// Their places in the batch.
+    pub places: Vec<usize>,
     pub ops: Vec<Op>,
     pub backs: Vec<Back>,
     pub ranges: Vec<i32>,
@@ -52,7 +64,17 @@ pub struct Packed {
     pub leaves: Vec<f64>,
     pub saved: Vec<f64>,
     pub amounts: Vec<f64>,
+    pub laws: Laws,
     pub room: PerLane,
+}
+
+/// What the lanes score their own records with; empty where the host does.
+#[derive(Default)]
+pub struct Laws {
+    pub number: Vec<f64>,
+    pub numbered: Vec<i32>,
+    pub table: Vec<i32>,
+    pub scales: Vec<f64>,
 }
 
 /// The numbers a lane has in each of the arrays the launch only writes first.
@@ -69,6 +91,8 @@ pub struct PerLane {
     pub back: usize,
     /// One kept step.
     pub step: usize,
+    /// The likelihood's sum and the residual parameters'.
+    pub sums: usize,
 }
 
 /// `rows` turned to columns of the lanes, each `width` long, missing numbers zero.
@@ -80,15 +104,52 @@ fn strided(rows: &[Vec<f64>], width: usize) -> Vec<f64> {
     .concat()
 }
 
+/// `count` lanes in batches of as many as `fit` in the memory with room for so many steps each, from
+/// the room `kept` holds. `run` answers a batch and names its lanes that outgrew their room. Only
+/// those run again, together, with twice as much, until one alone would not fit. `kept` grows where
+/// more than one lane in twenty (and more than a few) outgrew it, so that a long lane among short
+/// ones costs its own reruns and leaves the next batch's room as it was.
+pub fn in_batches<E>(
+    count: usize,
+    kept: &AtomicUsize,
+    fit: impl Fn(usize) -> usize,
+    mut run: impl FnMut(&[usize], usize) -> Result<(Vec<LaneSweep>, Vec<usize>), E>,
+) -> Result<Vec<LaneSweep>, E> {
+    let mut results: Vec<Option<LaneSweep>> = vec![None; count];
+    let mut waiting: Vec<usize> = (0..count).collect();
+    let mut capacity = kept.load(Ordering::Relaxed);
+    while !waiting.is_empty() {
+        let mut outgrown = Vec::new();
+        for places in waiting.chunks(fit(capacity).max(1)) {
+            let (swept, full) = run(places, capacity)?;
+            for (&place, swept) in places.iter().zip(swept) {
+                results[place] = Some(swept);
+            }
+            outgrown.extend(full);
+        }
+        capacity *= 2;
+        if fit(capacity) == 0 {
+            break;
+        }
+        if outgrown.len() * 20 > count.max(80) {
+            kept.fetch_max(capacity, Ordering::Relaxed);
+        }
+        waiting = outgrown;
+    }
+    let answered = results.into_iter().map(|of| of.expect("every lane ran"));
+    Ok(answered.collect())
+}
+
 /// The numbers one lane has on the device with room for `capacity` steps.
 pub fn numbers_per_lane(room: &PerLane, capacity: usize) -> usize {
     let n = room.compartments;
     // Its leaves and their cotangents, `saved`, `z` and `last`, its amounts and theirs, and by
-    // target the state, the prediction and its cotangent.
+    // target the state, the prediction and its cotangent, with its record's slopes.
     2 * room.leaves
         + 5 * n
         + 2 * room.amounts
-        + room.targets * (n + 3)
+        + room.targets * (n + 5)
+        + room.sums
         + room.replaced
         + room.runs
         + room.held
@@ -96,14 +157,27 @@ pub fn numbers_per_lane(room: &PerLane, capacity: usize) -> usize {
         + capacity * room.step
 }
 
-/// The lanes in `range`, on the threads of the current region.
-pub fn pack(problem: &SweepProblem, lanes: &SweepLanes, range: Range<usize>, room: Room) -> Packed {
+/// The lanes at `places`, on the threads of the current region; `records` where they score their own.
+pub fn pack(
+    problem: &SweepProblem,
+    lanes: &SweepLanes,
+    places: &[usize],
+    records: Option<&LaneRecords>,
+    room: Room,
+) -> Packed {
     let n = problem.solve.compartments;
     let (mut ops, mut backs, mut ranges) = (Vec::new(), Vec::new(), Vec::new());
     let (mut times, mut reads) = (Vec::new(), Vec::new());
     let (mut replaced, mut runs, mut amounts, mut targets) = (0, 0, n, 0);
     for schedule in &lanes.schedules {
-        ranges.extend([ops.len(), schedule.operations.len(), times.len()].map(|at| at as i32));
+        let targets_here = schedule.times.len();
+        let range = [
+            ops.len(),
+            schedule.operations.len(),
+            times.len(),
+            targets_here,
+        ];
+        ranges.extend(range.map(|at| at as i32));
         times.extend_from_slice(&schedule.times);
         targets = targets.max(schedule.times.len());
         reads.extend(
@@ -168,31 +242,48 @@ pub fn pack(problem: &SweepProblem, lanes: &SweepLanes, range: Range<usize>, roo
         held: room.jets + room.numbers,
         back: room.jets,
         step: n + 2,
+        sums: 1 + problem.residual,
     };
-    let columns = strided(&lanes.amounts[range.clone()], amounts);
-    let count = range.len();
+    let of = |rows: &[Vec<f64>]| -> Vec<Vec<f64>> {
+        places.iter().map(|&place| rows[place].clone()).collect()
+    };
+    let columns = strided(&of(&lanes.amounts), amounts);
+    let count = places.len();
+    let laws = records.map_or_else(Laws::default, |records| {
+        let mut firsts = Vec::with_capacity(records.tables.len());
+        let (mut number, mut numbered) = (Vec::new(), Vec::new());
+        for table in &records.tables {
+            firsts.push(number.len() as i32);
+            number.extend(table.iter().map(|number| number.unwrap_or(0.0)));
+            numbered.extend(table.iter().map(|number| i32::from(number.is_some())));
+        }
+        Laws {
+            number,
+            numbered,
+            table: places.iter().map(|&at| firsts[records.table[at]]).collect(),
+            scales: strided(&of(&records.scales), 2 * problem.laws.len()),
+        }
+    });
     let mut saved = columns[..n * count].to_vec();
     saved.resize(3 * n * count, 0.0);
     Packed {
         lanes: count,
-        first: range.start,
+        places: places.to_vec(),
         ops,
         backs,
         ranges,
         times,
         reads,
-        schedule: lanes.schedule[range.clone()]
+        schedule: places.iter().map(|&at| lanes.schedule[at] as i32).collect(),
+        states: places
             .iter()
-            .map(|&at| at as i32)
-            .collect(),
-        states: lanes.schedule[range.clone()]
-            .iter()
-            .map(|&at| LaneState::at(lanes.schedules[at].start))
+            .map(|&at| LaneState::at(lanes.schedules[lanes.schedule[at]].start))
             .collect(),
         sweeps: vec![SweepState::default(); count],
-        leaves: strided(&lanes.leaves[range], per_lane.leaves),
+        leaves: strided(&of(&lanes.leaves), per_lane.leaves),
         saved,
         amounts: columns,
+        laws,
         room: per_lane,
     }
 }
@@ -223,8 +314,14 @@ pub struct Arrays {
     replaced: *mut f64,
     kept: *mut f64,
     amounts: *const f64,
-    given: *const f64,
-    scored: *const f64,
+    given: *mut f64,
+    scored: *mut f64,
+    number: *const f64,
+    numbered: *const i32,
+    table: *const i32,
+    scales: *const f64,
+    partial: *mut f64,
+    sums: *mut f64,
     lanes: i32,
     capacity: i32,
 }
@@ -236,6 +333,10 @@ pub struct Own {
     pub prediction: Vec<f64>,
     pub total: Vec<f64>,
     pub closed: Vec<f64>,
+    pub given: Vec<f64>,
+    pub scored: Vec<f64>,
+    pub sums: Vec<f64>,
+    partial: Vec<f64>,
     held: Vec<f64>,
     back: Vec<f64>,
     reached: Vec<f64>,
@@ -256,6 +357,10 @@ impl Packed {
             prediction: of(room.targets),
             total: of(room.leaves),
             closed: of(room.amounts),
+            given: of(room.targets),
+            scored: of(room.targets),
+            sums: of(room.sums),
+            partial: of(2 * room.targets),
             held: of(room.held),
             back: of(room.back),
             reached: of(room.targets * room.compartments),
@@ -266,7 +371,7 @@ impl Packed {
         }
     }
 
-    pub fn arrays(&mut self, own: &mut Own, given: &[f64], scored: &[f64]) -> Arrays {
+    pub fn arrays(&mut self, own: &mut Own) -> Arrays {
         Arrays {
             ops: self.ops.as_ptr(),
             backs: self.backs.as_ptr(),
@@ -290,23 +395,36 @@ impl Packed {
             replaced: own.replaced.as_mut_ptr(),
             kept: own.kept.as_mut_ptr(),
             amounts: self.amounts.as_ptr(),
-            given: given.as_ptr(),
-            scored: scored.as_ptr(),
+            given: own.given.as_mut_ptr(),
+            scored: own.scored.as_mut_ptr(),
+            number: self.laws.number.as_ptr(),
+            numbered: self.laws.numbered.as_ptr(),
+            table: self.laws.table.as_ptr(),
+            scales: self.laws.scales.as_ptr(),
+            partial: own.partial.as_mut_ptr(),
+            sums: own.sums.as_mut_ptr(),
             lanes: self.lanes as i32,
             capacity: own.capacity as i32,
         }
     }
 
-    /// Whether a lane's steps did not fit in the room for them.
-    pub fn is_full(&self) -> bool {
-        self.states.iter().any(|state| state.status() == KEPT_FULL)
+    /// The lanes whose steps did not fit in the room for them, by their places in the batch.
+    pub fn full(&self) -> Vec<usize> {
+        let full = |(state, _): &(&LaneState, _)| state.status() == KEPT_FULL;
+        let lanes = self.states.iter().zip(&self.places).filter(full);
+        lanes.map(|(_, &place)| place).collect()
+    }
+
+    /// Whether a lane stopped at a state the caller has to be told.
+    pub fn lacks_an_arm(&self) -> bool {
+        self.states.iter().any(|state| state.status() == NO_ARM)
     }
 
     /// The predictions of the lanes the forward pass finished.
     pub fn predictions(&self, lanes: &SweepLanes, prediction: &[f64]) -> Vec<Option<Vec<f64>>> {
         let indices: Vec<usize> = (0..self.lanes).collect();
         mantra_exec::map(mantra_exec::Axis::Point, &indices, |&lane| {
-            let targets = lanes.schedules[lanes.schedule[self.first + lane]]
+            let targets = lanes.schedules[lanes.schedule[self.places[lane]]]
                 .times
                 .len();
             (self.states[lane].status() == DONE).then(|| {
@@ -323,10 +441,11 @@ impl Packed {
             if given.is_none() {
                 continue;
             }
-            let schedule = &lanes.schedules[lanes.schedule[self.first + lane]];
+            let schedule = &lanes.schedules[lanes.schedule[self.places[lane]]];
             let sweep = &mut self.sweeps[lane];
             sweep.run = sweep.kept;
             sweep.op = schedule.operations.len() as i32;
+            sweep.flags[TURNED] = 1;
             self.states[lane].resume();
         }
         let column = |of: &dyn Fn(Option<f64>) -> f64| -> Vec<f64> {
@@ -345,28 +464,37 @@ impl Packed {
         )
     }
 
-    /// The lanes' answers from what the runs left; `given` is what the sweep back was asked with.
+    /// The lanes' answers from what the runs left; `sums` where the lanes scored their own records.
     pub fn unpack(
         &self,
         lanes: &SweepLanes,
-        given: &[Option<Given>],
         total: &[f64],
         closed: &[f64],
+        sums: Option<&[f64]>,
     ) -> Vec<LaneSweep> {
         let indices: Vec<usize> = (0..self.lanes).collect();
         mantra_exec::map(mantra_exec::Axis::Point, &indices, |&lane| {
             let numbers = |of: &[f64], count: usize| -> Vec<f64> {
                 (0..count).map(|at| of[at * self.lanes + lane]).collect()
             };
-            let (mut leaves, mut amounts) = (Vec::new(), Vec::new());
+            let (mut leaves, mut amounts, mut records) = (Vec::new(), Vec::new(), None);
             let state = &self.states[lane];
             let end = match state.status() {
-                DONE if given[lane].is_some() => {
+                DONE if self.sweeps[lane].is_back() => {
                     leaves = numbers(total, self.room.leaves);
-                    amounts = numbers(closed, lanes.amounts[self.first + lane].len());
+                    amounts = numbers(closed, lanes.amounts[self.places[lane]].len());
+                    records = sums.map(|sums| {
+                        let sums = numbers(sums, self.room.sums);
+                        RecordSums {
+                            observation_nll: sums[0],
+                            residual: sums[1..].to_vec(),
+                        }
+                    });
                     LaneEnd::Done
                 }
-                DONE => LaneEnd::Unfinished("the records have no score at the predictions"),
+                DONE | NO_SCORE => {
+                    LaneEnd::Unfinished("the records have no score at the predictions")
+                }
                 NO_ARM => LaneEnd::NoArm {
                     state: numbers(&self.saved, self.room.compartments),
                     operation: state.operation(),
@@ -381,6 +509,7 @@ impl Packed {
                 end,
                 leaves,
                 amounts,
+                records,
             }
         })
     }

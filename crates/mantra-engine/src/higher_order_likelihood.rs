@@ -25,6 +25,7 @@
 //! machinery for the orders they don't cover.
 use mantra_types::math;
 
+use mantra_model::residual_law::GaussianLaw;
 #[cfg(test)]
 use mantra_model::HigherOrderDual;
 use mantra_model::{DualNumber, ResidualError, SpecialUnary};
@@ -73,17 +74,13 @@ fn variance_dual<T: DualNumber>(
 ) -> Result<T> {
     match residual {
         ResidualError::Additive { .. } => {
-            Ok(sigma_duals[0].clone().multiply_owned(&sigma_duals[0]))
+            Ok(GaussianLaw::Additive.variance_by_factors(pred, sigma_duals))
         }
         ResidualError::Proportional { .. } => {
-            let sp = &sigma_duals[0];
-            Ok(sp.multiply(sp).multiply_owned(pred).multiply_owned(pred))
+            Ok(GaussianLaw::Proportional.variance_by_factors(pred, sigma_duals))
         }
         ResidualError::Combined { .. } => {
-            let sa = &sigma_duals[0];
-            let sp = &sigma_duals[1];
-            let proportional = sp.multiply(sp).multiply_owned(pred).multiply_owned(pred);
-            Ok(sa.multiply(sa).add_owned(&proportional))
+            Ok(GaussianLaw::Combined.variance_by_factors(pred, sigma_duals))
         }
         ResidualError::Power { .. } => {
             let sp = &sigma_duals[0];

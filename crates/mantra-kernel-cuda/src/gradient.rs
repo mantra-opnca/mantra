@@ -6,14 +6,14 @@ use std::fmt::Write;
 
 use mantra_engine::contracted_adjoint::batch::{SweepProblem, SweepReadout};
 
-use crate::emit::{literal, EmitRefusal};
+use crate::emit::{body, literal, EmitRefusal};
 use crate::ode::{drive, solver};
 use crate::sweep::{self, JETS};
 
 const SWEEP_DRIVE: &str = include_str!("gradient_drive.h");
 
 /// The source of `problem`'s forward and backward passes, `math.h` first, up to and including
-/// `advance` and `sweep_back`; and the jets a lane holds for the right-hand side's walk, with the
+/// `run_lane`; and the jets a lane holds for the right-hand side's walk, with the
 /// numbers beside them.
 pub fn source(problem: &SweepProblem) -> Result<(String, sweep::Room), EmitRefusal> {
     let pair = &problem.solve.pair;
@@ -94,6 +94,41 @@ pub fn source(problem: &SweepProblem) -> Result<(String, sweep::Room), EmitRefus
             }
         }
     }
+    let (mut terms, mut parameters) = (String::new(), String::new());
+    for (endpoint, law) in problem.laws.iter().enumerate() {
+        let Some(law) = law else { continue };
+        line(body(
+            format!(
+                "FN int record_term{endpoint}(double number, double prediction, \
+                 const double *scales, double *out) {{\nint stop=0;\n"
+            ),
+            &law.term,
+            |input| match input {
+                0 => "number".into(),
+                1 => "prediction".into(),
+                scale => format!("scales[{}]", scale - 2),
+            },
+            |output| format!("out[{output}]"),
+        )?);
+        writeln!(
+            terms,
+            "case {endpoint}: return record_term{endpoint}(number, prediction, scales, out);"
+        )
+        .expect("a string");
+        for (scale, parameter) in law.parameters.iter().enumerate() {
+            writeln!(
+                parameters,
+                "if (endpoint == {endpoint} && scale == {scale}) return {parameter};"
+            )
+            .expect("a string");
+        }
+    }
+    line(format!(
+        "#define RESIDUAL {}\nFN int parameter_of(int endpoint, int scale) {{\n{parameters}return -1; }}\n\
+         FN int record_term(int endpoint, double number, double prediction, const double *scales, \
+         double *out) {{ switch (endpoint) {{\n{terms}}} return 0; }}",
+        problem.residual,
+    ));
     line(forward + "} return 0; }");
     line(backward + "} return 0; }");
     // `contracted_adjoint::combine` and its transpose: each weight times the step, the stages in

@@ -491,9 +491,13 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   `metropolis-gibbs` batches its subjects' sweeps, not its walks on the population coordinates.
 - **Gradients by one backward pass (issue #484).** The checkpointed adjoint's items are batched too
   (`contracted_adjoint::batch`), for any number of parameters. The back end solves forward and keeps
-  each accepted step's start, the host scores the predictions, and the back end sweeps back over the
-  steps, all of it generated from the same walk as the engine's sweep. The kept steps stay on the
-  device, and lanes that outgrow the room for them are run again with more. `variational` takes it,
+  each accepted step's start, scores the records and sweeps back over the steps, all of it generated
+  from the same walk as the engine's sweep. A subject whose records are all observed ones under the
+  additive, proportional, combined or lognormal law is scored on the device, by the engine's own
+  term recorded; any other subject's predictions go to the host between the two passes. The kept
+  steps stay on the device. Lanes that outgrow the room for them are run again by themselves with
+  twice as much, and only where more than 5% of a batch outgrew it does the next one start with
+  more. `variational` takes it,
   the plain bound under the `joint` schedule and the encoder's, with its closing draws as value
   solves. It needs `--ode-gradient checkpointed_adjoint` and a first-order method `tsit45_jet` or
   `vern7_jet`; another route or schedule is refused by name. It has not been timed on a device yet,

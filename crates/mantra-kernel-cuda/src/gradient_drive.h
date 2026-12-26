@@ -15,9 +15,12 @@
  *   void sweep_pull(s, h, bar, y, k)                  its transpose
  *   void sweep_weights(theta, w)                      the continuous extension's weights
  *   Jet jet_plus(a, f, b)                             a + b f
+ *   RESIDUAL parameters; int parameter_of(endpoint, scale)   the one a scale is, or -1
+ *   int record_term(endpoint, number, prediction, scales, out)
+ *                    the likelihood, its slopes in the prediction and two scales, 1 where undefined
  */
 enum { RESET = 4, READ = 5 };
-enum { KEPT_FULL = 7, WALK = 8 };
+enum { KEPT_FULL = 7, WALK = 8, NO_SCORE = 9 };
 
 /* What the sweep reads of an operation beside its `Op`: the rate a RATE replaces; the place of a
  * LEAF's old value, of a RESET's amount or of a SOLVE's steps; the targets at a SOLVE's start, or
@@ -29,7 +32,7 @@ typedef struct {
     int kept, run;
     /* The sweep back: the operations left, the steps and targets left of the run it is in. */
     int op, step, target;
-    char entered, handed, pad[2];
+    char entered, handed, turned, pad;
 } SweepState;
 
 /* One lane's arrays, strided by the lanes of the launch. */
@@ -38,7 +41,15 @@ struct Sweep_ {
     const double *times;
     const int *reads;
     double *leaf, *kept, *held, *back, *reached, *prediction, *total, *closed, *replaced;
-    const double *amounts, *given, *scored;
+    const double *amounts;
+    double *given, *scored;
+    /* Where the lane scores its own records (`laws`): the observation at each target and whether
+     * there is one, the scales, each record's slopes in them, and the likelihood's sum with that
+     * of each residual parameter after it. */
+    const double *number, *scales;
+    const int *numbered;
+    double *partial, *sums;
+    int laws;
     int *steps;
     double *z, *last;
     int capacity, stride;
@@ -163,6 +174,26 @@ FN void sweep_leave(Sweep *l, int at, double *y) {
     l->steps[(long long)l->backs[at].place * l->stride] = l->g.kept - l->g.run;
 }
 
+/* Every record's likelihood and slopes at its prediction, by target; 0 where the lane has none. */
+FN int sweep_score(Sweep *l, int targets) {
+    double sum = 0.0;
+    int t, i;
+    for (t = 0; t < targets; t++) {
+        double scales[2], found[5];
+        l->scored[(long long)t * l->stride] = 0.0;
+        if (l->reads[t] < 0 || !l->numbered[t]) continue;
+        for (i = 0; i < 2; i++) scales[i] = l->scales[(2LL * l->reads[t] + i) * l->stride];
+        if (!record_term(l->reads[t], l->number[t], l->prediction[(long long)t * JET_C * l->stride], scales, found)
+            || found[4] != 0.0) return 0;
+        sum += found[0];
+        jet_store(l->given, l->stride, t, jet_of(found[1]));
+        for (i = 0; i < 2; i++) l->partial[(2LL * t + i) * l->stride] = found[2 + i];
+        l->scored[(long long)t * l->stride] = 1.0;
+    }
+    l->sums[0] = sum;
+    return m_finite(sum);
+}
+
 /* The records of targets `first .. first + count` in turn: what reaches the leaves is added, and the
  * state's cotangent takes the state's place. */
 FN int sweep_records(Sweep *l, int first, int count) {
@@ -170,6 +201,10 @@ FN int sweep_records(Sweep *l, int first, int count) {
     for (t = first; t < first + count; t++) {
         Jet state[N], bar[N];
         if (l->reads[t] < 0 || l->scored[(long long)t * l->stride] == 0.0) continue;
+        for (i = 0; l->laws && i < 2; i++) {
+            const int at = parameter_of(l->reads[t], i);
+            if (at >= 0) l->sums[(long long)(1 + at) * l->stride] += l->partial[(2LL * t + i) * l->stride];
+        }
         jets_load(l->reached, l->stride, (long long)t * N, N, state);
         for (i = 0; i < N; i++) bar[i] = jet_of(0.0);
         if (!read_back(l->reads[t], l->leaf, l->stride, state, jet_load(l->given, l->stride, t), l->total, bar)) return 0;
@@ -294,7 +329,7 @@ FN void sweep_back(LaneState *lane, Sweep *l, const Op *ops, double *rate, int a
 }
 
 /* The arrays of a launch (`gradient_lanes.rs`'s `Arrays`). `ranges` holds a schedule's first
- * operation, operation count and first time. */
+ * operation, operation count, first time and count of times; `table` a lane's first number. */
 typedef struct {
     const Op *ops;
     const Back *backs;
@@ -306,12 +341,17 @@ typedef struct {
     SweepState *sweeps;
     int *steps;
     double *leaf, *saved, *z, *last, *held, *back, *reached, *prediction, *total, *closed, *replaced, *kept;
-    const double *amounts, *given, *scored;
+    const double *amounts;
+    double *given, *scored;
+    const double *number;
+    const int *numbered, *table;
+    const double *scales;
+    double *partial, *sums;
     int lanes, capacity;
 } SweepArrays;
 
-FN Sweep sweep_of(const SweepArrays *a, int lane) {
-    const int *range = a->ranges + 3 * a->schedule[lane];
+FN Sweep sweep_of(const SweepArrays *a, int lane, int laws) {
+    const int *range = a->ranges + 4 * a->schedule[lane];
     Sweep l;
     l.backs = a->backs + range[0];
     l.times = a->times + range[2];
@@ -328,6 +368,14 @@ FN Sweep sweep_of(const SweepArrays *a, int lane) {
     l.amounts = a->amounts + lane;
     l.given = a->given + lane;
     l.scored = a->scored + lane;
+    l.laws = laws;
+    if (laws) {
+        l.number = a->number + a->table[lane];
+        l.numbered = a->numbered + a->table[lane];
+        l.scales = a->scales + lane;
+        l.partial = a->partial + lane;
+        l.sums = a->sums + lane;
+    }
     l.steps = a->steps + lane;
     l.z = a->z + lane;
     l.last = a->last + lane;
@@ -336,16 +384,31 @@ FN Sweep sweep_of(const SweepArrays *a, int lane) {
     l.g = a->sweeps[lane];
     return l;
 }
-FN void forward_lane(const SweepArrays *a, int lane, int attempts) {
-    const int *range = a->ranges + 3 * a->schedule[lane];
-    Sweep l = sweep_of(a, lane);
-    advance(a->states + lane, a->ops + range[0], range[1], l.times, l.leaf, l.stride, a->saved + lane, 0, attempts, &l);
-    a->sweeps[lane] = l.g;
-}
-/* From `sweeps[lane]` with `run` its steps in all and `op` its operations. */
-FN void backward_lane(const SweepArrays *a, int lane, int attempts) {
-    const int *range = a->ranges + 3 * a->schedule[lane];
-    Sweep l = sweep_of(a, lane);
-    sweep_back(a->states + lane, &l, a->ops + range[0], a->saved + lane + (long long)2 * N * l.stride, attempts);
+/* What a launch does: the pass forward; the sweep back, from `sweeps[lane]` with `run` its steps in
+ * all and `op` its operations; or both, the lane scoring its own records between them. */
+enum { FORWARD = 0, BACKWARD = 1, WHOLE = 2 };
+
+FN void run_lane(const SweepArrays *a, int lane, int mode, int forward, int back) {
+    const int *range = a->ranges + 4 * a->schedule[lane];
+    LaneState *state = a->states + lane;
+    Sweep l = sweep_of(a, lane, mode == WHOLE);
+    int i;
+    if (mode == BACKWARD || l.g.turned)
+        sweep_back(state, &l, a->ops + range[0], a->saved + lane + (long long)2 * N * l.stride, back);
+    else {
+        advance(state, a->ops + range[0], range[1], l.times, l.leaf, l.stride, a->saved + lane, 0, forward, &l);
+        if (mode == WHOLE && state->status == DONE) {
+            if (sweep_score(&l, range[3])) {
+                state->status = RUNNING;
+                l.g.turned = 1;
+                l.g.run = l.g.kept;
+                l.g.op = range[1];
+                for (i = 0; i < N; i++) {
+                    jet_store(l.z, l.stride, i, jet_of(0.0));
+                    jet_store(l.last, l.stride, i, jet_of(0.0));
+                }
+            } else state->status = NO_SCORE;
+        }
+    }
     a->sweeps[lane] = l.g;
 }

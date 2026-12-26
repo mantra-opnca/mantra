@@ -19,7 +19,7 @@ use mantra_engine::contracted_adjoint::batch::{
 };
 use mantra_engine::ode_batch::{LaneStates, OdeBatchBackend, OdeBatchProblem, OdeLanes};
 use mantra_kernel_cuda::gradient::source;
-use mantra_kernel_cuda::gradient_lanes::{pack, Arrays};
+use mantra_kernel_cuda::gradient_lanes::{in_batches, pack, Arrays, Own, Packed};
 use mantra_model::{load_model_package, GenericOdeSolverMethod};
 
 extern "C" {
@@ -27,13 +27,27 @@ extern "C" {
     fn dlsym(library: *mut c_void, name: *const c_char) -> *mut c_void;
 }
 
-type Run = unsafe extern "C" fn(*const Arrays, c_int, c_int);
+type Run = unsafe extern "C" fn(*const Arrays, c_int, c_int, c_int);
 
-#[derive(Default)]
 struct HostSweeps {
     /// The kinds of operation the schedules asked had.
     met: Mutex<BTreeSet<&'static str>>,
     kernels: Mutex<HashMap<String, usize>>,
+    /// The room for steps a lane starts with, and each batch run: its lanes and their room.
+    kept: AtomicUsize,
+    runs: Mutex<Vec<(usize, usize)>>,
+}
+
+impl Default for HostSweeps {
+    /// Little room, so that lanes outgrow it.
+    fn default() -> Self {
+        Self {
+            met: Mutex::default(),
+            kernels: Mutex::default(),
+            kept: AtomicUsize::new(32),
+            runs: Mutex::default(),
+        }
+    }
 }
 
 impl HostSweeps {
@@ -93,9 +107,8 @@ impl OdeBatchBackend for HostSweeps {
     ) -> Result<Vec<LaneSweep>, String> {
         let (mut text, room) = source(problem).map_err(|why| why.to_string())?;
         text.push_str(
-            "void run(const SweepArrays *a, int backward, int attempts) {\n\
-             for (int lane = 0; lane < a->lanes; lane++)\n\
-             if (backward) backward_lane(a, lane, attempts); else forward_lane(a, lane, attempts);\n}\n",
+            "void run(const SweepArrays *a, int mode, int forward, int back) {\n\
+             for (int lane = 0; lane < a->lanes; lane++) run_lane(a, lane, mode, forward, back);\n}\n",
         );
         let run = self.kernel(text);
         let operations = lanes.schedules.iter().flat_map(|of| &of.operations);
@@ -112,36 +125,49 @@ impl OdeBatchBackend for HostSweeps {
                 SweepOperation::Leaf { .. } => "leaf",
                 SweepOperation::Reset { .. } => "reset",
             }));
-        // Little room at first, so that lanes outgrow it.
-        let mut capacity = 32;
-        loop {
-            let mut packed = pack(problem, lanes, 0..lanes.schedule.len(), room);
+        let laws = match records {
+            RecordCotangents::Laws(laws) => Some(*laws),
+            RecordCotangents::Host(_) => None,
+        };
+        let by = if laws.is_some() {
+            "by law"
+        } else {
+            "by the host"
+        };
+        self.met.lock().unwrap().insert(by);
+        // The memory of a few thousand steps, whatever a lane's room.
+        let fit = |capacity: usize| (1 << 20) / capacity;
+        in_batches(lanes.schedule.len(), &self.kept, fit, |places, capacity| {
+            self.runs.lock().unwrap().push((places.len(), capacity));
+            let mut packed = pack(problem, lanes, places, laws, room);
             let mut own = packed.own(capacity);
             // A few steps a launch, so that lanes stop and go on in the middle of a run.
-            while packed.states.iter().any(|state| state.is_running()) {
-                // SAFETY: the arrays have the sizes the source indexes.
-                unsafe { run(&packed.arrays(&mut own, &[], &[]), 0, 7) }
+            let launch = |packed: &mut Packed, own: &mut Own, mode: c_int| {
+                while packed.states.iter().any(|state| state.is_running()) {
+                    // SAFETY: the arrays have the sizes the source indexes.
+                    unsafe { run(&packed.arrays(own), mode, 7, 5) }
+                }
+            };
+            match records {
+                RecordCotangents::Laws(_) => launch(&mut packed, &mut own, 2),
+                RecordCotangents::Host(score) => {
+                    launch(&mut packed, &mut own, 0);
+                    let predictions = packed.predictions(lanes, &own.prediction);
+                    let given: Vec<_> = predictions
+                        .iter()
+                        .zip(places)
+                        .map(|(predictions, &place)| score(place, predictions.as_ref()?))
+                        .collect();
+                    (own.given, own.scored) = packed.turn(lanes, &given);
+                    own.z.fill(0.0);
+                    own.last.fill(0.0);
+                    launch(&mut packed, &mut own, 1);
+                }
             }
-            if packed.is_full() {
-                capacity *= 4;
-                continue;
-            }
-            let RecordCotangents::Host(score) = records;
-            let predictions = packed.predictions(lanes, &own.prediction);
-            let given: Vec<_> = predictions
-                .iter()
-                .enumerate()
-                .map(|(lane, predictions)| score(lane, predictions.as_ref()?))
-                .collect();
-            let (cotangents, scored) = packed.turn(lanes, &given);
-            own.z.fill(0.0);
-            own.last.fill(0.0);
-            while packed.states.iter().any(|state| state.is_running()) {
-                // SAFETY: as above.
-                unsafe { run(&packed.arrays(&mut own, &cotangents, &scored), 1, 5) }
-            }
-            return Ok(packed.unpack(lanes, &given, &own.total, &own.closed));
-        }
+            let sums = laws.map(|_| own.sums.as_slice());
+            let swept = packed.unpack(lanes, &own.total, &own.closed, sums);
+            Ok((swept, packed.full()))
+        })
     }
 }
 
@@ -157,7 +183,7 @@ fn holds_most(method: GenericOdeSolverMethod) {
         assert_eq!(of.different, 0, "{}", of.package);
     }
     let met = host.met.lock().unwrap();
-    assert_eq!(met.len(), 8, "{met:?}");
+    assert_eq!(met.len(), 10, "{met:?}");
     // One item of each is out of any solve's reach.
     let whole = |of: &&Outcome| of.solved >= of.items - 1;
     assert!(held.iter().filter(whole).count() * 10 >= held.len() * 8);
@@ -251,4 +277,110 @@ fn a_variational_run_with_batched_gradients_is_the_run_without() {
     policy.execution.ode_gradient = OdeGradientRealization::Forward;
     let why = refusal(&plain(0.01), &policy);
     assert!(why.contains("`checkpointed_adjoint` route"), "{why}");
+}
+
+/// One lane that takes many more steps than the rest is run again alone with more room: the same
+/// bits, nothing of the others repeated, and the room of the next batch as it was.
+#[test]
+fn a_long_lane_among_short_ones_is_run_again_alone() {
+    use mantra_engine::contracted_adjoint::{batch::GradientBatch, ExplicitAdjoint};
+    use mantra_model::GenericOdeSolverPolicy;
+
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let read = |name: &str| std::fs::read(root.join(name)).unwrap();
+    let package = load_model_package(&read("neural_hybrid_ode.model.json")).unwrap();
+    let plan = package.package.compile().unwrap();
+    let events = mantra_data::load_event_document(&read("neural_hybrid_ode.events.json")).unwrap();
+    let population = mantra_data::compile_event_document(&events.document).unwrap();
+    let declared = &population.declarations;
+    let plan = mantra_engine::covariates::bind_series_backed_covariates(plan, declared).unwrap();
+    let subject = &population.subjects[0];
+    let method = GenericOdeSolverMethod::Tsit45Jet;
+    let solver = GenericOdeSolverPolicy {
+        value_only: method,
+        first_order: method,
+        ..Default::default()
+    };
+    let (lanes, long) = (300, 123);
+    let etas: Vec<Vec<f64>> = (0..lanes)
+        .map(|lane| {
+            let mut eta = vec![(lane % 7) as f64 / 50.0; plan.eta_ids.len()];
+            if lane == long {
+                eta[0] = 4.0;
+            }
+            eta
+        })
+        .collect();
+    let host = Arc::new(HostSweeps {
+        kept: AtomicUsize::new(256),
+        ..HostSweeps::default()
+    });
+    let batch = GradientBatch::new(host.clone(), &plan, solver).unwrap();
+    let engine = ExplicitAdjoint::new(&plan, solver).unwrap();
+    let items: Vec<_> = etas
+        .iter()
+        .map(|eta| (&plan, subject, eta.as_slice()))
+        .collect();
+    let (found, report) = batch.evaluate(&items);
+    let runs = host.runs.lock().unwrap().clone();
+    println!("{runs:?} {report:?}");
+    assert_eq!(report.solved, lanes);
+    for ((_, subject, eta), found) in items.iter().zip(&found) {
+        let expected = engine.observation_gradient(&plan, subject, eta, solver);
+        assert_eq!(found.as_ref().unwrap(), &expected.unwrap());
+    }
+    assert_eq!(runs[0], (lanes, 256));
+    let again = &runs[1..];
+    assert!((1..=5).contains(&again.len()), "{again:?}");
+    let doubled = |(at, run): (usize, &(usize, usize))| *run == (1, 512 << at);
+    assert!(again.iter().enumerate().all(doubled), "{again:?}");
+    assert_eq!(host.kept.load(Ordering::Relaxed), 256);
+}
+
+/// The room grows where a real share of the lanes outgrew it, and a lane no room holds ends as it
+/// is; every lane keeps its place.
+#[test]
+fn the_room_for_steps_follows_a_share_of_the_lanes_and_not_one() {
+    use mantra_engine::ode_batch::LaneEnd;
+    let run = |needs: &[usize], kept: &AtomicUsize| {
+        let mut lanes_run = 0;
+        let swept = in_batches::<()>(
+            needs.len(),
+            kept,
+            |capacity| 4096 / capacity,
+            |places, capacity| {
+                lanes_run += places.len();
+                let full = places.iter().copied().filter(|&at| needs[at] > capacity);
+                let swept = places.iter().map(|&at| LaneSweep {
+                    end: match needs[at] > capacity {
+                        true => LaneEnd::Unfinished("full"),
+                        false => LaneEnd::Done,
+                    },
+                    leaves: vec![at as f64],
+                    amounts: Vec::new(),
+                    records: None,
+                });
+                Ok((swept.collect(), full.collect()))
+            },
+        );
+        let swept = swept.unwrap();
+        for (at, swept) in swept.iter().enumerate() {
+            assert_eq!(swept.leaves, [at as f64]);
+            assert_eq!(swept.end == LaneEnd::Done, needs[at] <= 4096);
+        }
+        lanes_run
+    };
+    let kept = AtomicUsize::new(256);
+    let mut needs = vec![200; 1000];
+    needs[17] = 3000;
+    assert_eq!(run(&needs, &kept), 1000 + 4);
+    assert_eq!(kept.load(Ordering::Relaxed), 256);
+    needs[18] = 9000;
+    assert_eq!(run(&needs, &kept), 1000 + 4 + 4);
+    assert_eq!(kept.load(Ordering::Relaxed), 256);
+    for need in needs.iter_mut().skip(100).take(100) {
+        *need = 400;
+    }
+    assert_eq!(run(&needs, &kept), 1000 + 100 + 2 * 4);
+    assert_eq!(kept.load(Ordering::Relaxed), 512);
 }
