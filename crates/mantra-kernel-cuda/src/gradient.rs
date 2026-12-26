@@ -6,9 +6,10 @@ use std::fmt::Write;
 
 use mantra_engine::contracted_adjoint::batch::{SweepProblem, SweepReadout};
 
-use crate::emit::{body, literal, EmitRefusal};
+use crate::emit::{literal, EmitRefusal};
 use crate::ode::{drive, solver};
 use crate::sweep::{self, JETS};
+use crate::value::terms;
 
 const SWEEP_DRIVE: &str = include_str!("gradient_drive.h");
 
@@ -94,27 +95,9 @@ pub fn source(problem: &SweepProblem) -> Result<(String, sweep::Room), EmitRefus
             }
         }
     }
-    let (mut terms, mut parameters) = (String::new(), String::new());
-    for (endpoint, law) in problem.laws.iter().enumerate() {
-        let Some(law) = law else { continue };
-        line(body(
-            format!(
-                "FN int record_term{endpoint}(double number, double prediction, \
-                 const double *scales, double *out) {{\nint stop=0;\n"
-            ),
-            &law.term,
-            |input| match input {
-                0 => "number".into(),
-                1 => "prediction".into(),
-                scale => format!("scales[{}]", scale - 2),
-            },
-            |output| format!("out[{output}]"),
-        )?);
-        writeln!(
-            terms,
-            "case {endpoint}: return record_term{endpoint}(number, prediction, scales, out);"
-        )
-        .expect("a string");
+    line(terms(problem.laws.iter().flatten().map(|law| &law.terms))?);
+    let mut parameters = String::new();
+    for (endpoint, law) in problem.laws.iter().flatten().enumerate() {
         for (scale, parameter) in law.parameters.iter().enumerate() {
             writeln!(
                 parameters,
@@ -124,9 +107,7 @@ pub fn source(problem: &SweepProblem) -> Result<(String, sweep::Room), EmitRefus
         }
     }
     line(format!(
-        "#define RESIDUAL {}\nFN int parameter_of(int endpoint, int scale) {{\n{parameters}return -1; }}\n\
-         FN int record_term(int endpoint, double number, double prediction, const double *scales, \
-         double *out) {{ switch (endpoint) {{\n{terms}}} return 0; }}",
+        "#define RESIDUAL {}\nFN int parameter_of(int endpoint, int scale) {{\n{parameters}return -1; }}",
         problem.residual,
     ));
     line(forward + "} return 0; }");

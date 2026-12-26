@@ -22,13 +22,14 @@ fn latent(width: usize, item: usize) -> Vec<f64> {
         .collect()
 }
 
-/// One package's batch: its items, those the back end solved, those whose answer is not the
+/// One package's batch: its items, those the back end solved and scored, those whose answer is not the
 /// engine's to the bit, and the seconds of the first run, of a second and of the engine.
 #[allow(dead_code)] // The test reads no clock.
 pub struct Outcome {
     pub package: String,
     pub items: usize,
     pub solved: usize,
+    pub scored: usize,
     pub different: usize,
     pub first: f64,
     pub again: f64,
@@ -156,6 +157,7 @@ pub fn outcomes(
             package: name,
             items: items.len(),
             solved: report.solved,
+            scored: report.scored,
             different: (0..items.len()).filter(|item| !same(item)).count(),
             first,
             again,

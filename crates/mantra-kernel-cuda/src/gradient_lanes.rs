@@ -5,11 +5,12 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use mantra_engine::contracted_adjoint::batch::{
-    Given, LaneRecords, LaneSweep, RecordSums, SweepLanes, SweepOperation, SweepProblem,
+    Given, LaneSweep, RecordSums, SweepLanes, SweepOperation, SweepProblem,
 };
+use mantra_engine::ode_batch::records::OdeRecords;
 use mantra_engine::ode_batch::LaneEnd;
 
-use crate::ode_lanes::{why, LaneState, Op, DONE, NO_ARM};
+use crate::ode_lanes::{self, pack_tables, why, LaneState, Op, Read, DONE, NO_ARM, NO_TERM};
 use crate::sweep::Room;
 
 /// `gradient_drive.h`'s `Back`.
@@ -44,9 +45,9 @@ impl SweepState {
 }
 
 /// `gradient_drive.h`'s status of a lane whose steps did not fit.
-const KEPT_FULL: i32 = 7;
-/// Of a lane one of whose records has no likelihood at its prediction.
-const NO_SCORE: i32 = 9;
+const KEPT_FULL: i32 = 9;
+/// Of a lane whose walk took another path than the recorded one.
+const WALK: i32 = 10;
 
 /// The arrays of a launch; a per-lane array is strided by the lane count.
 pub struct Packed {
@@ -71,8 +72,8 @@ pub struct Packed {
 /// What the lanes score their own records with; empty where the host does.
 #[derive(Default)]
 pub struct Laws {
-    pub number: Vec<f64>,
-    pub numbered: Vec<i32>,
+    pub reads: Vec<Read>,
+    pub ranges: Vec<i32>,
     pub table: Vec<i32>,
     pub scales: Vec<f64>,
 }
@@ -162,7 +163,7 @@ pub fn pack(
     problem: &SweepProblem,
     lanes: &SweepLanes,
     places: &[usize],
-    records: Option<&LaneRecords>,
+    records: Option<&OdeRecords>,
     room: Room,
 ) -> Packed {
     let n = problem.solve.compartments;
@@ -250,18 +251,17 @@ pub fn pack(
     let columns = strided(&of(&lanes.amounts), amounts);
     let count = places.len();
     let laws = records.map_or_else(Laws::default, |records| {
-        let mut firsts = Vec::with_capacity(records.tables.len());
-        let (mut number, mut numbered) = (Vec::new(), Vec::new());
-        for table in &records.tables {
-            firsts.push(number.len() as i32);
-            number.extend(table.iter().map(|number| number.unwrap_or(0.0)));
-            numbered.extend(table.iter().map(|number| i32::from(number.is_some())));
-        }
+        let (reads, ranges) = pack_tables(&records.tables);
+        let width = 2 * problem.laws.as_ref().map_or(0, Vec::len);
+        let rows = places
+            .iter()
+            .map(|&at| &records.scales[at * width..][..width]);
+        let scales = rows.collect::<Vec<_>>().concat();
         Laws {
-            number,
-            numbered,
-            table: places.iter().map(|&at| firsts[records.table[at]]).collect(),
-            scales: strided(&of(&records.scales), 2 * problem.laws.len()),
+            reads,
+            ranges,
+            table: places.iter().map(|&at| records.table[at] as i32).collect(),
+            scales: ode_lanes::strided(&scales, width, &(0..count)),
         }
     });
     let mut saved = columns[..n * count].to_vec();
@@ -316,8 +316,8 @@ pub struct Arrays {
     amounts: *const f64,
     given: *mut f64,
     scored: *mut f64,
-    number: *const f64,
-    numbered: *const i32,
+    records: *const Read,
+    record_ranges: *const i32,
     table: *const i32,
     scales: *const f64,
     partial: *mut f64,
@@ -397,8 +397,8 @@ impl Packed {
             amounts: self.amounts.as_ptr(),
             given: own.given.as_mut_ptr(),
             scored: own.scored.as_mut_ptr(),
-            number: self.laws.number.as_ptr(),
-            numbered: self.laws.numbered.as_ptr(),
+            records: self.laws.reads.as_ptr(),
+            record_ranges: self.laws.ranges.as_ptr(),
             table: self.laws.table.as_ptr(),
             scales: self.laws.scales.as_ptr(),
             partial: own.partial.as_mut_ptr(),
@@ -492,7 +492,7 @@ impl Packed {
                     });
                     LaneEnd::Done
                 }
-                DONE | NO_SCORE => {
+                DONE | NO_TERM => {
                     LaneEnd::Unfinished("the records have no score at the predictions")
                 }
                 NO_ARM => LaneEnd::NoArm {
@@ -500,7 +500,7 @@ impl Packed {
                     operation: state.operation(),
                 },
                 KEPT_FULL => LaneEnd::Unfinished("more steps than are kept"),
-                8 => LaneEnd::Unfinished(
+                WALK => LaneEnd::Unfinished(
                     "the sweep's right-hand side or a read-out took another path",
                 ),
                 other => LaneEnd::Unfinished(why(other)),

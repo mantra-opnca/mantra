@@ -25,10 +25,10 @@
 //! machinery for the orders they don't cover.
 use mantra_types::math;
 
-use mantra_model::residual_law::GaussianLaw;
+use mantra_model::residual_law::{censored_gaussian_dual, censored_lognormal_dual, GaussianLaw};
 #[cfg(test)]
 use mantra_model::HigherOrderDual;
-use mantra_model::{DualNumber, ResidualError, SpecialUnary};
+use mantra_model::{DualNumber, ResidualError};
 use mantra_types::{MantraError, Result};
 
 /// `nll = 0.5*(ln(2*pi*v) + r*r/v)`, the Gaussian-family link shared by the additive-family and
@@ -45,15 +45,6 @@ fn gaussian_dual<T: DualNumber>(r: T, v: T) -> Result<T> {
         .log_owned()?;
     let ratio = r.clone().multiply_owned(&r).divide_owned(&v);
     Ok(log_term.add_owned(&ratio).scale_owned(0.5))
-}
-
-/// `nll = -ln(Phi(z))`, the censored/BLQ link shared by every residual kernel — the
-/// dual-arithmetic mirror of `likelihood_derivatives::censored_link_derivatives`, built on the
-/// grammar's tail-stable `LogNdtr` special function (value and derivatives to fourth order, with
-/// the inverse Mills ratio in the far lower tail; issue #249).
-fn censored_link_dual<T: DualNumber>(z: T) -> Result<T> {
-    Ok(z.special_unary_owned(SpecialUnary::LogNdtr)?
-        .scale_owned(-1.0))
 }
 
 /// `d` if its value is a variance a record can be scored with, or the refusal (issue #312): the
@@ -170,17 +161,12 @@ pub(crate) fn censored_nll_dual<T: DualNumber>(
                 ));
             }
             let sigma_log = &sigma_duals[0];
-            let w = T::constant(math::ln(lloq), n).subtract_owned(&pred.log()?);
-            let z = w.divide_owned(sigma_log);
-            censored_link_dual(z)
+            censored_lognormal_dual(T::constant(math::ln(lloq), n), pred, sigma_log)
         }
         _ => {
             let variance =
                 positive_variance(variance_dual(residual, pred, sigma_duals)?, "nll_dual")?;
-            let w = T::constant(lloq, n).subtract_owned(pred);
-            let s = variance.sqrt_owned()?;
-            let z = w.divide_owned(&s);
-            censored_link_dual(z)
+            censored_gaussian_dual(T::constant(lloq, n), pred, variance)
         }
     }
 }

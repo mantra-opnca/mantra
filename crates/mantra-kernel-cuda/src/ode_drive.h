@@ -28,6 +28,10 @@ enum { SOLVE = 0, JUMP = 1, RATE = 2, LEAF = 3 };
  * amount, rate or leaf's value. `times[target]` holds the time of each. */
 typedef struct { int kind; int at; int count; int pad; double value; } Op;
 
+/* One record: its place's kind, the target or operation, the endpoint, and whether its number
+ * is none (0), an observation (1) or the limit it lies below (2). */
+typedef struct { int kind; int at; int endpoint; int scored; double number; } Read;
+
 /* What a lane carries from one launch to the next. */
 typedef struct {
     double t, h, proposed;

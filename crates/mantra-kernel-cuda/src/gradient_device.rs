@@ -40,13 +40,13 @@ pub(crate) fn source(problem: &SweepProblem) -> Result<(String, Room), EmitRefus
          SweepState *sweeps, int *steps, double *leaf, double *saved, double *z, double *last, \
          double *held, double *back, double *reached, double *prediction, double *total, \
          double *closed, double *replaced, double *kept, const double *amounts, \
-         double *given, double *scored, const double *number, const int *numbered, \
+         double *given, double *scored, const Read *records, const int *record_ranges, \
          const int *table, const double *scales, double *partial, double *sums, int lanes, \
          int capacity, const int *active, int count, int mode, int forward, int back_steps) {\n\
          int at = blockIdx.x * blockDim.x + threadIdx.x;\n\
          SweepArrays a = {ops, backs, ranges, times, reads, schedule, states, sweeps, steps, leaf, \
          saved, z, last, held, back, reached, prediction, total, closed, replaced, kept, amounts, \
-         given, scored, number, numbered, table, scales, partial, sums, lanes, capacity};\n\
+         given, scored, records, record_ranges, table, scales, partial, sums, lanes, capacity};\n\
          if (at < count) run_lane(&a, active[at], mode, forward, back_steps);\n}\n",
     );
     Ok((text, room))
@@ -68,8 +68,8 @@ struct Arrays {
     amounts: CudaSlice<f64>,
     given: CudaSlice<f64>,
     scored: CudaSlice<f64>,
-    number: CudaSlice<f64>,
-    numbered: CudaSlice<i32>,
+    records: CudaSlice<crate::ode_lanes::Read>,
+    record_ranges: CudaSlice<i32>,
     table: CudaSlice<i32>,
     scales: CudaSlice<f64>,
     partial: CudaSlice<f64>,
@@ -119,8 +119,8 @@ impl Arrays {
             amounts: device.up(&packed.amounts)?,
             given: device.zeros((of_laws * room.targets).max(1))?,
             scored: device.zeros((of_laws * room.targets).max(1))?,
-            number: device.up(&laws.number)?,
-            numbered: device.up(&laws.numbered)?,
+            records: device.up(&laws.reads)?,
+            record_ranges: device.up(&laws.ranges)?,
             table: device.up(&laws.table)?,
             scales: device.up(&laws.scales)?,
             partial: device.zeros((2 * of_laws * room.targets).max(1))?,
@@ -162,8 +162,8 @@ impl Arrays {
                 .arg(&self.amounts)
                 .arg(&mut self.given)
                 .arg(&mut self.scored)
-                .arg(&self.number)
-                .arg(&self.numbered)
+                .arg(&self.records)
+                .arg(&self.record_ranges)
                 .arg(&self.table)
                 .arg(&self.scales)
                 .arg(&mut self.partial)

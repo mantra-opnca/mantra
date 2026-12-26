@@ -11,12 +11,12 @@
 use super::*;
 use std::sync::{Arc, Mutex};
 
+use crate::ode_batch::records::{self, OdeRead, OdeRecords, ReadPlace, RecordNumber};
 use crate::ode_batch::{
     Installed, LaneEnd, OdeBatchBackend, OdeBatchOrder, OdeBatchProblem, OdeBatchReport,
 };
 use crate::PredictionRecordState;
 use mantra_model::lanes::recorded::ScalarProgram;
-use mantra_model::residual_law::GaussianLaw;
 use mantra_model::{SweepOp, SweepProgram};
 
 /// What an endpoint's records read.
@@ -43,8 +43,8 @@ pub struct SweepProblem {
     pub dynamics: SweepProgram,
     pub order: Vec<usize>,
     pub readouts: Vec<SweepReadout>,
-    /// Per endpoint, its records' law where a back end can score with it.
-    pub laws: Vec<Option<RecordLaw>>,
+    /// Per endpoint, its records' law, or why the host scores every record.
+    pub laws: std::result::Result<Vec<RecordLaw>, String>,
     /// The residual parameters.
     pub residual: usize,
     pub fixed: usize,
@@ -120,53 +120,10 @@ pub type Given = Vec<Option<f64>>;
 /// An endpoint's residual law as a back end runs it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RecordLaw {
-    /// From the observation, the prediction and two scales: the likelihood, its derivatives in the
-    /// prediction and in each scale, and a one where it does not exist.
-    pub term: ScalarProgram,
+    /// The likelihood and its derivatives ([`records::record_slopes`]).
+    pub terms: records::LawTerms,
     /// The residual parameter each scale is.
     pub parameters: Vec<usize>,
-}
-
-impl RecordLaw {
-    /// The term [`crate::record_nll_dual`] gives the sweep, recorded on that pass's own carrier.
-    fn new(law: GaussianLaw, parameters: Vec<usize>) -> std::result::Result<Self, String> {
-        use mantra_model::lanes::recorded::{record_all_arms, Recorded};
-        use mantra_model::lanes::{JetAlgebra, LaneMask, LaneScalar};
-        type Carrier = HigherOrderDual<Recorded>;
-        let number = Recorded::splat;
-        let width = 1 + law.scales();
-        let term = record_all_arms(&[1.5, 1.25, 0.5, 0.25], |numbers| {
-            let seed = |index: usize| {
-                let mut dual = <Carrier as JetAlgebra>::from_value(numbers[1 + index], width);
-                dual.d1[index] = number(1.0);
-                dual
-            };
-            let scales: Vec<Carrier> = (1..width).map(seed).collect();
-            let (term, undefined) = law.term_by_factors(numbers[0], &seed(0), &scales);
-            // The gate of every scoring path tests the variance as the value passes form it.
-            let undefined =
-                undefined.or(law.variance(&seed(0), &scales).value.at_most(number(0.0)));
-            let slope = |at: usize| term.d1.get(at).copied().unwrap_or(number(0.0));
-            let flag = Recorded::select(undefined, number(1.0), number(0.0));
-            vec![term.value, slope(0), slope(1), slope(2), flag]
-        });
-        Ok(Self {
-            term: term.map_err(|why| why.to_string())?.0,
-            parameters,
-        })
-    }
-}
-
-/// What a back end scores a batch's records with where every endpoint read has a law.
-#[derive(Debug, Clone, Default)]
-pub struct LaneRecords {
-    /// Per table, the observation at each target of its schedule; `None` where no record there is
-    /// scored.
-    pub tables: Vec<Vec<Option<f64>>>,
-    /// Per lane, its table.
-    pub table: Vec<usize>,
-    /// Per lane, two scales for each endpoint in turn.
-    pub scales: Vec<Vec<f64>>,
 }
 
 /// Where the records' cotangents come from, once the forward half gave a lane's predictions.
@@ -174,8 +131,9 @@ pub enum RecordCotangents<'a> {
     /// The host scores: `(lane, predictions by target)` to the lane's cotangents, or `None` where
     /// the lane is not to be swept back.
     Host(&'a (dyn Fn(usize, &[f64]) -> Option<Given> + Sync)),
-    /// The back end scores with the problem's laws, and returns each lane's [`RecordSums`].
-    Laws(&'a LaneRecords),
+    /// The back end scores with the problem's laws, and returns each lane's [`RecordSums`]. A table
+    /// holds the records that are scored, each at its target.
+    Laws(&'a OdeRecords),
 }
 
 /// A lane's records summed by a back end that scored them.
@@ -320,12 +278,13 @@ impl BatchedAdjoint {
             });
         }
         let laws = model.endpoints.iter().map(|endpoint| {
-            let (law, _) = GaussianLaw::of(&endpoint.residual)?;
+            let law = records::law(endpoint)?;
             let parameters: Vec<usize> = endpoint.residual_range.clone().collect();
-            // A law that cannot be recorded leaves its records to the host.
-            (parameters.len() == law.scales())
-                .then(|| RecordLaw::new(law, parameters).ok())
-                .flatten()
+            if parameters.len() != law.scales() {
+                return Err("a law's scale is no residual parameter of its own".into());
+            }
+            let terms = records::record_slopes(law)?;
+            Ok(RecordLaw { terms, parameters })
         });
         let laws = laws.collect();
         solve_leaves.extend(solve_random.iter().map(|at| fixed_leaves.len() + at));
@@ -512,32 +471,36 @@ impl SweepItem<'_> {
         Ok(())
     }
 
-    /// The observation at each target, and two scales for each endpoint, where the laws of
-    /// `problem` score every record as [`Self::score`] would.
-    fn law_records(&self, problem: &SweepProblem) -> Option<(Vec<Option<f64>>, Vec<f64>)> {
-        let number = |record: &Option<usize>| {
-            let Some(record) = record else {
-                return Some(None);
-            };
+    /// The item's table and its endpoints' scales, where the laws of `problem` score every record as
+    /// [`Self::score`] would, or why the host does.
+    fn law_records(
+        &self,
+        problem: &SweepProblem,
+    ) -> std::result::Result<(Arc<Vec<OdeRead>>, Vec<f64>), String> {
+        problem.laws.as_ref().map_err(String::clone)?;
+        let mut reads = Vec::new();
+        for (target, record) in self.records.iter().enumerate() {
+            let Some(record) = record else { continue };
             let record = &self.timeline.records[*record];
-            match record.record_state {
-                PredictionRecordState::Missing | PredictionRecordState::Excluded => Some(None),
+            let number = match record.record_state {
+                PredictionRecordState::Missing | PredictionRecordState::Excluded => continue,
                 PredictionRecordState::Observed => {
-                    problem.laws[record.endpoint].as_ref()?;
-                    Some(Some(record.observation?))
+                    RecordNumber::Observed(record.observation.ok_or("a record has no observation")?)
                 }
-                PredictionRecordState::Censored | PredictionRecordState::Aggregate => None,
-            }
-        };
-        let numbers = self.records.iter().map(number).collect::<Option<_>>()?;
-        let sigma = self.solve.model.residual_parameter_values();
-        let mut scales = vec![0.0; 2 * problem.laws.len()];
-        for (law, scales) in problem.laws.iter().zip(scales.as_chunks_mut::<2>().0) {
-            for (parameter, scale) in law.iter().flat_map(|law| &law.parameters).zip(scales) {
-                *scale = sigma.get(*parameter)?.1;
-            }
+                PredictionRecordState::Censored => match crate::gaussian_censoring_limit(record) {
+                    Ok(Some(limit)) => RecordNumber::Below(limit),
+                    _ => return Err("a record censored other than from the left".into()),
+                },
+                PredictionRecordState::Aggregate => return Err("an aggregate record".into()),
+            };
+            reads.push(OdeRead {
+                place: ReadPlace::Target(target),
+                endpoint: record.endpoint,
+                number,
+            });
         }
-        Some((numbers, scales))
+        let scales = records::scales(self.solve.model).ok_or("a likelihood has no law")?;
+        Ok((Arc::new(reads), scales))
     }
 
     /// The item's records at the back end's predictions, by target.
@@ -747,16 +710,21 @@ impl GradientBatch {
             };
             record_arm(items[first].0, &mut problem, &leaves, &start);
         }
+        // Why the host scores an item's records.
+        let mut unscored = std::collections::BTreeMap::new();
         while !pending.is_empty() {
             // The lanes whose records the back end can score, then those the host has to.
-            let mut records = LaneRecords::default();
+            let mut records = OdeRecords::default();
             let (mut scored_there, mut scored_here) = (Vec::new(), Vec::new());
             for &at in &pending {
                 match lane(at).0.law_records(&problem) {
-                    None => scored_here.push(at),
-                    Some((numbers, scales)) => {
-                        records.table.push(place(&mut records.tables, &numbers));
-                        records.scales.push(scales);
+                    Err(why) => {
+                        unscored.insert(at, why);
+                        scored_here.push(at);
+                    }
+                    Ok((table, scales)) => {
+                        records.table.push(place(&mut records.tables, &table));
+                        records.scales.extend(scales);
                         scored_there.push(at);
                     }
                 }
@@ -861,9 +829,16 @@ impl GradientBatch {
         let mut report = OdeBatchReport::default();
         let results = finished
             .into_iter()
-            .map(|(result, why)| {
+            .enumerate()
+            .map(|(at, (result, why))| {
                 match why {
-                    None => report.solved += 1,
+                    None => {
+                        report.solved += 1;
+                        match unscored.remove(&at) {
+                            None => report.scored += 1,
+                            Some(why) => *report.unscored.entry(why).or_default() += 1,
+                        }
+                    }
                     Some(why) => *report.engine.entry(why).or_default() += 1,
                 }
                 result
@@ -970,6 +945,7 @@ fn record_arm(
 mod tests {
     use super::*;
     use mantra_model::lanes::recorded::ScalarScratch;
+    use mantra_model::residual_law::GaussianLaw;
 
     /// A back end's term against the pass's own ([`crate::record_nll_dual`]) to the bit: value and
     /// slopes where the pass scores the record, and marked undefined where it refuses.
@@ -991,7 +967,7 @@ mod tests {
             let mantissa = 1.0 + (next() >> 12) as f64 / (1u64 << 52) as f64;
             mantissa * 2f64.powi((next() % 41) as i32 - 20)
         };
-        let (mut scored, mut refused) = (0, 0);
+        let (mut scored, mut refused) = ([0; 2], [0; 2]);
         for at in 0..40_000 {
             let [observation, prediction] = [number(12), number(12)];
             let scales = [number(12).abs(), number(12).abs()];
@@ -1025,44 +1001,50 @@ mod tests {
                 )
             };
             let sigma: Vec<_> = (1..width).map(|at| seed(scales[at - 1], at)).collect();
-            let record = Prediction {
-                prediction,
-                observation: Some(observation),
-                ..record()
-            };
-            let expected = crate::record_nll_dual(&record, &residual, &seed(prediction, 0), &sigma);
-            let of = RecordLaw::new(law, (0..law.scales()).collect()).unwrap();
-            let mut found = [0.0; 5];
-            let inputs = [observation, prediction, scales[0], scales[1]];
-            let ran = of
-                .term
-                .evaluate(&inputs, &mut found, &mut ScalarScratch::default());
-            let undefined = !ran || found[4] != 0.0;
-            let Ok(expected) = expected else {
-                assert!(undefined || !found[0].is_finite(), "{law:?} {inputs:?}");
-                refused += 1;
-                continue;
-            };
-            let expected = expected.expect("an observed record");
-            // A back end may leave a record to the engine, which it may not do to an ordinary one.
-            if !expected.value.is_finite() || undefined {
-                assert!(
-                    inputs.iter().any(|x| !(1e-100..1e100).contains(x)),
-                    "{law:?} {inputs:?}"
-                );
-                continue;
+            let programs = records::record_slopes(law).unwrap();
+            for (is_censored, of) in [false, true].into_iter().zip(&programs) {
+                let mut record = Prediction {
+                    prediction,
+                    ..record()
+                };
+                if is_censored {
+                    record.record_state = PredictionRecordState::Censored;
+                    record.lloq = Some(observation);
+                } else {
+                    record.observation = Some(observation);
+                }
+                let expected =
+                    crate::record_nll_dual(&record, &residual, &seed(prediction, 0), &sigma);
+                let mut found = [0.0; 5];
+                let inputs = [observation, prediction, scales[0], scales[1]];
+                let ran = of.evaluate(&inputs, &mut found, &mut ScalarScratch::default());
+                let undefined = !ran || found[4] != 0.0;
+                let case = format!("{law:?} {is_censored} {inputs:?}");
+                let Ok(expected) = expected else {
+                    assert!(undefined || !found[0].is_finite(), "{case}");
+                    refused[usize::from(is_censored)] += 1;
+                    continue;
+                };
+                let expected = expected.expect("a scored record");
+                // A back end may leave a record to the engine, which it may not do to an ordinary
+                // one.
+                if !expected.value.is_finite() || undefined {
+                    let odd = inputs.iter().any(|x| !(1e-100..1e100).contains(x));
+                    assert!(odd, "{case}");
+                    continue;
+                }
+                let same =
+                    |a: f64, b: f64| a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan());
+                assert!(same(expected.value, found[0]), "{case}");
+                for slope in 0..width {
+                    let (expected, found) = (expected.d1[slope], found[1 + slope]);
+                    assert!(same(expected, found), "{case} {slope}: {expected} {found}");
+                }
+                scored[usize::from(is_censored)] += 1;
             }
-            let same = |a: f64, b: f64| a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan());
-            assert!(same(expected.value, found[0]), "{law:?} {inputs:?}");
-            for slope in 0..width {
-                assert!(
-                    same(expected.d1[slope], found[1 + slope]),
-                    "{law:?} {inputs:?} {slope}"
-                );
-            }
-            scored += 1;
         }
-        assert!(scored > 20_000 && refused > 1_000, "{scored} {refused}");
+        assert!(scored.iter().all(|&count| count > 20_000), "{scored:?}");
+        assert!(refused.iter().all(|&count| count > 1_000), "{refused:?}");
     }
 
     fn record() -> Prediction {

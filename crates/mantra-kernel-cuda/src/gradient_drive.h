@@ -16,11 +16,12 @@
  *   void sweep_weights(theta, w)                      the continuous extension's weights
  *   Jet jet_plus(a, f, b)                             a + b f
  *   RESIDUAL parameters; int parameter_of(endpoint, scale)   the one a scale is, or -1
- *   int record_term(endpoint, number, prediction, scales, out)
+ *   int term(endpoint, below, number, prediction, scales, out)
  *                    the likelihood, its slopes in the prediction and two scales, 1 where undefined
  */
 enum { RESET = 4, READ = 5 };
-enum { KEPT_FULL = 7, WALK = 8, NO_SCORE = 9 };
+/* Beside `ode_drive.h`'s; a record with no term ends its lane as NO_TERM there. */
+enum { KEPT_FULL = 9, WALK = 10 };
 
 /* What the sweep reads of an operation beside its `Op`: the rate a RATE replaces; the place of a
  * LEAF's old value, of a RESET's amount or of a SOLVE's steps; the targets at a SOLVE's start, or
@@ -43,13 +44,13 @@ struct Sweep_ {
     double *leaf, *kept, *held, *back, *reached, *prediction, *total, *closed, *replaced;
     const double *amounts;
     double *given, *scored;
-    /* Where the lane scores its own records (`laws`): the observation at each target and whether
-     * there is one, the scales, each record's slopes in them, and the likelihood's sum with that
-     * of each residual parameter after it. */
-    const double *number, *scales;
-    const int *numbered;
+    /* Where the lane scores its own records (`laws`): their table, each at its target, the scales,
+     * the slopes in them by target, and the likelihood's sum with that of each residual parameter
+     * after it. */
+    const Read *record;
+    const double *scales;
     double *partial, *sums;
-    int laws;
+    int records, laws;
     int *steps;
     double *z, *last;
     int capacity, stride;
@@ -174,16 +175,17 @@ FN void sweep_leave(Sweep *l, int at, double *y) {
     l->steps[(long long)l->backs[at].place * l->stride] = l->g.kept - l->g.run;
 }
 
-/* Every record's likelihood and slopes at its prediction, by target; 0 where the lane has none. */
+/* The likelihood and slopes of the table's records at their predictions; 0 where one has none. */
 FN int sweep_score(Sweep *l, int targets) {
     double sum = 0.0;
-    int t, i;
-    for (t = 0; t < targets; t++) {
+    int t, i, at;
+    for (t = 0; t < targets; t++) l->scored[(long long)t * l->stride] = 0.0;
+    for (at = 0; at < l->records; at++) {
+        const Read *read = l->record + at;
         double scales[2], found[5];
-        l->scored[(long long)t * l->stride] = 0.0;
-        if (l->reads[t] < 0 || !l->numbered[t]) continue;
-        for (i = 0; i < 2; i++) scales[i] = l->scales[(2LL * l->reads[t] + i) * l->stride];
-        if (!record_term(l->reads[t], l->number[t], l->prediction[(long long)t * JET_C * l->stride], scales, found)
+        t = read->at;
+        for (i = 0; i < 2; i++) scales[i] = l->scales[(2LL * read->endpoint + i) * l->stride];
+        if (!term(read->endpoint, read->scored == 2, read->number, l->prediction[(long long)t * JET_C * l->stride], scales, found)
             || found[4] != 0.0) return 0;
         sum += found[0];
         jet_store(l->given, l->stride, t, jet_of(found[1]));
@@ -329,7 +331,8 @@ FN void sweep_back(LaneState *lane, Sweep *l, const Op *ops, double *rate, int a
 }
 
 /* The arrays of a launch (`gradient_lanes.rs`'s `Arrays`). `ranges` holds a schedule's first
- * operation, operation count, first time and count of times; `table` a lane's first number. */
+ * operation, operation count, first time and count of times; `record_ranges` a table's first record
+ * and record count. */
 typedef struct {
     const Op *ops;
     const Back *backs;
@@ -343,8 +346,8 @@ typedef struct {
     double *leaf, *saved, *z, *last, *held, *back, *reached, *prediction, *total, *closed, *replaced, *kept;
     const double *amounts;
     double *given, *scored;
-    const double *number;
-    const int *numbered, *table;
+    const Read *records;
+    const int *record_ranges, *table;
     const double *scales;
     double *partial, *sums;
     int lanes, capacity;
@@ -370,8 +373,8 @@ FN Sweep sweep_of(const SweepArrays *a, int lane, int laws) {
     l.scored = a->scored + lane;
     l.laws = laws;
     if (laws) {
-        l.number = a->number + a->table[lane];
-        l.numbered = a->numbered + a->table[lane];
+        l.record = a->records + a->record_ranges[2 * a->table[lane]];
+        l.records = a->record_ranges[2 * a->table[lane] + 1];
         l.scales = a->scales + lane;
         l.partial = a->partial + lane;
         l.sums = a->sums + lane;
@@ -407,7 +410,7 @@ FN void run_lane(const SweepArrays *a, int lane, int mode, int forward, int back
                     jet_store(l.z, l.stride, i, jet_of(0.0));
                     jet_store(l.last, l.stride, i, jet_of(0.0));
                 }
-            } else state->status = NO_SCORE;
+            } else state->status = NO_TERM;
         }
     }
     a->sweeps[lane] = l.g;

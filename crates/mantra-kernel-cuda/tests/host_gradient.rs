@@ -191,6 +191,12 @@ fn holds_most(method: GenericOdeSolverMethod) {
         let of = held.iter().find(|of| of.package.contains(wanted));
         assert!(of.as_ref().is_some_and(whole), "{wanted}");
     }
+    // Left-censored records among the observed ones are scored where the solves are.
+    for wanted in ["indirect-response-type-1", "voriconazole"] {
+        let of = held.iter().find(|of| of.package.contains(wanted));
+        let of = of.unwrap_or_else(|| panic!("{wanted}"));
+        assert!(of.scored > 0 && of.scored == of.solved, "{}", of.report);
+    }
 }
 
 #[test]
@@ -261,6 +267,8 @@ fn a_variational_run_with_batched_gradients_is_the_run_without() {
             let report = installed.report();
             println!("{name}, {threads} threads: {report:?}");
             assert!(report.solved > 0, "{name}");
+            let by_the_host: usize = report.unscored.values().sum();
+            assert_eq!(report.scored + by_the_host, report.solved, "{report:?}");
         }
     }
     let refusal = |request: &Value, policy: &RuntimePolicy| {
@@ -325,6 +333,7 @@ fn a_long_lane_among_short_ones_is_run_again_alone() {
     let runs = host.runs.lock().unwrap().clone();
     println!("{runs:?} {report:?}");
     assert_eq!(report.solved, lanes);
+    assert_eq!((report.scored, report.unscored.len()), (lanes, 0));
     for ((_, subject, eta), found) in items.iter().zip(&found) {
         let expected = engine.observation_gradient(&plan, subject, eta, solver);
         assert_eq!(found.as_ref().unwrap(), &expected.unwrap());
