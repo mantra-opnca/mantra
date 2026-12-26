@@ -72,6 +72,17 @@ pub struct DeviceOutcome {
     /// The items the host's threads solved, by reason. With `items_on_device`, every item handed
     /// to a batch; there are none where the command stopped before its first.
     pub items_on_host: BTreeMap<String, u64>,
+    /// Of `items_on_device`, those whose observation term the device formed as well.
+    #[serde(default)]
+    pub items_scored_on_device: u64,
+    /// Of `items_on_device`, those whose observation term the host formed from the device's
+    /// states, by reason. An item that is no observation term is in neither.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub items_scored_on_host: BTreeMap<String, u64>,
+    /// The distinct sets of records whose first number from the device was held against the
+    /// host's, before any of theirs was used.
+    #[serde(default)]
+    pub record_sets_checked: u64,
     /// Seconds of starting the device and compiling for it.
     pub start_seconds: f64,
     /// Wall seconds of the batches' passes before their solves, in them (`start_seconds` may

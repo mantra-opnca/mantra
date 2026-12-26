@@ -96,14 +96,17 @@ pub(crate) fn requested(cli: &Cli) -> Result<Option<Arc<Installed>>> {
 pub(crate) fn ended(device: &Installed) -> DeviceOutcome {
     let report = device.report();
     let [before, within, after] = report.seconds;
+    let counts = |by_reason: std::collections::BTreeMap<String, usize>| {
+        let counted = by_reason.into_iter();
+        counted.map(|(why, items)| (why, items as u64)).collect()
+    };
     DeviceOutcome {
         name: device.name(),
         items_on_device: report.solved as u64,
-        items_on_host: report
-            .engine
-            .into_iter()
-            .map(|(reason, items)| (reason, items as u64))
-            .collect(),
+        items_on_host: counts(report.engine),
+        items_scored_on_device: report.scored as u64,
+        items_scored_on_host: counts(report.unscored),
+        record_sets_checked: report.checked as u64,
         start_seconds: device.start_seconds(),
         before_solves_seconds: before,
         in_solves_seconds: within,
@@ -125,6 +128,17 @@ pub(crate) fn account(device: &DeviceOutcome) -> String {
         "\n  {:.3} s before the solves, {:.3} s in them, {:.3} s after",
         device.before_solves_seconds, device.in_solves_seconds, device.after_solves_seconds
     ));
+    if device.items_scored_on_device > 0 {
+        line.push_str(&format!(
+            "\n  {} of them scored there too, the first of each of {} sets of records checked here",
+            device.items_scored_on_device, device.record_sets_checked
+        ));
+    }
+    for (reason, items) in &device.items_scored_on_host {
+        line.push_str(&format!(
+            "\n  {items} of them scored on this machine's threads: {reason}"
+        ));
+    }
     for (reason, items) in &device.items_on_host {
         line.push_str(&format!("\n  {items} on this machine's threads: {reason}"));
     }
