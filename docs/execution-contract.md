@@ -520,7 +520,7 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   more. `variational` takes it,
   the plain bound under the `joint` schedule and the encoder's, with its closing draws as value
   solves. It needs `--ode-gradient checkpointed_adjoint` and a first-order method `tsit45_jet` or
-  `vern7_jet`; another route or schedule is refused by name. It has not been timed on a device yet,
+  `vern7_jet`; another route or schedule is refused by name. Its times on three cards are below,
   and `tests/host_gradient.rs` holds its source, compiled as C, and whole runs to the engine's bytes.
   The engine's own gradient sweep carries one number since this issue, where it carried two and
   read the first (with or without a device). They are the same bits wherever every second derivative
@@ -584,19 +584,30 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   | `saem`, 2 chains | 300 | 13.9 | 18.0 | 6.8 | 16.1 |
   | `saem`, 2 chains | 1,000 | 49.2 | 27.1 | 21.8 | 22.8 |
   | `saem`, 2 chains | 3,000 | 170.3 | 53.0 | 69.4 | 35.5 |
-  | `metropolis-gibbs`, 4 chains | 300 | 31.8 | 24.3 | 17.3 | 14.8 |
-  | `metropolis-gibbs`, 4 chains | 1,000 | 108.2 | 76.7 | 56.5 | 35.8 |
-  | `metropolis-gibbs`, 4 chains | 3,000 | not run | not run | 167.3 | 91.2 |
+  | `metropolis-gibbs`, 4 chains, before the batching below | 300 | 31.8 | 24.3 | 17.3 | 14.8 |
+  | `metropolis-gibbs`, 4 chains, before the batching below | 1,000 | 108.2 | 76.7 | 56.5 | 35.8 |
+  | `metropolis-gibbs`, 4 chains, before the batching below | 3,000 | not run | not run | 167.3 | 91.2 |
+  | `metropolis-gibbs`, 4 chains, now | 300 | 25.6 | 17.4 | not run | not run |
+  | `metropolis-gibbs`, 4 chains, now | 1,000 | 94.5 | 30.9 | not run | not run |
+  | `metropolis-gibbs`, 4 chains, now | 3,000 | 285.3 | 63.7 | not run | not run |
   | `variational`, encoder, 4 draws | 300 | 63.0 | 30.9 | 24.4 | 14.8 |
   | `variational`, 4 draws | 3,000 | 199.5 | 35.4 | 74.9 | 21.7 |
 
   One to three runs a cell, the fastest or the median: a difference of a few percent says nothing.
+  A third machine, a rented and shared server, had an H100 (80 GB) beside a Xeon Platinum 8470
+  limited to 22 threads. At 3,000 subjects, processor against card: `variational` 65 and 15.2 s
+  (4.3 times as fast), `saem` 69 and 30.2 s (2.3 times), three runs a side; `metropolis-gibbs` 132 and
+  73.9 s (1.8 times), one run a side and before the batching below. Its processor's times of the
+  smaller jobs moved by up to 24% between runs and are left out.
   - SAEM at 1,000 subjects was 1.8 times as fast on the RTX 4070 SUPER as on the i9's 20 threads.
     On the A100 there was no gain at 1,000 against the EPYC's 27 threads, and 1.95 times at 3,000.
-  - Gibbs at 1,000 subjects was 1.4 times as fast on the RTX 4070 SUPER as on the i9's 20 threads,
-    and 1.6 times on the A100 as on the EPYC's 27 threads; 1.8 times there at 3,000. These runs are
-    from before its blocks on the population coordinates were batched: at 1,000 subjects the
-    A100 was solving for under 5 of the 36 s.
+  - Gibbs now batches its blocks on the population coordinates over the chains, and scores its
+    residual walks from held predictions, on the threads too. The RTX 4070 SUPER is 1.5, 3.1 and
+    4.5 times as fast as the i9's 20 threads at 300, 1,000 and 3,000 subjects (commit `62aa3ac2d`;
+    two runs a side, one at 3,000). Before, it was 1.4 times at 1,000.
+  - Neither rented server has run the batched form. Before it, the A100 was 1.6 times as fast as the
+    EPYC's 27 threads at 1,000 subjects, where it was solving for under 5 of the 36 s, and 1.8
+    times at 3,000.
   - `variational` at 3,000 subjects was 5.6 times as fast on the RTX 4070 SUPER as on the i9's 20
     threads, and 3.4 times on the A100 as on the EPYC's 27 threads.
   - An older toolkit costs more at each start: under NVRTC 12.4 the RTX 4070 SUPER took 30.4, 32.9
