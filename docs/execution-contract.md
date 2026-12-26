@@ -485,8 +485,9 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   holds hands it back, the path is recorded, and the lane is solved again. The stepper is the engine's
   explicit pair written once by hand (`ode_drive.h`), with fused operations off and the elementary
   functions of `mantra_types::math` ported operation for operation (`math.h`).
-- **Second-order solves (issue #480).** The Louis information's blocks and the EM M-step's joint
-  passes are batched too, over at most 12 coordinates, with the step control on the values alone as
+- **Second-order solves (issue #480).** The Louis information's blocks and the EM M-step's
+  passes are batched too, the first over the fixed and random effects and the second over the fixed
+  effects the M-step's surrogate moves (`docs/saem.md`), at most 12 coordinates, with the step control on the values alone as
   the engine's has it. The second-order method must be named, `tsit45_jet` or `vern7_jet`: `saem`
   and `complete_data_louis` refuse any other, `auto` included, before any draw, and `importance-em`
   keeps its M-step on the threads. The chains of a sampler advance together, one proposal of each

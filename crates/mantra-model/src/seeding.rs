@@ -556,6 +556,48 @@ impl ExecutableModelPlan {
         (fixed, random)
     }
 
+    /// Seeds the fixed effects at `moved` (indices into `fixed_parameter_ids`), in that order, as
+    /// `SecondOrderDual` coordinates, and every other fixed effect and every eta as a constant at
+    /// its value (issue #480): the columns of [`Self::seed_joint_second_order`] at `moved` alone.
+    pub fn seed_moved_second_order(
+        &self,
+        eta: &[f64],
+        moved: &[usize],
+    ) -> (
+        BTreeMap<SemanticId, SecondOrderDual>,
+        BTreeMap<SemanticId, SecondOrderDual>,
+    ) {
+        let dimension = moved.len();
+        let mut fixed: BTreeMap<SemanticId, SecondOrderDual> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut dual = SecondOrderDual::constant(parameter.value, dimension);
+                if let Some(slot) = moved
+                    .iter()
+                    .position(|&index| self.fixed_parameter_ids[index] == parameter.id)
+                {
+                    let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                    dual.gradient[slot] = d1;
+                    dual.hessian[slot][slot] = d2;
+                }
+                (parameter.id.clone(), dual)
+            })
+            .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
+        let random = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .zip(
+                eta.iter()
+                    .map(|&value| SecondOrderDual::constant(value, dimension)),
+            )
+            .collect();
+        (fixed, random)
+    }
+
     /// Seeds fixed effects and every eta as `SecondOrderDual` at dimension `q + 1`: the first `q`
     /// columns are the dense eta standard basis (identical to `seed_eta_second_order`), and column
     /// `q` carries exactly one caller-chosen fixed-effect optimization-coordinate directional

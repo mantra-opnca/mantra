@@ -67,6 +67,7 @@ mod michaelis_menten;
 pub mod mixture_classification;
 pub mod model_events;
 pub(crate) mod model_events_detect;
+pub mod moved_pass;
 pub mod objective_decomposition;
 pub mod observation_law;
 pub mod observed_lag;
@@ -6803,6 +6804,24 @@ impl<'a> SecondOrderJoint<'a> {
     /// A composition with no row added: [`Self::compose_observation_term`] taken a row at a
     /// time, for a pass that scores each read-out as it is made and keeps no rows (issue #425).
     pub(crate) fn begin<'f>(&'f self, eta: &'f [f64]) -> SecondOrderScore<'f, 'a> {
+        let coords = structural_coordinates(
+            self.model.fixed_parameter_ids.len(),
+            self.model.residual_parameter_count(),
+            eta.len(),
+            self.shadow
+                .as_ref()
+                .map_or(&[][..], |s| &s.residual_indices),
+        );
+        self.begin_over(eta, coords)
+    }
+
+    /// [`Self::begin`] for rows whose sensitivities are over the coordinates `coords` of the
+    /// joint `[fixed_log; residual_log; eta]` alone, in that order (issue #480).
+    pub(crate) fn begin_over<'f>(
+        &'f self,
+        eta: &'f [f64],
+        coords: Vec<usize>,
+    ) -> SecondOrderScore<'f, 'a> {
         let model = self.model;
         let p = model.fixed_parameter_ids.len();
         let r = model.residual_parameter_count();
@@ -6818,14 +6837,6 @@ impl<'a> SecondOrderJoint<'a> {
         // applies to fixed effects at the AD-seeding step, just applied post hoc since residual
         // parameters never flow through the AD kernel.
         let chart = model.residual_chart_derivatives();
-        let coords = structural_coordinates(
-            p,
-            r,
-            q,
-            self.shadow
-                .as_ref()
-                .map_or(&[][..], |s| &s.residual_indices),
-        );
         let mut endpoints: Vec<Option<FirstOrderEndpoint<'a>>> = Vec::new();
         endpoints.resize_with(model.endpoints.len(), || None);
         SecondOrderScore {

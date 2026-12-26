@@ -75,6 +75,8 @@ crates/
                        its report; `mantra generate-events` (not `mantra-qsp`'s VPops);
                        `residual_term` (#448): a subject's records differentiated in the residual
                        parameters alone at held predictions, the M-step's where nothing else moves;
+                       `moved_pass` (#480): a draw's observation term over the fixed effects the
+                       M-step's surrogate moves, the joint pass's own bits, or the joint pass itself;
                        `contracted_adjoint` (#455): the declared contracted-adjoint pass of one subject,
                        its refusals by name (`refusal`), over `mantra-model`'s `tape_contracted`, and with no
                        direction the checkpointed adjoint on the explicit steppers (`ExplicitAdjoint`, #55);
