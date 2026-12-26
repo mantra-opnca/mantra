@@ -61,6 +61,9 @@ MATURATION = [f"examples/models/allometry-maturation/{part}.json" for part in ("
 # The explicit jet steppers at every order, which the adjoint's gradient and a device need.
 TSIT45 = [part for order in ("value-only", "first-order", "second-order", "higher-order")
           for part in (f"--generic-ode-solver-{order}", "tsit45_jet")]
+# The implicit jet stepper, whose steps `rodas4_static_bdf` shares (#483).
+RODAS4_JET = ["rodas4_jet" if part == "tsit45_jet" else part for part in TSIT45]
+STIFF = [f"{GATE_FIXTURES}stiff_binding.{part}.json" for part in ("model", "events")]
 VARIATIONAL = ["--optimizer", "variational", "--population-objective", "gaussian-variational-bound",
                "--ode-gradient", "checkpointed_adjoint", "--no-uncertainty", "--output", "{out}"]
 
@@ -163,6 +166,10 @@ EXTRA = {
     # variational bound's gradient by the checkpointed adjoint, plain and with an encoder (#484).
     "ode/turnover-rtr": ["fit", *TURNOVER, *TSIT45, "--max-iterations", "3", "--no-uncertainty",
                          "--output", "{out}"],
+    "ode/turnover-rodas4-jet": ["fit", *TURNOVER, *RODAS4_JET, "--max-iterations", "3",
+                                "--no-uncertainty", "--output", "{out}"],
+    "ode/stiff-rodas4-jet": ["fit", *STIFF, *RODAS4_JET, "--max-iterations", "2",
+                             "--no-uncertainty", "--output", "{out}"],
     "adjoint/neural-lbfgs": adjoint_fit("lbfgs"),
     "adjoint/neural-rtr": adjoint_fit("rtr"),
     "variational/bound": variational_fit("bound"),
