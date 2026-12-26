@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Instant;
 
-use cudarc::driver::{CudaFunction, CudaSlice, DeviceRepr, LaunchConfig, PushKernelArg};
+use cudarc::driver::{CudaFunction, CudaSlice, DeviceRepr, PushKernelArg};
 use mantra_engine::value_batch::{
     ValueBatchBackend, ValueEnd, ValueItems, ValueProblem, ValueStep, ValueTables,
 };
@@ -187,14 +187,8 @@ impl DeviceValues {
                 .arg(&points);
             // SAFETY: the kernel's parameters are these; an item reads its lane's entries, which
             // the engine laid out, and writes its own two.
-            unsafe {
-                launch.launch(LaunchConfig {
-                    grid_dim: ((end - first).div_ceil(64) as u32, 1, 1),
-                    block_dim: (64, 1, 1),
-                    shared_mem_bytes: 0,
-                })
-            }
-            .map_err(|error| failed("launching")(&error))?;
+            unsafe { launch.launch(device.over(end - first)) }
+                .map_err(|error| failed("launching")(&error))?;
             first = end;
             phases.launches += 1;
         }

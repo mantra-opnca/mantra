@@ -5,6 +5,7 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use cudarc::driver::sys::CUdevice_attribute;
 use cudarc::driver::{
     CudaContext, CudaFunction, CudaSlice, CudaStream, DeviceRepr, LaunchConfig, PushKernelArg,
     ValidAsZeroBits,
@@ -55,6 +56,8 @@ pub struct Device {
     context: Arc<CudaContext>,
     pub(crate) stream: Arc<CudaStream>,
     compiler: &'static crate::nvrtc::Compiler,
+    /// The processors a launch's blocks are shared among; a block runs on one of them.
+    processors: usize,
     /// The time spent starting the device and compiling for it.
     started: Mutex<Duration>,
 }
@@ -94,12 +97,27 @@ impl Device {
         let context =
             CudaContext::new(0).map_err(|error| DeviceError::Unavailable(format!("{error:?}")))?;
         let stream = context.default_stream();
+        let processors = context
+            .attribute(CUdevice_attribute::CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT)
+            .map_err(|error| failed("counting the processors")(&error))?;
         Ok(Self {
+            processors: usize::try_from(processors).unwrap_or(1).max(1),
             context,
             stream,
             compiler,
             started: Mutex::new(start.elapsed()),
         })
+    }
+
+    /// A launch over `lanes` lanes, each a thread of its own that reads and writes its own entries:
+    /// how they are put into blocks reaches the time alone.
+    pub(crate) fn over(&self, lanes: usize) -> LaunchConfig {
+        let block = lanes_per_block(lanes, self.processors);
+        LaunchConfig {
+            grid_dim: (lanes.div_ceil(block) as u32, 1, 1),
+            block_dim: (block as u32, 1, 1),
+            shared_mem_bytes: 0,
+        }
     }
 
     pub fn name(&self) -> String {
@@ -239,6 +257,16 @@ unsafe impl DeviceRepr for Op {}
 unsafe impl DeviceRepr for LaneState {}
 // SAFETY: as those, in `records.h`.
 unsafe impl DeviceRepr for Read {}
+
+/// The most lanes in one block.
+const LANES_PER_BLOCK: usize = 64;
+
+/// The lanes of one block: as few as give every processor a block, since a small batch in full
+/// blocks would share the double-precision units of one or two processors, and never more than
+/// [`LANES_PER_BLOCK`].
+fn lanes_per_block(lanes: usize, processors: usize) -> usize {
+    lanes.div_ceil(processors).clamp(1, LANES_PER_BLOCK)
+}
 
 /// The step attempts of one launch: a device that also draws the display stops a kernel that
 /// holds it for seconds.
@@ -440,14 +468,8 @@ impl DeviceOdeSolver {
                 .arg(&ATTEMPTS_PER_LAUNCH);
             // SAFETY: the kernel's parameters are these, and a lane writes only its own entries
             // of the arrays `pack` sized.
-            unsafe {
-                launch.launch(LaunchConfig {
-                    grid_dim: (active.len().div_ceil(64) as u32, 1, 1),
-                    block_dim: (64, 1, 1),
-                    shared_mem_bytes: 0,
-                })
-            }
-            .map_err(|error| failed("launching")(&error))?;
+            unsafe { launch.launch(self.device.over(active.len())) }
+                .map_err(|error| failed("launching")(&error))?;
             self.lap(split, ran)?;
             split.count("device: launches", 1);
             split.count(launched, active.len());
@@ -580,5 +602,33 @@ impl OdeBatchBackend for DeviceOdeSolver {
             )
         };
         run().map_err(|error: DeviceError| error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every lane is in a block, no block is past the limit, and a batch that fits is spread over as
+    /// many processors as it has lanes for: fails for full blocks, which leave processors idle.
+    #[test]
+    fn a_batch_is_spread_over_the_processors_until_blocks_are_full() {
+        for processors in [1, 7, 56, 108] {
+            for lanes in 1..=3 * LANES_PER_BLOCK * processors {
+                let block = lanes_per_block(lanes, processors);
+                let blocks = lanes.div_ceil(block);
+                assert!((1..=LANES_PER_BLOCK).contains(&block));
+                assert!(block * blocks >= lanes && block * (blocks - 1) < lanes);
+                assert!(
+                    blocks <= processors || block == LANES_PER_BLOCK,
+                    "{lanes} lanes on {processors} processors"
+                );
+            }
+        }
+        // 49 lanes of 56 processors have one each; 120 have three in a block; from 3,584 on, 64.
+        assert_eq!(
+            [49, 120, 3_584, 60_000].map(|n| lanes_per_block(n, 56)),
+            [1, 3, 64, 64]
+        );
     }
 }

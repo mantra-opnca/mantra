@@ -3,7 +3,7 @@
 
 use std::sync::atomic::AtomicUsize;
 
-use cudarc::driver::{CudaFunction, CudaSlice, DeviceRepr, LaunchConfig, PushKernelArg};
+use cudarc::driver::{CudaFunction, CudaSlice, DeviceRepr, PushKernelArg};
 use mantra_engine::contracted_adjoint::batch::{
     LaneSweep, RecordCotangents, SweepLanes, SweepProblem,
 };
@@ -177,14 +177,8 @@ impl Arrays {
                 .arg(&BACK);
             // SAFETY: the kernel's parameters are these, and a lane writes only its own entries
             // of arrays sized by the room the source states.
-            unsafe {
-                launch.launch(LaunchConfig {
-                    grid_dim: (active.len().div_ceil(64) as u32, 1, 1),
-                    block_dim: (64, 1, 1),
-                    shared_mem_bytes: 0,
-                })
-            }
-            .map_err(|error| failed("launching")(&error))?;
+            unsafe { launch.launch(device.over(active.len())) }
+                .map_err(|error| failed("launching")(&error))?;
             packed.states = device.down(&self.states)?;
             active.retain(|lane| running(packed, lane));
         }
