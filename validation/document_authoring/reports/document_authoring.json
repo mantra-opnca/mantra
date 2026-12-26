@@ -2005,8 +2005,8 @@
           "qsp profile --request",
           "exchange omex-export --request"
         ],
-        "fields": 174,
-        "described_fields": 112
+        "fields": 184,
+        "described_fields": 120
       },
       {
         "key": "qsp-compilation",
@@ -2791,8 +2791,8 @@
         "consumers": [
           "design-mie-be --request"
         ],
-        "fields": 354,
-        "described_fields": 306
+        "fields": 355,
+        "described_fields": 307
       },
       {
         "key": "mie-bioequivalence-design-report",
@@ -2804,8 +2804,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 469,
-        "described_fields": 338
+        "fields": 470,
+        "described_fields": 339
       },
       {
         "key": "fit-benchmark-request",
@@ -3162,8 +3162,8 @@
         "consumers": [
           "fit --search-request"
         ],
-        "fields": 130,
-        "described_fields": 85
+        "fields": 140,
+        "described_fields": 93
       },
       {
         "key": "global-search-candidate",
@@ -3175,8 +3175,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 39,
-        "described_fields": 31
+        "fields": 40,
+        "described_fields": 32
       },
       {
         "key": "global-search-stream",
@@ -3329,8 +3329,8 @@
         "consumers": [
           "sir --request"
         ],
-        "fields": 43,
-        "described_fields": 19
+        "fields": 44,
+        "described_fields": 20
       },
       {
         "key": "sir-report",
@@ -3342,8 +3342,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 851,
-        "described_fields": 277
+        "fields": 865,
+        "described_fields": 287
       },
       {
         "key": "held-parameter-request",
@@ -4289,8 +4289,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 5,
-        "described_fields": 5
+        "fields": 17,
+        "described_fields": 17
       },
       {
         "key": "virtual-population-request",
@@ -4758,8 +4758,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 3287,
-        "described_fields": 1836
+        "fields": 3289,
+        "described_fields": 1838
       },
       {
         "key": "fit-stage-request",
@@ -4840,8 +4840,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 3236,
-        "described_fields": 1809
+        "fields": 3238,
+        "described_fields": 1811
       },
       {
         "key": "first-order-evaluation",
@@ -5154,7 +5154,7 @@
       {
         "keyword": "$ref",
         "supported": true,
-        "nodes": 13414,
+        "nodes": 13429,
         "entries": 249
       },
       {
@@ -5166,31 +5166,31 @@
       {
         "keyword": "additionalProperties",
         "supported": true,
-        "nodes": 11238,
+        "nodes": 11247,
         "entries": 247
       },
       {
         "keyword": "anyOf",
         "supported": true,
-        "nodes": 2684,
-        "entries": 171
+        "nodes": 2689,
+        "entries": 172
       },
       {
         "keyword": "const",
         "supported": true,
-        "nodes": 10950,
+        "nodes": 10962,
         "entries": 252
       },
       {
         "keyword": "default",
         "supported": true,
-        "nodes": 1444,
-        "entries": 111
+        "nodes": 1446,
+        "entries": 112
       },
       {
         "keyword": "description",
         "supported": true,
-        "nodes": 28117,
+        "nodes": 28183,
         "entries": 255
       },
       {
@@ -5202,14 +5202,14 @@
       {
         "keyword": "format",
         "supported": true,
-        "nodes": 11125,
+        "nodes": 11153,
         "entries": 230
       },
       {
         "keyword": "format:double",
         "supported": true,
-        "nodes": 7274,
-        "entries": 194
+        "nodes": 7282,
+        "entries": 195
       },
       {
         "keyword": "format:int32",
@@ -5232,7 +5232,7 @@
       {
         "keyword": "format:uint",
         "supported": true,
-        "nodes": 3026,
+        "nodes": 3041,
         "entries": 183
       },
       {
@@ -5250,7 +5250,7 @@
       {
         "keyword": "format:uint64",
         "supported": true,
-        "nodes": 539,
+        "nodes": 544,
         "entries": 121
       },
       {
@@ -5262,7 +5262,7 @@
       {
         "keyword": "items",
         "supported": true,
-        "nodes": 5182,
+        "nodes": 5185,
         "entries": 240
       },
       {
@@ -5286,13 +5286,13 @@
       {
         "keyword": "minimum",
         "supported": true,
-        "nodes": 3783,
+        "nodes": 3803,
         "entries": 214
       },
       {
         "keyword": "oneOf",
         "supported": true,
-        "nodes": 2757,
+        "nodes": 2763,
         "entries": 217
       },
       {
@@ -5310,13 +5310,13 @@
       {
         "keyword": "properties",
         "supported": true,
-        "nodes": 11846,
+        "nodes": 11853,
         "entries": 255
       },
       {
         "keyword": "required",
         "supported": true,
-        "nodes": 11523,
+        "nodes": 11530,
         "entries": 255
       },
       {
@@ -5328,7 +5328,7 @@
       {
         "keyword": "type",
         "supported": true,
-        "nodes": 53962,
+        "nodes": 54025,
         "entries": 255
       },
       {

@@ -57,7 +57,13 @@ control patch if it no longer applies to the baseline's source. Each move, with 
 gate's cases differed and why, is in the History section at the end of this page.
 
 <!-- generated:invariance:begin -->
-Baseline `3ce366edce` against `9de6083977`: **371 of 371 cases identical**.
+Baseline `d061bc51a7` against a dirty working tree on `5cef955cf2`: **402 of 404 cases identical**; 2 differ as declared.
+
+Before comparison both builds' outputs are parsed and any declared wire change is applied to them (`migrate_wire`), so every value the two formats share must still be identical. What is declared to differ:
+
+| Cases | Differ | Why |
+|---|---:|---|
+| `sampler/metropolis-gibbs*` | 2 | declared on the command line |
 
 Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `9a46f19496`): **161 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
