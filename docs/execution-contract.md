@@ -804,6 +804,31 @@ gradient on the same stepper to rounding, at any solver tolerance.
 - **Why.** `network_forward` carries every weight through the solve. Here the integrated system does
   not grow with the weights. `validation/contracted_adjoint/` holds the predeclared comparison and
   its decision.
+- **When to declare it on an ordinary ODE model.** It needs two declarations together:
+  `--generic-ode-solver-higher-order tsit45_jet` (or `vern7_jet`) and
+  `--ode-gradient contracted_adjoint`. Both steppers are explicit, so the pair is for models that are
+  not stiff: on a stiff model stability holds an explicit stepper to very short steps, and the
+  default methods are the ones to use (`bdf`, and at the second order `auto`, which turns to `bdf`
+  where the explicit solve fails as a stiff one does). Nothing chooses the pair for you, and no
+  default changes.
+- **What it saved on one such model** (issue #480). Whole fits of the friberg neutrophil model, 2 random
+  effects, 300 simulated subjects, declared initial states, no uncertainty report: seconds of wall
+  time, 5 threads, `tsit45_jet` at every order in the last two columns. This is one model on one Mac in
+  use for other work, one run of each fit, so read the ratios as rough and as no promise for another
+  model.
+
+  | Optimizer | Default | Forward gradient, `tsit45_jet` | Contracted adjoint, `tsit45_jet` |
+  | --- | ---: | ---: | ---: |
+  | `rtr --trust-region-step conventional` | 111 | 63 | 27 |
+  | `rtr` | 180 | 104 | 41 |
+  | `rbfgs` | 106 | 33 | 21 |
+  | `lbfgs` | 207 | 91 | 49 |
+  | `bfgs` | 236 | 85 | 44 |
+
+  All fifteen fits converged. The two `tsit45_jet` columns took the same iterations and ended within
+  `4e-6` of one objective. The default ended within `2e-5` of them, but `lbfgs` stopped `7e-4` above,
+  after 66 iterations where the others took 80. So part of the difference from the default is the
+  stepper's and part the gradient's.
 
 ## The sparse linear solver (issue #329, slice 5)
 
