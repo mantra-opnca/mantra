@@ -622,7 +622,9 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
 - **Not settled: Louis, and long dosing records.** `complete_data_louis` takes a device for the same
   bytes and is not in the recorded study. On the two example models of 24 subjects each, with two
   chains, every such run ended later with the device than without (a bit check, not a timing study).
-  Single exploratory runs with 100 doses a subject, Louis' among them, are in
+  In single exploratory runs with 100 doses a subject, the whole command at 300 subjects was 1.2 times as
+  fast on the card for SAEM, 2.2 for Louis, 2.9 for Gibbs and 4.7 for a variational fit; at 100
+  subjects SAEM was slower there (0.41). The rows, and those at 1,000 subjects still to come, are in
   [`docs/accelerator-followup/long-records.md`](accelerator-followup/long-records.md).
 
 What is not built (Laplace fits, stiff models) and how to pick it up is in
