@@ -45,7 +45,7 @@ impl SweepState {
 }
 
 /// `gradient_drive.h`'s status of a lane whose steps did not fit.
-const KEPT_FULL: i32 = 9;
+pub(crate) const KEPT_FULL: i32 = 9;
 /// Of a lane whose walk took another path than the recorded one.
 const WALK: i32 = 10;
 

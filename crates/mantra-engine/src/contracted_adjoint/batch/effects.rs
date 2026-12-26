@@ -1,0 +1,418 @@
+//! Prototype (issue #480, step 2 of the Laplace fits): the contracted adjoint of many items at once,
+//! for two random effects. Nothing in a fit reaches it.
+//!
+//! A back end takes the value solves that choose the steps, those steps on the random effects'
+//! second-order jets, and the contracted sweep back through them. The host does what stands between
+//! the two halves, with the engine's own code: the records' likelihoods, the random effects'
+//! Hessian, the directions; and at the end the declared starts' transpose. The contract is
+//! [`ContractedAdjoint::pass`]'s bits, or an item the back end does not finish, which the engine
+//! evaluates and which is counted. A reset is refused: its transpose belongs in the sweep's order.
+
+use super::*;
+
+/// The random effects, and the numbers of their second-order jet and of a contracted one.
+pub const EFFECTS: usize = 2;
+pub const ETA_JET: usize = 6;
+pub const CONTRACTED: usize = 4;
+
+type Eta = EtaJet<EFFECTS, ETA_JET>;
+type Contracted = ContractedJet<CONTRACTED>;
+
+/// The lanes of a batch, with each one's state at its start as jets.
+#[derive(Debug, Clone, Default)]
+pub struct EffectsLanes {
+    pub lanes: SweepLanes,
+    pub start: Vec<Vec<[f64; ETA_JET]>>,
+    /// The random leaves, as jets.
+    pub random: Vec<Vec<[f64; ETA_JET]>>,
+}
+
+/// What a lane is swept back with.
+#[derive(Debug, Clone)]
+pub struct EffectsGiven {
+    /// Per target, the prediction's cotangent where its record is scored.
+    pub given: Vec<Option<[f64; CONTRACTED]>>,
+    /// `d[effect][direction]` and `sum_j d[a][j] d[b][j]`, by rows.
+    pub directions: [f64; EFFECTS * EFFECTS],
+    pub square: [f64; EFFECTS * EFFECTS],
+    /// The random leaves, contracted.
+    pub random: Vec<[f64; CONTRACTED]>,
+}
+
+/// What a lane returns: the cotangents of its leaves and of its state at the start.
+#[derive(Debug, Clone, Default)]
+pub struct EffectsSwept {
+    pub leaves: Vec<[f64; CONTRACTED]>,
+    pub start: Vec<[f64; CONTRACTED]>,
+}
+
+/// `(lane, predictions by target)` to what the lane is swept back with.
+pub type EffectsScore<'a> = dyn Fn(usize, &[[f64; ETA_JET]]) -> Option<EffectsGiven> + Sync + 'a;
+
+/// What runs the two halves. An unfinished lane says why.
+pub trait EffectsBackend {
+    #[allow(clippy::type_complexity)]
+    fn sweep(
+        &self,
+        problem: &SweepProblem,
+        lanes: &EffectsLanes,
+        score: &EffectsScore<'_>,
+    ) -> std::result::Result<Vec<std::result::Result<EffectsSwept, String>>, String>;
+}
+
+struct Item<'a> {
+    base: SweepItem<'a>,
+    /// The contracted pass's own solve.
+    solve: Solve<'a, f64>,
+    start: Vec<Eta>,
+    random: BTreeMap<SemanticId, Eta>,
+}
+
+struct Between {
+    observation_nll: f64,
+    residual: Vec<Contracted>,
+    contraction: Contraction<EFFECTS, CONTRACTED, f64>,
+}
+
+/// The latent directions of an item from the random effects' Hessian of its observation term.
+pub type ItemDirections<'a> = dyn Fn(usize, &[Vec<f64>]) -> Result<Vec<Vec<f64>>> + Sync + 'a;
+
+/// What a batch did: the items the back end finished, the others by reason, and the seconds of the
+/// lay-out, of the back end and of the closing.
+#[derive(Debug, Clone, Default)]
+pub struct EffectsReport {
+    pub solved: usize,
+    pub engine: BTreeMap<String, usize>,
+    pub seconds: [f64; 3],
+}
+
+/// A plan's contracted adjoint as a batch sweeps it.
+pub struct EffectsAdjoint {
+    base: BatchedAdjoint,
+    engine: ContractedAdjoint,
+    solver: GenericOdeSolverPolicy,
+    problem: Mutex<Arc<SweepProblem>>,
+}
+
+impl<'a> Item<'a> {
+    fn new(
+        adjoint: &'a EffectsAdjoint,
+        model: &'a ExecutableModelPlan,
+        subject: &'a SubjectEvents,
+        eta: &[f64],
+    ) -> Result<Self> {
+        let base = adjoint.base.item(model, subject, eta, adjoint.solver)?;
+        let resets = |span: &Span| matches!(span, Span::Reset { .. });
+        if base.timeline.spans.iter().any(resets) {
+            return Err(MantraError::Unsupported(
+                "the prototype sweeps no reset".into(),
+            ));
+        }
+        let solve = Solve::new(
+            &adjoint.engine.tapes,
+            model,
+            subject,
+            eta.to_vec(),
+            &[],
+            adjoint.solver,
+            Sweep::Contracted,
+        )?;
+        let random: BTreeMap<SemanticId, Eta> = model
+            .eta_ids
+            .iter()
+            .zip(eta)
+            .enumerate()
+            .map(|(index, (id, &eta))| (id.clone(), Eta::coordinate(eta, index)))
+            .collect();
+        let zero = Eta::constant(0.0);
+        let mut start = vec![zero; base.compartments];
+        if let Some(tapes) = &solve.tapes.amounts {
+            let declared = solve.amounts(tapes, &solve.plan_leaves(), &random)?;
+            for (index, start) in start.iter_mut().enumerate() {
+                *start = declared
+                    .at_start()
+                    .get(index)
+                    .copied()
+                    .flatten()
+                    .unwrap_or(zero);
+            }
+        }
+        Ok(Self {
+            base,
+            solve,
+            start,
+            random,
+        })
+    }
+
+    /// The host's work between the halves: what [`Solve::run`] does with its records before its
+    /// sweep, then each record's cotangent as [`Solve::pull_record`] forms it.
+    fn between(
+        &mut self,
+        predictions: &[[f64; ETA_JET]],
+        directions: impl FnOnce(&[Vec<f64>]) -> Result<Vec<Vec<f64>>>,
+    ) -> Result<(EffectsGiven, Between)> {
+        let sigma: Vec<f64> = self
+            .solve
+            .model
+            .residual_parameter_values()
+            .into_iter()
+            .map(|(_, value)| value)
+            .collect();
+        let mut observation_nll = 0.0;
+        let mut hessian = vec![vec![0.0; EFFECTS]; EFFECTS];
+        let mut scored: Vec<Option<ScoredRecord<EFFECTS, ETA_JET, f64>>> = Vec::new();
+        for (record, prediction) in self.base.records.iter().zip(predictions) {
+            let of = match record {
+                None => None,
+                Some(record) => {
+                    let record = &mut self.base.timeline.records[*record];
+                    self.solve
+                        .score(record, EtaJet(*prediction), Vec::new(), 0, &sigma)?
+                }
+            };
+            if let Some((nll, record)) = &of {
+                observation_nll += nll;
+                let x = record.prediction.gradient();
+                record.prediction.for_each_second(|a, b, second| {
+                    hessian[a][b] += record.f2 * x[a] * x[b] + record.f1 * second;
+                });
+            }
+            scored.push(of.map(|(_, record)| record));
+        }
+        hessian[1][0] = hessian[0][1];
+        let finite = hessian.iter().flatten().all(|h| h.is_finite());
+        if !observation_nll.is_finite() || !finite {
+            return Err(self
+                .solve
+                .failure("met a non-finite conditional objective or Hessian"));
+        }
+        let contraction = Contraction::<EFFECTS, CONTRACTED, f64>::of(&directions(&hessian)?)?;
+        let cotangent = |record: &ScoredRecord<EFFECTS, ETA_JET, f64>, f: [f64; 3]| {
+            let x = contraction.of_jet(&record.prediction).0;
+            let along = &x[CONTRACTED_DIRECTIONS..];
+            let square = <f64 as SweepScalar>::sum(along.iter().map(|d| *d * *d));
+            let mut out = [0.0; CONTRACTED];
+            out[0] = f[0] + (f[1] * x[CONTRACTED_SECOND] + f[2] * square).times(0.5);
+            out[CONTRACTED_SECOND] = f[0].times(0.5);
+            for (out, d) in out[CONTRACTED_DIRECTIONS..].iter_mut().zip(along) {
+                *out = f[1] * *d;
+            }
+            ContractedJet(out)
+        };
+        // The sweep takes the runs from the last, each run's records from its first.
+        let mut residual = vec![Contracted::zero(); sigma.len()];
+        let mut runs: Vec<std::ops::Range<usize>> = Vec::new();
+        for operation in &self.base.schedule.operations {
+            match *operation {
+                SweepOperation::Read {
+                    first,
+                    count,
+                    solved: false,
+                } => runs.push(first..first + count),
+                SweepOperation::Solve {
+                    first,
+                    count,
+                    at_start,
+                } => runs.push(first - at_start..first + count),
+                _ => {}
+            }
+        }
+        for run in runs.into_iter().rev() {
+            for record in scored[run].iter().flatten() {
+                for (parameter, f) in &record.residual {
+                    residual[*parameter].add_scaled(1.0, &cotangent(record, *f));
+                }
+            }
+        }
+        let flat = |of: &[[f64; EFFECTS]; EFFECTS]| [of[0][0], of[0][1], of[1][0], of[1][1]];
+        let given = EffectsGiven {
+            given: scored
+                .iter()
+                .map(|record| {
+                    let record = record.as_ref()?;
+                    Some(cotangent(record, [record.f1, record.f2, record.f3]).0)
+                })
+                .collect(),
+            directions: flat(&contraction.d),
+            square: flat(&contraction.square),
+            random: self
+                .base
+                .random_leaves
+                .iter()
+                .map(|id| contraction.of_jet(&self.random[id]).0)
+                .collect(),
+        };
+        let between = Between {
+            observation_nll,
+            residual,
+            contraction,
+        };
+        Ok((given, between))
+    }
+
+    fn finish(&self, between: &Between, swept: &EffectsSwept) -> Result<ContractedAdjointPass> {
+        let model = self.solve.model;
+        let (fixed, random) = swept.leaves.split_at(self.base.fixed_leaves.len());
+        let by_id = |ids: &[SemanticId], values: &[[f64; CONTRACTED]]| {
+            let jets = values.iter().map(|value| ContractedJet(*value));
+            ids.iter().cloned().zip(jets).collect::<BTreeMap<_, _>>()
+        };
+        let mut leaf = LeafCotangents::<CONTRACTED, f64> {
+            fixed: by_id(self.base.fixed_leaves, fixed),
+            random: by_id(self.base.random_leaves, random),
+        };
+        if let Some(tapes) = &self.solve.tapes.amounts {
+            let bar: Vec<Contracted> = swept.start.iter().map(|bar| ContractedJet(*bar)).collect();
+            let all: Vec<usize> = (0..bar.len()).collect();
+            let random = self
+                .random
+                .iter()
+                .map(|(id, jet)| (id.clone(), between.contraction.of_jet(jet)))
+                .collect();
+            self.solve.pull_amounts(
+                tapes.at(model, None)?,
+                &all,
+                &bar,
+                &self.solve.plan_leaves(),
+                &random,
+                &mut leaf,
+            )?;
+        }
+        self.solve.gather(
+            between.observation_nll,
+            &leaf,
+            &between.residual,
+            &chart_slopes(model)?,
+            ContractedWork::default(),
+        )
+    }
+}
+
+impl EffectsAdjoint {
+    pub fn new(
+        plan: &ExecutableModelPlan,
+        solver: GenericOdeSolverPolicy,
+    ) -> std::result::Result<Self, String> {
+        if plan.eta_ids.len() != EFFECTS {
+            return Err(format!("the prototype is for {EFFECTS} random effects"));
+        }
+        // The steps are the higher-order method's.
+        let of_steps = GenericOdeSolverPolicy {
+            first_order: solver.higher_order,
+            ..solver
+        };
+        let base = BatchedAdjoint::new(plan, of_steps)?;
+        Ok(Self {
+            problem: Mutex::new(Arc::new(base.problem.clone())),
+            base,
+            engine: ContractedAdjoint::new(plan, solver).map_err(|why| why.to_string())?,
+            solver: of_steps,
+        })
+    }
+
+    /// One item by the engine alone.
+    pub fn by_engine(
+        &self,
+        (plan, subject, eta): (&ExecutableModelPlan, &SubjectEvents, &[f64]),
+        at: usize,
+        directions: &ItemDirections<'_>,
+    ) -> Result<ContractedAdjointPass> {
+        let mut of = |hessian: &[Vec<f64>]| directions(at, hessian);
+        self.engine.pass(plan, subject, eta, self.solver, &mut of)
+    }
+
+    /// The pass of every item, as [`ContractedAdjoint::pass`] gives it but for its work counts.
+    pub fn evaluate(
+        &self,
+        backend: &dyn EffectsBackend,
+        items: &[(&ExecutableModelPlan, &SubjectEvents, &[f64])],
+        directions: &ItemDirections<'_>,
+    ) -> (Vec<Result<ContractedAdjointPass>>, EffectsReport) {
+        let mut clock = std::time::Instant::now();
+        let mut lap = || std::mem::replace(&mut clock, std::time::Instant::now()).elapsed();
+        let laid_out = mantra_exec::map(mantra_exec::Axis::Point, items, |(plan, subject, eta)| {
+            Item::new(self, plan, subject, eta)
+                .map(|item| Mutex::new((item, None::<Between>)))
+                .map_err(|error| error.to_string())
+        });
+        let asked: Vec<usize> = (0..items.len())
+            .filter(|&at| laid_out[at].is_ok())
+            .collect();
+        let lane = |at: usize| {
+            let item = laid_out[at].as_ref().expect("a laid out item");
+            item.lock().expect("one lane an item")
+        };
+        let mut problem = self.problem.lock().expect("the batch's problem").clone();
+        let mut lanes = EffectsLanes::default();
+        for &at in &asked {
+            let held = lane(at);
+            let item = &held.0;
+            let start: Vec<f64> = item.start.iter().map(|jet| jet.value()).collect();
+            if problem.solve.arms.is_empty() {
+                record_arm(items[at].0, &mut problem, &item.base.leaves, &start);
+            }
+            let known = place(&mut lanes.lanes.schedules, &item.base.schedule);
+            lanes.lanes.schedule.push(known);
+            lanes.lanes.leaves.push(item.base.leaves.clone());
+            lanes.lanes.amounts.push(start);
+            lanes
+                .start
+                .push(item.start.iter().map(|jet| jet.0).collect());
+            let random = item.base.random_leaves.iter();
+            lanes
+                .random
+                .push(random.map(|id| item.random[id].0).collect());
+        }
+        *self.problem.lock().expect("the batch's problem") = Arc::clone(&problem);
+        let mut report = EffectsReport::default();
+        report.seconds[0] = lap().as_secs_f64();
+        let score = |of: usize, predictions: &[[f64; ETA_JET]]| {
+            let at = asked[of];
+            let mut held = lane(at);
+            let between = held
+                .0
+                .between(predictions, |hessian| directions(at, hessian));
+            let (given, between) = between.ok()?;
+            held.1 = Some(between);
+            Some(given)
+        };
+        let swept = backend.sweep(&problem, &lanes, &score);
+        report.seconds[1] = lap().as_secs_f64();
+        let mut outcomes: Vec<std::result::Result<EffectsSwept, String>> = laid_out
+            .iter()
+            .map(|item| Err(item.as_ref().err().cloned().unwrap_or_default()))
+            .collect();
+        match swept {
+            Ok(swept) => {
+                for (&at, swept) in asked.iter().zip(swept) {
+                    outcomes[at] = swept;
+                }
+            }
+            Err(why) => {
+                for &at in &asked {
+                    outcomes[at] = Err(why.clone());
+                }
+            }
+        }
+        let indices: Vec<usize> = (0..items.len()).collect();
+        let finished = mantra_exec::map(mantra_exec::Axis::Point, &indices, |&at| match &outcomes
+            [at]
+        {
+            Ok(swept) => {
+                let held = lane(at);
+                let between = held.1.as_ref().expect("a finished lane was scored");
+                held.0.finish(between, swept)
+            }
+            Err(_) => self.by_engine(items[at], at, directions),
+        });
+        for outcome in outcomes {
+            match outcome {
+                Ok(_) => report.solved += 1,
+                Err(why) => *report.engine.entry(why).or_default() += 1,
+            }
+        }
+        report.seconds[2] = lap().as_secs_f64();
+        (finished, report)
+    }
+}
