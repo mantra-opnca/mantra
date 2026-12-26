@@ -1080,6 +1080,24 @@ fn a_gibbs_sample_is_the_same_bytes() {
     }
 }
 
+/// Every file under `folder`, with its bytes.
+fn checkpoints(folder: &Path) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {
+    let mut found = std::collections::BTreeMap::new();
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                let bytes = std::fs::read(&path).unwrap();
+                found.insert(path, bytes);
+            }
+        }
+    }
+    found
+}
+
 /// The proposals of every chain of a Gibbs run are in one call to the back end, and a chain that
 /// its checkpoints resume further on than another waits for it: the draws are the threads' own.
 #[test]
@@ -1114,25 +1132,99 @@ fn the_chains_of_a_gibbs_sample_share_their_batches() {
     assert_eq!(both, 8);
 
     // Chain 1 back to its first segment of three sweeps, chain 0 done.
-    let mut folders = vec![root.clone()];
     let mut removed = 0;
-    while let Some(folder) = folders.pop() {
-        for entry in std::fs::read_dir(folder).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                folders.push(path);
-            } else if path.parent().unwrap().ends_with("chain-1")
-                && !path.ends_with("segment-0.json")
-            {
-                std::fs::remove_file(path).unwrap();
-                removed += 1;
-            }
+    for path in checkpoints(&root).into_keys() {
+        if path.parent().unwrap().ends_with("chain-1") && !path.ends_with("segment-0.json") {
+            std::fs::remove_file(path).unwrap();
+            removed += 1;
         }
     }
     assert_eq!(removed, 2);
     let (both, one) = on_device();
     assert_eq!(both, 0);
     assert!(one >= 5, "{one} calls of one chain's proposals");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A Gibbs chain that fails partway, at a checkpoint it cannot write, ends alone: the chains beside
+/// it go on to their last sweep, and the run fails as it does on threads, with the error of the
+/// lowest chain that failed, which need not be the first to fail.
+#[test]
+fn a_gibbs_chain_that_fails_partway_fails_the_run_as_on_threads() {
+    let (plan, population) = example("friberg-myelosuppression", 3);
+    let (policy, mut config) = (policy(), gibbs_config());
+    config.posterior_sampling.as_mut().unwrap().chains = 3;
+    let root = std::env::temp_dir().join(format!("mantra-gibbs-fails-{}", std::process::id()));
+    let run = || {
+        let store = mantra_jobs::Checkpoint::new(&root, "request").unwrap();
+        let checkpointing = mantra_fit::checkpointing::Checkpointing::new(store, 3).unwrap();
+        let gibbs = OptimizerKind::MetropolisGibbs;
+        checkpointing.install(|| {
+            mantra_fit::stage::fit_stage("fails", gibbs, &plan, &population, &policy, &config)
+                .map(|_| ())
+                .map_err(|error| error.to_string())
+        })
+    };
+    let _ = std::fs::remove_dir_all(&root);
+    run().unwrap();
+    // Three segments a chain: after sweeps 3, 6 and 8.
+    let whole = checkpoints(&root);
+    assert_eq!(whole.len(), 9);
+    let ends_with = |path: &Path, chain: usize, segment: usize| {
+        path.ends_with(format!("chain-{chain}/segment-{segment}.json"))
+    };
+    // The segments that cannot be written, as `(chain, segment)`, and the failure reported.
+    for (blocked, reported) in [
+        (&[(1, 1)][..], (1, 1)),
+        (&[(1, 1), (0, 2)][..], (0, 2)),
+        (&[(2, 0), (1, 2)][..], (1, 2)),
+    ] {
+        let attempt = |on_device: bool| {
+            let _ = std::fs::remove_dir_all(&root);
+            for path in whole.keys() {
+                if blocked.iter().any(|&(c, k)| ends_with(path, c, k)) {
+                    // A folder that holds a file is not replaced by one.
+                    std::fs::create_dir_all(path).unwrap();
+                    std::fs::write(path.join("in-the-way"), "").unwrap();
+                }
+            }
+            // A folder at a chain's first segment is met when the chain starts.
+            let host = Arc::new(HostCompiler {
+                name: "gibbs-fails",
+                ..Default::default()
+            });
+            let error = if on_device {
+                let failed = Installed::new(host.clone()).run(run).unwrap_err();
+                assert!(!host.scores.lock().unwrap().is_empty());
+                failed
+            } else {
+                run().unwrap_err()
+            };
+            let mut written = checkpoints(&root);
+            written.retain(|path, _| whole.contains_key(path));
+            (error, written)
+        };
+        let (error, written) = attempt(false);
+        let (chain, segment) = reported;
+        let named = format!("chain-{chain}/segment-{segment}");
+        assert!(error.contains(&named), "{blocked:?}: {error}");
+        // Every chain wrote what it writes alone, up to its own failure.
+        let expected: std::collections::BTreeMap<_, _> = whole
+            .iter()
+            .filter(|(path, _)| {
+                !(0..3).any(|k| {
+                    let failed = |&(c, at): &(usize, usize)| k >= at && ends_with(path, c, k);
+                    blocked.iter().any(failed)
+                })
+            })
+            .map(|(path, bytes)| (path.clone(), bytes.clone()))
+            .collect();
+        assert!(written == expected, "{blocked:?}: on threads");
+        assert!(
+            attempt(true) == (error, written),
+            "{blocked:?}: at the back end"
+        );
+    }
     let _ = std::fs::remove_dir_all(&root);
 }
 
