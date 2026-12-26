@@ -1414,6 +1414,30 @@ fn cpu_paths(
     use GenericOdeSolverMethod::{Bdf, Rodas4Jet, Tsit45Jet, Vern7Jet};
     let n = probe.rows.len();
     let default = policy(Bdf).tolerances;
+    // The package as written stops at every record; its error is of the same kind as the others'.
+    if let Some(written) = &probe.written {
+        let mut solver = policy(Bdf);
+        solver.tolerances.atol = default.atol * (base / default.rtol);
+        solver.tolerances.rtol = base;
+        let as_written = probe.spread_over(written, 0..plans.len());
+        let found = mantra_exec::map(Axis::Point, &as_written, |plan| {
+            let solve = || observation_nll_at_eta(plan, &probe.subject, &[], solver);
+            let (result, watch) = watched_states(n, solve);
+            result.is_ok().then_some(watch)
+        });
+        let steps: usize = found.iter().flatten().map(|one| one.accepted.len()).sum();
+        let errors = (0..plans.len()).filter_map(|lane| {
+            let found = found[lane].as_ref()?;
+            error(lane, &|target, i| {
+                let state = found.outputs.get(target);
+                state.map_or(f64::INFINITY, |state| state.amounts[i])
+            })
+        });
+        row(
+            "bdf_as_written",
+            json!({ "rtol": base, "errors_median_90_most": quantiles(errors.collect()), "outputs": found[0].as_ref().map(|one| one.outputs.len()), "steps_mean": steps as f64 / plans.len() as f64 }),
+        );
+    }
     for (name, method, linear) in [
         ("bdf", Bdf, Dense),
         ("bdf, sparse", Bdf, Sparse),
