@@ -68,7 +68,7 @@ Rank-normalized split R-hat below 1.02 on every coordinate, no divergence and no
 | case | sampler | kept draws | subject passes after warm-up | smallest bulk ESS | median bulk ESS | smallest ESS per 1000 passes |
 |---|---|---:|---:|---:|---:|---:|
 | linear-Gaussian | NUTS | 2400 | 5,844,960 (gradient) | 507 | 812 | 0.087 |
-| linear-Gaussian | Metropolis-within-Gibbs | 6000 | 1,800,000 (value) | 614 | 4450 | 0.341 |
+| linear-Gaussian | Metropolis-within-Gibbs | 6000 | 1,980,000 (value) | 614 | 4450 | 0.310 |
 
 ![Effective draws per subject pass](assets/efficiency-smoke.png)
 <!-- efficiency:end -->

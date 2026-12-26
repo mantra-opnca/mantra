@@ -115,7 +115,13 @@ A declared summary is named in the boundary diagnostics as a summary, not an est
 - **`counts`.** The totals, and the cost in subject passes (`gradient` for NUTS, `value` for
   Metropolis-within-Gibbs, whose subject passes are the terms it evaluates, held predictions
   scored included). It is the unit `validation/posterior_sampling` reads effective sample
-  sizes against.
+  sizes against. A stage's `cost.objective_evaluations` is these passes over the subjects.
+  Results written before issue #480's correction hold smaller Gibbs counts in both fields
+  (`warmup_subject_passes` and `sampling_subject_passes` here, and that cost): they left out the
+  reading of every subject after each move of Omega, and counted a proposal of the mu-referenced
+  coefficients whether or not it was read. The sampler and its draws did not change, only the count.
+  The full tier of `validation/posterior_sampling` keeps the old Gibbs counts until its next
+  on-demand run; its smoke tier has the new ones.
 - **`qualification`.** `qualified` and every reason it is not:
   - a coordinate whose R-hat is above the rule or undefined;
   - a coordinate whose bulk or tail ESS is below the rule's per-chain figure times the chains;
