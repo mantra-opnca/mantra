@@ -16,8 +16,8 @@ Usage: crossover.py --mantra BIN --models DIR[;DIR] --work DIR --out FILE
                      [--cases a,b] [--repeats 2] [--limit SECONDS])
                     [--stand-in off]
 
-A recorded run reads its cells, repeats and limit from the committed protocol; the free grid is for
-exploring. `--stand-in off` tries the runner on a machine without a device: the second arm passes
+A recorded run reads its cells, repeats and limit from the committed protocol, and stops at a cell whose
+two outputs differ, as one started again over such a row does; the free grid is for exploring. `--stand-in off` tries the runner on a machine without a device: the second arm passes
 `--device off` too, and the renderer refuses its rows.
 """
 
@@ -385,6 +385,12 @@ def declared(protocol, mode):
             for block in protocol[mode] for subjects, draws in block["cells"]]
 
 
+def stop_at_difference(row):
+    """One cell that differs fails the study: nothing after it is run."""
+    if row["same_bytes"] is False:
+        raise SystemExit("STOPPED, the two arms differ: {case} {workload} {subjects} x {draws}".format(**row))
+
+
 def explored(a):
     return [(case, workload, subjects, draws)
             for case in a.cases.split(",") for subjects in map(int, a.subjects.split(","))
@@ -427,7 +433,10 @@ def main():
     # One row a cell, appended as it ends: a run that stops goes on from where it was.
     done = [json.loads(line) for line in out.read_text().splitlines()] if out.exists() else []
     known = {(r["case"], r["workload"], r["subjects"], r["draws"]) for r in done}
-    for name, workload, subjects, draws in cells:
+    if a.protocol:
+        for row in done:
+            stop_at_difference(row)
+    for number, (name, workload, subjects, draws) in enumerate(cells, 1):
         directory = directory_of(a.models, name)
         case = directory.name
         if (case, workload, subjects, draws) in known:
@@ -467,12 +476,14 @@ def main():
         row["warm_ratio"] = row["off"]["seconds"] / warm if ended else None
         with out.open("a", newline="\n") as handle:
             handle.write(json.dumps(row) + "\n")
-        print(f"{case[:28]:28} {workload:20} {subjects:5} x {draws:6} off "
+        print(f"{number:3}/{len(cells)} {case[:28]:28} {workload:20} {subjects:5} x {draws:6} off "
               f"{row['off']['seconds']:8.2f} cuda {row['cuda']['seconds']:8.2f} "
               + (f"cold x{row['cold_ratio']:.2f} warm x{row['warm_ratio']:.2f} " if ended else "")
               + f"same {row['same_bytes']} "
               + " | ".join(f"{d}: {row[d]['failure'][:160]}" for d in ("off", "cuda")
                            if "failure" in row[d]), flush=True)
+        if a.protocol:
+            stop_at_difference(row)
 
 
 if __name__ == "__main__":
