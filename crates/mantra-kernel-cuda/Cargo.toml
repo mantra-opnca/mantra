@@ -21,6 +21,7 @@ libloading = "0.9"
 mantra-data = { path = "../mantra-data" }
 mantra-fit = { path = "../mantra-fit" }
 mantra-information = { path = "../mantra-information" }
+mantra-jobs = { path = "../mantra-jobs" }
 mantra-kernel-jit = { path = "../mantra-kernel-jit" }
 serde_json.workspace = true
 mantra-qsp = { path = "../mantra-qsp" }

@@ -42,7 +42,8 @@ is not part of what is compared. The cases are
   decoding, captured subject failures, a SIR and a PostRe bank whose mode searches start from known
   modes, the adjoint's gradients, the variational bound, the EM stages (SAEM, importance-sampling EM
   and iterative two-stage, on a closed form whose M-step moves four structural effects by
-  derivatives) and the population searches, at 1 and 4 threads where the command takes `--threads`.
+  derivatives), the chains of Metropolis-within-Gibbs and of the Louis information, and the
+  population searches, at 1 and 4 threads where the command takes `--threads`.
 
 A gate that cannot fail measures nothing, so `--control` rebuilds the baseline with one deliberate
 reassociation and requires the gate to notice.

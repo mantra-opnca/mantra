@@ -182,6 +182,17 @@ EXTRA = {
                                "--max-iterations", "2"),
     "em/iterative-two-stage": em_fit("iterative-two-stage", "iterative-two-stage-gaussian",
                                      "--max-iterations", "2"),
+    # The samplers' chains: three of Metropolis-within-Gibbs, every block of which moves, and the
+    # Louis information's (#480).
+    "sampler/metropolis-gibbs": [
+        "fit", *SIMPLE, "--optimizer", "metropolis-gibbs",
+        "--population-objective", "bayesian-joint-continuous",
+        "--population-prior", "validation/posterior_predictive/fixtures/prior.json",
+        "--sampling-request", f"{GATE_FIXTURES}simple.sampling-request.json",
+        "--no-uncertainty", "--output", "{out}"],
+    "sampler/louis": [
+        "information", *MATURATION, "--kind", "complete_data_louis",
+        "--louis-request", f"{GATE_FIXTURES}closed-form.louis-request.json", "--output", "{out}"],
     # Generations of the population searches (#485).
     "search/cma-es": search_fit("cma-es"),
     "search/gage": search_fit("gage"),

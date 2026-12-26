@@ -1,0 +1,7 @@
+{
+  "seed": 480,
+  "chains": 3,
+  "warmup": 12,
+  "draws": 12,
+  "retain_latent": true
+}
