@@ -48,7 +48,12 @@ fn takes_batches(command: &Command) -> bool {
                 | OptimizerKind::Npag
                 | OptimizerKind::Saem
                 | OptimizerKind::Variational
-                | OptimizerKind::MetropolisGibbs)
+                | OptimizerKind::MetropolisGibbs
+                // The candidates a search ranks; its local fits run on this machine's threads.
+                | OptimizerKind::Gage
+                | OptimizerKind::CmaEs
+                | OptimizerKind::Multistart
+                | OptimizerKind::Ess)
         ),
         Command::Qsp { action } => matches!(
             action,
@@ -73,7 +78,8 @@ pub(crate) fn requested(cli: &Cli) -> Result<Option<Arc<Installed>>> {
     if !takes_batches(&cli.command) {
         bail!(
             "`--device {}` is taken by `simulate`, by `sir`, by `fit` with `importance-sampling`, \
-             `importance-em`, `npag`, `saem`, `variational` or `metropolis-gibbs`, by \
+             `importance-em`, `npag`, `saem`, `variational`, `metropolis-gibbs`, `gage`, `cma-es`, \
+             `multistart` or `ess`, by \
              `information --kind complete_data_louis`, and by `qsp cohort`, `qsp surrogate-cohort`, `qsp abc`, \
              `qsp simulate --vpop`, `qsp sensitivity` of an output and `qsp fit` with a search of \
              the residual cost, by `held-out-density`, and by `postre bank` and the `postre` \

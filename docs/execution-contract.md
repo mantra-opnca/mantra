@@ -449,7 +449,7 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
 `off` is the default.
 
 - **What takes it.** `simulate`, `sir`, `fit` with `importance-sampling`, `importance-em`, `npag`,
-  `saem`, `variational` or `metropolis-gibbs`, `information --kind complete_data_louis`, and `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
+  `saem`, `variational`, `metropolis-gibbs`, `gage`, `cma-es`, `multistart` or `ess`, `information --kind complete_data_louis`, and `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
   ahead in rounds, each on its own stream, and read in the particle's order), `qsp sensitivity` of
   a protocol output (not of a derived metric, and not a profile), and `qsp fit` with a population
   search of `WeightedResidualCost` (its candidates' scores; its local fits read derivatives and
@@ -489,13 +489,14 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   keeps its M-step on the threads. The chains of a sampler advance together, one proposal of each
   at a time: every chain reads its own streams in its own order, so no draw depends on the batch.
   `metropolis-gibbs` batches its subjects' sweeps, not its walks on the population coordinates.
-- **Mode searches of many points (issue #480).** `evaluate_populations_together` evaluates a
+- **Mode searches of many points (issues #480, #485).** `evaluate_populations_together` evaluates a
   population at many parameter points with every (point, subject) search advanced a pass at a time:
   a round's trials are one value batch and its curvatures one second-order batch. The search is the
   engine's own (`DampedNewtonSearch`), handed its passes instead of asking for them, so a point's
   values, failures, starts and stops are what it has alone
   (`crates/mantra-engine/tests/populations_together.rs`, over the example library). SIR's
-  candidates and a surface bank's points go through it where a back end is installed. Both orders' methods must
+  candidates, a surface bank's points and a generation of a population search go through it where a
+  back end is installed; the searches' local fits stay on the threads. Both orders' methods must
   have a batched form. A search other than damped Newton, a population mixture, a hidden chain, an
   occasion or group structure, and an approximation other than `LaplaceContinuous` are refused by
   name. It has not been timed on a device yet.

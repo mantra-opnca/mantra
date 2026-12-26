@@ -53,7 +53,9 @@ Candidates are ranked by the fit's `marginal_approximation`: `LaplaceContinuous`
 candidate is evaluated cold, each subject's conditional mode searched from the prior mean. No warm
 start crosses candidates, so a value does not depend on what was evaluated before it or on which
 thread evaluated it. Under `WeightedResidualCost` (`mantra qsp fit`) `--device cuda` can score a
-generation as one batch, with the same archive ([`execution-contract.md`](execution-contract.md)).
+generation as one batch, and so it can under `LaplaceContinuous` on a single-level `generic_ode`
+plan (`gage`, `cma-es`, `multistart`, `ess`; their local fits stay on the threads), with the same
+archive ([`execution-contract.md`](execution-contract.md)).
 
 A candidate is **failed**, never given a value, when:
 

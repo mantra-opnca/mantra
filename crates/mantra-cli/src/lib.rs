@@ -68,14 +68,15 @@ pub struct Cli {
     /// Where a run's batches of model solves are computed (issues #425, #88): `off` (the default),
     /// on this machine's threads, or `cuda`, on its first CUDA device. Runtime policy like
     /// `--threads`: no result changes by a bit. Taken by `simulate`, by `sir` of a single-level fit,
-    /// by `fit` with `importance-sampling`, `importance-em`, `npag`, `saem`, `variational` or
-    /// `metropolis-gibbs`, by `information --kind complete_data_louis`, by `qsp cohort`, `qsp
+    /// by `fit` with `importance-sampling`, `importance-em`, `npag`, `saem`, `variational`,
+    /// `metropolis-gibbs`, `gage`, `cma-es`, `multistart` or `ess` (a search's candidates, not its
+    /// local fits), by `information --kind complete_data_louis`, by `qsp cohort`, `qsp
     /// surrogate-cohort`, `qsp abc`, `qsp simulate --vpop`, `qsp sensitivity` of an output and `qsp
     /// fit` with a search under `weighted_residual_cost` (its candidates' scores), by
     /// `held-out-density`, and by `postre bank` and the `postre` methods on a draw bank (its draws
     /// and redraws), for a model whose value-only `generic_ode` solves step by `tsit45_jet` or
     /// `vern7_jet`; any other run, and a program built without a device back end (the R package),
-    /// refuses it by name. `saem`, `complete_data_louis`, `sir` and a
+    /// refuses it by name. `saem`, `complete_data_louis`, `sir`, a population search and a
     /// subject-surface bank need such a second-order method too, and `variational` the checkpointed
     /// adjoint (`--ode-gradient`) under such a first-order one. What a device does not finish is
     /// computed here and counted on stderr.

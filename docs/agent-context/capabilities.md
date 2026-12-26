@@ -311,8 +311,9 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   (#484: the variational bound's and its encoder's, `PopulationPoint::gradients_together`), whose
   route the run must declare.
   A generation of a population search is one batch where its objective evaluates together
-  (`SearchObjective::evaluate_together`, #480: the QSP residual cost); any other objective, and
-  every search without a back end, scores a candidate at a time. `mantra_engine::evaluate_populations_together`
+  (`SearchObjective::evaluate_together`: the QSP residual cost, #480, and a single-level plan's
+  `LaplaceContinuous`, #485); any other objective refuses a back end by name, and every search
+  without one scores a candidate at a time. `mantra_engine::evaluate_populations_together`
   (`mode_search.rs`) is the entry for the mode searches of many points and subjects, a pass at a
   time and bit for bit: SIR's candidates and a surface bank's points use it too. Where it is faster is measured, not assumed
   (`validation/accelerator_g3/`); nothing turns it on by itself.

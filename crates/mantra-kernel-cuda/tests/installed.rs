@@ -1141,3 +1141,88 @@ fn a_surface_bank_is_the_same_bytes() {
         });
     }
 }
+
+/// A whole population search's candidates (issue #485): its archive, its report and the fit its
+/// polish ends at.
+fn hold_search(name: &'static str, kind: OptimizerKind, algorithm: Value, evaluations: usize) {
+    let mut request = json!({
+        "schema_version": mantra_fit::global_search::GLOBAL_SEARCH_REQUEST_SCHEMA,
+        "algorithm": algorithm,
+        "coordinates": [{"label": "log_KIN", "range": {"offset": [-1.0, 1.0]}},
+                        {"label": "log_IC50", "range": {"offset": [-3.0, 3.0]}}],
+        "held": "package_values",
+        "box_policy": {"kind": "reflect"},
+        "budget": {"evaluations": evaluations},
+        "seed": 485
+    });
+    if matches!(kind, OptimizerKind::Gage | OptimizerKind::CmaEs) {
+        request["stops"] = json!({"sigma_tolerance": 1e-3, "flat_window": 4,
+                                  "flat_resolution": 1e-3, "max_consecutive_refusals": 2});
+    } else {
+        request["polish"] = json!({"optimizer": "rtr", "representatives": 1,
+                                   "alternative_optimum_tolerance": 0.01});
+    }
+    if kind == OptimizerKind::Ess {
+        request["inventory"] = json!({"cluster_radius": 0.05, "value_quantile": 0.1});
+    }
+    let request: mantra_fit::global_search::GlobalSearchRequest =
+        serde_json::from_value(request).unwrap();
+    let (plan, population) = example("indirect-response-type-1", 3);
+    hold_at_any_threads(name, |policy| {
+        let config = FitConfig {
+            global_search: Some(Box::new(request.clone())),
+            max_iterations: 2,
+            ..Default::default()
+        };
+        let policy = searching(policy);
+        let fit = mantra_fit::fit_with_optimizer(kind, &plan, &population, &policy, &config);
+        serde_json::to_value(fit.unwrap()).unwrap()
+    });
+}
+
+#[test]
+fn a_cma_es_search_is_the_same_bytes() {
+    let cma = json!({"kind": "cma_es", "population": 6, "initial_step": 0.3,
+                     "initial_mean": "package_start", "restarts": {"kind": "none"}});
+    hold_search("cma-es", OptimizerKind::CmaEs, cma, 19);
+}
+
+#[test]
+fn a_genetic_search_is_the_same_bytes() {
+    let gage = json!({"kind": "gage", "population": 8, "elite_fraction": 0.25, "max_parents": 4,
+                      "archive_size": 8, "initial_population": "sobol",
+                      "include_package_start": true,
+                      "crossover": {"kind": "uniform", "split": 0.5},
+                      "mutation": {"kind": "random_reset", "per_gene_probability": 0.2},
+                      "engineering": {}});
+    hold_search("gage", OptimizerKind::Gage, gage, 24);
+}
+
+#[test]
+fn a_multistart_search_is_the_same_bytes() {
+    let starts = json!({"kind": "multistart", "starts": 12, "include_package_start": true,
+                        "same_optimum_radius": 0.001});
+    hold_search("multistart", OptimizerKind::Multistart, starts, 13);
+}
+
+fn scatter(cooperation: Value) -> Value {
+    json!({"kind": "ess", "refset_size": 3, "diverse_points": 6, "include_package_start": true,
+           "go_beyond": true, "stagnation": 20, "proximity": 0.001,
+           "local": {"optimizer": "rtr", "first_after": 1, "every": 2, "balance": 0.5,
+                     "max_fits": 1, "max_iterations": 2},
+           "cooperation": cooperation})
+}
+
+#[test]
+fn a_scatter_search_is_the_same_bytes() {
+    hold_search("ess", OptimizerKind::Ess, scatter(Value::Null), 24);
+}
+
+/// Two workers (issue #453), whose candidates of an iteration are one generation and one batch.
+#[test]
+fn a_cooperative_scatter_search_is_the_same_bytes() {
+    let workers = json!({"other_workers": [{"refset_size": 4, "diverse_points": 6,
+                                            "local_every": 3, "balance": 0.0}],
+                         "exchange_every": 1, "threshold": 0.5, "cooperative_stagnation": 30});
+    hold_search("cooperative", OptimizerKind::Ess, scatter(workers), 40);
+}
