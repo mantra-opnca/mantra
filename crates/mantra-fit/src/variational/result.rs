@@ -61,6 +61,10 @@ pub struct VariationalIteration {
     /// replaced whole by a new set. Absent where there was none.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub failed_draw_sets: usize,
+    /// Under `step_check: next_draws`: the values are read at the new point on the next iteration's
+    /// draws, not on those its step was taken from. Never compared with a trace that has none.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_next_draws: bool,
     /// Of an amortized run's pretraining, whose `observation` is the observation term at the
     /// prior mean. An amortized run's terms are its batch's, scaled to the population, and its
     /// `posterior_gradient_norm` is the encoder's weights'.

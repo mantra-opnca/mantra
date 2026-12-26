@@ -2454,6 +2454,13 @@ enum Command {
         /// subjects per batch); hold Omega with `--held-request` for a fixed prior.
         #[arg(long)]
         variational_request: Option<PathBuf>,
+        /// Where a step of the variational stage is checked, the request's `step_check`
+        /// (docs/variational.md): `same-draws`, the default, evaluates the new point on the step's
+        /// own draws and again on the next iteration's; `next-draws` evaluates it on the next
+        /// iteration's alone, for about half the work. Joint Adam on fresh draws without an encoder
+        /// only. It sets the field of `--variational-request`, which it needs (issue #484).
+        #[arg(long, requires = "variational_request", value_parser = ["same-draws", "next-draws"])]
+        variational_step_check: Option<String>,
         /// A posterior sampler's declared rules (`nuts`, `metropolis-gibbs`), a JSON
         /// `PosteriorSamplingPolicy` (seed, chains, warm-up and retained draws, starts, latent
         /// retention, the output model, the qualification rule, the kernel's settings); omitted,
@@ -8725,6 +8732,7 @@ fn run(
             importance_request,
             importance_em_request,
             variational_request,
+            variational_step_check,
             sampling_request,
             support_request,
             segmentation_request,
@@ -8800,8 +8808,14 @@ fn run(
                 .as_deref()
                 .map(read_json)
                 .transpose()?;
-            let variational: Option<fit::VariationalPolicy> =
+            let mut variational: Option<fit::VariationalPolicy> =
                 variational_request.as_deref().map(read_json).transpose()?;
+            if let (Some(rules), Some(check)) = (&mut variational, variational_step_check) {
+                rules.step_check = match check.as_str() {
+                    "next-draws" => fit::variational::StepCheck::NextDraws,
+                    _ => fit::variational::StepCheck::SameDraws,
+                };
+            }
             let posterior_sampling: Option<fit::PosteriorSamplingPolicy> =
                 sampling_request.as_deref().map(read_json).transpose()?;
             let support_distribution: Option<fit::SupportDistributionPolicy> =

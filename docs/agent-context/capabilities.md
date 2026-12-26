@@ -187,7 +187,11 @@ closing draw that fails is replaced by nothing: the fit is kept with no bound an
 the subjects. The
 natural gradient is the exact Fisher step in the posterior's own chart, so its zeros are the ordinary
 gradient's. The bound is never ranked against a Laplace value: one importance evaluation scores both. A
-population prior is added once, to `map(GaussianVariationalBound)`.
+population prior is added once, to `map(GaussianVariationalBound)`. `VariationalPolicy::step_check` =
+`next_draws` (#484, `--variational-step-check`, off by default) evaluates each joint-Adam step once, on the
+next iteration's fresh draws: the default's path to the bit while no evaluation fails, a failed one checked
+and halved on the step's own draws one iteration later, its trace marked `on_next_draws` and never compared
+with a default one; every other configuration refuses it by name.
 With `VariationalPolicy::amortization` one attention encoder (`variational/encoder.rs`, its own reverse
 tape in `encoder_tape.rs`; inference machinery, never in a package) gives every posterior from the
 subject's records and the target is `AmortizedGaussianVariationalBound`: joint Adam only, optional keyed

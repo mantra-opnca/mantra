@@ -21206,6 +21206,21 @@
       ],
       "type": "object"
     },
+    "StepCheck": {
+      "description": "Where a step without a decrease test is found to be one that can be evaluated (issue #484).",
+      "oneOf": [
+        {
+          "const": "same_draws",
+          "description": "The new point is evaluated on the draws the step was taken from, and again on the next\niteration's for that iteration's gradient.",
+          "type": "string"
+        },
+        {
+          "const": "next_draws",
+          "description": "The new point is evaluated on the next iteration's draws alone, which gives that iteration's\ngradient too: one evaluation an iteration. Joint Adam on fresh draws without an encoder.\nEvery value of the trace after the first is then read on draws its step did not see.",
+          "type": "string"
+        }
+      ]
+    },
     "StochasticInterpretation": {
       "description": "How a stochastic differential equation's integral is read.",
       "oneOf": [
@@ -23390,6 +23405,10 @@
           "format": "double",
           "type": "number"
         },
+        "on_next_draws": {
+          "description": "Under `step_check: next_draws`: the values are read at the new point on the next iteration's\ndraws, not on those its step was taken from. Never compared with a trace that has none.",
+          "type": "boolean"
+        },
         "population_gradient_norm": {
           "format": "double",
           "type": "number"
@@ -23497,6 +23516,10 @@
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
+        },
+        "step_check": {
+          "$ref": "#/$defs/StepCheck",
+          "description": "How a step is found to land on a point that can be evaluated; absent where it is the\ndefault, `same_draws`."
         }
       },
       "required": [

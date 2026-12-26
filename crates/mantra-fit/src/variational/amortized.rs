@@ -219,6 +219,7 @@ impl Trainer<'_, '_> {
                 subject_evaluations: self.subject_evaluations - before,
                 failed_trials,
                 failed_draw_sets: 0,
+                on_next_draws: false,
                 pretraining,
             });
             if iteration == steps {
