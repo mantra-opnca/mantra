@@ -11,7 +11,7 @@ use super::result::{
 };
 use super::{
     AmortizationGap, AmortizedEncoder, DrawRule, JointOptimizer, PopulationOptimizer,
-    PosteriorFamily, PosteriorStart, VariationalPolicy, VariationalSchedule,
+    PosteriorFamily, PosteriorStart, StepCheck, VariationalPolicy, VariationalSchedule,
 };
 use crate::bfgs::QuasiNewton;
 use crate::expectation_maximization::{
@@ -97,6 +97,12 @@ struct Driver<'a> {
     subject_evaluations: usize,
     failed_trials: usize,
     failed_draw_sets: usize,
+    /// The iteration and the attempt of the draws in force.
+    draws: (usize, usize),
+    /// Every set of the iteration's draws failed at the point.
+    no_draws_left: bool,
+    /// Under [`StepCheck::NextDraws`], the parameters and the step the next iteration's draws check.
+    pending: Option<(Vec<f64>, Vec<f64>)>,
 }
 
 /// The joint quasi-Newton state's units: one for a shared parameter, and each posterior's own at
@@ -363,6 +369,66 @@ impl Driver<'_> {
         Moved::Failed
     }
 
+    /// The accepted point under iteration `iteration`'s draws, from its set `first` on. A set with a
+    /// draw that cannot be evaluated has no gradient to step on: it is counted and replaced whole,
+    /// never averaged without the draw. False where no set is left.
+    fn redraw(&mut self, iteration: usize, first: usize) -> Result<bool> {
+        for attempt in first..FRESH_DRAW_SETS {
+            self.draw(iteration, attempt)?;
+            let (coordinates, posteriors) = (
+                self.point.coordinates.clone(),
+                self.point.posteriors.clone(),
+            );
+            match self.evaluate(coordinates, posteriors) {
+                Ok(point) => {
+                    self.point = point;
+                    return Ok(true);
+                }
+                Err(_) => self.failed_draw_sets += 1,
+            }
+        }
+        Ok(false)
+    }
+
+    fn draw(&mut self, iteration: usize, attempt: usize) -> Result<()> {
+        self.draws = (iteration, attempt);
+        self.objective.draw_noise(iteration, attempt)
+    }
+
+    /// Adopts the point `x` moved by `step` leads to, the step halved while it cannot be evaluated.
+    fn adam_step(&mut self, x: &[f64], step: &[f64]) -> Moved {
+        self.stochastic_step(|driver, size| {
+            let (coordinates, posteriors) = driver.split(&plus(x, step, size));
+            driver.evaluate(coordinates, posteriors)
+        })
+    }
+
+    /// Takes the pending step by one evaluation at its end on iteration `iteration`'s draws. Where
+    /// that fails the step goes the way of [`StepCheck::SameDraws`], one iteration later: checked,
+    /// and halved from the last good point, on the draws it was taken from.
+    fn settle(&mut self, iteration: usize) -> Result<Moved> {
+        let Some((x, step)) = self.pending.take() else {
+            return Ok(Moved::Yes);
+        };
+        let taken_on = self.draws;
+        self.draw(iteration, 0)?;
+        let (coordinates, posteriors) = self.split(&plus(&x, &step, 1.0));
+        if let Ok(point) = self.evaluate(coordinates, posteriors) {
+            self.point = point;
+            return Ok(Moved::Yes);
+        }
+        self.draw(taken_on.0, taken_on.1)?;
+        let failed = self.failed_trials;
+        if matches!(self.adam_step(&x, &step), Moved::Failed) {
+            return Ok(Moved::Failed);
+        }
+        // The whole step was good, so what failed above was the new draws' first set.
+        let whole = usize::from(self.failed_trials == failed);
+        self.failed_draw_sets += whole;
+        self.no_draws_left = !self.redraw(iteration, whole)?;
+        Ok(Moved::Yes)
+    }
+
     /// The shared M-step's exact conditional optimum of Omega and the mu-referenced parameters
     /// at the posteriors, which move with it so that every individual parameter's law stays what
     /// it was. It is taken only where it lowers the bound.
@@ -460,28 +526,16 @@ struct Memory {
 
 fn iterate(driver: &mut Driver<'_>, memory: &mut Memory, iteration: usize) -> Result<Moved> {
     let rate = driver.rate(iteration);
-    if driver.rules.draw_rule == DrawRule::Fresh && iteration > 0 {
-        let (coordinates, posteriors) = (
-            driver.point.coordinates.clone(),
-            driver.point.posteriors.clone(),
-        );
-        // The accepted point under new draws. A set with a draw that cannot be evaluated has no
-        // gradient to step on: it is counted and replaced whole, never averaged without the draw.
-        let mut found = None;
-        for attempt in 0..FRESH_DRAW_SETS {
-            driver.objective.draw_noise(iteration, attempt)?;
-            match driver.evaluate(coordinates.clone(), posteriors.clone()) {
-                Ok(point) => {
-                    found = Some(point);
-                    break;
-                }
-                Err(_) => driver.failed_draw_sets += 1,
-            }
-        }
-        match found {
-            Some(point) => driver.point = point,
-            None => return Ok(Moved::Failed),
-        }
+    if driver.no_draws_left {
+        return Ok(Moved::Failed);
+    }
+    let settled = driver.rules.step_check == StepCheck::NextDraws;
+    if driver.rules.draw_rule == DrawRule::Fresh
+        && iteration > 0
+        && !settled
+        && !driver.redraw(iteration, 0)?
+    {
+        return Ok(Moved::Failed);
     }
     Ok(match driver.rules.schedule {
         VariationalSchedule::Joint { optimizer } => match optimizer {
@@ -489,10 +543,11 @@ fn iterate(driver: &mut Driver<'_>, memory: &mut Memory, iteration: usize) -> Re
             JointOptimizer::Adam => {
                 let (x, g) = Driver::joint_vector(&driver.point);
                 let step = memory.adam_joint.step(&g, rate);
-                driver.stochastic_step(|driver, size| {
-                    let (coordinates, posteriors) = driver.split(&plus(&x, &step, size));
-                    driver.evaluate(coordinates, posteriors)
-                })
+                if settled {
+                    driver.pending = Some((x, step));
+                    return Ok(Moved::Yes);
+                }
+                driver.adam_step(&x, &step)
             }
             JointOptimizer::NaturalGradientAdam => {
                 let (family, k) = (driver.objective.family, driver.objective.k);
@@ -755,7 +810,24 @@ fn fit_in_region(
         rules.draws,
         rules.draw_rule == DrawRule::Fixed,
     )?;
-    let gradient_route = objective.point(initial)?.route();
+    let gradient_route = {
+        let point = objective.point(initial)?;
+        point.check_batches()?;
+        // The closing draws are value solves.
+        mantra_engine::ode_batch::check(initial, &policy.generic_ode_solver)?;
+        if mantra_engine::ode_batch::is_installed()
+            && rules.amortization.is_none()
+            && !matches!(rules.schedule, VariationalSchedule::Joint { .. })
+        {
+            return Err(MantraError::Unsupported(
+                "a device takes the variational stage's gradients under the `joint` schedule or \
+                 with an encoder (`amortization`): the others search each subject's posterior by \
+                 itself"
+                    .into(),
+            ));
+        }
+        point.route()
+    };
     let coordinates = coordinates_of(initial)?;
     let prior = crate::population_prior::bound_for(
         config,
@@ -836,6 +908,9 @@ fn fit_in_region(
         subject_evaluations: population.subjects.len() * (1 + failed_draw_sets),
         failed_trials: 0,
         failed_draw_sets,
+        draws: (0, failed_draw_sets),
+        no_draws_left: false,
+        pending: None,
     };
     let mut memory = Memory {
         shared: QuasiNewton::new(shared, Some(HISTORY)),
@@ -861,6 +936,14 @@ fn fit_in_region(
     let (mut evaluations, mut failed, mut failed_sets) = (0, 0, 0);
     let done = crate::run_context::stage_iterations(rules.iterations);
     for iteration in 0..=rules.iterations {
+        let on_next_draws = driver.pending.is_some();
+        if on_next_draws {
+            if matches!(driver.settle(iteration)?, Moved::Failed) {
+                stop = VariationalStop::FailedEvaluation;
+                break;
+            }
+            done.tick();
+        }
         let population_gradient_norm = norm(&driver.point.value.population_gradient);
         let posterior_gradient_norm = driver.posterior_norm();
         trace.push(VariationalIteration {
@@ -873,6 +956,7 @@ fn fit_in_region(
             subject_evaluations: driver.subject_evaluations - evaluations,
             failed_trials: driver.failed_trials - failed,
             failed_draw_sets: driver.failed_draw_sets - failed_sets,
+            on_next_draws: on_next_draws && !driver.no_draws_left,
             pretraining: false,
         });
         (evaluations, failed, failed_sets) = (
@@ -892,6 +976,7 @@ fn fit_in_region(
         }
         crate::run_context::attempt_started();
         match iterate(&mut driver, &mut memory, iteration)? {
+            Moved::Yes if driver.pending.is_some() => {}
             Moved::Yes => done.tick(),
             Moved::NoDecrease => {
                 stop = VariationalStop::NoDecrease;
@@ -1017,6 +1102,14 @@ fn close(
         rules.family.name(),
         rules.evaluation_draws
     )];
+    if rules.step_check == StepCheck::NextDraws {
+        boundary_diagnostics.push(
+            "each step is checked on the next iteration's draws alone (`step_check: next_draws`): \
+             the trace's values and `training_objective` are read at the new point on draws its \
+             step did not see, and are not compared with those of a `same_draws` run"
+                .into(),
+        );
+    }
     if !closing_failures.is_empty() {
         boundary_diagnostics.push(format!(
             "{} of {} subjects had a closing draw that could not be evaluated, so the bound at \

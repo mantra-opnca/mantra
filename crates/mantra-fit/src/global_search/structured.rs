@@ -234,6 +234,18 @@ impl SearchObjective for StructuredObjective<'_> {
         }
     }
 
+    fn evaluates_together(&self) -> bool {
+        mantra_engine::ode_batch::is_installed()
+    }
+
+    fn evaluate_together(&self, _: &[Vec<f64>]) -> Result<Vec<Evaluation>> {
+        Err(MantraError::Unsupported(
+            "a device takes the candidates of a single-level plan alone: this structure's blocks \
+             are searched on this machine's threads"
+                .into(),
+        ))
+    }
+
     fn evaluate(&self, point: &[f64]) -> Evaluation {
         let work = Work {
             evaluated: true,

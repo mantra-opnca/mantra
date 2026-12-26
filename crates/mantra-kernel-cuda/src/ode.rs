@@ -15,9 +15,7 @@ const RECORDS: &str = include_str!("records.h");
 
 /// The solver of `problem`, `math.h` first, up to and including `advance`.
 pub fn source(problem: &OdeBatchProblem) -> Result<String, EmitRefusal> {
-    let mut text = equations(problem)?;
-    text.push_str(&DRIVE.replace("#include_records\n", ""));
-    Ok(text)
+    Ok(solver(problem, |leaf| leaf)? + &drive())
 }
 
 /// The solver of `problem` with its lanes' records scored by `scoring`, up to and including
@@ -26,7 +24,7 @@ pub fn score_source(
     problem: &OdeBatchProblem,
     scoring: &OdeScoring,
 ) -> Result<String, EmitRefusal> {
-    let mut text = equations(problem)?;
+    let mut text = solver(problem, |leaf| leaf)?;
     text.push_str("#define SCORE\n");
     let mut reads = String::from(
         "FN_CALLED int read_out(int endpoint, const double *leaf, int stride, const double *y, \
@@ -73,8 +71,17 @@ pub fn score_source(
     Ok(text)
 }
 
-/// `math.h` and what `ode_drive.h` asks to be defined before it.
-fn equations(problem: &OdeBatchProblem) -> Result<String, EmitRefusal> {
+/// `ode_drive.h` with no records to score.
+pub(crate) fn drive() -> String {
+    DRIVE.replace("#include_records\n", "")
+}
+
+/// What [`DRIVE`] reads of `problem`, `math.h` first; `place` is where an arm's leaf stands among a
+/// lane's.
+pub(crate) fn solver(
+    problem: &OdeBatchProblem,
+    place: impl Fn(usize) -> usize,
+) -> Result<String, EmitRefusal> {
     let pair = &problem.pair;
     let (n, entries, stages) = (problem.compartments, problem.entries, pair.stages);
     let mut text = format!(
@@ -100,7 +107,7 @@ fn equations(problem: &OdeBatchProblem) -> Result<String, EmitRefusal> {
             |input| {
                 let input = input as usize;
                 match input.checked_sub(problem.leaves) {
-                    None => format!("leaf[{input}*stride]"),
+                    None => format!("leaf[{}*stride]", place(input)),
                     Some(state) => {
                         let compartment = problem.state_compartments[state / entries];
                         format!("y[{}]", compartment * entries + state % entries)

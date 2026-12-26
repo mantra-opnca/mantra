@@ -26,8 +26,9 @@ pub fn set_cuda(open: Opener) {
 /// Whether the command evaluates batches a device can take.
 fn takes_batches(command: &Command) -> bool {
     match command {
-        Command::Simulate { .. } | Command::HeldOutDensity { .. } => true,
-        // A draw bank's draws and redraws; the command refuses a surface bank and `--exact`.
+        Command::Simulate { .. } | Command::HeldOutDensity { .. } | Command::Sir { .. } => true,
+        // A surface bank's points, a draw bank's draws and redraws; the command refuses a method on
+        // a surface bank, which solves no model, and `--exact`.
         Command::Postre { action } => matches!(
             action,
             PostreCommand::Bank { .. }
@@ -46,7 +47,13 @@ fn takes_batches(command: &Command) -> bool {
                 | OptimizerKind::ImportanceEm
                 | OptimizerKind::Npag
                 | OptimizerKind::Saem
-                | OptimizerKind::MetropolisGibbs)
+                | OptimizerKind::Variational
+                | OptimizerKind::MetropolisGibbs
+                // The candidates a search ranks; its local fits run on this machine's threads.
+                | OptimizerKind::Gage
+                | OptimizerKind::CmaEs
+                | OptimizerKind::Multistart
+                | OptimizerKind::Ess)
         ),
         Command::Qsp { action } => matches!(
             action,
@@ -70,9 +77,10 @@ pub(crate) fn requested(cli: &Cli) -> Result<Option<Arc<Installed>>> {
     }
     if !takes_batches(&cli.command) {
         bail!(
-            "`--device {}` is taken by `simulate`, by `fit` with `importance-sampling`, \
-             `importance-em`, `npag`, `saem` or `metropolis-gibbs`, by `information --kind \
-             complete_data_louis`, and by `qsp cohort`, `qsp surrogate-cohort`, `qsp abc`, \
+            "`--device {}` is taken by `simulate`, by `sir`, by `fit` with `importance-sampling`, \
+             `importance-em`, `npag`, `saem`, `variational`, `metropolis-gibbs`, `gage`, `cma-es`, \
+             `multistart` or `ess`, by \
+             `information --kind complete_data_louis`, and by `qsp cohort`, `qsp surrogate-cohort`, `qsp abc`, \
              `qsp simulate --vpop`, `qsp sensitivity` of an output and `qsp fit` with a search of \
              the residual cost, by `held-out-density`, and by `postre bank` and the `postre` \
              methods on a draw bank; `{}` as asked evaluates no batch a device takes",

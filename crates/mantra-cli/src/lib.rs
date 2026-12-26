@@ -67,16 +67,19 @@ pub struct Cli {
     solver_telemetry: Option<PathBuf>,
     /// Where a run's batches of model solves are computed (issues #425, #88): `off` (the default),
     /// on this machine's threads, or `cuda`, on its first CUDA device. Runtime policy like
-    /// `--threads`: no result changes by a bit. Taken by `simulate`, by `fit` with
-    /// `importance-sampling`, `importance-em`, `npag`, `saem` or `metropolis-gibbs`, by `information
-    /// --kind complete_data_louis`, and by `qsp cohort`, `qsp surrogate-cohort`,
-    /// `qsp abc`, `qsp simulate --vpop`, `qsp sensitivity` of an output and `qsp fit` with a search
-    /// under `weighted_residual_cost` (its candidates' scores), by `held-out-density`, and by `postre
-    /// bank` and the `postre` methods on a draw bank (its draws and redraws), for a model whose value-only `generic_ode` solves step by
-    /// `tsit45_jet` or `vern7_jet`; any other run, and a program built without a device back end
-    /// (the R package), refuses it by name. `saem` and `complete_data_louis` need such a second-order
-    /// method too. What a device does not finish is computed here and
-    /// counted on stderr.
+    /// `--threads`: no result changes by a bit. Taken by `simulate`, by `sir` of a single-level fit,
+    /// by `fit` with `importance-sampling`, `importance-em`, `npag`, `saem`, `variational`,
+    /// `metropolis-gibbs`, `gage`, `cma-es`, `multistart` or `ess` (a search's candidates, not its
+    /// local fits), by `information --kind complete_data_louis`, by `qsp cohort`, `qsp
+    /// surrogate-cohort`, `qsp abc`, `qsp simulate --vpop`, `qsp sensitivity` of an output and `qsp
+    /// fit` with a search under `weighted_residual_cost` (its candidates' scores), by
+    /// `held-out-density`, and by `postre bank` and the `postre` methods on a draw bank (its draws
+    /// and redraws), for a model whose value-only `generic_ode` solves step by `tsit45_jet` or
+    /// `vern7_jet`; any other run, and a program built without a device back end (the R package),
+    /// refuses it by name. `saem`, `complete_data_louis`, `sir`, a population search and a
+    /// subject-surface bank need such a second-order method too, and `variational` the checkpointed
+    /// adjoint (`--ode-gradient`) under such a first-order one. What a device does not finish is
+    /// computed here and counted on stderr.
     #[arg(long, global = true, value_name = "DEVICE", default_value = "off", value_parser = ["off", "cuda"])]
     device: String,
     /// Override the `generic_ode` solver method for value-only solves (issue #137): `bdf`
@@ -2454,6 +2457,13 @@ enum Command {
         /// subjects per batch); hold Omega with `--held-request` for a fixed prior.
         #[arg(long)]
         variational_request: Option<PathBuf>,
+        /// Where a step of the variational stage is checked, the request's `step_check`
+        /// (docs/variational.md): `same-draws`, the default, evaluates the new point on the step's
+        /// own draws and again on the next iteration's; `next-draws` evaluates it on the next
+        /// iteration's alone, for about half the work. Joint Adam on fresh draws without an encoder
+        /// only. It sets the field of `--variational-request`, which it needs (issue #484).
+        #[arg(long, requires = "variational_request", value_parser = ["same-draws", "next-draws"])]
+        variational_step_check: Option<String>,
         /// A posterior sampler's declared rules (`nuts`, `metropolis-gibbs`), a JSON
         /// `PosteriorSamplingPolicy` (seed, chains, warm-up and retained draws, starts, latent
         /// retention, the output model, the qualification rule, the kernel's settings); omitted,
@@ -8725,6 +8735,7 @@ fn run(
             importance_request,
             importance_em_request,
             variational_request,
+            variational_step_check,
             sampling_request,
             support_request,
             segmentation_request,
@@ -8800,8 +8811,14 @@ fn run(
                 .as_deref()
                 .map(read_json)
                 .transpose()?;
-            let variational: Option<fit::VariationalPolicy> =
+            let mut variational: Option<fit::VariationalPolicy> =
                 variational_request.as_deref().map(read_json).transpose()?;
+            if let (Some(rules), Some(check)) = (&mut variational, variational_step_check) {
+                rules.step_check = match check.as_str() {
+                    "next-draws" => fit::variational::StepCheck::NextDraws,
+                    _ => fit::variational::StepCheck::SameDraws,
+                };
+            }
             let posterior_sampling: Option<fit::PosteriorSamplingPolicy> =
                 sampling_request.as_deref().map(read_json).transpose()?;
             let support_distribution: Option<fit::SupportDistributionPolicy> =

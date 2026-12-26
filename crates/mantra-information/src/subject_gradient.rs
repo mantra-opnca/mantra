@@ -123,6 +123,47 @@ impl<'a> PopulationPoint<'a> {
         })
     }
 
+    /// Refuses by name, before any work, a point whose gradients the installed back end does not
+    /// take ([`Self::gradients_together`]). Nothing is refused where none is installed.
+    pub fn check_batches(&self) -> Result<()> {
+        if !mantra_engine::ode_batch::is_installed() {
+            return Ok(());
+        }
+        if self.explicit.is_none() {
+            return Err(MantraError::Unsupported(format!(
+                "a device takes subject gradients by the `checkpointed_adjoint` route with the \
+                 first-order method `tsit45_jet` or `vern7_jet`; this run's are by `{}`",
+                self.route.name()
+            )));
+        }
+        mantra_engine::contracted_adjoint::batch::check(self.model, self.solver)
+    }
+
+    /// [`SubjectPoint::joint_gradient`] of every item in order, taken together at the installed
+    /// back end, or `None` where none is installed.
+    pub fn gradients_together(
+        &self,
+        items: &[(&SubjectPoint<'_>, Vec<f64>)],
+    ) -> Result<Option<Vec<Result<SubjectJointGradient>>>> {
+        self.check_batches()?;
+        let etas: Vec<Vec<f64>> = items.iter().map(|(_, w)| self.basis.eta(w)).collect();
+        let asked: Vec<_> = items
+            .iter()
+            .zip(&etas)
+            .map(|((at, _), eta)| (at.plan(), at.subject, eta.as_slice()))
+            .collect();
+        let Some(found) =
+            mantra_engine::contracted_adjoint::batch::gradients(self.model, self.solver, &asked)
+        else {
+            return Ok(None);
+        };
+        let composed = found?.into_iter().zip(items).map(|(found, (at, w))| {
+            let (value, gradient) = found?;
+            compose_moving_gradient(at.plan(), w, &self.basis, value, &gradient)
+        });
+        Ok(Some(composed.collect()))
+    }
+
     pub fn route(&self) -> SubjectGradientRoute {
         self.route
     }
@@ -155,6 +196,11 @@ pub struct SubjectPoint<'a> {
 }
 
 impl SubjectPoint<'_> {
+    /// The plan with the subject's covariates bound.
+    pub fn plan(&self) -> &ExecutableModelPlan {
+        self.bound.as_ref().unwrap_or(self.point.model)
+    }
+
     /// `J` and its gradient over `(theta, c)`, in the closures' theta order, and over `w`.
     /// `program` is this subject's, kept by the caller from one point to the next; the `forward`
     /// route alone reads it.
@@ -164,7 +210,7 @@ impl SubjectPoint<'_> {
         program: &mut SubjectGradientProgram,
     ) -> Result<SubjectJointGradient> {
         let point = self.point;
-        let plan = self.bound.as_ref().unwrap_or(point.model);
+        let plan = self.plan();
         if point.route == SubjectGradientRoute::Forward {
             return crate::subject_moving_joint_gradient_in_program(
                 plan,
@@ -196,7 +242,7 @@ impl SubjectPoint<'_> {
     /// than the joint first-order one's fixed effects and random effects. Decided from the plan
     /// and the solver policy, never from a solve.
     pub fn has_latent_pass(&self) -> bool {
-        let plan = self.bound.as_ref().unwrap_or(self.point.model);
+        let plan = self.plan();
         let q = plan.eta_ids.len();
         mantra_engine::factored_joint::integrates(plan, self.point.solver)
             && q * (q + 3) / 2 < plan.fixed_parameter_ids.len() + q
@@ -206,7 +252,7 @@ impl SubjectPoint<'_> {
     /// shared parameters. [`Self::joint_gradient`]'s to the solver's tolerance, not its bits.
     pub fn latent_gradient(&self, w: &[f64]) -> Result<(f64, Vec<f64>)> {
         let point = self.point;
-        let plan = self.bound.as_ref().unwrap_or(point.model);
+        let plan = self.plan();
         let (value, by_eta) = mantra_engine::observation_nll_eta_gradient(
             plan,
             self.subject,
@@ -220,11 +266,18 @@ impl SubjectPoint<'_> {
         Ok((joint.conditional_nll, joint.latent_gradient))
     }
 
+    /// The observation term's value at `w` by a solve of its own, which a batch back end takes
+    /// ([`mantra_engine::ode_batch::batched`]): [`Self::observation_values`]'s bits.
+    pub fn observation_value(&self, w: &[f64]) -> Result<f64> {
+        let eta = self.point.basis.eta(w);
+        mantra_engine::observation_nll_at_eta(self.plan(), self.subject, &eta, self.point.solver)
+    }
+
     /// The observation term's value alone, on the engine's value-only pass: a function of `w` for
     /// a caller that evaluates many, whose plan and subject are prepared once (issue #425).
     pub fn observation_values(&self) -> impl FnMut(&[f64]) -> Result<f64> + '_ {
         let mut value = mantra_engine::kernel_program::SubjectValue::of_bound_plan(
-            self.bound.as_ref().unwrap_or(self.point.model),
+            self.plan(),
             self.subject,
             self.point.solver,
         );

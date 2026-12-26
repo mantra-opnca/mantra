@@ -35,7 +35,7 @@ The divergence is exact. The expectation is taken over reparameterized draws, `w
 | Posterior family | `family` | `mean_field`; `low_rank` with a `rank`; `structured` (full covariance by its Cholesky factor) |
 | Schedule | `schedule` | `joint`; `alternating`; `profiled` |
 | Optimizer and geometry | `schedule.optimizer`, `posterior_optimizer`, `population_optimizer` | L-BFGS, Adam, natural gradient |
-| Gradient route | runtime policy | `forward`, `network_reverse`, `checkpointed_adjoint` (`--ode-gradient`); reported as `gradient_route`. The first derivatives are all it reads, so the ODE method is `--generic-ode-solver-first-order` |
+| Gradient route | runtime policy | `forward`, `network_reverse`, `checkpointed_adjoint` (`--ode-gradient`); reported as `gradient_route`. `--device cuda` takes `checkpointed_adjoint` on an explicit pair (#484), with the same result. The first derivatives are all it reads, so the ODE method is `--generic-ode-solver-first-order` |
 
 - **`joint`** moves the shared parameters and every posterior at once: `lbfgs`, `adam` or
   `natural_gradient_adam`.
@@ -55,6 +55,29 @@ noise dimension. `fresh` draws new noise at every iteration and is read only by 
 The natural gradient is the exact Fisher step in the posterior's own moving chart (`m + C d`,
 `C (I + Y)`), so its stationary points are the ordinary gradient's. It is not defined here for
 `low_rank`, which is refused by name.
+
+### One evaluation a step
+
+With fresh draws each Adam step is evaluated twice by default: at the new point on the draws the
+step was taken from, which shows that the point can be evaluated, and again on the next iteration's
+draws, which gives the next gradient. `step_check: next_draws` (`--variational-step-check
+next-draws`, issue #484) leaves the first out, so a run of `N` steps takes `N + 1` evaluations of
+the population in place of `2 N`. It is defined for the `joint` schedule with `adam` on `fresh`
+draws and no encoder, and any other request that names it is refused by name. The default is
+`same_draws`, and its results do not name the setting.
+
+- **The path.** Where every evaluation succeeds the steps are the default's, to the bit.
+- **A failed evaluation** is met one iteration later. The step is then checked on the draws it was
+  taken from. If it fails there it is halved from the last good point, as by default; if not, the
+  new draw set is the one that failed, and it is counted and replaced. Only a step that fails on its
+  own draws and succeeds on the next is treated differently: by default it is halved, here it is
+  kept.
+- **The last step** is evaluated on one more set of draws, so the reported point has always been
+  evaluated. Where no halving gives a point that can be, the run stops on `failed_evaluation` at the
+  last good one.
+- **The trace** reads each new point on draws its step did not see (`on_next_draws`), and so does
+  `training_objective`. They are not comparable with a default run's. The closing estimate,
+  `objective`, is the same for the same point.
 
 ## Amortized posteriors (VAE and EB-VAE)
 

@@ -2199,6 +2199,14 @@ impl RecordedHigherOrderTapeJet {
         Self(literal(value, dimension))
     }
 
+    /// Coordinate `index` at `value`, carried to first order.
+    pub(crate) fn first_order(value: Recorded, dimension: usize, index: usize) -> Self {
+        let mut out = HigherOrderDual::dimension_zeros(dimension, 1);
+        out.value = value;
+        out.d1[index] = LaneScalar::splat(1.0);
+        Self(out)
+    }
+
     /// `rule` of `self` by the carrier's chain rule, or the rule's own error where it has no
     /// value at `self`.
     fn outer(&self, rule: OuterRule) -> Result<Self> {
@@ -2209,12 +2217,12 @@ impl RecordedHigherOrderTapeJet {
                 .map(|_| ())
                 .expect_err("a rule with no value at a point reports why"));
         }
-        let outer: [Recorded; 5] = std::array::from_fn(|order| {
-            x.host(HostFunction::Outer {
-                rule,
-                order: order as u8,
-            })
-        });
+        // At first order no further derivative is read, and a call may have no form where the
+        // program runs.
+        let orders = if self.0.max_order < 2 { 2 } else { 5 };
+        let outer: Vec<Recorded> = (0..orders)
+            .map(|order| x.host(HostFunction::Outer { rule, order }))
+            .collect();
         Ok(Self(compose_scalar_owned(self.0.clone(), &outer)))
     }
 

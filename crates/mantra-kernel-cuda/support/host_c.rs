@@ -51,7 +51,11 @@ type Score = unsafe extern "C" fn(
 /// The address of the function `run` that this machine's C compiler makes of `source`; `name`
 /// keeps its files apart from another test's.
 pub fn compiled(source: &str, name: &str) -> usize {
-    let stem = std::env::temp_dir().join(format!("mantra-host-{name}-{}", std::process::id()));
+    // A library is loaded once a path, so two tests of one name must not share a file.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let own = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let process = std::process::id();
+    let stem = std::env::temp_dir().join(format!("mantra-host-{name}-{process}-{own}"));
     let (text, library) = (stem.with_extension("c"), stem.with_extension("so"));
     std::fs::write(&text, source).unwrap();
     let status = std::process::Command::new("cc")

@@ -1,7 +1,9 @@
 //! A batch's lanes as the arrays `ode_drive.h` reads, and its answers as the engine takes them.
 //! What runs the arrays is the caller's: the device, or in the tests the host's C compiler.
 
-use mantra_engine::ode_batch::records::{LaneScore, OdeRecords, OdeScoring, ReadPlace};
+use std::sync::Arc;
+
+use mantra_engine::ode_batch::records::{LaneScore, OdeRead, OdeRecords, OdeScoring, ReadPlace};
 use mantra_engine::ode_batch::{LaneEnd, LaneStates, OdeBatchProblem, OdeLanes, OdeOperation};
 
 /// `ode_drive.h`'s `Op`.
@@ -33,11 +35,45 @@ pub struct LaneState {
 }
 
 const RUNNING: i32 = 0;
-const DONE: i32 = 1;
-const NO_ARM: i32 = 2;
+pub(crate) const DONE: i32 = 1;
+pub(crate) const NO_ARM: i32 = 2;
 const NO_READ: i32 = 7;
+pub(crate) const NO_TERM: i32 = 8;
+
+impl Op {
+    pub(crate) fn new(kind: i32, at: usize, count: usize, value: f64) -> Self {
+        Self {
+            kind,
+            at: at as i32,
+            count: count as i32,
+            pad: 0,
+            value,
+        }
+    }
+}
 
 impl LaneState {
+    pub(crate) fn at(start: f64) -> Self {
+        Self {
+            t: start,
+            ..Default::default()
+        }
+    }
+
+    pub(crate) fn status(&self) -> i32 {
+        self.status
+    }
+
+    /// The operation the lane stands at.
+    pub(crate) fn operation(&self) -> usize {
+        self.op as usize
+    }
+
+    /// A finished lane runs again.
+    pub(crate) fn resume(&mut self) {
+        self.status = RUNNING;
+    }
+
     pub fn is_running(&self) -> bool {
         self.status == RUNNING
     }
@@ -81,7 +117,7 @@ fn longest(lanes: &OdeLanes) -> usize {
 }
 
 /// `rows` of `width` numbers a lane, turned to `width` columns of the lanes of `range`.
-fn strided(rows: &[f64], width: usize, range: &std::ops::Range<usize>) -> Vec<f64> {
+pub(crate) fn strided(rows: &[f64], width: usize, range: &std::ops::Range<usize>) -> Vec<f64> {
     mantra_exec::map_indexed(mantra_exec::Axis::Point, width, |i| {
         let of_range = range.clone().map(|at| rows[at * width + i]);
         of_range.collect::<Vec<f64>>()
@@ -108,13 +144,7 @@ pub fn pack(problem: &OdeBatchProblem, lanes: &OdeLanes, range: std::ops::Range<
                 // The leaf's first number: a constant's derivatives stay the zeros they are.
                 OdeOperation::Leaf { leaf, value } => (3, leaf * problem.entries, 0, value),
             };
-            Op {
-                kind,
-                at: at as i32,
-                count: count as i32,
-                pad: 0,
-                value,
-            }
+            Op::new(kind, at, count, value)
         }));
     }
     let mut saved = strided(&lanes.starts, width, &range);
@@ -131,10 +161,7 @@ pub fn pack(problem: &OdeBatchProblem, lanes: &OdeLanes, range: std::ops::Range<
         leaves: strided(&lanes.leaves, leaves, &range),
         states: range
             .clone()
-            .map(|at| LaneState {
-                t: lanes.schedules[lanes.schedule[at]].start,
-                ..Default::default()
-            })
+            .map(|at| LaneState::at(lanes.schedules[lanes.schedule[at]].start))
             .collect(),
         saved,
         out: longest(lanes) * width * count,
@@ -205,18 +232,18 @@ pub fn unpack(
     found.into_iter().flatten().collect()
 }
 
-fn why(status: i32) -> &'static str {
+pub(crate) fn why(status: i32) -> &'static str {
     match status {
         3 => "the step budget",
         4 => "the smallest step",
         5 => "the rejected-step budget",
         6 => "a state that is not finite",
-        8 => "a record's term does not exist",
+        NO_TERM => "a record's term does not exist",
         _ => "the lane did not end",
     }
 }
 
-/// `records.h`'s `Read`.
+/// `ode_drive.h`'s `Read`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Read {
@@ -240,14 +267,10 @@ pub struct PackedRecords {
     pub next: Vec<i32>,
 }
 
-/// The records of the lanes of `range`.
-pub fn pack_records(
-    scoring: &OdeScoring,
-    records: &OdeRecords,
-    range: std::ops::Range<usize>,
-) -> PackedRecords {
+/// The records of `tables` in turn, and each one's first record and record count.
+pub(crate) fn pack_tables(tables: &[Arc<Vec<OdeRead>>]) -> (Vec<Read>, Vec<i32>) {
     let (mut reads, mut ranges) = (Vec::new(), Vec::new());
-    for table in &records.tables {
+    for table in tables {
         ranges.extend([reads.len() as i32, table.len() as i32]);
         reads.extend(table.iter().map(|read| {
             let (kind, at) = match read.place {
@@ -265,6 +288,16 @@ pub fn pack_records(
             }
         }));
     }
+    (reads, ranges)
+}
+
+/// The records of the lanes of `range`.
+pub fn pack_records(
+    scoring: &OdeScoring,
+    records: &OdeRecords,
+    range: std::ops::Range<usize>,
+) -> PackedRecords {
+    let (reads, ranges) = pack_tables(&records.tables);
     PackedRecords {
         reads,
         ranges,

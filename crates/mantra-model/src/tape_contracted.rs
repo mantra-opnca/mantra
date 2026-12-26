@@ -26,6 +26,9 @@
 
 use super::*;
 
+mod program;
+pub use program::{SweepFunction, SweepOp, SweepProgram};
+
 /// What the jets hold their entries in: `f64`, or [`Tangent`], a number with its derivative along
 /// each of a few directions. The same program run on tangents is the exact derivative of what it
 /// computes on `f64`: a sweep that gives a gradient then gives the Hessian's action (issue #455).
@@ -363,7 +366,9 @@ impl<const Q: usize, const S: usize, T: SweepScalar> SmoothJet for EtaJet<Q, S, 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ContractedJet<const C: usize, T = f64>(pub [T; C]);
 
-/// Where [`ContractedJet`] holds the summed second derivative, and its first direction.
+/// Where [`ContractedJet`] holds the summed second derivative, and its first direction. A jet of one
+/// entry is the value alone, and its sweep the gradient alone: the first entry of a wider sweep's
+/// cotangents at no direction, bit for bit where every derivative is finite (issue #484).
 pub const CONTRACTED_SECOND: usize = 1;
 pub const CONTRACTED_DIRECTIONS: usize = 2;
 
@@ -416,7 +421,9 @@ impl<const C: usize, T: SweepScalar> SmoothJet for ContractedJet<C, T> {
             out[i] = x[0] * y[i] + y[0] * x[i];
         }
         out[0] = x[0] * y[0];
-        out[1] += directions(x, y).times(2.0);
+        if C > CONTRACTED_SECOND {
+            out[CONTRACTED_SECOND] += directions(x, y).times(2.0);
+        }
         Self(out)
     }
 
@@ -428,7 +435,9 @@ impl<const C: usize, T: SweepScalar> SmoothJet for ContractedJet<C, T> {
             out[i] = outer[1] * x[i];
         }
         out[0] = outer[0];
-        out[1] += outer[2] * directions(x, x);
+        if C > CONTRACTED_SECOND {
+            out[CONTRACTED_SECOND] += outer[2] * directions(x, x);
+        }
         Self(out)
     }
 
@@ -439,9 +448,11 @@ impl<const C: usize, T: SweepScalar> SmoothJet for ContractedJet<C, T> {
             out[i] = f.d1[0] * x[i] + f.d1[1] * y[i];
         }
         out[0] = f.value;
-        out[1] += f.d2[0][0] * directions(x, x)
-            + f.d2[0][1].times(2.0) * directions(x, y)
-            + f.d2[1][1] * directions(y, y);
+        if C > CONTRACTED_SECOND {
+            out[CONTRACTED_SECOND] += f.d2[0][0] * directions(x, x)
+                + f.d2[0][1].times(2.0) * directions(x, y)
+                + f.d2[1][1] * directions(y, y);
+        }
         Self(out)
     }
 }
@@ -459,6 +470,9 @@ impl<const C: usize, T: SweepScalar> ContractedJet<C, T> {
         for i in 0..C {
             back[i] = y[0] * o[i];
         }
+        if C <= CONTRACTED_SECOND {
+            return Self(back);
+        }
         back[0] += directions(y, o) + y[1] * o[1];
         for j in CONTRACTED_DIRECTIONS..C {
             back[j] += o[1].times(2.0) * y[j];
@@ -473,6 +487,9 @@ impl<const C: usize, T: SweepScalar> ContractedJet<C, T> {
         let mut back = [T::constant(0.0); C];
         for i in 0..C {
             back[i] = outer[1] * o[i];
+        }
+        if C <= CONTRACTED_SECOND {
+            return Self(back);
         }
         back[0] += outer[2] * (directions(x, o) + o[1] * x[1]) + outer[3] * o[1] * directions(x, x);
         for j in CONTRACTED_DIRECTIONS..C {
@@ -495,6 +512,9 @@ fn pull_binary<const C: usize, T: SweepScalar>(
         let mut back = [T::constant(0.0); C];
         for i in 0..C {
             back[i] = f.d1[u] * o[i];
+        }
+        if C <= CONTRACTED_SECOND {
+            return ContractedJet(back);
         }
         for (m, argument) in x.iter().enumerate() {
             back[0] += f.d2[u][m] * (directions(argument, o) + o[1] * argument[1]);
@@ -969,6 +989,10 @@ impl ContractedTape {
         &self.state_leaves
     }
 
+    pub fn output_count(&self) -> usize {
+        self.outputs.len()
+    }
+
     /// Operations walked at each stage; the others are walked once per segment.
     pub fn stage_operations(&self) -> usize {
         self.operations.len() - self.first_stage
@@ -1392,6 +1416,61 @@ mod tests {
                 (moved(h) - moved(-h)) / (2.0 * h),
             );
         }
+    }
+
+    /// Every leaf's cotangent, `[state, fixed..., random]`, from the outputs' `weights`.
+    fn swept<const C: usize>(
+        tape: &ContractedTape,
+        fixed: &[f64],
+        random: &[f64],
+        state: f64,
+        weights: &[ContractedJet<C>],
+    ) -> Vec<ContractedJet<C>> {
+        let random: Vec<_> = random.iter().map(|&e| ContractedJet::constant(e)).collect();
+        let (mut slots, mut back) = (Vec::new(), Vec::new());
+        tape.begin(fixed, &random, &mut slots).unwrap();
+        tape.stage(&[ContractedJet::constant(state)], &mut slots)
+            .unwrap();
+        tape.begin_pull(&mut back);
+        let mut to_state = vec![ContractedJet::zero()];
+        let mut to_fixed = vec![ContractedJet::zero(); fixed.len()];
+        let mut to_random = vec![ContractedJet::zero(); random.len()];
+        tape.pull_stage(&slots, weights, &mut back, &mut to_state)
+            .unwrap();
+        tape.end_pull(&slots, &mut back, &mut to_fixed, &mut to_random)
+            .unwrap();
+        [to_state, to_fixed, to_random].concat()
+    }
+
+    /// One carrier is the gradient of the wider sweep at no direction, to the bit; and where a
+    /// second derivative overflows and the first does not, the gradient the wider sweep loses to
+    /// `inf * 0` (issue #484).
+    #[test]
+    fn one_carrier_is_the_gradient_of_the_wider_sweep() {
+        let tape = tape();
+        let (fixed, e, x) = point(&tape);
+        for weights in [[0.9, -1.2], [0.0, 1.0], [-0.0, 3e-320]] {
+            let one = swept(&tape, &fixed, &[e], x, &weights.map(|w| ContractedJet([w])));
+            let two = weights.map(|w| ContractedJet([w, 0.5 * w]));
+            let two = swept(&tape, &fixed, &[e], x, &two);
+            for (one, two) in one.iter().zip(&two) {
+                assert_eq!(one.0[0].to_bits(), two.0[0].to_bits());
+            }
+        }
+
+        // `1 / x` near zero: its second derivative overflows and its first does not.
+        let inverse = Expression::Divide {
+            numerator: Box::new(Expression::Constant { value: 1.0 }),
+            denominator: Box::new(Expression::State {
+                id: SemanticId("x".into()),
+            }),
+        };
+        let raw = build_generic_ode_tape(&[inverse], &BTreeMap::new()).unwrap();
+        let tape = ContractedTape::build(&raw).unwrap();
+        let one = swept(&tape, &[], &[], 1e-110, &[ContractedJet([1.0])]);
+        assert!((one[0].0[0] / -1e220 - 1.0).abs() < 1e-14);
+        let two = swept(&tape, &[], &[], 1e-110, &[ContractedJet([1.0, 0.5])]);
+        assert!(two[0].0[0].is_nan());
     }
 
     #[test]

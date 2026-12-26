@@ -19,10 +19,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use mantra_data::{EventKind, SubjectEvents};
-use mantra_model::lanes::recorded::ScalarProgram;
+use mantra_model::lanes::recorded::{record_all_arms, Recorded, ScalarProgram};
+use mantra_model::lanes::{JetAlgebra, LaneMask, LaneScalar};
 use mantra_model::read_out::ReadOutTape;
 use mantra_model::residual_law::GaussianLaw;
-use mantra_model::{CompiledComponent, ExecutableModelPlan, TapeIdentity};
+use mantra_model::{CompiledComponent, CompiledEndpoint, ExecutableModelPlan, TapeIdentity};
 use mantra_types::{CensoringDirection, SemanticId};
 
 use super::{answers, OdeSchedule, MAX_ARMS};
@@ -154,10 +155,8 @@ pub(crate) fn record_terms(law: GaussianLaw) -> Result<LawTerms, String> {
 }
 
 fn record_term(law: GaussianLaw, is_censored: bool) -> Result<ScalarProgram, String> {
-    use mantra_model::lanes::recorded::{record_all_arms, Recorded};
-    use mantra_model::lanes::{JetAlgebra, LaneScalar};
     type Carrier = mantra_model::FirstOrderFixed<0, Recorded>;
-    record_all_arms(&[1.5, 1.25, 0.5, 0.25], |numbers| {
+    recorded(|numbers| {
         let carried = |at: usize| <Carrier as JetAlgebra>::from_value(numbers[at], 0);
         let (term, undefined) = if is_censored {
             law.censored_term(numbers[0], numbers[1], [numbers[2], numbers[3]])
@@ -165,11 +164,65 @@ fn record_term(law: GaussianLaw, is_censored: bool) -> Result<ScalarProgram, Str
             let (term, undefined) = law.term(numbers[0], &carried(1), &[carried(2), carried(3)]);
             (term.value, undefined)
         };
-        let flag = Recorded::select(undefined, Recorded::splat(1.0), Recorded::splat(0.0));
-        vec![term, flag]
+        (vec![term], undefined)
+    })
+}
+
+/// The terms as [`crate::record_nll_dual`] gives them to a pass back, on that pass's carrier: from
+/// the numbers of [`LawTerms`] to the term, its derivatives in the prediction and in each scale,
+/// and a one where the engine has none.
+pub(crate) fn record_slopes(law: GaussianLaw) -> Result<LawTerms, String> {
+    let censored = law.record_censored_slopes();
+    Ok([
+        observed_slopes(law)?,
+        censored.map_err(|why| why.to_string())?,
+    ])
+}
+
+fn observed_slopes(law: GaussianLaw) -> Result<ScalarProgram, String> {
+    type Carrier = crate::HigherOrderDual<Recorded>;
+    let width = 1 + law.scales();
+    recorded(|numbers| {
+        let seed = |index: usize| {
+            let mut dual = <Carrier as JetAlgebra>::from_value(numbers[1 + index], width);
+            dual.d1[index] = Recorded::splat(1.0);
+            dual
+        };
+        let scales: Vec<Carrier> = (1..width).map(seed).collect();
+        let (term, undefined) = law.term_by_factors(numbers[0], &seed(0), &scales);
+        // The gate of every scoring path tests the variance as the value passes form it.
+        let variance = law.variance(&seed(0), &scales).value;
+        let zero = Recorded::splat(0.0);
+        let slope = |at: usize| term.d1.get(at).copied().unwrap_or(zero);
+        let outputs = vec![term.value, slope(0), slope(1), slope(2)];
+        (outputs, undefined.or(variance.at_most(zero)))
+    })
+}
+
+/// The program of `term`, from an observation, a prediction and two scales to its outputs, then a
+/// one where they do not exist.
+fn recorded(
+    term: impl Fn(&[Recorded]) -> (Vec<Recorded>, <Recorded as LaneScalar>::Mask),
+) -> Result<ScalarProgram, String> {
+    record_all_arms(&[1.5, 1.25, 0.5, 0.25], |numbers| {
+        let (mut outputs, undefined) = term(numbers);
+        let (one, zero) = (Recorded::splat(1.0), Recorded::splat(0.0));
+        outputs.push(Recorded::select(undefined, one, zero));
+        outputs
     })
     .map(|(program, _)| program)
     .map_err(|why| why.to_string())
+}
+
+/// The law of `endpoint`'s records, or why a back end has none of them.
+pub(crate) fn law(endpoint: &CompiledEndpoint) -> Result<GaussianLaw, String> {
+    let of = GaussianLaw::of(&endpoint.residual).ok_or_else(|| {
+        format!(
+            "endpoint `{}`'s likelihood is not additive, proportional, combined or lognormal",
+            endpoint.id.0
+        )
+    });
+    of.map(|(law, _)| law)
 }
 
 /// `plan`'s key, or why its records are the engine's to score.
@@ -181,12 +234,7 @@ pub(super) fn key(plan: &ExecutableModelPlan) -> Result<Key, String> {
         return Err("a prediction depends on more than the state at its record".into());
     }
     let endpoints = plan.endpoints.iter().map(|endpoint| {
-        let Some((law, _)) = GaussianLaw::of(&endpoint.residual) else {
-            return Err(format!(
-                "endpoint `{}`'s likelihood is not additive, proportional, combined or lognormal",
-                endpoint.id.0
-            ));
-        };
+        let law = law(endpoint)?;
         if !endpoint.state_reads.is_empty() {
             return Err(format!(
                 "endpoint `{}`'s likelihood reads the state",
@@ -430,7 +478,7 @@ impl Table {
 }
 
 /// Each endpoint's two scales under `plan`; `None` for a law that has none.
-pub(super) fn scales(plan: &ExecutableModelPlan) -> Option<Vec<f64>> {
+pub(crate) fn scales(plan: &ExecutableModelPlan) -> Option<Vec<f64>> {
     let mut out = Vec::with_capacity(2 * plan.endpoints.len());
     for endpoint in &plan.endpoints {
         out.extend(GaussianLaw::of(&endpoint.residual)?.1);

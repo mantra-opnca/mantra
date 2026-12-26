@@ -129,6 +129,26 @@ pub enum DrawRule {
     Fresh,
 }
 
+/// Where a step without a decrease test is found to be one that can be evaluated (issue #484).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StepCheck {
+    /// The new point is evaluated on the draws the step was taken from, and again on the next
+    /// iteration's for that iteration's gradient.
+    #[default]
+    SameDraws,
+    /// The new point is evaluated on the next iteration's draws alone, which gives that iteration's
+    /// gradient too: one evaluation an iteration. Joint Adam on fresh draws without an encoder.
+    /// Every value of the trace after the first is then read on draws its step did not see.
+    NextDraws,
+}
+
+impl StepCheck {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// Adam's settings (Kingma and Ba 2015); the rate moves geometrically from the first to the last.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -302,6 +322,10 @@ pub struct VariationalPolicy {
     pub posterior_tolerance: f64,
     /// Independent draws per subject of the closing estimate, the stage's reported objective.
     pub evaluation_draws: usize,
+    /// How a step is found to land on a point that can be evaluated; absent where it is the
+    /// default, `same_draws`.
+    #[serde(default, skip_serializing_if = "StepCheck::is_default")]
+    pub step_check: StepCheck,
     /// Posteriors by an encoder in place of free ones per subject.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub amortization: Option<Amortization>,
@@ -324,6 +348,7 @@ impl Default for VariationalPolicy {
             gradient_tolerance: 1e-3,
             posterior_tolerance: 1e-5,
             evaluation_draws: 1000,
+            step_check: StepCheck::SameDraws,
             amortization: None,
         }
     }
@@ -412,6 +437,26 @@ impl VariationalPolicy {
             if !(value.is_finite() && value > 0.0) {
                 return refuse(format!(
                     "variational.{name} must be a positive finite number, got {value}"
+                ));
+            }
+        }
+        if self.step_check == StepCheck::NextDraws {
+            let joint_adam = VariationalSchedule::Joint {
+                optimizer: JointOptimizer::Adam,
+            };
+            let other = if self.amortization.is_some() {
+                Some("an encoder gives the posteriors (`amortization`)")
+            } else if self.schedule != joint_adam {
+                Some("the schedule is not `joint` with `adam`")
+            } else if self.draw_rule != DrawRule::Fresh {
+                Some("the draws are `fixed`, so the next iteration's are the step's own")
+            } else {
+                None
+            };
+            if let Some(other) = other {
+                return refuse(format!(
+                    "variational.step_check `next_draws` is defined for the `joint` schedule with \
+                     `adam` on `fresh` draws and no encoder: {other}; declare `same_draws`"
                 ));
             }
         }

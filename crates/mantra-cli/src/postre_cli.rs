@@ -493,7 +493,6 @@ pub(crate) fn run(
                 ctx.write_json(&bank, output.as_deref())?;
                 return Ok(super::Exit::Success);
             }
-            refuse_device("a subject-surface bank, whose terms are Laplace evaluations")?;
             let parent: Option<SurfaceBank> = parent.as_deref().map(read_json).transpose()?;
             let bank = {
                 let _phase = ctx.progress.phase("subject-surface bank");
@@ -1549,7 +1548,7 @@ const SURFACE_METHOD: &str = "a method on a subject-surface bank, which solves n
 /// Refuses `--device` by name for a form of a command that takes no batch of draws.
 fn refuse_device(what: &str) -> Result<()> {
     if mantra_api::engine::ode_batch::is_installed() {
-        bail!("`--device` takes a draw bank's draws and redraws, not {what}");
+        bail!("`--device` takes a bank's points and a draw bank's redraws, not {what}");
     }
     Ok(())
 }
