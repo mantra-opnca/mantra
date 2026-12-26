@@ -3,10 +3,11 @@
 
 use std::sync::atomic::AtomicUsize;
 
-use cudarc::driver::{CudaFunction, CudaSlice, DeviceRepr, LaunchConfig, PushKernelArg};
+use cudarc::driver::{CudaFunction, CudaSlice, DeviceRepr, PushKernelArg};
 use mantra_engine::contracted_adjoint::batch::{
     LaneSweep, RecordCotangents, SweepLanes, SweepProblem,
 };
+use mantra_exec::split::Lap;
 
 use crate::device::{failed, Device, DeviceError, NUMBERS_PER_BATCH};
 use crate::emit::EmitRefusal;
@@ -136,13 +137,29 @@ impl Arrays {
         kernel: &CudaFunction,
         packed: &mut Packed,
         mode: Mode,
+        split: &mut Lap,
     ) -> Result<(), DeviceError> {
         let lanes = packed.lanes as i32;
+        let [ran, launched] = match mode {
+            Mode::Whole => [
+                "device: kernel, gradient",
+                "device: lanes launched, gradient",
+            ],
+            Mode::Forward => [
+                "device: kernel, gradient forward",
+                "device: lanes launched, gradient forward",
+            ],
+            Mode::Backward => [
+                "device: kernel, gradient backward",
+                "device: lanes launched, gradient backward",
+            ],
+        };
         let mode = mode as i32;
         let running = |packed: &Packed, lane: &i32| packed.states[*lane as usize].is_running();
         let mut active: Vec<i32> = (0..lanes).filter(|lane| running(packed, lane)).collect();
         while !active.is_empty() {
             let list = device.up(&active)?;
+            device.lap(split, "device: running lanes up")?;
             let count = active.len() as i32;
             let mut launch = device.stream.launch_builder(kernel);
             launch
@@ -177,21 +194,20 @@ impl Arrays {
                 .arg(&BACK);
             // SAFETY: the kernel's parameters are these, and a lane writes only its own entries
             // of arrays sized by the room the source states.
-            unsafe {
-                launch.launch(LaunchConfig {
-                    grid_dim: (active.len().div_ceil(64) as u32, 1, 1),
-                    block_dim: (64, 1, 1),
-                    shared_mem_bytes: 0,
-                })
-            }
-            .map_err(|error| failed("launching")(&error))?;
+            unsafe { launch.launch(device.over(active.len())) }
+                .map_err(|error| failed("launching")(&error))?;
+            device.lap(split, ran)?;
+            split.count("device: launches", 1);
+            split.count(launched, active.len());
             packed.states = device.down(&self.states)?;
             active.retain(|lane| running(packed, lane));
+            split.end("device: lane states down");
         }
         packed.sweeps = device.down(&self.sweeps)?;
         if packed.lacks_an_arm() {
             packed.saved = device.down(&self.numbers[SAVED])?;
         }
+        split.end("device: copy down");
         Ok(())
     }
 }
@@ -208,16 +224,21 @@ pub(crate) fn sweep(
     let per_lane = pack(problem, lanes, &[], None, room).room;
     let fit = |capacity| NUMBERS_PER_BATCH / numbers_per_lane(&per_lane, capacity);
     in_batches(lanes.schedule.len(), kept, fit, |places, capacity| {
+        let mut split = Lap::start();
         let laws = match records {
             RecordCotangents::Laws(laws) => Some(*laws),
             RecordCotangents::Host(_) => None,
         };
         let mut packed = pack(problem, lanes, places, laws, room);
+        split.end("device: pack");
         let mut arrays = Arrays::new(device, &packed, capacity)?;
+        device.lap(&mut split, "device: copy up")?;
         match records {
-            RecordCotangents::Laws(_) => arrays.run(device, kernel, &mut packed, Mode::Whole)?,
+            RecordCotangents::Laws(_) => {
+                arrays.run(device, kernel, &mut packed, Mode::Whole, &mut split)?
+            }
             RecordCotangents::Host(score) => {
-                arrays.run(device, kernel, &mut packed, Mode::Forward)?;
+                arrays.run(device, kernel, &mut packed, Mode::Forward, &mut split)?;
                 let predictions =
                     packed.predictions(lanes, &device.down(&arrays.numbers[PREDICTION])?);
                 let indices: Vec<usize> = (0..packed.lanes).collect();
@@ -232,13 +253,16 @@ pub(crate) fn sweep(
                 for cleared in [Z, LAST] {
                     arrays.numbers[cleared] = device.zeros(per_lane.compartments * packed.lanes)?;
                 }
-                arrays.run(device, kernel, &mut packed, Mode::Backward)?;
+                device.lap(&mut split, "device: records on the host")?;
+                arrays.run(device, kernel, &mut packed, Mode::Backward, &mut split)?;
             }
         }
         let total = device.down(&arrays.numbers[TOTAL])?;
         let closed = device.down(&arrays.numbers[CLOSED])?;
         let sums = laws.map(|_| device.down(&arrays.sums)).transpose()?;
+        split.end("device: copy down");
         let swept = packed.unpack(lanes, &total, &closed, sums.as_deref());
+        split.end("device: unpack");
         Ok((swept, packed.full()))
     })
 }

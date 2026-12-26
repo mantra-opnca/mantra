@@ -544,6 +544,15 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   prints on stderr the wall time of each part of its batches, the launches, and the bytes copied
   each way (`mantra_exec::split`). The device is waited for at the end of each part, so such a run
   is slower. Its results are the same bytes.
+- **What a start costs.** Kernels are generated from the model and compiled at run time by the
+  toolkit's NVRTC. Any toolkit from 11.0 on works; use NVRTC 12.9 or later. From that version on it
+  keeps what it compiled in the driver's store, where an older one compiles its part again on every
+  run. For a SAEM fit of a myelosuppression model (RTX 4070 SUPER, one run each) a start took about 30 s
+  with an empty store under either version; with a filled one it took 17.7 s under 12.4 and 0.5 s
+  under 12.9. The store must be writable and outlive the run: `~/.nv/ComputeCache` on Linux, or the
+  folder `CUDA_CACHE_PATH` names. A container needs that folder mounted, and `CUDA_CACHE_DISABLE`
+  unset. The driver must be one that supports the toolkit's version. The outcome record's
+  `device.compiler` names the version used (`docs/cli-output.md`).
 - **When it pays** (`validation/accelerator_g3/`, one card, an RTX 4070 SUPER, against 20 host
   threads; the start and compilation, 0.4 s to 6 s, left out). Importance sampling ended at least
   twice as soon from 32,768 or 262,144 items by model, 7.5 times at best; NPAG from 16,384;
@@ -558,11 +567,25 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   example a cohort, a surrogate cohort, ABC, a sensitivity design and a cost search were 1.0 to
   1.5 times as fast at 8,000 to 655,360 items, and never twice. In an earlier `heavy` build most
   smaller batches were slower on the device; those were not repeated.
-- **Not shown to pay: the samplers.** `saem`, `metropolis-gibbs` and `complete_data_louis` take a
-  device for the same bytes, and no gain from one has been measured. On the two example models of 24
-  subjects each, with two chains, every such run ended later with the device than without (issue
-  #480; a bit check, not a timing study). A sweep's batch is only as large as the subjects times the
-  chains.
+- **SAEM, not a recorded study** (issue #480): one short fit of one model, a myelosuppression model
+  with two chains, on one card, the same RTX 4070 SUPER, against the same 20 host threads. A sweep's
+  batch is only as large as the subjects times the chains, so the number of subjects decides. Seconds
+  of the whole command, the start included; every run gave the same bytes:
+
+  | Subjects | Without the device | With it, NVRTC 12.9 | With it, NVRTC 12.4 |
+  |---:|---:|---:|---:|
+  | 24 | 1.6 | 12.8 | 30.4 |
+  | 100 | 4.7 | 15.2 | 32.9 |
+  | 300 | 13.9 | 18.0 | 35.6 |
+  | 1,000 | 49.2 | 27.1 | not run |
+
+  Medians of three runs, but one run each under 12.9 at 24, 100 and 300; the store of kernels was
+  filled. At 1,000 subjects the device was 1.8 times as fast. A straight line between 300 and 1,000
+  puts the two level near 410 subjects under 12.9.
+- **Not shown to pay: Gibbs and Louis.** `metropolis-gibbs` and `complete_data_louis` take a device
+  for the same bytes, and no gain from one has been measured. On the two example models of 24 subjects
+  each, with two chains, every such run ended later with the device than without (a bit check, not a
+  timing study).
 
 `mantra-kernel-cuda` is the one crate that depends on a device runtime, under the same fence as
 the code generator. NVIDIA devices only: nothing here is a portable device path.

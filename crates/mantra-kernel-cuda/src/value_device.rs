@@ -2,12 +2,12 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
-use std::time::Instant;
 
-use cudarc::driver::{CudaFunction, CudaSlice, DeviceRepr, LaunchConfig, PushKernelArg};
+use cudarc::driver::{CudaFunction, CudaSlice, DeviceRepr, PushKernelArg};
 use mantra_engine::value_batch::{
     ValueBatchBackend, ValueEnd, ValueItems, ValueProblem, ValueStep, ValueTables,
 };
+use mantra_exec::split::Lap;
 
 use crate::device::{failed, Device, DeviceError};
 
@@ -34,20 +34,6 @@ pub struct DeviceValues {
     /// The kernel of the problem last asked for, by its identity: its text is not written again.
     last: Mutex<Option<(u64, CudaFunction)>>,
     tables: Mutex<Vec<Held>>,
-    phases: Mutex<ValuePhases>,
-}
-
-/// Where the last batch's time went. Each phase ends when the device has done its work.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct ValuePhases {
-    /// The records' upload; zero where the device already held them.
-    pub records: f64,
-    /// The lanes' and the items' upload.
-    pub inputs: f64,
-    pub kernel: f64,
-    /// The values' and the ends' copy to the host.
-    pub outputs: f64,
-    pub launches: usize,
 }
 
 impl DeviceValues {
@@ -57,13 +43,7 @@ impl DeviceValues {
             kernels: Mutex::default(),
             last: Mutex::default(),
             tables: Mutex::default(),
-            phases: Mutex::default(),
         }
-    }
-
-    /// The last batch's phases.
-    pub fn phases(&self) -> ValuePhases {
-        *self.phases.lock().expect("the phases")
     }
 
     fn kernel(&self, problem: &ValueProblem) -> Result<CudaFunction, DeviceError> {
@@ -127,6 +107,7 @@ impl DeviceValues {
         }
         let device = &self.device;
         device.bind()?;
+        let mut split = Lap::start();
         let known = self.last.lock().expect("the last kernel").clone();
         let kernel = match known.filter(|(identity, _)| *identity == problem.identity) {
             Some((_, kernel)) => kernel,
@@ -137,19 +118,9 @@ impl DeviceValues {
                 kernel
             }
         };
-        let mut clock = Instant::now();
-        let mut lap = || -> Result<f64, DeviceError> {
-            device
-                .stream
-                .synchronize()
-                .map_err(|error| failed("waiting")(&error))?;
-            Ok(std::mem::replace(&mut clock, Instant::now())
-                .elapsed()
-                .as_secs_f64())
-        };
-        let mut phases = ValuePhases::default();
+        split.end("values: source and kernel");
         let steps = self.records(tables)?;
-        phases.records = lap()?;
+        device.lap(&mut split, "values: records up")?;
         let ranges: Vec<i32> = items
             .ranges
             .iter()
@@ -164,7 +135,7 @@ impl DeviceValues {
             let (first, last) = items.ranges[items.lane[item] as usize];
             (last - first) as usize
         };
-        phases.inputs = lap()?;
+        device.lap(&mut split, "values: inputs up")?;
         let mut first = 0;
         while first < count {
             let mut end = first;
@@ -187,21 +158,14 @@ impl DeviceValues {
                 .arg(&points);
             // SAFETY: the kernel's parameters are these; an item reads its lane's entries, which
             // the engine laid out, and writes its own two.
-            unsafe {
-                launch.launch(LaunchConfig {
-                    grid_dim: ((end - first).div_ceil(64) as u32, 1, 1),
-                    block_dim: (64, 1, 1),
-                    shared_mem_bytes: 0,
-                })
-            }
-            .map_err(|error| failed("launching")(&error))?;
+            unsafe { launch.launch(device.over(end - first)) }
+                .map_err(|error| failed("launching")(&error))?;
             first = end;
-            phases.launches += 1;
+            split.count("values: launches", 1);
         }
-        phases.kernel = lap()?;
+        device.lap(&mut split, "values: kernel")?;
         let (values, ends) = (device.down(&values)?, device.down(&ends)?);
-        phases.outputs = lap()?;
-        *self.phases.lock().expect("the phases") = phases;
+        split.end("values: copy down");
         Ok(values
             .into_iter()
             .zip(ends)

@@ -67,6 +67,9 @@ pub struct CommandOutcome {
 pub struct DeviceOutcome {
     /// The device's name, as the binary prints it.
     pub name: String,
+    /// The compiler of its kernels with its version, where the device has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compiler: Option<String>,
     /// The items every solve of which was the device's.
     pub items_on_device: u64,
     /// The items the host's threads solved, by reason. With `items_on_device`, every item handed

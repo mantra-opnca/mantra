@@ -14,6 +14,13 @@
           "format": "double",
           "type": "number"
         },
+        "compiler": {
+          "description": "The compiler of its kernels with its version, where the device has one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "in_solves_seconds": {
           "description": "Seconds in which at least one batch was at the device, each moment once however many waited:\nnever more than the command took. `start_seconds` may overlap it.",
           "format": "double",

@@ -17,6 +17,9 @@ impl OdeBatchBackend for Idle {
     fn name(&self) -> String {
         "stand-in".into()
     }
+    fn compiler(&self) -> Option<String> {
+        Some("stand-in compiler 1.2".into())
+    }
     fn start_seconds(&self) -> f64 {
         0.25
     }
@@ -90,6 +93,8 @@ fn an_outcome_says_what_the_device_did_and_what_the_host_did() {
         (device.name.as_str(), device.start_seconds),
         ("stand-in", 0.25)
     );
+    assert_eq!(device.compiler.as_deref(), Some("stand-in compiler 1.2"));
+    assert!(notes.contains("compiled in 0.250 s (stand-in compiler 1.2)"));
     assert_eq!(device.items_on_device, 0);
     let on_host: Vec<_> = device.items_on_host.iter().collect();
     let [(reason, items)] = on_host[..] else {

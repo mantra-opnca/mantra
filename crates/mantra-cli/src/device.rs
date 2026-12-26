@@ -110,6 +110,7 @@ pub(crate) fn ended(device: &Installed) -> DeviceOutcome {
     };
     DeviceOutcome {
         name: device.name(),
+        compiler: device.compiler(),
         items_on_device: report.solved as u64,
         items_on_host: counts(report.engine),
         items_scored_on_device: report.scored as u64,
@@ -126,11 +127,15 @@ pub(crate) fn ended(device: &Installed) -> DeviceOutcome {
 pub(crate) fn account(device: &DeviceOutcome) -> String {
     let on_host: u64 = device.items_on_host.values().sum();
     let mut line = format!(
-        "{}: {} of {} items solved on the device, started and compiled in {:.3} s",
+        "{}: {} of {} items solved on the device, started and compiled in {:.3} s{}",
         device.name,
         device.items_on_device,
         device.items_on_device + on_host,
-        device.start_seconds
+        device.start_seconds,
+        device
+            .compiler
+            .as_ref()
+            .map_or(String::new(), |compiler| format!(" ({compiler})"))
     );
     line.push_str(&format!(
         "\n  {:.3} s before the solves, {:.3} s in them, {:.3} s after",

@@ -196,8 +196,13 @@ pub struct LaneStates {
 /// A back end that solves lanes together with the engine's bits.
 pub trait OdeBatchBackend: Send + Sync {
     fn name(&self) -> String;
-    /// The seconds spent so far on what a second run of the same work would not repeat: starting
-    /// the device and compiling.
+    /// The compiler of the back end's kernels with its version, where it has one: what a later run
+    /// pays to start depends on it.
+    fn compiler(&self) -> Option<String> {
+        None
+    }
+    /// The seconds spent so far on starting the device and compiling. A later run pays less only
+    /// where the kernels were stored.
     fn start_seconds(&self) -> f64 {
         0.0
     }
@@ -1624,6 +1629,10 @@ impl OdeBatchBackend for Clocked {
         self.backend.name()
     }
 
+    fn compiler(&self) -> Option<String> {
+        self.backend.compiler()
+    }
+
     fn start_seconds(&self) -> f64 {
         self.backend.start_seconds()
     }
@@ -1689,6 +1698,11 @@ impl Installed {
 
     pub fn name(&self) -> String {
         self.backend.name()
+    }
+
+    /// [`OdeBatchBackend::compiler`].
+    pub fn compiler(&self) -> Option<String> {
+        self.backend.compiler()
     }
 
     /// [`OdeBatchBackend::start_seconds`].
