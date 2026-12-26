@@ -14,8 +14,17 @@
 //! ([`crate::explicit_flat`]'s, per lane), and an item it does not finish is solved by the
 //! engine, which says why where it fails too.
 //!
+//! A batch's solves are of one order ([`OdeBatchOrder`]): the values alone, or the values with their
+//! gradient and Hessian, which is one second-order pass of the engine ([`batched_of_order`]). Either
+//! way a lane's steps are chosen by its values, as the engine's drive chooses them.
+//!
+//! An item that is one observation term is scored where it was solved ([`records`]): its number
+//! comes back and no state does.
+//!
 //! A plan or a subject is refused by name ([`OdeBatchRefusal`]) where its solves depend on more
 //! than the item's leaves, its start and a schedule every item of the subject shares.
+
+pub mod records;
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
@@ -25,11 +34,14 @@ use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::lanes::recorded::{ScalarProgram, ScalarScratch};
 use mantra_model::{
     CompiledComponent, CompiledGenericOdeDosing, ExecutableModelPlan, ForwardValue,
-    GenericOdeSolverMethod, GenericOdeSolverPolicy, TapeIdentity,
+    GenericOdeSolverMethod, GenericOdeSolverPolicy, SecondOrderDual, TapeIdentity,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
 pub use crate::explicit_flat::ExplicitTableau;
+use crate::explicit_flat::FlatJet;
+
+use records::{Call, Key, Known, LaneScore, OdeRecords, OdeScoring, ReadPlace, Table};
 
 /// Why a plan or a subject has no batched solve.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,6 +60,48 @@ impl std::fmt::Display for OdeBatchRefusal {
     }
 }
 
+/// What a batch's solves carry with each amount.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OdeBatchOrder {
+    Value,
+    /// The gradient and the full Hessian over `width` coordinates.
+    Second {
+        width: usize,
+    },
+}
+
+impl OdeBatchOrder {
+    /// The second-order pass over the random effects: a mode search's.
+    pub fn over_eta(plan: &ExecutableModelPlan) -> Self {
+        Self::Second {
+            width: plan.eta_ids.len(),
+        }
+    }
+
+    /// The second-order pass over the fixed parameters and the random effects:
+    /// [`crate::observation_nll_joint_gradient_hessian`]'s.
+    pub fn joint(plan: &ExecutableModelPlan) -> Self {
+        Self::Second {
+            width: plan.fixed_parameter_ids.len() + plan.eta_ids.len(),
+        }
+    }
+
+    /// The numbers of one amount, laid out as [`FlatJet`] lays out the engine's own.
+    pub fn entries(self) -> usize {
+        match self {
+            Self::Value => 1,
+            Self::Second { width } => 1 + width + width * width,
+        }
+    }
+
+    fn method(self, solver: &GenericOdeSolverPolicy) -> GenericOdeSolverMethod {
+        match self {
+            Self::Value => solver.value_only,
+            Self::Second { .. } => solver.second_order,
+        }
+    }
+}
+
 /// The equations every lane of a batch solves.
 #[derive(Debug, Clone)]
 pub struct OdeBatchProblem {
@@ -57,12 +111,14 @@ pub struct OdeBatchProblem {
     /// Recorded right-hand sides, one per path met: an arm whose guards hold gives the walk's
     /// bits, and a lane none of them holds for is not this back end's.
     pub arms: Vec<ScalarProgram>,
-    /// An arm's inputs before its state: the tape's fixed and random leaves, `entries` each.
+    /// An arm's inputs before its state: the numbers of the tape's fixed and random leaves,
+    /// `entries` each.
     pub leaves: usize,
     /// The compartment of each state leaf an arm reads after them.
     pub state_compartments: Vec<usize>,
     pub compartments: usize,
-    /// Numbers held per compartment: its amount, then its derivatives.
+    pub order: OdeBatchOrder,
+    /// `order`'s numbers per compartment: its amount, then its derivatives.
     pub entries: usize,
     pub method: GenericOdeSolverMethod,
     pub pair: ExplicitTableau,
@@ -80,7 +136,7 @@ pub enum OdeOperation {
     Jump { compartment: usize, amount: f64 },
     /// Sets the constant inflow into a compartment.
     Rate { compartment: usize, rate: f64 },
-    /// Sets one of the lane's leaves: a covariate's step.
+    /// Sets the value of one of the lane's leaves, a constant: a covariate's step.
     Leaf { leaf: usize, value: f64 },
 }
 
@@ -138,19 +194,60 @@ pub trait OdeBatchBackend: Send + Sync {
         problem: &OdeBatchProblem,
         lanes: &OdeLanes,
     ) -> std::result::Result<Vec<LaneStates>, String>;
+    /// The sum of each lane's records, scored where they are read; `Err` as for [`Self::solve`],
+    /// whose route the lanes then take.
+    fn score(
+        &self,
+        _problem: &OdeBatchProblem,
+        _scoring: &OdeScoring,
+        _lanes: &OdeLanes,
+        _records: &OdeRecords,
+    ) -> std::result::Result<Vec<LaneScore>, String> {
+        Err(format!("{} does not score records", self.name()))
+    }
 }
 
 /// What a pass's solves meet on this thread.
 enum Active {
     /// The first solve's inputs are kept and the pass is stopped there.
-    Capture(Arc<OdeBatchProblem>, Option<Captured>),
+    Capture(Capture),
     Replay(Replay),
+    /// The pass's observation term is this number.
+    Scored(Scored),
+    /// The engine's own pass, its observation term noted.
+    Noted(Option<f64>),
+}
+
+struct Capture {
+    problem: Arc<OdeBatchProblem>,
+    scoring: Option<Arc<OdeScoring>>,
+    /// The observation term the pass is in, and how many it has asked for.
+    call: Option<Call>,
+    calls: usize,
+    found: Option<Captured>,
 }
 
 struct Captured {
     leaves: Vec<f64>,
     start: Vec<f64>,
     time: f64,
+    /// Where the solve is one of an observation term's.
+    term: Option<Term>,
+}
+
+/// What a lane is scored from beside its solve.
+struct Term {
+    call: Call,
+    /// The leaves of the plan's outputs; `None` where one is not given.
+    leaves: Option<Vec<f64>>,
+}
+
+struct Scored {
+    effects: Vec<f64>,
+    value: f64,
+    taken: bool,
+    /// Whether the pass solved or scored anything more.
+    more: bool,
 }
 
 /// A lane's states and where the pass is in them.
@@ -187,16 +284,51 @@ fn under<R>(active: Active, work: impl FnOnce() -> R) -> (R, Option<Active>) {
     (result, left)
 }
 
-/// A value-only solve as [`crate::ode`] is about to run it.
-pub(crate) struct Solve<'a> {
+/// A carrier [`crate::ode`] solves in: the order it is batched at and its numbers there.
+pub(crate) trait BatchedJet: Sized {
+    /// The order of a solve in this carrier, whose jets all have the shape of `one`.
+    fn order(one: &Self) -> OdeBatchOrder;
+    /// Appends the jet's numbers at `order`; `false` where it has not that order's shape.
+    fn push(&self, order: OdeBatchOrder, out: &mut Vec<f64>) -> bool;
+}
+
+/// A value-only solve's carrier, whatever derivatives it was handed: the solve reads none.
+impl BatchedJet for ForwardValue {
+    fn order(_: &Self) -> OdeBatchOrder {
+        OdeBatchOrder::Value
+    }
+
+    fn push(&self, _: OdeBatchOrder, out: &mut Vec<f64>) -> bool {
+        out.push(self.value);
+        true
+    }
+}
+
+impl BatchedJet for SecondOrderDual {
+    fn order(one: &Self) -> OdeBatchOrder {
+        OdeBatchOrder::Second {
+            width: one.gradient.len(),
+        }
+    }
+
+    fn push(&self, order: OdeBatchOrder, out: &mut Vec<f64>) -> bool {
+        let from = out.len();
+        out.resize(from + Self::shape_entries(&self.flat_shape()), 0.0);
+        self.write_entries(&mut out[from..], &mut Vec::new());
+        Self::order(self) == order
+    }
+}
+
+/// A solve as [`crate::ode`] is about to run it.
+pub(crate) struct Solve<'a, T> {
     pub(crate) method: GenericOdeSolverMethod,
     pub(crate) relative_tolerance: f64,
     pub(crate) absolute_tolerances: &'a [f64],
     pub(crate) step_budget: usize,
     pub(crate) plan: &'a ExecutableModelPlan,
-    pub(crate) fixed: &'a BTreeMap<SemanticId, ForwardValue>,
-    pub(crate) random: &'a BTreeMap<SemanticId, ForwardValue>,
-    pub(crate) start: &'a [ForwardValue],
+    pub(crate) fixed: &'a BTreeMap<SemanticId, T>,
+    pub(crate) random: &'a BTreeMap<SemanticId, T>,
+    pub(crate) start: &'a [T],
     pub(crate) rates: &'a [f64],
     pub(crate) time: f64,
     pub(crate) targets: &'a [f64],
@@ -207,7 +339,14 @@ fn same(a: impl Iterator<Item = f64>, b: &[f64]) -> bool {
         .eq(b.iter().map(|value| value.to_bits()))
 }
 
-impl Solve<'_> {
+impl<T: BatchedJet> Solve<'_, T> {
+    /// Whether this is a solve of the problem's order: another order's is no part of the batch.
+    fn is_ordered_as(&self, problem: &OdeBatchProblem) -> bool {
+        self.start
+            .first()
+            .is_some_and(|one| T::order(one) == problem.order)
+    }
+
     fn is_of(&self, problem: &OdeBatchProblem) -> bool {
         self.plan.ode_tape_identity() == Some(problem.tape)
             && self.method == problem.method
@@ -219,49 +358,140 @@ impl Solve<'_> {
             )
     }
 
-    /// The tape's leaves in its own order; `None` where one is not given.
-    fn leaves(&self) -> Option<Vec<f64>> {
+    fn start(&self, order: OdeBatchOrder) -> Option<Vec<f64>> {
+        let mut out = Vec::with_capacity(self.start.len() * order.entries());
+        let shaped = self.start.iter().all(|one| one.push(order, &mut out));
+        shaped.then_some(out)
+    }
+
+    /// The numbers of the tape's leaves in its own order; `None` where one is not given or has
+    /// another shape.
+    fn leaves(&self, order: OdeBatchOrder) -> Option<Vec<f64>> {
         let (fixed, random, _) = self.plan.ode_tape_leaf_ids()?;
-        let value = |map: &BTreeMap<SemanticId, ForwardValue>, id: &SemanticId| match map.get(id) {
-            Some(value) => Some(value.value),
-            // An unset dose-input slot is no input (issue #197).
-            None => mantra_model::is_dose_input_slot(id).then_some(0.0),
-        };
-        fixed
-            .iter()
-            .map(|id| value(self.fixed, id))
-            .chain(random.iter().map(|id| value(self.random, id)))
-            .collect()
+        let mut out = Vec::with_capacity((fixed.len() + random.len()) * order.entries());
+        for (ids, map) in [(fixed, self.fixed), (random, self.random)] {
+            for id in ids {
+                match map.get(id) {
+                    Some(one) if one.push(order, &mut out) => {}
+                    // An unset dose-input slot is no input (issue #197).
+                    None if mantra_model::is_dose_input_slot(id) => {
+                        out.resize(out.len() + order.entries(), 0.0);
+                    }
+                    _ => return None,
+                }
+            }
+        }
+        Some(out)
+    }
+
+    /// The leaves of `scoring`'s outputs, as a lane holds them.
+    fn read_leaves(&self, scoring: &OdeScoring) -> Option<Vec<f64>> {
+        let mut out = Vec::with_capacity(scoring.leaves);
+        for (fixed, random) in scoring.leaf_ids() {
+            for (ids, map) in [(fixed, self.fixed), (random, self.random)] {
+                for id in ids {
+                    if !map.get(id)?.push(OdeBatchOrder::Value, &mut out) {
+                        return None;
+                    }
+                }
+            }
+        }
+        Some(out)
     }
 }
 
+/// The observation term of `plan` at `effects` where the batch in force has it already. A pass
+/// to its first solve learns here that it is one.
+pub(crate) fn score(plan: &ExecutableModelPlan, effects: &[f64]) -> Option<f64> {
+    ACTIVE.with(|active| match active.borrow_mut().as_mut()? {
+        // A pass of another order is no term, whatever terms it reads on its way.
+        Active::Capture(capture) if capture.problem.order != OdeBatchOrder::Value => None,
+        Active::Capture(capture) => {
+            capture.calls += 1;
+            capture.call = Some(Call {
+                effects: effects.to_vec(),
+                scales: records::scales(plan),
+                start: Vec::new(),
+            });
+            None
+        }
+        Active::Scored(scored) => {
+            if scored.taken || !same(effects.iter().copied(), &scored.effects) {
+                scored.more = true;
+                return None;
+            }
+            scored.taken = true;
+            Some(scored.value)
+        }
+        Active::Replay(_) | Active::Noted(_) => None,
+    })
+}
+
+/// Tells the batch in force the observation term the engine found itself.
+pub(crate) fn note_term(term: &Result<f64>) {
+    ACTIVE.with(|active| {
+        if let (Some(Active::Noted(noted)), Ok(term)) = (active.borrow_mut().as_mut(), term) {
+            *noted = Some(*term);
+        }
+    });
+}
+
+/// Tells the batch in force a prediction read before the pass's first solve.
+pub(crate) fn note_prediction(prediction: f64) {
+    ACTIVE.with(|active| {
+        if let Some(Active::Capture(Capture {
+            call: Some(call), ..
+        })) = active.borrow_mut().as_mut()
+        {
+            call.start.push(prediction);
+        }
+    });
+}
+
 /// The states of `solve` at its targets where a back end holds them. `Err` stops a pass whose
-/// first solve is all that is asked of it; its result is never read.
-pub(crate) fn solved(solve: &Solve<'_>) -> Option<Result<Vec<Vec<f64>>>> {
+/// first solve is all that is asked of it; its result is never read. A state is its
+/// compartments' numbers in turn, at the solve's own order.
+pub(crate) fn solved<T: BatchedJet>(solve: &Solve<'_, T>) -> Option<Result<Vec<Vec<f64>>>> {
     ACTIVE.with(|active| {
         let mut active = active.borrow_mut();
         match active.as_mut()? {
-            Active::Capture(problem, captured) => {
-                if !solve.is_of(problem) {
+            Active::Capture(capture) => {
+                let problem = &capture.problem;
+                if !solve.is_ordered_as(problem) || !solve.is_of(problem) {
                     return None;
                 }
-                *captured = Some(Captured {
-                    leaves: solve.leaves()?,
-                    start: solve.start.iter().map(|value| value.value).collect(),
+                let call = capture.call.take().filter(|_| capture.calls == 1);
+                capture.found = Some(Captured {
+                    leaves: solve.leaves(problem.order)?,
+                    start: solve.start(problem.order)?,
                     time: solve.time,
+                    term: call.map(|call| Term {
+                        call,
+                        leaves: capture.scoring.as_ref().and_then(|s| solve.read_leaves(s)),
+                    }),
                 });
                 Some(Err(MantraError::Numerical(
                     "the pass was stopped at its first solve".into(),
                 )))
             }
-            Active::Replay(replay) if replay.differs.is_some() => None,
+            Active::Replay(replay)
+                if replay.differs.is_some() || !solve.is_ordered_as(&replay.problem) =>
+            {
+                None
+            }
             Active::Replay(replay) => replay.take(solve).map(Ok),
+            Active::Scored(scored) => {
+                scored.more = true;
+                None
+            }
+            Active::Noted(_) => None,
         }
     })
 }
 
 impl Replay {
-    fn take(&mut self, solve: &Solve<'_>) -> Option<Vec<Vec<f64>>> {
+    fn take<T: BatchedJet>(&mut self, solve: &Solve<'_, T>) -> Option<Vec<Vec<f64>>> {
+        let (order, entries) = (self.problem.order, self.problem.entries);
         let (first, count) = loop {
             let operation = *self.schedule.operations.get(self.operation)?;
             self.operation += 1;
@@ -269,9 +499,14 @@ impl Replay {
                 OdeOperation::Jump {
                     compartment,
                     amount,
-                } => self.state[compartment] += amount,
+                } => {
+                    // A constant's derivatives are zeros, and are added as the engine adds them.
+                    let of = &mut self.state[compartment * entries..(compartment + 1) * entries];
+                    of[0] += amount;
+                    of[1..].iter_mut().for_each(|one| *one += 0.0);
+                }
                 OdeOperation::Rate { compartment, rate } => self.rates[compartment] = rate,
-                OdeOperation::Leaf { leaf, value } => self.leaves[leaf] = value,
+                OdeOperation::Leaf { leaf, value } => self.leaves[leaf * entries] = value,
                 OdeOperation::Solve { first, count } => break (first, count),
             }
         };
@@ -284,10 +519,13 @@ impl Replay {
             Some("times")
         } else if !same(solve.rates.iter().copied(), &self.rates) {
             Some("inflows")
-        } else if !same(solve.start.iter().map(|value| value.value), &self.state) {
+        } else if !solve
+            .start(order)
+            .is_some_and(|start| same(start.into_iter(), &self.state))
+        {
             Some("start")
         } else if !solve
-            .leaves()
+            .leaves(order)
             .is_some_and(|leaves| same(leaves.into_iter(), &self.leaves))
         {
             Some("leaves")
@@ -298,7 +536,7 @@ impl Replay {
             self.differs = differs;
             return None;
         }
-        let width = self.problem.compartments;
+        let width = self.problem.compartments * entries;
         let out: Vec<Vec<f64>> = (first..first + count)
             .map(|at| self.states[at * width..(at + 1) * width].to_vec())
             .collect();
@@ -314,11 +552,21 @@ impl Replay {
     }
 }
 
-/// The schedule of `subject` under `plan`, the same for every latent vector.
+/// Where a subject's rows are in its schedule.
+#[derive(Default)]
+struct Placed {
+    /// The observation-like events of the execution stream, in order.
+    rows: Vec<(usize, ReadPlace)>,
+    /// The covariates that step within the schedule, read by the right-hand side or not.
+    steps: Vec<SemanticId>,
+}
+
+/// The schedule of `subject` under `plan`, the same for every latent vector, and its rows'
+/// places in it.
 fn schedule(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
-) -> std::result::Result<OdeSchedule, OdeBatchRefusal> {
+) -> std::result::Result<(OdeSchedule, Placed), OdeBatchRefusal> {
     let refused = |why: &str| OdeBatchRefusal::Subject(why.into());
     let failed = |error: mantra_types::MantraError| OdeBatchRefusal::Subject(error.to_string());
     let CompiledComponent::GenericOde(ode) = &plan.kernel else {
@@ -339,6 +587,10 @@ fn schedule(
         return Err(refused("the dynamics switch in time"));
     }
     steps.retain(|step| step.time > subject.state_start());
+    let mut placed = Placed {
+        rows: Vec::new(),
+        steps: steps.iter().map(|step| step.id.clone()).collect(),
+    };
     let mut steps = steps.into_iter().peekable();
     let Some((leaves, _, _)) = plan.ode_tape_leaf_ids() else {
         return Err(OdeBatchRefusal::Plan(
@@ -391,12 +643,17 @@ fn schedule(
         }
         let run = if i > first { first..i } else { i..i + 1 };
         let from = out.times.len();
-        out.times.extend(
-            events[run]
-                .iter()
-                .map(|r| r.time)
-                .skip_while(|&t| t == time),
-        );
+        let at_start = events[run.clone()].iter().take_while(|r| r.time == time);
+        let at_start = at_start.count();
+        for (row, event) in (first..i).enumerate() {
+            let place = match row.checked_sub(at_start) {
+                None => ReadPlace::Before(out.operations.len()),
+                Some(target) => ReadPlace::Target(from + target),
+            };
+            placed.rows.push((event, place));
+        }
+        out.times
+            .extend(events[run].iter().map(|r| r.time).skip(at_start));
         if out.times.len() > from {
             out.operations.push(OdeOperation::Solve {
                 first: from,
@@ -446,29 +703,47 @@ fn schedule(
     let solve = |operation: &OdeOperation| matches!(operation, OdeOperation::Solve { .. });
     let first = out.operations.iter().position(solve).unwrap_or(0);
     let mut at = 0;
+    let count = out.operations.len();
     out.operations.retain(|operation| {
         at += 1;
         at > first || !matches!(operation, OdeOperation::Jump { .. })
     });
-    Ok(out)
+    let removed = count - out.operations.len();
+    for (_, place) in &mut placed.rows {
+        if let ReadPlace::Before(at) = *place {
+            *place = if at <= first {
+                ReadPlace::Start
+            } else {
+                ReadPlace::Before(at - removed)
+            };
+        }
+    }
+    Ok((out, placed))
 }
 
-/// Each subject's schedule. Subjects whose schedules are the same bits share one.
+/// Each subject's schedule, and beside it where its rows are. Subjects whose schedules are the
+/// same bits share one.
+#[allow(clippy::type_complexity)]
 fn schedules(
     subjects: &[(&ExecutableModelPlan, &SubjectEvents)],
-) -> Vec<std::result::Result<Arc<OdeSchedule>, OdeBatchRefusal>> {
+) -> (
+    Vec<std::result::Result<Arc<OdeSchedule>, OdeBatchRefusal>>,
+    Vec<Placed>,
+) {
     let found = mantra_exec::map(mantra_exec::Axis::Subject, subjects, |(plan, subject)| {
-        schedule(plan, subject).map(|schedule| (schedule.bits(), schedule))
+        schedule(plan, subject).map(|(schedule, placed)| (schedule.bits(), schedule, placed))
     });
     let mut known = HashMap::new();
     found
         .into_iter()
-        .map(|found| {
-            found.map(|(bits, schedule)| {
-                Arc::clone(known.entry(bits).or_insert_with(|| Arc::new(schedule)))
-            })
+        .map(|found| match found {
+            Ok((bits, schedule, placed)) => {
+                let shared = known.entry(bits).or_insert_with(|| Arc::new(schedule));
+                (Ok(Arc::clone(shared)), placed)
+            }
+            Err(refusal) => (Err(refusal), Placed::default()),
         })
-        .collect()
+        .unzip()
 }
 
 impl OdeSchedule {
@@ -504,16 +779,31 @@ impl OdeSchedule {
 fn problem(
     plan: &ExecutableModelPlan,
     solver: &GenericOdeSolverPolicy,
+    order: OdeBatchOrder,
 ) -> std::result::Result<OdeBatchProblem, OdeBatchRefusal> {
     let refused = |why: &str| Err(OdeBatchRefusal::Plan(why.into()));
     let CompiledComponent::GenericOde(ode) = &plan.kernel else {
         return refused("the plan has no generic_ode component");
     };
-    let Some(pair) = crate::tsit45_jet::ExplicitPair::of(solver.value_only) else {
-        return refused(
-            "the value-only ODE method is not an explicit pair a batch steps (tsit45_jet, vern7_jet)",
-        );
+    let method = order.method(solver);
+    let Some(pair) = crate::tsit45_jet::ExplicitPair::of(method) else {
+        return refused(match order {
+            OdeBatchOrder::Value => {
+                "the value-only ODE method is not an explicit pair a batch steps (tsit45_jet, vern7_jet)"
+            }
+            OdeBatchOrder::Second { .. } => {
+                "the second-order ODE method is not an explicit pair a batch steps (tsit45_jet, vern7_jet)"
+            }
+        });
     };
+    if let OdeBatchOrder::Second { width } = order {
+        use crate::kernel_program::tape_program::MAX_WIDTH;
+        if !(1..=MAX_WIDTH).contains(&width) {
+            return Err(OdeBatchRefusal::Plan(format!(
+                "a second-order solve over {width} coordinates is not batched (1 to {MAX_WIDTH})"
+            )));
+        }
+    }
     if plan.has_delays()
         || ode.algebraic.is_some()
         || !matches!(ode.dosing, CompiledGenericOdeDosing::Direct { .. })
@@ -543,11 +833,12 @@ fn problem(
     Ok(OdeBatchProblem {
         tape,
         arms: Vec::new(),
-        leaves: fixed.len() + random.len(),
+        leaves: (fixed.len() + random.len()) * order.entries(),
         state_compartments,
         compartments: ode.compartments.len(),
-        entries: 1,
-        method: solver.value_only,
+        order,
+        entries: order.entries(),
+        method,
         pair: pair.tableau().clone(),
         relative_tolerance: integration.rtol,
         absolute_tolerances: integration
@@ -560,11 +851,22 @@ fn problem(
 /// The most paths of a right-hand side a batch records. A lane on another is the engine's.
 const MAX_ARMS: usize = 16;
 
+/// The numbers of lanes' states one turn of a second-order batch holds (1 GiB).
+const NUMBERS_HELD: usize = 1 << 27;
+
 /// What became of a batch's items. Every item is in exactly one count.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct OdeBatchReport {
     /// Items every solve of which was the back end's.
     pub solved: usize,
+    /// Those of `solved` whose observation term was the back end's as well.
+    pub scored: usize,
+    /// Those of `solved` whose observation term the engine formed from the returned states, by
+    /// reason. An item whose work is another thing is in neither.
+    pub unscored: BTreeMap<String, usize>,
+    /// Distinct sets of records whose first number was held against the engine's. The engine's
+    /// evaluations that do so are in no count: how many there are depends on what ran at once.
+    pub checked: usize,
     /// Items the engine solved, by reason.
     pub engine: BTreeMap<String, usize>,
     /// Wall seconds of the items' passes up to their first solve, of the back end, and of their
@@ -575,6 +877,11 @@ pub struct OdeBatchReport {
 impl OdeBatchReport {
     pub fn add(&mut self, other: &Self) {
         self.solved += other.solved;
+        self.scored += other.scored;
+        self.checked += other.checked;
+        for (reason, count) in &other.unscored {
+            *self.unscored.entry(reason.clone()).or_default() += count;
+        }
         for (sum, seconds) in self.seconds.iter_mut().zip(other.seconds) {
             *sum += seconds;
         }
@@ -588,11 +895,267 @@ impl OdeBatchReport {
 pub struct OdeBatch {
     backend: Arc<dyn OdeBatchBackend>,
     problem: Mutex<Arc<OdeBatchProblem>>,
+    scorings: Mutex<Vec<Known>>,
+}
+
+/// What a lane came to in one round at the back end.
+enum Ended<T> {
+    Done(T),
+    NoArm {
+        state: Vec<f64>,
+        operation: usize,
+    },
+    /// What it lacked is recorded: it is asked for once more.
+    Again,
+    Unfinished(&'static str),
+}
+
+/// What an item's solves came to.
+enum Outcome {
+    States(Vec<f64>),
+    Score(f64),
 }
 
 enum Item<R> {
     Lane(Captured),
     Done(R, String),
+}
+
+/// A subject's records in a batch.
+struct BatchTable {
+    table: Table,
+    bits: Vec<u64>,
+    /// Whether an item of it has been held against the engine.
+    is_held: bool,
+}
+
+const NOT_HELD: &str = "the score of the subject's first item was not the engine's";
+
+/// The first scored item of each table not yet held against the engine, and its score.
+fn first_of_tables(
+    items: &[usize],
+    tables: &[std::result::Result<BatchTable, String>],
+    outcomes: &[Option<std::result::Result<Outcome, String>>],
+) -> Vec<(usize, f64)> {
+    let mut met = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for (item, outcome) in outcomes.iter().enumerate() {
+        if let Some(Ok(Outcome::Score(value))) = outcome {
+            if let Ok(table) = &tables[items[item]] {
+                if !table.is_held && met.insert(&table.bits) {
+                    out.push((item, *value));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The items of one [`OdeBatch::evaluate`] as its rounds at the back end read them.
+struct Round<'a, R> {
+    batch: &'a OdeBatch,
+    subjects: &'a [(&'a ExecutableModelPlan, &'a SubjectEvents)],
+    items: &'a [usize],
+    schedules: &'a [std::result::Result<Arc<OdeSchedule>, OdeBatchRefusal>],
+    captured: &'a [Item<R>],
+}
+
+/// One call of the back end: the lanes' ends in order, or why it has none.
+type Ask<'a, T> = &'a mut dyn FnMut(
+    &OdeBatchProblem,
+    &OdeLanes,
+    &[usize],
+) -> std::result::Result<Vec<Ended<T>>, String>;
+
+impl<R> Round<'_, R> {
+    fn lane(&self, item: usize) -> &Captured {
+        match &self.captured[item] {
+            Item::Lane(found) => found,
+            Item::Done(..) => unreachable!("a lane's item"),
+        }
+    }
+
+    fn schedule(&self, item: usize) -> &Arc<OdeSchedule> {
+        let schedule = self.schedules[self.items[item]].as_ref();
+        schedule.expect("a lane's schedule")
+    }
+
+    /// Asks for `pending` until each has ended, the paths of the right-hand side they lack
+    /// recorded in between. Where the back end has no answer at all, the items left and why.
+    fn run<T>(
+        &self,
+        problem: &mut Arc<OdeBatchProblem>,
+        mut pending: Vec<usize>,
+        split: &mut mantra_exec::split::Lap,
+        ask: Ask<'_, T>,
+        end: &mut dyn FnMut(usize, std::result::Result<T, String>),
+    ) -> std::result::Result<(), (Vec<usize>, String)> {
+        while !pending.is_empty() {
+            let mut request = OdeLanes::default();
+            // Lanes of one schedule share it, whichever subjects or plans they are of.
+            let mut place = BTreeMap::new();
+            for &item in &pending {
+                let schedule = self.schedule(item);
+                let at = *place.entry(Arc::as_ptr(schedule)).or_insert_with(|| {
+                    request.schedules.push((**schedule).clone());
+                    request.schedules.len() - 1
+                });
+                request.schedule.push(at);
+                request.leaves.extend_from_slice(&self.lane(item).leaves);
+                request.starts.extend_from_slice(&self.lane(item).start);
+            }
+            split.end("batch: request");
+            let answer = ask(problem, &request, &pending);
+            split.end("batch: back end");
+            let ended = match answer {
+                Ok(ended) if ended.len() == pending.len() => ended,
+                Ok(_) => {
+                    let name = self.batch.backend.name();
+                    return Err((pending, format!("{name} did not answer every lane")));
+                }
+                Err(why) => return Err((pending, why)),
+            };
+            let known = problem.arms.len();
+            let mut again = Vec::new();
+            for (&item, ended) in pending.iter().zip(ended) {
+                match ended {
+                    Ended::Done(found) => end(item, Ok(found)),
+                    Ended::Again => again.push(item),
+                    Ended::Unfinished(why) => end(item, Err(why.into())),
+                    Ended::NoArm { state, operation } => {
+                        let leaves = leaves_in(
+                            self.schedule(item),
+                            operation,
+                            &self.lane(item).leaves,
+                            problem.entries,
+                        );
+                        let plan = self.subjects[self.items[item]].0;
+                        if self.batch.answered(problem, known, &leaves, &state)
+                            || self.batch.record_arm(plan, problem, &leaves, &state)
+                        {
+                            again.push(item);
+                        } else {
+                            end(item, Err("no recorded path of the right-hand side".into()));
+                        }
+                    }
+                }
+            }
+            pending = again;
+            split.end("batch: answers");
+        }
+        Ok(())
+    }
+
+    /// Scores `terms` where they are solved. Returns those that take the states' route, each with
+    /// why.
+    fn score(
+        &self,
+        problem: &mut Arc<OdeBatchProblem>,
+        scoring: std::result::Result<(Key, Arc<OdeScoring>), String>,
+        tables: &[std::result::Result<BatchTable, String>],
+        terms: Vec<usize>,
+        outcomes: &mut [Option<std::result::Result<Outcome, String>>],
+        split: &mut mantra_exec::split::Lap,
+    ) -> Vec<(usize, String)> {
+        let (key, mut scoring) = match scoring {
+            Ok(scoring) => scoring,
+            Err(why) => return terms.into_iter().map(|item| (item, why.clone())).collect(),
+        };
+        let term = |item: usize| self.lane(item).term.as_ref().expect("a term's item");
+        let mut left = Vec::new();
+        let mut asked = Vec::new();
+        // Per item, the sum of its records before the first solve.
+        let mut sums = vec![0.0; self.items.len()];
+        for item in terms {
+            let sum = tables[self.items[item]]
+                .as_ref()
+                .map_err(Clone::clone)
+                .and_then(|table| {
+                    let of = term(item);
+                    let scales = of.call.scales.as_ref();
+                    let sum =
+                        of.leaves.as_ref().and(scales).and_then(|scales| {
+                            table.table.start_sum(&scoring, &of.call.start, scales)
+                        });
+                    sum.ok_or_else(|| "a record before the first solve has no term".into())
+                });
+            match sum {
+                Ok(sum) => {
+                    sums[item] = sum;
+                    asked.push(item);
+                }
+                Err(why) => left.push((item, why)),
+            }
+        }
+        let leaves = |item: usize| term(item).leaves.as_ref().expect("an asked item's leaves");
+        if let Some(&first) = asked.first() {
+            let known = scoring.known();
+            for endpoint in 0..known.len() {
+                if known[endpoint] == 0 {
+                    // Where the start has no path, the first read that lacks one records it.
+                    let start = &self.lane(first).start;
+                    Arc::make_mut(&mut scoring).record_path(endpoint, &known, leaves(first), start);
+                }
+            }
+        }
+        let refused = self.run(
+            problem,
+            asked,
+            split,
+            &mut |problem, request, pending| {
+                let mut records = OdeRecords::default();
+                // Subjects with one set of records share its table, as many chains of one do.
+                let (mut place, mut known_bits) = (HashMap::new(), HashMap::new());
+                for &item in pending {
+                    let subject = self.items[item];
+                    let table = tables[subject].as_ref().expect("an asked item's table");
+                    let at = *place.entry(subject).or_insert_with(|| {
+                        *known_bits.entry(&table.bits).or_insert_with(|| {
+                            records.tables.push(Arc::clone(table.table.reads()));
+                            records.tables.len() - 1
+                        })
+                    });
+                    records.table.push(at);
+                    records.leaves.extend_from_slice(leaves(item));
+                    let scales = term(item).call.scales.as_ref();
+                    records
+                        .scales
+                        .extend_from_slice(scales.expect("an asked item's scales"));
+                    records.sums.push(sums[item]);
+                }
+                let backend = &self.batch.backend;
+                let answer = backend.score(problem, &scoring, request, &records)?;
+                let known = scoring.known();
+                let ended = answer
+                    .into_iter()
+                    .zip(pending)
+                    .map(|(score, &item)| match score {
+                        LaneScore::Sum(sum) if sum.is_finite() => Ended::Done(sum),
+                        LaneScore::Sum(_) => Ended::Unfinished("a term is not a finite number"),
+                        LaneScore::NoArm { state, operation } => Ended::NoArm { state, operation },
+                        LaneScore::NoRead { state, endpoint } => {
+                            let scoring = Arc::make_mut(&mut scoring);
+                            if scoring.record_path(endpoint, &known, leaves(item), &state) {
+                                Ended::Again
+                            } else {
+                                Ended::Unfinished("no recorded path of an output")
+                            }
+                        }
+                        LaneScore::Unfinished(why) => Ended::Unfinished(why),
+                    });
+                Ok(ended.collect())
+            },
+            &mut |item, end| outcomes[item] = Some(end.map(Outcome::Score)),
+        );
+        if let Err((items, why)) = refused {
+            left.extend(items.into_iter().map(|item| (item, why.clone())));
+        }
+        let mut scorings = self.batch.scorings.lock().expect("the scorings");
+        if let Some(known) = scorings.iter_mut().find(|known| known.key == key) {
+            known.scoring = scoring;
+        }
+        left
+    }
 }
 
 impl OdeBatch {
@@ -601,15 +1164,27 @@ impl OdeBatch {
         plan: &ExecutableModelPlan,
         solver: &GenericOdeSolverPolicy,
     ) -> std::result::Result<Self, OdeBatchRefusal> {
+        Self::of_order(backend, plan, solver, OdeBatchOrder::Value)
+    }
+
+    /// The batched solves of a pass at `order`.
+    pub fn of_order(
+        backend: Arc<dyn OdeBatchBackend>,
+        plan: &ExecutableModelPlan,
+        solver: &GenericOdeSolverPolicy,
+        order: OdeBatchOrder,
+    ) -> std::result::Result<Self, OdeBatchRefusal> {
         Ok(Self {
             backend,
-            problem: Mutex::new(Arc::new(problem(plan, solver)?)),
+            problem: Mutex::new(Arc::new(problem(plan, solver, order)?)),
+            scorings: Mutex::default(),
         })
     }
 
     /// `work` of every item, in order: `items` names each one's subject among `subjects`, each
-    /// beside the plan its items are evaluated under, and `work` runs that subject's value pass (one [`crate::observation_nll_at_eta`], or one
-    /// simulation) under the plan and the solver policy this batch was made for, on the calling
+    /// beside the plan its items are evaluated under, and `work` runs one pass of that subject at
+    /// the batch's order (one [`crate::observation_nll_at_eta`], one simulation, or one
+    /// second-order pass) under the plan and the solver policy this batch was made for, on the calling
     /// thread. The results are `work`'s own whatever the back end does. A subject with no batched
     /// solve is the engine's, with the refusal as its reason.
     pub fn evaluate<R: Send>(
@@ -621,106 +1196,134 @@ impl OdeBatch {
         let mut clock = std::time::Instant::now();
         let mut lap = || std::mem::replace(&mut clock, std::time::Instant::now()).elapsed();
         let mut problem = self.problem.lock().expect("the batch's problem").clone();
-        let schedules = schedules(subjects);
+        let mut split = mantra_exec::split::Lap::start();
+        let (schedules, placed) = schedules(subjects);
+        let scoring = self.scoring(subjects);
+        split.end("batch: schedules");
         let indices: Vec<usize> = (0..items.len()).collect();
         let captured = mantra_exec::map(mantra_exec::Axis::Point, &indices, |&item| {
             let start = match &schedules[items[item]] {
                 Ok(schedule) => schedule.start,
                 Err(refusal) => return Item::Done(work(item), refusal.to_string()),
             };
-            let (result, left) = under(Active::Capture(problem.clone(), None), || work(item));
-            match left {
-                Some(Active::Capture(_, Some(found)))
-                    if found.time.to_bits() == start.to_bits() =>
-                {
-                    Item::Lane(found)
-                }
+            let capture = Capture {
+                problem: problem.clone(),
+                scoring: scoring.as_ref().ok().map(|(_, scoring)| scoring.clone()),
+                call: None,
+                calls: 0,
+                found: None,
+            };
+            let (result, left) = under(Active::Capture(capture), || work(item));
+            let found = match left {
+                Some(Active::Capture(capture)) => capture.found,
+                _ => unreachable!("the capture in force"),
+            };
+            match found {
+                Some(found) if found.time.to_bits() == start.to_bits() => Item::Lane(found),
                 // Stopped at a solve that is not the schedule's: nothing of that pass is kept.
-                Some(Active::Capture(_, Some(_))) => {
-                    Item::Done(work(item), "the first solve is not the schedule's".into())
-                }
-                _ => Item::Done(result, "the item has no solve of this kind".into()),
+                Some(_) => Item::Done(work(item), "the first solve is not the schedule's".into()),
+                None => Item::Done(result, "the item has no solve of this kind".into()),
             }
         });
         let captured_in = lap();
+        split.end("batch: passes to the first solve");
+        let round = Round {
+            batch: self,
+            subjects,
+            items,
+            schedules: &schedules,
+            captured: &captured,
+        };
         let lanes: Vec<usize> = indices
             .iter()
             .copied()
             .filter(|&item| matches!(captured[item], Item::Lane(_)))
             .collect();
-        let lane = |item: usize| match &captured[item] {
-            Item::Lane(found) => found,
-            Item::Done(..) => unreachable!("a lane's item"),
-        };
-        let mut outcomes: Vec<Option<std::result::Result<Vec<f64>, String>>> =
-            items.iter().map(|_| None).collect();
-        let mut pending = lanes;
-        if let (Some(&first), true) = (pending.first(), problem.arms.is_empty()) {
-            self.record_arm(
-                subjects[items[first]].0,
-                &mut problem,
-                &lane(first).leaves,
-                &lane(first).start,
-            );
+        if let (Some(&first), true) = (lanes.first(), problem.arms.is_empty()) {
+            let lane = round.lane(first);
+            let plan = subjects[items[first]].0;
+            self.record_arm(plan, &mut problem, &lane.leaves, &lane.start);
         }
-        while !pending.is_empty() {
-            let mut request = OdeLanes::default();
-            // Lanes of one schedule share it, whichever subjects or plans they are of.
-            let mut place = BTreeMap::new();
-            for &item in &pending {
-                let schedule = schedules[items[item]].as_ref().expect("a lane's schedule");
-                let at = *place.entry(Arc::as_ptr(schedule)).or_insert_with(|| {
-                    request.schedules.push((**schedule).clone());
-                    request.schedules.len() - 1
+        let mut outcomes: Vec<Option<std::result::Result<Outcome, String>>> =
+            items.iter().map(|_| None).collect();
+        // Why an item that is one observation term is not scored where it is solved.
+        let mut unscored: Vec<Option<String>> = items.iter().map(|_| None).collect();
+        let (terms, mut others): (Vec<usize>, Vec<usize>) = lanes
+            .into_iter()
+            .partition(|&item| round.lane(item).term.is_some());
+        let key = scoring.as_ref().ok().map(|(key, _)| key.clone());
+        let mut tables = Vec::new();
+        if !terms.is_empty() {
+            tables = self.tables(subjects, &schedules, &placed, scoring.as_ref());
+            let left = round.score(
+                &mut problem,
+                scoring,
+                &tables,
+                terms,
+                &mut outcomes,
+                &mut split,
+            );
+            for (item, why) in left {
+                unscored[item] = Some(why);
+                others.push(item);
+            }
+            others.sort_unstable();
+        }
+        let left = round.run(
+            &mut problem,
+            others,
+            &mut split,
+            &mut |problem, request, _| {
+                let answer = self.backend.solve(problem, request)?;
+                let ended = answer.into_iter().map(|solved| match solved.end {
+                    LaneEnd::Done => Ended::Done(solved.states),
+                    LaneEnd::NoArm { state, operation } => Ended::NoArm { state, operation },
+                    LaneEnd::Unfinished(why) => Ended::Unfinished(why),
                 });
-                request.schedule.push(at);
-                request.leaves.extend_from_slice(&lane(item).leaves);
-                request.starts.extend_from_slice(&lane(item).start);
+                Ok(ended.collect())
+            },
+            &mut |item, end| outcomes[item] = Some(end.map(Outcome::States)),
+        );
+        if let Err((left, why)) = left {
+            for item in left {
+                outcomes[item] = Some(Err(why.clone()));
             }
-            let solved = match self.backend.solve(&problem, &request) {
-                Ok(solved) if solved.len() == pending.len() => solved,
-                Ok(_) => {
-                    let why = format!("{} did not answer every lane", self.backend.name());
-                    pending
-                        .iter()
-                        .for_each(|&item| outcomes[item] = Some(Err(why.clone())));
-                    break;
-                }
-                Err(why) => {
-                    pending
-                        .iter()
-                        .for_each(|&item| outcomes[item] = Some(Err(why.clone())));
-                    break;
-                }
-            };
-            let known = problem.arms.len();
-            let mut again = Vec::new();
-            for (&item, solved) in pending.iter().zip(solved) {
-                match solved.end {
-                    LaneEnd::Done => outcomes[item] = Some(Ok(solved.states)),
-                    LaneEnd::Unfinished(why) => outcomes[item] = Some(Err(why.into())),
-                    LaneEnd::NoArm { state, operation } => {
-                        let schedule = schedules[items[item]].as_ref().expect("a lane's schedule");
-                        let leaves = leaves_in(schedule, operation, &lane(item).leaves);
-                        if self.answered(&problem, known, &leaves, &state)
-                            || self.record_arm(
-                                subjects[items[item]].0,
-                                &mut problem,
-                                &leaves,
-                                &state,
-                            )
-                        {
-                            again.push(item);
-                        } else {
-                            outcomes[item] =
-                                Some(Err("no recorded path of the right-hand side".into()));
-                        }
-                    }
-                }
-            }
-            pending = again;
         }
         *self.problem.lock().expect("the batch's problem") = problem.clone();
+        // The first item of each table not yet held against the engine is evaluated by it too.
+        let mut checked = 0;
+        if let Some(key) = &key {
+            let first = first_of_tables(items, &tables, &outcomes);
+            let found = mantra_exec::map(mantra_exec::Axis::Point, &first, |&(item, value)| {
+                let (_, left) = under(Active::Noted(None), || work(item));
+                matches!(left, Some(Active::Noted(Some(noted)))
+                    if noted.to_bits() == value.to_bits())
+            });
+            let mut scorings = self.scorings.lock().expect("the scorings");
+            let known = scorings.iter_mut().find(|known| known.key == *key);
+            let known = known.expect("a scoring given is known");
+            for (&(item, _), is_same) in first.iter().zip(found) {
+                if let Ok(table) = &tables[items[item]] {
+                    // Another batch may have held the same records meanwhile.
+                    let held = known.held.entry(table.bits.clone()).or_insert_with(|| {
+                        checked += 1;
+                        true
+                    });
+                    *held &= is_same;
+                }
+            }
+            for (&subject, outcome) in items.iter().zip(&mut outcomes) {
+                // A batch with no observation term has no tables.
+                if !matches!(outcome, Some(Ok(Outcome::Score(_)))) {
+                    continue;
+                }
+                let table = tables[subject].as_ref().expect("a scored item's table");
+                if known.held.get(&table.bits) == Some(&false) {
+                    *outcome = Some(Err(NOT_HELD.into()));
+                }
+            }
+        }
+        split.end("batch: scores held against the engine");
         let solved_in = lap();
         let passes: Vec<_> = captured
             .into_iter()
@@ -729,9 +1332,26 @@ impl OdeBatch {
             .collect();
         let finished = mantra_exec::map(mantra_exec::Axis::Point, &indices, |&item| {
             let pass = passes[item].lock().expect("one pass an item").take();
-            match pass.expect("one pass an item") {
-                (Item::Done(result, why), _) => (result, Some(why)),
-                (Item::Lane(found), Some(Ok(states))) => {
+            let (captured, outcome) = pass.expect("one pass an item");
+            let found = match captured {
+                Item::Done(result, why) => return (result, Some(why), false),
+                Item::Lane(found) => found,
+            };
+            match outcome {
+                Some(Ok(Outcome::Score(value))) => {
+                    let scored = Scored {
+                        effects: found.term.expect("a scored item's term").call.effects,
+                        value,
+                        taken: false,
+                        more: false,
+                    };
+                    let (result, left) = under(Active::Scored(scored), || work(item));
+                    let whole = matches!(left, Some(Active::Scored(scored))
+                        if scored.taken && !scored.more);
+                    let why = "the item is more than its first observation term";
+                    (result, (!whole).then(|| why.into()), whole)
+                }
+                Some(Ok(Outcome::States(states))) => {
                     let schedule = schedules[items[item]].as_ref().expect("a lane's schedule");
                     let replay = Replay {
                         problem: problem.clone(),
@@ -753,30 +1373,107 @@ impl OdeBatch {
                         },
                         _ => unreachable!("the replay in force"),
                     };
-                    (result, why)
+                    (result, why, false)
                 }
-                (Item::Lane(_), outcome) => {
-                    let why = match outcome {
-                        Some(Err(why)) => why,
-                        _ => "the back end was not asked".into(),
-                    };
-                    (work(item), Some(why))
-                }
+                Some(Err(why)) => (work(item), Some(why), false),
+                None => (work(item), Some("the back end was not asked".into()), false),
             }
         });
-        let mut report = OdeBatchReport::default();
+        split.end("batch: passes over the answers");
+        let mut report = OdeBatchReport {
+            checked,
+            ..OdeBatchReport::default()
+        };
         let results = finished
             .into_iter()
-            .map(|(result, why)| {
+            .zip(unscored)
+            .map(|((result, why, scored), unscored)| {
                 match why {
-                    None => report.solved += 1,
+                    None => {
+                        report.solved += 1;
+                        report.scored += usize::from(scored);
+                        if let Some(why) = unscored {
+                            *report.unscored.entry(why).or_default() += 1;
+                        }
+                    }
                     Some(why) => *report.engine.entry(why).or_default() += 1,
                 }
                 result
             })
             .collect();
         report.seconds = [captured_in, solved_in, lap()].map(|time| time.as_secs_f64());
+        split.end("batch: results");
         (results, report)
+    }
+
+    /// The scoring every one of `subjects`' plans has, or why their records are the engine's.
+    fn scoring(
+        &self,
+        subjects: &[(&ExecutableModelPlan, &SubjectEvents)],
+    ) -> std::result::Result<(Key, Arc<OdeScoring>), String> {
+        let (first, _) = subjects.first().ok_or("there is no subject")?;
+        if self.problem.lock().expect("the batch's problem").order != OdeBatchOrder::Value {
+            return Err("only a value pass is scored".into());
+        }
+        let key = records::key(first)?;
+        let same = mantra_exec::map(mantra_exec::Axis::Subject, subjects, |(plan, _)| {
+            std::ptr::eq(*plan, *first) || records::key(plan).as_ref() == Ok(&key)
+        });
+        if same.contains(&false) {
+            return Err("the subjects' plans have different read-outs or laws".into());
+        }
+        let mut scorings = self.scorings.lock().expect("the scorings");
+        if let Some(known) = scorings.iter().find(|known| known.key == key) {
+            return Ok((key, Arc::clone(&known.scoring)));
+        }
+        let scoring = Arc::new(records::scoring(first)?);
+        scorings.push(Known {
+            key: key.clone(),
+            scoring: Arc::clone(&scoring),
+            held: HashMap::new(),
+        });
+        Ok((key, scoring))
+    }
+
+    /// Each subject's table under `scoring`, or why its records are the engine's to score.
+    fn tables(
+        &self,
+        subjects: &[(&ExecutableModelPlan, &SubjectEvents)],
+        schedules: &[std::result::Result<Arc<OdeSchedule>, OdeBatchRefusal>],
+        placed: &[Placed],
+        scoring: std::result::Result<&(Key, Arc<OdeScoring>), &String>,
+    ) -> Vec<std::result::Result<BatchTable, String>> {
+        let (key, scoring) = match scoring {
+            Ok(scoring) => scoring,
+            Err(why) => return subjects.iter().map(|_| Err(why.clone())).collect(),
+        };
+        let indices: Vec<usize> = (0..subjects.len()).collect();
+        let found = mantra_exec::map(mantra_exec::Axis::Subject, &indices, |&at| {
+            let schedule = schedules[at].as_ref().map_err(ToString::to_string)?;
+            let ((plan, subject), placed) = (subjects[at], &placed[at]);
+            let table = records::table(plan, subject, scoring, &placed.rows, &placed.steps)?;
+            let bits = table.bits(schedule);
+            Ok(BatchTable {
+                table,
+                bits,
+                is_held: false,
+            })
+        });
+        let scorings = self.scorings.lock().expect("the scorings");
+        let known = scorings.iter().find(|known| known.key == *key);
+        let known = known.expect("a scoring given is known");
+        let marked = found
+            .into_iter()
+            .map(|found: std::result::Result<_, String>| {
+                let mut table = found?;
+                match known.held.get(&table.bits) {
+                    Some(false) => return Err(NOT_HELD.into()),
+                    Some(true) => table.is_held = true,
+                    None => {}
+                }
+                Ok(table)
+            });
+        marked.collect()
     }
 
     /// Whether an arm recorded since the back end was asked answers at `state`.
@@ -804,9 +1501,14 @@ impl OdeBatch {
             return false;
         };
         let inputs = arm_inputs(problem, leaves, state);
-        let (fixed, rest) = inputs.split_at(fixed.len());
+        let (fixed, rest) = inputs.split_at(fixed.len() * problem.entries);
         let (random, state) = rest.split_at(problem.leaves - fixed.len());
-        let recorded = plan.ode_tape_record(0, fixed, random, state);
+        let recorded = match problem.order {
+            OdeBatchOrder::Value => plan.ode_tape_record(0, fixed, random, state),
+            OdeBatchOrder::Second { width } => {
+                plan.ode_tape_record_second_order(width, fixed, random, state)
+            }
+        };
         match recorded {
             // A recording that does not answer where it was made would be asked for forever.
             Ok((arm, _)) if problem.arms.len() < MAX_ARMS && answers(&arm, &inputs) => {
@@ -825,27 +1527,31 @@ fn answers(arm: &ScalarProgram, inputs: &[f64]) -> bool {
 
 /// An arm's inputs: the leaves, then the states in the tape's order.
 fn arm_inputs(problem: &OdeBatchProblem, leaves: &[f64], state: &[f64]) -> Vec<f64> {
-    let states = problem.state_compartments.iter().map(|&at| state[at]);
-    leaves.iter().copied().chain(states).collect()
+    let entries = problem.entries;
+    let states = problem.state_compartments.iter();
+    let states = states.flat_map(|&at| &state[at * entries..(at + 1) * entries]);
+    leaves.iter().chain(states).copied().collect()
 }
 
 /// A lane's leaves in `operation` of its schedule, from those of its first solve.
-fn leaves_in(schedule: &OdeSchedule, operation: usize, first: &[f64]) -> Vec<f64> {
+fn leaves_in(schedule: &OdeSchedule, operation: usize, first: &[f64], entries: usize) -> Vec<f64> {
     let mut leaves = first.to_vec();
     for operation in &schedule.operations[..operation] {
         if let OdeOperation::Leaf { leaf, value } = *operation {
-            leaves[leaf] = value;
+            leaves[leaf * entries] = value;
         }
     }
     leaves
 }
 
+type BatchKey = (TapeIdentity, GenericOdeSolverPolicy, OdeBatchOrder);
+
 /// A back end installed for the work of a run, with what it was asked and did. Reached as task
 /// context, so the work's own code names no device.
 pub struct Installed {
     backend: Arc<dyn OdeBatchBackend>,
-    /// One batch per right-hand side and solver options: their arms are kept across calls.
-    batches: Mutex<Vec<(TapeIdentity, GenericOdeSolverPolicy, Arc<OdeBatch>)>>,
+    /// One batch per right-hand side, solver options and order: their arms are kept across calls.
+    batches: Mutex<Vec<(BatchKey, Arc<OdeBatch>)>>,
     report: Mutex<OdeBatchReport>,
 }
 
@@ -881,8 +1587,9 @@ impl Installed {
         &self,
         plan: &ExecutableModelPlan,
         solver: &GenericOdeSolverPolicy,
+        order: OdeBatchOrder,
     ) -> Result<Arc<OdeBatch>> {
-        self.batch(plan, solver).map_err(|refusal| {
+        self.batch(plan, solver, order).map_err(|refusal| {
             MantraError::Unsupported(format!(
                 "{} does not run this model: {refusal}",
                 self.name()
@@ -894,24 +1601,26 @@ impl Installed {
         &self,
         plan: &ExecutableModelPlan,
         solver: &GenericOdeSolverPolicy,
+        order: OdeBatchOrder,
     ) -> std::result::Result<Arc<OdeBatch>, OdeBatchRefusal> {
-        let tape = plan.ode_tape_identity();
+        let key = plan.ode_tape_identity().map(|tape| (tape, *solver, order));
         let mut batches = self.batches.lock().expect("the batches");
         let known = batches
             .iter()
-            .find(|(identity, policy, _)| Some(*identity) == tape && policy == solver);
-        if let Some((_, _, batch)) = known {
+            .find(|(known, _)| Some(known) == key.as_ref());
+        if let Some((_, batch)) = known {
             return Ok(Arc::clone(batch));
         }
-        let batch = Arc::new(OdeBatch::new(Arc::clone(&self.backend), plan, solver)?);
-        if let Some(tape) = tape {
-            batches.push((tape, *solver, Arc::clone(&batch)));
+        let backend = Arc::clone(&self.backend);
+        let batch = Arc::new(OdeBatch::of_order(backend, plan, solver, order)?);
+        if let Some(key) = key {
+            batches.push((key, Arc::clone(&batch)));
         }
         Ok(batch)
     }
 }
 
-/// `work` of every item in order (see [`OdeBatch::evaluate`]), at the back end of the run where
+/// `work` of every item, a value pass each, in order (see [`OdeBatch::evaluate`]), at the back end of the run where
 /// one is installed and otherwise on the threads of the current region. A plan the installed
 /// back end has no form of is refused by name, never run elsewhere in silence.
 pub fn batched<R: Send>(
@@ -921,24 +1630,71 @@ pub fn batched<R: Send>(
     items: &[usize],
     work: impl Fn(usize) -> R + Sync + Send,
 ) -> Result<Vec<R>> {
+    batched_of_order(axis, solver, OdeBatchOrder::Value, subjects, items, work)
+}
+
+/// [`batched`] of passes at `order`.
+pub fn batched_of_order<R: Send>(
+    axis: impl Into<mantra_exec::Axes>,
+    solver: &GenericOdeSolverPolicy,
+    order: OdeBatchOrder,
+    subjects: &[(&ExecutableModelPlan, &SubjectEvents)],
+    items: &[usize],
+    work: impl Fn(usize) -> R + Sync + Send,
+) -> Result<Vec<R>> {
     let installed = mantra_exec::context::<Installed>();
     let (Some(installed), Some((plan, _))) = (installed, subjects.first()) else {
         let indices: Vec<usize> = (0..items.len()).collect();
         return Ok(mantra_exec::map(axis, &indices, |&item| work(item)));
     };
-    let batch = installed.taken(plan, solver)?;
-    let (results, report) = batch.evaluate(subjects, items, work);
-    installed.report.lock().expect("the report").add(&report);
+    let batch = installed.taken(plan, solver, order)?;
+    // A second-order lane's states are many numbers, and every lane's are held until its item is
+    // evaluated: the items go in turns that hold a bounded count. A value batch goes whole.
+    let turn = match order {
+        OdeBatchOrder::Value => items.len(),
+        OdeBatchOrder::Second { .. } => {
+            let problem = batch.problem.lock().expect("the batch's problem").clone();
+            let times = subjects.iter().map(|(_, subject)| subject.events.len());
+            let longest = times.max().unwrap_or(0) + 1;
+            NUMBERS_HELD / (longest * problem.compartments * problem.entries)
+        }
+    };
+    let mut results = Vec::with_capacity(items.len());
+    for (at, turn_items) in items.chunks(turn.max(1)).enumerate() {
+        let from = at * turn.max(1);
+        let (found, report) = batch.evaluate(subjects, turn_items, |item| work(from + item));
+        installed.report.lock().expect("the report").add(&report);
+        results.extend(found);
+    }
     Ok(results)
 }
 
 /// Refuses by name a plan or solver the installed back end has no form of, before any work: what
 /// [`batched`] would say at its first batch. Nothing is refused where none is installed.
 pub fn check(plan: &ExecutableModelPlan, solver: &GenericOdeSolverPolicy) -> Result<()> {
+    check_of_order(plan, solver, OdeBatchOrder::Value)
+}
+
+/// [`check`] of passes at `order`: what [`batched_of_order`] would say.
+pub fn check_of_order(
+    plan: &ExecutableModelPlan,
+    solver: &GenericOdeSolverPolicy,
+    order: OdeBatchOrder,
+) -> Result<()> {
     match mantra_exec::context::<Installed>() {
-        Some(installed) => installed.taken(plan, solver).map(|_| ()),
+        Some(installed) => installed.taken(plan, solver, order).map(|_| ()),
         None => Ok(()),
     }
+}
+
+/// Whether a back end is installed for the running work and has a form of `plan`'s passes at
+/// `order`: for a step that is batched where it can be, in a run whose batches are others.
+pub fn takes(
+    plan: &ExecutableModelPlan,
+    solver: &GenericOdeSolverPolicy,
+    order: OdeBatchOrder,
+) -> bool {
+    is_installed() && check_of_order(plan, solver, order).is_ok()
 }
 
 /// Whether a back end is installed for the running work.

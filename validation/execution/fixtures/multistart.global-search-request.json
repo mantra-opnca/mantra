@@ -1,0 +1,42 @@
+{
+  "schema_version": "mantra.global-search-request/v1alpha1",
+  "algorithm": {
+    "kind": "multistart",
+    "starts": 12,
+    "include_package_start": true,
+    "same_optimum_radius": 0.001
+  },
+  "coordinates": [
+    {
+      "label": "log_KIN",
+      "range": {
+        "offset": [
+          -1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "label": "log_IC50",
+      "range": {
+        "offset": [
+          -3.0,
+          3.0
+        ]
+      }
+    }
+  ],
+  "held": "package_values",
+  "box_policy": {
+    "kind": "reflect"
+  },
+  "budget": {
+    "evaluations": 13
+  },
+  "seed": 485,
+  "polish": {
+    "optimizer": "rtr",
+    "representatives": 1,
+    "alternative_optimum_tolerance": 0.01
+  }
+}

@@ -55,6 +55,10 @@ fn function(function: HostFunction, x: &str) -> Result<String, EmitRefusal> {
         (OuterRule::Abs, 1) => format!("m_sign({x})"),
         (OuterRule::Special(SpecialUnary::Log1p), 0) => format!("m_log1p_rule({x})"),
         (OuterRule::Special(SpecialUnary::Log1p), 1) => format!("m_log1p_slope({x})"),
+        (OuterRule::Special(SpecialUnary::Erf), 0) => format!("m_erf({x})"),
+        (OuterRule::Special(SpecialUnary::Erf), 1) => format!("m_erf_slope({x})"),
+        (OuterRule::Special(SpecialUnary::LogNdtr), 0) => format!("m_ln_ndtr({x})"),
+        (OuterRule::Special(SpecialUnary::LogNdtr), 1) => format!("m_ln_ndtr_slope({x})"),
         (OuterRule::Special(SpecialUnary::Expm1), 0) => format!("m_expm1({x})"),
         (OuterRule::Special(SpecialUnary::Expm1), 1) => format!("m_exp({x})"),
         (OuterRule::Special(SpecialUnary::Tanh), 0) => format!("m_tanh({x})"),
@@ -74,7 +78,12 @@ fn defined(test: HostTest, rule: OuterRule, x: &str) -> Result<String, EmitRefus
         OuterRule::Special(SpecialUnary::Log1p) => format!("!({x}<=-1.0)"),
         OuterRule::Abs
         | OuterRule::Special(
-            SpecialUnary::Expm1 | SpecialUnary::Tanh | SpecialUnary::Softplus | SpecialUnary::Expit,
+            SpecialUnary::Expm1
+            | SpecialUnary::Erf
+            | SpecialUnary::LogNdtr
+            | SpecialUnary::Tanh
+            | SpecialUnary::Softplus
+            | SpecialUnary::Expit,
         ) => "1".into(),
         _ => return Err(EmitRefusal::Test(test)),
     })

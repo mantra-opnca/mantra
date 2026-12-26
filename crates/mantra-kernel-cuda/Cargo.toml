@@ -20,6 +20,8 @@ libloading = "0.9"
 [dev-dependencies]
 mantra-data = { path = "../mantra-data" }
 mantra-fit = { path = "../mantra-fit" }
+mantra-information = { path = "../mantra-information" }
+mantra-kernel-jit = { path = "../mantra-kernel-jit" }
 serde_json.workspace = true
 mantra-qsp = { path = "../mantra-qsp" }
 mantra-postre = { path = "../mantra-postre" }

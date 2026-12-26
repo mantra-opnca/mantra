@@ -53,15 +53,18 @@ use crate::population_conditional_nll_closure::{
     OmegaPrecomputedDerivatives, SubjectJointBlocks,
 };
 use crate::{InformationKind, InformationMatrix};
-use mantra_data::SegmentedPopulation;
+use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::chain_diagnostics::{batch_means_error, split_r_hat};
 use mantra_engine::conditional_sampler::{
-    subject_whitening, ConditionalChain, KernelCounts, SweepKey, SweepSettings,
+    subject_whitening, sweep_together, ChainOfSubject, ConditionalChain, KernelCounts, SweepKey,
+    SweepSettings,
 };
+use mantra_engine::ode_batch::{self, OdeBatchOrder};
+use mantra_engine::prior_whitening::PriorWhitening;
 use mantra_engine::solve_cholesky_forward_substitution;
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -418,6 +421,287 @@ impl HeldEffects {
     }
 }
 
+const WHAT: &str = "the Louis information (issue #54)";
+
+/// A draw's complete-data gradient and Hessian over the closures' theta.
+type Derivatives = (Vec<f64>, Vec<Vec<f64>>);
+
+/// Draws whose blocks are taken together: enough to fill a back end's batch, few enough to hold.
+const SCORED_TOGETHER: usize = 1 << 15;
+
+impl ChainTerms {
+    fn new(k: usize) -> Self {
+        Self {
+            gradient: vec![0.0; k],
+            hessian: vec![vec![0.0; k]; k],
+            outer: vec![vec![0.0; k]; k],
+        }
+    }
+
+    fn add(&mut self, (gradient, hessian): &Derivatives) {
+        for a in 0..gradient.len() {
+            self.gradient[a] += gradient[a];
+            for b in 0..gradient.len() {
+                self.hessian[a][b] += hessian[a][b];
+                self.outer[a][b] += gradient[a] * gradient[b];
+            }
+        }
+    }
+}
+
+/// One chain's kept draws: each effect's values, and the sums over their blocks.
+struct Kept {
+    series: Vec<Vec<f64>>,
+    sums: ChainTerms,
+}
+
+/// The draws of every subject's chains and what is summed over them.
+struct Draws<'a> {
+    model: &'a ExecutableModelPlan,
+    population: &'a SegmentedPopulation,
+    centering: &'a LatentCentering,
+    request: &'a LouisRequest,
+    solver: GenericOdeSolverPolicy,
+    whitening: PriorWhitening,
+    lower: Vec<Vec<f64>>,
+    precomputed: OmegaPrecomputedDerivatives,
+    held: Option<HeldEffects>,
+    k: usize,
+}
+
+impl Draws<'_> {
+    fn named(&self, subject: &SubjectEvents, error: MantraError) -> MantraError {
+        MantraError::Numerical(format!("{WHAT}: subject {}: {error}", subject.subject.0))
+    }
+
+    /// The plan bound to `subject`'s covariates, where it reads any.
+    fn bound(&self, subject: &SubjectEvents) -> Result<Option<ExecutableModelPlan>> {
+        mantra_engine::covariates::bind_subject_covariates(self.model, subject)
+            .map_err(|error| self.named(subject, error))
+    }
+
+    fn start(
+        &self,
+        plan: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+    ) -> Result<ConditionalChain> {
+        let origin = vec![0.0; self.lower.len()];
+        ConditionalChain::start(plan, subject, &self.whitening, origin, self.solver)
+            .map_err(|error| self.named(subject, error))
+    }
+
+    fn sweeps(&self) -> usize {
+        self.request.burn_in_sweeps + self.request.draws
+    }
+
+    fn settings(&self, sweep: usize) -> SweepSettings {
+        SweepSettings {
+            adapt: sweep < self.request.burn_in_sweeps,
+            ..self.request.sweep
+        }
+    }
+
+    fn key(&self, sweep: usize, chain: usize) -> SweepKey<'static> {
+        SweepKey {
+            seed: self.request.seed,
+            run: STREAM_RUN,
+            iteration: sweep,
+            chain,
+        }
+    }
+
+    fn kept(&self) -> Kept {
+        Kept {
+            series: vec![Vec::with_capacity(self.request.draws); self.lower.len()],
+            sums: ChainTerms::new(self.k),
+        }
+    }
+
+    fn keep(&self, chain: &ConditionalChain, kept: &mut Kept) {
+        for (series, eta) in kept.series.iter_mut().zip(chain.eta(&self.whitening)) {
+            series.push(eta);
+        }
+    }
+
+    /// The complete-data derivatives of subject `i` at a chain's whitened state `z`.
+    fn derivatives(
+        &self,
+        i: usize,
+        plan: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        z: &[f64],
+    ) -> Result<Derivatives> {
+        let (precomputed, solver) = (&self.precomputed, self.solver);
+        match &self.held {
+            // The chain's whitened state is the moving basis' latent vector here
+            // ([`frem_scope`]), and its blocks carry the covariate term.
+            Some(held) => {
+                let blocks = subject_moving_joint_blocks_at(plan, subject, z, precomputed, solver)
+                    .map_err(|error| self.named(subject, error))?;
+                held.apply(i, self.centering, z, &blocks)
+            }
+            None => {
+                let eta = self.whitening.latent(z);
+                let blocks =
+                    subject_whitened_joint_blocks_at(plan, subject, &eta, precomputed, solver)
+                        .map_err(|error| self.named(subject, error))?;
+                self.centering.apply(i, &self.lower, &blocks)
+            }
+        }
+    }
+
+    /// One subject's terms from its chains, in order.
+    fn terms(&self, chains: Vec<(ConditionalChain, Kept)>) -> SubjectTerms {
+        let mut found = SubjectTerms {
+            chains: Vec::with_capacity(chains.len()),
+            proposals: [KernelCounts::default(); 3],
+            first_failure: None,
+            r_hat: Vec::new(),
+            effective: Vec::new(),
+        };
+        // Per effect, per chain, the kept draws: what the chain diagnostics read.
+        let mut series = vec![Vec::with_capacity(chains.len()); self.lower.len()];
+        for (chain, kept) in chains {
+            for kernel in 0..3 {
+                found.proposals[kernel].add(&chain.counts[kernel]);
+            }
+            if found.first_failure.is_none() {
+                found.first_failure = chain.first_failure;
+            }
+            for (effect, of_chain) in series.iter_mut().zip(kept.series) {
+                effect.push(of_chain);
+            }
+            found.chains.push(kept.sums);
+        }
+        let batches = (self.request.draws / 25).clamp(2, 20);
+        for effect in &series {
+            found.r_hat.push(split_r_hat(effect));
+            found
+                .effective
+                .push(batch_means_error(effect, batches).map(|(_, effective)| effective));
+        }
+        found
+    }
+
+    /// Every subject's terms, a subject at a time.
+    fn by_subject(&self) -> Result<Vec<SubjectTerms>> {
+        let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
+        mantra_exec::try_map(Axis::Subject, &indices, |&i| {
+            let subject = &self.population.subjects[i];
+            let bound = self.bound(subject)?;
+            let plan = bound.as_ref().unwrap_or(self.model);
+            let mut chains = Vec::with_capacity(self.request.chains);
+            for index in 0..self.request.chains {
+                let mut chain = self.start(plan, subject)?;
+                let mut kept = self.kept();
+                for sweep in 0..self.sweeps() {
+                    let key = self.key(sweep, index);
+                    let settings = self.settings(sweep);
+                    chain.sweep(plan, subject, &self.whitening, key, &settings, self.solver);
+                    if sweep >= self.request.burn_in_sweeps {
+                        self.keep(&chain, &mut kept);
+                        kept.sums
+                            .add(&self.derivatives(i, plan, subject, &chain.z)?);
+                    }
+                }
+                chains.push((chain, kept));
+            }
+            Ok(self.terms(chains))
+        })
+    }
+
+    /// [`Self::by_subject`] with every chain's proposals, and every kept draw's blocks, evaluated
+    /// together at the back end of the run (issue #480). No chain reads a block, so the chains run
+    /// on while their draws wait to be scored. The same terms, and the same error where one fails:
+    /// the lowest subject's first, in its chains' order.
+    fn together(&self) -> Result<Vec<SubjectTerms>> {
+        let order = OdeBatchOrder::joint(self.model);
+        ode_batch::check(self.model, &self.solver)?;
+        ode_batch::check_of_order(self.model, &self.solver, order)?;
+        let subjects = &self.population.subjects;
+        let bound = mantra_exec::try_map(Axis::Subject, subjects, |subject| self.bound(subject));
+        // A subject that cannot be bound or started fails the evaluation, after any failure of a
+        // lower subject: the subjects in turn end in that error, and give no result.
+        let bound = match bound {
+            Ok(bound) => bound,
+            Err(_) => return self.by_subject(),
+        };
+        let plans: Vec<(&ExecutableModelPlan, &SubjectEvents)> = bound
+            .iter()
+            .zip(subjects)
+            .map(|(bound, subject)| (bound.as_ref().unwrap_or(self.model), subject))
+            .collect();
+        let owners: Vec<(usize, usize)> = (0..subjects.len())
+            .flat_map(|i| (0..self.request.chains).map(move |index| (i, index)))
+            .collect();
+        let started = mantra_exec::try_map(Axis::Point, &owners, |&(i, _)| {
+            let (plan, subject) = plans[i];
+            self.start(plan, subject)
+        });
+        let Ok(mut chains) = started else {
+            return self.by_subject();
+        };
+        let mut kept: Vec<Kept> = owners.iter().map(|_| self.kept()).collect();
+        // The kept draws not scored yet, each with its chain.
+        let mut waiting: Vec<(usize, Vec<f64>)> = Vec::new();
+        // The first failure of the lowest chain, which is the first of the lowest subject.
+        let mut failed: Option<(usize, MantraError)> = None;
+        for sweep in 0..self.sweeps() {
+            let mut lanes: Vec<ChainOfSubject<'_>> = chains
+                .iter_mut()
+                .zip(&owners)
+                .map(|(chain, &(i, index))| ChainOfSubject {
+                    model: plans[i].0,
+                    subject: plans[i].1,
+                    key: self.key(sweep, index),
+                    chain,
+                })
+                .collect();
+            sweep_together(
+                &mut lanes,
+                &self.whitening,
+                &self.settings(sweep),
+                self.solver,
+            )?;
+            if sweep < self.request.burn_in_sweeps {
+                continue;
+            }
+            for (at, (chain, kept)) in chains.iter().zip(&mut kept).enumerate() {
+                self.keep(chain, kept);
+                waiting.push((at, chain.z.clone()));
+            }
+            if waiting.len() < SCORED_TOGETHER && sweep + 1 < self.sweeps() {
+                continue;
+            }
+            let items: Vec<usize> = waiting.iter().map(|(at, _)| owners[*at].0).collect();
+            let axis = Axis::Point;
+            let scored =
+                ode_batch::batched_of_order(axis, &self.solver, order, &plans, &items, |item| {
+                    let i = items[item];
+                    self.derivatives(i, plans[i].0, plans[i].1, &waiting[item].1)
+                })?;
+            for ((at, _), scored) in waiting.drain(..).zip(scored) {
+                match scored {
+                    Ok(derivatives) => kept[at].sums.add(&derivatives),
+                    // A chain's draws are in their order here, so its first failure is kept.
+                    Err(error) if failed.as_ref().is_none_or(|(lowest, _)| at < *lowest) => {
+                        failed = Some((at, error));
+                    }
+                    Err(_) => {}
+                }
+            }
+        }
+        if let Some((_, error)) = failed {
+            return Err(error);
+        }
+        let mut chains = chains.into_iter().zip(kept);
+        Ok(subjects
+            .iter()
+            .map(|_| self.terms(chains.by_ref().take(self.request.chains).collect()))
+            .collect())
+    }
+}
+
 /// Whether `model` is a FREM plan this identity covers (issue #213), refusing by name the ones
 /// it does not.
 ///
@@ -480,7 +764,6 @@ fn evaluate(
     centering: &LatentCentering,
     request: &LouisRequest,
 ) -> Result<LouisInformation> {
-    const WHAT: &str = "the Louis information (issue #54)";
     mantra_engine::reject_population_mixture_for_fitting(model, WHAT)?;
     mantra_engine::reject_occasion_level_random_effects(model, WHAT)?;
     mantra_engine::reject_group_level_random_effects(model, WHAT)?;
@@ -489,7 +772,6 @@ fn evaluate(
     let k = parameters.len();
     let whitening = subject_whitening(model)?;
     let lower = model.omega_lower()?.to_vec();
-    let q = lower.len();
     let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
     let frem = frem_scope(model, &precomputed)?;
     let held = if frem {
@@ -497,106 +779,24 @@ fn evaluate(
     } else {
         None
     };
-    let solver = policy.generic_ode_solver;
     let chains = request.chains;
-    let indices: Vec<usize> = (0..population.subjects.len()).collect();
-
-    let terms = mantra_exec::try_map(Axis::Subject, &indices, |&i| -> Result<SubjectTerms> {
-        let subject = &population.subjects[i];
-        let name = |error: MantraError| {
-            MantraError::Numerical(format!("{WHAT}: subject {}: {error}", subject.subject.0))
-        };
-        let bound =
-            mantra_engine::covariates::bind_subject_covariates(model, subject).map_err(name)?;
-        let plan = bound.as_ref().unwrap_or(model);
-        let mut found = SubjectTerms {
-            chains: Vec::with_capacity(chains),
-            proposals: [KernelCounts::default(); 3],
-            first_failure: None,
-            r_hat: Vec::new(),
-            effective: Vec::new(),
-        };
-        // Per effect, per chain, the kept draws: what the chain diagnostics read.
-        let mut series = vec![vec![Vec::with_capacity(request.draws); chains]; q];
-        for chain_index in 0..chains {
-            let mut chain =
-                ConditionalChain::start(plan, subject, &whitening, vec![0.0; q], solver)
-                    .map_err(name)?;
-            let mut sums = ChainTerms {
-                gradient: vec![0.0; k],
-                hessian: vec![vec![0.0; k]; k],
-                outer: vec![vec![0.0; k]; k],
-            };
-            for sweep in 0..request.burn_in_sweeps + request.draws {
-                let settings = SweepSettings {
-                    adapt: sweep < request.burn_in_sweeps,
-                    ..request.sweep
-                };
-                let key = SweepKey {
-                    seed: request.seed,
-                    run: STREAM_RUN,
-                    iteration: sweep,
-                    chain: chain_index,
-                };
-                chain.sweep(plan, subject, &whitening, key, &settings, solver);
-                if sweep < request.burn_in_sweeps {
-                    continue;
-                }
-                let eta = chain.eta(&whitening);
-                for j in 0..q {
-                    series[j][chain_index].push(eta[j]);
-                }
-                let (gradient, hessian) = match &held {
-                    // The chain's whitened state is the moving basis' latent vector here
-                    // ([`frem_scope`]), and its blocks carry the covariate term.
-                    Some(held) => {
-                        let blocks = subject_moving_joint_blocks_at(
-                            plan,
-                            subject,
-                            &chain.z,
-                            &precomputed,
-                            solver,
-                        )
-                        .map_err(name)?;
-                        held.apply(i, centering, &chain.z, &blocks)?
-                    }
-                    None => {
-                        let blocks = subject_whitened_joint_blocks_at(
-                            plan,
-                            subject,
-                            &eta,
-                            &precomputed,
-                            solver,
-                        )
-                        .map_err(name)?;
-                        centering.apply(i, &lower, &blocks)?
-                    }
-                };
-                for a in 0..k {
-                    sums.gradient[a] += gradient[a];
-                    for b in 0..k {
-                        sums.hessian[a][b] += hessian[a][b];
-                        sums.outer[a][b] += gradient[a] * gradient[b];
-                    }
-                }
-            }
-            for kernel in 0..3 {
-                found.proposals[kernel].add(&chain.counts[kernel]);
-            }
-            if found.first_failure.is_none() {
-                found.first_failure.clone_from(&chain.first_failure);
-            }
-            found.chains.push(sums);
-        }
-        let batches = (request.draws / 25).clamp(2, 20);
-        for effect in &series {
-            found.r_hat.push(split_r_hat(effect));
-            found
-                .effective
-                .push(batch_means_error(effect, batches).map(|(_, effective)| effective));
-        }
-        Ok(found)
-    })?;
+    let sampled = Draws {
+        model,
+        population,
+        centering,
+        request,
+        solver: policy.generic_ode_solver,
+        whitening,
+        lower,
+        precomputed,
+        held,
+        k,
+    };
+    let terms = if ode_batch::is_installed() {
+        sampled.together()?
+    } else {
+        sampled.by_subject()?
+    };
 
     // The pooled estimate over every chain's draws, and each chain's own for the error.
     let order = policy.execution.reduction();

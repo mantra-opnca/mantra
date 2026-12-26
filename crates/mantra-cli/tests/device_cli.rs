@@ -25,6 +25,7 @@ fn a_command_with_no_batch_refuses_the_device_by_name() {
     for args in [
         vec!["--device", "cuda", "inspect-model", MODEL],
         vec!["--device", "cuda", "fit", MODEL, EVENTS],
+        vec!["--device", "cuda", "information", MODEL, EVENTS],
         vec![
             "--device",
             "cuda",

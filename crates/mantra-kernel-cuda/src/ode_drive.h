@@ -13,8 +13,12 @@
  *   double atol_of(int i)
  *
  * A lane that ends in anything but DONE has no result here: the engine runs it and says why.
+ *
+ * With SCORE defined, a lane's records are scored where it reaches them (`records.h`) and no state is
+ * written.
  */
-enum { RUNNING = 0, DONE = 1, NO_ARM = 2, STEP_BUDGET = 3, STEP_SIZE = 4, REJECTIONS = 5, NOT_FINITE = 6 };
+enum { RUNNING = 0, DONE = 1, NO_ARM = 2, STEP_BUDGET = 3, STEP_SIZE = 4, REJECTIONS = 5, NOT_FINITE = 6,
+       NO_READ = 7, NO_TERM = 8 };
 enum { SOLVE = 0, JUMP = 1, RATE = 2, LEAF = 3 };
 
 /* A subject's operations: `kind`, the compartment, leaf or first target, the target count, the
@@ -27,6 +31,13 @@ typedef struct {
     int op, next_target, accepted, rejected, rejects_left, status;
     char started, first_stage_held, in_step, rejected_here;
 } LaneState;
+
+#ifdef SCORE
+#include_records
+#define SCORE_ARGUMENT , const Records *records
+#else
+#define SCORE_ARGUMENT
+#endif
 
 FN double m_max(double a, double b) { return a > b ? a : (b == b ? b : a); }
 FN double m_min(double a, double b) { return a < b ? a : (b == b ? b : a); }
@@ -77,7 +88,7 @@ FN int starting_step(const double *leaf, int stride, const double *rates, const 
  * inflow rates between launches (2 W + N numbers), `out` the state at every target; all strided by
  * lanes. */
 FN void advance(LaneState *lane, const Op *ops, int op_count, const double *times, double *leaf,
-                int stride, double *saved, double *out, int attempts) {
+                int stride, double *saved, double *out, int attempts SCORE_ARGUMENT) {
     LaneState s = *lane;
     double y[W], point[W], k[S][W], rates[N];
     int i, stage;
@@ -86,6 +97,12 @@ FN void advance(LaneState *lane, const Op *ops, int op_count, const double *time
     while (s.status == RUNNING) {
         Op op;
         double stop, landing, min_h, norm, factor, sum, next, end;
+#ifdef SCORE
+        if (!s.started) {
+            s.status = score_reads(records, BEFORE, s.op, y);
+            if (s.status != RUNNING) break;
+        }
+#endif
         if (s.op == op_count) { s.status = DONE; break; }
         op = ops[s.op];
         if (op.kind == JUMP) {
@@ -170,6 +187,19 @@ FN void advance(LaneState *lane, const Op *ops, int op_count, const double *time
         end = s.h == landing - s.t ? landing : s.t + s.h;
         while (s.next_target < op.count && times[op.at + s.next_target] <= end) {
             double target = times[op.at + s.next_target];
+#ifdef SCORE
+            double inside[W];
+            const double *reached = point;
+            if (CONTINUOUS && target != end) {
+                interpolate((target - s.t) / s.h, s.h, y, k, inside);
+                reached = inside;
+            }
+            s.status = score_reads(records, TARGET, op.at + s.next_target, reached);
+            if (s.status != RUNNING) {
+                for (i = 0; i < W; i++) y[i] = reached[i];
+                break;
+            }
+#else
             double *into = out + (long long)(op.at + s.next_target) * W * stride;
             if (CONTINUOUS && target != end) {
                 double inside[W];
@@ -178,8 +208,10 @@ FN void advance(LaneState *lane, const Op *ops, int op_count, const double *time
             } else {
                 for (i = 0; i < W; i++) into[(long long)i * stride] = point[i];
             }
+#endif
             s.next_target++;
         }
+        if (s.status != RUNNING) break;
         for (i = 0; i < W; i++) {
             y[i] = point[i];
             if (SAME_AS_LAST) k[0][i] = k[S - 1][i];
@@ -197,6 +229,7 @@ FN void advance(LaneState *lane, const Op *ops, int op_count, const double *time
 
 /* The arrays of a launch: `solve_lane` is one lane's part of it. `ranges` holds a schedule's first
  * operation, operation count and first time. */
+#ifndef SCORE
 FN void solve_lane(int lane, LaneState *states, const Op *ops, const int *ranges, const double *times,
                    const int *schedule, double *leaf, double *saved, double *out, int stride,
                    int attempts) {
@@ -204,3 +237,22 @@ FN void solve_lane(int lane, LaneState *states, const Op *ops, const int *ranges
     advance(states + lane, ops + range[0], range[1], times + range[2], leaf + lane, stride, saved + lane,
             out + lane, attempts);
 }
+#else
+/* The same with the lanes' records: `read_ranges` holds a table's first record and record count. */
+FN void score_lane(int lane, LaneState *states, const Op *ops, const int *ranges, const double *times,
+                   const int *schedule, double *leaf, double *saved, const Read *reads,
+                   const int *read_ranges, const int *table, const double *read_leaf,
+                   const double *scales, double *sums, int *next, int stride, int attempts) {
+    const int *range = ranges + 3 * schedule[lane], *of = read_ranges + 2 * table[lane];
+    Records records;
+    records.reads = reads + of[0];
+    records.count = of[1];
+    records.stride = stride;
+    records.leaf = read_leaf + lane;
+    records.scales = scales + lane;
+    records.sum = sums + lane;
+    records.next = next + lane;
+    advance(states + lane, ops + range[0], range[1], times + range[2], leaf + lane, stride, saved + lane,
+            0, attempts, &records);
+}
+#endif

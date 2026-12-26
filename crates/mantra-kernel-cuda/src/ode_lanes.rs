@@ -1,6 +1,7 @@
 //! A batch's lanes as the arrays `ode_drive.h` reads, and its answers as the engine takes them.
 //! What runs the arrays is the caller's: the device, or in the tests the host's C compiler.
 
+use mantra_engine::ode_batch::records::{LaneScore, OdeRecords, OdeScoring, ReadPlace};
 use mantra_engine::ode_batch::{LaneEnd, LaneStates, OdeBatchProblem, OdeLanes, OdeOperation};
 
 /// `ode_drive.h`'s `Op`.
@@ -34,10 +35,16 @@ pub struct LaneState {
 const RUNNING: i32 = 0;
 const DONE: i32 = 1;
 const NO_ARM: i32 = 2;
+const NO_READ: i32 = 7;
 
 impl LaneState {
     pub fn is_running(&self) -> bool {
         self.status == RUNNING
+    }
+
+    /// Whether the lane ended where a path was missing: its saved state is then read.
+    pub fn lacks_a_path(&self) -> bool {
+        matches!(self.status, NO_ARM | NO_READ)
     }
 }
 
@@ -59,12 +66,27 @@ pub struct Packed {
 /// The numbers a lane takes on the device, for the size of a batch.
 pub fn numbers_per_lane(problem: &OdeBatchProblem, lanes: &OdeLanes) -> usize {
     let width = problem.compartments * problem.entries;
-    problem.leaves + 2 * width + problem.compartments + longest(lanes) * width + 8
+    numbers_per_scored_lane(problem) + longest(lanes) * width
+}
+
+/// [`numbers_per_lane`] of a lane whose states stay on the device, without its records' numbers.
+pub fn numbers_per_scored_lane(problem: &OdeBatchProblem) -> usize {
+    let width = problem.compartments * problem.entries;
+    problem.leaves + 2 * width + problem.compartments + 10
 }
 
 fn longest(lanes: &OdeLanes) -> usize {
     let times = lanes.schedules.iter().map(|schedule| schedule.times.len());
     times.max().unwrap_or(0)
+}
+
+/// `rows` of `width` numbers a lane, turned to `width` columns of the lanes of `range`.
+fn strided(rows: &[f64], width: usize, range: &std::ops::Range<usize>) -> Vec<f64> {
+    mantra_exec::map_indexed(mantra_exec::Axis::Point, width, |i| {
+        let of_range = range.clone().map(|at| rows[at * width + i]);
+        of_range.collect::<Vec<f64>>()
+    })
+    .concat()
 }
 
 /// The lanes of `range`, on the threads of the current region.
@@ -83,7 +105,8 @@ pub fn pack(problem: &OdeBatchProblem, lanes: &OdeLanes, range: std::ops::Range<
                     amount,
                 } => (1, compartment, 0, amount),
                 OdeOperation::Rate { compartment, rate } => (2, compartment, 0, rate),
-                OdeOperation::Leaf { leaf, value } => (3, leaf, 0, value),
+                // The leaf's first number: a constant's derivatives stay the zeros they are.
+                OdeOperation::Leaf { leaf, value } => (3, leaf * problem.entries, 0, value),
             };
             Op {
                 kind,
@@ -94,15 +117,7 @@ pub fn pack(problem: &OdeBatchProblem, lanes: &OdeLanes, range: std::ops::Range<
             }
         }));
     }
-    // `rows` of `width` numbers a lane, turned to `width` columns of the range's lanes.
-    let strided = |rows: &[f64], width: usize| {
-        mantra_exec::map_indexed(mantra_exec::Axis::Point, width, |i| {
-            let of_range = range.clone().map(|at| rows[at * width + i]);
-            of_range.collect::<Vec<f64>>()
-        })
-        .concat()
-    };
-    let mut saved = strided(&lanes.starts, width);
+    let mut saved = strided(&lanes.starts, width, &range);
     saved.resize((2 * width + problem.compartments) * count, 0.0);
     Packed {
         lanes: count,
@@ -113,7 +128,7 @@ pub fn pack(problem: &OdeBatchProblem, lanes: &OdeLanes, range: std::ops::Range<
             .iter()
             .map(|&at| at as i32)
             .collect(),
-        leaves: strided(&lanes.leaves, leaves),
+        leaves: strided(&lanes.leaves, leaves, &range),
         states: range
             .clone()
             .map(|at| LaneState {
@@ -196,6 +211,105 @@ fn why(status: i32) -> &'static str {
         4 => "the smallest step",
         5 => "the rejected-step budget",
         6 => "a state that is not finite",
+        8 => "a record's term does not exist",
         _ => "the lane did not end",
     }
+}
+
+/// `records.h`'s `Read`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Read {
+    kind: i32,
+    at: i32,
+    endpoint: i32,
+    scored: i32,
+    number: f64,
+}
+
+/// The records of [`Packed`]'s lanes; a per-lane array is strided by the lane count.
+pub struct PackedRecords {
+    pub reads: Vec<Read>,
+    /// Per table: its first record and its record count.
+    pub ranges: Vec<i32>,
+    pub table: Vec<i32>,
+    pub leaves: Vec<f64>,
+    pub scales: Vec<f64>,
+    pub sums: Vec<f64>,
+    /// Per lane, the record it is at.
+    pub next: Vec<i32>,
+}
+
+/// The records of the lanes of `range`.
+pub fn pack_records(
+    scoring: &OdeScoring,
+    records: &OdeRecords,
+    range: std::ops::Range<usize>,
+) -> PackedRecords {
+    let (mut reads, mut ranges) = (Vec::new(), Vec::new());
+    for table in &records.tables {
+        ranges.extend([reads.len() as i32, table.len() as i32]);
+        reads.extend(table.iter().map(|read| {
+            let (kind, at) = match read.place {
+                ReadPlace::Target(at) => (1, at),
+                ReadPlace::Before(at) => (2, at),
+                ReadPlace::Start => unreachable!("a table begins after the first solve"),
+            };
+            let (scored, number) = read.number.parts();
+            Read {
+                kind,
+                at: at as i32,
+                endpoint: read.endpoint as i32,
+                scored,
+                number,
+            }
+        }));
+    }
+    PackedRecords {
+        reads,
+        ranges,
+        table: records.table[range.clone()]
+            .iter()
+            .map(|&at| at as i32)
+            .collect(),
+        leaves: strided(&records.leaves, scoring.leaves, &range),
+        scales: strided(&records.scales, 2 * scoring.endpoints.len(), &range),
+        sums: records.sums[range.clone()].to_vec(),
+        next: vec![0; range.len()],
+    }
+}
+
+/// The lanes' scores from what a run left; `saved` may be empty where no lane lacks a path.
+pub fn unpack_scores(
+    problem: &OdeBatchProblem,
+    packed: &PackedRecords,
+    states: &[LaneState],
+    saved: &[f64],
+    sums: &[f64],
+    next: &[i32],
+) -> Vec<LaneScore> {
+    let (count, width) = (states.len(), problem.compartments * problem.entries);
+    let state = |lane: usize| (0..width).map(|i| saved[i * count + lane]).collect();
+    let score = |lane: usize| match states[lane].status {
+        DONE => {
+            let of = packed.table[lane] as usize;
+            if next[lane] != packed.ranges[2 * of + 1] {
+                return LaneScore::Unfinished("a record the lane did not reach");
+            }
+            LaneScore::Sum(sums[lane])
+        }
+        NO_ARM => LaneScore::NoArm {
+            state: state(lane),
+            operation: states[lane].op as usize,
+        },
+        NO_READ => {
+            let at = packed.ranges[2 * packed.table[lane] as usize] + next[lane];
+            LaneScore::NoRead {
+                state: state(lane),
+                endpoint: packed.reads[at as usize].endpoint as usize,
+            }
+        }
+        other => LaneScore::Unfinished(why(other)),
+    };
+    (0..count).map(score).collect()
 }

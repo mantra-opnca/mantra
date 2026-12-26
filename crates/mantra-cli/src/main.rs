@@ -27,13 +27,36 @@ fn main() -> anyhow::Result<()> {
         Err(why) => Err(why.to_string()),
     });
     let (outcome, ended) = recorded(&mantra_cli::Terminal, declared, |frontend| {
-        with_kernel_jit(|| mantra_cli::execute(cli, frontend))
+        with_kernel_jit(|| with_split(|| mantra_cli::execute(cli, frontend)))
     });
     write(&outcome);
     match ended.unwrap_or_else(|panic| std::panic::resume_unwind(panic))? {
         mantra_cli::Exit::Success => Ok(()),
         mantra_cli::Exit::Failure => std::process::exit(1),
     }
+}
+
+/// Issue #480: `MANTRA_BATCH_SPLIT` set to anything prints, on stderr at exit, where the wall time
+/// of the command's batches went, part by part, and what crossed to a device and back. A device is
+/// waited for at the end of each part, so a run under it is slower and its results the same bytes.
+fn with_split<R>(work: impl FnOnce() -> R) -> R {
+    if std::env::var_os("MANTRA_BATCH_SPLIT").is_none() {
+        return work();
+    }
+    let split = mantra_api::exec::split::Split::new();
+    let started = std::time::Instant::now();
+    let result = split.run(work);
+    eprintln!(
+        "batch split: command {:.4} s",
+        started.elapsed().as_secs_f64()
+    );
+    for part in split.parts() {
+        eprintln!(
+            "batch split: {} {:.4} s in {} ({})",
+            part.name, part.seconds, part.times, part.count
+        );
+    }
+    result
 }
 
 /// Issue #425: the binary compiles the engine's kernel steps and `generic_ode` tapes to machine

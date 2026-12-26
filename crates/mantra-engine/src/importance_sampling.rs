@@ -387,6 +387,7 @@ pub fn draws_together<O: Send>(
     let mut first = 0;
     while first < total {
         let end = total.min(first + ITEMS_AT_ONCE);
+        let mut split = mantra_exec::split::Lap::start();
         let points: Vec<(Vec<f64>, f64)> = (first..end)
             .map(|item| samplers[sampler_of[item / count]].next_point())
             .collect();
@@ -394,6 +395,7 @@ pub fn draws_together<O: Send>(
         let from = first / count;
         let of_batch = &lanes[from..=(end - 1) / count];
         let items: Vec<usize> = (first..end).map(|item| item / count - from).collect();
+        split.end("draws: points");
         let found = crate::ode_batch::batched(
             mantra_exec::Axis::Draw,
             &solver,
@@ -401,9 +403,11 @@ pub fn draws_together<O: Send>(
             &items,
             |item| evaluate(from + items[item], &points[item].0),
         )?;
+        split.end("draws: batch");
         for ((item, (point, log_proposal)), found) in (first..).zip(points).zip(found) {
             record(item / count, point, log_proposal, found);
         }
+        split.end("draws: record");
         first = end;
     }
     Ok(())

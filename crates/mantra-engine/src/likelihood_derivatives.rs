@@ -11,7 +11,6 @@
 //! contract `mantra-model` exposes, not a hand-derived closed form like the ones below.
 
 use mantra_types::math;
-use std::f64::consts::PI;
 
 use mantra_model::ResidualError;
 use mantra_types::{MantraError, Result};
@@ -74,7 +73,7 @@ struct GaussianPartials {
 impl GaussianPartials {
     fn at(r: f64, v: f64) -> Self {
         Self {
-            nll: 0.5 * (math::ln(2.0 * PI * v) + r * r / v),
+            nll: mantra_model::residual_law::gaussian_term_of_value(r, v),
             n_r: r / v,
             n_v: 0.5 / v - 0.5 * r * r / (v * v),
             n_rr: 1.0 / v,
@@ -804,6 +803,7 @@ pub(crate) fn reduce_joint_derivatives_to_effects(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::f64::consts::PI;
 
     fn scalar_fd(f: impl Fn(f64) -> f64, x: f64, h: f64) -> f64 {
         (f(x + h) - f(x - h)) / (2.0 * h)

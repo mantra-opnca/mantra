@@ -1,15 +1,63 @@
 //! Batched `generic_ode` items for a back end: the example library's packages with their own
-//! events, a few latent vectors each, held to `observation_nll_at_eta`'s bits.
+//! events, a few latent vectors each, held to the bits of the engine's own passes.
 
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
-use mantra_engine::ode_batch::{OdeBatch, OdeBatchBackend, OdeBatchReport};
+use mantra_data::SubjectEvents;
+use mantra_engine::ode_batch::{OdeBatch, OdeBatchBackend, OdeBatchOrder, OdeBatchReport};
 use mantra_exec::Axis;
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, GenericOdeSolverPolicy,
 };
+
+/// What an item computes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pass {
+    Value,
+    /// Value, gradient and Hessian over the random effects.
+    Eta,
+    /// Those over the fixed parameters and the random effects.
+    Joint,
+}
+
+impl Pass {
+    fn order(self, plan: &ExecutableModelPlan) -> OdeBatchOrder {
+        match self {
+            Self::Value => OdeBatchOrder::Value,
+            Self::Eta => OdeBatchOrder::over_eta(plan),
+            Self::Joint => OdeBatchOrder::joint(plan),
+        }
+    }
+
+    /// Every number the pass gives, by its bits.
+    fn run(
+        self,
+        plan: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        solver: GenericOdeSolverPolicy,
+    ) -> mantra_types::Result<Vec<u64>> {
+        let numbers = match self {
+            Self::Value => {
+                vec![mantra_engine::observation_nll_at_eta(
+                    plan, subject, eta, solver,
+                )?]
+            }
+            Self::Eta | Self::Joint => {
+                let pass = match self {
+                    Self::Eta => mantra_engine::conditional_nll_gradient_hessian,
+                    _ => mantra_engine::observation_nll_joint_gradient_hessian,
+                };
+                let (value, gradient, hessian) = pass(plan, subject, eta, solver)?;
+                let rows = hessian.into_iter().flatten();
+                std::iter::once(value).chain(gradient).chain(rows).collect()
+            }
+        };
+        Ok(numbers.into_iter().map(f64::to_bits).collect())
+    }
+}
 
 pub struct Outcome {
     pub package: String,
@@ -35,6 +83,7 @@ fn latent(plan: &ExecutableModelPlan, item: usize) -> Vec<f64> {
 pub fn outcomes(
     backend: Arc<dyn OdeBatchBackend>,
     method: GenericOdeSolverMethod,
+    pass: Pass,
     subjects: usize,
     draws: usize,
 ) -> Vec<Outcome> {
@@ -47,6 +96,7 @@ pub fn outcomes(
     directories.sort();
     let solver = GenericOdeSolverPolicy {
         value_only: method,
+        second_order: method,
         ..Default::default()
     };
     let mut out = Vec::new();
@@ -75,17 +125,12 @@ pub fn outcomes(
             .map(|item| item / draws)
             .collect();
         let work = |item: usize| {
-            mantra_engine::observation_nll_at_eta(
-                &plan,
-                population[items[item]].1,
-                &latent(&plan, item),
-                solver,
-            )
-            .map(f64::to_bits)
-            .map_err(|error| error.to_string())
+            let subject = population[items[item]].1;
+            pass.run(&plan, subject, &latent(&plan, item), solver)
+                .map_err(|error| error.to_string())
         };
-        let report =
-            OdeBatch::new(backend.clone(), &plan, &solver).map_err(|error| error.to_string());
+        let report = OdeBatch::of_order(backend.clone(), &plan, &solver, pass.order(&plan))
+            .map_err(|error| error.to_string());
         let mut outcome = Outcome {
             package: directory.file_name().unwrap().to_string_lossy().into(),
             items: items.len(),

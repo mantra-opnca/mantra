@@ -573,6 +573,53 @@ FN double m_sech_squared(double x) {
     double e = m_exp(-2.0 * m_abs(x));
     return 4.0 * e / ((1.0 + e) * (1.0 + e));
 }
+/* `mantra-model`'s special_functions: erf_series, erfcx_continued_fraction, erf, erfc, ln_ndtr and
+ * the inverse Mills ratio, which is the slope of ln_ndtr. */
+FN double m_pi(void) { return 3.141592653589793; }
+FN_CALLED double m_erf_series(double x) {
+    double x2 = x * x, term = x, sum = x, n = 0.0;
+    for (;;) {
+        n += 1.0;
+        term *= 2.0 * x2 / (2.0 * n + 1.0);
+        sum += term;
+        if (m_abs(term) < 1e-18 * m_abs(sum) || n > 200.0) break;
+    }
+    return 2.0 / sqrt(m_pi()) * m_exp(-x2) * sum;
+}
+FN_CALLED double m_erfcx(double u) {
+    double t = u;
+    int k;
+    for (k = 400; k >= 1; k--) t = u + 0.5 * (double)k / t;
+    return 1.0 / (sqrt(m_pi()) * t);
+}
+FN double m_erf(double x) {
+    double a = m_abs(x), value;
+    if (a < 1.0) return m_erf_series(x);
+    value = m_abs(1.0 - m_exp(-a * a) * m_erfcx(a));
+    return m_bits(x) >> 63 ? -value : value;
+}
+FN double m_erf_slope(double x) { return 2.0 / sqrt(m_pi()) * m_exp(-x * x); }
+FN double m_erfc(double x) {
+    if (x >= 1.0) return m_exp(-x * x) * m_erfcx(x);
+    if (x <= -1.0) {
+        double y = -x;
+        return 2.0 - m_exp(-y * y) * m_erfcx(y);
+    }
+    return 1.0 - m_erf_series(x);
+}
+FN_CALLED double m_ln_ndtr(double x) {
+    const double LN_2 = 0.693147180559945309417232121458, ROOT_2 = 1.41421356237309504880168872420969808;
+    double u = -x / ROOT_2;
+    if (u >= 1.0) return -LN_2 - u * u + m_ln(m_erfcx(u));
+    if (u > -1.0) return m_ln(0.5 * (1.0 - m_erf_series(u)));
+    return m_log1p(-0.5 * m_erfc(-u));
+}
+FN_CALLED double m_ln_ndtr_slope(double x) {
+    const double ROOT_2 = 1.41421356237309504880168872420969808;
+    double u = -x / ROOT_2;
+    if (u >= 1.0) return sqrt(2.0 / m_pi()) / m_erfcx(u);
+    return m_exp(-0.5 * x * x - 0.5 * m_ln(2.0 * m_pi()) - m_ln_ndtr(x));
+}
 /* Outside its domain a rule has no value and no slope, whatever libm would return there. */
 FN double m_no_value(void) { return m_double(0x7ff8000000000000ULL); }
 FN double m_sqrt_slope(double x) { return x < 0.0 ? m_no_value() : 0.5 * m_pow(x, -0.5); }

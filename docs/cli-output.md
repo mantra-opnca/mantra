@@ -251,9 +251,11 @@ and `--format json` writes the full report there or to `--output`.
 | `error` | gave no result: a refused command line, an error or a panic; `error` holds the message and its causes, outermost first |
 
 `device` (issue #482) is there where `--device` asked for a device and it opened, on an error too
-but not after a panic: its `name`, `items_on_device`, `items_on_host` by reason, `start_seconds`
-(starting and compiling) and the wall seconds before, in and after the batches' solves. The results
-are the same bytes wherever an item was solved.
+but not after a panic: its `name`, `items_on_device`, `items_on_host` by reason, how many of the
+device's items it scored too (`items_scored_on_device`, and `items_scored_on_host` by reason, absent
+where empty), `record_sets_checked` (the distinct sets of records whose first number the engine
+checked), `start_seconds` (starting and compiling) and the wall seconds before, in and after the batches' solves. The results
+are the same bytes wherever an item was solved, and the counts do not depend on the thread count.
 
 `warnings` holds each warning as it is printed after `warning: `. The exit status and both streams
 are what they are without the variable. A file already at `FILE` is removed at the start, so one that

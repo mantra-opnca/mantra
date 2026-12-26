@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use host_c::HostCompiler;
 use mantra_data::SegmentedPopulation;
-use mantra_engine::ode_batch::Installed;
+use mantra_engine::ode_batch::{Installed, OdeBatchReport};
 use mantra_engine::simulate::{simulate_population_stochastic, SimulationConfig};
 use mantra_fit::{
     AscentRule, FitConfig, ImportanceEmPolicy, ImportanceSamplingPolicy, OptimizerKind,
@@ -79,13 +79,31 @@ fn untimed(mut value: Value) -> Value {
     value
 }
 
+/// As [`hold`], for work whose items are observation terms: the back end scores them all.
+fn hold_scored(name: &'static str, run: impl Fn() -> Value) {
+    let report = held(name, run);
+    assert!(report.scored > 0, "{name}: no item was scored");
+    assert_eq!(report.scored, report.solved, "{name}: {report:?}");
+}
+
 fn hold(name: &'static str, run: impl Fn() -> Value) {
+    held(name, run);
+}
+
+fn held(name: &'static str, run: impl Fn() -> Value) -> OdeBatchReport {
     let installed = Installed::new(Arc::new(HostCompiler {
         name,
         ..Default::default()
     }));
     let alone = untimed(run());
-    let batched = untimed(installed.run(&run));
+    // Timed part by part, which moves nothing either.
+    let split = mantra_exec::split::Split::new();
+    let batched = untimed(split.run(|| installed.run(&run)));
+    let timed = |name| split.parts().iter().any(|part| part.name == name);
+    assert!(
+        timed("batch: request") && timed("batch: back end"),
+        "{name}"
+    );
     let report = installed.report();
     println!("{name}: {report:?}");
     assert!(
@@ -93,6 +111,7 @@ fn hold(name: &'static str, run: impl Fn() -> Value) {
         "{name}: the installed back end moved the result"
     );
     assert!(report.solved > 0, "{name}: no item reached the back end");
+    report
 }
 
 fn fit(name: &str, optimizer: OptimizerKind, config: FitConfig) -> impl Fn() -> Value {
@@ -173,7 +192,7 @@ fn an_importance_sampling_evaluation_is_the_same_bytes() {
         importance_sampling: Some(evaluation()),
         ..Default::default()
     };
-    hold(
+    hold_scored(
         "importance",
         fit(
             "indirect-response-type-1",
@@ -199,7 +218,7 @@ fn an_importance_em_fit_is_the_same_bytes() {
         }),
         ..Default::default()
     };
-    hold(
+    hold_scored(
         "importance-em",
         fit(
             "indirect-response-type-1",
@@ -226,7 +245,7 @@ fn a_support_distribution_is_the_same_bytes() {
         max_iterations: 2,
         ..Default::default()
     };
-    hold(
+    hold_scored(
         "npag",
         fit("tolerance-moderator", OptimizerKind::Npag, config),
     );
@@ -294,14 +313,19 @@ fn cohort_request(candidates: usize) -> Value {
 }
 
 /// `run` alone and at a back end, at one, three and every thread: one result.
-fn hold_at_any_threads(name: &'static str, run: impl Fn(&RuntimePolicy) -> Value) {
+/// The last run's report.
+fn hold_at_any_threads(
+    name: &'static str,
+    run: impl Fn(&RuntimePolicy) -> Value,
+) -> OdeBatchReport {
     let first = untimed(run(&policy()));
-    for num_threads in [Some(1), Some(3), None] {
+    let mut counts = None;
+    for num_threads in [Some(1), Some(2), Some(8), None] {
         let policy = RuntimePolicy {
             num_threads,
             ..policy()
         };
-        hold(name, || {
+        let report = held(name, || {
             let found = run(&policy);
             assert!(
                 untimed(found.clone()) == first,
@@ -309,7 +333,15 @@ fn hold_at_any_threads(name: &'static str, run: impl Fn(&RuntimePolicy) -> Value
             );
             found
         });
+        // What is counted depends on the work alone, not on what ran at once.
+        let counted = OdeBatchReport {
+            seconds: [0.0; 3],
+            ..report
+        };
+        let first = counts.get_or_insert_with(|| counted.clone());
+        assert_eq!(*first, counted, "{name}: {num_threads:?} threads");
     }
+    counts.expect("a run")
 }
 
 /// Two experiments a candidate, a constraint some candidates break and rules some fail: every
@@ -721,15 +753,8 @@ fn a_held_out_density_is_the_same_bytes() {
     }
 }
 
-/// A posterior sample's draws reach the back end through the population simulator, one plan a
-/// replicate, for new subjects and for the sampled ones at their own effects.
-#[test]
-fn a_posterior_predictive_simulation_is_the_same_bytes() {
-    use mantra_fit::posterior_sampling::{
-        posterior_predictive, PosteriorPredictiveRequest, PosteriorSamplingPolicy,
-        PredictiveSubjects,
-    };
-    let (plan, population) = example("friberg-myelosuppression", 4);
+/// A proper prior on every coordinate of the friberg example.
+fn friberg_prior() -> Box<mantra_fit::population_prior::PopulationPriorDocument> {
     let lognormal = |parameter: &str, mean: f64| {
         json!({"kind": "scalar", "parameter": parameter, "measure": "natural",
                "family": {"kind": "lognormal", "mu": mantra_types::math::ln(mean), "sigma": 0.3}})
@@ -751,15 +776,25 @@ fn a_posterior_predictive_simulation_is_the_same_bytes() {
         "input": {"convention": "mode", "df": 8.0,
                   "matrix": [[0.16, 0.0], [0.0, 0.3]]}
     }));
+    let document = json!({
+        "schema_version": mantra_fit::population_prior::POPULATION_PRIOR_SCHEMA,
+        "factors": factors
+    });
+    Box::new(serde_json::from_value(document).unwrap())
+}
+
+/// A posterior sample's draws reach the back end through the population simulator, one plan a
+/// replicate, for new subjects and for the sampled ones at their own effects.
+#[test]
+fn a_posterior_predictive_simulation_is_the_same_bytes() {
+    use mantra_fit::posterior_sampling::{
+        posterior_predictive, PosteriorPredictiveRequest, PosteriorSamplingPolicy,
+        PredictiveSubjects,
+    };
+    let (plan, population) = example("friberg-myelosuppression", 4);
     let config = FitConfig {
         population_objective: PopulationObjective::BayesianJointContinuous,
-        population_prior: Some(Box::new(
-            serde_json::from_value(json!({
-                "schema_version": mantra_fit::population_prior::POPULATION_PRIOR_SCHEMA,
-                "factors": factors
-            }))
-            .unwrap(),
-        )),
+        population_prior: Some(friberg_prior()),
         posterior_sampling: Some(PosteriorSamplingPolicy {
             seed: 480,
             chains: 2,
@@ -803,4 +838,203 @@ fn a_posterior_predictive_simulation_is_the_same_bytes() {
             serde_json::to_value(&report).unwrap()
         });
     }
+}
+
+/// The Louis information's chains and blocks, both batched (issue #480): friberg's initial states
+/// come from its parameters, and the indirect response's doses act at several times.
+#[test]
+fn the_louis_information_is_the_same_bytes() {
+    use mantra_information::louis::{
+        complete_data_louis_information, LatentCentering, LouisRequest,
+    };
+    for (name, example_name) in [
+        ("louis-friberg", "friberg-myelosuppression"),
+        ("louis-indirect", "indirect-response-type-1"),
+    ] {
+        let (plan, population) = example(example_name, 3);
+        let request = LouisRequest {
+            chains: 2,
+            burn_in_sweeps: 4,
+            draws: 6,
+            ..Default::default()
+        };
+        hold_at_any_threads(name, |policy| {
+            let mut policy = policy.clone();
+            policy.generic_ode_solver.second_order = GenericOdeSolverMethod::Tsit45Jet;
+            let louis = complete_data_louis_information(
+                &plan,
+                &population,
+                &policy,
+                &LatentCentering::none(),
+                &request,
+            );
+            serde_json::to_value(louis.unwrap()).unwrap()
+        });
+    }
+}
+
+/// A second-order method no batch steps is refused before any draw, by its own name.
+#[test]
+fn the_louis_information_refuses_a_second_order_method_with_no_batched_form() {
+    use mantra_information::louis::{
+        complete_data_louis_information, LatentCentering, LouisRequest,
+    };
+    let (plan, population) = example("friberg-myelosuppression", 2);
+    let installed = Installed::new(Arc::new(HostCompiler::default()));
+    let refused = installed
+        .run(|| {
+            complete_data_louis_information(
+                &plan,
+                &population,
+                &policy(),
+                &LatentCentering::none(),
+                &LouisRequest::default(),
+            )
+        })
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("the second-order ODE method"), "{refused}");
+    assert_eq!(installed.report().solved, 0);
+}
+
+/// `example_name`'s stage at any thread count, with the second-order method a batch steps where
+/// `second_order`.
+fn hold_stage(
+    name: &'static str,
+    example_name: &str,
+    subjects: usize,
+    optimizer: OptimizerKind,
+    config: &FitConfig,
+    second_order: bool,
+) -> OdeBatchReport {
+    let (plan, population) = example(example_name, subjects);
+    hold_at_any_threads(name, |policy| {
+        let mut policy = policy.clone();
+        if second_order {
+            policy.generic_ode_solver.second_order = GenericOdeSolverMethod::Tsit45Jet;
+        }
+        let stage =
+            mantra_fit::stage::fit_stage(name, optimizer, &plan, &population, &policy, config);
+        serde_json::to_value(stage.unwrap()).unwrap()
+    })
+}
+
+fn saem_config() -> FitConfig {
+    FitConfig {
+        population_objective: PopulationObjective::StochasticApproximationEm,
+        saem: Some(mantra_fit::SaemPolicy {
+            seed: 480,
+            chains: 2,
+            initial_sweeps: 2,
+            adaptation_iterations: 2,
+            burn_in_iterations: 2,
+            accumulation_iterations: 2,
+            retained_iterations: 2,
+            stationarity_test: false,
+            marginal_evaluation: false,
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+/// SAEM's sweeps, its scores, the chains' terms at the moved parameters and its M-step's passes
+/// (issue #480).
+#[test]
+fn a_saem_fit_is_the_same_bytes() {
+    for (name, example_name) in [
+        ("saem-friberg", "friberg-myelosuppression"),
+        ("saem-indirect", "indirect-response-type-1"),
+    ] {
+        let config = saem_config();
+        let run = || hold_stage(name, example_name, 3, OptimizerKind::Saem, &config, true);
+        let report = run();
+        for _ in 0..2 {
+            assert_eq!(run(), report, "{name}");
+        }
+        assert_eq!(report.checked, 3, "{name}");
+        // The proposals' terms are formed where they are solved, those of the second example's
+        // subjects, who all have a censored record, included; the rest are the stage's
+        // second-order passes, as many in both, which read the states.
+        assert_eq!(report.scored + 120, report.solved, "{name}: {report:?}");
+    }
+}
+
+/// A second-order method no batch steps is refused before any draw, by its own name.
+#[test]
+fn a_saem_fit_refuses_a_second_order_method_with_no_batched_form() {
+    let (plan, population) = example("friberg-myelosuppression", 2);
+    let installed = Installed::new(Arc::new(HostCompiler::default()));
+    let refused = installed.run(|| {
+        mantra_fit::stage::fit_stage(
+            "saem",
+            OptimizerKind::Saem,
+            &plan,
+            &population,
+            &policy(),
+            &saem_config(),
+        )
+    });
+    let refused = refused.err().unwrap().to_string();
+    assert!(refused.contains("the second-order ODE method"), "{refused}");
+    assert_eq!(installed.report().solved, 0);
+}
+
+/// The Metropolis-within-Gibbs sampler's sweeps of the subjects' chains (issue #480), several
+/// chains of the sampler at once.
+#[test]
+fn a_gibbs_sample_is_the_same_bytes() {
+    let config = FitConfig {
+        population_objective: PopulationObjective::BayesianJointContinuous,
+        population_prior: Some(friberg_prior()),
+        posterior_sampling: Some(mantra_fit::posterior_sampling::PosteriorSamplingPolicy {
+            seed: 480,
+            chains: 2,
+            warmup: 4,
+            draws: 4,
+            retain_latent: true,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let optimizer = OptimizerKind::MetropolisGibbs;
+    let friberg = "friberg-myelosuppression";
+    let run = || hold_stage("gibbs", friberg, 3, optimizer, &config, false);
+    let report = run();
+    assert_eq!(report.scored, report.solved, "{report:?}");
+    // The sampler's chains meet a subject's first item at once or in turn, by chance.
+    assert_eq!((report.checked, report.engine.len()), (3, 0), "{report:?}");
+    for _ in 0..4 {
+        assert_eq!(run(), report);
+    }
+}
+
+/// Importance EM's M-step takes the batch where its second-order method has a batched form; with
+/// one that has none (`an_importance_em_fit_is_the_same_bytes`) the engine's passes stay.
+#[test]
+fn an_importance_em_fit_s_m_step_is_the_same_bytes() {
+    let config = FitConfig {
+        population_objective: PopulationObjective::ImportanceSamplingEm,
+        importance_em: Some(ImportanceEmPolicy {
+            draws: 20,
+            ascent: AscentRule {
+                maximum_draws: 40,
+                ..Default::default()
+            },
+            iterations: 1,
+            final_evaluation: evaluation(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let (name, optimizer) = ("importance-em-m-step", OptimizerKind::ImportanceEm);
+    hold_stage(
+        name,
+        "indirect-response-type-1",
+        // Omega has six free coordinates, and the stage wants more subjects than that.
+        8,
+        optimizer,
+        &config,
+        true,
+    );
 }

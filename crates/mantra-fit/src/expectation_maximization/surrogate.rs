@@ -21,11 +21,13 @@
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::conditional_nll_joint_higher_order_derivatives;
+use mantra_engine::ode_batch::{self, OdeBatchOrder};
 use mantra_engine::residual_term::ResidualTerm;
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
 use mantra_model::{ExecutableModelPlan, GradingPolicy, RuntimePolicy, SemanticId};
 use mantra_types::{MantraError, Result};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::rtr_core::{ManifoldObjective, ObjectiveEvaluation};
@@ -82,6 +84,9 @@ pub struct ConditionalSurrogate<'a> {
     /// [`Self::leave_zero`] ended.
     last: Option<(Vec<f64>, SurrogateValue)>,
 }
+
+/// Joint second-order passes by subject and draw.
+type JointPasses = HashMap<(usize, usize), Result<(f64, Vec<f64>, Vec<Vec<f64>>)>>;
 
 /// What one surrogate evaluation found.
 #[derive(Debug, Clone)]
@@ -312,6 +317,50 @@ impl<'a> ConditionalSurrogate<'a> {
         at
     }
 
+    /// The second-order passes of [`Self::evaluate_new`]'s draws at `plan`, by subject and draw,
+    /// where the run has a back end with a form of them (issue #480); none otherwise. A draw whose
+    /// predictions answer for it needs no pass.
+    fn batched_joint_passes(&self, plan: &ExecutableModelPlan) -> Result<JointPasses> {
+        let solver = self.policy.generic_ode_solver;
+        let order = OdeBatchOrder::joint(plan);
+        if !ode_batch::takes(plan, &solver, order) {
+            return Ok(JointPasses::new());
+        }
+        let subjects = &self.population.subjects;
+        let bound = mantra_exec::try_map(Axis::Subject, subjects, |subject| {
+            mantra_engine::covariates::bind_subject_covariates(plan, subject)
+        });
+        // The passes' own loop names the subject that cannot be bound.
+        let Ok(bound) = bound else {
+            return Ok(JointPasses::new());
+        };
+        let plans: Vec<_> = bound
+            .iter()
+            .zip(subjects)
+            .map(|(bound, subject)| (bound.as_ref().unwrap_or(plan), subject))
+            .collect();
+        let draws: Vec<(usize, usize)> = (0..subjects.len())
+            .flat_map(|i| (0..self.points[i].len()).map(move |at| (i, at)))
+            .filter(|&(i, at)| {
+                let point = &self.points[i][at];
+                let answered = self.residual_terms[i].is_some() && point.predictions.is_some();
+                point.covariance.is_none() && !answered
+            })
+            .collect();
+        let items: Vec<usize> = draws.iter().map(|(i, _)| *i).collect();
+        let passes =
+            ode_batch::batched_of_order(Axis::Point, &solver, order, &plans, &items, |item| {
+                let (i, at) = draws[item];
+                mantra_engine::observation_nll_joint_gradient_hessian(
+                    plans[i].0,
+                    plans[i].1,
+                    &self.points[i][at].eta,
+                    solver,
+                )
+            })?;
+        Ok(draws.into_iter().zip(passes).collect())
+    }
+
     fn evaluate_new(&mut self, x: &[f64]) -> Result<SurrogateValue> {
         self.evaluations += 1;
         let plan = self.plan_at(x)?;
@@ -322,6 +371,7 @@ impl<'a> ConditionalSurrogate<'a> {
         let k = joint.len();
         let solver = self.policy.generic_ode_solver;
         let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
+        let batched = self.batched_joint_passes(&plan)?;
         let terms =
             mantra_exec::try_map(Axis::Subject, &indices, |&i| -> Result<SurrogateValue> {
                 let subject = &self.population.subjects[i];
@@ -333,7 +383,7 @@ impl<'a> ConditionalSurrogate<'a> {
                 let mut gradient = vec![0.0; k];
                 let mut hessian = vec![vec![0.0; k]; k];
                 let mut residual_term = self.residual_terms[i].clone();
-                for point in &self.points[i] {
+                for (at, point) in self.points[i].iter().enumerate() {
                     if let (Some(term), Some(predictions)) =
                         (&mut residual_term, &point.predictions)
                     {
@@ -356,10 +406,18 @@ impl<'a> ConditionalSurrogate<'a> {
                     let Some(c) = &point.covariance else {
                         // A draw: the observation term's value, gradient and Hessian are all of
                         // `Q` here, and the second-order pass is the whole cost.
+                        let own;
+                        let pass = match batched.get(&(i, at)) {
+                            Some(pass) => pass,
+                            None => {
+                                own = mantra_engine::observation_nll_joint_gradient_hessian(
+                                    plan, subject, &point.eta, solver,
+                                );
+                                &own
+                            }
+                        };
                         let (term, joint_gradient, joint_hessian) =
-                            mantra_engine::observation_nll_joint_gradient_hessian(
-                                plan, subject, &point.eta, solver,
-                            )?;
+                            pass.as_ref().map_err(Clone::clone)?;
                         value += point.weight * term;
                         for (ai, &a) in joint.iter().enumerate() {
                             gradient[ai] += point.weight * joint_gradient[a];

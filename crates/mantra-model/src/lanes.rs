@@ -195,6 +195,16 @@ pub trait LaneScalar:
     fn binary_scale(self) -> Self {
         Self::from_lanes(|lane| crate::binary_scale::binary_scale(self.lane(lane)))
     }
+    /// [`crate::special_functions::ln_ndtr`] of each lane, a call of the program in a recording.
+    #[inline]
+    fn ln_ndtr(self) -> Self {
+        Self::from_lanes(|lane| crate::special_functions::ln_ndtr(self.lane(lane)))
+    }
+    /// `f64::sqrt` of each lane, a call of the program in a recording.
+    #[inline]
+    fn sqrt(self) -> Self {
+        Self::from_lanes(|lane| self.lane(lane).sqrt())
+    }
 }
 
 impl LaneScalar for f64 {

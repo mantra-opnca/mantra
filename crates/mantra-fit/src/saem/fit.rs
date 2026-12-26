@@ -6,8 +6,10 @@
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::conditional_sampler::{
-    subject_whitening, ConditionalChain, KernelCounts, SweepKey,
+    refresh_together, subject_whitening, sweep_together, ChainOfSubject, ConditionalChain,
+    KernelCounts, SweepKey,
 };
+use mantra_engine::ode_batch::{self, OdeBatchOrder};
 use mantra_engine::prior_whitening::PriorWhitening;
 use mantra_engine::residual_term::ResidualTerm;
 use mantra_exec::reduce::Accumulator;
@@ -109,7 +111,248 @@ fn latent(lower: &[Vec<f64>], z: &[f64]) -> Vec<f64> {
         .collect()
 }
 
+/// What `chains` proposed since `before`.
+fn proposals_since(chains: &[ConditionalChain], before: &[ConditionalChain]) -> [KernelCounts; 3] {
+    let mut proposals = [KernelCounts::default(); 3];
+    for (chain, before) in chains.iter().zip(before) {
+        for kernel in 0..3 {
+            let (now, then) = (chain.counts[kernel], before.counts[kernel]);
+            proposals[kernel].proposed += now.proposed - then.proposed;
+            proposals[kernel].accepted += now.accepted - then.accepted;
+            proposals[kernel].failed += now.failed - then.failed;
+        }
+    }
+    proposals
+}
+
+impl SubjectScore {
+    /// The means over one subject's chains; none where it has no chain.
+    fn over(derivatives: &[(Vec<f64>, Vec<Vec<f64>>)]) -> Option<Self> {
+        let share = 1.0 / derivatives.len() as f64;
+        let k = derivatives.first()?.0.len();
+        let mut entry = Self {
+            gradient: vec![0.0; k],
+            hessian: vec![vec![0.0; k]; k],
+            outer: vec![vec![0.0; k]; k],
+        };
+        for (gradient, hessian) in derivatives {
+            for a in 0..k {
+                entry.gradient[a] += share * gradient[a];
+                for b in 0..k {
+                    entry.hessian[a][b] += share * hessian[a][b];
+                    entry.outer[a][b] += share * gradient[a] * gradient[b];
+                }
+            }
+        }
+        Some(entry)
+    }
+}
+
+/// A subject's plan at an iterate, where it has one of its own.
+type BoundPlans = Vec<std::result::Result<Option<ExecutableModelPlan>, SubjectUpdateFailure>>;
+
 impl Driver<'_> {
+    /// `model` bound to every subject's covariates.
+    fn bound(&self, model: &ExecutableModelPlan) -> BoundPlans {
+        mantra_exec::map(Axis::Subject, &self.population.subjects, |subject| {
+            mantra_engine::covariates::bind_subject_covariates(model, subject)
+                .map_err(|e| failure(&subject.subject, "covariate_binding", &e))
+        })
+    }
+
+    /// The complete-data gradient and Hessian of subject `i` at a chain's state.
+    fn derivatives(
+        &self,
+        i: usize,
+        plan: &ExecutableModelPlan,
+        chain: &ConditionalChain,
+        whitening: &PriorWhitening,
+        lower: &[Vec<f64>],
+        precomputed: &OmegaPrecomputedDerivatives,
+    ) -> std::result::Result<(Vec<f64>, Vec<Vec<f64>>), SubjectUpdateFailure> {
+        let subject = &self.population.subjects[i];
+        let solver = self.policy.generic_ode_solver;
+        let eta = chain.eta(whitening);
+        subject_whitened_joint_blocks_at(plan, subject, &eta, precomputed, solver)
+            .and_then(|blocks| self.centering.apply(i, lower, &blocks))
+            .map_err(|e| failure(&subject.subject, "complete_data_score", &e))
+    }
+
+    /// The keys of an iteration's sweeps of chain `index`, in order.
+    fn keys(&self, iteration: usize, index: usize) -> Vec<SweepKey<'static>> {
+        let sweeps = self.rules.sweeps_per_iteration;
+        let initial = match iteration {
+            0 => self.rules.initial_sweeps,
+            _ => 0,
+        };
+        let key = |run: &'static str, iteration: usize| SweepKey {
+            seed: self.rules.seed,
+            run,
+            iteration,
+            chain: index,
+        };
+        let first = (0..initial).map(|sweep| key(INITIAL_STREAM_RUN, sweep));
+        let rest = (0..sweeps).map(|sweep| key(STREAM_RUN, iteration * sweeps + sweep));
+        first.chain(rest).collect()
+    }
+
+    /// [`Self::sweep`] with every chain's proposals, and with `precomputed` every chain's blocks,
+    /// evaluated together at the back end of the run (issue #480): the same states, counts, blocks
+    /// and named failures.
+    fn sweep_batched(
+        &self,
+        iteration: usize,
+        adapt: bool,
+        whitening: &PriorWhitening,
+        lower: &[Vec<f64>],
+        precomputed: Option<&OmegaPrecomputedDerivatives>,
+    ) -> Result<Vec<std::result::Result<SubjectSweep, SubjectUpdateFailure>>> {
+        let model = &self.model;
+        let settings = self.rules.sweep(adapt);
+        let solver = self.policy.generic_ode_solver;
+        let subjects = &self.population.subjects;
+        let bound = self.bound(model);
+        let plan_of = |i: usize| match &bound[i] {
+            Ok(Some(plan)) => plan,
+            _ => model,
+        };
+        // Every chain of a subject that has a plan, as `(subject, chain)`.
+        let owners: Vec<(usize, usize)> = (0..subjects.len())
+            .filter(|&i| bound[i].is_ok())
+            .flat_map(|i| (0..self.chains[i].len()).map(move |index| (i, index)))
+            .collect();
+        let mut chains: Vec<ConditionalChain> = owners
+            .iter()
+            .map(|&(i, index)| self.chains[i][index].clone())
+            .collect();
+        for sweep in 0..self.keys(iteration, 0).len() {
+            let mut lanes: Vec<ChainOfSubject<'_>> = chains
+                .iter_mut()
+                .zip(&owners)
+                .map(|(chain, &(i, index))| ChainOfSubject {
+                    model: plan_of(i),
+                    subject: &subjects[i],
+                    key: self.keys(iteration, index)[sweep],
+                    chain,
+                })
+                .collect();
+            sweep_together(&mut lanes, whitening, &settings, solver)?;
+        }
+        let mut scored = None;
+        if let Some(precomputed) = precomputed {
+            let plans: Vec<_> = (0..subjects.len())
+                .map(|i| (plan_of(i), &subjects[i]))
+                .collect();
+            let items: Vec<usize> = owners.iter().map(|(i, _)| *i).collect();
+            let order = OdeBatchOrder::joint(model);
+            let work = |item: usize| {
+                let (i, chain) = (items[item], &chains[item]);
+                self.derivatives(i, plan_of(i), chain, whitening, lower, precomputed)
+            };
+            let axis = Axis::Point;
+            let found = ode_batch::batched_of_order(axis, &solver, order, &plans, &items, work)?;
+            scored = Some(found.into_iter());
+        }
+        let mut chains = chains.into_iter();
+        Ok(bound
+            .iter()
+            .zip(&self.chains)
+            .map(|(bound, before)| {
+                if let Err(failure) = bound {
+                    return Err(failure.clone());
+                }
+                let chains: Vec<_> = chains.by_ref().take(before.len()).collect();
+                let score = match &mut scored {
+                    Some(scored) => {
+                        // Every one is taken, so that the next subject's are next.
+                        let own: Vec<_> = scored.by_ref().take(before.len()).collect();
+                        let own: std::result::Result<Vec<_>, _> = own.into_iter().collect();
+                        SubjectScore::over(&own?)
+                    }
+                    None => None,
+                };
+                Ok(SubjectSweep {
+                    proposals: proposals_since(&chains, before),
+                    chains,
+                    score,
+                })
+            })
+            .collect())
+    }
+
+    /// Every subject's chains at `candidate`: moved by `shift` and re-expressed in its factor, the
+    /// individual parameters where they were.
+    fn moved(
+        &self,
+        candidate: &ExecutableModelPlan,
+        sweeps: &[SubjectSweep],
+        shift: &[Vec<f64>],
+        (old, new): (&PriorWhitening, &PriorWhitening),
+    ) -> Result<Vec<std::result::Result<Vec<ConditionalChain>, SubjectUpdateFailure>>> {
+        let solver = self.policy.generic_ode_solver;
+        let subjects = &self.population.subjects;
+        let bound = self.bound(candidate);
+        let plan_of = |i: usize| match &bound[i] {
+            Ok(Some(plan)) => plan,
+            _ => candidate,
+        };
+        let rebased = |i: usize, chain: &ConditionalChain| -> Result<ConditionalChain> {
+            let mut chain = chain.clone();
+            for (z, d) in chain.z.iter_mut().zip(&shift[i]) {
+                *z -= d;
+            }
+            chain.rebase(old, new)?;
+            Ok(chain)
+        };
+        let named = |i: usize, e: &MantraError| failure(&subjects[i].subject, "chain_state", e);
+        let indices: Vec<usize> = (0..subjects.len()).collect();
+        if !ode_batch::is_installed() {
+            return Ok(mantra_exec::map(Axis::Subject, &indices, |&i| {
+                if let Err(failure) = &bound[i] {
+                    return Err(failure.clone());
+                }
+                let moved = sweeps[i].chains.iter().map(|chain| {
+                    let mut chain = rebased(i, chain)?;
+                    chain.refresh(plan_of(i), &subjects[i], new, solver)?;
+                    Ok(chain)
+                });
+                moved.collect::<Result<_>>().map_err(|e| named(i, &e))
+            }));
+        }
+        let mut all: Vec<(usize, Result<ConditionalChain>)> = Vec::new();
+        for &i in indices.iter().filter(|&&i| bound[i].is_ok()) {
+            all.extend(sweeps[i].chains.iter().map(|chain| (i, rebased(i, chain))));
+        }
+        let mut lanes: Vec<ChainOfSubject<'_>> = all
+            .iter_mut()
+            .filter_map(|(i, chain)| {
+                Some(ChainOfSubject {
+                    model: plan_of(*i),
+                    subject: &subjects[*i],
+                    key: self.keys(1, 0)[0],
+                    chain: chain.as_mut().ok()?,
+                })
+            })
+            .collect();
+        let mut refreshed = refresh_together(&mut lanes, new, solver)?.into_iter();
+        let mut all = all.into_iter().map(|(_, chain)| {
+            let chain = chain?;
+            let outcome = refreshed.next().expect("one outcome a rebased chain");
+            outcome.map(|()| chain)
+        });
+        Ok(indices
+            .iter()
+            .map(|&i| {
+                if let Err(failure) = &bound[i] {
+                    return Err(failure.clone());
+                }
+                let own: Vec<_> = all.by_ref().take(sweeps[i].chains.len()).collect();
+                let own: Result<Vec<_>> = own.into_iter().collect();
+                own.map_err(|e| named(i, &e))
+            })
+            .collect())
+    }
+
     /// Every subject's chains swept `sweeps_per_iteration` times at the current model (the first
     /// iteration's after `initial_sweeps` more, on streams of their own), in
     /// parallel over subjects; with `score`, the complete-data blocks at each chain's state.
@@ -130,11 +373,9 @@ impl Driver<'_> {
         } else {
             None
         };
-        let sweeps = self.rules.sweeps_per_iteration;
-        let initial = match iteration {
-            0 => self.rules.initial_sweeps,
-            _ => 0,
-        };
+        if ode_batch::is_installed() {
+            return self.sweep_batched(iteration, adapt, &whitening, &lower, precomputed.as_ref());
+        }
         let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
         Ok(mantra_exec::map(Axis::Subject, &indices, |&i| {
             let subject = &self.population.subjects[i];
@@ -142,69 +383,18 @@ impl Driver<'_> {
                 .map_err(|e| failure(&subject.subject, "covariate_binding", &e))?;
             let plan = bound.as_ref().unwrap_or(model);
             let mut chains = self.chains[i].clone();
-            let before: Vec<[KernelCounts; 3]> = chains.iter().map(|c| c.counts).collect();
             for (index, chain) in chains.iter_mut().enumerate() {
-                for sweep in 0..initial {
-                    let key = SweepKey {
-                        seed: self.rules.seed,
-                        run: INITIAL_STREAM_RUN,
-                        iteration: sweep,
-                        chain: index,
-                    };
-                    chain.sweep(plan, subject, &whitening, key, &settings, solver);
-                }
-                for sweep in 0..sweeps {
-                    let key = SweepKey {
-                        seed: self.rules.seed,
-                        run: STREAM_RUN,
-                        iteration: iteration * sweeps + sweep,
-                        chain: index,
-                    };
+                for key in self.keys(iteration, index) {
                     chain.sweep(plan, subject, &whitening, key, &settings, solver);
                 }
             }
-            let mut proposals = [KernelCounts::default(); 3];
-            for (chain, before) in chains.iter().zip(&before) {
-                for kernel in 0..3 {
-                    proposals[kernel].proposed +=
-                        chain.counts[kernel].proposed - before[kernel].proposed;
-                    proposals[kernel].accepted +=
-                        chain.counts[kernel].accepted - before[kernel].accepted;
-                    proposals[kernel].failed += chain.counts[kernel].failed - before[kernel].failed;
-                }
-            }
+            let proposals = proposals_since(&chains, &self.chains[i]);
             let score = match &precomputed {
                 Some(precomputed) => {
-                    let share = 1.0 / chains.len() as f64;
-                    let mut found: Option<SubjectScore> = None;
-                    for chain in &chains {
-                        let blocks = subject_whitened_joint_blocks_at(
-                            plan,
-                            subject,
-                            &chain.eta(&whitening),
-                            precomputed,
-                            solver,
-                        )
-                        .map_err(|e| failure(&subject.subject, "complete_data_score", &e))?;
-                        let (gradient, hessian) = self
-                            .centering
-                            .apply(i, &lower, &blocks)
-                            .map_err(|e| failure(&subject.subject, "complete_data_score", &e))?;
-                        let k = gradient.len();
-                        let entry = found.get_or_insert_with(|| SubjectScore {
-                            gradient: vec![0.0; k],
-                            hessian: vec![vec![0.0; k]; k],
-                            outer: vec![vec![0.0; k]; k],
-                        });
-                        for a in 0..k {
-                            entry.gradient[a] += share * gradient[a];
-                            for b in 0..k {
-                                entry.hessian[a][b] += share * hessian[a][b];
-                                entry.outer[a][b] += share * gradient[a] * gradient[b];
-                            }
-                        }
-                    }
-                    found
+                    let of_chains = chains.iter().map(|chain| {
+                        self.derivatives(i, plan, chain, &whitening, &lower, precomputed)
+                    });
+                    SubjectScore::over(&of_chains.collect::<std::result::Result<Vec<_>, _>>()?)
                 }
                 None => None,
             };
@@ -492,25 +682,7 @@ impl Driver<'_> {
         // The chains at the candidate: the same individual parameters, in its factor's basis.
         let old = PriorWhitening::single(lower.clone())?;
         let new = subject_whitening(&candidate)?;
-        let solver = self.policy.generic_ode_solver;
-        let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
-        let moved = mantra_exec::map(Axis::Subject, &indices, |&i| {
-            let subject = &self.population.subjects[i];
-            let bound = mantra_engine::covariates::bind_subject_covariates(&candidate, subject)
-                .map_err(|e| failure(&subject.subject, "covariate_binding", &e))?;
-            let plan = bound.as_ref().unwrap_or(&candidate);
-            let mut chains = sweeps[i].chains.clone();
-            for chain in &mut chains {
-                for (z, d) in chain.z.iter_mut().zip(&closed.shift[i]) {
-                    *z -= d;
-                }
-                chain
-                    .rebase(&old, &new)
-                    .and_then(|()| chain.refresh(plan, subject, &new, solver))
-                    .map_err(|e| failure(&subject.subject, "chain_state", &e))?;
-            }
-            Ok(chains)
-        });
+        let moved = self.moved(&candidate, &sweeps, &closed.shift, (&old, &new))?;
         let mut chains = Vec::with_capacity(moved.len());
         for outcome in moved {
             match outcome {
@@ -831,6 +1003,12 @@ fn fit_in_region(
             "{WHAT}: annealing scales the variances beside a held covariance cell, which would \
              move the cell"
         )));
+    }
+    if ode_batch::is_installed() {
+        // The sweeps' values and the M-step's second-order passes, refused before any work.
+        let solver = &policy.generic_ode_solver;
+        ode_batch::check(initial, solver)?;
+        ode_batch::check_of_order(initial, solver, OdeBatchOrder::joint(initial))?;
     }
     let floor = config.covariance_pivot_floor()?;
     // The evaluations at the start and at the final iterate name every failed subject rather

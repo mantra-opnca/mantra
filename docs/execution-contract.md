@@ -447,12 +447,12 @@ generator (`check_optional_backends.py`).
 
 ### On a CUDA device (issues #425, #88)
 
-`mantra --device cuda` computes a run's batches of value-only `generic_ode` solves on the
-machine's first CUDA device. It is runtime policy, like `--threads`: the output is the same bytes.
+`mantra --device cuda` computes a run's batches of `generic_ode` solves, value-only and
+second-order, on the machine's first CUDA device. It is runtime policy, like `--threads`: the output is the same bytes.
 `off` is the default.
 
-- **What takes it.** `simulate`, `fit` with `importance-sampling`, `importance-em` or `npag`, and
-  `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
+- **What takes it.** `simulate`, `fit` with `importance-sampling`, `importance-em`, `npag`, `saem`
+  or `metropolis-gibbs`, `information --kind complete_data_louis`, and `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
   ahead in rounds, each on its own stream, and read in the particle's order), `qsp sensitivity` of
   a protocol output (not of a derived metric, and not a profile), and `qsp fit` with a population
   search of `WeightedResidualCost` (its candidates' scores; its local fits read derivatives and
@@ -470,37 +470,63 @@ machine's first CUDA device. It is runtime policy, like `--threads`: the output 
   computed: the same tape, method, tolerances, times, inputs, start and leaves, bit for bit.
   Anything else is solved by the engine there and then. So everything but the solve (parameters,
   covariates, likelihood, failures) is the engine's, and no result depends on the back end.
+- **Scored where it is solved** (issue #480). An item that is one `observation_nll_at_eta` needs no
+  states back: its records are scored as the lane reaches them, in the engine's row order, and one
+  number returns. This holds for additive, proportional, combined and lognormal residual error, a
+  record censored from the left included (`GaussianLaw`, one source for the engine and the device), on a
+  compartment or an output whose reads are recorded (`ode_batch::records`). The first item of each
+  distinct set of records is evaluated by the engine too, and a set whose number differs in a bit is
+  never scored there again; the report counts the sets, not the checking evaluations, whose number
+  depends on what ran at once. Another likelihood, a residual scale with a random effect, and an
+  aggregate record keep the route by states, counted with the reason. An item whose
+  term is not a finite number is the engine's.
 - **The solver** (`mantra-kernel-cuda`). The right-hand side is generated from the tape's recorded
   program, one path through its decisions at a time. A lane that meets a state no recorded path
   holds hands it back, the path is recorded, and the lane is solved again. The stepper is the engine's
   explicit pair written once by hand (`ode_drive.h`), with fused operations off and the elementary
   functions of `mantra_types::math` ported operation for operation (`math.h`).
+- **Second-order solves (issue #480).** The Louis information's blocks and the EM M-step's joint
+  passes are batched too, over at most 12 coordinates, with the step control on the values alone as
+  the engine's has it. The second-order method must be named, `tsit45_jet` or `vern7_jet`: `saem`
+  and `complete_data_louis` refuse any other, `auto` included, before any draw, and `importance-em`
+  keeps its M-step on the threads. The chains of a sampler advance together, one proposal of each
+  at a time: every chain reads its own streams in its own order, so no draw depends on the batch.
+  `metropolis-gibbs` batches its subjects' sweeps, not its walks on the population coordinates.
 - **Limits.** The value-only method must be `tsit45_jet` or `vern7_jet`: the default `bdf` is
   refused by name. So are delays, algebraic states, transit dosing, model events, processed values
   and the affine split. A covariate that steps within a subject is part of its schedule. A subject
   with a covariate interpolated smoothly, or whose doses depend on its parameters, is evaluated by
   the engine, as is an item that runs out of steps. Every such item is counted
   with its reason on stderr at the end of the run.
+- **Whole items** (`mantra_engine::value_batch`, issue #480; no command uses it yet). Here the
+  device computes an item's whole observation term: random effects go in and one number comes out.
+  A population's records are uploaded once, and parameter values, covariates and residual scales
+  are inputs, so another parameter set needs no new program. It covers the one-compartment closed
+  form with additive, proportional, combined or lognormal residual error, left censoring included. Any other plan is refused
+  by name. A subject with an aggregate record, or a covariate that varies in time, is
+  the engine's with its reason, as is an item whose term is not a finite number.
 - **Evidence.** `examples/gate.rs` compares the device with the engine bit for bit: elementary
-  functions, closed-form steps, tapes and whole solves. On a machine without a device,
-  `tests/host_ode.rs` and `tests/installed.rs` compile the same source as C and hold it, and each
-  workload through it, to the engine's bytes.
+  functions, closed-form steps, tapes, whole solves and whole items. On a machine without a device,
+  `tests/host_ode.rs`, `tests/host_value.rs` and `tests/installed.rs` compile the same source as C
+  and hold it, and each workload through it, to the engine's bytes.
+- **Where a batch's time goes.** With the environment variable `MANTRA_BATCH_SPLIT` set, the binary
+  prints on stderr the wall time of each part of its batches, the launches, and the bytes copied
+  each way (`mantra_exec::split`). The device is waited for at the end of each part, so such a run
+  is slower. Its results are the same bytes.
 - **When it pays** (`validation/accelerator_g3/`, one card, an RTX 4070 SUPER, against 20 host
   threads; the start and compilation, 0.4 s to 6 s, left out). Importance sampling ended at least
   twice as soon from 32,768 or 262,144 items by model, 7.5 times at best; NPAG from 16,384;
   simulation from 32,768 for the larger of two models and never for the smaller. A QSP cohort was
   slower at every size, and importance EM gained nothing, its time being in the M-step's
   derivative solves. The page gives every cell and what a faster card could change at most.
-- **What later code gave, provisional and not a recorded study** (issue #480; the same card and host,
-  warm, best of two, one model each). These ratios were measured with a `heavy` build, which has no
-  thin LTO and 16 codegen units, and not with the `release` build that ships and that the study
-  above used. A `heavy` build slows the host's arm, so they probably flatter the device; they are
-  to be replaced by `release` timings. For the myelosuppression model a draw bank was 1.4 times as
-  fast at 2,048 items, 4.4 at 32,768 and 5.8 at 262,144; a held-out density 2.5 at 8,192 and 7.3
-  at 524,288; a posterior predictive simulation 0.9 at 1,024, 2.0 at 8,192 and 2.8 at 65,536. For
-  the QSP example a cohort, a surrogate cohort, ABC, a sensitivity design and a cost search were
-  between 0.6 and 1.5 times as fast: slower below about 10,000 items, or 140,000 for ABC, and never
-  twice as fast.
+- **What later code gave, not a recorded study** (issue #480; the same card and host, `release` at
+  4c0a4ffce, warm, best of two, one model each, the same bytes with the device and without). For the
+  myelosuppression model a draw bank was 4.1 times as fast at 32,768 items and 5.3 at 262,144; a
+  held-out density 5.0 at 65,536 and 7.1 at 524,288; a posterior predictive simulation 2.0 at 8,192
+  and 2.5 at 65,536. A draw bank of an indirect-response model was 2.3 at 262,144. For the QSP
+  example a cohort, a surrogate cohort, ABC, a sensitivity design and a cost search were 1.0 to
+  1.5 times as fast at 8,000 to 655,360 items, and never twice. In an earlier `heavy` build most
+  smaller batches were slower on the device; those were not repeated.
 
 `mantra-kernel-cuda` is the one crate that depends on a device runtime, under the same fence as
 the code generator. NVIDIA devices only: nothing here is a portable device path.

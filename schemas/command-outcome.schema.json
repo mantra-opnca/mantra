@@ -32,9 +32,32 @@
           "description": "The items the host's threads solved, by reason. With `items_on_device`, every item handed\nto a batch; there are none where the command stopped before its first.",
           "type": "object"
         },
+        "items_scored_on_device": {
+          "default": 0,
+          "description": "Of `items_on_device`, those whose observation term the device formed as well.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "items_scored_on_host": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Of `items_on_device`, those whose observation term the host formed from the device's\nstates, by reason. An item that is no observation term is in neither.",
+          "type": "object"
+        },
         "name": {
           "description": "The device's name, as the binary prints it.",
           "type": "string"
+        },
+        "record_sets_checked": {
+          "default": 0,
+          "description": "The distinct sets of records whose first number from the device was held against the\nhost's, before any of theirs was used.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
         },
         "start_seconds": {
           "description": "Seconds of starting the device and compiling for it.",

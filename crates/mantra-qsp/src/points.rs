@@ -29,6 +29,7 @@ pub(crate) fn over_points<T: Send, R: Send>(
     let indices: Vec<usize> = (0..points).collect();
     let mut finished = Vec::with_capacity(points);
     for part in indices.chunks(at_once) {
+        let mut split = mantra_exec::split::Lap::start();
         let plans = mantra_exec::map(Axis::Candidate, part, |&at| {
             plan_at(at).map(|plan| {
                 let bound: Vec<_> = subjects
@@ -38,6 +39,7 @@ pub(crate) fn over_points<T: Send, R: Send>(
                 (plan, bound)
             })
         });
+        split.end("points: plans");
         let (mut items, mut subject_of) = (Vec::new(), Vec::new());
         for (plan, bound) in plans.iter().flatten() {
             for (subject, bound) in bound.iter().enumerate() {
@@ -48,10 +50,12 @@ pub(crate) fn over_points<T: Send, R: Send>(
             }
         }
         let places: Vec<usize> = (0..items.len()).collect();
+        split.end("points: items");
         let found =
             mantra_engine::ode_batch::batched(Axis::Subject, solver, &items, &places, |at| {
                 read(items[at].0, subject_of[at])
             })?;
+        split.end("points: batch");
         drop(items);
         let mut found = found.into_iter();
         // Each point with its bound subjects' readings, taken by the one task that finishes it.
@@ -64,6 +68,7 @@ pub(crate) fn over_points<T: Send, R: Send>(
                 Mutex::new(Some((plan, of_point)))
             })
             .collect();
+        split.end("points: gather");
         finished.extend(mantra_exec::map_indexed(
             Axis::Candidate,
             taken.len(),
@@ -83,6 +88,7 @@ pub(crate) fn over_points<T: Send, R: Send>(
                 finish(part[k], point)
             },
         ));
+        split.end("points: finish");
     }
     Ok(finished)
 }

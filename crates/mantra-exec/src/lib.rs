@@ -51,6 +51,7 @@ pub mod background;
 pub mod progress;
 pub mod recording;
 pub mod reduce;
+pub mod split;
 
 use mantra_types::{MantraError, ReductionOrder, Result};
 use rayon::prelude::*;

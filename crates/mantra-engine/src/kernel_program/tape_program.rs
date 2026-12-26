@@ -31,8 +31,8 @@ use super::compiled::{ProgramBackend, RunnableProgram};
 pub const MAX_VARIANTS: usize = 8;
 /// The most recordings of one tape, at one width, that may be refused before no more are tried.
 const MAX_REFUSALS: usize = 16;
-/// The widest carrier [`ExecutableModelPlan::ode_tape_record`] records.
-const MAX_WIDTH: usize = 12;
+/// The widest carrier [`ExecutableModelPlan::ode_tape_record`] and its second-order sibling record.
+pub(crate) const MAX_WIDTH: usize = 12;
 /// The widest second-order carrier a solve walks on the stack, and so the widest recorded.
 const MAX_SECOND_ORDER_WIDTH: usize = 8;
 

@@ -43,7 +43,8 @@
 use std::collections::BTreeMap;
 
 use mantra_engine::conditional_sampler::{
-    adapt_scale, subject_whitening, ConditionalChain, KernelCounts, SweepKey, SweepSettings,
+    adapt_scale, subject_whitening, sweep_together, ChainOfSubject, ConditionalChain, KernelCounts,
+    SweepKey, SweepSettings,
 };
 use mantra_engine::prior_whitening::PriorWhitening;
 use mantra_engine::KeyedRng;
@@ -654,6 +655,43 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         }
     }
 
+    /// [`Self::sweep_subjects`] with the subjects' proposals evaluated together at the back end of
+    /// the run (issue #480): the same states and the same failures.
+    fn sweep_subjects_batched(
+        &mut self,
+        plan: &ExecutableModelPlan,
+        whitening: &PriorWhitening,
+        key: SweepKey<'_>,
+        settings: &SweepSettings,
+        solver: mantra_model::GenericOdeSolverPolicy,
+    ) -> Result<()> {
+        let target = self.target;
+        let indices: Vec<usize> = (0..self.state.chains.len()).collect();
+        let plans = mantra_exec::map(Axis::Subject, &indices, |&i| bound(plan, target, i));
+        let mut lanes: Vec<ChainOfSubject<'_>> = self
+            .state
+            .chains
+            .iter_mut()
+            .zip(&plans)
+            .zip(&target.population().subjects)
+            .filter_map(|((chain, plan), subject)| {
+                Some(ChainOfSubject {
+                    model: plan.as_ref().ok()?,
+                    subject,
+                    key,
+                    chain,
+                })
+            })
+            .collect();
+        sweep_together(&mut lanes, whitening, settings, solver)?;
+        for plan in plans {
+            if let Err(error) = plan {
+                self.fail("subjects", error.to_string());
+            }
+        }
+        Ok(())
+    }
+
     /// 1. Every subject's conditional chain.
     fn sweep_subjects(
         &mut self,
@@ -666,12 +704,16 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         settings.adapt = adapting;
         settings.zero_variance_is_zero_density = true;
         let solver = self.target.policy().generic_ode_solver;
+        let run = self.run.clone();
         let key = SweepKey {
             seed: self.seed,
-            run: &self.run,
+            run: &run,
             iteration,
             chain: self.chain,
         };
+        if mantra_engine::ode_batch::is_installed() {
+            return self.sweep_subjects_batched(plan, &whitening, key, &settings, solver);
+        }
         let indices: Vec<usize> = (0..self.state.chains.len()).collect();
         let swept = mantra_exec::map(Axis::Subject, &indices, |&i| {
             let mut chain = self.state.chains[i].clone();
