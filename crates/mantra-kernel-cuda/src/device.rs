@@ -173,6 +173,16 @@ impl Device {
             .map_err(|error| failed("copying outputs")(&error))
     }
 
+    /// Ends `part` of the split in force, if any, when the device has done what was asked of it.
+    pub(crate) fn lap(&self, split: &mut Lap, part: &'static str) -> Result<(), DeviceError> {
+        if split.is_on() {
+            let waited = self.stream.synchronize();
+            waited.map_err(|error| failed("waiting")(&error))?;
+            split.end(part);
+        }
+        Ok(())
+    }
+
     /// The kernel `run` of `source`.
     pub(crate) fn load(&self, source: String) -> Result<CudaFunction, DeviceError> {
         let start = Instant::now();
@@ -344,16 +354,6 @@ impl DeviceOdeSolver {
         Ok(kernel)
     }
 
-    /// Ends `part` of the split in force, if any, when the device has done what was asked of it.
-    fn lap(&self, split: &mut Lap, part: &'static str) -> Result<(), DeviceError> {
-        if split.is_on() {
-            let waited = self.device.stream.synchronize();
-            waited.map_err(|error| failed("waiting")(&error))?;
-            split.end(part);
-        }
-        Ok(())
-    }
-
     fn run(
         &self,
         kernel: &CudaFunction,
@@ -401,7 +401,7 @@ impl DeviceOdeSolver {
                 self.device.up(&records.next)?,
             )),
         };
-        self.lap(split, "device: copy up")?;
+        self.device.lap(split, "device: copy up")?;
         if let Some(records) = records {
             split.count(
                 "device: bytes up",
@@ -431,14 +431,14 @@ impl DeviceOdeSolver {
                 packed.out.max(1)
             })
             .map_err(|error| failed("allocating")(&error))?;
-        self.lap(split, "device: allocate and zero")?;
+        self.device.lap(split, "device: allocate and zero")?;
         let stride = packed.lanes as i32;
         let mut active: Vec<i32> = (0..stride).collect();
         let mut ended = packed.states.clone();
         split.end("device: lanes to run");
         while !active.is_empty() {
             let list = whole(&active)?;
-            self.lap(split, "device: running lanes up")?;
+            self.device.lap(split, "device: running lanes up")?;
             split.count("device: bytes up", size_of_val(&active[..]));
             let count = active.len() as i32;
             let mut launch = stream.launch_builder(kernel);
@@ -470,7 +470,7 @@ impl DeviceOdeSolver {
             // of the arrays `pack` sized.
             unsafe { launch.launch(self.device.over(active.len())) }
                 .map_err(|error| failed("launching")(&error))?;
-            self.lap(split, ran)?;
+            self.device.lap(split, ran)?;
             split.count("device: launches", 1);
             split.count(launched, active.len());
             ended = stream
@@ -537,7 +537,7 @@ impl DeviceOdeSolver {
                 scoring.map(|(scoring, records)| pack_records(scoring, records, range.clone()));
             split.end("device: pack");
             let ended = self.run(&kernel, &packed, records.as_ref(), parts, &mut split)?;
-            self.lap(&mut split, "device: free")?;
+            self.device.lap(&mut split, "device: free")?;
             results.extend(take(range, records.as_ref(), ended));
             split.end("device: unpack");
         }

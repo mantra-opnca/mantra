@@ -29,6 +29,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use mantra_engine::ode_batch::OdeBatchBackend;
+use mantra_exec::split::Split;
 use mantra_kernel_cuda::device::{Device, DeviceError, DeviceOdeSolver};
 use mantra_model::lanes::recorded::ScalarScratch;
 use mantra_model::GenericOdeSolverMethod;
@@ -68,6 +69,16 @@ fn ode(pass: ode_items::Pass, subjects: usize, draws: usize) {
     if different > 0 || solved == 0 {
         std::process::exit(1);
     }
+}
+
+/// The seconds of each part of a split, and its counts.
+fn parts(split: &Split) -> String {
+    let part = |part: &mantra_exec::split::Part| match part.count {
+        0 => format!("{} {:.6} s", part.name, part.seconds),
+        count => format!("{} {count}", part.name),
+    };
+    let parts: Vec<_> = split.parts().iter().map(part).collect();
+    parts.join(", ")
 }
 
 /// The fastest of `runs` runs of `work` in seconds, and what the last gave.
@@ -152,10 +163,13 @@ fn values(subjects: usize, draws: usize, doses: usize) {
         });
         let items: Vec<u32> = (0..count).map(|item| (item / draws) as u32).collect();
         // The first batch compiles the kernel and uploads the records.
-        let (first_in, (first, _)) = best(1, || batch.evaluate(&lanes, &items, &effects));
-        let first_phases = backend.phases();
+        let first_split = Split::new();
+        let (first_in, (first, _)) =
+            first_split.run(|| best(1, || batch.evaluate(&lanes, &items, &effects)));
         let (warm_in, (again, report)) = best(5, || batch.evaluate(&lanes, &items, &effects));
-        let phases = backend.phases();
+        // One more, whose parts wait for the device, so that the timed ones do not.
+        let warm_split = Split::new();
+        warm_split.run(|| batch.evaluate(&lanes, &items, &effects));
         // A sampler's proposal step: one item a subject, a batch at a time.
         let small: Vec<u32> = (0..subjects as u32).collect();
         let one_each: Vec<f64> = (0..subjects)
@@ -235,8 +249,8 @@ fn values(subjects: usize, draws: usize, doses: usize) {
             "subjects": subjects, "draws": draws, "items": count, "steps": tables.steps.len(),
             "on_device": report.solved, "on_engine": report.engine, "different": unlike,
             "tables_seconds": tables_in, "lanes_seconds": lanes_in, "first_seconds": first_in,
-            "first_phases": format!("{first_phases:?}"), "warm_seconds": warm_in,
-            "warm_phases": format!("{phases:?}"),
+            "first_phases": parts(&first_split), "warm_seconds": warm_in,
+            "warm_phases": parts(&warm_split),
             "warm_microseconds_per_item": warm_in / count as f64 * 1.0e6,
             "one_item_a_subject_seconds": small_in, "engine_seconds": engine_in,
             "engine_setup_seconds": engine_setup_in, "compiled_seconds": compiled_in,
