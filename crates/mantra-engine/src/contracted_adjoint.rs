@@ -397,7 +397,7 @@ impl ExplicitAdjoint {
             solver,
             Sweep::Gradient,
         )?;
-        let pass = solve.run::<0, 1, 2>(&mut |_| Ok(Vec::new()))?;
+        let pass = solve.run::<0, 1, 1>(&mut |_| Ok(Vec::new()))?;
         Ok((pass.observation_nll, pass.stop))
     }
 }
@@ -1014,7 +1014,8 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
         &self,
         directions: &mut Directions<'_, T>,
     ) -> Result<ContractedAdjointPass<T>> {
-        const { assert!(C == Q + CONTRACTED_DIRECTIONS) };
+        // The gradient's sweep carries the value's cotangent alone.
+        const { assert!(C == Q + CONTRACTED_DIRECTIONS || (Q == 0 && C == 1)) };
         let model = self.model;
         let ode = ode::generic_ode_kernel(model)?;
         let compartments = &ode.compartments;
@@ -1423,12 +1424,16 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
         residual: &mut [ContractedJet<C, T>],
     ) -> Result<Vec<ContractedJet<C, T>>> {
         let x = contraction.of_jet(&record.prediction).0;
-        let along = &x[CONTRACTED_DIRECTIONS..];
+        let along = x.get(CONTRACTED_DIRECTIONS..).unwrap_or_default();
         let square = T::sum(along.iter().map(|d| *d * *d));
         // The cotangent of an argument `u` of the likelihood `F(p, s)`: `F_u` and its
         // derivatives along the prediction `p`.
         let cotangent = |f: [T; 3]| {
             let mut out = [T::constant(0.0); C];
+            if C <= CONTRACTED_SECOND {
+                out[0] = f[0];
+                return ContractedJet(out);
+            }
             out[0] = f[0] + (f[1] * x[CONTRACTED_SECOND] + f[2] * square).times(0.5);
             out[CONTRACTED_SECOND] = f[0].times(0.5);
             for (out, d) in out[CONTRACTED_DIRECTIONS..].iter_mut().zip(along) {
@@ -1506,12 +1511,20 @@ impl<'a, T: SweepScalar> Solve<'a, T> {
             observation_nll,
             direct: coordinates
                 .iter()
-                .map(|jet| jet.0[CONTRACTED_SECOND].times(2.0))
+                .map(|jet| match jet.0.get(CONTRACTED_SECOND) {
+                    Some(half) => half.times(2.0),
+                    None => jet.0[0],
+                })
                 .collect(),
             stop: coordinates.iter().map(|jet| jet.0[0]).collect(),
             mixed: coordinates
                 .iter()
-                .map(|jet| jet.0[CONTRACTED_DIRECTIONS..].to_vec())
+                .map(|jet| {
+                    jet.0
+                        .get(CONTRACTED_DIRECTIONS..)
+                        .unwrap_or_default()
+                        .to_vec()
+                })
                 .collect(),
             work,
         })
@@ -1537,4 +1550,68 @@ fn observed_compartment(model: &ExecutableModelPlan, endpoint: usize) -> Result<
     model.endpoints[endpoint]
         .compartment_index
         .ok_or_else(|| MantraError::Validation("the endpoint observes no compartment".into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The gradient's sweep with one carrier is the first entry of the wider sweep with no
+    /// direction, to the bit, over a whole pass (issue #484): doses, records, a network's weights
+    /// and initial states read from the parameters.
+    #[test]
+    fn one_carrier_gives_the_wider_sweep_s_gradient() {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+        let solver = GenericOdeSolverPolicy {
+            value_only: GenericOdeSolverMethod::Tsit45Jet,
+            first_order: GenericOdeSolverMethod::Tsit45Jet,
+            ..GenericOdeSolverPolicy::default()
+        };
+        for (model, events) in [
+            (
+                "examples/models/friberg-myelosuppression/model.json",
+                "examples/models/friberg-myelosuppression/events.json",
+            ),
+            (
+                "fixtures/neural_hybrid_ode.model.json",
+                "fixtures/neural_hybrid_ode.events.json",
+            ),
+        ] {
+            let read = |file: &str| std::fs::read(format!("{root}/{file}")).unwrap();
+            let package = mantra_model::load_model_package(&read(model)).unwrap();
+            let plan = package.package.compile().unwrap();
+            let events = mantra_data::load_event_document(&read(events)).unwrap();
+            let events = mantra_data::compile_event_document(&events.document).unwrap();
+            let plan = crate::covariates::bind_series_backed_covariates(plan, &events.declarations)
+                .unwrap();
+            let tapes = Tapes::of(&plan).unwrap();
+            let mut entries = 0;
+            for (s, subject) in events.subjects.iter().take(4).enumerate() {
+                let bound = crate::covariates::bind_subject_covariates(&plan, subject).unwrap();
+                let plan = bound.as_ref().unwrap_or(&plan);
+                let eta: Vec<f64> = (0..plan.eta_ids.len())
+                    .map(|k| 0.15 * (s + k) as f64 - 0.2)
+                    .collect();
+                let solve = || {
+                    Solve::new(
+                        &tapes,
+                        plan,
+                        subject,
+                        eta.clone(),
+                        &[],
+                        solver,
+                        Sweep::Gradient,
+                    )
+                    .unwrap()
+                };
+                let one = solve().run::<0, 1, 1>(&mut |_| Ok(Vec::new())).unwrap();
+                let two = solve().run::<0, 1, 2>(&mut |_| Ok(Vec::new())).unwrap();
+                let bits = |values: &[f64]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+                assert_eq!(one.observation_nll.to_bits(), two.observation_nll.to_bits());
+                assert_eq!(bits(&one.stop), bits(&two.stop));
+                entries += one.stop.iter().filter(|entry| **entry != 0.0).count();
+            }
+            assert!(entries > 0, "{model}: the gradient is zero everywhere");
+        }
+    }
 }
