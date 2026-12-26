@@ -6,7 +6,9 @@ use std::ffi::{c_char, c_int, c_void, CString};
 use std::sync::Mutex;
 
 use mantra_engine::ode_batch::records::{LaneScore, OdeRecords, OdeScoring};
-use mantra_engine::ode_batch::{LaneStates, OdeBatchBackend, OdeBatchProblem, OdeLanes};
+use mantra_engine::ode_batch::{
+    LaneStates, OdeBatchBackend, OdeBatchOrder, OdeBatchProblem, OdeLanes,
+};
 use mantra_kernel_cuda::ode_lanes::{
     pack, pack_records, unpack, unpack_scores, LaneState, Op, Read,
 };
@@ -84,6 +86,8 @@ pub struct HostCompiler {
     pub kernels: Mutex<HashMap<String, usize>>,
     /// Keeps the files of one test apart from another's.
     pub name: &'static str,
+    /// Of every call to solve, its order and its lanes.
+    pub solves: Mutex<Vec<(OdeBatchOrder, usize)>>,
 }
 
 impl HostCompiler {
@@ -120,6 +124,8 @@ impl OdeBatchBackend for HostCompiler {
         lanes: &OdeLanes,
     ) -> Result<Vec<LaneStates>, String> {
         let run = self.kernel(problem)?;
+        let asked = (problem.order, lanes.schedule.len());
+        self.solves.lock().unwrap().push(asked);
         let range = 0..lanes.schedule.len();
         let mut packed = pack(problem, lanes, range.clone());
         let mut out = vec![0.0; packed.out];
