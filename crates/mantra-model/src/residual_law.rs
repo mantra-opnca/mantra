@@ -82,7 +82,8 @@ impl GaussianLaw {
                 .multiply_owned(prediction)
         };
         match self {
-            Self::Additive | Self::LogNormal => squared(&scales[0]),
+            Self::Additive => scales[0].clone().multiply_owned(&scales[0]),
+            Self::LogNormal => squared(&scales[0]),
             Self::Proportional => proportional(&scales[0]),
             Self::Combined => squared(&scales[0]).add_owned(&proportional(&scales[1])),
         }
