@@ -3,7 +3,8 @@
 //!
 //! `gate ode SUBJECTS DRAWS` runs the example library's batched `generic_ode` items on the device
 //! against the engine's own, and times both; `ode-eta` and `ode-joint` run second-order passes, over
-//! the random effects and over the fixed parameters with them.
+//! the random effects and over the fixed parameters with them; `gradient` runs the checkpointed
+//! adjoint (issue #484).
 //!
 //! `gate values SUBJECTS DRAWS DOSES` runs whole one-compartment items (issue #480) of synthetic
 //! subjects with about a dose a day at irregular times, against the engine's own on every thread,
@@ -15,14 +16,19 @@
 
 #[path = "../../support/closed_form_items.rs"]
 mod closed_form_items;
+#[path = "../support/gradient_items.rs"]
+mod gradient_items;
 #[path = "../support/ode_items.rs"]
 mod ode_items;
 #[path = "../support/programs.rs"]
 mod programs;
+#[path = "../support/wide_network.rs"]
+mod wide_network;
 
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use mantra_engine::ode_batch::OdeBatchBackend;
 use mantra_kernel_cuda::device::{Device, DeviceError, DeviceOdeSolver};
 use mantra_model::lanes::recorded::ScalarScratch;
 use mantra_model::GenericOdeSolverMethod;
@@ -245,6 +251,28 @@ fn values(subjects: usize, draws: usize, doses: usize) {
     }
 }
 
+fn gradient(subjects: usize, draws: usize) {
+    let solver: Arc<dyn OdeBatchBackend> = Arc::new(DeviceOdeSolver::new(open()));
+    let (mut solved, mut different) = (0, 0);
+    for (pair, method) in [
+        ("tsit45_jet", GenericOdeSolverMethod::Tsit45Jet),
+        ("vern7_jet", GenericOdeSolverMethod::Vern7Jet),
+    ] {
+        for of in gradient_items::outcomes(&solver, method, subjects, draws) {
+            different += of.different;
+            solved += of.solved;
+            println!(
+                "{{\"case\":{:?},\"pair\":{pair:?},\"items\":{},\"on_device\":{},\"different\":{},\"first_seconds\":{:.4},\"again_seconds\":{:.4},\"engine_seconds\":{:.4},\"report\":{:?}}}",
+                of.package, of.items, of.solved, of.different, of.first, of.again, of.engine, of.report,
+            );
+        }
+    }
+    println!("{{\"total\":\"gradient\",\"on_device\":{solved},\"different\":{different}}}");
+    if different > 0 || solved == 0 {
+        std::process::exit(1);
+    }
+}
+
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let number = |at: usize, otherwise: usize| {
@@ -253,6 +281,9 @@ fn main() {
             .map_or(otherwise, |text| text.parse().expect("a count"))
     };
     let (points, part, parts) = (number(1, 1000), number(2, 0), number(3, 1));
+    if arguments.first().is_some_and(|of| of == "gradient") {
+        return gradient(points, number(2, 64));
+    }
     let pass = match arguments.first().map(String::as_str) {
         Some("ode") => Some(ode_items::Pass::Value),
         Some("ode-eta") => Some(ode_items::Pass::Eta),
@@ -269,7 +300,7 @@ fn main() {
         Some("functions") => programs::functions(points),
         Some("steps") => programs::steps(points),
         Some("tapes") => programs::tapes(&[0, 3, 7], points),
-        _ => panic!("gate functions|steps|tapes POINTS [PART PARTS], or ode or values"),
+        _ => panic!("gate functions|steps|tapes POINTS [PART PARTS], or ode, gradient or values"),
     };
     let device = open();
     let mut scratch = ScalarScratch::default();

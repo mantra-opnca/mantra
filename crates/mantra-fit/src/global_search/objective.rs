@@ -20,6 +20,9 @@ pub struct Evaluation {
     pub work: Work,
 }
 
+/// The candidates whose plans a batch holds at once.
+const POINTS_AT_ONCE: usize = 1 << 8;
+
 /// An objective a search ranks candidates by, at a point of its search space.
 pub trait SearchObjective: Sync {
     fn evaluate(&self, point: &[f64]) -> Evaluation;
@@ -103,6 +106,92 @@ impl PopulationObjective<'_> {
     }
 }
 
+impl PopulationObjective<'_> {
+    /// The candidate's outcome from its population's evaluation.
+    fn scored(
+        &self,
+        plan: &ExecutableModelPlan,
+        evaluation: mantra_types::Result<mantra_engine::PopulationEvaluation>,
+    ) -> Evaluation {
+        let evaluation = match evaluation {
+            Ok(evaluation) => evaluation,
+            Err(error) => {
+                return Evaluation {
+                    outcome: failed(FailureReason::EvaluationError, error.to_string()),
+                    work: Work {
+                        evaluated: true,
+                        subject_evaluations: self.population.subjects.len() as u64,
+                        mode_iterations: 0,
+                    },
+                }
+            }
+        };
+        let work = Work {
+            evaluated: true,
+            subject_evaluations: (evaluation.subjects.len() + evaluation.failures.len()) as u64,
+            mode_iterations: evaluation
+                .subjects
+                .iter()
+                .map(|subject| subject.iterations as u64)
+                .sum(),
+        };
+        let outcome = match evaluation.status {
+            PopulationStatus::Converged => match (evaluation.objective, &self.population_prior) {
+                (Some(value), None) if value.is_finite() => Outcome::Finite { value },
+                (Some(value), Some(prior)) if value.is_finite() => {
+                    match prior.value_at_plan(plan) {
+                        Ok(prior) => Outcome::Finite {
+                            value: value + prior,
+                        },
+                        Err(error) => failed(FailureReason::EvaluationError, error.to_string()),
+                    }
+                }
+                (other, _) => failed(
+                    FailureReason::NonfiniteValue,
+                    format!("the objective is {other:?}"),
+                ),
+            },
+            // A biased value is not ranked: the candidate fails, carrying the blocks whose search
+            // stopped short.
+            PopulationStatus::Unconverged => {
+                let blocks: Vec<String> = evaluation
+                    .subjects
+                    .iter()
+                    .filter(|subject| !subject.converged)
+                    .map(|subject| subject.subject.0.clone())
+                    .collect();
+                Outcome::Failed {
+                    reason: FailureReason::ModeSearchStoppedShort,
+                    detail: format!(
+                        "{} of {} subjects' conditional-mode searches stopped short",
+                        blocks.len(),
+                        evaluation.total_subjects
+                    ),
+                    unconverged_blocks: blocks,
+                }
+            }
+            // Never scored on fewer subjects than the population has.
+            PopulationStatus::PartialSuccess | PopulationStatus::Failed => failed(
+                FailureReason::SubjectFailure,
+                evaluation.population_failure.clone().unwrap_or_else(|| {
+                    format!(
+                        "{} of {} subjects failed: {}",
+                        evaluation.failed_subjects,
+                        evaluation.total_subjects,
+                        evaluation
+                            .failures
+                            .iter()
+                            .map(|failure| failure.subject.0.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                }),
+            ),
+        };
+        Evaluation { outcome, work }
+    }
+}
+
 impl SearchObjective for PopulationObjective<'_> {
     fn name(&self) -> String {
         match &self.population_prior {
@@ -163,18 +252,34 @@ impl SearchObjective for PopulationObjective<'_> {
         profiled[scale.coordinate].is_finite().then_some(profiled)
     }
 
+    fn evaluates_together(&self) -> bool {
+        mantra_engine::ode_batch::is_installed()
+    }
+
+    fn evaluate_together(&self, points: &[Vec<f64>]) -> mantra_types::Result<Vec<Evaluation>> {
+        self.field.check_together()?;
+        let mut found = Vec::with_capacity(points.len());
+        for turn in points.chunks(POINTS_AT_ONCE) {
+            let plans = mantra_exec::map(mantra_exec::Axis::Point, turn, |p| self.plan_at(p));
+            let placed: Vec<_> = plans.iter().flatten().map(|plan| (plan, None)).collect();
+            let evaluations = mantra_engine::evaluate_populations_together(
+                &placed,
+                self.population,
+                self.policy,
+            )?;
+            let mut evaluations = evaluations.into_iter();
+            found.extend(plans.into_iter().map(|plan| match plan {
+                Ok(plan) => self.scored(&plan, evaluations.next().expect("one a plan")),
+                Err(outcome) => refused(outcome),
+            }));
+        }
+        Ok(found)
+    }
+
     fn evaluate(&self, point: &[f64]) -> Evaluation {
         let plan = match self.plan_at(point) {
             Ok(plan) => plan,
-            Err(outcome) => {
-                return Evaluation {
-                    outcome,
-                    work: Work {
-                        evaluated: true,
-                        ..Work::default()
-                    },
-                }
-            }
+            Err(outcome) => return refused(outcome),
         };
         let evaluation = mantra_engine::evaluate_population_with_approximation(
             &plan,
@@ -184,80 +289,17 @@ impl SearchObjective for PopulationObjective<'_> {
             None,
             None,
         );
-        let evaluation = match evaluation {
-            Ok(evaluation) => evaluation,
-            Err(error) => {
-                return Evaluation {
-                    outcome: failed(FailureReason::EvaluationError, error.to_string()),
-                    work: Work {
-                        evaluated: true,
-                        subject_evaluations: self.population.subjects.len() as u64,
-                        mode_iterations: 0,
-                    },
-                }
-            }
-        };
-        let work = Work {
+        self.scored(&plan, evaluation)
+    }
+}
+
+/// A candidate whose plan is refused before any subject is evaluated.
+fn refused(outcome: Outcome) -> Evaluation {
+    Evaluation {
+        outcome,
+        work: Work {
             evaluated: true,
-            subject_evaluations: (evaluation.subjects.len() + evaluation.failures.len()) as u64,
-            mode_iterations: evaluation
-                .subjects
-                .iter()
-                .map(|subject| subject.iterations as u64)
-                .sum(),
-        };
-        let outcome = match evaluation.status {
-            PopulationStatus::Converged => match (evaluation.objective, &self.population_prior) {
-                (Some(value), None) if value.is_finite() => Outcome::Finite { value },
-                (Some(value), Some(prior)) if value.is_finite() => match prior.value_at_plan(&plan)
-                {
-                    Ok(prior) => Outcome::Finite {
-                        value: value + prior,
-                    },
-                    Err(error) => failed(FailureReason::EvaluationError, error.to_string()),
-                },
-                (other, _) => failed(
-                    FailureReason::NonfiniteValue,
-                    format!("the objective is {other:?}"),
-                ),
-            },
-            // A biased value is not ranked: the candidate fails, carrying the blocks whose search
-            // stopped short.
-            PopulationStatus::Unconverged => {
-                let blocks: Vec<String> = evaluation
-                    .subjects
-                    .iter()
-                    .filter(|subject| !subject.converged)
-                    .map(|subject| subject.subject.0.clone())
-                    .collect();
-                Outcome::Failed {
-                    reason: FailureReason::ModeSearchStoppedShort,
-                    detail: format!(
-                        "{} of {} subjects' conditional-mode searches stopped short",
-                        blocks.len(),
-                        evaluation.total_subjects
-                    ),
-                    unconverged_blocks: blocks,
-                }
-            }
-            // Never scored on fewer subjects than the population has.
-            PopulationStatus::PartialSuccess | PopulationStatus::Failed => failed(
-                FailureReason::SubjectFailure,
-                evaluation.population_failure.clone().unwrap_or_else(|| {
-                    format!(
-                        "{} of {} subjects failed: {}",
-                        evaluation.failed_subjects,
-                        evaluation.total_subjects,
-                        evaluation
-                            .failures
-                            .iter()
-                            .map(|failure| failure.subject.0.as_str())
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    )
-                }),
-            ),
-        };
-        Evaluation { outcome, work }
+            ..Work::default()
+        },
     }
 }

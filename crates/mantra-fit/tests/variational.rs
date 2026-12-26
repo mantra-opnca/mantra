@@ -14,11 +14,12 @@ use linear_gaussian::{lmm_data, plan, point_of, population, LMM_MODEL};
 
 use mantra_data::SegmentedPopulation;
 use mantra_fit::variational::{
-    AdamSettings, DrawRule, JointOptimizer, PopulationOptimizer, PosteriorOptimizer, PosteriorStart,
+    AdamSettings, DrawRule, JointOptimizer, PopulationOptimizer, PosteriorOptimizer,
+    PosteriorStart, StepCheck,
 };
 use mantra_fit::{
     fit_variational, FitConfig, PopulationObjective, PosteriorFamily, VariationalFitResult,
-    VariationalPolicy, VariationalSchedule, VariationalStop,
+    VariationalIteration, VariationalPolicy, VariationalSchedule, VariationalStop,
 };
 use mantra_model::RuntimePolicy;
 use mantra_reference::em::{
@@ -599,6 +600,106 @@ fn a_closing_draw_that_cannot_be_evaluated_keeps_the_fit_without_its_bound() {
         .any(|line| line.contains("no estimate")));
 }
 
+/// Issue #484: a step checked on the next iteration's draws alone takes the steps of the default,
+/// which checks it on its own draws first, for one evaluation an iteration in place of two. Where a
+/// draw set fails, or a step is refused and halved, the checks it left out are made then, and the
+/// path is still the default's. Its trace is another reading of that path and says so.
+#[test]
+fn a_step_checked_on_the_next_draws_takes_the_same_path() {
+    let covariate = (
+        plan("fixtures/neural_covariate.model.json"),
+        population("fixtures/neural_covariate.events.json"),
+    );
+    let hybrid = (
+        plan("fixtures/neural_hybrid_ode.model.json"),
+        population("fixtures/neural_hybrid_ode.events.json"),
+    );
+    // Every step good; draws and steps the solver cannot finish; steps too long to evaluate.
+    for ((plan, population), step_budget, rate) in [
+        (&covariate, None, 0.02),
+        (&hybrid, Some(420), 0.02),
+        (&covariate, None, 400.0),
+    ] {
+        let run = |step_check, threads| {
+            let mut policy = RuntimePolicy {
+                num_threads: Some(threads),
+                ..RuntimePolicy::default()
+            };
+            if let Some(budget) = step_budget {
+                policy.generic_ode_solver.tolerances.step_budget = budget;
+            }
+            let config = config(VariationalPolicy {
+                seed: 4,
+                draw_rule: DrawRule::Fresh,
+                schedule: VariationalSchedule::Joint {
+                    optimizer: JointOptimizer::Adam,
+                },
+                adam: AdamSettings {
+                    learning_rate: rate,
+                    final_learning_rate: rate,
+                },
+                posterior_start: PosteriorStart::Prior,
+                draws: 2,
+                iterations: 6,
+                evaluation_draws: 20,
+                step_check,
+                ..VariationalPolicy::default()
+            });
+            fit_variational(plan, population, &policy, &config).unwrap()
+        };
+        let (same, next) = (run(StepCheck::SameDraws, 1), run(StepCheck::NextDraws, 1));
+        let sum = |r: &VariationalFitResult, of: fn(&VariationalIteration) -> usize| {
+            r.iterations.iter().map(of).sum::<usize>()
+        };
+        let trials = |r: &VariationalFitResult| sum(r, |i| i.failed_trials);
+        let sets = |r: &VariationalFitResult| sum(r, |i| i.failed_draw_sets);
+        eprintln!(
+            "{:?} {:?}: trials {} {}, sets {} {}, evaluations {} {}",
+            same.stop,
+            next.stop,
+            trials(&same),
+            trials(&next),
+            sets(&same),
+            sets(&next),
+            same.subject_evaluations,
+            next.subject_evaluations
+        );
+        assert_eq!(same.coordinates, next.coordinates);
+        assert_eq!(same.posteriors, next.posteriors);
+        assert_eq!(same.objective, next.objective);
+        assert_eq!((same.stop, trials(&same)), (next.stop, trials(&next)));
+        let fails = step_budget.is_some() || rate > 1.0;
+        assert_eq!((trials(&same) > 0, sets(&same) > 0), (fails, fails));
+        // Where no halved step can be evaluated both stop at the last good point.
+        let stop = match rate > 1.0 {
+            true => VariationalStop::FailedEvaluation,
+            false => VariationalStop::Budget,
+        };
+        assert_eq!(next.stop, stop);
+        if trials(&same) == 0 {
+            let subjects = same.total_subjects;
+            assert_eq!(same.subject_evaluations, 12 * subjects);
+            assert_eq!(next.subject_evaluations, 7 * subjects);
+        }
+
+        // The default's record is what it was before the choice existed.
+        let text = serde_json::to_string(&same).unwrap();
+        assert!(!text.contains("step_check") && !text.contains("next_draws"));
+        let marked: Vec<bool> = next.iterations.iter().map(|i| i.on_next_draws).collect();
+        assert_eq!(marked.len(), same.iterations.len());
+        assert!(!marked[0]);
+        assert!(stop != VariationalStop::Budget || marked[1..].iter().all(|on| *on));
+        assert_eq!(next.rules.step_check, StepCheck::NextDraws);
+        assert!(next
+            .boundary_diagnostics
+            .iter()
+            .any(|line| line.contains("`step_check: next_draws`")));
+        for threads in [2, 8] {
+            assert_eq!(next, run(StepCheck::NextDraws, threads));
+        }
+    }
+}
+
 #[test]
 fn a_request_that_cannot_run_is_refused_by_name() {
     let (_, population) = lmm_data(4);
@@ -620,6 +721,24 @@ fn a_request_that_cannot_run_is_refused_by_name() {
         ..base()
     })
     .contains("line search"));
+    let next = |draw_rule, optimizer| {
+        refused(VariationalPolicy {
+            draw_rule,
+            schedule: VariationalSchedule::Joint { optimizer },
+            step_check: StepCheck::NextDraws,
+            ..base()
+        })
+    };
+    assert!(next(DrawRule::Fixed, JointOptimizer::Adam).contains("the draws are `fixed`"));
+    for refusal in [
+        next(DrawRule::Fresh, JointOptimizer::NaturalGradientAdam),
+        refused(VariationalPolicy {
+            step_check: StepCheck::NextDraws,
+            ..base()
+        }),
+    ] {
+        assert!(refusal.contains("not `joint` with `adam`"), "{refusal}");
+    }
     assert!(refused(VariationalPolicy {
         family: PosteriorFamily::LowRank { rank: 1 },
         ..base()

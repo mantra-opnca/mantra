@@ -16,6 +16,9 @@
  *
  * With SCORE defined, a lane's records are scored where it reaches them (`records.h`) and no state is
  * written.
+ *
+ * With SWEEP defined, each accepted step is handed to `gradient_drive.h`, which walks it again and
+ * keeps it; the states at the targets are then its own and none is written here.
  */
 enum { RUNNING = 0, DONE = 1, NO_ARM = 2, STEP_BUDGET = 3, STEP_SIZE = 4, REJECTIONS = 5, NOT_FINITE = 6,
        NO_READ = 7, NO_TERM = 8 };
@@ -24,6 +27,10 @@ enum { SOLVE = 0, JUMP = 1, RATE = 2, LEAF = 3 };
 /* A subject's operations: `kind`, the compartment, leaf or first target, the target count, the
  * amount, rate or leaf's value. `times[target]` holds the time of each. */
 typedef struct { int kind; int at; int count; int pad; double value; } Op;
+
+/* One record: its place's kind, the target or operation, the endpoint, and whether its number
+ * is none (0), an observation (1) or the limit it lies below (2). */
+typedef struct { int kind; int at; int endpoint; int scored; double number; } Read;
 
 /* What a lane carries from one launch to the next. */
 typedef struct {
@@ -37,6 +44,17 @@ typedef struct {
 #define SCORE_ARGUMENT , const Records *records
 #else
 #define SCORE_ARGUMENT
+#endif
+
+#ifdef SWEEP
+typedef struct Sweep_ Sweep;
+FN int sweep_operation(Sweep *l, const Op *op, int at, double *y, int *status);
+FN int sweep_enter(Sweep *l, const double *y);
+FN int sweep_accept(Sweep *l, const Op *op, double start, double end, const double *rates, int *next_target);
+FN void sweep_leave(Sweep *l, int at, double *y);
+#define SWEEP_ARGUMENT , Sweep *sweep
+#else
+#define SWEEP_ARGUMENT
 #endif
 
 FN double m_max(double a, double b) { return a > b ? a : (b == b ? b : a); }
@@ -88,7 +106,7 @@ FN int starting_step(const double *leaf, int stride, const double *rates, const 
  * inflow rates between launches (2 W + N numbers), `out` the state at every target; all strided by
  * lanes. */
 FN void advance(LaneState *lane, const Op *ops, int op_count, const double *times, double *leaf,
-                int stride, double *saved, double *out, int attempts SCORE_ARGUMENT) {
+                int stride, double *saved, double *out, int attempts SCORE_ARGUMENT SWEEP_ARGUMENT) {
     LaneState s = *lane;
     double y[W], point[W], k[S][W], rates[N];
     int i, stage;
@@ -105,6 +123,9 @@ FN void advance(LaneState *lane, const Op *ops, int op_count, const double *time
 #endif
         if (s.op == op_count) { s.status = DONE; break; }
         op = ops[s.op];
+#ifdef SWEEP
+        if (sweep_operation(sweep, &op, s.op, y, &s.status)) { s.op++; continue; }
+#endif
         if (op.kind == JUMP) {
             y[op.at * E] += op.value;
             for (i = 1; i < E; i++) y[op.at * E + i] += 0.0;
@@ -116,6 +137,9 @@ FN void advance(LaneState *lane, const Op *ops, int op_count, const double *time
         stop = times[op.at + op.count - 1];
         if (!s.started) {
             for (i = 0; i < N; i++) if (!m_finite(y[i * E])) s.status = NOT_FINITE;
+#ifdef SWEEP
+            if (s.status == RUNNING) s.status = sweep_enter(sweep, y);
+#endif
             if (s.status != RUNNING) break;
             if (!slope(leaf, stride, rates, y, k[0])) { s.status = NO_ARM; break; }
             if (!starting_step(leaf, stride, rates, y, k[0], point, k[1], stop - s.t, &s.h)) {
@@ -185,6 +209,10 @@ FN void advance(LaneState *lane, const Op *ops, int op_count, const double *time
         if (s.rejected_here) factor = m_min(factor, 1.0);
         next = !CONTINUOUS && !s.rejected_here && s.h < s.proposed ? m_max(s.h * factor, s.proposed) : s.h * factor;
         end = s.h == landing - s.t ? landing : s.t + s.h;
+#ifdef SWEEP
+        s.status = sweep_accept(sweep, &op, s.t, end, rates, &s.next_target);
+        if (s.status != RUNNING) break;
+#else
         while (s.next_target < op.count && times[op.at + s.next_target] <= end) {
             double target = times[op.at + s.next_target];
 #ifdef SCORE
@@ -212,6 +240,7 @@ FN void advance(LaneState *lane, const Op *ops, int op_count, const double *time
             s.next_target++;
         }
         if (s.status != RUNNING) break;
+#endif
         for (i = 0; i < W; i++) {
             y[i] = point[i];
             if (SAME_AS_LAST) k[0][i] = k[S - 1][i];
@@ -220,13 +249,20 @@ FN void advance(LaneState *lane, const Op *ops, int op_count, const double *time
         s.t = end;
         s.h = next;
         s.in_step = 0;
-        if (!(s.t < stop)) { s.op++; s.started = 0; }
+        if (!(s.t < stop)) {
+#ifdef SWEEP
+            sweep_leave(sweep, s.op, y);
+#endif
+            s.op++;
+            s.started = 0;
+        }
     }
     for (i = 0; i < W; i++) { saved[i * stride] = y[i]; saved[(W + i) * stride] = k[0][i]; }
     for (i = 0; i < N; i++) saved[(2 * W + i) * stride] = rates[i];
     *lane = s;
 }
 
+#ifndef SWEEP
 /* The arrays of a launch: `solve_lane` is one lane's part of it. `ranges` holds a schedule's first
  * operation, operation count and first time. */
 #ifndef SCORE
@@ -255,4 +291,5 @@ FN void score_lane(int lane, LaneState *states, const Op *ops, const int *ranges
     advance(states + lane, ops + range[0], range[1], times + range[2], leaf + lane, stride, saved + lane,
             0, attempts, &records);
 }
+#endif
 #endif

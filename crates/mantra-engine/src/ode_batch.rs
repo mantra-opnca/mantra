@@ -38,6 +38,7 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
+use crate::contracted_adjoint::batch::{LaneSweep, RecordCotangents, SweepLanes, SweepProblem};
 pub use crate::explicit_flat::ExplicitTableau;
 use crate::explicit_flat::FlatJet;
 
@@ -86,6 +87,18 @@ impl OdeBatchOrder {
         }
     }
 
+    /// The second-order pass of [`crate::moved_pass::observation_nll_over`] at `coordinates`.
+    pub fn over(
+        plan: &ExecutableModelPlan,
+        solver: &GenericOdeSolverPolicy,
+        coordinates: &[usize],
+    ) -> Self {
+        match crate::moved_pass::moved_fixed(plan, *solver, coordinates) {
+            Some(moved) => Self::Second { width: moved.len() },
+            None => Self::joint(plan),
+        }
+    }
+
     /// The numbers of one amount, laid out as [`FlatJet`] lays out the engine's own.
     pub fn entries(self) -> usize {
         match self {
@@ -103,7 +116,7 @@ impl OdeBatchOrder {
 }
 
 /// The equations every lane of a batch solves.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct OdeBatchProblem {
     /// The right-hand side, by what it computes: a solve of a plan with another tape is not this
     /// problem's.
@@ -204,6 +217,16 @@ pub trait OdeBatchBackend: Send + Sync {
         _records: &OdeRecords,
     ) -> std::result::Result<Vec<LaneScore>, String> {
         Err(format!("{} does not score records", self.name()))
+    }
+    /// The gradients of a batch by the checkpointed adjoint (issue #484), one result per lane, in
+    /// order; `Err` as for [`Self::solve`].
+    fn sweep(
+        &self,
+        _problem: &SweepProblem,
+        _lanes: &SweepLanes,
+        _records: &RecordCotangents<'_>,
+    ) -> std::result::Result<Vec<LaneSweep>, String> {
+        Err(format!("{} has no backward pass", self.name()))
     }
 }
 
@@ -776,7 +799,7 @@ impl OdeSchedule {
 }
 
 /// What a back end is asked once per plan: the policy's pair and tolerances, no arm recorded yet.
-fn problem(
+pub(crate) fn problem(
     plan: &ExecutableModelPlan,
     solver: &GenericOdeSolverPolicy,
     order: OdeBatchOrder,
@@ -849,7 +872,7 @@ fn problem(
 }
 
 /// The most paths of a right-hand side a batch records. A lane on another is the engine's.
-const MAX_ARMS: usize = 16;
+pub(crate) const MAX_ARMS: usize = 16;
 
 /// The numbers of lanes' states one turn of a second-order batch holds (1 GiB).
 const NUMBERS_HELD: usize = 1 << 27;
@@ -1520,7 +1543,7 @@ impl OdeBatch {
     }
 }
 
-fn answers(arm: &ScalarProgram, inputs: &[f64]) -> bool {
+pub(crate) fn answers(arm: &ScalarProgram, inputs: &[f64]) -> bool {
     let mut outputs = vec![0.0; arm.outputs.len()];
     arm.evaluate(inputs, &mut outputs, &mut ScalarScratch::default())
 }
@@ -1552,6 +1575,8 @@ pub struct Installed {
     backend: Arc<dyn OdeBatchBackend>,
     /// One batch per right-hand side, solver options and order: their arms are kept across calls.
     batches: Mutex<Vec<(BatchKey, Arc<OdeBatch>)>>,
+    /// Each gradient problem asked (issue #484), before it had arms and with those met so far.
+    pub(crate) sweeps: Mutex<Vec<(SweepProblem, Arc<SweepProblem>)>>,
     report: Mutex<OdeBatchReport>,
 }
 
@@ -1560,6 +1585,7 @@ impl Installed {
         Arc::new(Self {
             backend,
             batches: Mutex::default(),
+            sweeps: Mutex::default(),
             report: Mutex::default(),
         })
     }
@@ -1580,6 +1606,14 @@ impl Installed {
 
     pub fn report(&self) -> OdeBatchReport {
         self.report.lock().expect("the report").clone()
+    }
+
+    pub(crate) fn backend(&self) -> Arc<dyn OdeBatchBackend> {
+        Arc::clone(&self.backend)
+    }
+
+    pub(crate) fn count(&self, report: &OdeBatchReport) {
+        self.report.lock().expect("the report").add(report);
     }
 
     /// [`Self::batch`], its refusal named.
@@ -1663,7 +1697,7 @@ pub fn batched_of_order<R: Send>(
     for (at, turn_items) in items.chunks(turn.max(1)).enumerate() {
         let from = at * turn.max(1);
         let (found, report) = batch.evaluate(subjects, turn_items, |item| work(from + item));
-        installed.report.lock().expect("the report").add(&report);
+        installed.count(&report);
         results.extend(found);
     }
     Ok(results)

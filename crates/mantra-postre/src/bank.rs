@@ -846,7 +846,6 @@ fn subject_index(subjects: &[SubjectId]) -> BTreeMap<&SubjectId, usize> {
     subjects.iter().enumerate().map(|(i, s)| (s, i)).collect()
 }
 
-/// One point's evaluation, in bank subject order.
 /// What every point of one bank is evaluated against.
 struct PointContext<'a> {
     base: &'a Base,
@@ -856,34 +855,66 @@ struct PointContext<'a> {
     flag_below: f64,
 }
 
-fn evaluate_point(
+/// The points planned, in order; the first takes `first_id`. Where a back end is installed their
+/// mode searches run together, over every point's subjects (issue #480).
+fn evaluate_points(
     context: &PointContext<'_>,
-    planned: &Planned,
-    design_id: usize,
+    planned: &[Planned],
+    first_id: usize,
     seeded: bool,
-) -> BankPoint {
-    let PointContext {
-        base,
-        subjects,
-        population,
-        policy,
-        flag_below,
-    } = *context;
-    let mut point = BankPoint {
-        design_id,
-        role: planned.role,
-        scramble: planned.scramble,
-        sequence_index: planned.sequence_index,
-        coordinates: planned.coordinates.clone(),
-        failure: None,
-        nll: vec![None; subjects.len()],
-        population_objective: None,
-        failures: Vec::new(),
-        stopped_short: Vec::new(),
-        flags: Vec::new(),
-        iterations: 0,
-    };
-    let moved = match &base.chart {
+) -> Result<Vec<BankPoint>> {
+    let cache = seeded.then_some(&context.base.seeds);
+    let (population, policy) = (context.population, context.policy);
+    let axis = mantra_exec::Axis::Point;
+    if !mantra_engine::ode_batch::is_installed() {
+        return mantra_exec::map_outer(axis, policy.num_threads, planned.len(), |k| {
+            let evaluation = moved(context.base, &planned[k]).and_then(|plan| {
+                evaluate_population_with_cache(&plan, population, policy, cache)
+                    .map(|evaluation| (plan, evaluation))
+            });
+            point_of(context, &planned[k], first_id + k, evaluation)
+        });
+    }
+    let mut points = Vec::with_capacity(planned.len());
+    // A turn's plans are held at once.
+    for turn in planned.chunks(1 << 8) {
+        let plans: Vec<_> = turn.iter().map(|of| moved(context.base, of)).collect();
+        let placed: Vec<_> = plans.iter().flatten().map(|plan| (plan, cache)).collect();
+        let evaluations =
+            mantra_engine::evaluate_populations_together(&placed, population, policy)?;
+        let mut evaluations = evaluations.into_iter();
+        let evaluated: Vec<_> = plans
+            .into_iter()
+            .map(|plan| {
+                let evaluation = plan.and_then(|plan| {
+                    let evaluation = evaluations.next().expect("one evaluation a plan")?;
+                    Ok((plan, evaluation))
+                });
+                std::sync::Mutex::new(Some(evaluation))
+            })
+            .collect();
+        let first = first_id + points.len();
+        points.extend(mantra_exec::map_outer(
+            axis,
+            policy.num_threads,
+            turn.len(),
+            |k| {
+                let evaluation = evaluated[k].lock().expect("a point").take();
+                point_of(
+                    context,
+                    &turn[k],
+                    first + k,
+                    evaluation.expect("one a point"),
+                )
+            },
+        )?);
+    }
+    Ok(points)
+}
+
+/// The plan at a planned point.
+fn moved(base: &Base, planned: &Planned) -> Result<ExecutableModelPlan> {
+    match &base.chart {
         // Shared axes: the whole population chart, every axis written at its position.
         Some((chart, positions)) => {
             let mut coordinates = chart.clone();
@@ -899,12 +930,37 @@ fn evaluate_point(
             }
             base.plan.with_free_fixed_coordinates(&coordinates)
         }
+    }
+}
+
+/// One point's evaluation, in bank subject order.
+fn point_of(
+    context: &PointContext<'_>,
+    planned: &Planned,
+    design_id: usize,
+    evaluation: Result<(ExecutableModelPlan, PopulationEvaluation)>,
+) -> BankPoint {
+    let PointContext {
+        subjects,
+        population,
+        policy,
+        flag_below,
+        ..
+    } = *context;
+    let mut point = BankPoint {
+        design_id,
+        role: planned.role,
+        scramble: planned.scramble,
+        sequence_index: planned.sequence_index,
+        coordinates: planned.coordinates.clone(),
+        failure: None,
+        nll: vec![None; subjects.len()],
+        population_objective: None,
+        failures: Vec::new(),
+        stopped_short: Vec::new(),
+        flags: Vec::new(),
+        iterations: 0,
     };
-    let evaluation = moved.and_then(|plan| {
-        let cache = seeded.then_some(&base.seeds);
-        evaluate_population_with_cache(&plan, population, policy, cache)
-            .map(|evaluation| (plan, evaluation))
-    });
     let (plan, evaluation) = match evaluation {
         Ok(pair) => pair,
         Err(error) => {
@@ -1203,23 +1259,13 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
         policy: &policy,
         flag_below: bank_request.conditional_hessian_flag_below,
     };
-    let evaluated = mantra_exec::map_outer(
-        mantra_exec::Axis::Point,
-        policy.num_threads,
-        planned.len(),
-        |k| evaluate_point(&context, &planned[k], first_id + k, true),
-    )?;
+    let evaluated = evaluate_points(&context, &planned, first_id, true)?;
     points.extend(evaluated);
 
     // Cold-start control: the first points again with no seed.
     let cold_count = bank_request.cold_start_control_points.min(planned.len());
     let cold_start = if cold_count > 0 {
-        let cold = mantra_exec::map_outer(
-            mantra_exec::Axis::Point,
-            policy.num_threads,
-            cold_count,
-            |k| evaluate_point(&context, &planned[k], first_id + k, false),
-        )?;
+        let cold = evaluate_points(&context, &planned[..cold_count], first_id, false)?;
         let mut max_difference = 0.0_f64;
         let mut disagreements = 0;
         for (seeded, cold) in points[first_id..first_id + cold_count].iter().zip(&cold) {

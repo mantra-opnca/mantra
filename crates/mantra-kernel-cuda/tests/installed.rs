@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use host_c::HostCompiler;
 use mantra_data::SegmentedPopulation;
-use mantra_engine::ode_batch::{Installed, OdeBatchReport};
+use mantra_engine::ode_batch::{Installed, OdeBatchOrder, OdeBatchReport};
 use mantra_engine::simulate::{simulate_population_stochastic, SimulationConfig};
 use mantra_fit::{
     AscentRule, FitConfig, ImportanceEmPolicy, ImportanceSamplingPolicy, OptimizerKind,
@@ -639,14 +639,18 @@ fn a_cost_search_is_the_same_bytes() {
     assert!(said.contains("does not run this model"), "{said}");
 }
 
-/// A draw bank's draws, a round of redraws of subjects out of the bank's order, and draws whose
-/// term is zero or fails, which keep their place and reason.
-#[test]
-fn a_draw_bank_and_its_redraws_are_the_same_bytes() {
+/// A fit of one step with its uncertainty. That is no fit; only bytes are compared here, so it is
+/// taken for one.
+fn one_step_fit(
+    name: &str,
+    subjects: usize,
+) -> (
+    mantra_model::ModelPackage,
+    SegmentedPopulation,
+    mantra_fit::FitResult,
+) {
     use mantra_fit::uncertainty::{record_parameter_uncertainty, ParameterUncertaintyRequest};
-    use mantra_postre::individual::{build_individual_bank, redraw_subjects, TailSubject};
-    let name = "indirect-response-type-1";
-    let (plan, population) = example(name, 7);
+    let (plan, population) = example(name, subjects);
     let model = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../examples/models")
         .join(name)
@@ -665,9 +669,17 @@ fn a_draw_bank_and_its_redraws_are_the_same_bytes() {
     let missing =
         record_parameter_uncertainty(&package, &mut fit, &population, &policy(), &request);
     assert!(missing.is_none(), "{missing:?}");
-    // One step is no fit; the bank's bytes are what is compared here, so it is taken for one.
     fit.converged = true;
     fit.uncertainty.as_mut().unwrap().qualification.qualified = true;
+    (package, population, fit)
+}
+
+/// A draw bank's draws, a round of redraws of subjects out of the bank's order, and draws whose
+/// term is zero or fails, which keep their place and reason.
+#[test]
+fn a_draw_bank_and_its_redraws_are_the_same_bytes() {
+    use mantra_postre::individual::{build_individual_bank, redraw_subjects, TailSubject};
+    let (package, population, fit) = one_step_fit("indirect-response-type-1", 7);
     for proposal_scale in [1.0, 60.0] {
         let request = serde_json::from_value(json!({
             "schema_version": "mantra.postre-request/v1alpha1",
@@ -960,6 +972,62 @@ fn a_saem_fit_is_the_same_bytes() {
     }
 }
 
+/// The M-step's passes reach the back end over the fixed effects the closed form leaves alone, and
+/// over no other: fewer directions than the joint pass has, and not its first ones. The fit is the
+/// threads' own.
+#[test]
+fn the_m_step_s_passes_are_solved_over_the_effects_it_moves() {
+    let mut policy = policy();
+    policy.generic_ode_solver.second_order = GenericOdeSolverMethod::Tsit45Jet;
+    for (name, example_name, moved, positions) in [
+        (
+            "moved-friberg",
+            "friberg-myelosuppression",
+            &["CL", "V", "MTT", "GAMMA"][..],
+            &[0, 1, 3, 4][..],
+        ),
+        (
+            "moved-indirect",
+            "indirect-response-type-1",
+            &["V", "KOUT"][..],
+            &[1, 3][..],
+        ),
+    ] {
+        let (plan, population) = example(example_name, 3);
+        let at = |id: &&str| plan.fixed_parameter_ids.iter().position(|p| p.0 == *id);
+        let found: Vec<usize> = moved.iter().filter_map(at).collect();
+        assert_eq!(found, positions, "{name}");
+        let run = || {
+            let config = saem_config();
+            let saem = OptimizerKind::Saem;
+            let stage =
+                mantra_fit::stage::fit_stage(name, saem, &plan, &population, &policy, &config);
+            untimed(serde_json::to_value(stage.unwrap()).unwrap())
+        };
+        let host = Arc::new(HostCompiler {
+            name,
+            ..Default::default()
+        });
+        let installed = Installed::new(host.clone());
+        let batched = installed.run(run);
+        assert!(batched == run(), "{name}: the back end moved the result");
+        let report = installed.report();
+        let solves = host.solves.lock().unwrap();
+        let (mut calls, mut lanes) = (0, 0);
+        for &(order, count) in solves.iter() {
+            if let OdeBatchOrder::Second { width } = order {
+                assert_eq!(width, moved.len(), "{name}");
+                (calls, lanes) = (calls + 1, lanes + count);
+            }
+        }
+        println!("{name}: {calls} second-order calls, {lanes} lanes, {report:?}");
+        assert!(OdeBatchOrder::joint(&plan) != OdeBatchOrder::Second { width: moved.len() });
+        // Every item solved and not scored is one of these passes.
+        assert_eq!(report.solved - report.scored, 120, "{name}: {report:?}");
+        assert!(lanes >= 120, "{name}: {lanes} lanes");
+    }
+}
+
 /// A second-order method no batch steps is refused before any draw, by its own name.
 #[test]
 fn a_saem_fit_refuses_a_second_order_method_with_no_batched_form() {
@@ -1037,4 +1105,180 @@ fn an_importance_em_fit_s_m_step_is_the_same_bytes() {
         &config,
         true,
     );
+}
+
+/// [`policy`] with the second-order method a batch steps: a mode search reads both orders.
+fn searching(policy: &RuntimePolicy) -> RuntimePolicy {
+    let mut policy = policy.clone();
+    policy.generic_ode_solver.second_order = GenericOdeSolverMethod::Tsit45Jet;
+    policy
+}
+
+/// SIR's candidates, each a population of mode searches, started cold and at the fit's modes; a
+/// proposal wide enough that some candidates fail (issue #480).
+#[test]
+fn a_sir_report_is_the_same_bytes() {
+    let (package, population, fit) = one_step_fit("indirect-response-type-1", 7);
+    for (name, inflation, start) in [
+        ("sir", 1.0, "cold"),
+        ("sir-wide", 9.0, "cold"),
+        ("sir-from-fitted", 1.0, "fitted_modes"),
+    ] {
+        let request: mantra_fit::SirRequest = serde_json::from_value(json!({
+            "schema_version": mantra_fit::SIR_REQUEST_SCHEMA,
+            "schedule": [{"candidates": 12, "resamples": 6}, {"candidates": 10, "resamples": 5}],
+            "initial_variance_inflation": inflation,
+            "mode_search_start": start,
+            "seed": 480
+        }))
+        .unwrap();
+        hold_at_any_threads(name, |policy| {
+            let report = mantra_fit::estimate_sir_uncertainty(
+                &package,
+                &fit,
+                &population,
+                &searching(policy),
+                &request,
+            );
+            let mut report = serde_json::to_value(report.unwrap()).unwrap();
+            // The policy it records names the threads.
+            report["uncertainty"]["runtime_policy"]["num_threads"] = Value::Null;
+            report
+        });
+    }
+}
+
+/// A method no batch steps is refused before any candidate, by its own name.
+#[test]
+fn a_sir_report_refuses_a_second_order_method_with_no_batched_form() {
+    let (package, population, fit) = one_step_fit("indirect-response-type-1", 7);
+    let installed = Installed::new(Arc::new(HostCompiler::default()));
+    let request = mantra_fit::SirRequest::default();
+    let refused = installed.run(|| {
+        mantra_fit::estimate_sir_uncertainty(&package, &fit, &population, &policy(), &request)
+    });
+    let refused = refused.unwrap_err().to_string();
+    assert!(refused.contains("the second-order ODE method"), "{refused}");
+    assert_eq!(installed.report().solved, 0);
+}
+
+/// A surface bank's points, from the base modes and cold, in a box whose corners fail or stop
+/// short (issue #480).
+#[test]
+fn a_surface_bank_is_the_same_bytes() {
+    let (package, population, fit) = one_step_fit("indirect-response-type-1", 7);
+    for (name, inflation) in [("surface-bank", 1.0), ("surface-bank-wide", 60.0)] {
+        let request = serde_json::from_value(json!({
+            "schema_version": "mantra.postre-request/v1alpha1",
+            "bank": {"axes": ["CL", "KIN", "IC50"],
+                     "design": {"kind": "sobol_covariance", "points_per_scramble": 16,
+                                "scrambles": 1, "diagnostic_scrambles": 0,
+                                "inflation": inflation},
+                     "cold_start_control_points": 3,
+                     "seed": 480}
+        }))
+        .unwrap();
+        hold_at_any_threads(name, |policy| {
+            let mut policy = searching(policy);
+            policy.eta_max_iterations = if inflation > 1.0 { 3 } else { 100 };
+            let inputs = mantra_postre::BankInputs {
+                package: &package,
+                fit: &fit,
+                population: &population,
+                policy: &policy,
+                parent: None,
+            };
+            let bank = mantra_postre::build_bank(&inputs, &request).unwrap();
+            println!("{name}: {:?}", bank.totals);
+            let mut bank = serde_json::to_value(&bank).unwrap();
+            // Its wall time and its threads.
+            bank.as_object_mut().unwrap().remove("cost");
+            bank
+        });
+    }
+}
+
+/// A whole population search's candidates (issue #485): its archive, its report and the fit its
+/// polish ends at.
+fn hold_search(name: &'static str, kind: OptimizerKind, algorithm: Value, evaluations: usize) {
+    let mut request = json!({
+        "schema_version": mantra_fit::global_search::GLOBAL_SEARCH_REQUEST_SCHEMA,
+        "algorithm": algorithm,
+        "coordinates": [{"label": "log_KIN", "range": {"offset": [-1.0, 1.0]}},
+                        {"label": "log_IC50", "range": {"offset": [-3.0, 3.0]}}],
+        "held": "package_values",
+        "box_policy": {"kind": "reflect"},
+        "budget": {"evaluations": evaluations},
+        "seed": 485
+    });
+    if matches!(kind, OptimizerKind::Gage | OptimizerKind::CmaEs) {
+        request["stops"] = json!({"sigma_tolerance": 1e-3, "flat_window": 4,
+                                  "flat_resolution": 1e-3, "max_consecutive_refusals": 2});
+    } else {
+        request["polish"] = json!({"optimizer": "rtr", "representatives": 1,
+                                   "alternative_optimum_tolerance": 0.01});
+    }
+    if kind == OptimizerKind::Ess {
+        request["inventory"] = json!({"cluster_radius": 0.05, "value_quantile": 0.1});
+    }
+    let request: mantra_fit::global_search::GlobalSearchRequest =
+        serde_json::from_value(request).unwrap();
+    let (plan, population) = example("indirect-response-type-1", 3);
+    hold_at_any_threads(name, |policy| {
+        let config = FitConfig {
+            global_search: Some(Box::new(request.clone())),
+            max_iterations: 2,
+            ..Default::default()
+        };
+        let policy = searching(policy);
+        let fit = mantra_fit::fit_with_optimizer(kind, &plan, &population, &policy, &config);
+        serde_json::to_value(fit.unwrap()).unwrap()
+    });
+}
+
+#[test]
+fn a_cma_es_search_is_the_same_bytes() {
+    let cma = json!({"kind": "cma_es", "population": 6, "initial_step": 0.3,
+                     "initial_mean": "package_start", "restarts": {"kind": "none"}});
+    hold_search("cma-es", OptimizerKind::CmaEs, cma, 19);
+}
+
+#[test]
+fn a_genetic_search_is_the_same_bytes() {
+    let gage = json!({"kind": "gage", "population": 8, "elite_fraction": 0.25, "max_parents": 4,
+                      "archive_size": 8, "initial_population": "sobol",
+                      "include_package_start": true,
+                      "crossover": {"kind": "uniform", "split": 0.5},
+                      "mutation": {"kind": "random_reset", "per_gene_probability": 0.2},
+                      "engineering": {}});
+    hold_search("gage", OptimizerKind::Gage, gage, 24);
+}
+
+#[test]
+fn a_multistart_search_is_the_same_bytes() {
+    let starts = json!({"kind": "multistart", "starts": 12, "include_package_start": true,
+                        "same_optimum_radius": 0.001});
+    hold_search("multistart", OptimizerKind::Multistart, starts, 13);
+}
+
+fn scatter(cooperation: Value) -> Value {
+    json!({"kind": "ess", "refset_size": 3, "diverse_points": 6, "include_package_start": true,
+           "go_beyond": true, "stagnation": 20, "proximity": 0.001,
+           "local": {"optimizer": "rtr", "first_after": 1, "every": 2, "balance": 0.5,
+                     "max_fits": 1, "max_iterations": 2},
+           "cooperation": cooperation})
+}
+
+#[test]
+fn a_scatter_search_is_the_same_bytes() {
+    hold_search("ess", OptimizerKind::Ess, scatter(Value::Null), 24);
+}
+
+/// Two workers (issue #453), whose candidates of an iteration are one generation and one batch.
+#[test]
+fn a_cooperative_scatter_search_is_the_same_bytes() {
+    let workers = json!({"other_workers": [{"refset_size": 4, "diverse_points": 6,
+                                            "local_every": 3, "balance": 0.0}],
+                         "exchange_every": 1, "threshold": 0.5, "cooperative_stagnation": 30});
+    hold_search("cooperative", OptimizerKind::Ess, scatter(workers), 40);
 }

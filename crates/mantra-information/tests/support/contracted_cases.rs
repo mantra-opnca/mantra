@@ -171,6 +171,173 @@ pub fn saturable() -> (Value, Value) {
     (model, events)
 }
 
+/// [`saturable`] with declared state values: a constant start; a start that reads a fixed effect; one
+/// that reads it with a random effect, twice; a reset of one state mid-record to such a start; resets
+/// to a state assignment, whose value is not the start's, one state left as it is; a start that
+/// multiplies another individual parameter; and a start and a reset to it while a covariate the
+/// dynamics read changes. `BASE`, `WASH` and `CONC0` enter through the declared amounts alone.
+pub fn declared_states() -> Vec<(&'static str, Value, Value)> {
+    let fixed = |id: &str| json!({"op": "fixed", "id": id});
+    let effect = |id: &str| json!({"op": "random_effect", "id": id});
+    let literal = |value: f64| json!({"source": "literal", "value": value});
+    let individual = |id: &str| json!({"source": "individual", "id": id});
+    let exp = |arg: Value| json!({"op": "exp", "arg": arg});
+    // `BASE exp(ETA_VMAX) (1 + ETA_V^2)`: curved in both effects at once.
+    let curved = json!({"op": "multiply", "args": [fixed("BASE"), exp(effect("ETA_VMAX")),
+        {"op": "add", "args": [{"op": "constant", "value": 1.0},
+            {"op": "multiply", "args": [effect("ETA_V"), effect("ETA_V")]}]}]});
+    // `WASH exp(ETA_V) / (1 + BASE / KM)`.
+    let washout = json!({"op": "divide",
+        "numerator": {"op": "multiply", "args": [fixed("WASH"), exp(effect("ETA_V"))]},
+        "denominator": {"op": "add", "args": [{"op": "constant", "value": 1.0},
+            {"op": "divide", "numerator": fixed("BASE"),
+             "denominator": fixed("KM")}]}});
+    let case = |parameters: &[&str], amounts: &[(&str, &Value)], component: Value, reset: Value| {
+        let (mut model, mut events) = saturable();
+        let scientific = &mut model["scientific_model"];
+        for id in parameters {
+            let (value, symbol) = match *id {
+                "BASE" => (45.0, "mg"),
+                "WASH" => (70.0, "mg"),
+                "CONC0" => (1.8, "mg/L"),
+                "WT_REF" => (80.0, "kg"),
+                other => panic!("no parameter {other}"),
+            };
+            scientific["parameters"].as_array_mut().unwrap().insert(
+                0,
+                json!({"id": id, "value": value, "unit": {"symbol": symbol}, "domain": "positive",
+                    "role": "structural"}),
+            );
+        }
+        for (id, expression) in amounts {
+            scientific["individual_parameters"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"id": id, "unit": {"symbol": "mg"}, "expression": expression}));
+        }
+        for (key, value) in component.as_object().unwrap() {
+            scientific["components"][0][key] = value.clone();
+        }
+        for record in events["records"].as_array_mut().unwrap() {
+            if record["kind"] == "reset" {
+                for (key, value) in reset.as_object().unwrap() {
+                    record[key] = value.clone();
+                }
+            }
+        }
+        (model, events)
+    };
+    let product = json!({"op": "multiply",
+        "args": [fixed("CONC0"), {"op": "individual", "id": "V_i"}]});
+    let weight = json!({"op": "divide", "numerator": {"op": "covariate", "id": "WT"},
+        "denominator": fixed("WT_REF")});
+    // `WT` rises twice before the reset, in the dynamics alone: a start that reads a covariate that
+    // changes within the subject is refused when the plan is bound.
+    let changing = |(mut model, mut events): (Value, Value)| {
+        let scientific = &mut model["scientific_model"];
+        scientific["covariates"] = json!([{"id": "WT", "imputation": "step_forward"}]);
+        let maximum = &mut scientific["individual_parameters"][0]["expression"];
+        *maximum = json!({"op": "multiply", "args": [maximum.take(), weight]});
+        events["series"] = json!([{"id": "WT", "missingness": {"policy": "forbidden"},
+            "value": {"type": "numeric", "unit": "kg", "lower": 20.0, "upper": 200.0}}]);
+        let records = events["records"].as_array_mut().unwrap();
+        for record in records.iter_mut() {
+            if record["time"] == 0.0 {
+                record["order"] = json!(1);
+            }
+        }
+        for subject in ["s0", "s1", "s2"] {
+            for (time, value) in [(0.0, 60.0), (4.5, 90.0), (10.5, 120.0)] {
+                let row = records.len();
+                records.push(
+                    json!({"kind": "series_event", "series": "WT", "value": value,
+                    "subject": subject, "time": time, "order": 0, "source_row": row}),
+                );
+            }
+        }
+        (model, events)
+    };
+    let started = |value: Value| json!({"initial_state": {"Central": value}});
+    let base = fixed("BASE");
+    [
+        (
+            "a constant start",
+            case(&[], &[], started(literal(45.0)), json!({})),
+        ),
+        (
+            "a start on a fixed effect",
+            case(
+                &["BASE"],
+                &[("BASE_i", &base)],
+                started(individual("BASE_i")),
+                json!({}),
+            ),
+        ),
+        (
+            "a start on random effects",
+            case(
+                &["BASE"],
+                &[("BASE_i", &curved)],
+                started(individual("BASE_i")),
+                json!({}),
+            ),
+        ),
+        (
+            "a reset of one state",
+            case(
+                &["BASE"],
+                &[("BASE_i", &curved)],
+                json!({"initial_state": {"Central": individual("BASE_i"),
+                    "Depot": literal(20.0)}}),
+                json!({"compartments": ["Central"]}),
+            ),
+        ),
+        (
+            "a state assignment",
+            case(
+                &["BASE", "WASH"],
+                &[("BASE_i", &curved), ("WASH_i", &washout)],
+                json!({"initial_state": {"Central": individual("BASE_i")},
+                    "assignments": [
+                        {"id": "unused", "values": {"Depot": literal(5.0)}},
+                        {"id": "washout", "values": {"Central": individual("WASH_i")}}]}),
+                json!({"assignment": "washout"}),
+            ),
+        ),
+        (
+            "a state assignment from a zero start",
+            case(
+                &["BASE", "WASH"],
+                &[("WASH_i", &washout)],
+                json!({"assignments": [
+                    {"id": "washout", "values": {"Central": individual("WASH_i")}}]}),
+                json!({"assignment": "washout"}),
+            ),
+        ),
+        (
+            "a start on another individual parameter",
+            case(
+                &["CONC0"],
+                &[("START_i", &product)],
+                started(individual("START_i")),
+                json!({}),
+            ),
+        ),
+        (
+            "a start, a reset to it and a changing covariate in the dynamics",
+            changing(case(
+                &["BASE", "WT_REF"],
+                &[("START_i", &curved)],
+                started(individual("START_i")),
+                json!({"compartments": ["Central"]}),
+            )),
+        ),
+    ]
+    .into_iter()
+    .map(|(label, (model, events))| (label, model, events))
+    .collect()
+}
+
 pub fn neural() -> (Value, Value) {
     (
         read_json("fixtures/neural_hybrid_ode.model.json"),

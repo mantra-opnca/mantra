@@ -689,13 +689,17 @@
           "flag": "--variational-request"
         },
         {
+          "command": "fit",
+          "flag": "--variational-step-check"
+        },
+        {
           "command": "fit-pipeline",
           "request_field": "stages[].optimizer",
           "value": "variational"
         }
       ],
       "doc": "docs/variational.md",
-      "variant": "Research. The negative evidence lower bound under one Gaussian posterior per subject (mean field, low rank plus diagonal, or a full Cholesky covariance) in the prior-whitened latent coordinates, with an exact divergence and reparameterized draws. The population parameters are point estimates, not variational. By default the draws are fixed, antithetic and matched to the identity's second moment, so the bound has a gradient test, and the shared parameters descend the bound profiled over the posteriors by L-BFGS; joint and alternating schedules, Adam and a natural-gradient step in the Gaussian's own Fisher metric are declared options. It is a bound on the marginal likelihood, never that likelihood or LaplaceContinuous. With `amortization` declared, one attention encoder gives every subject's posterior from its records and the target is named AmortizedGaussianVariationalBound. The population law is the package's own (its Omega and covariate models), the encoder has no dropout, its activation is smooth, the posterior is written by the declared family with no added ridge, the pretraining descends the likelihood at the prior mean where the article uses an L1 norm, and a warm-up holds every variance.",
+      "variant": "Research. The negative evidence lower bound under one Gaussian posterior per subject (mean field, low rank plus diagonal, or a full Cholesky covariance) in the prior-whitened latent coordinates, with an exact divergence and reparameterized draws. The population parameters are point estimates, not variational. By default the draws are fixed, antithetic and matched to the identity's second moment, so the bound has a gradient test, and the shared parameters descend the bound profiled over the posteriors by L-BFGS; joint and alternating schedules, Adam and a natural-gradient step in the Gaussian's own Fisher metric are declared options. With fresh draws an Adam step is by default also evaluated on its own draws before the next set; checking it on the next set alone is a declared option. It is a bound on the marginal likelihood, never that likelihood or LaplaceContinuous. With `amortization` declared, one attention encoder gives every subject's posterior from its records and the target is named AmortizedGaussianVariationalBound. The population law is the package's own (its Omega and covariate models), the encoder has no dropout, its activation is smooth, the posterior is written by the declared family with no added ridge, the pretraining descends the likelihood at the prior mean where the article uses an L1 norm, and a warm-up holds every variance.",
       "credits": [
         {
           "key": "kucukelbir2016",

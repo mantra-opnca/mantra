@@ -34,13 +34,24 @@ fn worst(got: &[f64], want: &[f64]) -> f64 {
 /// the log-determinant term, the mode's correction and the adjoint, by subject.
 #[test]
 fn every_term_is_the_forward_realization_s_on_the_same_stepper() {
-    for (label, (model, events), network) in [
-        ("neural", neural(), true),
-        ("saturable", saturable(), false),
-    ] {
+    let (saturable_model, saturable_events) = saturable();
+    let (neural_model, neural_events) = neural();
+    let mut all = vec![
+        ("neural", neural_model, neural_events),
+        ("saturable", saturable_model, saturable_events),
+    ];
+    all.extend(declared_states());
+    for (label, model, events) in all {
+        let network = label == "neural";
+        // The forward third-order carriers of a declared amount and of the state it starts are
+        // graded apart, which `vern7_jet` refuses there; see the next test for it.
+        let declared = declares_amounts(&model);
         let population = population(&events);
         let plan = compile(&model, &population);
         for method in EXPLICIT {
+            if declared && method == GenericOdeSolverMethod::Vern7Jet {
+                continue;
+            }
             let policy = policy(method);
             let label = format!("{label}, {method:?}");
             let forward = if network {
@@ -66,6 +77,16 @@ fn every_term_is_the_forward_realization_s_on_the_same_stepper() {
             )
             .unwrap();
             assert!(contracted.failed_subjects.is_empty(), "{label}");
+            // A parameter only a declared amount reads: with that amount's derivative dropped its
+            // entry would be zero.
+            let names = &contracted.gradient.gradient.parameters;
+            let values = &contracted.gradient.gradient.values;
+            let largest = values.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+            for (name, value) in names.iter().zip(values) {
+                if ["BASE", "WASH", "CONC0"].iter().any(|id| name.contains(id)) {
+                    assert!(value.abs() > 1e-3 * largest, "{label}: {name} {value:e}");
+                }
+            }
             assert!(
                 work.accepted_steps > 0 && work.backward_walks > 0,
                 "{label}"
@@ -129,6 +150,39 @@ fn every_term_is_the_forward_realization_s_on_the_same_stepper() {
                 );
             }
         }
+    }
+}
+
+fn declares_amounts(model: &Value) -> bool {
+    let component = &model["scientific_model"]["components"][0];
+    !component["initial_state"].is_null() || !component["assignments"].is_null()
+}
+
+/// The two steppers give one gradient of a plan with declared amounts, to the solver's tolerance.
+#[test]
+fn both_steppers_agree_on_declared_amounts() {
+    for (label, model, events) in declared_states() {
+        let population = population(&events);
+        let plan = compile(&model, &population);
+        let gradient = |method| {
+            let mut policy = policy(method);
+            policy.generic_ode_solver.tolerances.rtol = 1e-11;
+            policy.generic_ode_solver.tolerances.atol = 1e-11;
+            policy.eta_tolerance = 1e-10;
+            population_laplace_nll_implicit_adjoint_gradient_contracted(
+                &plan,
+                &population,
+                &policy,
+                None,
+            )
+            .unwrap()
+            .gradient
+            .gradient
+            .gradient
+            .values
+        };
+        let gap = worst(&gradient(EXPLICIT[1]), &gradient(EXPLICIT[0]));
+        assert!(gap < 1e-7, "{label}: {gap:e}");
     }
 }
 
@@ -519,6 +573,35 @@ fn failures_are_named_and_counted_as_the_forward_realization_does() {
 }
 
 /// Every feature outside the envelope is refused by its own name.
+/// A start is one amount per subject, so one that reads a covariate that changes within the subject is
+/// refused before any gradient is asked for, and the contracted adjoint needs no rule for it.
+#[test]
+fn a_start_on_a_changing_covariate_is_refused_when_the_plan_is_bound() {
+    let (_, mut model, events) = declared_states().pop().unwrap();
+    let start = model["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|parameter| parameter["id"] == "START_i")
+        .unwrap();
+    let relative = json!({"op": "divide", "numerator": {"op": "covariate", "id": "WT"},
+        "denominator": {"op": "fixed", "id": "WT_REF"}});
+    start["expression"] = json!({"op": "multiply", "args": [start["expression"].take(), relative]});
+    let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let declarations = &population(&events).declarations;
+    let message = mantra_engine::covariates::bind_series_backed_covariates(plan, declarations)
+        .expect_err("accepted")
+        .to_string();
+    assert!(
+        message.contains("initial state reads individual parameter START_i"),
+        "{message}"
+    );
+}
+
 #[test]
 fn a_plan_outside_the_envelope_is_refused_by_name() {
     let refusal = |model: &Value, policy: &RuntimePolicy| {
@@ -589,10 +672,16 @@ fn a_plan_outside_the_envelope_is_refused_by_name() {
         ),
         (
             edit(&|m| {
+                m["individual_parameters"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(json!({
+                    "id": "START_i", "unit": {"symbol": "mg"},
+                    "expression": {"op": "abs", "arg": {"op": "fixed", "id": "KM"}}}));
                 m["components"][0]["initial_state"] =
-                    json!({"Central": {"source": "individual", "id": "Km_i"}});
+                    json!({"Central": {"source": "individual", "id": "START_i"}});
             }),
-            "initial states",
+            "a declared initial or assigned amount: the expression uses `abs`",
         ),
     ] {
         let message = refusal(&changed, &covered);

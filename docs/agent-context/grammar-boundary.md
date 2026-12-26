@@ -521,8 +521,10 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   baseline is evaluated at (`ExecutableModelPlan::initial_state_forward`), so every evaluator that
   reads a baseline reads it; `InitialState::at_reset` and `reset_indices` take it. Refused by name:
   a duplicate id, no value, an unknown state, a negative literal, an event naming compartments
-  beside an assignment, an undeclared assignment, and the closed-form dose-history kernels and a
-  transit-dosed `generic_ode` (the checkpointed adjoint carries it since slice 5). A package without assignments keeps its
+  beside an assignment, an undeclared assignment, a value that reads a covariate that changes within
+  the subject (when the plan is bound, by the check an initial value has), and the closed-form
+  dose-history kernels and a transit-dosed `generic_ode` (the checkpointed adjoint carries it since
+  slice 5). A package without assignments keeps its
   bytes and semantic hash.
 - Equilibrated state starts (#329 slice 3, `docs/qsp.md` "Equilibrated initial states",
   `mantra-model`'s `equilibrium.rs`): an event document's `state_start` may declare `equilibrate`

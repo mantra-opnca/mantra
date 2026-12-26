@@ -1,6 +1,7 @@
 //! One recorded program over many points on a CUDA device.
 
 use std::collections::HashMap;
+use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -9,12 +10,16 @@ use cudarc::driver::{
     ValidAsZeroBits,
 };
 use cudarc::nvrtc::Ptx;
+use mantra_engine::contracted_adjoint::batch::{
+    LaneSweep, RecordCotangents, SweepLanes, SweepProblem,
+};
 use mantra_engine::ode_batch::records::{LaneScore, OdeRecords, OdeScoring};
 use mantra_engine::ode_batch::{LaneStates, OdeBatchBackend, OdeBatchProblem, OdeLanes};
 use mantra_exec::split::Lap;
 use mantra_model::lanes::recorded::ScalarProgram;
 
 use crate::emit::{function_source, EmitRefusal, MATH};
+use crate::gradient_device;
 use crate::ode_lanes::{
     numbers_per_lane, numbers_per_scored_lane, pack, pack_records, unpack, unpack_scores,
     LaneState, Op, Packed, PackedRecords, Read,
@@ -239,7 +244,10 @@ unsafe impl DeviceRepr for Read {}
 /// holds it for seconds.
 const ATTEMPTS_PER_LAUNCH: i32 = 64;
 /// The numbers one batch holds on the device at most (2 GiB of them).
-const NUMBERS_PER_BATCH: usize = 1 << 28;
+pub(crate) const NUMBERS_PER_BATCH: usize = 1 << 28;
+
+/// The room for steps a gradient batch starts with.
+const FIRST_KEPT: usize = 256;
 
 /// What a run leaves of `Packed`'s lane states and saved numbers, and its results: the state array,
 /// or the lanes' sums and the record each is at.
@@ -250,6 +258,8 @@ type Ended = (Vec<LaneState>, Vec<f64>, Vec<f64>, Vec<i32>);
 pub struct DeviceOdeSolver {
     device: Device,
     kernels: Mutex<HashMap<String, CudaFunction>>,
+    /// The steps a lane of a gradient batch had room for when they last all fitted.
+    kept: AtomicUsize,
 }
 
 impl DeviceOdeSolver {
@@ -257,6 +267,7 @@ impl DeviceOdeSolver {
         Self {
             device,
             kernels: Mutex::default(),
+            kept: AtomicUsize::new(FIRST_KEPT),
         }
     }
 
@@ -291,6 +302,11 @@ impl DeviceOdeSolver {
              int at = blockIdx.x * blockDim.x + threadIdx.x;\n\
              if (at < count) {call};\n}}\n"
         ));
+        self.compiled(source)
+    }
+
+    /// The kernel `run` of `source`, compiled where it has not been.
+    fn compiled(&self, source: String) -> Result<CudaFunction, DeviceError> {
         let mut kernels = self.kernels.lock().expect("the kernels");
         if let Some(kernel) = kernels.get(&source) {
             return Ok(kernel.clone());
@@ -315,6 +331,7 @@ impl DeviceOdeSolver {
         kernel: &CudaFunction,
         packed: &Packed,
         records: Option<&PackedRecords>,
+        [ran, launched]: [&'static str; 2],
         split: &mut Lap,
     ) -> Result<Ended, DeviceError> {
         let stream = &self.device.stream;
@@ -431,9 +448,9 @@ impl DeviceOdeSolver {
                 })
             }
             .map_err(|error| failed("launching")(&error))?;
-            self.lap(split, "device: kernel")?;
+            self.lap(split, ran)?;
             split.count("device: launches", 1);
-            split.count("device: lanes launched", active.len());
+            split.count(launched, active.len());
             ended = stream
                 .clone_dtoh(&states)
                 .map_err(|error| failed("copying outputs")(&error))?;
@@ -473,6 +490,15 @@ impl DeviceOdeSolver {
         let kernel = self.kernel(problem, scoring.map(|(scoring, _)| scoring))?;
         // The first of a problem compiles, which `start_seconds` also counts.
         split.end("device: source and kernel");
+        // A pass of values and one of derivatives cost differently by far, so each has its parts.
+        let parts = match (scoring, problem.entries) {
+            (Some(_), _) => ["device: kernel, scored", "device: lanes launched, scored"],
+            (None, 1) => ["device: kernel, values", "device: lanes launched, values"],
+            (None, _) => [
+                "device: kernel, derivatives",
+                "device: lanes launched, derivatives",
+            ],
+        };
         let count = lanes.schedule.len();
         let numbers = match scoring {
             None => numbers_per_lane(problem, lanes),
@@ -488,7 +514,7 @@ impl DeviceOdeSolver {
             let records =
                 scoring.map(|(scoring, records)| pack_records(scoring, records, range.clone()));
             split.end("device: pack");
-            let ended = self.run(&kernel, &packed, records.as_ref(), &mut split)?;
+            let ended = self.run(&kernel, &packed, records.as_ref(), parts, &mut split)?;
             self.lap(&mut split, "device: free")?;
             results.extend(take(range, records.as_ref(), ended));
             split.end("device: unpack");
@@ -532,5 +558,27 @@ impl OdeBatchBackend for DeviceOdeSolver {
         };
         self.run_all(problem, lanes, Some((scoring, records)), take)
             .map_err(|error| error.to_string())
+    }
+
+    fn sweep(
+        &self,
+        problem: &SweepProblem,
+        lanes: &SweepLanes,
+        records: &RecordCotangents<'_>,
+    ) -> Result<Vec<LaneSweep>, String> {
+        let run = || {
+            self.device.bind()?;
+            let (source, room) = gradient_device::source(problem).map_err(DeviceError::Refused)?;
+            let kernel = self.compiled(source)?;
+            gradient_device::sweep(
+                &self.device,
+                &kernel,
+                (problem, room),
+                lanes,
+                records,
+                &self.kept,
+            )
+        };
+        run().map_err(|error: DeviceError| error.to_string())
     }
 }

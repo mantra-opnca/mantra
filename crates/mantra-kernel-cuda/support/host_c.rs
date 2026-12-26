@@ -6,7 +6,9 @@ use std::ffi::{c_char, c_int, c_void, CString};
 use std::sync::Mutex;
 
 use mantra_engine::ode_batch::records::{LaneScore, OdeRecords, OdeScoring};
-use mantra_engine::ode_batch::{LaneStates, OdeBatchBackend, OdeBatchProblem, OdeLanes};
+use mantra_engine::ode_batch::{
+    LaneStates, OdeBatchBackend, OdeBatchOrder, OdeBatchProblem, OdeLanes,
+};
 use mantra_kernel_cuda::ode_lanes::{
     pack, pack_records, unpack, unpack_scores, LaneState, Op, Read,
 };
@@ -51,7 +53,11 @@ type Score = unsafe extern "C" fn(
 /// The address of the function `run` that this machine's C compiler makes of `source`; `name`
 /// keeps its files apart from another test's.
 pub fn compiled(source: &str, name: &str) -> usize {
-    let stem = std::env::temp_dir().join(format!("mantra-host-{name}-{}", std::process::id()));
+    // A library is loaded once a path, so two tests of one name must not share a file.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let own = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let process = std::process::id();
+    let stem = std::env::temp_dir().join(format!("mantra-host-{name}-{process}-{own}"));
     let (text, library) = (stem.with_extension("c"), stem.with_extension("so"));
     std::fs::write(&text, source).unwrap();
     let status = std::process::Command::new("cc")
@@ -84,6 +90,8 @@ pub struct HostCompiler {
     pub kernels: Mutex<HashMap<String, usize>>,
     /// Keeps the files of one test apart from another's.
     pub name: &'static str,
+    /// Of every call to solve, its order and its lanes.
+    pub solves: Mutex<Vec<(OdeBatchOrder, usize)>>,
 }
 
 impl HostCompiler {
@@ -120,6 +128,8 @@ impl OdeBatchBackend for HostCompiler {
         lanes: &OdeLanes,
     ) -> Result<Vec<LaneStates>, String> {
         let run = self.kernel(problem)?;
+        let asked = (problem.order, lanes.schedule.len());
+        self.solves.lock().unwrap().push(asked);
         let range = 0..lanes.schedule.len();
         let mut packed = pack(problem, lanes, range.clone());
         let mut out = vec![0.0; packed.out];

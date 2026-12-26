@@ -111,7 +111,9 @@ average and `shifted` to re-centre it after each M-step, and the surrogate over 
 iterations' states with their averaging weights (`retained_iterations`; `surrogate::
 conditional_maximization` is the step both EM drivers take, and a draw costs it one second-order
 pass, or, where residual parameters alone are left to it, one value pass for the whole M-step:
-`mantra_engine::residual_term`, issue #448). An EM iteration writes its values into the plan
+`mantra_engine::residual_term`, issue #448; the second-order pass carries only the fixed effects the
+surrogate moves, `mantra_engine::moved_pass`, #480: same bits, and the joint pass where the solver's
+steps read the derivatives). An EM iteration writes its values into the plan
 without recompiling wherever `values_reach_three_fields` (#462, `at_written_values`, which every free
 chart setter takes; same bits, `validation/saem_time/`). That step first moves a residual scale out of zero where
 the surrogate falls and is concave in its logarithm (`ConditionalSurrogate::leave_zero`, #448): both
@@ -187,7 +189,11 @@ closing draw that fails is replaced by nothing: the fit is kept with no bound an
 the subjects. The
 natural gradient is the exact Fisher step in the posterior's own chart, so its zeros are the ordinary
 gradient's. The bound is never ranked against a Laplace value: one importance evaluation scores both. A
-population prior is added once, to `map(GaussianVariationalBound)`.
+population prior is added once, to `map(GaussianVariationalBound)`. `VariationalPolicy::step_check` =
+`next_draws` (#484, `--variational-step-check`, off by default) evaluates each joint-Adam step once, on the
+next iteration's fresh draws: the default's path to the bit while no evaluation fails, a failed one checked
+and halved on the step's own draws one iteration later, its trace marked `on_next_draws` and never compared
+with a default one; every other configuration refuses it by name.
 With `VariationalPolicy::amortization` one attention encoder (`variational/encoder.rs`, its own reverse
 tape in `encoder_tape.rs`; inference machinery, never in a package) gives every posterior from the
 subject's records and the target is `AmortizedGaussianVariationalBound`: joint Adam only, optional keyed
@@ -303,9 +309,15 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   second-order solves of at most 12 coordinates (#480: SAEM's scores and M-step, the Louis
   information's blocks): a workload asks only
   whether a back end is installed, to take the batched route, and no result depends on the answer.
+  `contracted_adjoint::batch::gradients` is the entry for gradients by the checkpointed adjoint
+  (#484: the variational bound's and its encoder's, `PopulationPoint::gradients_together`), whose
+  route the run must declare.
   A generation of a population search is one batch where its objective evaluates together
-  (`SearchObjective::evaluate_together`, #480: the QSP residual cost); any other objective, and
-  every search without a back end, scores a candidate at a time. Where it is faster is measured, not assumed
+  (`SearchObjective::evaluate_together`: the QSP residual cost, #480, and a single-level plan's
+  `LaplaceContinuous`, #485); any other objective refuses a back end by name, and every search
+  without one scores a candidate at a time. `mantra_engine::evaluate_populations_together`
+  (`mode_search.rs`) is the entry for the mode searches of many points and subjects, a pass at a
+  time and bit for bit: SIR's candidates and a surface bank's points use it too. Where it is faster is measured, not assumed
   (`validation/accelerator_g3/`); nothing turns it on by itself.
 - Issue #425, mode searches and sensitivities: every pass of a conditional-mode search
   (`SubjectModeSensitivities`) and every first-order sensitivity read
@@ -346,9 +358,12 @@ gradient: `ExecutionPolicy::ode_gradient = contracted_adjoint` (`--ode-gradient 
 One forward solve on the random effects' second-order jets and one backward sweep of its accepted
 steps per subject, the inverse Hessian held as the contraction's weight, so the integrated system does
 not grow with the structural parameters. It is the forward gradient on the same stepper
-(`tsit45_jet` or `vern7_jet`) to rounding, thread-invariant, read by `bfgs`, `lbfgs` and `rtr`, named in
+(`tsit45_jet` or `vern7_jet`) to rounding, thread-invariant, read by `bfgs`, `lbfgs`, `rbfgs` (#480)
+and `rtr`, the conventional step included, named in
 `execution` and `gradient_realization`, and refused by name outside its envelope
-(`contracted_adjoint::refusal`). The default stays `forward`, byte-identical. Its two rules: the
+(`contracted_adjoint::refusal`). Declared initial states and state assignments are in it (#480): their
+expressions are walked and swept back at the start and at each reset, by `initial_state`'s own
+instants and rules; an equilibrated start is refused. The default stays `forward`, byte-identical. Its two rules: the
 gradient's weight is never differentiated (`the_inverse_hessian_is_a_held_weight`), and a step decision
 reads the state's value alone, or the sweep is not the transpose of the solve. The **observed Hessian**
 is the same sweep on dual numbers (`mantra-information`'s `contracted_curvature.rs`,

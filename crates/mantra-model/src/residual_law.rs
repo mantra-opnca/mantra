@@ -7,8 +7,10 @@
 //! (`ResidualError::scorable_variance`), and a lane whose logarithm does not exist is returned as
 //! undefined, never as a number to use.
 
+use crate::higher_order_dual::RecordedHigherOrderTapeJet;
+use crate::lanes::recorded::{record, Recorded, RecordingRefusal, ScalarProgram};
 use crate::lanes::{JetAlgebra, LaneMask, LaneScalar, MaskOf};
-use crate::{FirstOrderFixed, ResidualError};
+use crate::{DualNumber, FirstOrderFixed, ResidualError, SpecialUnary};
 
 /// A residual law of this module. Its scales are given beside it, in `ResidualError`'s order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -21,6 +23,35 @@ pub enum GaussianLaw {
     Combined,
     /// `sigma_log`: Gaussian on the logarithm.
     LogNormal,
+}
+
+/// `-ln Phi((limit - prediction) / sqrt(variance))`, a record below `limit`, with every derivative
+/// `T` carries.
+pub fn censored_gaussian_dual<T: DualNumber>(
+    limit: T,
+    prediction: &T,
+    variance: T,
+) -> mantra_types::Result<T> {
+    let w = limit.subtract_owned(prediction);
+    let s = variance.sqrt_owned()?;
+    censored_link(w.divide_owned(&s))
+}
+
+/// The same on the logarithm, from the limit's own logarithm.
+pub fn censored_lognormal_dual<T: DualNumber>(
+    ln_limit: T,
+    prediction: &T,
+    sigma_log: &T,
+) -> mantra_types::Result<T> {
+    let w = ln_limit.subtract_owned(&prediction.log()?);
+    censored_link(w.divide_owned(sigma_log))
+}
+
+/// `-ln Phi(z)`, the censored link of every residual law: the grammar's tail-stable `LogNdtr`,
+/// with the inverse Mills ratio in the far lower tail (issue #249).
+fn censored_link<T: DualNumber>(z: T) -> mantra_types::Result<T> {
+    Ok(z.special_unary_owned(SpecialUnary::LogNdtr)?
+        .scale_owned(-1.0))
 }
 
 /// The carrier of a value alone.
@@ -71,6 +102,24 @@ impl GaussianLaw {
         }
     }
 
+    /// [`Self::variance`] as the engine's derivative passes form it: `sigma_prop^2 prediction^2`
+    /// factor by factor, which rounds otherwise than `(sigma_prop prediction)^2`.
+    #[inline]
+    pub fn variance_by_factors<T: JetAlgebra>(self, prediction: &T, scales: &[T]) -> T {
+        let squared = |sd: &T| sd.multiply(sd);
+        let proportional = |sd: &T| {
+            squared(sd)
+                .multiply_owned(prediction)
+                .multiply_owned(prediction)
+        };
+        match self {
+            Self::Additive => scales[0].clone().multiply_owned(&scales[0]),
+            Self::LogNormal => squared(&scales[0]),
+            Self::Proportional => proportional(&scales[0]),
+            Self::Combined => squared(&scales[0]).add_owned(&proportional(&scales[1])),
+        }
+    }
+
     /// The negative log density of `observation` at `prediction`, and the lanes in which it does
     /// not exist: a variance that is not positive or, for [`Self::LogNormal`], an observation or
     /// a prediction that is not.
@@ -81,7 +130,28 @@ impl GaussianLaw {
         prediction: &T,
         scales: &[T],
     ) -> (T, MaskOf<T>) {
-        let variance = self.variance(prediction, scales);
+        self.term_at(observation, prediction, self.variance(prediction, scales))
+    }
+
+    /// [`Self::term`] at [`Self::variance_by_factors`]: the derivative passes' term.
+    #[inline]
+    pub fn term_by_factors<T: JetAlgebra>(
+        self,
+        observation: T::Scalar,
+        prediction: &T,
+        scales: &[T],
+    ) -> (T, MaskOf<T>) {
+        let variance = self.variance_by_factors(prediction, scales);
+        self.term_at(observation, prediction, variance)
+    }
+
+    #[inline]
+    fn term_at<T: JetAlgebra>(
+        self,
+        observation: T::Scalar,
+        prediction: &T,
+        variance: T,
+    ) -> (T, MaskOf<T>) {
         let dimension = prediction.dimension();
         if self != Self::LogNormal {
             let residual = T::from_value(observation, dimension).subtract_owned(prediction);
@@ -126,6 +196,42 @@ impl GaussianLaw {
             ((limit - prediction) / variance.sqrt(), refused)
         };
         (-z.ln_ndtr(), refused)
+    }
+
+    /// The program of the censored term as the engine's derivative passes form it: from the limit,
+    /// the prediction and two scales to the term, its derivatives in the prediction and in each
+    /// scale (zero for one the law does not read), and a one where the engine refuses the record.
+    pub fn record_censored_slopes(self) -> std::result::Result<ScalarProgram, RecordingRefusal> {
+        type Carrier = RecordedHigherOrderTapeJet;
+        let width = 1 + self.scales();
+        let body = |numbers: &[Recorded]| {
+            let seed = |at: usize| Carrier::first_order(numbers[1 + at], width, at);
+            let prediction = seed(0);
+            let scales: Vec<Carrier> = (1..width).map(seed).collect();
+            let variance = self.variance_by_factors(&prediction, &scales);
+            let plain = |at: usize| {
+                <FirstOrderFixed<0, Recorded> as JetAlgebra>::from_value(numbers[at], 0)
+            };
+            // The gate of every scoring path tests the variance as the value passes form it.
+            let [formed, gated] = [
+                variance.0.value,
+                self.variance(&plain(1), &[plain(2), plain(3)]).value,
+            ];
+            let (one, zero) = (Recorded::splat(1.0), Recorded::splat(0.0));
+            let refused = formed.at_most(zero).or(formed.is_finite().not());
+            let refused = refused.or(gated.at_most(zero).or(gated.is_finite().not()));
+            let term = if self == Self::LogNormal {
+                let limit = Carrier::lifted(numbers[0].ln(), width);
+                censored_lognormal_dual(limit, &prediction, &scales[0])
+            } else {
+                censored_gaussian_dual(Carrier::lifted(numbers[0], width), &prediction, variance)
+            };
+            let term = term.expect("the term exists where it is recorded").0;
+            let slope = |at: usize| term.d1.get(at).copied().unwrap_or(zero);
+            let flag = Recorded::select(refused, one, zero);
+            vec![term.value, slope(0), slope(1), slope(2), flag]
+        };
+        record(&[1.5, 1.25, 0.5, 0.25], body).map(|(program, _)| program)
     }
 
     /// [`Self::variance`] of numbers.

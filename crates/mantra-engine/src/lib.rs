@@ -65,8 +65,10 @@ pub mod matrix_exponential;
 mod matrix_exponential_lanes;
 mod michaelis_menten;
 pub mod mixture_classification;
+mod mode_search;
 pub mod model_events;
 pub(crate) mod model_events_detect;
+pub mod moved_pass;
 pub mod objective_decomposition;
 pub mod observation_law;
 pub mod observed_lag;
@@ -186,6 +188,7 @@ use mantra_model::{
     UnidentifiableEtaPolicy,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
+use mode_search::evaluate_subject_from_one_start;
 use schemars::JsonSchema;
 use second_order_pass::SecondOrderSeeding;
 use serde::{Deserialize, Serialize};
@@ -6803,6 +6806,24 @@ impl<'a> SecondOrderJoint<'a> {
     /// A composition with no row added: [`Self::compose_observation_term`] taken a row at a
     /// time, for a pass that scores each read-out as it is made and keeps no rows (issue #425).
     pub(crate) fn begin<'f>(&'f self, eta: &'f [f64]) -> SecondOrderScore<'f, 'a> {
+        let coords = structural_coordinates(
+            self.model.fixed_parameter_ids.len(),
+            self.model.residual_parameter_count(),
+            eta.len(),
+            self.shadow
+                .as_ref()
+                .map_or(&[][..], |s| &s.residual_indices),
+        );
+        self.begin_over(eta, coords)
+    }
+
+    /// [`Self::begin`] for rows whose sensitivities are over the coordinates `coords` of the
+    /// joint `[fixed_log; residual_log; eta]` alone, in that order (issue #480).
+    pub(crate) fn begin_over<'f>(
+        &'f self,
+        eta: &'f [f64],
+        coords: Vec<usize>,
+    ) -> SecondOrderScore<'f, 'a> {
         let model = self.model;
         let p = model.fixed_parameter_ids.len();
         let r = model.residual_parameter_count();
@@ -6818,14 +6839,6 @@ impl<'a> SecondOrderJoint<'a> {
         // applies to fixed effects at the AD-seeding step, just applied post hoc since residual
         // parameters never flow through the AD kernel.
         let chart = model.residual_chart_derivatives();
-        let coords = structural_coordinates(
-            p,
-            r,
-            q,
-            self.shadow
-                .as_ref()
-                .map_or(&[][..], |s| &s.residual_indices),
-        );
         let mut endpoints: Vec<Option<FirstOrderEndpoint<'a>>> = Vec::new();
         endpoints.resize_with(model.endpoints.len(), || None);
         SecondOrderScore {
@@ -10524,7 +10537,20 @@ pub fn evaluate_subject_detailed_seeded(
     policy: &RuntimePolicy,
     seed: Option<&[f64]>,
 ) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
-    let result = evaluate_subject_detailed_inner(model, subject, policy, seed)
+    let result = evaluate_subject_detailed_inner(model, subject, policy, seed);
+    reported(model, subject, policy, seed, result)
+}
+
+/// A subject's evaluation as every route reports it: a zero-variance failure names every record,
+/// and the search is counted.
+fn reported(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    seed: Option<&[f64]>,
+    result: std::result::Result<SubjectEvaluation, SubjectFailure>,
+) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
+    let result = result
         .map_err(|failure| zero_variance::name_every_row(model, subject, policy, seed, failure));
     if telemetry::is_recording() {
         match &result {
@@ -10739,533 +10765,6 @@ pub fn warm_start_converged(
     Some((eta, whitened))
 }
 
-/// A subject's conditional-mode search from one start: `seed`, or the prior mean.
-fn evaluate_subject_from_one_start(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    policy: &RuntimePolicy,
-    seed: Option<&[f64]>,
-) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
-    if let Err(err) = reject_occasion_level_random_effects(model, "evaluate_subject_detailed") {
-        return Err(SubjectFailure {
-            subject: subject.subject.clone(),
-            stage: EvaluationStage::Predictions,
-            error_kind: classify_subject_error(&err),
-            message: err.to_string(),
-            partial_state: None,
-        });
-    }
-    if let Err(err) = reject_group_level_random_effects(model, "evaluate_subject_detailed") {
-        return Err(SubjectFailure {
-            subject: subject.subject.clone(),
-            stage: EvaluationStage::Predictions,
-            error_kind: classify_subject_error(&err),
-            message: err.to_string(),
-            partial_state: None,
-        });
-    }
-    if let Err(err) =
-        reject_non_subject_residual_effect_bindings(model, "evaluate_subject_detailed")
-    {
-        return Err(SubjectFailure {
-            subject: subject.subject.clone(),
-            stage: EvaluationStage::Predictions,
-            error_kind: classify_subject_error(&err),
-            message: err.to_string(),
-            partial_state: None,
-        });
-    }
-    // The plan as given, before a subject is bound to it (issue #434, [`warm_start_converged`]).
-    let unbound = model;
-    // Bind this subject's declared covariate and categorical covariate values, if the model reads
-    // either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op (no clone,
-    // same `model` reference) for every model that reads neither. Re-validates a rare id
-    // collision, but declaration existence/missingness are already checked once per run at
-    // `mantra_engine::covariates::validate_plan_against_declarations`/`validate_plan_categorical_covariates`.
-    let bound;
-    let model = match covariates::bind_subject_covariates(model, subject) {
-        Ok(Some(plan)) => {
-            bound = plan;
-            &bound
-        }
-        Ok(None) => model,
-        Err(err) => {
-            return Err(SubjectFailure {
-                subject: subject.subject.clone(),
-                stage: EvaluationStage::Predictions,
-                error_kind: classify_subject_error(&err),
-                message: err.to_string(),
-                partial_state: None,
-            })
-        }
-    };
-    let q = model.eta_dimension();
-    let cold = vec![0.0; q];
-    let held_zero = model.held_zero_omega_indices();
-    let free: Vec<usize> = (0..q).filter(|k| !held_zero.contains(k)).collect();
-    let held: Vec<usize> = held_zero.iter().copied().collect();
-    if model.frem().is_some() && policy.unidentifiable_eta_policy != UnidentifiableEtaPolicy::Ignore
-    {
-        let error = MantraError::Unsupported(
-            "a FREM plan needs unidentifiable_eta_policy 'ignore': the identifiability screen \
-             reads the response data alone, while a FREM subject's covariates inform its random \
-             effects through the joint block (issue #212)"
-                .into(),
-        );
-        return Err(SubjectFailure {
-            subject: subject.subject.clone(),
-            stage: EvaluationStage::IdentifiabilityCheck,
-            error_kind: classify_subject_error(&error),
-            message: error.to_string(),
-            partial_state: None,
-        });
-    }
-    let covariate_density_nll = match model.frem_covariate_density_nll() {
-        Ok(value) => value,
-        Err(err) => {
-            return Err(SubjectFailure {
-                subject: subject.subject.clone(),
-                stage: EvaluationStage::Predictions,
-                error_kind: classify_subject_error(&err),
-                message: err.to_string(),
-                partial_state: None,
-            })
-        }
-    };
-
-    let (identified, unidentifiable) = if policy.unidentifiable_eta_policy
-        != UnidentifiableEtaPolicy::Ignore
-    {
-        let data_info =
-            match subject_data_fisher_information(model, subject, &cold, policy.generic_ode_solver)
-            {
-                Ok(info) => info,
-                Err(err) => {
-                    return Err(SubjectFailure {
-                        subject: subject.subject.clone(),
-                        stage: EvaluationStage::IdentifiabilityCheck,
-                        error_kind: classify_subject_error(&err),
-                        message: err.to_string(),
-                        partial_state: None,
-                    });
-                }
-            };
-        let mut id = Vec::new();
-        let mut unid = Vec::new();
-        for (k, row) in data_info.iter().enumerate().take(q) {
-            if row[k] >= policy.identifiability_threshold {
-                id.push(k);
-            } else {
-                unid.push(k);
-            }
-        }
-        (id, unid)
-    } else {
-        ((0..q).collect(), Vec::new())
-    };
-
-    if !unidentifiable.is_empty()
-        && policy.unidentifiable_eta_policy == UnidentifiableEtaPolicy::StrictError
-    {
-        let clamped_etas: Vec<String> = unidentifiable
-            .iter()
-            .map(|&k| model.eta_ids[k].0.clone())
-            .collect();
-        return Err(SubjectFailure {
-            subject: subject.subject.clone(),
-            stage: EvaluationStage::IdentifiabilityCheck,
-            error_kind: SubjectErrorKind::UnidentifiableRandomEffect,
-            message: format!(
-                "subject {} has unidentifiable random effects along coordinates: {:?}",
-                subject.subject.0, clamped_etas
-            ),
-            partial_state: Some(SubjectPartialState {
-                iteration: 0,
-                eta: cold,
-                gradient_norm: None,
-            }),
-        });
-    }
-
-    // The search runs, and the Laplace term is read, in the basis where the eta prior is the
-    // identity (issue #280, [`EtaSearchBasis`]). The Laplace term is always over every free eta;
-    // `ShrinkToPriorMean` searches the identified ones only and lifts the rest to their
-    // conditional prior mean.
-    let shrinks = policy.unidentifiable_eta_policy == UnidentifiableEtaPolicy::ShrinkToPriorMean
-        && !unidentifiable.is_empty();
-    let basis_failure = |err: MantraError| SubjectFailure {
-        subject: subject.subject.clone(),
-        stage: EvaluationStage::ConditionalModeSearch,
-        error_kind: classify_subject_error(&err),
-        message: err.to_string(),
-        partial_state: None,
-    };
-    let laplace_basis = EtaSearchBasis::new(model, free, held).map_err(basis_failure)?;
-    // Identifiability screening and the ShrinkToPriorMean subspace search always run from a cold
-    // start, regardless of `seed` (AGENTS.md: which etas are "identified" must be a fixed,
-    // reproducible property of the subject's data, not a function of optimizer history). Only
-    // the full-dimension search is warm-startable.
-    let (search_basis, identified_dimensions, clamped_etas) = if shrinks {
-        let dimensions = identified.len();
-        let basis = EtaSearchBasis::new(model, identified, unidentifiable)
-            .map_err(basis_failure)?
-            .for_search();
-        let clamped_etas = basis.projection.clamped_names.clone();
-        (basis, Some(dimensions), clamped_etas)
-    } else {
-        let basis = match seed {
-            Some(seed) => {
-                debug_assert_eq!(
-                    seed.len(),
-                    q,
-                    "eta warm-start seed dimension must match the subject's eta dimension"
-                );
-                if seed.len() == q {
-                    laplace_basis
-                        .clone()
-                        .for_search()
-                        .started_at(seed)
-                        .map_err(basis_failure)?
-                } else {
-                    laplace_basis.clone().for_search()
-                }
-            }
-            None => laplace_basis.clone().for_search(),
-        };
-        (
-            basis,
-            (policy.unidentifiable_eta_policy != UnidentifiableEtaPolicy::Ignore).then_some(q),
-            Vec::new(),
-        )
-    };
-    let start = search_basis.start_coordinates();
-
-    // Issue #425: the search's passes run in the subject's programs, built once for the
-    // search, where the plan and subject have them; each is the per-subject function's bits.
-    let subject_value = std::cell::RefCell::new(kernel_program::SubjectValue::new(
-        model,
-        subject,
-        policy.generic_ode_solver,
-    ));
-    let mode_sensitivities = std::cell::RefCell::new(
-        kernel_program::SubjectModeSensitivities::new(model, subject, policy.generic_ode_solver),
-    );
-    let objective = |w: &[f64]| {
-        subject_value
-            .borrow_mut()
-            .observation_nll(&search_basis.eta(w))
-            .map(|value| search_basis.objective(w, value))
-    };
-    let search_failure = |error: &MantraError,
-                          error_kind: SubjectErrorKind,
-                          iterations: usize,
-                          point: &[f64],
-                          gradient_norm: Option<f64>| SubjectFailure {
-        subject: subject.subject.clone(),
-        stage: EvaluationStage::ConditionalModeSearch,
-        error_kind,
-        message: error.to_string(),
-        partial_state: Some(SubjectPartialState {
-            iteration: iterations,
-            eta: search_basis.eta(point),
-            gradient_norm,
-        }),
-    };
-
-    let stopped_at_noise_floor;
-    let (w, iterations, converged, last_gradient_norm, last_eval) = if search_basis.dimension() == 0
-    {
-        // Nothing is searched: every eta is held at zero or lifted from nothing.
-        stopped_at_noise_floor = false;
-        (Vec::new(), 0, true, None, None)
-    } else if policy.eta_optimizer == EtaOptimizerMode::TrustRegion {
-        let gradient_hessian = |w: &[f64]| {
-            let carrier = observation_nll_gradient_hessian_through(
-                &mut mode_sensitivities.borrow_mut(),
-                model,
-                subject,
-                &search_basis.eta(w),
-                policy.generic_ode_solver,
-            )?;
-            Ok((
-                search_basis.objective(w, carrier.conditional_nll),
-                search_basis.gradient(w, &carrier.gradient),
-                search_basis.curvature(w, &carrier.hessian),
-            ))
-        };
-        match trust_region_eta_search(
-            objective,
-            conditional_objective_rounding_floor,
-            gradient_hessian,
-            &start,
-            policy.eta_tolerance,
-            policy.eta_max_iterations,
-            &|gradient| search_basis.gradient_norm(gradient),
-        ) {
-            Ok(outcome) => {
-                stopped_at_noise_floor = outcome.stopped_at_noise_floor;
-                (
-                    outcome.point,
-                    outcome.iterations,
-                    outcome.converged,
-                    outcome.gradient_norm,
-                    None,
-                )
-            }
-            Err(failure) => {
-                return Err(search_failure(
-                    &failure.error,
-                    classify_subject_error(&failure.error),
-                    failure.iterations,
-                    &failure.point,
-                    failure.gradient_norm,
-                ));
-            }
-        }
-    } else {
-        let gradient_curvature = |w: &[f64]| -> GradientCurvatureResult {
-            let classified = |err: MantraError| {
-                let kind = classify_subject_error(&err);
-                (err, kind)
-            };
-            let eta = search_basis.eta(w);
-            match policy.eta_optimizer {
-                EtaOptimizerMode::DampedNewton => {
-                    let carrier = observation_nll_gradient_hessian_through(
-                        &mut mode_sensitivities.borrow_mut(),
-                        model,
-                        subject,
-                        &eta,
-                        policy.generic_ode_solver,
-                    )
-                    .map_err(classified)?;
-                    Ok((
-                        search_basis.gradient(w, &carrier.gradient),
-                        search_basis.curvature(w, &carrier.hessian),
-                        Some(carrier),
-                    ))
-                }
-                EtaOptimizerMode::FisherScoring => {
-                    let (_, gradient) =
-                        observation_nll_gradient(model, subject, &eta, policy.generic_ode_solver)
-                            .map_err(classified)?;
-                    let information = subject_data_fisher_information(
-                        model,
-                        subject,
-                        &eta,
-                        policy.generic_ode_solver,
-                    )
-                    .map_err(classified)?;
-                    Ok((
-                        search_basis.gradient(w, &gradient),
-                        search_basis.curvature(w, &information),
-                        None,
-                    ))
-                }
-                EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
-            }
-        };
-        match damped_newton_eta_search(
-            objective,
-            |value| conditional_objective_resolution(model, policy, value),
-            gradient_curvature,
-            &start,
-            policy.eta_tolerance,
-            policy.eta_max_iterations,
-            SearchNorms {
-                gradient: &|gradient| search_basis.gradient_norm(gradient),
-                step: &|step| search_basis.step_norm(step),
-            },
-        ) {
-            Ok(outcome) => {
-                stopped_at_noise_floor = outcome.stopped_at_noise_floor;
-                (
-                    outcome.point,
-                    outcome.iterations,
-                    outcome.converged,
-                    outcome.gradient_norm,
-                    outcome.last_eval,
-                )
-            }
-            Err(failure) => {
-                return Err(search_failure(
-                    &failure.error,
-                    failure.error_kind,
-                    failure.iterations,
-                    &failure.point,
-                    failure.gradient_norm,
-                ));
-            }
-        }
-    };
-
-    let eta = search_basis.eta(&w);
-    // The observation term at the mode: the search's own last evaluation where it converged on
-    // one, recomputed otherwise.
-    let observation = match last_eval {
-        Some(eval) if converged => eval,
-        _ => match observation_nll_gradient_hessian_through(
-            &mut mode_sensitivities.borrow_mut(),
-            model,
-            subject,
-            &eta,
-            policy.generic_ode_solver,
-        ) {
-            Ok(res) => res,
-            Err(err) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::FinalHessian,
-                    error_kind: classify_subject_error(&err),
-                    message: err.to_string(),
-                    partial_state: Some(SubjectPartialState {
-                        iteration: iterations,
-                        eta,
-                        gradient_norm: last_gradient_norm,
-                    }),
-                });
-            }
-        },
-    };
-
-    // The Laplace term over every free eta, in that prior's own whitened basis `eta = L z`:
-    // `ln|H| = ln|I + L^T A L| - ln|Omega|`.
-    let z = if shrinks {
-        match laplace_basis.coordinates(&eta) {
-            Ok(z) => z,
-            Err(err) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::FinalHessian,
-                    error_kind: classify_subject_error(&err),
-                    message: err.to_string(),
-                    partial_state: Some(SubjectPartialState {
-                        iteration: iterations,
-                        eta,
-                        gradient_norm: last_gradient_norm,
-                    }),
-                });
-            }
-        }
-    } else {
-        search_basis.whitening.whitened(&w)
-    };
-    // The conditional objective's gradient with respect to the free etas, at the reported mode.
-    let gradient_norm =
-        laplace_basis.gradient_norm(&laplace_basis.gradient(&z, &observation.gradient));
-    let lower = match cholesky(&laplace_basis.curvature(&z, &observation.hessian)) {
-        Ok(l) => l,
-        Err(err) => {
-            return Err(SubjectFailure {
-                subject: subject.subject.clone(),
-                stage: EvaluationStage::LaplaceLogDeterminant,
-                error_kind: SubjectErrorKind::NonPositiveDefiniteHessian,
-                message: err.to_string(),
-                partial_state: Some(SubjectPartialState {
-                    iteration: iterations,
-                    eta,
-                    gradient_norm: Some(gradient_norm),
-                }),
-            });
-        }
-    };
-    let logdet = logdet_from_cholesky(&lower) - laplace_basis.whitening.prior_log_determinant();
-    let free_q = laplace_basis.dimension();
-    let conditional_nll = laplace_basis.objective(&z, observation.conditional_nll);
-    let laplace = conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * math::ln(2.0 * PI);
-    let objective_decomposition = {
-        use objective_decomposition::{SharedPart, SharedTermKind, TermLevel};
-        let (quadratic, constant, covariates) = laplace_basis.objective_terms(&z);
-        let mut shared = vec![SharedPart::new(
-            SharedTermKind::RandomEffectPrior,
-            TermLevel::Subject,
-            quadratic + constant,
-            quadratic.abs() + constant.abs(),
-        )
-        .dimension(free_q)];
-        if let Some(covariates) = covariates {
-            shared.push(SharedPart::new(
-                SharedTermKind::FremCovariateTerm,
-                TermLevel::Subject,
-                covariates,
-                covariates.abs(),
-            ));
-        }
-        shared.push(SharedPart::laplace_correction(
-            TermLevel::Subject,
-            logdet,
-            free_q,
-        ));
-        let counts =
-            objective_decomposition::endpoint_record_counts(model, subject).map_err(|err| {
-                SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::Predictions,
-                    error_kind: classify_subject_error(&err),
-                    message: err.to_string(),
-                    partial_state: None,
-                }
-            })?;
-        objective_decomposition::unit_decomposition(
-            model,
-            &counts,
-            &observation.endpoints,
-            shared,
-            conditional_nll,
-            laplace,
-        )
-    };
-    let eta_whitened = (!shrinks && z.len() == eta.len()).then(|| z.clone());
-    let conditional_covariance_whitened = match &eta_whitened {
-        Some(_) if policy.retain_conditional_covariance => Some(
-            prior_whitening::inverse_from_cholesky(&lower).map_err(|err| SubjectFailure {
-                subject: subject.subject.clone(),
-                stage: EvaluationStage::LaplaceLogDeterminant,
-                error_kind: classify_subject_error(&err),
-                message: err.to_string(),
-                partial_state: None,
-            })?,
-        ),
-        _ => None,
-    };
-    // The observation gradient at the mode the search converged on by its gradient test, for a
-    // later search from this mode under the same parameter values (issue #434).
-    let mode_observation_gradient = if converged
-        && !stopped_at_noise_floor
-        && !shrinks
-        && policy.eta_optimizer == EtaOptimizerMode::DampedNewton
-    {
-        unbound
-            .value_identity()
-            .map(|plan| ModeObservationGradient::new(plan, &eta, observation.gradient.clone()))
-    } else {
-        None
-    };
-
-    Ok(SubjectEvaluation {
-        quadrature: None,
-        expected_curvature_log_determinant: None,
-        eta_whitened,
-        conditional_covariance_whitened,
-        mode_observation_gradient: ModeRecord(mode_observation_gradient),
-        subject: subject.subject.clone(),
-        eta,
-        conditional_nll,
-        laplace_nll: laplace,
-        hessian_log_determinant: logdet,
-        iterations,
-        converged,
-        stopped_at_noise_floor,
-        gradient_norm,
-        predictions: observation.predictions,
-        identified_dimensions,
-        clamped_etas,
-        mixture: None,
-        covariate_density_nll,
-        objective_decomposition: Some(Box::new(objective_decomposition)),
-    })
-}
-
 pub fn evaluate_subject(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -11302,12 +10801,15 @@ pub fn evaluate_subject_seeded(
             );
         }
     }
-    evaluate_subject_detailed_seeded(model, subject, policy, seed).map_err(|failure| {
-        MantraError::Numerical(format!(
+    evaluate_subject_detailed_seeded(model, subject, policy, seed).map_err(fail_fast)
+}
+
+/// The error an evaluation that captures no failure ends with at `failure`.
+fn fail_fast(failure: SubjectFailure) -> MantraError {
+    MantraError::Numerical(format!(
             "subject {} failed during {:?}: {} (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)",
             failure.subject.0, failure.stage, failure.message
         ))
-    })
 }
 
 /// Binds `model` to one `population_mixture` class (issue #175): applies `class`'s
@@ -11917,9 +11419,87 @@ pub fn evaluate_population_with_predicted_seed(
         cache,
         target_theta,
         mixture_cache,
+        None,
     )?;
     frem::declare_frem_objective(model, &mut evaluation);
     Ok(evaluation)
+}
+
+/// Each subject's outcome, in canonical subject order.
+type SubjectOutcomes = Vec<std::result::Result<SubjectEvaluation, SubjectFailure>>;
+
+fn in_canonical_order(population: &SegmentedPopulation) -> Vec<&SubjectEvents> {
+    let mut ordered: Vec<_> = population.subjects.iter().collect();
+    ordered.sort_by(|left, right| left.subject.cmp(&right.subject));
+    ordered
+}
+
+/// The items of [`evaluate_populations_together`] searched at a time: each holds its bound plan
+/// and its curvature until the turn ends.
+const SEARCHES_AT_ONCE: usize = 1 << 13;
+
+/// Refuses by name a plan or policy that [`evaluate_populations_together`] does not take, or that
+/// the installed back end has no form of. Nothing is evaluated.
+pub fn check_populations_together(
+    model: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+) -> Result<()> {
+    mode_search::check_together(model, policy)
+}
+
+/// The population at every point, each a plan of one model at its own parameter values and the
+/// modes its searches start at: what [`evaluate_population_with_cache`] gives each, bit for bit,
+/// with the mode searches of many points and subjects run a pass at a time, so that a back end
+/// takes a round's solves together (issue #480). A point's failure is its own. `Err` where
+/// [`check_populations_together`] refuses.
+pub fn evaluate_populations_together(
+    points: &[(&ExecutableModelPlan, Option<&SubjectModeCache>)],
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> Result<Vec<Result<PopulationEvaluation>>> {
+    policy.generic_ode_solver.tolerances.validate()?;
+    let Some((first, _)) = points.first() else {
+        return Ok(Vec::new());
+    };
+    check_populations_together(first, policy)?;
+    let ordered = in_canonical_order(population);
+    let per_turn = (SEARCHES_AT_ONCE / ordered.len().max(1)).max(1);
+    let evaluate = || -> Result<Vec<Result<PopulationEvaluation>>> {
+        let mut found = Vec::with_capacity(points.len());
+        for turn in points.chunks(per_turn) {
+            let items: Vec<_> = turn
+                .iter()
+                .flat_map(|(plan, cache)| {
+                    ordered.iter().map(move |subject| mode_search::Item {
+                        plan,
+                        subject,
+                        seed: cache
+                            .and_then(|cache| cache.seed_for(&subject.subject))
+                            .map(<[f64]>::to_vec),
+                    })
+                })
+                .collect();
+            let mut outcomes = mode_search::evaluate_subjects_together(&items, policy)?.into_iter();
+            for (plan, cache) in turn {
+                let own: SubjectOutcomes = outcomes.by_ref().take(ordered.len()).collect();
+                let evaluation = evaluate_population_with_predicted_seed_inner(
+                    plan,
+                    population,
+                    policy,
+                    *cache,
+                    None,
+                    None,
+                    Some(own),
+                );
+                found.push(evaluation.map(|mut evaluation| {
+                    frem::declare_frem_objective(plan, &mut evaluation);
+                    evaluation
+                }));
+            }
+        }
+        Ok(found)
+    };
+    crate::prepared::region(&population.subjects, policy.num_threads, evaluate)?
 }
 
 fn evaluate_population_with_predicted_seed_inner(
@@ -11929,6 +11509,7 @@ fn evaluate_population_with_predicted_seed_inner(
     cache: Option<&SubjectModeCache>,
     target_theta: Option<&[f64]>,
     mixture_cache: Option<&MixtureModeCache>,
+    evaluated: Option<SubjectOutcomes>,
 ) -> Result<PopulationEvaluation> {
     let mut evaluation = evaluate_population_terms(
         model,
@@ -11937,6 +11518,7 @@ fn evaluate_population_with_predicted_seed_inner(
         cache,
         target_theta,
         mixture_cache,
+        evaluated,
     )?;
     objective_decomposition::attach_population_decomposition(
         model,
@@ -11948,7 +11530,8 @@ fn evaluate_population_with_predicted_seed_inner(
 }
 
 /// The population evaluation of [`evaluate_population_with_predicted_seed_inner`] before its
-/// decomposition is attached.
+/// decomposition is attached. `evaluated` holds the subjects' outcomes in canonical order where
+/// they were evaluated already ([`evaluate_populations_together`]).
 fn evaluate_population_terms(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -11956,6 +11539,7 @@ fn evaluate_population_terms(
     cache: Option<&SubjectModeCache>,
     target_theta: Option<&[f64]>,
     mixture_cache: Option<&MixtureModeCache>,
+    evaluated: Option<SubjectOutcomes>,
 ) -> Result<PopulationEvaluation> {
     eval_counts::bump_objective();
     reject_occasion_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
@@ -11972,8 +11556,7 @@ fn evaluate_population_terms(
             .map(<[f64]>::to_vec)
     };
 
-    let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
-    ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
+    let ordered_subjects = in_canonical_order(population);
     let total_subjects = ordered_subjects.len();
 
     if total_subjects == 0 {
@@ -12034,8 +11617,15 @@ fn evaluate_population_terms(
             outcomes.into_iter().collect()
         };
 
-        let subjects =
-            crate::prepared::region(&population.subjects, policy.num_threads, evaluate_all)??;
+        let subjects = match evaluated {
+            Some(outcomes) => outcomes
+                .into_iter()
+                .map(|outcome| outcome.map_err(fail_fast))
+                .collect::<Result<_>>()?,
+            None => {
+                crate::prepared::region(&population.subjects, policy.num_threads, evaluate_all)??
+            }
+        };
 
         let mut objective = mantra_exec::reduce::Accumulator::scalar(policy.execution.reduction());
         let mut unconverged = 0;
@@ -12094,7 +11684,10 @@ fn evaluate_population_terms(
         })
     };
 
-    let results = crate::prepared::region(&population.subjects, policy.num_threads, evaluate_all)?;
+    let results = match evaluated {
+        Some(outcomes) => outcomes,
+        None => crate::prepared::region(&population.subjects, policy.num_threads, evaluate_all)?,
+    };
 
     let mut subjects = Vec::new();
     let mut failures = Vec::new();

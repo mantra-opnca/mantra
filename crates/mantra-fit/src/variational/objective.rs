@@ -211,11 +211,13 @@ impl<'a> VariationalObjective<'a> {
     /// Subject `i`'s observation term at the prior mean, with no divergence and no posterior: what
     /// the amortized schedule's pretraining descends.
     pub fn typical_term(&self, at: &SubjectPoint<'_>, i: usize) -> Result<SubjectTerm> {
-        let subject = &self.population.subjects[i].subject.0;
         let mut program = self.programs[i].lock().expect("a subject's program");
-        let joint = at
-            .joint_gradient(&vec![0.0; self.k], &mut program)
-            .map_err(|e| named(subject, "the prior mean", &e))?;
+        self.typical_from(i, at.joint_gradient(&vec![0.0; self.k], &mut program))
+    }
+
+    fn typical_from(&self, i: usize, joint: Result<SubjectJointGradient>) -> Result<SubjectTerm> {
+        let subject = &self.population.subjects[i].subject.0;
+        let joint = joint.map_err(|e| named(subject, "the prior mean", &e))?;
         if !joint.conditional_nll.is_finite() || joint.theta_gradient.iter().any(|g| !g.is_finite())
         {
             return Err(MantraError::Numerical(format!(
@@ -239,8 +241,29 @@ impl<'a> VariationalObjective<'a> {
         p: &[f64],
         latent_only: bool,
     ) -> Result<SubjectTerm> {
-        let subject = &self.population.subjects[i].subject.0;
         let mut program = self.programs[i].lock().expect("a subject's program");
+        self.term_from(i, p, |_, w| {
+            if latent_only {
+                at.latent_gradient(w)
+                    .map(|(conditional_nll, latent_gradient)| SubjectJointGradient {
+                        conditional_nll,
+                        theta_gradient: Vec::new(),
+                        latent_gradient,
+                    })
+            } else {
+                at.joint_gradient(w, &mut program)
+            }
+        })
+    }
+
+    /// Subject `i`'s term from the joint gradient `joint` gives at each of its draws.
+    fn term_from(
+        &self,
+        i: usize,
+        p: &[f64],
+        mut joint: impl FnMut(usize, &[f64]) -> Result<SubjectJointGradient>,
+    ) -> Result<SubjectTerm> {
+        let subject = &self.population.subjects[i].subject.0;
         let mut posterior_gradient = vec![0.0; p.len()];
         let divergence = self
             .family
@@ -252,17 +275,7 @@ impl<'a> VariationalObjective<'a> {
         let mut population_gradient = Vec::new();
         for (s, e) in noise.iter().enumerate() {
             let w = self.family.draw(self.k, p, e);
-            let mut joint = if latent_only {
-                at.latent_gradient(&w)
-                    .map(|(conditional_nll, latent_gradient)| SubjectJointGradient {
-                        conditional_nll,
-                        theta_gradient: Vec::new(),
-                        latent_gradient,
-                    })
-            } else {
-                at.joint_gradient(&w, &mut program)
-            }
-            .map_err(|e| named(subject, &format!("draw {s}"), &e))?;
+            let mut joint = joint(s, &w).map_err(|e| named(subject, &format!("draw {s}"), &e))?;
             let value = joint.conditional_nll - 0.5 * w.iter().map(|v| v * v).sum::<f64>();
             for (g, w) in joint.latent_gradient.iter_mut().zip(&w) {
                 *g -= w;
@@ -301,6 +314,50 @@ impl<'a> VariationalObjective<'a> {
             posterior_gradient,
             population_gradient,
         })
+    }
+
+    /// [`Self::subject_term`] of each of `asked`, a subject and its posterior parameters, or
+    /// [`Self::typical_term`] where it has none, every draw's gradient taken together at the back
+    /// end installed for the run (issue #484); `None` where none is installed.
+    pub fn terms_together(
+        &self,
+        plan: &ExecutableModelPlan,
+        asked: &[(usize, Option<&[f64]>)],
+    ) -> Result<Option<Vec<SubjectTerm>>> {
+        if !mantra_engine::ode_batch::is_installed() {
+            return Ok(None);
+        }
+        let point = self.point(plan)?;
+        let subjects = mantra_exec::try_map(Axis::Subject, asked, |(i, _)| {
+            let subject = &self.population.subjects[*i];
+            let at = point.subject(subject);
+            at.map_err(|e| named(&subject.subject.0, "its covariates", &e))
+        })?;
+        let mut items = Vec::new();
+        for ((i, p), at) in asked.iter().zip(&subjects) {
+            match p {
+                Some(p) => items.extend(
+                    self.noise[*i]
+                        .iter()
+                        .map(|e| (at, self.family.draw(self.k, p, e))),
+                ),
+                None => items.push((at, vec![0.0; self.k])),
+            }
+        }
+        let Some(found) = point.gradients_together(&items)? else {
+            return Ok(None);
+        };
+        let mut found = found.into_iter();
+        let mut take = || found.next().expect("one gradient an item");
+        let terms = asked.iter().map(|&(i, p)| match p {
+            Some(p) => {
+                // A subject's gradients are taken whole, whichever of them its term stops at.
+                let mut own: Vec<_> = self.noise[i].iter().map(|_| Some(take())).collect();
+                self.term_from(i, p, |s, _| own[s].take().expect("one a draw"))
+            }
+            None => self.typical_from(i, take()),
+        });
+        terms.collect::<Result<_>>().map(Some)
     }
 
     /// The subjects' terms summed in subject order.
@@ -348,7 +405,71 @@ impl<'a> VariationalObjective<'a> {
         plan: &ExecutableModelPlan,
         posteriors: &[Vec<f64>],
     ) -> Result<BoundValue> {
-        Ok(self.total(self.each_subject(plan, |i, at| self.subject_term(at, i, &posteriors[i]))?))
+        let asked: Vec<_> = posteriors
+            .iter()
+            .enumerate()
+            .map(|(i, p)| (i, Some(p.as_slice())))
+            .collect();
+        let terms = match self.terms_together(plan, &asked)? {
+            Some(terms) => terms,
+            None => self.each_subject(plan, |i, at| self.subject_term(at, i, &posteriors[i]))?,
+        };
+        Ok(self.total(terms))
+    }
+
+    fn closing_stream(&self, i: usize) -> KeyedRng {
+        let subject = &self.population.subjects[i].subject.0;
+        KeyedRng::new(self.seed, Some(EVALUATION_RUN), 0, subject, "evaluation")
+    }
+
+    /// The observation term at every subject's closing draws in turn, taken together at the back
+    /// end installed for the run; `None` where none is.
+    fn closing_values(
+        &self,
+        plan: &ExecutableModelPlan,
+        posteriors: &[Vec<f64>],
+        draws: usize,
+    ) -> Result<Option<Vec<std::result::Result<f64, String>>>> {
+        if !mantra_engine::ode_batch::is_installed() {
+            return Ok(None);
+        }
+        let point = self.point(plan)?;
+        let events = &self.population.subjects;
+        let places: Vec<usize> = (0..events.len()).collect();
+        let at = mantra_exec::try_map(Axis::Subject, &places, |&i| point.subject(&events[i]))?;
+        let subjects: Vec<_> = at
+            .iter()
+            .zip(events)
+            .map(|(at, of)| (at.plan(), of))
+            .collect();
+        let d = self.family.noise(self.k);
+        let of_draw: Vec<(usize, Vec<f64>)> = posteriors
+            .iter()
+            .enumerate()
+            .flat_map(|(i, p)| {
+                let mut rng = self.closing_stream(i);
+                let latent = move |_| {
+                    let e = rng.sample_standard_normal_vector(d);
+                    (i, self.family.draw(self.k, p, &e))
+                };
+                (0..draws).map(latent)
+            })
+            .collect();
+        let mut values = Vec::with_capacity(of_draw.len());
+        for turn in of_draw.chunks(mantra_engine::importance_sampling::ITEMS_AT_ONCE) {
+            let items: Vec<usize> = turn.iter().map(|(i, _)| *i).collect();
+            values.extend(mantra_engine::ode_batch::batched(
+                Axis::Point,
+                &self.policy.generic_ode_solver,
+                &subjects,
+                &items,
+                |item| {
+                    let (i, w) = &turn[item];
+                    at[*i].observation_value(w).map_err(|e| e.to_string())
+                },
+            )?);
+        }
+        Ok(Some(values))
     }
 
     /// The bound estimated from `draws` independent draws per subject on streams no step has
@@ -361,23 +482,28 @@ impl<'a> VariationalObjective<'a> {
         draws: usize,
     ) -> Result<BoundEstimate> {
         let d = self.family.noise(self.k);
+        let together = self.closing_values(plan, posteriors, draws)?;
         let terms = self.each_subject(plan, |i, at| {
-            let subject = &self.population.subjects[i].subject.0;
             let p = &posteriors[i];
             let divergence = self.family.divergence(self.k, p, &mut vec![0.0; p.len()])?;
-            let mut rng = KeyedRng::new(self.seed, Some(EVALUATION_RUN), 0, subject, "evaluation");
+            let mut rng = self.closing_stream(i);
             let mut value_at = at.observation_values();
             let mut values = Vec::with_capacity(draws);
             let (mut failed, mut first) = (0, None);
             for s in 0..draws {
-                let e = rng.sample_standard_normal_vector(d);
-                match value_at(&self.family.draw(self.k, p, &e)) {
+                let found = match &together {
+                    Some(found) => found[i * draws + s].clone(),
+                    None => {
+                        let e = rng.sample_standard_normal_vector(d);
+                        value_at(&self.family.draw(self.k, p, &e)).map_err(|e| e.to_string())
+                    }
+                };
+                match found {
                     Ok(v) if v.is_finite() => values.push(v),
                     found => {
                         failed += 1;
                         first.get_or_insert_with(|| {
-                            let why = found
-                                .map_or_else(|e| e.to_string(), |v| format!("the value is {v}"));
+                            let why = found.map_or_else(|e| e, |v| format!("the value is {v}"));
                             format!("draw {s}: {why}")
                         });
                     }

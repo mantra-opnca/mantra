@@ -55,6 +55,9 @@ GEOMETRIC = "validation/geometric_uncertainty"
 GATE_FIXTURES = "validation/execution/fixtures/"
 NEURAL = ["fixtures/neural_hybrid_ode.model.json", "fixtures/neural_hybrid_ode.events.json"]
 TURNOVER = [f"examples/models/indirect-response-type-1/{part}.json" for part in ("model", "events")]
+# A closed form whose Q, V2, TM50 and HILL carry no random effect of their own, so that the EM stages'
+# M-step moves them by the observation term's own derivatives.
+MATURATION = [f"examples/models/allometry-maturation/{part}.json" for part in ("model", "events")]
 # The explicit jet steppers at every order, which the adjoint's gradient and a device need.
 TSIT45 = [part for order in ("value-only", "first-order", "second-order", "higher-order")
           for part in (f"--generic-ode-solver-{order}", "tsit45_jet")]
@@ -76,6 +79,11 @@ def search_fit(optimizer):
     return ["fit", *TURNOVER, *TSIT45, "--optimizer", optimizer,
             "--search-request", f"{GATE_FIXTURES}{optimizer}.global-search-request.json",
             "--max-iterations", "2", "--no-uncertainty", "--output", "{out}"]
+
+
+def em_fit(optimizer, objective, *arguments):
+    return ["fit", *MATURATION, "--optimizer", optimizer, "--population-objective", objective, *arguments,
+            "--no-uncertainty", "--output", "{out}"]
 
 
 SIMPLE = [f"{BASIC}/simple_initial.model.json", f"{BASIC}/simple_population.events.json"]
@@ -159,6 +167,14 @@ EXTRA = {
     "adjoint/neural-rtr": adjoint_fit("rtr"),
     "variational/bound": variational_fit("bound"),
     "variational/encoder": variational_fit("encoder"),
+    # The EM stages, whose one M-step reads a draw over the coordinates it moves (#480).
+    "em/saem": em_fit("saem", "stochastic-approximation-em",
+                      "--saem-request", f"{GATE_FIXTURES}closed-form.saem-request.json"),
+    "em/importance-em": em_fit("importance-em", "importance-sampling-em", "--importance-em-request",
+                               f"{GATE_FIXTURES}closed-form.importance-em-request.json",
+                               "--max-iterations", "2"),
+    "em/iterative-two-stage": em_fit("iterative-two-stage", "iterative-two-stage-gaussian",
+                                     "--max-iterations", "2"),
     # Generations of the population searches (#485).
     "search/cma-es": search_fit("cma-es"),
     "search/gage": search_fit("gage"),

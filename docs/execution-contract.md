@@ -451,14 +451,14 @@ generator (`check_optional_backends.py`).
 second-order, on the machine's first CUDA device. It is runtime policy, like `--threads`: the output is the same bytes.
 `off` is the default.
 
-- **What takes it.** `simulate`, `fit` with `importance-sampling`, `importance-em`, `npag`, `saem`
-  or `metropolis-gibbs`, `information --kind complete_data_louis`, and `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
+- **What takes it.** `simulate`, `sir`, `fit` with `importance-sampling`, `importance-em`, `npag`,
+  `saem`, `variational`, `metropolis-gibbs`, `gage`, `cma-es`, `multistart` or `ess`, `information --kind complete_data_louis`, and `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
   ahead in rounds, each on its own stream, and read in the particle's order), `qsp sensitivity` of
   a protocol output (not of a derived metric, and not a profile), and `qsp fit` with a population
   search of `WeightedResidualCost` (its candidates' scores; its local fits read derivatives and
   stay on the threads), `held-out-density` (each subject under each parameter draw), and `postre
-  bank` and the `postre` methods on a draw bank (its draws and redraws; not a surface bank and not
-  `--exact`). `simulate --posterior-sample` is a simulation like any other.
+  bank` (a surface bank's points, a draw bank's draws) and the `postre` methods on a draw bank (its
+  redraws; not `--exact`, and not a method on a surface bank, which solves no model). `simulate --posterior-sample` is a simulation like any other.
   Any other command refuses the flag by name. So does a program without the back end (the R
   package, a build without `mantra-cli`'s `device-cuda` feature), a machine without a CUDA driver,
   device or NVRTC, and a plan with no batched form (below).
@@ -485,13 +485,43 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   holds hands it back, the path is recorded, and the lane is solved again. The stepper is the engine's
   explicit pair written once by hand (`ode_drive.h`), with fused operations off and the elementary
   functions of `mantra_types::math` ported operation for operation (`math.h`).
-- **Second-order solves (issue #480).** The Louis information's blocks and the EM M-step's joint
-  passes are batched too, over at most 12 coordinates, with the step control on the values alone as
+- **Second-order solves (issue #480).** The Louis information's blocks and the EM M-step's
+  passes are batched too, the first over the fixed and random effects and the second over the fixed
+  effects the M-step's surrogate moves (`docs/saem.md`), at most 12 coordinates, with the step control on the values alone as
   the engine's has it. The second-order method must be named, `tsit45_jet` or `vern7_jet`: `saem`
   and `complete_data_louis` refuse any other, `auto` included, before any draw, and `importance-em`
   keeps its M-step on the threads. The chains of a sampler advance together, one proposal of each
   at a time: every chain reads its own streams in its own order, so no draw depends on the batch.
   `metropolis-gibbs` batches its subjects' sweeps, not its walks on the population coordinates.
+- **Mode searches of many points (issues #480, #485).** `evaluate_populations_together` evaluates a
+  population at many parameter points with every (point, subject) search advanced a pass at a time:
+  a round's trials are one value batch and its curvatures one second-order batch. The search is the
+  engine's own (`DampedNewtonSearch`), handed its passes instead of asking for them, so a point's
+  values, failures, starts and stops are what it has alone
+  (`crates/mantra-engine/tests/populations_together.rs`, over the example library). SIR's
+  candidates, a surface bank's points and a generation of a population search go through it where a
+  back end is installed; the searches' local fits stay on the threads. Both orders' methods must
+  have a batched form. A search other than damped Newton, a population mixture, a hidden chain, an
+  occasion or group structure, and an approximation other than `LaplaceContinuous` are refused by
+  name. It has not been timed on a device yet.
+- **Gradients by one backward pass (issue #484).** The checkpointed adjoint's items are batched too
+  (`contracted_adjoint::batch`), for any number of parameters. The back end solves forward and keeps
+  each accepted step's start, scores the records and sweeps back over the steps, all of it generated
+  from the same walk as the engine's sweep. A subject whose scored records are observed or
+  left-censored ones under the additive, proportional, combined or lognormal law is scored on the
+  device, by the engine's own term and its slopes recorded; any other subject's predictions go to the host between the two passes, and it is
+  counted with its reason. An endpoint under any other law sends every record of its model there. The kept
+  steps stay on the device. Lanes that outgrow the room for them are run again by themselves with
+  twice as much, and only where more than 5% of a batch outgrew it does the next one start with
+  more. `variational` takes it,
+  the plain bound under the `joint` schedule and the encoder's, with its closing draws as value
+  solves. It needs `--ode-gradient checkpointed_adjoint` and a first-order method `tsit45_jet` or
+  `vern7_jet`; another route or schedule is refused by name. It has not been timed on a device yet,
+  and `tests/host_gradient.rs` holds its source, compiled as C, and whole runs to the engine's bytes.
+  The engine's own gradient sweep carries one number since this issue, where it carried two and
+  read the first (with or without a device). They are the same bits wherever every second derivative
+  is finite. Where one overflows and the first derivative does not (`1 / x` at `1e-110`), the
+  gradient was NaN and is now the finite one (`one_carrier_is_the_gradient_of_the_wider_sweep`).
 - **Limits.** The value-only method must be `tsit45_jet` or `vern7_jet`: the default `bdf` is
   refused by name. So are delays, algebraic states, transit dosing, model events, processed values
   and the affine split. A covariate that steps within a subject is part of its schedule. A subject
@@ -527,6 +557,11 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   example a cohort, a surrogate cohort, ABC, a sensitivity design and a cost search were 1.0 to
   1.5 times as fast at 8,000 to 655,360 items, and never twice. In an earlier `heavy` build most
   smaller batches were slower on the device; those were not repeated.
+- **Not shown to pay: the samplers.** `saem`, `metropolis-gibbs` and `complete_data_louis` take a
+  device for the same bytes, and no gain from one has been measured. On the two example models of 24
+  subjects each, with two chains, every such run ended later with the device than without (issue
+  #480; a bit check, not a timing study). A sweep's batch is only as large as the subjects times the
+  chains.
 
 `mantra-kernel-cuda` is the one crate that depends on a device runtime, under the same fence as
 the code generator. NVIDIA devices only: nothing here is a portable device path.
@@ -741,8 +776,9 @@ gradient on the same stepper to rounding, at any solver tolerance.
   ...}`, and `gradient_realization: contracted_adjoint` for a plan with networks. It is the same bits
   at every thread count. It is never chosen automatically, never a fallback, and a forward fit keeps
   its bytes.
-- **Who reads it.** `bfgs`, `lbfgs` and `rtr`, and a population search polished by one, under
-  `LaplaceContinuous`. `rtr` also steps on its Hessian (below). The default uncertainty report, which
+- **Who reads it.** `bfgs`, `lbfgs`, `rbfgs` and `rtr`, and a population search polished by one, under
+  `LaplaceContinuous`. `rtr`, its conventional step included, also steps on its Hessian (below);
+  `rbfgs` keeps its expected-information metric, which reads no gradient of the objective. The default uncertainty report, which
   is conditional on a network's weights, still reads the forward closure's Hessian;
   `network_weights: included` reads this one where a weight is free.
 - **The Hessian.** `mantra-information`'s `PopulationContractedCurvature` runs the gradient's own
@@ -759,17 +795,49 @@ gradient on the same stepper to rounding, at any solver tolerance.
 - **What it covers.** One Gaussian subject-level random-effect block of at most six effects, one
   `generic_ode` on the integrator under `tsit45_jet` or `vern7_jet`, smooth dynamics and outputs, and
   continuous endpoints scored record by record; boluses, fixed-rate infusions and resets at recorded
-  times; step-valued series covariates.
+  times; step-valued series covariates; declared initial states and state assignments.
+- **Declared state values** (issue #480). A start, or a reset, that reads the parameters or the random
+  effects is a function of them like any other: its expression is walked forward on the random
+  effects' second-order jets at the state start and at each reset, and its transpose takes what the
+  sweep brings back there, in the gradient and, on tangents, in the Hessian. The instants, the values
+  the covariates have there and the check of a value are the forward passes' own
+  (`mantra-engine::initial_state`).
 - **What it refuses, by name, before anything runs** (`mantra_engine::contracted_adjoint::refusal`):
   every other latent structure, approximation, optimizer and stepper; model-triggered events, clocks
-  and reads of `time`; doses, lags, durations and initial states read from the model; transit input;
-  the matrix exponential and the affine split; processed values; algebraic, delayed, stochastic and
-  spatial models; hidden chains and likelihoods that read the state; `abs`, `min`, `max`, `select`
-  and `relu` on a differentiated path; the factored joint pass and the full closure asked for
-  beside it.
+  and reads of `time`; doses, lags and durations read from the model; transit input; the matrix
+  exponential and the affine split; processed values; algebraic, delayed, stochastic and spatial
+  models; hidden chains and likelihoods that read the state; `abs`, `min`, `max`, `select` and
+  `relu` on a differentiated path, a declared amount's included; the factored joint pass and the
+  full closure asked for beside it. An equilibrated start is a subject's own, so it is refused by
+  name when that subject is solved.
 - **Why.** `network_forward` carries every weight through the solve. Here the integrated system does
   not grow with the weights. `validation/contracted_adjoint/` holds the predeclared comparison and
   its decision.
+- **When to declare it on an ordinary ODE model.** It needs two declarations together:
+  `--generic-ode-solver-higher-order tsit45_jet` (or `vern7_jet`) and
+  `--ode-gradient contracted_adjoint`. Both steppers are explicit, so the pair is for models that are
+  not stiff: on a stiff model stability holds an explicit stepper to very short steps, and the
+  default methods are the ones to use (`bdf`, and at the second order `auto`, which turns to `bdf`
+  where the explicit solve fails as a stiff one does). Nothing chooses the pair for you, and no
+  default changes.
+- **What it saved on one such model** (issue #480). Whole fits of the friberg neutrophil model, 2 random
+  effects, 300 simulated subjects, declared initial states, no uncertainty report: seconds of wall
+  time, 5 threads, `tsit45_jet` at every order in the last two columns. This is one model on one Mac in
+  use for other work, one run of each fit, so read the ratios as rough and as no promise for another
+  model.
+
+  | Optimizer | Default | Forward gradient, `tsit45_jet` | Contracted adjoint, `tsit45_jet` |
+  | --- | ---: | ---: | ---: |
+  | `rtr --trust-region-step conventional` | 111 | 63 | 27 |
+  | `rtr` | 180 | 104 | 41 |
+  | `rbfgs` | 106 | 33 | 21 |
+  | `lbfgs` | 207 | 91 | 49 |
+  | `bfgs` | 236 | 85 | 44 |
+
+  All fifteen fits converged. The two `tsit45_jet` columns took the same iterations and ended within
+  `4e-6` of one objective. The default ended within `2e-5` of them, but `lbfgs` stopped `7e-4` above,
+  after 66 iterations where the others took 80. So part of the difference from the default is the
+  stepper's and part the gradient's.
 
 ## The sparse linear solver (issue #329, slice 5)
 

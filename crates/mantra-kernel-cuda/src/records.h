@@ -9,10 +9,6 @@
  * A lane adds its terms in the table's order, the engine's row order. */
 enum { TARGET = 1, BEFORE = 2 };
 
-/* One record: its place's kind, the target or operation, the endpoint, and whether its number
- * is none (0), an observation (1) or the limit it lies below (2). */
-typedef struct { int kind; int at; int endpoint; int scored; double number; } Read;
-
 /* A lane's records. The leaves, scales, sum and next record are strided by lanes. */
 typedef struct {
     const Read *reads;
