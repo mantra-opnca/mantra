@@ -514,6 +514,8 @@ pub struct ChainOfSubject<'a> {
     /// The plan bound to the subject's covariates.
     pub model: &'a ExecutableModelPlan,
     pub subject: &'a SubjectEvents,
+    /// The factor of the plan's Omega the chain's state is written in.
+    pub whitening: &'a PriorWhitening,
     pub key: SweepKey<'a>,
     pub chain: &'a mut ConditionalChain,
 }
@@ -522,17 +524,20 @@ pub struct ChainOfSubject<'a> {
 /// proposals: each chain's own outcome, in order.
 pub fn refresh_together(
     chains: &mut [ChainOfSubject<'_>],
-    whitening: &PriorWhitening,
     solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Result<()>>> {
     let subjects: Vec<_> = chains.iter().map(|one| (one.model, one.subject)).collect();
     let items: Vec<usize> = (0..chains.len()).collect();
     let axis = mantra_exec::Axis::Point;
     let refreshed = {
-        let states: Vec<&ConditionalChain> = chains.iter().map(|one| &*one.chain).collect();
+        let states: Vec<_> = chains
+            .iter()
+            .map(|one| (&*one.chain, one.whitening))
+            .collect();
         crate::ode_batch::batched(axis, &solver, &subjects, &items, |item| {
             let (model, subject) = subjects[item];
-            let mut chain = states[item].clone();
+            let (chain, whitening) = states[item];
+            let mut chain = chain.clone();
             chain
                 .refresh(model, subject, whitening, solver)
                 .map(|()| chain.observation_nll)
@@ -550,11 +555,11 @@ pub fn refresh_together(
 /// a proposal that fails is its chain's, as ever.
 pub fn sweep_together(
     chains: &mut [ChainOfSubject<'_>],
-    whitening: &PriorWhitening,
     settings: &SweepSettings,
     solver: GenericOdeSolverPolicy,
 ) -> Result<()> {
     let subjects: Vec<_> = chains.iter().map(|one| (one.model, one.subject)).collect();
+    let whitenings: Vec<_> = chains.iter().map(|one| one.whitening).collect();
     let mut sweeps: Vec<Proposals<'_>> = chains
         .iter()
         .map(|one| Proposals::new(one.subject, one.key, settings, one.chain.z.len()))
@@ -572,7 +577,7 @@ pub fn sweep_together(
         let axis = mantra_exec::Axis::Point;
         let terms = crate::ode_batch::batched(axis, &solver, &subjects, &items, |item| {
             let (model, subject) = subjects[items[item]];
-            let z = &ready[item].1.candidate;
+            let (whitening, z) = (whitenings[items[item]], &ready[item].1.candidate);
             target_term(model, subject, whitening, z, settings, solver, |eta| {
                 crate::observation_nll_at_eta(model, subject, eta, solver)
             })
@@ -754,11 +759,12 @@ mod tests {
                 .map(|(chain, &(i, index))| ChainOfSubject {
                     model: &plan,
                     subject: &subjects[i],
+                    whitening: &whitening,
                     key: key(index),
                     chain,
                 })
                 .collect();
-            sweep_together(&mut lanes, &whitening, &settings, solver).unwrap();
+            sweep_together(&mut lanes, &settings, solver).unwrap();
             assert_eq!(alone, together, "sweep {iteration}");
         }
         // Control: chains of one subject went different ways.

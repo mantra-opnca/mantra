@@ -105,6 +105,15 @@ impl GibbsSettings {
         }
         Ok(())
     }
+
+    /// The subjects' sweep in one of the sampler's.
+    fn sweep(&self, adapting: bool) -> SweepSettings {
+        SweepSettings {
+            adapt: adapting,
+            zero_variance_is_zero_density: true,
+            ..self.subject_sweep
+        }
+    }
 }
 
 /// Where a chain starts: population chart coordinates and each subject's random effects.
@@ -655,43 +664,6 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         }
     }
 
-    /// [`Self::sweep_subjects`] with the subjects' proposals evaluated together at the back end of
-    /// the run (issue #480): the same states and the same failures.
-    fn sweep_subjects_batched(
-        &mut self,
-        plan: &ExecutableModelPlan,
-        whitening: &PriorWhitening,
-        key: SweepKey<'_>,
-        settings: &SweepSettings,
-        solver: mantra_model::GenericOdeSolverPolicy,
-    ) -> Result<()> {
-        let target = self.target;
-        let indices: Vec<usize> = (0..self.state.chains.len()).collect();
-        let plans = mantra_exec::map(Axis::Subject, &indices, |&i| bound(plan, target, i));
-        let mut lanes: Vec<ChainOfSubject<'_>> = self
-            .state
-            .chains
-            .iter_mut()
-            .zip(&plans)
-            .zip(&target.population().subjects)
-            .filter_map(|((chain, plan), subject)| {
-                Some(ChainOfSubject {
-                    model: plan.as_ref().ok()?,
-                    subject,
-                    key,
-                    chain,
-                })
-            })
-            .collect();
-        sweep_together(&mut lanes, whitening, settings, solver)?;
-        for plan in plans {
-            if let Err(error) = plan {
-                self.fail("subjects", error.to_string());
-            }
-        }
-        Ok(())
-    }
-
     /// 1. Every subject's conditional chain.
     fn sweep_subjects(
         &mut self,
@@ -700,9 +672,7 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         adapting: bool,
     ) -> Result<()> {
         let whitening = subject_whitening(plan)?;
-        let mut settings = self.settings.subject_sweep;
-        settings.adapt = adapting;
-        settings.zero_variance_is_zero_density = true;
+        let settings = self.settings.sweep(adapting);
         let solver = self.target.policy().generic_ode_solver;
         let run = self.run.clone();
         let key = SweepKey {
@@ -711,9 +681,6 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
             iteration,
             chain: self.chain,
         };
-        if mantra_engine::ode_batch::is_installed() {
-            return self.sweep_subjects_batched(plan, &whitening, key, &settings, solver);
-        }
         let indices: Vec<usize> = (0..self.state.chains.len()).collect();
         let swept = mantra_exec::map(Axis::Subject, &indices, |&i| {
             let mut chain = self.state.chains[i].clone();
@@ -1126,6 +1093,16 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
     ) -> Result<GibbsDraw> {
         let plan = self.target.plan_at_population(&self.state.population)?;
         self.sweep_subjects(&plan, iteration, adapting)?;
+        self.sweep_population(iteration, adapting, retain_latent)
+    }
+
+    /// A sweep after its subjects' blocks: blocks 2 to 5, and the draw.
+    fn sweep_population(
+        &mut self,
+        iteration: usize,
+        adapting: bool,
+        retain_latent: bool,
+    ) -> Result<GibbsDraw> {
         self.sweep_omega(iteration, adapting)?;
         self.sweep_mean(iteration)?;
         self.sweep_walk(iteration, adapting)?;
@@ -1171,6 +1148,11 @@ pub fn run_gibbs_chains(
         ));
     }
     let blocks = Blocks::new(target)?;
+    if mantra_engine::ode_batch::is_installed() {
+        return mantra_exec::scope(threads, || {
+            run_chains_in_step(target, settings, &blocks, schedule, starts, retain_latent)
+        })?;
+    }
     let runs = mantra_exec::map_outer(Axis::Chain, threads, starts.len(), |chain| {
         run_chain(
             target,
@@ -1194,56 +1176,209 @@ fn run_chain(
     start: &GibbsStart,
     retain_latent: bool,
 ) -> Result<GibbsChainRun> {
-    let total = schedule.warmup + schedule.draws;
-    let (mut segments, mut draws, resumed) = Segments::resume::<GibbsDraw, GibbsState>(
-        &format!("metropolis-gibbs/{}/chain-{chain}", schedule.run),
-        total,
-    )?;
-    let mut sampler = GibbsChain::new(target, settings, blocks, schedule, chain, start)?;
-    if let Some(state) = resumed {
-        sampler.state = state;
+    let mut run = RunningChain::start(target, settings, blocks, schedule, chain, start)?;
+    for iteration in run.draws.len()..run.total {
+        run.before(iteration);
+        let adapting = iteration < run.warmup;
+        let draw = run.sampler.sweep(iteration, adapting, retain_latent)?;
+        run.after(iteration, draw)?;
     }
-    for iteration in draws.len()..total {
-        if iteration == schedule.warmup && sampler.state.warmup_counts.is_none() {
-            sampler.state.warmup_counts = Some(sampler.counts());
-            sampler.state.warmup_failures = sampler.take_failures();
+    Ok(run.finish())
+}
+
+/// [`run_chain`] of every start, a sweep of each at a time, so that one batch at the installed back
+/// end (issue #480) holds the subjects' proposals of all the chains. A chain reads its own streams in
+/// its own order and nothing of another's, so each is the run it is alone, its failure included; one
+/// resumed further on waits for the others.
+fn run_chains_in_step(
+    target: &PosteriorTarget,
+    settings: &GibbsSettings,
+    blocks: &Blocks,
+    schedule: &ChainSchedule,
+    starts: &[GibbsStart],
+    retain_latent: bool,
+) -> Result<Vec<GibbsChainRun>> {
+    let unit = mantra_exec::progress::Unit::Axis(Axis::Chain);
+    let progress = mantra_exec::progress::counter(unit, Some(starts.len()));
+    let subjects = &target.population().subjects;
+    let solver = target.policy().generic_ode_solver;
+    let mut runs: Vec<Result<RunningChain>> = starts
+        .iter()
+        .enumerate()
+        .map(|(chain, start)| RunningChain::start(target, settings, blocks, schedule, chain, start))
+        .collect();
+    for iteration in 0..schedule.warmup + schedule.draws {
+        let adapting = iteration < schedule.warmup;
+        // Each chain's plan and factor, or its failure, with which it ends.
+        let mut plans = Vec::new();
+        for (chain, entry) in runs.iter_mut().enumerate() {
+            let Some(run) = entry
+                .as_mut()
+                .ok()
+                .filter(|run| run.draws.len() == iteration)
+            else {
+                continue;
+            };
+            run.before(iteration);
+            let plan = target.plan_at_population(&run.sampler.state.population);
+            match plan.and_then(|plan| Ok((subject_whitening(&plan)?, plan))) {
+                Ok((whitening, plan)) => plans.push((chain, plan, whitening)),
+                Err(error) => *entry = Err(error),
+            }
         }
-        draws.push(sampler.sweep(iteration, iteration < schedule.warmup, retain_latent)?);
-        segments.after(
-            iteration + 1,
+        // Each subject under each of those plans, chain by chain.
+        let pairs: Vec<(usize, usize)> = (0..plans.len())
+            .flat_map(|at| (0..subjects.len()).map(move |i| (at, i)))
+            .collect();
+        let bound_plans = mantra_exec::map(Axis::Subject, &pairs, |&(at, i)| {
+            bound(&plans[at].1, target, i)
+        });
+        let mut lanes = Vec::with_capacity(pairs.len());
+        let mut of_chain = bound_plans.chunks(subjects.len().max(1));
+        for (chain, run) in runs.iter_mut().enumerate() {
+            let Some((_, _, whitening)) = plans.iter().find(|(at, _, _)| *at == chain) else {
+                continue;
+            };
+            let sampler = &mut run.as_mut().expect("a chain with a plan").sampler;
+            let key = SweepKey {
+                seed: sampler.seed,
+                run: &sampler.run,
+                iteration,
+                chain,
+            };
+            let bound_plans = of_chain.next().unwrap_or_default();
+            let states = sampler.state.chains.iter_mut().zip(bound_plans);
+            lanes.extend(states.zip(subjects).filter_map(|((state, plan), subject)| {
+                Some(ChainOfSubject {
+                    model: plan.as_ref().ok()?,
+                    subject,
+                    whitening,
+                    key,
+                    chain: state,
+                })
+            }));
+        }
+        sweep_together(&mut lanes, &settings.sweep(adapting), solver)?;
+        // The other blocks of each chain, on its own.
+        let mut of_chain = bound_plans.chunks(subjects.len().max(1));
+        for (chain, _, _) in &plans {
+            let run = runs[*chain].as_mut().expect("a chain with a plan");
+            for unbound in of_chain.next().unwrap_or_default() {
+                if let Err(error) = unbound {
+                    run.sampler.fail("subjects", error.to_string());
+                }
+            }
+            let swept = run
+                .sampler
+                .sweep_population(iteration, adapting, retain_latent)
+                .and_then(|draw| run.after(iteration, draw));
+            if let Err(error) = swept {
+                runs[*chain] = Err(error);
+            }
+        }
+    }
+    let finished = runs.into_iter().map(|run| {
+        progress.tick();
+        Ok(run?.finish())
+    });
+    finished.collect()
+}
+
+/// A chain of a run, with the draws it has made and where they are checkpointed.
+struct RunningChain<'t, 'a> {
+    sampler: GibbsChain<'t, 'a>,
+    segments: Segments,
+    draws: Vec<GibbsDraw>,
+    warmup: usize,
+    total: usize,
+}
+
+impl<'t, 'a> RunningChain<'t, 'a> {
+    /// The chain at its start, or after the draws its checkpoints hold.
+    fn start(
+        target: &'t PosteriorTarget<'a>,
+        settings: &'t GibbsSettings,
+        blocks: &'t Blocks,
+        schedule: &ChainSchedule,
+        chain: usize,
+        start: &GibbsStart,
+    ) -> Result<Self> {
+        let total = schedule.warmup + schedule.draws;
+        let (segments, draws, resumed) = Segments::resume::<GibbsDraw, GibbsState>(
+            &format!("metropolis-gibbs/{}/chain-{chain}", schedule.run),
             total,
+        )?;
+        let mut sampler = GibbsChain::new(target, settings, blocks, schedule, chain, start)?;
+        if let Some(state) = resumed {
+            sampler.state = state;
+        }
+        Ok(Self {
+            sampler,
+            segments,
+            draws,
+            warmup: schedule.warmup,
+            total,
+        })
+    }
+
+    /// Before the sweep at `iteration`: where the warm-up has ended, its counts are set aside.
+    fn before(&mut self, iteration: usize) {
+        if iteration == self.warmup && self.sampler.state.warmup_counts.is_none() {
+            self.sampler.state.warmup_counts = Some(self.sampler.counts());
+            self.sampler.state.warmup_failures = self.sampler.take_failures();
+        }
+    }
+
+    /// Keeps the draw of the sweep at `iteration`.
+    fn after(&mut self, iteration: usize, draw: GibbsDraw) -> Result<()> {
+        self.draws.push(draw);
+        let (draws, sampler) = (&self.draws, &self.sampler);
+        self.segments.after(
+            iteration + 1,
+            self.total,
             |range| draws[range].to_vec(),
             || sampler.state.clone(),
-        )?;
+        )
     }
-    let total_counts = sampler.counts();
-    let warmup = sampler
-        .state
-        .warmup_counts
-        .clone()
-        .unwrap_or_else(|| total_counts.clone());
-    let sampling_draws = draws.split_off(schedule.warmup);
-    let labels = target.labels();
-    Ok(GibbsChainRun {
-        chain,
-        draws: sampling_draws,
-        sampling: total_counts.minus(&warmup),
-        warmup,
-        walk_scales: blocks
-            .walked()
-            .iter()
-            .zip(&sampler.state.walk_scales)
-            .map(|(&index, &scale)| (labels[index].clone(), scale))
-            .chain(
-                target
-                    .auxiliary_labels()
-                    .iter()
-                    .zip(&sampler.state.walk_scales[blocks.walked().len()..])
-                    .filter(|_| sampler.state.counts.hyper_walk.proposed > 0)
-                    .map(|(label, &scale)| (label.clone(), scale)),
-            )
-            .collect(),
-        failures: sampler.take_failures(),
-        warmup_failures: sampler.state.warmup_failures.clone(),
-    })
+
+    fn finish(self) -> GibbsChainRun {
+        let Self {
+            mut sampler,
+            mut draws,
+            warmup,
+            ..
+        } = self;
+        let blocks = sampler.blocks;
+        let total_counts = sampler.counts();
+        let warmup_counts = sampler
+            .state
+            .warmup_counts
+            .clone()
+            .unwrap_or_else(|| total_counts.clone());
+        let sampling_draws = draws.split_off(warmup);
+        let labels = sampler.target.labels();
+        GibbsChainRun {
+            chain: sampler.chain,
+            draws: sampling_draws,
+            sampling: total_counts.minus(&warmup_counts),
+            warmup: warmup_counts,
+            walk_scales: blocks
+                .walked()
+                .iter()
+                .zip(&sampler.state.walk_scales)
+                .map(|(&index, &scale)| (labels[index].clone(), scale))
+                .chain(
+                    sampler
+                        .target
+                        .auxiliary_labels()
+                        .iter()
+                        .zip(&sampler.state.walk_scales[blocks.walked().len()..])
+                        .filter(|_| sampler.state.counts.hyper_walk.proposed > 0)
+                        .map(|(label, &scale)| (label.clone(), scale)),
+                )
+                .collect(),
+            failures: sampler.take_failures(),
+            warmup_failures: sampler.state.warmup_failures.clone(),
+        }
+    }
 }

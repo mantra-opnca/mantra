@@ -1048,11 +1048,8 @@ fn a_saem_fit_refuses_a_second_order_method_with_no_batched_form() {
     assert_eq!(installed.report().solved, 0);
 }
 
-/// The Metropolis-within-Gibbs sampler's sweeps of the subjects' chains (issue #480), several
-/// chains of the sampler at once.
-#[test]
-fn a_gibbs_sample_is_the_same_bytes() {
-    let config = FitConfig {
+fn gibbs_config() -> FitConfig {
+    FitConfig {
         population_objective: PopulationObjective::BayesianJointContinuous,
         population_prior: Some(friberg_prior()),
         posterior_sampling: Some(mantra_fit::posterior_sampling::PosteriorSamplingPolicy {
@@ -1064,17 +1061,79 @@ fn a_gibbs_sample_is_the_same_bytes() {
             ..Default::default()
         }),
         ..Default::default()
-    };
+    }
+}
+
+/// The Metropolis-within-Gibbs sampler's sweeps of the subjects' chains (issue #480), the chains
+/// of the sampler in step.
+#[test]
+fn a_gibbs_sample_is_the_same_bytes() {
+    let config = gibbs_config();
     let optimizer = OptimizerKind::MetropolisGibbs;
     let friberg = "friberg-myelosuppression";
     let run = || hold_stage("gibbs", friberg, 3, optimizer, &config, false);
     let report = run();
     assert_eq!(report.scored, report.solved, "{report:?}");
-    // The sampler's chains meet a subject's first item at once or in turn, by chance.
     assert_eq!((report.checked, report.engine.len()), (3, 0), "{report:?}");
     for _ in 0..4 {
         assert_eq!(run(), report);
     }
+}
+
+/// The proposals of every chain of a Gibbs run are in one call to the back end, and a chain that
+/// its checkpoints resume further on than another waits for it: the draws are the threads' own.
+#[test]
+fn the_chains_of_a_gibbs_sample_share_their_batches() {
+    let (plan, population) = example("friberg-myelosuppression", 3);
+    let (policy, config) = (policy(), gibbs_config());
+    let run = || {
+        let gibbs = OptimizerKind::MetropolisGibbs;
+        let stage =
+            mantra_fit::stage::fit_stage("shared", gibbs, &plan, &population, &policy, &config);
+        untimed(serde_json::to_value(stage.unwrap()).unwrap())
+    };
+    let alone = run();
+    let root = std::env::temp_dir().join(format!("mantra-gibbs-step-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let on_device = || {
+        let host = Arc::new(HostCompiler {
+            name: "gibbs-shared",
+            ..Default::default()
+        });
+        let store = mantra_jobs::Checkpoint::new(&root, "request").unwrap();
+        let checkpointing = mantra_fit::checkpointing::Checkpointing::new(store, 3).unwrap();
+        let found = checkpointing.install(|| Installed::new(host.clone()).run(run));
+        assert!(found == alone, "the back end moved the draws");
+        let scores = host.scores.lock().unwrap();
+        // A sweep's largest call is `prior_independence`'s, two proposals a subject of each chain.
+        let calls = |lanes: usize| scores.iter().filter(|&&asked| asked == lanes).count();
+        (calls(2 * 3 * 2), calls(2 * 3))
+    };
+    // Eight sweeps of two chains, none of one chain alone.
+    let (both, _) = on_device();
+    assert_eq!(both, 8);
+
+    // Chain 1 back to its first segment of three sweeps, chain 0 done.
+    let mut folders = vec![root.clone()];
+    let mut removed = 0;
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.parent().unwrap().ends_with("chain-1")
+                && !path.ends_with("segment-0.json")
+            {
+                std::fs::remove_file(path).unwrap();
+                removed += 1;
+            }
+        }
+    }
+    assert_eq!(removed, 2);
+    let (both, one) = on_device();
+    assert_eq!(both, 0);
+    assert!(one >= 5, "{one} calls of one chain's proposals");
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// Importance EM's M-step takes the batch where its second-order method has a batched form; with

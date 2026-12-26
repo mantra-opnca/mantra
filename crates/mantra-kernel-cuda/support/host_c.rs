@@ -92,6 +92,8 @@ pub struct HostCompiler {
     pub name: &'static str,
     /// Of every call to solve, its order and its lanes.
     pub solves: Mutex<Vec<(OdeBatchOrder, usize)>>,
+    /// The lanes of every call to score.
+    pub scores: Mutex<Vec<usize>>,
 }
 
 impl HostCompiler {
@@ -182,6 +184,7 @@ impl OdeBatchBackend for HostCompiler {
         // SAFETY: the address is `run`'s, whose parameters `Score` lists.
         let run = unsafe { std::mem::transmute::<usize, Score>(self.address(source)) };
         let range = 0..lanes.schedule.len();
+        self.scores.lock().unwrap().push(lanes.schedule.len());
         let mut packed = pack(problem, lanes, range.clone());
         let mut of = pack_records(scoring, records, range);
         while packed.states.iter().any(LaneState::is_running) {
