@@ -619,12 +619,13 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
     threads, and 3.4 times on the A100 as on the EPYC's 27 threads.
   - An older toolkit costs more at each start: under NVRTC 12.4 the RTX 4070 SUPER took 30.4, 32.9
     and 35.6 s for SAEM at 24, 100 and 300 subjects. An empty store cost the A100 26 s once.
-- **Not settled: Louis, and long dosing records.** `complete_data_louis` takes a device for the same
-  bytes and is not in the recorded study. On the two example models of 24 subjects each, with two
+- **Not in the recorded study: Louis, and long dosing records.** `complete_data_louis` takes a device for the same
+  bytes. On the two example models of 24 subjects each, with two
   chains, every such run ended later with the device than without (a bit check, not a timing study).
-  In single exploratory runs with 100 doses a subject, the whole command at 300 subjects was 1.2 times as
-  fast on the card for SAEM, 2.2 for Louis, 2.9 for Gibbs and 4.7 for a variational fit; at 100
-  subjects SAEM was slower there (0.41). The rows, and those at 1,000 subjects still to come, are in
+  With 100 doses a subject, in exploratory runs (one an arm, an RTX 4070 SUPER against 20 threads of an
+  i9-10850K), the whole command was faster on the card at 300 and 1,000 subjects: 1.2 and 2.5 times for
+  SAEM, 2.2 and 2.8 for Louis, 2.9 and 5.3 for Gibbs, 4.7 and 6.6 for a variational fit. At 100
+  subjects SAEM was slower there (0.41). The larger sets are 100 subjects copied. The rows are in
   [`docs/accelerator-followup/long-records.md`](accelerator-followup/long-records.md).
 
 What is not built (Laplace fits, stiff models) and how to pick it up is in
