@@ -527,6 +527,11 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   example a cohort, a surrogate cohort, ABC, a sensitivity design and a cost search were 1.0 to
   1.5 times as fast at 8,000 to 655,360 items, and never twice. In an earlier `heavy` build most
   smaller batches were slower on the device; those were not repeated.
+- **Not shown to pay: the samplers.** `saem`, `metropolis-gibbs` and `complete_data_louis` take a
+  device for the same bytes, and no gain from one has been measured. On the two example models of 24
+  subjects each, with two chains, every such run ended later with the device than without (issue
+  #480; a bit check, not a timing study). A sweep's batch is only as large as the subjects times the
+  chains.
 
 `mantra-kernel-cuda` is the one crate that depends on a device runtime, under the same fence as
 the code generator. NVIDIA devices only: nothing here is a portable device path.
