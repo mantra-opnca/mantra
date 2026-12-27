@@ -253,6 +253,43 @@ fn a_constraint_holds_exactly_at_every_solution() {
     );
 }
 
+/// A constraint that decides both objectives leaves nothing to trade: the two anchors differ by
+/// their own error alone. Caps placed inside that error, and scaled by it, once spent the whole
+/// budget on every subproblem.
+#[test]
+fn objectives_a_constraint_reconciles_have_no_range_and_get_no_caps() {
+    let line = |c: f64, x: f64| Smooth {
+        value: (x - c) * (x - c),
+        gradient: vec![2.0 * (x - c)],
+    };
+    let problem = Problem(|x: &[f64]| {
+        Ok(VectorEvaluation {
+            objectives: vec![line(0.0, x[0]), line(-1.0, x[0])],
+            constraints: vec![Smooth {
+                value: 1.0 - x[0],
+                gradient: vec![-1.0],
+            }],
+            note: None,
+        })
+    });
+    let t = traverse(
+        &boxed(&[(-5.0, 5.0)]),
+        &problem,
+        2,
+        &[vec![3.0]],
+        &TraversalConfig::default(),
+        None,
+    )
+    .unwrap();
+    all_converged(&t);
+    assert_eq!(t.without_range, [0, 1]);
+    assert!(t.subproblems.is_empty());
+    for s in t.all() {
+        let x = s.solution().unwrap().point.as_ref().unwrap()[0];
+        assert!((x - 1.0).abs() < 1e-5, "{x}");
+    }
+}
+
 /// One objective is best on a side of the box, where the logit chart's derivative vanishes. A
 /// solve started there would call any point stationary.
 #[test]

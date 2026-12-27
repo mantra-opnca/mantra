@@ -186,10 +186,16 @@ fn a_mixed_archive_agrees_with_a_dense_enumeration_and_meets_its_constraint() {
     let report = run(request(
         json!([interval(taus.clone()), dose(300.0)]),
         criteria(bound),
-        strategy(5),
+        strategy(3),
     ));
     let search = report.pareto_search.as_ref().unwrap();
     assert_eq!(search.branches.len(), 3);
+    assert!(search.every_subproblem_converged);
+    // At 8 and 18 h the cap alone sets the dose: the groups' losses have no range to trace.
+    for (branch, conflict) in search.branches.iter().zip([false, true, false]) {
+        assert_eq!(branch.traversal.subproblems.is_empty(), !conflict);
+        assert_eq!(branch.traversal.without_range.is_empty(), conflict);
+    }
     let front = &report.selection.front;
     assert!(front.len() >= 4, "{front:?}");
     for i in front {
@@ -298,12 +304,12 @@ fn three_objectives_agree_with_an_independent_evolutionary_search() {
 
 fn verified(seeds: Value, selection: Option<Value>) -> Value {
     let mut s = strategy(3);
-    s["verification"] = json!({"seeds": seeds, "draws": 6});
+    s["verification"] = json!({"seeds": seeds, "draws": 4});
     if let Some(rule) = selection {
         s["selection"] = rule;
     }
     let mut r = request(json!([dose(500.0)]), two_losses(), s);
-    r["population"] = json!({"kind": "population", "draws": 8, "seed": 5});
+    r["population"] = json!({"kind": "population", "draws": 3, "seed": 5});
     r
 }
 

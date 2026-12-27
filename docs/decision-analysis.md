@@ -321,7 +321,10 @@ values give every objective's best (*ideal*) and worst (*nadir*) among those opt
 `caps_per_objective` caps are spaced equally from the ideal, left out, to the nadir. One
 subproblem per combination of caps then minimizes `primary_objective` under them, from the
 `starts_per_subproblem` best of the declared starts and the single-objective optima. For three or
-more objectives the nadir read this way can lie on either side of the front's own.
+more objectives the nadir read this way can lie on either side of the front's own. An
+objective whose ideal and nadir agree within 100 tolerances of its size (a hard constraint can
+decide every objective at once) has no range the solves resolve: it is given no cap and named in
+`without_range`, and where no capped objective is left the anchors are the branch's front.
 
 **The solver.** A subproblem is an augmented Lagrangian around the ordinary trust-region core
 (`epsilon_constraint_augmented_lagrangian/v1`). `optimize` treats a hard constraint as a test on

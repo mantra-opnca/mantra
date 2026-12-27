@@ -1,0 +1,139 @@
+{
+  "schema_version": "mantra.decision-request/v1alpha1",
+  "decisions": [
+    {
+      "id": "interval",
+      "kind": "dose_interval",
+      "selector": {
+        "kind": "all_doses"
+      },
+      "domain": {
+        "kind": "discrete",
+        "values": [
+          6.0,
+          8.0,
+          12.0,
+          18.0
+        ]
+      },
+      "unit": "h"
+    },
+    {
+      "id": "dose",
+      "kind": "event_amount",
+      "selector": {
+        "kind": "all_doses"
+      },
+      "domain": {
+        "kind": "continuous",
+        "lower": 1.0,
+        "upper": 300.0,
+        "initial": 30.0
+      },
+      "unit": "mg"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "light",
+      "role": "objective",
+      "priority": 1,
+      "scope": {
+        "kind": "dose_tag",
+        "tag": "GROUP",
+        "level": "LIGHT"
+      },
+      "statistic": {
+        "kind": "target_loss",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 24.0
+            },
+            "event_side": "after"
+          },
+          "metric": {
+            "kind": "integral"
+          }
+        },
+        "error": "log_ratio",
+        "target": 40.0,
+        "reduction": "rmse"
+      }
+    },
+    {
+      "id": "heavy",
+      "role": "objective",
+      "priority": 2,
+      "scope": {
+        "kind": "dose_tag",
+        "tag": "GROUP",
+        "level": "HEAVY"
+      },
+      "statistic": {
+        "kind": "target_loss",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 24.0
+            },
+            "event_side": "after"
+          },
+          "metric": {
+            "kind": "integral"
+          }
+        },
+        "error": "log_ratio",
+        "target": 40.0,
+        "reduction": "rmse"
+      }
+    },
+    {
+      "id": "highest_auc12",
+      "role": "hard_constraint",
+      "relation": "<=",
+      "bound": 45.0,
+      "statistic": {
+        "kind": "metric_summary",
+        "summary": "maximum",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 12.0
+            },
+            "event_side": "after"
+          },
+          "metric": {
+            "kind": "integral"
+          }
+        }
+      }
+    }
+  ],
+  "strategy": {
+    "kind": "pareto_optimize",
+    "algorithm": {
+      "kind": "epsilon_constraint",
+      "primary_objective": "light",
+      "caps_per_objective": 12
+    }
+  },
+  "combination": {
+    "kind": "pareto"
+  }
+}

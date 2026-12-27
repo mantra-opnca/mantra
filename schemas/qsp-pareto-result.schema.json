@@ -1035,6 +1035,15 @@
             "$ref": "#/$defs/Subproblem"
           },
           "type": "array"
+        },
+        "without_range": {
+          "description": "The objectives every anchor agrees on within what a solve resolves (`RESOLVED_RANGE`\ntolerances of their size): each conflicts with no other and is given no cap. Where that\nis every objective but the primary one, there is no trade-off to trace and no subproblem.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
         }
       },
       "required": [

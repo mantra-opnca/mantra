@@ -37,6 +37,10 @@ use mantra_types::{math, MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+/// The range of an objective over the anchors, in tolerances of its size, below which it is the
+/// anchors' own error.
+const RESOLVED_RANGE: f64 = 100.0;
+
 /// The algorithm's name and version, as a report states it.
 pub const EPSILON_CONSTRAINT_ALGORITHM: &str = "epsilon_constraint_augmented_lagrangian/v1";
 
@@ -179,6 +183,11 @@ pub struct Traversal {
     /// three or more objectives can lie on either side of the front's own nadir.
     pub nadir: Vec<f64>,
     pub subproblems: Vec<Subproblem>,
+    /// The objectives every anchor agrees on within what a solve resolves (`RESOLVED_RANGE`
+    /// tolerances of their size): each conflicts with no other and is given no cap. Where that
+    /// is every objective but the primary one, there is no trade-off to trace and no subproblem.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub without_range: Vec<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub incomplete: Option<String>,
 }
@@ -344,6 +353,8 @@ struct Lagrangian<'a, 'b> {
     scaled: &'b Scaled<'a>,
     multipliers: Vec<f64>,
     rho: f64,
+    /// The evaluations its curvature took, which the core does not count.
+    curvature_evaluations: usize,
 }
 
 impl Lagrangian<'_, '_> {
@@ -423,6 +434,7 @@ impl ManifoldObjective for Lagrangian<'_, '_> {
         let z = point.to_coordinates(manifold)?;
         let d = z.len();
         let (natural, jacobian) = natural_and_jacobian(manifold, &z)?;
+        self.curvature_evaluations += 1 + 2 * d;
         let here = self.scaled.at(&natural)?;
         let weights = self.estimates(&here);
         let mut hessian = vec![vec![0.0; d]; d];
@@ -537,9 +549,15 @@ fn solve(
             return Ok(out);
         }
     };
-    let core = RtrCoreConfig {
+    let mut core = RtrCoreConfig {
         max_iterations: config.maximum_iterations,
-        gradient_tolerance: 1e-3 * config.tolerance,
+        // Near what the certificate asks, and tightened below only where the certificate still
+        // fails on it (the chart's derivative is small beside its box near a side): far below it
+        // the penalty's own rounding, `rho` times the constraints', is all there is to follow.
+        gradient_tolerance: 0.1 * config.tolerance,
+        // Steps shorter than this move no reported digit; the certificate, not the search's own
+        // stop, says whether the point is a solution.
+        minimum_radius: 1e-2 * config.tolerance,
         metric_frame: MetricFrame::Chart,
         ..RtrCoreConfig::default()
     };
@@ -547,6 +565,7 @@ fn solve(
         scaled,
         multipliers: vec![0.0; first.constraints.len()],
         rho: 10.0,
+        curvature_evaluations: 0,
     };
     let mut last_gap = f64::INFINITY;
     out.status = SolveStatus::Budget;
@@ -564,7 +583,7 @@ fn solve(
             &core,
         )?;
         out.iterations += run.iterations.len();
-        out.evaluations += run.evaluations;
+        out.evaluations += run.evaluations + std::mem::take(&mut lagrangian.curvature_evaluations);
         natural = run.natural;
         let p = match scaled.at(&natural) {
             Ok(p) => p,
@@ -604,6 +623,9 @@ fn solve(
             out.status = SolveStatus::Converged;
             break;
         }
+        if c.stationarity > config.tolerance {
+            core.gradient_tolerance = (0.1 * core.gradient_tolerance).max(1e-4 * config.tolerance);
+        }
         // A coordinate stranded on a side its gradient points away from is moved back inside,
         // where the chart's derivative no longer hides it.
         if let Some(g) = Lagrangian::weighted_gradient(&p, &lagrangian.multipliers, natural.len()) {
@@ -613,7 +635,9 @@ fn solve(
                 }
             }
         }
-        if gap > 0.25 * last_gap {
+        // Raised only while a constraint is off by more than a solution may be: below that the gap
+        // is rounding, and a larger weight would only magnify it.
+        if gap > config.tolerance && gap > 0.25 * last_gap {
             lagrangian.rho = (lagrangian.rho * 5.0).min(1e8);
         }
         last_gap = gap;
@@ -685,7 +709,7 @@ are {objectives}"
         ));
     }
     let others: Vec<usize> = (0..objectives).filter(|j| *j != config.primary).collect();
-    let count = config
+    config
         .caps_per_objective
         .checked_pow(others.len() as u32)
         .filter(|c| *c <= config.maximum_subproblems)
@@ -744,6 +768,7 @@ are {objectives}"
             ideal: Vec::new(),
             nadir: Vec::new(),
             subproblems: Vec::new(),
+            without_range: Vec::new(),
             incomplete: Some(format!(
                 "no converged single-objective optimum for objective(s) {unsolved:?}: the caps \
 have no range, and no subproblem was run"
@@ -756,17 +781,32 @@ have no range, and no subproblem was run"
     let nadir: Vec<f64> = (0..objectives)
         .map(|j| extreme(j, f64::max, f64::NEG_INFINITY))
         .collect();
-    // An objective every anchor agrees on conflicts with none: its caps would all be its ideal.
+    // An objective every anchor agrees on conflicts with none. The anchors are known to
+    // `tolerance` of its size, so a range near that is their error and places no cap: scaled by
+    // it, a constraint's own margin would be thousands of ranges wide.
+    let without_range: Vec<usize> = (0..objectives)
+        .filter(|j| nadir[*j] - ideal[*j] <= RESOLVED_RANGE * config.tolerance * sizes[*j])
+        .collect();
     let scales: Vec<f64> = (0..objectives)
         .map(|j| {
-            let range = nadir[j] - ideal[j];
-            if range > 1e-9 * sizes[j] {
-                range
-            } else {
+            if without_range.contains(&j) {
                 sizes[j]
+            } else {
+                nadir[j] - ideal[j]
             }
         })
         .collect();
+    let capped: Vec<usize> = others
+        .iter()
+        .copied()
+        .filter(|j| !without_range.contains(j))
+        .collect();
+    // With no cap to place, the primary objective's anchor is the front.
+    let count = if capped.is_empty() {
+        0
+    } else {
+        config.caps_per_objective.pow(capped.len() as u32)
+    };
     let pool: Vec<Vec<f64>> = solutions
         .iter()
         .filter_map(|s| s.point.clone())
@@ -778,7 +818,7 @@ have no range, and no subproblem was run"
         mantra_exec::map_outer(mantra_exec::Axis::Candidate, threads, count, |index| {
             let mut caps = vec![None; objectives];
             let mut rest = index;
-            for j in others.iter().rev() {
+            for j in capped.iter().rev() {
                 let step = rest % config.caps_per_objective + 1;
                 rest /= config.caps_per_objective;
                 let share = step as f64 / config.caps_per_objective as f64;
@@ -825,6 +865,7 @@ have no range, and no subproblem was run"
         ideal,
         nadir,
         subproblems,
+        without_range,
         incomplete: None,
     })
 }

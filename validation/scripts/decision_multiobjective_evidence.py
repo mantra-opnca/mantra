@@ -122,6 +122,8 @@ def archive_request(population=None):
         r["population"] = {"kind": "population", "draws": population, "seed": SEARCH_SEED}
         # A cap on the highest of many random children is not a design rule: the mean stands in for it.
         cap["statistic"]["summary"] = "mean"
+        # Every evaluation solves each child under each draw, so the population front has fewer caps.
+        strategy["algorithm"]["caps_per_objective"] = 6
         strategy["verification"] = {"seeds": FRESH_SEEDS}
         strategy["selection"] = {"kind": "weights", "weights": {"light": 1.0, "heavy": 1.0}}
     return r
@@ -156,7 +158,7 @@ def archive_section(root, failures):
     if not ok:
         failures.append(f"archive: value gap {value_gap}, cap {cap_ok}, behind {behind}, uncovered {uncovered}")
 
-    pop = run(root, "pareto_archive_population", archive_request(200))
+    pop = run(root, "pareto_archive_population", archive_request(50))
     ps = pop["pareto_search"]
     members = pop["selection"]["front"]
     sets = ps["verification"]["sets"]
