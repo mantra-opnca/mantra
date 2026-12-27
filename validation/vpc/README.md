@@ -308,6 +308,14 @@ cause, as outside where it leaves the interval at half or more of its times: its
 independent. Two responder checks report the share of grades at or above each level by visit
 (`statistic: at_least`), binned and by kernel proportions, against the same oracle's tails.
 
+Three more checks hold `comparison` views (issue #486) of Cmax, the time above 2 mg/L and the number of
+grade episodes: overall, per dose group and on the misspecified control, whose 90% intervals must miss at
+least a quarter of the observed statistics, as for the other views. The oracle ranks every subject among
+its own simulated values, ties at half, and forms every statistic within each replicate. Episode counts
+are whole numbers that tie with their simulations, so their figure draws no uniform line. The same Cmax
+comparison is run by `mantra nca-check` on the same records and simulation, and every number the two
+summaries share must be equal bit for bit.
+
 <!-- derived_summary:start -->
 |  |  |
 |---|---|

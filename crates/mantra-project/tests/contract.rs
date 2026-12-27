@@ -454,7 +454,8 @@ fn the_committed_store_fixture_is_what_the_generator_builds_and_verifies() {
     let store = Store::open(&root().join(STORE_FIXTURE)).unwrap();
     let verification = store.verify().unwrap();
     assert!(verification.valid, "{verification:?}");
-    assert_eq!(verification.counts["revisions"], 7);
+    // One revision per model file, however many bundles brought it (issue #477).
+    assert_eq!(verification.counts["revisions"], 5);
     assert_eq!(verification.counts["corrections"], 1);
     assert_eq!(verification.counts["attempts"], 4);
     assert_eq!(verification.counts["runs"], 4);

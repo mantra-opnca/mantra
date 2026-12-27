@@ -72,7 +72,7 @@ pub struct QspFitResult {
 }
 
 /// The equilibrium certificates at `plan`'s values.
-fn equilibria_at(
+pub(crate) fn equilibria_at(
     compiled: &Compiled,
     plan: &mantra_model::ExecutableModelPlan,
     protocol: &QspProtocol,
@@ -577,7 +577,7 @@ fn fit_residual_cost(
 
 /// Captured failures make a population evaluation the sum over the subjects that succeeded,
 /// which the refuse-trial policy never forms.
-fn refuse_captured_failures(policy: &RuntimePolicy) -> Result<()> {
+pub(crate) fn refuse_captured_failures(policy: &RuntimePolicy) -> Result<()> {
     if policy.capture_subject_failures {
         return Err(MantraError::Validation(
             "a QSP calibration refuses a trial at which an experiment fails (failure policy \

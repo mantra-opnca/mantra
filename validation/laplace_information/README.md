@@ -49,7 +49,7 @@ it claims 11 times the exact information in one direction, and its standard erro
 its value had been reported. The structured fitters report uncertainty from it by default, and the
 single-level fitters do when `ExpectedBlockProductInformation` is requested. Since this study, such
 a report names its censored records (`censored_records_counted_as_reported`) and is not qualified.
-A censoring-aware expected information is issue #51.
+A request that declares the limits (issue #51, `docs/observation-limits.md`) reads a censoring-aware one.
 
 <!-- figure:start -->
 ![information](assets/information.png)
@@ -301,7 +301,8 @@ value, which is what it was built for.
 - Closed-form one-compartment, parent-metabolite and linear models with normal effects; one
   magnitude of residual error. The regimes are what is varied, not the model library.
 - Censored cells audit the likelihood of the records as they were censored. An expected
-  information that averages over the censoring **at the design stage** is issue #51.
+  information that averages over the censoring **at the design stage** is issue #51's
+  (`docs/observation-limits.md`).
 - The section of `laplace-adequacy` covers single-level plans; the occasion cells are audited here
   through the library's exact occasion closure, not through a command.
 - A classification of these cells is not a certificate for a model near one of them. The command

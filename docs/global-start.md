@@ -393,7 +393,13 @@ candidate (`search-archive.ndjson`, header first, hashed in the report).
 - on an occasion- or group-level plan (issue #314), a polish optimizer the structure does not list
   (`mantra optimizers`, `latent_structures`) and `gage`'s `scale_profile`, whose closed-form
   profile is an `eta = 0` construction of a single-level plan;
-- population mixtures and FREM (v1).
+- `gage`'s `scale_profile` on a population mixture, whose records have one prediction for each class.
+
+A population mixture and a FREM model are searched as any single-level plan is (issue #308): class
+weights (`mixture_weight_phi_a`), joint covariance rows and covariate means are chart coordinates,
+and a candidate is the fit's own objective at its point. A mixture's classes may exchange names
+between two optima of one value: the search does not choose a labelling, and only a polish of more
+than one representative can report the other as an `alternative_optimum`.
 
 On an occasion- or group-level plan (issue #314) the search runs unchanged over the structure's
 chart: its closure's theta order, labelled as the closures label it (`pi_log_cholesky_a_b`,

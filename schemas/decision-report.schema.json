@@ -30,6 +30,164 @@
       ],
       "type": "object"
     },
+    "ArchiveChoice": {
+      "additionalProperties": false,
+      "description": "One member chosen from the archive by the declared rule: a choice, never part of the front.",
+      "properties": {
+        "qualifying": {
+          "description": "The members the rule could choose from.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CandidateResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The reference regimen, scored like a candidate."
+        },
+        "rule": {
+          "type": "string"
+        },
+        "selected": {
+          "description": "`None` where no member qualifies.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "qualifying"
+      ],
+      "type": "object"
+    },
+    "ArchiveDuplicate": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "same_as": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "candidate",
+        "same_as"
+      ],
+      "type": "object"
+    },
+    "ArchiveNormalization": {
+      "additionalProperties": false,
+      "description": "Each objective's best and worst cost over the distinct feasible candidates.",
+      "properties": {
+        "ideal": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "nadir": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ideal",
+        "nadir"
+      ],
+      "type": "object"
+    },
+    "ArchiveSelection": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The lowest weighted sum of the objectives, each scaled over the archive.",
+          "properties": {
+            "kind": {
+              "const": "weights",
+              "type": "string"
+            },
+            "weights": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "weights"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The best on the primary objective among the members exactly no worse than a declared\nreference regimen on every objective.",
+          "properties": {
+            "kind": {
+              "const": "no_worse_than_reference",
+              "type": "string"
+            },
+            "reference": {
+              "additionalProperties": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "reference"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ArchiveSpec": {
+      "additionalProperties": false,
+      "description": "What counts as dominated and as repeated in an archive.",
+      "properties": {
+        "deduplication_tolerance": {
+          "default": 1e-6,
+          "description": "As a share of each decision's box: candidates this close in every coordinate are one.",
+          "format": "double",
+          "type": "number"
+        },
+        "dominance_tolerance": {
+          "default": 1e-6,
+          "description": "As a share of each objective's range over the feasible candidates: a member dominates\nanother when it is worse by no more than this anywhere, better by more than it somewhere,\nand better in the sum of the scaled objectives.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "AssessmentRule": {
       "description": "How an assessment's records are found.",
       "oneOf": [
@@ -226,6 +384,39 @@
         }
       ]
     },
+    "CandidateOrigin": {
+      "additionalProperties": false,
+      "description": "Which solve a candidate is the last point of; `subproblem` counts the anchors first.",
+      "properties": {
+        "branch": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "candidate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "solve": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subproblem": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "candidate",
+        "branch",
+        "subproblem",
+        "solve"
+      ],
+      "type": "object"
+    },
     "CandidateResult": {
       "additionalProperties": false,
       "properties": {
@@ -363,6 +554,33 @@
           "type": "string"
         }
       ]
+    },
+    "Certificate": {
+      "additionalProperties": false,
+      "description": "The first-order optimality test at a solution, in the scaled problem.",
+      "properties": {
+        "complementarity": {
+          "description": "The largest `min(-c, mu)`: a constraint that is slack carries no multiplier.",
+          "format": "double",
+          "type": "number"
+        },
+        "excess": {
+          "description": "The largest excess over a cap or constraint; zero where every one holds.",
+          "format": "double",
+          "type": "number"
+        },
+        "stationarity": {
+          "description": "The largest component of the Lagrangian's gradient per width of its coordinate, one that\npoints out of the box at a side excluded.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "excess",
+        "complementarity",
+        "stationarity"
+      ],
+      "type": "object"
     },
     "ChangeDirection": {
       "description": "Which way a change from a reference is counted: `increase` is `y - r`, `decrease` is `r - y`\n(a PASI improvement is a `decrease`). Never inferred from an endpoint name.",
@@ -1820,6 +2038,149 @@
         "after"
       ],
       "type": "string"
+    },
+    "FreshDrawMember": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "costs": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "dominated_by": {
+          "description": "A member that dominates it on these draws.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "feasible": {
+          "type": "boolean"
+        },
+        "regret": {
+          "description": "Absent for a failed or infeasible member.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "violated": {
+          "description": "The hard constraints it violates on these draws.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "candidate",
+        "feasible",
+        "violated",
+        "costs"
+      ],
+      "type": "object"
+    },
+    "FreshDrawReport": {
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "type": "string"
+        },
+        "sets": {
+          "items": {
+            "$ref": "#/$defs/FreshDrawSet"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "sets",
+        "note"
+      ],
+      "type": "object"
+    },
+    "FreshDrawSet": {
+      "additionalProperties": false,
+      "properties": {
+        "dominance_reversals": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "infeasible": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "members": {
+          "description": "Every archive member, in the archive's order.",
+          "items": {
+            "$ref": "#/$defs/FreshDrawMember"
+          },
+          "type": "array"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seed",
+        "failed",
+        "infeasible",
+        "dominance_reversals",
+        "members"
+      ],
+      "type": "object"
+    },
+    "FreshDrawSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "draws": {
+          "description": "Variability draws of each; absent takes the search's number.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "seeds": {
+          "description": "One independent population per seed; the search's own seed is refused.",
+          "items": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "seeds"
+      ],
+      "type": "object"
     },
     "GroupTable": {
       "additionalProperties": false,
@@ -3500,6 +3861,134 @@
       ],
       "type": "string"
     },
+    "ParetoAlgorithm": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Minimize one objective under caps on every other, the caps equally spaced from each\nobjective's best value among the single-objective optima (left out) to its worst.",
+          "properties": {
+            "caps_per_objective": {
+              "default": 8,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "epsilon_constraint",
+              "type": "string"
+            },
+            "maximum_subproblems": {
+              "default": 256,
+              "description": "Guards the number of cap combinations of one branch.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "primary_objective": {
+              "type": "string"
+            },
+            "starts_per_subproblem": {
+              "default": 2,
+              "description": "Starts tried in each subproblem, the best at its caps of the declared starts and the\nsingle-objective optima.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "primary_objective"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ParetoBranch": {
+      "additionalProperties": false,
+      "properties": {
+        "discrete": {
+          "additionalProperties": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "description": "The discrete decisions this branch holds.",
+          "type": "object"
+        },
+        "traversal": {
+          "$ref": "#/$defs/Traversal"
+        }
+      },
+      "required": [
+        "discrete",
+        "traversal"
+      ],
+      "type": "object"
+    },
+    "ParetoCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "attempted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dominated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "duplicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "evaluated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "feasible": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "nondominated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subproblems": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subproblems_converged": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subproblems",
+        "subproblems_converged",
+        "attempted",
+        "evaluated",
+        "failed",
+        "feasible",
+        "duplicate",
+        "dominated",
+        "nondominated"
+      ],
+      "type": "object"
+    },
     "ParetoFront": {
       "additionalProperties": false,
       "description": "The non-dominated set of a `pareto` combination. Costs are the objectives with their declared\ndirection folded in (lower is better for every one).",
@@ -3557,6 +4046,102 @@
       "required": [
         "criterion",
         "direction"
+      ],
+      "type": "object"
+    },
+    "ParetoSearchResult": {
+      "additionalProperties": false,
+      "description": "How a `pareto_optimize` archive was reached, counted and checked (issue #350).",
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "branches": {
+          "items": {
+            "$ref": "#/$defs/ParetoBranch"
+          },
+          "type": "array"
+        },
+        "choice": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArchiveChoice"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "coordinates": {
+          "description": "The continuous coordinates, in the order of every traversal point.",
+          "items": {
+            "$ref": "#/$defs/Coordinate"
+          },
+          "type": "array"
+        },
+        "counts": {
+          "$ref": "#/$defs/ParetoCounts"
+        },
+        "duplicates": {
+          "items": {
+            "$ref": "#/$defs/ArchiveDuplicate"
+          },
+          "type": "array"
+        },
+        "every_subproblem_converged": {
+          "description": "Every anchor and subproblem of every branch has a converged solve.",
+          "type": "boolean"
+        },
+        "normalization": {
+          "$ref": "#/$defs/ArchiveNormalization"
+        },
+        "note": {
+          "type": "string"
+        },
+        "objectives": {
+          "description": "The objectives, in the order of every cost vector here.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "origins": {
+          "items": {
+            "$ref": "#/$defs/CandidateOrigin"
+          },
+          "type": "array"
+        },
+        "population_digest": {
+          "description": "SHA-256 over the model hash, the template scenario, the population layer with its seed and\nthe numerics: the same digest is the same frozen population.",
+          "type": "string"
+        },
+        "primary_objective": {
+          "type": "string"
+        },
+        "verification": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FreshDrawReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "algorithm",
+        "primary_objective",
+        "objectives",
+        "coordinates",
+        "population_digest",
+        "branches",
+        "origins",
+        "counts",
+        "normalization",
+        "duplicates",
+        "every_subproblem_converged",
+        "note"
       ],
       "type": "object"
     },
@@ -5052,6 +5637,119 @@
       ],
       "type": "object"
     },
+    "Solve": {
+      "additionalProperties": false,
+      "properties": {
+        "certificate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Certificate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "multiplier_updates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "multipliers": {
+          "description": "The multipliers of the caps (one per objective, zero for the primary), then the constraints.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "objectives": {
+          "description": "The objectives at `point`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "point": {
+          "description": "The last point, whatever the status; absent only where the start has no value.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "start": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/SolveStatus"
+        }
+      },
+      "required": [
+        "start",
+        "status",
+        "objectives",
+        "multipliers",
+        "multiplier_updates",
+        "iterations",
+        "evaluations"
+      ],
+      "type": "object"
+    },
+    "SolveStatus": {
+      "description": "How one solve of a subproblem ended.",
+      "oneOf": [
+        {
+          "const": "converged",
+          "description": "The certificate holds at the reported point.",
+          "type": "string"
+        },
+        {
+          "const": "budget",
+          "description": "The updates ran out before the certificate held; the point is kept, and named as this.",
+          "type": "string"
+        },
+        {
+          "const": "infeasible",
+          "description": "The updates ran out with a constraint or cap still exceeded.",
+          "type": "string"
+        },
+        {
+          "const": "not_differentiable",
+          "description": "A needed function has no gradient at a point the search reached: never smoothed.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "The start has no value.",
+          "type": "string"
+        }
+      ]
+    },
     "StartResult": {
       "additionalProperties": false,
       "properties": {
@@ -5603,8 +6301,144 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A nondominated archive of regimens under a `pareto` combination (issue #350): each discrete\nassignment an outer branch, the continuous decisions traversed inside it by declared\nconstrained solves of the certified gradients. An approximation of the front, never a\ncertificate; a criterion with no gradient (a quantile, an attained share) is named, never\nsmoothed.",
+          "properties": {
+            "algorithm": {
+              "$ref": "#/$defs/ParetoAlgorithm"
+            },
+            "archive": {
+              "$ref": "#/$defs/ArchiveSpec",
+              "default": {
+                "deduplication_tolerance": 1e-6,
+                "dominance_tolerance": 1e-6
+              }
+            },
+            "constraint_margin": {
+              "default": 1e-6,
+              "description": "How far inside its bound, as a share of the bound (or of the criterion's `scale`), a hard\nconstraint is held during a solve, so that a solution satisfies the bound itself exactly.",
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "pareto_optimize",
+              "type": "string"
+            },
+            "max_branches": {
+              "default": 1000,
+              "description": "Guards the number of discrete assignments.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_iterations": {
+              "default": 100,
+              "description": "Trust-region iterations of one solve at fixed multipliers.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_multiplier_updates": {
+              "default": 30,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "selection": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ArchiveSelection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Choose one member of the archive, reported apart from it."
+            },
+            "starts": {
+              "description": "Start points (decision id -> coordinates); empty starts from each decision's `initial`, or\nthe midpoint of its domain.",
+              "items": {
+                "additionalProperties": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "tolerance": {
+              "default": 1e-6,
+              "description": "The largest scaled constraint excess, complementarity and stationarity residual of a solve\nreported as converged.",
+              "format": "double",
+              "type": "number"
+            },
+            "verification": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FreshDrawSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Score every archive member again on fresh population draws."
+            }
+          },
+          "required": [
+            "kind",
+            "algorithm"
+          ],
+          "type": "object"
         }
       ]
+    },
+    "Subproblem": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "description": "The solve kept: a converged one with the lowest minimized objective, the first on a tie.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "caps": {
+          "description": "The cap on each objective; `None` for the one minimized and for an uncapped one.",
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "minimized": {
+          "description": "The objective minimized.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "solves": {
+          "items": {
+            "$ref": "#/$defs/Solve"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "minimized",
+        "caps",
+        "solves"
+      ],
+      "type": "object"
     },
     "Summary": {
       "enum": [
@@ -5772,6 +6606,54 @@
           "type": "object"
         }
       ]
+    },
+    "Traversal": {
+      "additionalProperties": false,
+      "description": "Everything a traversal attempted.",
+      "properties": {
+        "anchors": {
+          "description": "Each objective minimized alone.",
+          "items": {
+            "$ref": "#/$defs/Subproblem"
+          },
+          "type": "array"
+        },
+        "ideal": {
+          "description": "Each objective's lowest value among the anchors.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "incomplete": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nadir": {
+          "description": "Each objective's largest value among the anchors: the payoff table's estimate, which for\nthree or more objectives can lie on either side of the front's own nadir.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "subproblems": {
+          "items": {
+            "$ref": "#/$defs/Subproblem"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "anchors",
+        "ideal",
+        "nadir",
+        "subproblems"
+      ],
+      "type": "object"
     },
     "VirtualPatientEntry": {
       "additionalProperties": false,
@@ -6145,6 +7027,17 @@
         }
       ],
       "description": "`pareto` combination only."
+    },
+    "pareto_search": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ParetoSearchResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "`pareto_optimize` only (issue #350): the traversal behind the archive in `pareto`."
     },
     "provenance": {
       "$ref": "#/$defs/DecisionProvenance"

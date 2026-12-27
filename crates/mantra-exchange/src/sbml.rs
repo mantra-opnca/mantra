@@ -8,7 +8,8 @@
 //! declared reaction (`basis` amount, `rate` its expression) over its non-boundary species, and the
 //! derivatives are written as `N v` from them (the compiler proves them). A rate rule on a species
 //! or parameter is a one-state reaction of stoichiometry one whose rate is the rule (times the
-//! compartment size for a concentration). Constant parameters and compartment sizes are fixed
+//! compartment size for a concentration). A conversion factor and a stoichiometry set by an
+//! assignment or `stoichiometryMath` multiply the rate (#479). Constant parameters and compartment sizes are fixed
 //! parameters; a kinetic law's local parameters are fixed parameters named `<reaction>_<id>`; an
 //! initial assignment of a constant is an individual parameter; assignment rules are inlined where
 //! they are read (an algebraic loop is refused); function definitions are inlined; initial
@@ -20,7 +21,7 @@
 //! symbols, or whose system is not of index one, is refused by name.
 //!
 //! **What is refused by name.** Events, delays, `rateOf`, a compartment whose size
-//! changes, a fast reaction, a variable stoichiometry, a species conversion factor, a piecewise
+//! changes, a fast reaction, a stoichiometry a rate rule changes, a piecewise
 //! whose condition reads a state, a required package, and every element the subset does not name.
 //!
 //! **What is lossy.** Annotations and notes, a package not marked required, constraints, and units
@@ -223,6 +224,15 @@ enum Symbol {
     Assigned,
 }
 
+impl Stoichiometry {
+    fn of(value: Value) -> Self {
+        match (value["op"].as_str(), value["value"].as_f64()) {
+            (Some("constant"), Some(n)) => Self::Number(n),
+            _ => Self::Expression(value),
+        }
+    }
+}
+
 struct Species {
     compartment: String,
     initial_amount: Option<f64>,
@@ -234,6 +244,16 @@ struct Species {
     only_substance: bool,
     boundary: bool,
     constant: bool,
+    /// The constant parameter that converts reaction extent to this species' substance: its own,
+    /// or the model's.
+    conversion_factor: Option<String>,
+}
+
+/// How much of a species one unit of a reaction's extent makes.
+enum Stoichiometry {
+    Number(f64),
+    /// Set by an assignment or `stoichiometryMath`: read into the rate.
+    Expression(Value),
 }
 
 /// The document's symbols and how each is read.
@@ -494,9 +514,8 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
     }
     let model = child(root, "model").ok_or_else(|| "the document has no <model>".to_string())?;
     let model_id = model.attribute("id").unwrap_or("sbml_model").to_string();
-    if model.attribute("conversionFactor").is_some() {
-        return Err("the model declares a conversion factor, which is not read".into());
-    }
+    // The factor from reaction extent to a species' substance, unless the species has its own.
+    let model_conversion = model.attribute("conversionFactor").map(str::to_string);
 
     // Elements the subset refuses or loses.
     for element in elements(model) {
@@ -717,7 +736,11 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
         taken.insert(id.clone());
         compartments.insert(id.clone());
         let constant = boolean(compartment, "constant", (!level3).then_some(true))?;
-        if !constant || rate_rules.contains_key(&id) || assignment_rules.contains_key(&id) {
+        // One declared `constant="false"` that nothing changes keeps its size.
+        if rate_rules.contains_key(&id)
+            || assignment_rules.contains_key(&id)
+            || (!constant && algebraic_reads.contains(&id))
+        {
             return Err(format!(
                 "compartment `{id}` changes size: a varying compartment is not read"
             ));
@@ -800,11 +823,6 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
     for species in list(model, "listOfSpecies", "species") {
         let id = id_of(species)?;
         taken.insert(id.clone());
-        if species.attribute("conversionFactor").is_some() {
-            return Err(format!(
-                "species `{id}` declares a conversion factor, which is not read"
-            ));
-        }
         let compartment = species
             .attribute("compartment")
             .ok_or_else(|| format!("species `{id}` names no compartment"))?
@@ -847,6 +865,10 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
             only_substance: boolean(species, "hasOnlySubstanceUnits", (!level3).then_some(false))?,
             boundary: boolean(species, "boundaryCondition", (!level3).then_some(false))?,
             constant: boolean(species, "constant", (!level3).then_some(false))?,
+            conversion_factor: species
+                .attribute("conversionFactor")
+                .map(str::to_string)
+                .or_else(|| model_conversion.clone()),
         };
         let per_size = (!entry.only_substance).then(|| compartment.clone());
         let symbol = if assignment_rules.contains_key(&id) {
@@ -913,14 +935,23 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
                 let Some(reference_id) = reference.attribute("id") else {
                     continue;
                 };
-                let constant = child(reference, "stoichiometryMath").is_none()
-                    && !initial_assignments.contains_key(reference_id)
-                    && !assignment_rules.contains_key(reference_id)
-                    && !rate_rules.contains_key(reference_id)
-                    && (!level3 || boolean(reference, "constant", Some(true))?);
-                let symbol = match number(reference, "stoichiometry")? {
-                    Some(n) if constant => Symbol::Stoichiometry(n),
-                    _ => Symbol::Unread(format!("the variable stoichiometry `{reference_id}`")),
+                let symbol = if child(reference, "stoichiometryMath").is_some()
+                    || rate_rules.contains_key(reference_id)
+                    || (algebraic_reads.contains(reference_id)
+                        && level3
+                        && !boolean(reference, "constant", Some(true))?)
+                {
+                    Symbol::Unread(format!("the variable stoichiometry `{reference_id}`"))
+                } else if assignment_rules.contains_key(reference_id) {
+                    Symbol::Assigned
+                } else if let Some(math) = initial_assignments.get(reference_id) {
+                    individual_parameters.push((reference_id.to_string(), "1".into(), *math));
+                    Symbol::Individual(reference_id.to_string())
+                } else {
+                    match number(reference, "stoichiometry")?.or((!level3).then_some(1.0)) {
+                        Some(n) => Symbol::Stoichiometry(n),
+                        None => Symbol::Unread(format!("the stoichiometry `{reference_id}`")),
+                    }
                 };
                 symbols.insert(reference_id.to_string(), symbol);
             }
@@ -1010,29 +1041,41 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
                 "reaction `{id}` is fast (an algebraic equilibrium), which is not read"
             ));
         }
-        let mut stoichiometry: BTreeMap<String, f64> = BTreeMap::new();
+        // What the reaction changes, by the factor its extent is converted with: numbers merge into
+        // one stoichiometry per factor, and each assigned stoichiometry is a term of its own.
+        let mut numeric: BTreeMap<Option<String>, BTreeMap<String, f64>> = BTreeMap::new();
+        let mut assigned: Vec<(Option<String>, String, f64, Value)> = Vec::new();
         for (side, sign) in [("listOfReactants", -1.0), ("listOfProducts", 1.0)] {
             for reference in list(reaction, side, "speciesReference") {
                 let species = reference.attribute("species").ok_or_else(|| {
                     format!("reaction `{id}`: a species reference without a species")
                 })?;
-                if child(reference, "stoichiometryMath").is_some()
-                    || reference.attribute("id").is_some_and(|r| {
-                        model_view.initial_assignments.contains_key(r)
-                            || model_view.assignment_rules.contains_key(r)
-                            || rate_rules.contains_key(r)
-                    })
-                    || (level3 && !boolean(reference, "constant", Some(true))?)
-                {
-                    return Err(format!(
-                        "reaction `{id}`: a variable stoichiometry of `{species}` is not read"
-                    ));
-                }
-                let n = number(reference, "stoichiometry")?
-                    .or((!level3).then_some(1.0))
-                    .ok_or_else(|| {
-                        format!("reaction `{id}`: the stoichiometry of `{species}` is not declared")
-                    })?;
+                let named =
+                    |e: String| format!("reaction `{id}`: the stoichiometry of `{species}`: {e}");
+                let reference_id = reference
+                    .attribute("id")
+                    .filter(|r| model_view.symbols.contains_key(*r));
+                let amount = if let Some(wrapper) = child(reference, "stoichiometryMath") {
+                    let math = child(wrapper, "math").ok_or_else(|| named("no math".into()))?;
+                    Stoichiometry::of(
+                        translator
+                            .math(math, &dynamics!(None, false))
+                            .map_err(named)?,
+                    )
+                } else if let Some(reference_id) = reference_id {
+                    Stoichiometry::of(dynamics!(None, false).symbol(reference_id).map_err(named)?)
+                } else {
+                    Stoichiometry::Number(
+                        number(reference, "stoichiometry")?
+                            .or((!level3).then_some(1.0))
+                            .ok_or_else(|| {
+                                format!(
+                                    "reaction `{id}`: the stoichiometry of `{species}` is not \
+                                     declared"
+                                )
+                            })?,
+                    )
+                };
                 let entry = model_view.species.get(species).ok_or_else(|| {
                     format!("reaction `{id}` names `{species}`, which is not a species")
                 })?;
@@ -1045,10 +1088,25 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
                          boundary condition"
                     ));
                 }
-                *stoichiometry.entry(species.to_string()).or_insert(0.0) += sign * n;
+                let factor = entry.conversion_factor.clone();
+                match amount {
+                    Stoichiometry::Number(n) => {
+                        *numeric
+                            .entry(factor)
+                            .or_default()
+                            .entry(species.to_string())
+                            .or_insert(0.0) += sign * n;
+                    }
+                    Stoichiometry::Expression(value) => {
+                        assigned.push((factor, species.to_string(), sign, value));
+                    }
+                }
             }
         }
-        stoichiometry.retain(|_, n| *n != 0.0);
+        for changes in numeric.values_mut() {
+            changes.retain(|_, n| *n != 0.0);
+        }
+        numeric.retain(|_, changes| !changes.is_empty());
         let law = child(reaction, "kineticLaw")
             .ok_or_else(|| format!("reaction `{id}` has no kinetic law"))?;
         let math = child(law, "math")
@@ -1073,7 +1131,7 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
         let rate = translator
             .math(math, &dynamics!(Some(&locals), false))
             .map_err(|e| format!("reaction `{id}`: {e}"))?;
-        if stoichiometry.is_empty() {
+        if numeric.is_empty() && assigned.is_empty() {
             certificate.add(
                 format!("reaction {id}"),
                 TranslationClass::EquivalentRewrite,
@@ -1081,9 +1139,53 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
             );
             continue;
         }
-        reaction_ids.insert(id.clone());
-        reactions.push(json!({"id": id, "stoichiometry": stoichiometry,
-                              "rate": {"kind": "expression", "expression": rate}}));
+        // `d amount / dt = factor * stoichiometry * rate`: a factor or an assigned stoichiometry
+        // is read into the rate, where its parameters keep their derivatives, so the part of the
+        // reaction it applies to is a declared reaction of its own.
+        let read_in = !assigned.is_empty() || numeric.keys().any(Option::is_some);
+        let parts = numeric
+            .into_iter()
+            .map(|(factor, changes)| (factor, changes, None))
+            .chain(assigned.into_iter().map(|(factor, species, sign, value)| {
+                (factor, BTreeMap::from([(species, sign)]), Some(value))
+            }));
+        for (k, (factor, changes, multiple)) in parts.enumerate() {
+            let mut factors: Vec<Value> = multiple.into_iter().collect();
+            if let Some(factor) = factor {
+                if !matches!(
+                    model_view.symbols.get(&factor),
+                    Some(Symbol::Fixed(_) | Symbol::Individual(_) | Symbol::Covariate(_))
+                ) {
+                    return Err(format!(
+                        "reaction `{id}`: the conversion factor `{factor}` is not a constant \
+                         parameter"
+                    ));
+                }
+                factors.push(dynamics!(None, false).symbol(&factor)?);
+            }
+            let part_rate = if factors.is_empty() {
+                rate.clone()
+            } else {
+                factors.push(rate.clone());
+                json!({"op": "multiply", "args": factors})
+            };
+            let part = if k == 0 {
+                id.clone()
+            } else {
+                fresh(format!("{id}_part_{}", k + 1), &mut taken)
+            };
+            reaction_ids.insert(part.clone());
+            reactions.push(json!({"id": part, "stoichiometry": changes,
+                                  "rate": {"kind": "expression", "expression": part_rate}}));
+        }
+        if read_in {
+            certificate.add(
+                format!("reaction {id}"),
+                TranslationClass::EquivalentRewrite,
+                "its conversion factors and assigned stoichiometries multiply its rate, one \
+                 declared reaction for each group of species they apply to",
+            );
+        }
     }
     // Rate rules as one-state reactions.
     for (variable, math) in &rate_rules {

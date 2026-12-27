@@ -5452,7 +5452,9 @@ pub fn observation_nll_for_plan(
 ) -> Result<f64> {
     // Issue #312: name every zero-variance record of the subject, not only the first.
     zero_variance::require_positive_variances(predictions, |p| {
-        Ok(model.endpoint_residual(p.endpoint).clone())
+        Ok(std::borrow::Cow::Borrowed(
+            model.endpoint_residual(p.endpoint),
+        ))
     })?;
     let mut nll = 0.0;
     for row in predictions {
@@ -5745,6 +5747,7 @@ pub fn conditional_nll_with_group(
             // over the log-space carrier: the joint pass's rerun, whose value is the term's.
             log_space::structured_rerun(
                 model,
+                generic_ode_solver,
                 || Ok(predictions.clone()),
                 error,
                 || {
@@ -7428,15 +7431,7 @@ impl<'a> FirstOrderEndpoint<'a> {
             .iter()
             .filter(|b| b.endpoint == endpoint && b.level == ResidualEffectLevel::Subject)
             .collect();
-        let residual = if model
-            .residual_effect_bindings
-            .iter()
-            .any(|b| b.endpoint == endpoint)
-        {
-            std::borrow::Cow::Owned(model.resolved_endpoint_residual(endpoint, eta, &[])?)
-        } else {
-            std::borrow::Cow::Borrowed(model.endpoint_residual(endpoint))
-        };
+        let residual = model.resolved_endpoint_residual(endpoint, eta, &[])?;
         let mut mult = vec![1.0; model.endpoints[endpoint].residual_range.len()];
         for binding in &bindings {
             mult[binding.scale_index] = math::exp(eta[binding.effect_index]);
@@ -7619,6 +7614,7 @@ pub(crate) fn observation_nll_with_group_joint_terms(
     over(CarrierChoice::ByWidth).or_else(|error| {
         log_space::structured_rerun(
             model,
+            generic_ode_solver,
             || simulate_subject_with_group(model, subject, eta, group, generic_ode_solver),
             error,
             || over(CarrierChoice::Scaled),
@@ -7753,7 +7749,7 @@ group-aware yet"
             .filter(|b| b.endpoint == endpoint_idx)
             .collect();
         let residual = if bindings.is_empty() {
-            endpoint.residual.clone()
+            std::borrow::Cow::Borrowed(&endpoint.residual)
         } else {
             model.resolved_endpoint_residual(endpoint_idx, eta, group)?
         };
@@ -8333,14 +8329,16 @@ pub fn conditional_nll_joint_derivatives_realized(
     joint_pass: mantra_types::JointPassRealization,
 ) -> Result<HigherOrderDual> {
     match joint_pass {
-        mantra_types::JointPassRealization::Direct => conditional_nll_joint_derivatives(
-            model,
-            subject,
-            eta,
-            max_order,
-            policy,
-            generic_ode_solver,
-        ),
+        mantra_types::JointPassRealization::Direct | mantra_types::JointPassRealization::Auto => {
+            conditional_nll_joint_derivatives(
+                model,
+                subject,
+                eta,
+                max_order,
+                policy,
+                generic_ode_solver,
+            )
+        }
         mantra_types::JointPassRealization::Factored => {
             let name = "conditional_nll_joint_derivatives (factored joint pass)";
             sde_kalman::refuse(model, name)?;

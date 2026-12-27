@@ -1769,10 +1769,13 @@
           "command": "postre projpred",
           "request_field": "projpred.reference.kind",
           "value": "shrinkage"
+        },
+        {
+          "command": "qsp posterior"
         }
       ],
       "doc": "docs/posterior-sampling.md",
-      "variant": "Multinomial NUTS with the generalized U-turn criterion, step size by dual averaging and a windowed diagonal metric, with Stan's defaults (target acceptance 0.8, depth 10, gamma 0.05, t0 10, kappa 0.75, windows 75/25/50), sampling the joint posterior of population chart coordinates and each subject's non-centred effects w_i (eta_i = B(c) w_i) under a required population prior. It also checks the U-turn between a trajectory's two parts (described in docs/extended-inference.md as Betancourt's additional criteria), counts numerically failed gradients apart from divergences, treats a zero-density point as a divergence, and returns draws that are never 'converged' or authoritative; no compatibility with Stan's output is claimed.",
+      "variant": "Multinomial NUTS with the generalized U-turn criterion, step size by dual averaging and a windowed diagonal metric, with Stan's defaults (target acceptance 0.8, depth 10, gamma 0.05, t0 10, kappa 0.75, windows 75/25/50), sampling the joint posterior of population chart coordinates and each subject's non-centred effects w_i (eta_i = B(c) w_i) under a required population prior; `qsp posterior` samples a calibration with no random effect the same way, as `DeterministicMechanisticPosterior`. It also checks the U-turn between a trajectory's two parts (described in docs/extended-inference.md as Betancourt's additional criteria), counts numerically failed gradients apart from divergences, treats a zero-density point as a divergence, and returns draws that are never 'converged' or authoritative; no compatibility with Stan's output is claimed.",
       "credits": [
         {
           "key": "hoffman2014",
@@ -2520,6 +2523,11 @@
           "value": "laplace_expected"
         },
         {
+          "command": "design-sampling",
+          "request_field": "information.operator.kind",
+          "value": "laplace_expected_under_declared_limits"
+        },
+        {
           "command": "screen-covariates",
           "request_field": "information.kind",
           "value": "laplace_expected"
@@ -2531,7 +2539,7 @@
         }
       ],
       "doc": "docs/experimental-design.md",
-      "variant": "The exact Laplace expected information is estimated by Monte Carlo. Virtual subjects are simulated at the local point on keyed streams, and each draw's score and Hessian come from the exact implicit-function closure of the Laplace objective. The criterion reads E[s s^T], E[H] or H S^-1 H, reported with Monte Carlo standard errors, and a draw whose mode search fails makes the evaluation not evaluable.",
+      "variant": "The exact Laplace expected information is estimated by Monte Carlo. Virtual subjects are simulated at the local point on keyed streams, and each draw's score and Hessian come from the exact implicit-function closure of the Laplace objective. The criterion reads E[s s^T], E[H] or H S^-1 H, reported with Monte Carlo standard errors, and a draw whose mode search fails makes the evaluation not evaluable. Under declared limits of quantification (issue #51) each virtual record is reported as its value or as the event below the limit, and a virtual subject's joint reported history is scored.",
       "credits": []
     },
     {
@@ -3071,6 +3079,39 @@
       "credits": []
     },
     {
+      "method": "pareto-epsilon-constraint",
+      "name": "epsilon_constraint_augmented_lagrangian/v1",
+      "title": "Nondominated archive by epsilon-constraint solves",
+      "surfaces": [
+        {
+          "command": "design",
+          "request_field": "strategy.kind",
+          "value": "pareto_optimize"
+        },
+        {
+          "command": "qsp pareto"
+        }
+      ],
+      "doc": "docs/decision-analysis.md",
+      "variant": "One declared objective is minimized under equally spaced caps on every other, between the best and worst values at the single-objective optima, each discrete assignment an outer branch. Each subproblem is an augmented Lagrangian around MANTRA's trust-region core and is converged only on its own optimality test. The archive is an approximation of the front, never a certificate. A choice against a reference regimen is an exact componentwise test, not the soft penalty the pharmacometric paper uses. `qsp pareto` runs the same traversal over the residual costs of a calibration's experiments or endpoints.",
+      "credits": [
+        {
+          "key": "hestenes1969",
+          "role": "origin",
+          "claim": "To check against the text: the method of multipliers (augmented Lagrangian) for constrained minimization.",
+          "status": "pending",
+          "pending_reason": "paywalled: Springer (J Optim Theory Appl); the text was not read"
+        },
+        {
+          "key": "tandar2026",
+          "role": "pharmacometric_introduction",
+          "claim": "To check against the text: multi-objective optimization of dosing regimens over one simulated population, with a choice relative to a reference regimen.",
+          "status": "pending",
+          "pending_reason": "Springer page answered 503 to an automated read on 2026-12-26; the text was not read"
+        }
+      ]
+    },
+    {
       "method": "vpc",
       "name": "mantra.vpc-summary/v1alpha1",
       "title": "Visual predictive check",
@@ -3432,6 +3473,29 @@
       ]
     },
     {
+      "method": "derived-metric-comparison",
+      "title": "Derived metrics among their simulations",
+      "surfaces": [
+        {
+          "command": "vpc",
+          "request_field": "views[].kind",
+          "value": "comparison"
+        }
+      ],
+      "doc": "docs/vpc.md",
+      "variant": "One scalar, time, fraction or count per subject, reduced from the observed and each replicate's visits by one rule: the midrank percentile of each subject's observed value among its own defined replicates, and each declared statistic (Hyndman-Fan quantile, mean, geometric mean) formed within every replicate, then summarized over them with the observed statistic's midrank. Ties and undefined values are counted by reason; units are never pooled over replicates.",
+      "credits": [
+        {
+          "key": "acharya2016",
+          "role": "software_precedent",
+          "claim": "The ncappc R package compares NCA metrics of simulated datasets with those of the observed data, for the population and for each individual; MANTRA asks the same of any derived metric, by its own statistics, intervals and midranks.",
+          "locator": "abstract, Methods",
+          "quote": "The ppc feature of ncappc estimates the NCA metrics from multiple sets of simulated concentration-time data and compares them with those estimated from the observed data.",
+          "status": "verified"
+        }
+      ]
+    },
+    {
       "method": "nca-check",
       "name": "mantra.nca-check-summary/v1alpha1",
       "title": "NCA predictive check",
@@ -3462,6 +3526,14 @@
       "doc": "docs/nca-check.md",
       "variant": "One fully declared NCA recipe (profiles, actual or nominal time, linear or linear-up/log-down integration, BLQ treatment by position, terminal rule) run on every observed profile and on the same profile in each replicate; each replicate's population statistic is compared with the observed one, and each observed profile's percentile among its own simulations is reported. The `mantra` provider computes only Cmax, Tmax, Cmin, Tmin, Clast, Tlast and AUClast with the derived-metric sampled reducers (Clast/Tlast the last positive sample, as PKNCA reads it); terminal, dose and steady-state metrics come from opnca run as a bounded subprocess.",
       "credits": [
+        {
+          "key": "acharya2016",
+          "role": "software_precedent",
+          "claim": "The ncappc R package compares NCA metrics of simulated datasets with those of the observed data, for the population and for each individual. Its population comparison is of simulated means and its individual one a deviation from the simulated mean, with NPDE; MANTRA's declared statistics, replicate intervals and midrank percentiles are its own choices.",
+          "locator": "abstract, Methods",
+          "quote": "The ppc feature of ncappc estimates the NCA metrics from multiple sets of simulated concentration-time data and compares them with those estimated from the observed data.",
+          "status": "verified"
+        },
         {
           "key": "pknca",
           "role": "software_precedent",
@@ -5231,7 +5303,7 @@
         }
       ],
       "doc": "docs/execution-contract.md",
-      "variant": "A declared realization (issue #434): the kernel runs over its m individual values, each record's term is scored over u = [individual values; residual parameters], and the summed jet is taken into the joint [fixed; residual; eta] coordinate once per subject by the multivariate chain rule to fourth order (`HigherOrderDual::compose_through`), each result slot a sum over the set partitions of its indices. Same derivatives to rounding, not the same bits; refused by name where a term reads the joint coordinate another way.",
+      "variant": "Taken by default where it covers the plan (`--joint-pass auto`, issue #476) and named in the result (issue #434): the kernel runs over its m individual values, each record's term is scored over u = [individual values; residual parameters], and the summed jet is taken into the joint [fixed; residual; eta] coordinate once per subject by the multivariate chain rule to fourth order (`HigherOrderDual::compose_through`), each result slot a sum over the set partitions of its indices. Same derivatives to rounding, not the same bits; refused by name where a term reads the joint coordinate another way.",
       "credits": [
         {
           "key": "hardy2006",
@@ -6391,6 +6463,10 @@
     },
     {
       "command": "plot trace",
+      "reason": "draws a figure from a report another command computed; the credit is on that command"
+    },
+    {
+      "command": "plot decision",
       "reason": "draws a figure from a report another command computed; the credit is on that command"
     },
     {

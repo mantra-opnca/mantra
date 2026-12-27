@@ -172,6 +172,7 @@ pub use laplace_hessian_vector::{
     SubjectLaplaceHessianVectorOperator, SubjectLaplaceHessianVectorProductWithLogdetTrace,
 };
 
+pub mod declared_limits;
 pub mod expected_curvature_closure;
 pub mod first_order_gaussian;
 pub mod first_order_marginal;
@@ -182,6 +183,12 @@ pub mod linearization;
 pub mod louis;
 pub mod monte_carlo;
 pub mod prior_moment_gaussian;
+pub use declared_limits::{
+    expected_below_limit, laplace_expected_information_under_limits,
+    monte_carlo_information_under_limits, resolve_limits, with_declared_limits,
+    BatchedScoreInformation, ExpectedBelowLimit, LaplaceInformationUnderLimits, ObservationLimit,
+    ResolvedLimits, LAPLACE_EXPECTED_UNDER_LIMITS, LIMIT_INFORMATION_BATCHES,
+};
 pub use first_order_gaussian::{
     first_order_gaussian_declaration, first_order_gaussian_evaluation, first_order_gaussian_layout,
     first_order_objective_name, FirstOrderBlock, FirstOrderBlockSpan, FirstOrderEndpointScale,
@@ -926,7 +933,9 @@ where
                 // `fixed_effect_subject_record_decomposition` instead), so a `Group`-level
                 // binding can never actually be declared on a plan reaching this path.
                 let weight = fisher_weight(
-                    &model.resolved_endpoint_residual(base[row].endpoint, &eta, &[])?,
+                    model
+                        .resolved_endpoint_residual(base[row].endpoint, &eta, &[])?
+                        .as_ref(),
                     base[row].prediction,
                     &base[row].record_data(),
                 )?;
@@ -1713,7 +1722,9 @@ fn subject_linearization(
     for r in 0..included.len() {
         working_variance.push(
             1.0 / fisher_weight(
-                &model.resolved_endpoint_residual(included_endpoints[r], eta, &[])?,
+                model
+                    .resolved_endpoint_residual(included_endpoints[r], eta, &[])?
+                    .as_ref(),
                 included_predictions[r],
                 &included_records[r],
             )?,
@@ -2286,11 +2297,12 @@ fn expected_information_residual_log_positive_decomposition_impl(
                 // `SIGMA_PROP * exp(eta)`-style scale is what gets perturbed, not the unbound
                 // base scale.
                 fisher_weight(
-                    &plan.resolved_endpoint_residual(
+                    plan.resolved_endpoint_residual(
                         linearization.included_endpoints[row],
                         &linearization.eta,
                         &[],
-                    )?,
+                    )?
+                    .as_ref(),
                     linearization.included_predictions[row],
                     &linearization.included_records[row],
                 )

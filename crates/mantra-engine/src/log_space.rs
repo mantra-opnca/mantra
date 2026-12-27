@@ -40,19 +40,24 @@
 //! every dose (`DualNumber::holds_an_unbounded_exponent`): what a dose has left against `f64`'s
 //! range is not small against an amount below it.
 //!
-//! **What stays refused, naming this issue.** The matrix exponential (a `matrix_exponential`
-//! component, a `mammillary_linear` past three peripherals) underflows inside its scaling and
-//! squaring, which has no exact form in binary units; an integrated `generic_ode`'s amount below
+//! **The matrix exponential** (issue #454: a `matrix_exponential` component, a
+//! `mammillary_linear` past three peripherals, an affine `generic_ode`) runs its own scaling and
+//! squaring over the carrier, exact entry by entry where the system has no negative transfer rate,
+//! inflow or amount, and refused by the step where it has one.
+//!
+//! **What stays refused, naming this issue.** An integrated `generic_ode`'s amount below
 //! the solver's absolute tolerance is the solver's noise, not a number with a logarithm. The
 //! occasion pass through third and fourth order seeds its latent jets on the plain carrier only.
 //! Each refuses such a record in the variant it failed with, its message naming the issue, the
 //! record and what the rerun does not cover ([`applies`], [`refused_on_a_pass_not_built`]).
 
+use std::collections::BTreeMap;
+
 use mantra_data::SubjectEvents;
 use mantra_model::scaled::Scaled;
 use mantra_model::{
-    CompiledComponent, CompiledMammillaryBackend, DualNumber, ExecutableModelPlan,
-    GenericOdeSolverPolicy, HigherOrderDual, ResidualError,
+    CompiledComponent, DualNumber, ExecutableModelPlan, GenericOdeSolverPolicy, HigherOrderDual,
+    ResidualError, SemanticId,
 };
 use mantra_types::{MantraError, Result};
 
@@ -106,34 +111,32 @@ pub(crate) fn has_underflowed<'a>(
 /// Why the log-space rerun does not take `model`, or `None` where it does: a kernel whose pass
 /// has no form in binary units, or something on the plan the rerun's scoring does not compose.
 ///
-/// - The matrix exponential (a `matrix_exponential` component, a `mammillary_linear` past three
-///   peripherals, an affine `generic_ode`) underflows inside its scaling and squaring, where a
-///   scaled matrix would need a shift whose exponential a general generator has no exact form
-///   for.
-/// - An integrated `generic_ode`'s amount below the solver's absolute tolerance is the solver's
-///   noise, not a number with a logarithm.
-fn not_covered(model: &ExecutableModelPlan) -> Option<&'static str> {
+/// An integrated `generic_ode` is the one kernel it does not take: an amount below the solver's
+/// absolute tolerance is the solver's noise, not a number with a logarithm. The matrix exponential
+/// (a `matrix_exponential` component, a `mammillary_linear` past three peripherals, an affine
+/// `generic_ode`) is taken (issue #454): over the log-space carrier its scaling and squaring adds
+/// only terms of one sign where the generator, the inflow and the amounts have none below zero,
+/// so each entry keeps its own digits at any size, and a system that has one is refused by the
+/// step (`matrix_exponential::require_one_sign`).
+fn not_covered(
+    model: &ExecutableModelPlan,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Option<&'static str> {
     let kernel = match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_)
         | CompiledComponent::OneCompartmentMichaelisMenten(_)
         | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-        | CompiledComponent::TransitAbsorptionLinear(_) => None,
-        CompiledComponent::MammillaryLinear(kernel) => {
-            (kernel.backend != CompiledMammillaryBackend::AnalyticalSpectral).then_some(
-                "the matrix-exponential backend a mammillary_linear component compiles to past \
-                 three peripherals (it underflows inside its scaling and squaring, which has no \
-                 exact form in binary units)",
+        | CompiledComponent::TransitAbsorptionLinear(_)
+        | CompiledComponent::MammillaryLinear(_)
+        | CompiledComponent::MatrixExponential(_) => None,
+        CompiledComponent::GenericOde(_) => {
+            (!crate::generic_ode_exponential::selected(model, generic_ode_solver)).then_some(
+                "an integrated generic_ode component (an amount below the integrator's absolute \
+                 tolerance is the solver's noise, not a number with a logarithm; an absolute \
+                 tolerance far below the prediction resolves it, `--generic-ode-atol 1e-300` with \
+                 `vern7_jet` at every order, or `rodas4_jet` for a stiff model)",
             )
         }
-        CompiledComponent::MatrixExponential(_) => Some(
-            "a matrix_exponential component (it underflows inside its scaling and squaring, which \
-             has no exact form in binary units)",
-        ),
-        CompiledComponent::GenericOde(_) => Some(
-            "a generic_ode component (an amount below the integrator's absolute tolerance is the \
-             solver's noise, not a number with a logarithm, and the matrix exponential that \
-             solves an affine one has no exact form in binary units)",
-        ),
     };
     if kernel.is_some() {
         return kernel;
@@ -161,8 +164,8 @@ fn not_covered(model: &ExecutableModelPlan) -> Option<&'static str> {
 
 /// Whether the log-space rerun covers `model`: the kernel, and nothing the observation term's
 /// rerun does not score.
-fn covers(model: &ExecutableModelPlan) -> bool {
-    not_covered(model).is_none()
+fn covers(model: &ExecutableModelPlan, generic_ode_solver: GenericOdeSolverPolicy) -> bool {
+    not_covered(model, generic_ode_solver).is_none()
 }
 
 /// Whether a pass that failed with `error` is taken again over the log-space carrier: `Ok` where
@@ -174,12 +177,13 @@ fn covers(model: &ExecutableModelPlan) -> bool {
 pub(crate) fn applies<'a>(
     model: &'a ExecutableModelPlan,
     predictions: impl IntoIterator<Item = &'a Prediction>,
+    generic_ode_solver: GenericOdeSolverPolicy,
     error: MantraError,
 ) -> std::result::Result<(), MantraError> {
     let Some(record) = underflowed(model, predictions).next() else {
         return Err(error);
     };
-    match not_covered(model) {
+    match not_covered(model, generic_ode_solver) {
         None => Ok(()),
         Some(reason) => Err(refused_by_name(record, reason, error)),
     }
@@ -219,7 +223,7 @@ fn value_predictions(
     generic_ode_solver: GenericOdeSolverPolicy,
     error: MantraError,
 ) -> std::result::Result<(Vec<Prediction>, MantraError), MantraError> {
-    if !covers(model) && !matches!(error, MantraError::Numerical(_)) {
+    if !covers(model, generic_ode_solver) && !matches!(error, MantraError::Numerical(_)) {
         return Err(error);
     }
     match crate::simulate_subject_predictions(model, subject, eta, generic_ode_solver) {
@@ -350,7 +354,7 @@ pub(crate) fn observation_nll_rerun(
     generic_ode_solver: GenericOdeSolverPolicy,
     error: MantraError,
 ) -> Result<f64> {
-    applies(model, predictions, error)?;
+    applies(model, predictions, generic_ode_solver, error)?;
     // The subject's declared covariates bound as the value pass binds them.
     let bound = crate::covariates::bind_subject_covariates(model, subject)?;
     let model = bound.as_ref().unwrap_or(model);
@@ -363,7 +367,9 @@ pub(crate) fn observation_nll_rerun(
     )?;
     let plain: Vec<Prediction> = rows.iter().map(|row| row.prediction.clone()).collect();
     crate::zero_variance::require_positive_variances(&plain, |p| {
-        Ok(model.endpoint_residual(p.endpoint).clone())
+        Ok(std::borrow::Cow::Borrowed(
+            model.endpoint_residual(p.endpoint),
+        ))
     })?;
     let mut nll = 0.0;
     for row in &rows {
@@ -394,7 +400,7 @@ pub(crate) fn mode_rerun(
     error: MantraError,
 ) -> Result<crate::SubjectModeCarrier> {
     let (predictions, error) = value_predictions(model, subject, eta, generic_ode_solver, error)?;
-    applies(model, &predictions, error)?;
+    applies(model, &predictions, generic_ode_solver, error)?;
     let bound = crate::covariates::bind_subject_covariates(model, subject)?;
     let model = bound.as_ref().unwrap_or(model);
     let rows = joint_rows(
@@ -406,7 +412,9 @@ pub(crate) fn mode_rerun(
     )?;
     let plain: Vec<Prediction> = rows.iter().map(|row| row.prediction.clone()).collect();
     crate::zero_variance::require_positive_variances(&plain, |p| {
-        Ok(model.endpoint_residual(p.endpoint).clone())
+        Ok(std::borrow::Cow::Borrowed(
+            model.endpoint_residual(p.endpoint),
+        ))
     })?;
     crate::telemetry::record_conditional_nll_call(crate::telemetry::ConditionalOrder::Hessian);
     let q = eta.len();
@@ -458,7 +466,12 @@ pub(crate) fn joint_rerun<R>(
     error: MantraError,
     compose: impl FnOnce(&[PredictionJointSecondOrderSensitivity]) -> Result<R>,
 ) -> Result<R> {
-    applies(model, sensitivities.iter().map(|s| &s.prediction), error)?;
+    applies(
+        model,
+        sensitivities.iter().map(|s| &s.prediction),
+        generic_ode_solver,
+        error,
+    )?;
     let rows = joint_rows(
         structural,
         subject,
@@ -467,6 +480,28 @@ pub(crate) fn joint_rerun<R>(
         generic_ode_solver,
     )?;
     compose(&rows)
+}
+
+/// The leaf seeds of a joint pass through `max_order`, as a kernel that reads the leaves takes
+/// them, on the log-space carrier.
+#[allow(clippy::type_complexity)]
+fn lifted_seeds(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+    max_order: u8,
+    policy: mantra_model::GradingPolicy,
+) -> (
+    BTreeMap<SemanticId, Scaled<HigherOrderDual>>,
+    BTreeMap<SemanticId, Scaled<HigherOrderDual>>,
+) {
+    let lift = |map: BTreeMap<SemanticId, HigherOrderDual>| {
+        map.into_iter()
+            .map(|(id, value)| (id, Scaled::from_plain(value)))
+            .collect()
+    };
+    let (fixed, random) =
+        crate::ode::seed_joint_higher_order_through_directed(model, eta, max_order, policy, None);
+    (lift(fixed), lift(random))
 }
 
 /// The joint pass through third or fourth order (issue #357's third slice): the data term's
@@ -492,7 +527,7 @@ pub(crate) fn higher_order_rerun(
     error: MantraError,
 ) -> Result<HigherOrderDual> {
     let (predictions, error) = value_predictions(model, subject, eta, generic_ode_solver, error)?;
-    applies(model, &predictions, error)?;
+    applies(model, &predictions, generic_ode_solver, error)?;
     let structural = joint.structural_model();
     let lift = |value: HigherOrderDual| Scaled::from_plain(value);
     // A third-order pass's rows truncated, as each kernel's plain pass truncates them, but for
@@ -534,8 +569,23 @@ pub(crate) fn higher_order_rerun(
                 structural, subject, eta, max_order, policy, None, lift,
             )?)
         }
-        CompiledComponent::GenericOde(_) | CompiledComponent::MatrixExponential(_) => {
-            unreachable!("`applies` refuses a kernel the rerun does not cover")
+        CompiledComponent::MatrixExponential(_) => {
+            let (fixed, random) = lifted_seeds(structural, eta, max_order, policy);
+            truncated(crate::matrix_exponential::simulate_subject_forward(
+                structural,
+                subject,
+                &fixed,
+                &random,
+                crate::dose_events::styles::seeded(structural, &fixed, &random).as_ref(),
+                None,
+            )?)
+        }
+        // `applies` took only one the matrix exponential solves.
+        CompiledComponent::GenericOde(_) => {
+            let (fixed, random) = lifted_seeds(structural, eta, max_order, policy);
+            truncated(crate::generic_ode_exponential::simulate_subject_forward(
+                structural, subject, &fixed, &random, None,
+            )?)
         }
     };
     let p = model.fixed_parameter_ids.len();
@@ -600,7 +650,7 @@ pub(crate) fn first_order_rerun<'a>(
     generic_ode_solver: GenericOdeSolverPolicy,
     error: MantraError,
 ) -> Result<(f64, Vec<f64>)> {
-    applies(model, predictions, error)?;
+    applies(model, predictions, generic_ode_solver, error)?;
     let joint = crate::SecondOrderJoint::new(model)?;
     let rows = joint_rows(
         joint.structural_model(),
@@ -631,18 +681,19 @@ pub(crate) fn factored_rerun(
     m: usize,
     max_order: u8,
     local: mantra_model::GradingPolicy,
+    generic_ode_solver: GenericOdeSolverPolicy,
     plain_predictions: impl FnOnce() -> Result<Vec<Prediction>>,
     error: MantraError,
 ) -> Result<HigherOrderDual> {
     if !matches!(error, MantraError::Numerical(_)) {
         return Err(error);
     }
-    if !covers(model) {
+    if !covers(model, generic_ode_solver) {
         // The refusal names the record from the plain pass, which the rerun does not run.
         let Ok(predictions) = plain_predictions() else {
             return Err(error);
         };
-        applies(model, &predictions, error)?;
+        applies(model, &predictions, generic_ode_solver, error)?;
         unreachable!("`applies` refuses a plan the rerun does not cover");
     }
     let u = point.len();
@@ -664,7 +715,12 @@ pub(crate) fn factored_rerun(
     let Ok(rows) = crate::factored_joint::kernel_pass(model, subject, seeds) else {
         return Err(error);
     };
-    applies(model, rows.iter().map(|(prediction, _)| prediction), error)?;
+    applies(
+        model,
+        rows.iter().map(|(prediction, _)| prediction),
+        generic_ode_solver,
+        error,
+    )?;
     let sigma: Vec<Scaled<HigherOrderDual>> = (m..u)
         .map(|a| Scaled::from_plain(coordinate(point[a], u, a)))
         .collect();
@@ -698,17 +754,18 @@ pub(crate) fn factored_rerun(
 /// plain pass failed.
 pub(crate) fn structured_rerun<T>(
     model: &ExecutableModelPlan,
+    generic_ode_solver: GenericOdeSolverPolicy,
     predictions: impl FnOnce() -> Result<Vec<Prediction>>,
     error: MantraError,
     rerun: impl FnOnce() -> Result<T>,
 ) -> Result<T> {
-    if !covers(model) && !matches!(error, MantraError::Numerical(_)) {
+    if !covers(model, generic_ode_solver) && !matches!(error, MantraError::Numerical(_)) {
         return Err(error);
     }
     let Ok(predictions) = predictions() else {
         return Err(error);
     };
-    applies(model, &predictions, error)?;
+    applies(model, &predictions, generic_ode_solver, error)?;
     rerun()
 }
 
@@ -717,6 +774,7 @@ pub(crate) fn structured_rerun<T>(
 /// range; `error` itself otherwise. The value pass is run only after the pass failed.
 pub(crate) fn refused_on_a_pass_not_built(
     model: &ExecutableModelPlan,
+    generic_ode_solver: GenericOdeSolverPolicy,
     predictions: impl FnOnce() -> Result<Vec<Prediction>>,
     pass: &str,
     error: MantraError,
@@ -724,7 +782,7 @@ pub(crate) fn refused_on_a_pass_not_built(
     let Ok(predictions) = predictions() else {
         return error;
     };
-    let reason = not_covered(model).unwrap_or(pass);
+    let reason = not_covered(model, generic_ode_solver).unwrap_or(pass);
     let record = underflowed(model, &predictions).next().cloned();
     match record {
         Some(record) => refused_by_name(&record, reason, error),

@@ -674,11 +674,12 @@ fn group_chain_expected_information_blocks_cached_in_region(
                     let member = linearization.member_of_row[row];
                     let member_base = hub_dim + member * q;
                     fisher_weight(
-                        &plan.resolved_endpoint_residual(
+                        plan.resolved_endpoint_residual(
                             linearization.included_endpoints[row],
                             &mode[member_base..member_base + q],
                             &linearization.member_group[member],
-                        )?,
+                        )?
+                        .as_ref(),
                         linearization.included_predictions[row],
                         &linearization.included_records[row],
                     )

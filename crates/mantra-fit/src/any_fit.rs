@@ -563,7 +563,8 @@ fn validate_structured_request(
         ),
         (policy.lanes.is_some(), "a lane count"),
         (
-            policy.execution != default.execution,
+            // `auto` is the direct pass here, which is the default.
+            !policy.execution.is_default(),
             "a numerical mode other than strict",
         ),
         (

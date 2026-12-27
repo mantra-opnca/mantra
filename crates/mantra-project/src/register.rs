@@ -540,8 +540,25 @@ pub struct Ingested {
 /// The adapter name an ingested bundle's revision is `imported_from`.
 pub const BUNDLE_ADAPTER: &str = mantra_interop::bundle::RUN_BUNDLE_SCHEMA;
 
+/// The first recorded revision whose model is exactly these bytes, ties in time by id.
+fn earliest_revision_of(store: &Store, model: &Digest) -> Result<Option<ModelRevision>> {
+    let mut earliest: Option<ModelRevision> = None;
+    for id in store.list_ids(REVISIONS_DIR)? {
+        let revision = store.revision(&id)?;
+        if revision.model.digest == *model
+            && earliest
+                .as_ref()
+                .is_none_or(|held| revision.recorded_at < held.recorded_at)
+        {
+            earliest = Some(revision);
+        }
+    }
+    Ok(earliest)
+}
+
 /// Verifies a standalone bundle with the standalone verifier and splits it into objects, a
-/// revision (`imported_from` the bundle, history unknown), a data artifact and view, an
+/// revision (the earliest the project holds of the same model bytes, issue #477, or else one
+/// `imported_from` the bundle, history unknown), a data artifact and view, an
 /// analysis, a run record and a completed attempt whose id is `import-...` (or the job id a
 /// submitter gives). An invalid bundle is refused with the verifier's own errors.
 pub fn ingest_bundle(
@@ -582,19 +599,26 @@ pub fn ingest_bundle(
         artifacts.push((artifact, read(&artifact.path)?));
     }
 
-    let revision = register_model(
-        store,
-        &model_bytes,
-        Derivation::ImportedFrom {
-            source_digest: Digest::of_bytes(&manifest_bytes).hex,
-            adapter: BUNDLE_ADAPTER.into(),
-            certificate_digest: None,
-            retained: Vec::new(),
-        },
-        Capture::Unknown,
-        Some(format!("ingested from bundle {}", manifest.bundle_id)),
-        recorder,
-    )?;
+    let revision = match earliest_revision_of(store, &Digest::of_bytes(&model_bytes))? {
+        Some(held) => {
+            // Its object may have been withheld or never brought along; the bundle has it.
+            store.publish_object(&model_bytes)?;
+            held
+        }
+        None => register_model(
+            store,
+            &model_bytes,
+            Derivation::ImportedFrom {
+                source_digest: Digest::of_bytes(&manifest_bytes).hex,
+                adapter: BUNDLE_ADAPTER.into(),
+                certificate_digest: None,
+                retained: Vec::new(),
+            },
+            Capture::Unknown,
+            Some(format!("ingested from bundle {}", manifest.bundle_id)),
+            recorder,
+        )?,
+    };
     let data = register_data(
         store,
         &events_bytes,

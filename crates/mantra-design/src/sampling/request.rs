@@ -107,6 +107,22 @@ pub enum OperatorSpec {
         #[serde(default = "default_conditional_hessian_flag_below")]
         conditional_hessian_flag_below: f64,
     },
+    /// `laplace_expected` of the *reported* records (issue #51): a sample with a declared `lloq` is
+    /// reported as its value at or above the limit and as the event below it otherwise, drawn with
+    /// the value at every candidate design, and each virtual subject's joint reported history is
+    /// scored. At least one sample must declare a limit. The same operator with every value
+    /// reported is evaluated beside it at the baseline, selected and reference designs.
+    LaplaceExpectedUnderDeclaredLimits {
+        #[serde(default)]
+        form: LaplaceFormSpec,
+        draws: LaplaceDraws,
+        /// As `laplace_expected`'s.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fresh_draws: Option<LaplaceDraws>,
+        /// As `laplace_expected`'s.
+        #[serde(default = "default_conditional_hessian_flag_below")]
+        conditional_hessian_flag_below: f64,
+    },
     /// The Fisher-Rao information of each subject's first-order Gaussian marginal law.
     FirstOrderFisherRao {
         variant: FirstOrderInformationVariant,
@@ -419,6 +435,21 @@ pub struct SampleSpec {
     pub windows: Vec<[f64; 2]>,
     #[serde(default)]
     pub cost: f64,
+    /// The assay's lower limit of quantification at this sample (issue #51): fixed, never searched,
+    /// and read only by `laplace_expected_under_declared_limits`; any other search operator refuses
+    /// a design that declares one, because it would give every record a reported value's
+    /// information.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lloq: Option<SampleLimit>,
+}
+
+/// A sample's lower limit of quantification.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SampleLimit {
+    pub value: f64,
+    /// The unit of the endpoint's observations, which a limit is never converted to.
+    pub unit: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]

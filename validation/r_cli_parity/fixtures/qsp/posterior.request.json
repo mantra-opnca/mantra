@@ -1,0 +1,63 @@
+{
+  "schema_version": "mantra.qsp-posterior-request/v1alpha1",
+  "dependence": "independent_records",
+  "failure_policy": "refuse_trial",
+  "held": {
+    "schema_version": "mantra.held-parameter-request/v1alpha1",
+    "held": [
+      {
+        "kind": "parameter",
+        "id": "V"
+      },
+      {
+        "kind": "parameter",
+        "id": "L0"
+      },
+      {
+        "kind": "parameter",
+        "id": "R0"
+      },
+      {
+        "kind": "parameter",
+        "id": "PROP"
+      }
+    ]
+  },
+  "prior": {
+    "schema_version": "mantra.population-prior/v1alpha1",
+    "factors": [
+      {
+        "kind": "scalar",
+        "parameter": "KON",
+        "measure": "chart",
+        "chart": "log_positive",
+        "family": {
+          "kind": "normal",
+          "mean": -0.6931471805599453,
+          "dispersion": {
+            "sd": 0.6
+          }
+        }
+      },
+      {
+        "kind": "scalar",
+        "parameter": "KOFF",
+        "measure": "chart",
+        "chart": "log_positive",
+        "family": {
+          "kind": "normal",
+          "mean": -0.916290731874155,
+          "dispersion": {
+            "sd": 0.6
+          }
+        }
+      }
+    ]
+  },
+  "sampling": {
+    "seed": 7,
+    "chains": 4,
+    "warmup": 60,
+    "draws": 40
+  }
+}

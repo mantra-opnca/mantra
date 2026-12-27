@@ -249,6 +249,12 @@ adds a step after the mean block (exact draws where the declared law is conjugat
 the log scale elsewhere). `mantra held-out-density` scores held-out subjects under a sample or a
 fit. See `docs/bayesian-covariate-search.md`.
 
+## Without random effects (issue #450)
+
+`mantra qsp posterior` runs the same sampler, at a latent dimension of zero, on a deterministic
+model's calibration. Its law is `DeterministicMechanisticPosterior`, never the population posterior of
+this page ([`qsp.md`](qsp.md), "The posterior of a calibration").
+
 ## What it refuses
 
 By name:

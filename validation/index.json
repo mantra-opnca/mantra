@@ -84,6 +84,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-causal-er`, the exact nested Gauss-Hermite reference in `mantra-reference`); the smoke tier (`README.smoke.md`) in `just validation` (`just causal-er-smoke`); the full study (`README.md`) on demand (`just causal-er`, revision-stamped)"
   },
   {
+    "dir": "censored_design",
+    "evidence": "Issue #51: sampling designs chosen with and without an assay's declared limit of quantification, against a conventional design, on a sparse and a rich schedule with about 0, 10, 30 and 60% of the conventional records below the limit: criterion, predicted and realized precision, coverage, and every failure in its denominator.",
+    "tier": "on demand",
+    "runs": "`just on-demand censored-design`; `cargo test -p mantra-design --test sampling_operators` and `cargo test -p mantra-information --test declared_limits` every commit"
+  },
+  {
     "dir": "checkpointed_adjoint_spike",
     "evidence": "Research spike (issue #129 round 1): a checkpointed discrete-adjoint vector-Jacobian product for `generic_ode` through diffsol's adjoint solver, checked against the dense joint gradient, an independent central-difference re-solve and the composability identity with issue #128's forward JVP, with wall-time benchmarks.",
     "tier": "on demand",
@@ -972,6 +978,12 @@
     "runs": "`just validation` (`ode_fit_cost_comparison`)"
   },
   {
+    "dir": "ode_resolution",
+    "evidence": "Issue #454: what scores a record whose prediction is far below a `generic_ode` solve's absolute tolerance. Every solver method at four tolerances against Michaelis-Menten's exact solution (term, score, Hessian), the substitution rules the issue proposed on the exact solution, and the matrix exponential below `f64`'s range against its closed form. A tight tolerance resolves the record, so no substitution was built.",
+    "tier": "on demand",
+    "runs": "`just on-demand ode-resolution` (a few seconds after the build); `cargo test -p mantra-engine --test log_space_kernels_and_passes` every commit"
+  },
+  {
     "dir": "ode_solver_cost",
     "evidence": "An integrated generic_ode fit's cost, stage by stage (issue #437): wall time, iterations and evaluations of `lbfgs`, `bfgs`, `rtr` and `rtr` conventional on `mm_oral_ode` and `warfarin_ode_laplace`, one thread, each stage's commit (the flat drive, the affine split, the lane loop) measured by the same instrument in one sitting, the default and factored `tsit45_jet` arms' fit bytes equal at every stage; the declared `vern7_jet`, `affine_split` and predictor arms at the default tolerance and FeRx's, a tolerance ladder, and adaptive Gauss-Hermite fits with and without lanes, equal apart from their lane counts.",
     "tier": "on demand",
@@ -1180,6 +1192,12 @@
     "evidence": "Issue #329 (slice 3): `mantra qsp simulate --states --fluxes` and `mantra explore-sensitivity` against a reference written in the study (NumPy right-hand sides solved by scipy's DOP853 at rtol 1e-13, complex-step derivatives through the whole solve, scipy's root finder with Newton polish and implicit-function sensitivities): mass-action conservation, every flux of an open receptor network, a nonsingular positive equilibrium, a conserved equilibrium against its closed form, a declared state assignment (a wash) and repeated doses; every prediction, state, flux and first-order sensitivity, each root and its derivatives, within tolerances stated before the run; with the figures of the conserved totals, the fluxes, and the approach to a root by integrate runs against Newton's certificate.",
     "tier": "on demand",
     "runs": "`just on-demand qsp-dynamics` (a minute, no network)"
+  },
+  {
+    "dir": "qsp_posterior",
+    "evidence": "Issue #450: `mantra qsp posterior` by simulation-based calibration on a binding reaction whose reference is its closed form, with a control under a prior half as wide that must fail, and one sample against a grid quadrature under both gradient realizations; `mantra qsp pareto` on two experiments that disagree against a front found by scipy.",
+    "tier": "on demand",
+    "runs": "`just on-demand qsp-posterior`; `cargo test -p mantra-qsp --test posterior --test pareto` every commit"
   },
   {
     "dir": "qsp_sbi",

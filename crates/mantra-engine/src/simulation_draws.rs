@@ -260,7 +260,7 @@ impl MeasuredReads {
     ) -> Result<f64> {
         let residual = plan.resolved_endpoint_residual(endpoint, &self.eta, &[])?;
         if !matches!(
-            residual,
+            &*residual,
             ResidualError::Additive { .. }
                 | ResidualError::Proportional { .. }
                 | ResidualError::Combined { .. }

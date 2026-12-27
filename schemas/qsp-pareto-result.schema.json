@@ -1,0 +1,1209 @@
+{
+  "$defs": {
+    "ArchiveMember": {
+      "additionalProperties": false,
+      "properties": {
+        "at_box": {
+          "description": "Coordinates on a side of the box, which holds them there rather than the data.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "caps": {
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "certificate": {
+          "$ref": "#/$defs/Certificate",
+          "description": "The first-order test it met at its own point, in the scaled problem."
+        },
+        "id": {
+          "type": "string"
+        },
+        "minimized": {
+          "description": "The subproblem it came from: the objective minimized and the caps on the others.",
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "point": {
+          "description": "The chart coordinates, in `coordinates`' order, and the parameters' natural values.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "repeats": {
+          "description": "Other solutions that reached the same point.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "values": {
+          "description": "The objectives' values, in `objectives`' order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "values",
+        "point",
+        "parameters",
+        "certificate",
+        "minimized",
+        "caps",
+        "repeats"
+      ],
+      "type": "object"
+    },
+    "ArchiveTolerances": {
+      "additionalProperties": false,
+      "description": "The archive's rule. A point dominates another where no objective is worse by more than\n`dominance`, one is better by more than it, and the sum is better, each objective in units of\nits range over the single-objective optima.",
+      "properties": {
+        "dominance": {
+          "format": "double",
+          "type": "number"
+        },
+        "duplicate": {
+          "description": "Two points are one where every coordinate agrees within this fraction of its box's width.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "dominance",
+        "duplicate"
+      ],
+      "type": "object"
+    },
+    "Certificate": {
+      "additionalProperties": false,
+      "description": "The first-order optimality test at a solution, in the scaled problem.",
+      "properties": {
+        "complementarity": {
+          "description": "The largest `min(-c, mu)`: a constraint that is slack carries no multiplier.",
+          "format": "double",
+          "type": "number"
+        },
+        "excess": {
+          "description": "The largest excess over a cap or constraint; zero where every one holds.",
+          "format": "double",
+          "type": "number"
+        },
+        "stationarity": {
+          "description": "The largest component of the Lagrangian's gradient per width of its coordinate, one that\npoints out of the box at a side excluded.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "excess",
+        "complementarity",
+        "stationarity"
+      ],
+      "type": "object"
+    },
+    "CompilationDigests": {
+      "additionalProperties": false,
+      "properties": {
+        "events_fingerprint": {
+          "description": "The compiled event document's semantic fingerprint.",
+          "type": "string"
+        },
+        "measurements": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_semantic_hash": {
+          "description": "The model package's semantic hash.",
+          "type": "string"
+        },
+        "protocol": {
+          "description": "SHA-256 of the protocol's canonical JSON (its typed value re-serialized).",
+          "type": "string"
+        },
+        "request": {
+          "description": "SHA-256 of the calibration request's canonical JSON.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "model_semantic_hash",
+        "protocol",
+        "events_fingerprint"
+      ],
+      "type": "object"
+    },
+    "CompilationReport": {
+      "additionalProperties": false,
+      "description": "What the compile path wrote and why: every subject, every record's origin, the conditions\nand the digests. With the compiled events it is everything needed to rebuild the protocol's\nactions and the measurements (no loss).",
+      "properties": {
+        "conditions": {
+          "items": {
+            "$ref": "#/$defs/CompiledCondition"
+          },
+          "type": "array"
+        },
+        "covariates_read": {
+          "description": "The covariates the model reads, each set by every condition.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "digests": {
+          "$ref": "#/$defs/CompilationDigests"
+        },
+        "experiments": {
+          "items": {
+            "$ref": "#/$defs/CompiledExperiment"
+          },
+          "type": "array"
+        },
+        "held": {
+          "description": "The population parameters the request holds at the package's values.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "not_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NotRead"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Measurement data the request's objective does not read, named rather than refused\n(issue #329): absent where it reads all of it."
+        },
+        "protocol": {
+          "type": "string"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "source_rows": {
+          "description": "Where each compiled record came from, by its `source_row`.",
+          "items": {
+            "$ref": "#/$defs/SourceRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "protocol",
+        "digests",
+        "covariates_read",
+        "conditions",
+        "experiments",
+        "source_rows"
+      ],
+      "type": "object"
+    },
+    "CompiledCondition": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "units": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Each covariate's declared unit, for the numeric ones.",
+          "type": "object"
+        },
+        "values": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SeriesValue"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "values",
+        "units"
+      ],
+      "type": "object"
+    },
+    "CompiledExperiment": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "split": {
+          "$ref": "#/$defs/Split"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/CompiledSubject"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "condition",
+        "split",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "CompiledSubject": {
+      "additionalProperties": false,
+      "properties": {
+        "interventions": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "records": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Measured records by state: `observed`, `censored`, `missing`, `excluded`.",
+          "type": "object"
+        },
+        "replicate": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "replicate",
+        "interventions",
+        "records"
+      ],
+      "type": "object"
+    },
+    "DominatedSolution": {
+      "additionalProperties": false,
+      "properties": {
+        "dominated_by": {
+          "description": "How many archive members dominate it, and the first. Under a positive tolerance dominance\nis not transitive, so a solution another dominated one excludes can have no member over it.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "example": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "point": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "values",
+        "point",
+        "dominated_by"
+      ],
+      "type": "object"
+    },
+    "ExecutionProvenance": {
+      "additionalProperties": false,
+      "description": "How a report's numbers were computed: enough to say what they may be compared with bit for\nbit. Two reports with the same `ExecutionProvenance`, model, data and request agree exactly,\nwhatever thread counts produced them. Reports with different ones agree to a tolerance.",
+      "properties": {
+        "joint_pass": {
+          "$ref": "#/$defs/JointPassRealization"
+        },
+        "numerical_mode": {
+          "$ref": "#/$defs/NumericalMode"
+        },
+        "ode_gradient": {
+          "$ref": "#/$defs/OdeGradientRealization"
+        },
+        "reduction": {
+          "$ref": "#/$defs/ReductionOrder"
+        }
+      },
+      "required": [
+        "numerical_mode",
+        "reduction"
+      ],
+      "type": "object"
+    },
+    "JointPassRealization": {
+      "description": "How a subject's joint conditional derivative of third or fourth order is taken (issue #434):\nthe same derivative, computed two ways, or the choice between them left to the plan.",
+      "oneOf": [
+        {
+          "const": "direct",
+          "description": "The kernel carries the joint `[fixed_log; eta]` coordinate through every amount.",
+          "type": "string"
+        },
+        {
+          "const": "factored",
+          "description": "The kernel carries its individual values as coordinates of their own, the records are\nscored over them and the residual parameters, and the sum is taken into the joint\ncoordinate once per subject by Faà di Bruno's formula (`mantra_engine::factored_joint`).\nExact, but not the direct pass's bits: it agrees with it to rounding, held by a declared\ntolerance in `docs/execution-contract.md`. Named in the result of a fit run under it, and\nrefused by name for a plan whose records read the parameters other than through the\nkernel's individual values.",
+          "type": "string"
+        },
+        {
+          "const": "auto",
+          "description": "The factored pass where the fit reads a joint pass and the plan is covered, and the direct\npass everywhere else (issue #476; `mantra_fit::resolve_joint_pass`). Decided once from the\nplan, the data and the request, before any evaluation, never from a numerical failure. A\nrequest only: a result names the pass that ran, never this. Whatever resolves no choice\ntakes the direct pass.",
+          "type": "string"
+        }
+      ]
+    },
+    "Normalization": {
+      "additionalProperties": false,
+      "properties": {
+        "ideal": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "nadir": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ideal",
+        "nadir"
+      ],
+      "type": "object"
+    },
+    "NotRead": {
+      "additionalProperties": false,
+      "description": "What the measurements carry and the declared objective does not read.",
+      "properties": {
+        "objective": {
+          "description": "The objective that does not read them.",
+          "type": "string"
+        },
+        "record_values": {
+          "description": "The declared record values no term of the objective reads: under\n`DeterministicMechanisticLikelihood` those no likelihood of the model reads, under\n`WeightedResidualCost` every one.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "row_weights": {
+          "description": "How many measurement rows carry their own `weight`, which only `WeightedResidualCost`\nreads.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "objective",
+        "row_weights"
+      ],
+      "type": "object"
+    },
+    "NumericalMode": {
+      "description": "What the floating-point result of a computation is allowed to depend on (issue #17).\n\nThis is runtime policy: it never enters the model package or its hashes. Neither mode lets a\nresult depend on the thread count or on how the work was scheduled.",
+      "oneOf": [
+        {
+          "const": "strict",
+          "description": "Every reduction is a left fold in canonical index order, with no fused multiply-add and no\nreassociation. Two strict results of the same request are the same bits.",
+          "type": "string"
+        },
+        {
+          "const": "relaxed",
+          "description": "The sums over subjects that make up the population objective and its exact derivatives\nare a [`ReductionOrder::PairwiseTree`] over the terms the strict fold adds, in the same\norder. `docs/execution-contract.md` lists those sums, and the ones that are a left fold in\nboth modes. Everything inside one subject is computed as in [`NumericalMode::Strict`]. A\nrelaxed result is not the bits of the strict one: it agrees with it to a tolerance, which\n`validation/execution` measures and that document states. Opt-in, and named in the result\nof a fit run under it.",
+          "type": "string"
+        }
+      ]
+    },
+    "ObjectiveShare": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "records": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "The observed records it scores, by `EXPERIMENT/ENDPOINT`.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "records"
+      ],
+      "type": "object"
+    },
+    "OdeGradientRealization": {
+      "description": "How the gradient of a plan's records is taken through a numerically integrated `generic_ode`\n(issue #329, slice 5): the same derivative, computed two ways.",
+      "oneOf": [
+        {
+          "const": "forward",
+          "description": "Forward sensitivities: the state carries one tangent per coordinate.",
+          "type": "string"
+        },
+        {
+          "const": "checkpointed_adjoint",
+          "description": "One backward solve of the adjoint system per subject, over the checkpoints of a forward\nsolve (`mantra_engine::conditional_nll_adjoint_gradient`), whatever the number of\ncoordinates. A gradient only, so read by a fit of a plan with no random effect under a\ngradient-only optimizer (`bfgs`, `lbfgs`, or a population search polished by one) and by the\nvariational stage, and refused by name by every other fit. The first-order method is `bdf`,\nor `tsit45_jet` or `vern7_jet`, whose accepted steps are transposed instead\n(`mantra_engine::contracted_adjoint::ExplicitAdjoint`). It is exact, but\nnot the forward pass's bits: it agrees with it to the solver's tolerance, and a fit run\nunder it says so in its result's `execution` entry.",
+          "type": "string"
+        },
+        {
+          "const": "contracted_adjoint",
+          "description": "The `LaplaceContinuous` gradient of a plan with random effects (issue #455): one forward\nsolve on the random effects' second-order jets and one backward sweep of its accepted steps\nthat carries the log-determinant's third derivatives only as contracted with the held inverse\nHessian. Read only by `bfgs`, `lbfgs`, `rbfgs` and `rtr` (or a search polished by one), on a `generic_ode`\nunder `tsit45_jet` or `vern7_jet`, and refused by name outside its envelope\n(`mantra_engine::contracted_adjoint::refusal`). It is the forward gradient on the same\nstepper to rounding, not its bits.",
+          "type": "string"
+        }
+      ]
+    },
+    "Origin": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The experiment's condition's value of a covariate.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "condition_value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The experiment's intervention at this index of its `interventions`.",
+          "properties": {
+            "index": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "intervention",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "index"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The measurement row at this index of the measurements' `rows`.",
+          "properties": {
+            "index": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "measurement",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "index"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The state start of an equilibrated experiment's run, `duration` before the experiment's\nown state start (issue #329, slice 3).",
+          "properties": {
+            "kind": {
+              "const": "equilibration_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ReductionOrder": {
+      "description": "The order in which per-task results are combined.",
+      "oneOf": [
+        {
+          "const": "ordered_left_fold",
+          "description": "Tasks are mapped in parallel into an index-ordered list and folded serially from the left.",
+          "type": "string"
+        },
+        {
+          "const": "pairwise_tree",
+          "description": "The index-ordered list is summed in adjacent pairs, level by level, an unpaired last term\ncarried up unchanged: the shape a reduction takes when it is itself run in parallel. The\nshape depends on the number of terms and on nothing else.",
+          "type": "string"
+        }
+      ]
+    },
+    "SearchedCoordinate": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate": {
+          "type": "string"
+        },
+        "lower": {
+          "description": "The box, in the chart coordinate.",
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coordinate",
+        "parameter",
+        "unit",
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
+    "SeriesValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "A series record's value as written on the wire: a level (string) or a number."
+    },
+    "Solve": {
+      "additionalProperties": false,
+      "properties": {
+        "certificate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Certificate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "multiplier_updates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "multipliers": {
+          "description": "The multipliers of the caps (one per objective, zero for the primary), then the constraints.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "objectives": {
+          "description": "The objectives at `point`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "point": {
+          "description": "The last point, whatever the status; absent only where the start has no value.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "start": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/SolveStatus"
+        }
+      },
+      "required": [
+        "start",
+        "status",
+        "objectives",
+        "multipliers",
+        "multiplier_updates",
+        "iterations",
+        "evaluations"
+      ],
+      "type": "object"
+    },
+    "SolveCounts": {
+      "additionalProperties": false,
+      "description": "Every solve started, by how it ended: only a converged one can enter the archive.",
+      "properties": {
+        "budget": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "converged": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "infeasible": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_differentiable": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "solves": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subproblems": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subproblems_unsolved": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subproblems",
+        "subproblems_unsolved",
+        "solves",
+        "converged",
+        "budget",
+        "infeasible",
+        "not_differentiable",
+        "failed"
+      ],
+      "type": "object"
+    },
+    "SolveStatus": {
+      "description": "How one solve of a subproblem ended.",
+      "oneOf": [
+        {
+          "const": "converged",
+          "description": "The certificate holds at the reported point.",
+          "type": "string"
+        },
+        {
+          "const": "budget",
+          "description": "The updates ran out before the certificate held; the point is kept, and named as this.",
+          "type": "string"
+        },
+        {
+          "const": "infeasible",
+          "description": "The updates ran out with a constraint or cap still exceeded.",
+          "type": "string"
+        },
+        {
+          "const": "not_differentiable",
+          "description": "A needed function has no gradient at a point the search reached: never smoothed.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "The start has no value.",
+          "type": "string"
+        }
+      ]
+    },
+    "SourceRow": {
+      "additionalProperties": false,
+      "description": "One compiled record's origin.",
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/Origin"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_row",
+        "subject",
+        "origin"
+      ],
+      "type": "object"
+    },
+    "Split": {
+      "description": "Which records of an experiment enter an objective.",
+      "oneOf": [
+        {
+          "const": "calibration",
+          "description": "Its records enter the calibration objective.",
+          "type": "string"
+        },
+        {
+          "const": "validation",
+          "description": "Its records never enter an objective: it is simulated and reported as held-out protocol\nprediction.",
+          "type": "string"
+        }
+      ]
+    },
+    "Subproblem": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "description": "The solve kept: a converged one with the lowest minimized objective, the first on a tie.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "caps": {
+          "description": "The cap on each objective; `None` for the one minimized and for an uncapped one.",
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "minimized": {
+          "description": "The objective minimized.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "solves": {
+          "items": {
+            "$ref": "#/$defs/Solve"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "minimized",
+        "caps",
+        "solves"
+      ],
+      "type": "object"
+    },
+    "SummedCost": {
+      "additionalProperties": false,
+      "properties": {
+        "converged": {
+          "type": "boolean"
+        },
+        "parameters": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "point": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "position": {
+          "$ref": "#/$defs/SummedCostPosition"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WrcStopReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total": {
+          "format": "double",
+          "type": "number"
+        },
+        "values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "converged",
+        "total",
+        "values",
+        "point",
+        "parameters",
+        "position"
+      ],
+      "type": "object"
+    },
+    "SummedCostPosition": {
+      "description": "Where the summed cost's optimum lies against the archive.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No member dominates it.",
+          "properties": {
+            "kind": {
+              "const": "not_dominated",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Members dominate it: it is no Pareto point.",
+          "properties": {
+            "count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "example": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "dominated",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "count",
+            "example"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "It lies outside the declared box, so the archive says nothing of it.",
+          "properties": {
+            "kind": {
+              "const": "outside_box",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Traversal": {
+      "additionalProperties": false,
+      "description": "Everything a traversal attempted.",
+      "properties": {
+        "anchors": {
+          "description": "Each objective minimized alone.",
+          "items": {
+            "$ref": "#/$defs/Subproblem"
+          },
+          "type": "array"
+        },
+        "ideal": {
+          "description": "Each objective's lowest value among the anchors.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "incomplete": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nadir": {
+          "description": "Each objective's largest value among the anchors: the payoff table's estimate, which for\nthree or more objectives can lie on either side of the front's own nadir.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "subproblems": {
+          "items": {
+            "$ref": "#/$defs/Subproblem"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "anchors",
+        "ideal",
+        "nadir",
+        "subproblems"
+      ],
+      "type": "object"
+    },
+    "WrcStopReason": {
+      "description": "Why the cost's optimizer stopped: `rtr`'s reasons, and a line search's (issue #329).",
+      "oneOf": [
+        {
+          "enum": [
+            "objective_plateau",
+            "max_iterations",
+            "not_differentiable",
+            "infeasible_start"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "gradient_tolerance",
+          "description": "The gradient test, or the declared predicted-decrease test, held.",
+          "type": "string"
+        },
+        {
+          "const": "radius_collapsed",
+          "description": "`rtr`: the radius collapsed with no accepted step.",
+          "type": "string"
+        },
+        {
+          "const": "noise_floor",
+          "description": "A line search accepted no step the cost could tell from its own error.",
+          "type": "string"
+        },
+        {
+          "const": "no_step",
+          "description": "A line search accepted no step, with the gradient outside the plateau bound.",
+          "type": "string"
+        },
+        {
+          "const": "stopped_at_accepted_point",
+          "description": "A line search accepted a point whose derivatives could not be computed, and ended at the\npoint before it.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.qsp-pareto-result/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "algorithm": {
+      "type": "string"
+    },
+    "archive_tolerances": {
+      "$ref": "#/$defs/ArchiveTolerances"
+    },
+    "compilation": {
+      "$ref": "#/$defs/CompilationReport",
+      "description": "The compiled inputs; its `request` digest is this request's."
+    },
+    "coordinates": {
+      "items": {
+        "$ref": "#/$defs/SearchedCoordinate"
+      },
+      "type": "array"
+    },
+    "counts": {
+      "$ref": "#/$defs/SolveCounts"
+    },
+    "dominated": {
+      "description": "Converged solutions another one dominates.",
+      "items": {
+        "$ref": "#/$defs/DominatedSolution"
+      },
+      "type": "array"
+    },
+    "estimand": {
+      "type": "string"
+    },
+    "execution": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExecutionProvenance"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "members": {
+      "description": "The archive, in the order of the first objective.",
+      "items": {
+        "$ref": "#/$defs/ArchiveMember"
+      },
+      "type": "array"
+    },
+    "normalization": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Normalization"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Each objective's best and worst value among the single-objective optima, the units of the\ndominance rule; absent where an objective had no converged optimum."
+    },
+    "objective_name": {
+      "description": "The law of each objective: a residual cost, never a log likelihood.",
+      "type": "string"
+    },
+    "objectives": {
+      "items": {
+        "$ref": "#/$defs/ObjectiveShare"
+      },
+      "type": "array"
+    },
+    "protocol": {
+      "type": "string"
+    },
+    "reduction_unit": {
+      "type": "string"
+    },
+    "residual_parameters_not_read": {
+      "description": "The package's residual parameters, which no cost reads.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.qsp-pareto-result/v1alpha1"
+    },
+    "summed_cost": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SummedCost"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The optimum of the objectives' sum, held to the same rule; absent without a normalization."
+    },
+    "traversal": {
+      "$ref": "#/$defs/Traversal",
+      "description": "Every subproblem, its starts and how each ended."
+    }
+  },
+  "required": [
+    "schema_version",
+    "estimand",
+    "objective_name",
+    "reduction_unit",
+    "algorithm",
+    "protocol",
+    "compilation",
+    "objectives",
+    "coordinates",
+    "archive_tolerances",
+    "members",
+    "dominated",
+    "counts",
+    "traversal"
+  ],
+  "title": "MANTRA QSP Pareto calibration archive",
+  "type": "object"
+}

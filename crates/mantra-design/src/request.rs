@@ -587,6 +587,136 @@ pub enum Strategy {
     /// A structured tensor-grid scan of the continuous box through the same candidate evaluator
     /// (the comparator an optimizer result is checked against; issue #65's surface is larger).
     Scan(ScanSpec),
+    /// A nondominated archive of regimens under a `pareto` combination (issue #350): each discrete
+    /// assignment an outer branch, the continuous decisions traversed inside it by declared
+    /// constrained solves of the certified gradients. An approximation of the front, never a
+    /// certificate; a criterion with no gradient (a quantile, an attained share) is named, never
+    /// smoothed.
+    ParetoOptimize(ParetoOptimizeSpec),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParetoOptimizeSpec {
+    pub algorithm: ParetoAlgorithm,
+    /// Start points (decision id -> coordinates); empty starts from each decision's `initial`, or
+    /// the midpoint of its domain.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub starts: Vec<crate::report::Assignment>,
+    /// Trust-region iterations of one solve at fixed multipliers.
+    #[serde(default = "default_max_iterations")]
+    pub max_iterations: usize,
+    #[serde(default = "default_multiplier_updates")]
+    pub max_multiplier_updates: usize,
+    /// The largest scaled constraint excess, complementarity and stationarity residual of a solve
+    /// reported as converged.
+    #[serde(default = "default_pareto_tolerance")]
+    pub tolerance: f64,
+    /// How far inside its bound, as a share of the bound (or of the criterion's `scale`), a hard
+    /// constraint is held during a solve, so that a solution satisfies the bound itself exactly.
+    #[serde(default = "default_pareto_tolerance")]
+    pub constraint_margin: f64,
+    /// Guards the number of discrete assignments.
+    #[serde(default = "default_max_branches")]
+    pub max_branches: usize,
+    #[serde(default)]
+    pub archive: ArchiveSpec,
+    /// Score every archive member again on fresh population draws.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification: Option<FreshDrawSpec>,
+    /// Choose one member of the archive, reported apart from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<ArchiveSelection>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ParetoAlgorithm {
+    /// Minimize one objective under caps on every other, the caps equally spaced from each
+    /// objective's best value among the single-objective optima (left out) to its worst.
+    EpsilonConstraint {
+        primary_objective: String,
+        #[serde(default = "default_caps_per_objective")]
+        caps_per_objective: usize,
+        /// Guards the number of cap combinations of one branch.
+        #[serde(default = "default_maximum_subproblems")]
+        maximum_subproblems: usize,
+        /// Starts tried in each subproblem, the best at its caps of the declared starts and the
+        /// single-objective optima.
+        #[serde(default = "default_starts_per_subproblem")]
+        starts_per_subproblem: usize,
+    },
+}
+
+/// What counts as dominated and as repeated in an archive.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ArchiveSpec {
+    /// As a share of each objective's range over the feasible candidates: a member dominates
+    /// another when it is worse by no more than this anywhere, better by more than it somewhere,
+    /// and better in the sum of the scaled objectives.
+    #[serde(default = "default_dominance_tolerance")]
+    pub dominance_tolerance: f64,
+    /// As a share of each decision's box: candidates this close in every coordinate are one.
+    #[serde(default = "default_pareto_tolerance")]
+    pub deduplication_tolerance: f64,
+}
+
+impl Default for ArchiveSpec {
+    fn default() -> Self {
+        Self {
+            dominance_tolerance: default_dominance_tolerance(),
+            deduplication_tolerance: default_pareto_tolerance(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FreshDrawSpec {
+    /// One independent population per seed; the search's own seed is refused.
+    pub seeds: Vec<u64>,
+    /// Variability draws of each; absent takes the search's number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draws: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ArchiveSelection {
+    /// The lowest weighted sum of the objectives, each scaled over the archive.
+    Weights {
+        weights: std::collections::BTreeMap<String, f64>,
+    },
+    /// The best on the primary objective among the members exactly no worse than a declared
+    /// reference regimen on every objective.
+    NoWorseThanReference {
+        reference: crate::report::Assignment,
+    },
+}
+
+fn default_multiplier_updates() -> usize {
+    30
+}
+
+fn default_pareto_tolerance() -> f64 {
+    1e-6
+}
+
+fn default_dominance_tolerance() -> f64 {
+    1e-6
+}
+
+fn default_caps_per_objective() -> usize {
+    8
+}
+
+fn default_maximum_subproblems() -> usize {
+    256
+}
+
+fn default_starts_per_subproblem() -> usize {
+    2
 }
 
 /// The decision-space metric of the trust region. Named by construction: none of these is "the

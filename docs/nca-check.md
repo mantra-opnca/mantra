@@ -51,6 +51,20 @@ full; no setting is left to a provider's default.
   (the level across replicates), `minimum_profiles`, `design_assumptions` (printed on every figure),
   `failure_policy` (`keep_in_denominator` or `refuse`).
 
+## The same question about any derived metric
+
+A derived-metric check's `comparison` view (`docs/vpc.md`, "Derived-metric checks") asks the same two
+questions of any scalar, time, fraction or count per subject: where each subject falls among its own
+simulations, and where a population statistic falls among the replicates'. Both use one comparison.
+
+- **Cmax agrees** between the two, bit for bit, where both read the same records under the same limit rule:
+  one dose, a window to the last record, values below the limit left out
+  (`validation/scripts/vpc_derived_evidence.py` holds it).
+- **An integral need not.** `integral` covers the window the request declares, by its declared
+  interpolation; AUClast runs from the dose to each profile's own last measurable sample.
+- **Units differ.** Here a unit is a dose profile, there a subject: a subject's repeated doses are several
+  profiles, never one.
+
 ## Profiles
 
 A profile's records are the endpoint's observation-class records in its window. Records the observed

@@ -2561,6 +2561,57 @@
         }
       ]
     },
+    "Statistic": {
+      "description": "A statistic over the units of one side.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "quantile",
+              "type": "string"
+            },
+            "probability": {
+              "description": "In (0, 1).",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "probability"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "mean",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Defined where every value is positive.",
+          "properties": {
+            "kind": {
+              "const": "geometric_mean",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Stratify": {
       "additionalProperties": false,
       "description": "A stratification by a subject's baseline covariate: its declared level, or for a numeric\ncovariate the interval between declared breaks it falls in.",
@@ -2799,6 +2850,45 @@
             "quantiles"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Where each subject's `metric` falls among its own simulated values, and where each\nstatistic over subjects falls among the replicates' (`v1alpha3`, issue #486).",
+          "properties": {
+            "kind": {
+              "const": "comparison",
+              "type": "string"
+            },
+            "metric": {
+              "description": "The id of a declared scalar, time, fraction or count metric.",
+              "type": "string"
+            },
+            "minimum_subjects": {
+              "description": "Fewer subjects with a value leave a side's statistic undefined; at least one.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "name": {
+              "description": "The view's name, unique over the request; what `plot vpc --view` selects.",
+              "type": "string"
+            },
+            "statistics": {
+              "description": "The statistics over subjects compared, each once. A geometric mean is refused for a\ntime, and undefined where a value is not positive.",
+              "items": {
+                "$ref": "#/$defs/Statistic"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "metric",
+            "statistics",
+            "minimum_subjects"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -2861,10 +2951,10 @@
       ]
     }
   },
-  "$id": "mantra.derived-metric-vpc-request/v1alpha2",
+  "$id": "mantra.derived-metric-vpc-request/v1alpha3",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "`mantra.derived-metric-vpc-request/v1alpha1`.",
+  "description": "`mantra.derived-metric-vpc-request/v1alpha3` and the versions it extends.",
   "properties": {
     "derived": {
       "description": "What is derived from each endpoint's visits.",
@@ -2908,10 +2998,11 @@
       "$ref": "#/$defs/QuantileType"
     },
     "schema_version": {
-      "description": "`mantra.derived-metric-vpc-request/v1alpha2`, or `v1alpha1` for a request that declares no `scores`.",
+      "description": "`mantra.derived-metric-vpc-request/v1alpha3`, `v1alpha2` for a request with no `comparison` view, or `v1alpha1` for one that declares no `scores` either.",
       "enum": [
         "mantra.derived-metric-vpc-request/v1alpha1",
-        "mantra.derived-metric-vpc-request/v1alpha2"
+        "mantra.derived-metric-vpc-request/v1alpha2",
+        "mantra.derived-metric-vpc-request/v1alpha3"
       ]
     },
     "scores": {

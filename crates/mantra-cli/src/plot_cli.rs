@@ -1084,6 +1084,12 @@ pub enum PlotCommand {
     /// refused; a candidate with no statistic is named, never drawn). A LASSO is drawn as its
     /// penalty path and a projection as its held-out score by size.
     CovariateSearch(covariates::SearchArgs),
+    /// The candidates of a decision report whose combination is `pareto` (`mantra design`, issue
+    /// #350): two objectives against each other, every objective against a decision, or a line
+    /// per archive member over all the objectives. Nondominated, dominated, repeated, infeasible
+    /// and failed candidates, a declared reference and the chosen member are told apart as the
+    /// report states them; nothing is simulated or compared again.
+    Decision(DecisionArgs),
     /// A covariate analysis's correlation matrix (issue #380): the observed baseline
     /// covariates of the events, each pair over the subjects with both values and its support
     /// named, or a fitted FREM model's joint correlation of its response effects and covariate
@@ -1250,6 +1256,10 @@ pub enum PlotCommand {
         /// For a derived-metric check, the view drawn, by name (the first where absent).
         #[arg(long)]
         view: Option<String>,
+        /// For a derived-metric check's `comparison` view: each subject's percentile among its own
+        /// simulations, instead of the statistics across subjects.
+        #[arg(long)]
+        percentiles: bool,
         /// A second summary of the same check under another model (issue #380): the two are
         /// drawn side by side, a column per model and a row per stratum. Refused unless request,
         /// observed events, endpoint and strata are the same.
@@ -1373,6 +1383,7 @@ impl PlotCommand {
             Self::FremVariability(_) => "plot-frem-variability",
             Self::CovariateSearch(_) => "plot-covariate-search",
             Self::CovariateCorrelation(_) => "plot-covariate-correlation",
+            Self::Decision(_) => "plot-decision",
             Self::Surface(_) => "plot-surface",
             Self::Frames(_) => "plot-frames",
             Self::Sensitivity { .. } => "plot-sensitivity",
@@ -2215,6 +2226,74 @@ fn vectors_figure(args: VectorsArgs) -> Result<(Figure, Option<PathBuf>)> {
 }
 
 /// The figure of `plot surface` and where it is written.
+/// How `plot decision` lays the candidates out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum DecisionViewArg {
+    /// Two objectives against each other (`--x`, `--y`; default: the first two).
+    Objectives,
+    /// Every objective against one decision (`--x`; default: the first).
+    Decisions,
+    /// A line per archive member over every objective, each scaled over the archive.
+    Parallel,
+}
+
+/// The arguments of `plot decision`.
+#[derive(Debug, Clone, clap::Args)]
+pub struct DecisionArgs {
+    /// A decision report, or the run bundle holding it.
+    source: PathBuf,
+    #[arg(long, value_enum, default_value_t = DecisionViewArg::Objectives)]
+    view: DecisionViewArg,
+    /// `--view objectives`: the objective on x. `--view decisions`: the decision on x (`dose`, or
+    /// `dose[1]` for the second value of a banded one).
+    #[arg(long)]
+    x: Option<String>,
+    /// `--view objectives`: the objective on y.
+    #[arg(long)]
+    y: Option<String>,
+    #[arg(long)]
+    output: Option<PathBuf>,
+}
+
+fn decision_figure(args: &DecisionArgs) -> Result<Figure> {
+    use plot::decision::{decision_figure, DecisionView};
+    let read = read_source(&args.source, &["decision_report"], "decision report")?;
+    let report: mantra_api::design::DecisionReport = serde_json::from_slice(&read.bytes)
+        .with_context(|| format!("{} is not a decision report", args.source.display()))?;
+    let objective = |k: usize| {
+        report
+            .pareto
+            .as_ref()
+            .and_then(|p| p.objectives.get(k))
+            .map(|o| o.criterion.clone())
+            .unwrap_or_default()
+    };
+    if args.y.is_some() && args.view != DecisionViewArg::Objectives {
+        bail!("--y names the second objective of `--view objectives`");
+    }
+    let view = match args.view {
+        DecisionViewArg::Objectives => DecisionView::Objectives {
+            x: args.x.clone().unwrap_or_else(|| objective(0)),
+            y: args.y.clone().unwrap_or_else(|| objective(1)),
+        },
+        DecisionViewArg::Decisions => DecisionView::Decisions {
+            coordinate: args.x.clone().unwrap_or_else(|| {
+                report
+                    .request
+                    .decisions
+                    .first()
+                    .map(|d| d.id.clone())
+                    .unwrap_or_default()
+            }),
+        },
+        DecisionViewArg::Parallel if args.x.is_some() => {
+            bail!("`--view parallel` draws every objective: it takes no --x")
+        }
+        DecisionViewArg::Parallel => DecisionView::Parallel,
+    };
+    decision_figure("decision candidates", &report, &view).map_err(|m| anyhow!(m))
+}
+
 fn surface_figure(args: SurfaceArgs) -> Result<(Figure, Option<PathBuf>)> {
     use plot::surface::{surface, SurfaceRequest};
     use plot::surface_sources as sources;
@@ -3393,6 +3472,10 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
         PlotCommand::FremVariability(args) => covariates::run_variability(ctx, args)?,
         PlotCommand::CovariateSearch(args) => covariates::run_search(ctx, args)?,
         PlotCommand::CovariateCorrelation(args) => covariates::run_correlation(ctx, args)?,
+        PlotCommand::Decision(args) => {
+            let figure = decision_figure(&args)?;
+            write_figure(ctx, &figure, args.output.as_deref())?;
+        }
         PlotCommand::Vectors(args) => {
             let (figure, output) = vectors_figure(args)?;
             write_figure(ctx, &figure, output.as_deref())?;
@@ -3669,6 +3752,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             unit,
             y_scale,
             view,
+            percentiles,
             against,
             labels,
             grouping,
@@ -3710,10 +3794,16 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                      proportion that is zero wherever nothing is censored, so it takes no log axis"
                 );
             }
-            if schema != derived::DERIVED_METRIC_VPC_SUMMARY_SCHEMA && view.is_some() {
+            let derived_metric = derived::is_summary_schema(&schema);
+            if !derived_metric && view.is_some() {
                 bail!("--view names a view of a derived-metric check; this summary is {schema}");
             }
-            if schema == derived::DERIVED_METRIC_VPC_SUMMARY_SCHEMA {
+            if !derived_metric && percentiles {
+                bail!(
+                    "--percentiles draws a comparison view of a derived-metric check; this summary is {schema}"
+                );
+            }
+            if derived_metric {
                 if points || censored_fraction || unit.is_some() {
                     bail!("--points, --censored-fraction and --unit draw a continuous VPC; this summary is {schema}");
                 }
@@ -3723,8 +3813,12 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                     })?;
                 let index = plot::vpc_derived::view_index(&summary, view.as_deref())
                     .map_err(anyhow::Error::msg)?;
-                let mut figure = plot::vpc_derived::derived_figure(&summary, index, layout)
-                    .map_err(anyhow::Error::msg)?;
+                let mut figure = if percentiles {
+                    plot::vpc_derived::comparison_percentiles_figure(&summary, index)
+                } else {
+                    plot::vpc_derived::derived_figure(&summary, index, layout)
+                }
+                .map_err(anyhow::Error::msg)?;
                 stamp_source(&mut figure, &read);
                 write_figure(ctx, &figure, output.as_deref())?;
                 return Ok(Exit::Success);

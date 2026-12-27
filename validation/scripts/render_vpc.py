@@ -310,6 +310,12 @@ def derived_blocks(root):
         ["Simulations", f"{r['simulation']['replicates']} replicates (seed {r['simulation']['seed']}) per check"],
         ["Values compared with the oracle", f"{sum(c['compared'] for c in r['checks']):,} across {len(r['checks'])} checks"],
         [f"Disagreements beyond a relative {r['tolerance']:.0e}", str(sum(c["mismatch_count"] for c in r["checks"]))],
+        ["Cmax by the comparison view and by `mantra nca-check` on the same records",
+         f"{r['nca_agreement']['compared']} values over {r['nca_agreement']['subjects']} subjects, "
+         f"{r['nca_agreement']['mismatch_count']} not equal bit for bit"],
+        ["Cmax 90th percentile: median of the replicates' own, and of the replicates pooled",
+         f"{r['nca_agreement']['p90_of_each_replicate_then_median']:.4g} and "
+         f"{r['nca_agreement']['p90_of_the_pooled_values']:.4g} mg/L"],
         ["Requests refused by name", f"{sum(x['refused'] and x['phrase_found'] for x in r['refusals'])} of {len(r['refusals'])}"],
         ["MANTRA revision", describe(r)],
     ]

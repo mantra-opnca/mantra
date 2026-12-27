@@ -1952,6 +1952,7 @@ pub(crate) fn occasion_aware_observation_gradient_hessian_and_period(
     over(CarrierChoice::ByWidth).or_else(|error| {
         crate::log_space::structured_rerun(
             model,
+            generic_ode_solver,
             || {
                 simulate_subject_occasion_aware_with_period(
                     model,
@@ -2325,6 +2326,7 @@ pub fn occasion_aware_joint_observation_term_and_period(
     over(CarrierChoice::ByWidth).or_else(|error| {
         crate::log_space::structured_rerun(
             model,
+            generic_ode_solver,
             || {
                 simulate_subject_occasion_aware_with_period(
                     model,
@@ -2459,7 +2461,7 @@ not support a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)
             .filter(|b| b.endpoint == endpoint_idx)
             .collect();
         let residual = if bindings.is_empty() {
-            endpoint.residual.clone()
+            std::borrow::Cow::Borrowed(&endpoint.residual)
         } else {
             model.resolved_endpoint_residual_occasion_aware(
                 endpoint_idx,
@@ -2713,6 +2715,7 @@ pub(crate) fn occasion_aware_with_group_joint_observation_terms(
     over(CarrierChoice::ByWidth).or_else(|error| {
         crate::log_space::structured_rerun(
             model,
+            generic_ode_solver,
             || {
                 simulate_subject_occasion_aware_with_period_and_group(
                     model,
@@ -2872,7 +2875,7 @@ yet"
             .filter(|b| b.endpoint == endpoint_idx)
             .collect();
         let residual = if bindings.is_empty() {
-            endpoint.residual.clone()
+            std::borrow::Cow::Borrowed(&endpoint.residual)
         } else {
             model.resolved_endpoint_residual_occasion_aware(
                 endpoint_idx,

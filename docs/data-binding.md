@@ -304,7 +304,9 @@ caller to this standalone artifact.
 
 A `reset` state action (issue #105; `docs/model-ir.md`) can be authored directly in a
 `mantra.events/v1alpha5` document, but CSV binding does not lower a `RESET` column: `RESET` stays an
-unsupported semantic column and is rejected rather than interpreted.
+unsupported semantic column and is rejected rather than interpreted. What a reset or a
+steady-state dose from another tool's dataset would have to mean first, and which readings stay
+refused, is `docs/reset-steady-state-conventions.md`.
 
 ### FREM covariates (issue #212)
 

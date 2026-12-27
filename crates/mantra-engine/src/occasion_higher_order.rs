@@ -67,6 +67,7 @@ pub fn occasion_aware_joint_higher_order_observation(
         // `f64`'s range read by a logarithm is refused naming the issue.
         crate::log_space::refused_on_a_pass_not_built(
             model,
+            generic_ode_solver,
             || {
                 crate::occasion_execution::simulate_subject_occasion_aware(
                     model,

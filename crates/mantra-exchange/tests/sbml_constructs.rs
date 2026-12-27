@@ -381,9 +381,9 @@ fn every_document_construct_outside_the_subset_is_refused_by_name() {
         (
             base.replace(
                 r#"<species id="A""#,
-                r#"<species conversionFactor="k" id="A""#,
+                r#"<species conversionFactor="A" id="A""#,
             ),
-            "species `A` declares a conversion factor",
+            "the conversion factor `A` is not a constant parameter",
         ),
         (
             base.replace(r#"compartment="V" initialAmount"#, "initialAmount"),
@@ -421,10 +421,10 @@ fn every_document_construct_outside_the_subset_is_refused_by_name() {
                 reference,
                 &format!(
                     r#"<speciesReference species="A"><stoichiometryMath>{}</stoichiometryMath></speciesReference>"#,
-                    wrap("<cn>1</cn>")
+                    wrap("<ci>nothing</ci>")
                 ),
             ),
-            "a variable stoichiometry of `A`",
+            "the stoichiometry of `A`: math reads `nothing`",
         ),
         (
             base.replace(reference, r#"<speciesReference species="A" constant="true"/>"#),
@@ -610,6 +610,129 @@ fn constraints_optional_packages_boundary_reactions_and_initial_assignments_are_
     let plan = compile(&imported.package);
     let at = predicted(&plan, "A_concentration", &[2.0])[0];
     assert!((at - 4.0 * math::exp(-0.5) / 2.0).abs() < 1e-6, "{at}");
+}
+
+/// `A -> B` with the attributes and the stoichiometry elements given.
+fn conversion(model: &str, b: &str, reactant: &str, product: &str, extra: &str) -> String {
+    let species = |id: &str, amount: f64, attributes: &str| {
+        format!(
+            r#"<species id="{id}" compartment="V" initialAmount="{amount}" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false" {attributes}/>"#
+        )
+    };
+    document_with(
+        &format!(r#"timeUnits="second" {model}"#),
+        &format!(
+            r#"<listOfCompartments><compartment id="V" size="2" constant="false"/></listOfCompartments>
+    <listOfSpecies>{}{}</listOfSpecies>
+    <listOfParameters>
+      <parameter id="k" value="0.25" constant="true"/>
+      <parameter id="f" value="3" constant="true"/>
+      <parameter id="g" value="0.5" constant="true"/>
+    </listOfParameters>
+    {extra}
+    <listOfReactions>
+      <reaction id="J" reversible="false">
+        <listOfReactants><speciesReference species="A" {reactant}/></listOfReactants>
+        <listOfProducts><speciesReference species="B" {product}/></listOfProducts>
+        <kineticLaw>{}</kineticLaw>
+      </reaction>
+    </listOfReactions>"#,
+            species("A", 4.0, ""),
+            species("B", 1.0, b),
+            wrap("<apply><times/><ci>k</ci><ci>A</ci></apply>")
+        ),
+    )
+}
+
+/// `mantra`'s A and B at 0, 1 and 3 hours against `closed(t)`. The model's second is read in the
+/// events' hours, so a rate per second is 3600 times as fast; the rates here are declared per hour
+/// by `--time-unit`.
+fn holds(text: &str, closed: impl Fn(f64) -> (f64, f64)) -> Value {
+    let request = SbmlImportRequest {
+        time_unit: Some("h".into()),
+        ..lossy(&["A", "B"])
+    };
+    let imported = import_sbml(text, &request).unwrap_or_else(|e| panic!("{e}"));
+    let plan = compile(&imported.package);
+    let times = [0.0, 1.0, 3.0];
+    let (a, b) = (predicted(&plan, "A", &times), predicted(&plan, "B", &times));
+    for (i, t) in times.iter().enumerate() {
+        let (ca, cb) = closed(*t);
+        assert!((a[i] - ca).abs() < 1e-5, "A at {t}: {} against {ca}", a[i]);
+        assert!((b[i] - cb).abs() < 1e-5, "B at {t}: {} against {cb}", b[i]);
+    }
+    imported.package["scientific_model"]["components"][0]["reactions"].clone()
+}
+
+/// The model's factor converts what the reaction takes from A, and B's own factor replaces it
+/// (issue #479): `A' = -f k A`, `B' = g k A`. A compartment declared not constant that nothing
+/// changes keeps its size.
+#[test]
+fn conversion_factors_scale_each_species_change_and_a_species_own_factor_wins() {
+    let one = r#"stoichiometry="1" constant="true""#;
+    let both = holds(
+        &conversion(
+            r#"conversionFactor="f""#,
+            r#"conversionFactor="g""#,
+            one,
+            one,
+            "",
+        ),
+        |t| {
+            let left = math::exp(-0.75 * t);
+            (4.0 * left, 1.0 + 4.0 * (1.0 - left) * 0.5 / 3.0)
+        },
+    );
+    assert_eq!(both.as_array().unwrap().len(), 2, "{both:#}");
+    // One factor for every species keeps one reaction, and the factor stays a parameter.
+    let shared = holds(
+        &conversion(r#"conversionFactor="f""#, "", one, one, ""),
+        |t| {
+            let left = math::exp(-0.75 * t);
+            (4.0 * left, 1.0 + 4.0 * (1.0 - left))
+        },
+    );
+    assert_eq!(shared.as_array().unwrap().len(), 1, "{shared:#}");
+    assert!(shared.to_string().contains(r#""id":"f""#), "{shared:#}");
+}
+
+/// A stoichiometry an initial assignment computes, `n = 3 g = 1.5`, and one a rule sets to A's
+/// amount (issue #479): `A' = -n k A`, `B' = A k A`.
+#[test]
+fn assigned_stoichiometries_multiply_the_rate() {
+    let extra = format!(
+        r#"<listOfInitialAssignments><initialAssignment symbol="n">{}</initialAssignment></listOfInitialAssignments>
+    <listOfRules><assignmentRule variable="m">{}</assignmentRule></listOfRules>"#,
+        wrap("<apply><times/><cn>3</cn><ci>g</ci></apply>"),
+        wrap("<ci>A</ci>")
+    );
+    let text = conversion(
+        "",
+        "",
+        r#"id="n" constant="true""#,
+        r#"id="m" stoichiometry="7" constant="false""#,
+        &extra,
+    );
+    holds(&text, |t| {
+        let c = 1.5 * 0.25;
+        (
+            4.0 * math::exp(-c * t),
+            1.0 + 0.25 * 16.0 * (1.0 - math::exp(-2.0 * c * t)) / (2.0 * c),
+        )
+    });
+    // One nothing sets is the number declared, constant or not.
+    let text = conversion(
+        "",
+        "",
+        r#"id="n" stoichiometry="2" constant="false""#,
+        r#"stoichiometry="1" constant="true""#,
+        "",
+    );
+    let reactions = holds(&text, |t| {
+        let left = math::exp(-0.5 * t);
+        (4.0 * left, 1.0 + 2.0 * (1.0 - left))
+    });
+    assert_eq!(reactions[0]["stoichiometry"], json!({"A": -2.0, "B": 1.0}));
 }
 
 #[test]

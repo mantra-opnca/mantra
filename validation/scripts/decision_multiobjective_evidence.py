@@ -4,8 +4,9 @@
 `python3 validation/scripts/decision_multiobjective_evidence.py .` runs the real `mantra design` CLI
 and checks each result against references written here with no MANTRA code: a brute-force dominance
 check of the Pareto front, a closed-form interval solution of the continuous lexicographic search, the
-closed-form inner optimum of every discrete-interval branch of a mixed search, and a brute-force
-search over cutpoints for the fitted-threshold search. Regenerates
+closed-form inner optimum of every discrete-interval branch of a mixed search, a brute-force
+search over cutpoints for the fitted-threshold search, and a dense closed-form front for the
+nondominated archive of a mixed `pareto_optimize` search (issue #350). Regenerates
 validation/decision_multiobjective/README.md. Exits non-zero on any disagreement.
 """
 import json
@@ -88,6 +89,141 @@ def md_table(header, rows):
     out = ["| " + " | ".join(header) + " |", "|" + "|".join("---" for _ in header) + "|"]
     out += ["| " + " | ".join(str(c) for c in row) + " |" for row in rows]
     return "\n".join(out)
+
+
+# Issue #350: the interval enumerated, the dose continuous, an exposure cap that removes the highest doses.
+TAUS = [6.0, 8.0, 12.0, 18.0]
+DOSE_BOX = (1.0, 300.0)
+CAP = 45.0
+SEARCH_SEED = 20261226
+FRESH_SEEDS = [11, 22, 33, 44, 55, 66, 77, 88]
+
+
+def archive_costs(tau, dose):
+    """Closed form: the two groups' losses over 0-24 h and the highest child's AUC over 0-12 h."""
+    auc = lambda t, w: dose * (cum_auc(t, w) + cum_auc(t - tau, w))
+    loss = lambda level: math.sqrt(sum(math.log(auc(24.0, w) / T40) ** 2 for w, g in zip(WTS, GROUP) if g == level) / 6)
+    return loss("LIGHT"), loss("HEAVY"), max(auc(12.0, w) for w in WTS)
+
+
+def archive_request(population=None):
+    losses = [group_loss("light", "LIGHT", 1), group_loss("heavy", "HEAVY", 2)]
+    for c in losses:
+        c["statistic"].update(metric=metric("integral", 24.0), target=T40)
+    cap = {"id": "highest_auc12", "role": "hard_constraint", "relation": "<=", "bound": CAP,
+           "statistic": {"kind": "metric_summary", "summary": "maximum", "metric": metric("integral", 12.0)}}
+    strategy = {"kind": "pareto_optimize",
+                "algorithm": {"kind": "epsilon_constraint", "primary_objective": "light", "caps_per_objective": 12}}
+    r = request([{"id": "interval", "kind": "dose_interval", "selector": {"kind": "all_doses"},
+                  "domain": {"kind": "discrete", "values": TAUS}, "unit": "h"},
+                 dose_decision({"kind": "continuous", "lower": DOSE_BOX[0], "upper": DOSE_BOX[1], "initial": 30.0})],
+                losses + [cap], strategy, {"kind": "pareto"})
+    if population:
+        r["population"] = {"kind": "population", "draws": population, "seed": SEARCH_SEED}
+        # A cap on the highest of many random children is not a design rule: the mean stands in for it.
+        cap["statistic"]["summary"] = "mean"
+        strategy["verification"] = {"seeds": FRESH_SEEDS}
+        strategy["selection"] = {"kind": "weights", "weights": {"light": 1.0, "heavy": 1.0}}
+    return r
+
+
+def archive_section(root, failures):
+    """The archive of a mixed search against a dense closed form, then its fresh draws."""
+    rep = run(root, "pareto_archive", archive_request())
+    search, cands = rep["pareto_search"], rep["candidates"]
+    point = lambda c: (c["assignment"]["interval"][0], c["assignment"]["dose"][0])
+    archive = [cands[i] for i in rep["selection"]["front"]]
+    got = [archive_costs(*point(c)) for c in archive]
+    # The report's own numbers, and the constraint, at every member.
+    value_gap = max(abs(g[k] - c["cost_vector"][k]) for g, c in zip(got, archive) for k in (0, 1))
+    cap_ok = all(g[2] <= CAP * (1 + 1e-9) for g in got)
+    n = 4000
+    lo, hi = (math.log(x) for x in DOSE_BOX)
+    dense = [(tau, d, *archive_costs(tau, d)) for tau in TAUS
+             for d in (math.exp(lo + (hi - lo) * k / n) for k in range(n + 1))]
+    feasible = sorted((r for r in dense if r[4] <= CAP), key=lambda r: (r[2], r[3]))
+    front, best = [], math.inf
+    for r in feasible:
+        if r[3] < best:
+            front.append(r)
+            best = r[3]
+    # How far inside the dense front's dominated region a member is, and how far the archive leaves
+    # the dense front uncovered, both in the objectives' own units.
+    behind = max(max(min(g[0] - f[2], g[1] - f[3]) for f in front) for g in got)
+    uncovered = max(min(max(g[0] - f[2], g[1] - f[3]) for g in got) for f in front)
+    converged = search["counts"]["subproblems_converged"], search["counts"]["subproblems"]
+    ok = value_gap < 1e-7 and cap_ok and behind < 1e-5 and uncovered < 0.05
+    if not ok:
+        failures.append(f"archive: value gap {value_gap}, cap {cap_ok}, behind {behind}, uncovered {uncovered}")
+
+    pop = run(root, "pareto_archive_population", archive_request(200))
+    ps = pop["pareto_search"]
+    members = pop["selection"]["front"]
+    sets = ps["verification"]["sets"]
+    if any([m["candidate"] for m in s["members"]] != members for s in sets):
+        failures.append("a fresh-draw set left out an archive member")
+    rows = [[s["seed"], len(s["members"]), s["failed"], s["infeasible"], s["dominance_reversals"],
+             f"{max((m.get('regret') or 0.0) for m in s['members']):.2g}"] for s in sets]
+
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.6))
+    ax = axes[0]
+    ax.plot([f[2] for f in front], [f[3] for f in front], color=style.TEXT_MUTED, lw=4, alpha=0.5,
+            label="closed form, dense")
+    ax.scatter([g[0] for g in got], [g[1] for g in got], color=style.TEAL, s=26, zorder=3,
+               label=f"archive ({len(got)} regimens)")
+    ax.set_title("Archive of a mixed search")
+    ax = axes[1]
+    cost = {m: pop["candidates"][m]["cost_vector"] for m in members}
+    for k, s in enumerate(sets):
+        kept = [m for m in s["members"] if m["costs"]]
+        ax.scatter([m["costs"][0] for m in kept], [m["costs"][1] for m in kept], color=style.TEXT_MUTED, s=8, alpha=0.6,
+                   label=f"each of {len(sets)} fresh populations" if k == 0 else None)
+    ax.scatter([cost[m][0] for m in members], [cost[m][1] for m in members], color=style.TEAL, s=26, zorder=3,
+               label="search population")
+    ax.set_title("The same regimens on fresh draws")
+    for ax in axes:
+        ax.set_xlabel("LIGHT group: RMSE of log(AUC/target)")
+        ax.set_ylabel("HEAVY group: RMSE of log(AUC/target)")
+        ax.grid(True)
+        ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(root / "validation/decision_multiobjective/assets/pareto_archive.png", dpi=140)
+    plt.close(fig)
+
+    c = search["counts"]
+    intervals = sorted({point(a)[0] for a in archive})
+    return f"""
+## E. A nondominated archive over a continuous dose (issue #350)
+
+`strategy: pareto_optimize`: the interval ({', '.join(f'{t:g}' for t in TAUS)} h) is enumerated and the dose is
+continuous on {DOSE_BOX[0]:g}-{DOSE_BOX[1]:g} mg. The objectives are the two groups' losses over 0-24 h against {T40:g}, and
+no child's AUC(0-12) may exceed {CAP:g}. The reference is the closed form on {n + 1} doses at each interval,
+filtered by the cap and by dominance in the script.
+
+{md_table(["quantity", "value"], [
+    ["subproblems converged", f"{converged[0]} of {converged[1]}"],
+    ["candidates: attempted / failed / infeasible / repeated / dominated / nondominated",
+     f"{c['attempted']} / {c['failed']} / {c['evaluated'] - c['feasible']} / {c['duplicate']} / {c['dominated']} / {c['nondominated']}"],
+    ["intervals in the archive (h)", ', '.join(f'{t:g}' for t in intervals)],
+    ["largest difference of a reported loss from the closed form", f"{value_gap:.1e}"],
+    ["every member meets the cap", "yes" if cap_ok else "**NO**"],
+    ["furthest a member lies behind the dense front (loss units)", f"{max(behind, 0.0):.1e}"],
+    ["largest gap the archive leaves in the dense front (loss units)", f"{uncovered:.3f}"],
+    ["agrees", "yes" if ok else "**NO**"]])}
+
+A subproblem that did not converge is usually one whose cap no regimen of its interval meets
+together with the exposure cap. It is reported with its reason, and its last point is a candidate
+like any other.
+
+![nondominated archive](assets/pareto_archive.png)
+
+The right panel repeats the search over 200 population draws per child, with the cap on the mean,
+and scores the {len(members)} archive members again on {len(sets)} fresh populations. A *reversal* is a member that
+another member dominates on the fresh draws. Its regret is the share of the search's objective ranges by
+which that other member is better on every objective.
+
+{md_table(["seed", "members", "failed", "infeasible", "reversals", "largest regret"], rows)}
+"""
 
 
 def main(root):
@@ -208,6 +344,8 @@ def main(root):
     if not ok_d:
         failures.append(f"fitted cutpoints {st['cutpoints']} vs {best_edge}")
 
+    archive = archive_section(root, failures)
+
     readme = f"""# Multi-objective and mixed decisions (issue #66, stage 6)
 
 Generated by `just decision-multiobjective` (`validation/scripts/decision_multiobjective_evidence.py`).
@@ -255,7 +393,7 @@ A two-band weight policy whose cutpoint is searched over every admissible weight
 cutpoints with the closed-form inner optimum selects cutpoint {best_edge:g} kg (loss {best_total:.8g});
 MANTRA selects {st['cutpoints']} (loss {st['cost']:.8g}), band doses {[round(x, 5) for x in got_doses]}
 against {[round(x, 5) for x in want_doses]}: **{'agrees' if ok_d else 'DISAGREES'}**.
-"""
+{archive}"""
     (root / "validation/decision_multiobjective/README.md").write_bytes(readme.encode())
     if failures:
         print("\n".join(failures), file=sys.stderr)

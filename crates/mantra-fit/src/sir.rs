@@ -2389,6 +2389,8 @@ impl SirField for SingleLevelSir<'_> {
                 regularization: request.regularization.clone(),
                 draws: Some(draws),
                 d_ofv: Some(request.d_ofv.clone()),
+                // Its weights read the censored likelihood itself.
+                observation_limits: None,
                 network_weights: Default::default(),
             },
             runtime_policy: self.policy.clone(),
@@ -2422,6 +2424,7 @@ impl SirField for SingleLevelSir<'_> {
             },
             metric_spectrum: parts.spectrum,
             block_evaluations: parts.block_record,
+            observation_limits: None,
             posterior_local: None,
             conditional_on_network_weights: None,
             // The single-level entry point sets the fit's held request (issue #421).
@@ -2611,6 +2614,8 @@ impl SirField for OccasionSir<'_> {
                     regularization: request.regularization.clone(),
                     draws: Some(draws),
                     d_ofv: Some(request.d_ofv.clone()),
+                    // Its weights read the censored likelihood itself.
+                    observation_limits: None,
                 },
                 runtime_policy: self.policy.clone(),
                 fitted_point: parts.fitted_point,
@@ -2646,6 +2651,7 @@ impl SirField for OccasionSir<'_> {
                     d_ofv: Some(parts.d_ofv),
                 },
                 block_evaluations: parts.block_record,
+                observation_limits: None,
                 posterior_local: None,
             },
         )

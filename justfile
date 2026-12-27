@@ -1909,6 +1909,14 @@ library-on-bank-study:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_library_on_bank.py . --mode full
     python3 validation/scripts/render_library_on_bank.py . --mode full
 
+# Issue #378 (research, on demand): the complexity rule that also reads design points against the
+# rule that reads the subjects' rows alone, on issue #227's simulated populations and its propofol
+# example (fetched), every fit counted by stage; writes
+# validation/sindy_effect_functions/DESIGN_RULE.md.
+sindy-effect-design-rule:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/sindy_effect_design_rule.py . --mode full
+
 # Issue #227, the optional dynamic feasibility note (on demand; no production claim): weak-form and
 # implicit identification of a Michaelis-Menten right-hand side from sampled profiles, by NumPy
 # alone; writes validation/sindy_effect_functions/dynamic_note.md. About a minute.
@@ -2913,6 +2921,28 @@ omex-exchange:
 qsp-dynamics:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/qsp_dynamics.py .
+
+# The posterior and the Pareto archive of a QSP calibration (issue #450): simulation-based calibration
+# with a control that must fail, one sample against a grid quadrature under both gradients, and an
+# archive against a scipy front (validation/qsp_posterior/README.md); on demand.
+qsp-posterior:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/qsp_posterior.py . --mode full
+
+# Designs chosen with and without an assay's declared limit (issue #51): two schedules, limits that
+# put about 0, 10, 30 and 60% of the conventional design's records below them, three designs each,
+# simulated on common keys, censored and refitted (validation/censored_design/README.md); on demand.
+censored-design:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/censored_design.py . --mode full
+
+# What scores a prediction below a `generic_ode` solve's absolute tolerance (issue #454): every
+# method at four tolerances against Michaelis-Menten's exact solution, the substitution rules the
+# issue proposed, and the matrix exponential below `f64`'s range (validation/ode_resolution/README.md);
+# a few seconds after the build, on demand.
+ode-resolution:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/ode_resolution.py .
 
 # `mantra structural-identifiability` against an independent SymPy oracle (symbolic Lie
 # derivatives, rank over the rationals) and the literature's answers for textbook models (issue

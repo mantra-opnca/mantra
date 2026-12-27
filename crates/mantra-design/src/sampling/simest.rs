@@ -18,7 +18,7 @@
 
 use mantra_data::{compile_event_document, CanonicalEventDocument, EventKind};
 use mantra_engine::simulate::{simulate_subject_stochastic_record_keyed, SimulationConfig};
-use mantra_engine::KeyedRng;
+use mantra_engine::{KeyedRng, PredictionRecordState};
 use mantra_fit::population_prior::PopulationPriorDocument;
 use mantra_fit::uncertainty::{estimate_parameter_uncertainty, ParameterUncertaintyRequest};
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
@@ -152,7 +152,10 @@ fn perturb_times(
             .fold(f64::INFINITY, f64::min)
     };
     for record in out.records.iter_mut() {
-        if !matches!(record.event, EventKind::Observation { .. }) {
+        if !matches!(
+            record.event,
+            EventKind::Observation { .. } | EventKind::CensoredObservation { .. }
+        ) {
             continue;
         }
         let mut rng = KeyedRng::new(
@@ -465,35 +468,42 @@ pub(crate) fn simulate_and_estimate(
                             _ => record.endpoint.clone(),
                         };
                         let source_row = record.source_row;
-                        let value = match &mut record.event {
-                            EventKind::Observation { value } => value,
-                            EventKind::CovariateMeasurement {
-                                value: Some(value), ..
-                            } => value,
-                            _ => continue,
-                        };
-                        {
-                            let endpoint = truth.endpoint_index(endpoint.as_ref());
-                            match records
-                                .iter()
-                                .find(|s| {
-                                    s.source_row == source_row
-                                        && endpoint.as_ref().is_ok_and(|endpoint| {
-                                            truth
-                                                .endpoint_index(s.endpoint.as_ref())
-                                                .is_ok_and(|index| index == *endpoint)
-                                        })
+                        if !matches!(
+                            record.event,
+                            EventKind::Observation { .. }
+                                | EventKind::CensoredObservation { .. }
+                                | EventKind::CovariateMeasurement { value: Some(_), .. }
+                        ) {
+                            continue;
+                        }
+                        let endpoint = truth.endpoint_index(endpoint.as_ref());
+                        let simulated = records.iter().find(|s| {
+                            s.source_row == source_row
+                                && endpoint.as_ref().is_ok_and(|endpoint| {
+                                    truth
+                                        .endpoint_index(s.endpoint.as_ref())
+                                        .is_ok_and(|index| index == *endpoint)
                                 })
-                                .and_then(|s| s.simulated_observation)
-                            {
-                                Some(y) => *value = y,
-                                None => {
-                                    return fail(
-                                        ReplicateStatus::SimulationFailed,
-                                        "an observation was not simulated".into(),
-                                    )
-                                }
+                        });
+                        let Some((state, y)) = simulated
+                            .and_then(|s| Some((s.record_state, s.simulated_observation?)))
+                        else {
+                            return fail(
+                                ReplicateStatus::SimulationFailed,
+                                "an observation was not simulated".into(),
+                            );
+                        };
+                        match &mut record.event {
+                            EventKind::Observation { value }
+                            | EventKind::CovariateMeasurement {
+                                value: Some(value), ..
+                            } => *value = y,
+                            // A slot under a declared limit (issue #51) is reported as its value,
+                            // or stays the event below the limit it carries.
+                            event if state == PredictionRecordState::Observed => {
+                                *event = EventKind::Observation { value: y }
                             }
+                            _ => {}
                         }
                     }
                 }

@@ -111,7 +111,40 @@ pub(crate) fn read_posterior_draws(path: &Path) -> Result<ReadSample> {
     sample_at(None, path)
 }
 
+/// The sample of a `mantra qsp posterior` result, where `path` is one.
+fn read_qsp_sample(path: &Path) -> Result<Option<(fit::PosteriorSampleResult, Vec<u8>)>> {
+    #[derive(serde::Deserialize)]
+    struct Versioned {
+        schema_version: Option<String>,
+    }
+    if path.is_dir() {
+        return Ok(None);
+    }
+    let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    let versioned: Option<Versioned> = serde_json::from_slice(&bytes).ok();
+    if versioned.and_then(|v| v.schema_version).as_deref()
+        != Some(mantra_api::qsp::posterior::QSP_POSTERIOR_RESULT_SCHEMA)
+    {
+        return Ok(None);
+    }
+    let result: mantra_api::qsp::posterior::QspPosteriorResult = serde_json::from_slice(&bytes)
+        .with_context(|| format!("parse {} as a QSP posterior result", path.display()))?;
+    Ok(Some((result.sample, bytes)))
+}
+
 fn sample_at(source: Option<&ModelPackage>, path: &Path) -> Result<ReadSample> {
+    if let Some((sample, bytes)) = read_qsp_sample(path)? {
+        if source.is_some() {
+            bail!(
+                "{} is a sample of {}, a protocol's calibration with no population behind it; \
+                 this reader takes a population model's posterior sample (`mantra fit --optimizer \
+                 nuts` or `metropolis-gibbs`)",
+                path.display(),
+                sample.objective_name
+            );
+        }
+        return with_draws(sample, &bytes, path, None, None);
+    }
     let ReadStage {
         stage,
         bytes,
@@ -127,12 +160,22 @@ fn sample_at(source: Option<&ModelPackage>, path: &Path) -> Result<ReadSample> {
             stage.header.objective_name
         );
     };
-    let sample = *sample;
+    with_draws(*sample, &bytes, &stage_path, draws_path, bundle_id)
+}
+
+/// `sample` with its draws, its own or the artifact's, under the digest it records.
+fn with_draws(
+    sample: fit::PosteriorSampleResult,
+    bytes: &[u8],
+    stage_path: &Path,
+    draws_path: Option<PathBuf>,
+    bundle_id: Option<String>,
+) -> Result<ReadSample> {
     let text = match (&sample.draws, draws_path) {
         (Some(_), _) => None,
         (None, Some(path)) => Some(fs::read_to_string(&path)?),
         (None, None) => {
-            let path = beside(&stage_path, &sample.draws_artifact.filename).with_context(|| {
+            let path = beside(stage_path, &sample.draws_artifact.filename).with_context(|| {
                 format!(
                     "the posterior sample in {} moved its draws to their artifact, and none is \
                      beside it",
@@ -148,7 +191,7 @@ fn sample_at(source: Option<&ModelPackage>, path: &Path) -> Result<ReadSample> {
     Ok(ReadSample {
         sample,
         draws,
-        digest: mantra_api::plot::bytes_digest(&bytes),
+        digest: mantra_api::plot::bytes_digest(bytes),
         bundle_id,
     })
 }

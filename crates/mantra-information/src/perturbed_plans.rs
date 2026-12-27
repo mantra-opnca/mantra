@@ -356,7 +356,7 @@ mod tests {
         let step = 1.0e-4;
         let weight = |plan: &ExecutableModelPlan, row: usize| -> Result<f64> {
             crate::fisher_weight(
-                &plan.resolved_endpoint_residual(0, &eta, &[])?,
+                plan.resolved_endpoint_residual(0, &eta, &[])?.as_ref(),
                 predictions[row],
                 &mantra_model::RecordData::default(),
             )

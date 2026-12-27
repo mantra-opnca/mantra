@@ -18,7 +18,7 @@ pub mod predictive;
 pub mod result;
 pub mod target;
 
-pub use fit::{fit_posterior_sampling, POSTERIOR_DRAWS_FILENAME};
+pub use fit::{fit_posterior_sampling, sample_fixed_effects_posterior, POSTERIOR_DRAWS_FILENAME};
 pub use held_out::{
     held_out_density, HeldOutDensityReport, HeldOutDensityRequest, HeldOutParameters,
     HELD_OUT_DENSITY_REQUEST_SCHEMA, HELD_OUT_DENSITY_SCHEMA,

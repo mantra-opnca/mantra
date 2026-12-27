@@ -5,7 +5,7 @@
 #[path = "support/predictive.rs"]
 mod predictive;
 
-use mantra_plot::vpc_derived::{derived_figure, view_index};
+use mantra_plot::vpc_derived::{comparison_percentiles_figure, derived_figure, view_index};
 use mantra_plot::{ColorScale, Facet, GroupLayout, Qualification, Scale};
 use mantra_predictive_check::derived::DerivedMetricVpcSummary;
 use predictive::{geoms, has_note, json, layer_ids, load, numbers, renders, texts, typed};
@@ -385,4 +385,121 @@ fn a_distribution_view_draws_each_quantile_and_strata_are_panels() {
         &figure,
         "SEX = M: 52 subjects with a value, 8 without"
     ));
+}
+
+/// The frozen summary with a comparison view added: two strata, three replicates. In `low` the
+/// subjects' percentiles are 0.25, 0.95 and 1 and no value ties; in `high` one subject ties and
+/// one has no observed value.
+fn with_comparison() -> Value {
+    let mut raw = json("derived.json");
+    let subject = |id: &str, percentile: Option<f64>, tied: usize| match percentile {
+        Some(p) => json!({"subject": id, "placed": {"observed": 4.0, "defined_replicates": 3,
+            "tied_replicates": tied, "median": 4.0, "lower": 3.0, "upper": 5.0, "percentile": p}}),
+        None => json!({"subject": id, "placed": {"observed_undefined": "no_records",
+            "defined_replicates": 3, "tied_replicates": 0, "median": 4.0, "lower": 3.0,
+            "upper": 5.0, "percentile_undefined": "no observed value: no_records"}}),
+    };
+    let stratum = |name: &str,
+                   observed: f64,
+                   percentile: f64,
+                   subjects: Vec<Value>,
+                   defined: usize| {
+        let attempted = subjects.len();
+        json!({
+            "name": name,
+            "observed_attempted": attempted, "observed_defined": defined,
+            "observed_undefined": if defined < attempted { json!({"no_records": 1}) } else { json!({}) },
+            "simulated_attempted": 3 * attempted, "simulated_defined": 3 * attempted,
+            "simulated_undefined": {}, "simulated_defined_range": [attempted, attempted],
+            "statistics": [{
+                "statistic": {"kind": "quantile", "probability": 0.5},
+                "replicates": [{"replicate": 0, "value": 2.0}, {"replicate": 1, "value": 3.0},
+                               {"replicate": 2, "value": 4.0}],
+                "placed": {"observed": observed, "defined_replicates": 3, "tied_replicates": 0,
+                           "median": 3.0, "lower": 2.1, "upper": 3.9, "percentile": percentile}}],
+            "subjects": subjects,
+        })
+    };
+    let low = vec![
+        subject("1", Some(0.25), 0),
+        subject("2", Some(0.95), 0),
+        subject("3", Some(1.0), 0),
+    ];
+    let high = vec![subject("4", Some(0.5), 2), subject("5", None, 0)];
+    raw["schema_version"] = json!("mantra.derived-metric-vpc-summary/v1alpha2");
+    raw["replicates"] = json!(3);
+    raw["request"]["interval"] = json!(0.9);
+    raw["views"].as_array_mut().unwrap().push(json!({
+        "kind": "comparison", "name": "ranks", "metric": "cmax",
+        "strata": [stratum("low", 9.0, 1.0, low, 3), stratum("high", 3.5, 0.6666666666666666, high, 1)],
+    }));
+    raw
+}
+
+#[test]
+fn a_comparison_view_draws_each_statistics_replicates_and_the_observed_ones_place() {
+    let raw = with_comparison();
+    let index = view(&raw, "ranks");
+    let summary: DerivedMetricVpcSummary = typed(raw);
+    let figure = derived_figure(&summary, index, GroupLayout::Panels).unwrap();
+    renders(&figure);
+    assert_eq!(
+        numbers(&figure, "hist0", "count")
+            .iter()
+            .flatten()
+            .sum::<f64>(),
+        3.0
+    );
+    assert_eq!(numbers(&figure, "interval1", "lower"), [Some(2.1)]);
+    assert_eq!(numbers(&figure, "observed0", "x"), [Some(9.0)]);
+    assert_eq!(numbers(&figure, "observed1", "x"), [Some(3.5)]);
+    assert!(has_note(
+        &figure,
+        "low · p50: observed p50 above every one of 3 replicates"
+    ));
+    assert!(has_note(
+        &figure,
+        "high · p50: observed p50 at the 67th percentile of 3 replicates"
+    ));
+    assert!(has_note(
+        &figure,
+        "high: 1 of 2 observed subjects with a value"
+    ));
+}
+
+#[test]
+fn a_comparison_views_percentiles_drop_the_uniform_line_where_subjects_tie() {
+    let raw = with_comparison();
+    let index = view(&raw, "ranks");
+    let summary: DerivedMetricVpcSummary = typed(raw.clone());
+    let figure = comparison_percentiles_figure(&summary, index).unwrap();
+    renders(&figure);
+    // 0.25 in the third bin, 0.95 and 1 in the last, which holds its right edge.
+    let count = numbers(&figure, "hist0", "count");
+    assert_eq!(count.len(), 10);
+    assert_eq!((count[2], count[9]), (Some(1.0), Some(2.0)));
+    // Outside the central 90%: only the subject above every simulation.
+    assert!(has_note(
+        &figure,
+        "low: 3 subjects, 1 with a percentile outside the central 90%"
+    ));
+    assert!(has_note(
+        &figure,
+        "high: 1 subjects tie with simulated values"
+    ));
+    let uniform = |f: &mantra_plot::Figure| f.layers.iter().any(|l| l.name == "uniform");
+    assert!(!uniform(&figure));
+
+    // Without a tie the density a calibrated model gives is drawn.
+    let mut untied = raw;
+    untied["views"][index]["strata"][1]["subjects"][0]["placed"]["tied_replicates"] = json!(0);
+    let summary: DerivedMetricVpcSummary = typed(untied);
+    let figure = comparison_percentiles_figure(&summary, index).unwrap();
+    assert!(uniform(&figure));
+
+    // Another view compares no subject with itself.
+    let error = comparison_percentiles_figure(&summary, view(&json("derived.json"), "cmax"));
+    assert!(error
+        .unwrap_err()
+        .contains("only a comparison view has percentiles"));
 }

@@ -233,14 +233,9 @@ fn a_captured_subject_failure_stays_in_every_optimizers_report() {
     };
     let mut reported = 0;
     for (kind, _) in OPTIMIZERS {
-        let result = match fit_with_optimizer(kind, &plan, &population, &policy, &iterations(3)) {
-            Ok(result) => result,
-            // `JointSimultaneous` has no per-subject capture; it must fail, not drop the subject.
-            Err(error) => {
-                assert_eq!(kind, OptimizerKind::JointSimultaneous, "{kind:?}: {error}");
-                continue;
-            }
-        };
+        // `JointSimultaneous` captures too (issue #490).
+        let result = fit_with_optimizer(kind, &plan, &population, &policy, &iterations(3))
+            .unwrap_or_else(|error| panic!("{kind:?}: {error}"));
         let evaluation = &result.population_evaluation;
         assert_eq!(evaluation.total_subjects, 3, "{kind:?}");
         assert_eq!(evaluation.failed_subjects, 1, "{kind:?}");
@@ -248,7 +243,7 @@ fn a_captured_subject_failure_stays_in_every_optimizers_report() {
         assert_eq!(evaluation.failures.len(), 1, "{kind:?}");
         reported += 1;
     }
-    assert_eq!(reported, 7);
+    assert_eq!(reported, OPTIMIZERS.len());
 }
 
 /// What a trace entry carries is part of the public result: line-search optimizers report a step

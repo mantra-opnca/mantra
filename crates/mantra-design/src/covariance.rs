@@ -73,6 +73,7 @@ continuous optimum, not for a search over a finite set or a scan",
                         Strategy::Enumerate { .. } => "enumerate",
                         Strategy::OrderedBandDp(_) => "ordered_band_dp",
                         Strategy::Scan(_) => "scan",
+                        Strategy::ParetoOptimize(_) => "pareto_optimize",
                         Strategy::Optimize(_) => unreachable!(),
                     }
                 ));

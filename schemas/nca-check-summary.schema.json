@@ -784,7 +784,7 @@
       "type": "object"
     },
     "Statistic": {
-      "description": "A population statistic of a metric over the profiles.",
+      "description": "A statistic over the units of one side.",
       "oneOf": [
         {
           "additionalProperties": false,
@@ -794,6 +794,7 @@
               "type": "string"
             },
             "probability": {
+              "description": "In (0, 1).",
               "format": "double",
               "type": "number"
             }

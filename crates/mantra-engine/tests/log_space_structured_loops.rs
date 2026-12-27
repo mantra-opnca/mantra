@@ -35,6 +35,28 @@ fn solver() -> GenericOdeSolverPolicy {
 
 /// `effects` summed into `CL_i`'s exponent, each with its block.
 fn plan(effects: &[(&str, Value)]) -> ExecutableModelPlan {
+    compiled(package(effects))
+}
+
+/// The same model on the matrix exponential (issue #454): `Central` eliminated at `CL_i / V`,
+/// its amount observed, so a dose of `DOSE / V` ([`subject_dosed`]) gives the same rates.
+fn matrix_exponential_plan(effects: &[(&str, Value)]) -> ExecutableModelPlan {
+    let mut package = package(effects);
+    let model = &mut package["scientific_model"];
+    model["individual_parameters"].as_array_mut().unwrap().push(
+        json!({"id": "K_i", "unit": {"symbol": "1/h"}, "expression": {"op": "divide",
+            "numerator": {"op": "individual", "id": "CL_i"},
+            "denominator": {"op": "individual", "id": "V_i"}}}),
+    );
+    model["components"][0] = json!({"kind": "matrix_exponential", "id": "PK",
+        "compartments": ["Central"], "transfers": [],
+        "eliminations": [{"compartment": "Central", "rate": "K_i"}],
+        "dose_compartment": "Central"});
+    model["endpoints"][0]["prediction"] = json!({"compartment": {"id": "Central"}});
+    compiled(package)
+}
+
+fn package(effects: &[(&str, Value)]) -> Value {
     let blocks: Vec<Value> = effects
         .iter()
         .map(|(id, level)| {
@@ -53,7 +75,7 @@ fn plan(effects: &[(&str, Value)]) -> ExecutableModelPlan {
             Some(sum) => json!({"op": "add", "args": [sum, effect]}),
         })
     });
-    let package = json!({
+    json!({
         "schema_version": "mantra.model-package/v1alpha5",
         "scientific_model": {
             "id": "issue-357-structured",
@@ -73,7 +95,10 @@ fn plan(effects: &[(&str, Value)]) -> ExecutableModelPlan {
                 "likelihood": {"kind": "poisson"}}]
         },
         "data_bindings": [], "capability_requirements": [], "extensions": {}
-    });
+    })
+}
+
+fn compiled(package: Value) -> ExecutableModelPlan {
     load_model_package(&serde_json::to_vec(&package).unwrap())
         .unwrap()
         .package
@@ -99,6 +124,10 @@ fn record(time: f64, order: i64, row: usize, rest: Value) -> Value {
 }
 
 fn subject() -> SubjectEvents {
+    subject_dosed(DOSE)
+}
+
+fn subject_dosed(dose: f64) -> SubjectEvents {
     let document = json!({
         "schema_version": "mantra.events/v1alpha5",
         "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
@@ -106,9 +135,9 @@ fn subject() -> SubjectEvents {
                         "missingness": {"policy": "forbidden"}}],
         "records": [
             record(0.0, 0, 0, json!({"kind": "covariate_value", "covariate": "SITE", "value": "S0"})),
-            record(0.0, 1, 1, json!({"kind": "dose", "administration": "iv", "amount": DOSE})),
+            record(0.0, 1, 1, json!({"kind": "dose", "administration": "iv", "amount": dose})),
             record(8.0, 0, 2, json!({"kind": "observation", "value": COUNTS[0]})),
-            record(12.0, 0, 3, json!({"kind": "dose", "administration": "iv", "amount": DOSE})),
+            record(12.0, 0, 3, json!({"kind": "dose", "administration": "iv", "amount": dose})),
             record(20.0, 0, 4, json!({"kind": "observation", "value": COUNTS[1]})),
         ]
     });
@@ -198,8 +227,16 @@ fn underflowing() -> f64 {
 
 #[test]
 fn the_occasion_pass_scores_a_prediction_below_the_range() {
-    let plan = plan(&[("ETA", Value::Null), ("KAPPA", occasion_level())]);
-    let subject = subject();
+    let effects = [("ETA", Value::Null), ("KAPPA", occasion_level())];
+    occasion_pass_is_the_closed_form(plan(&effects), subject(), "occasion");
+    occasion_pass_is_the_closed_form(
+        matrix_exponential_plan(&effects),
+        subject_dosed(DOSE / V),
+        "occasion, matrix exponential",
+    );
+}
+
+fn occasion_pass_is_the_closed_form(plan: ExecutableModelPlan, subject: SubjectEvents, what: &str) {
     let rule = plan
         .occasion_block
         .as_ref()
@@ -225,14 +262,18 @@ fn the_occasion_pass_scores_a_prediction_below_the_range() {
         term,
         (latent[0] + latent[1], latent[0] + latent[2]),
         &[[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]],
-        "occasion",
+        what,
     );
 }
 
 #[test]
 fn the_group_pass_scores_a_prediction_below_the_range() {
-    let plan = plan(&[("ETA", Value::Null), ("SITE_EFFECT", group_level())]);
-    let subject = subject();
+    let effects = [("ETA", Value::Null), ("SITE_EFFECT", group_level())];
+    group_pass_is_the_closed_form(plan(&effects), subject());
+    group_pass_is_the_closed_form(matrix_exponential_plan(&effects), subject_dosed(DOSE / V));
+}
+
+fn group_pass_is_the_closed_form(plan: ExecutableModelPlan, subject: SubjectEvents) {
     let (eta, group) = (0.1, underflowing() - 0.1);
     let predictions =
         simulate_subject_with_group(&plan, &subject, &[eta], &[group], solver()).unwrap();

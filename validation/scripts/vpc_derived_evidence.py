@@ -13,7 +13,9 @@ The checks declare their series and metrics in the derived-metric vocabulary
 (`docs/derived-metrics.md`): the biomarker's change and percent change from its pre-dose visit, a
 sustained fall of 25%, a responder at 8 h, the first grade of 3 or more, the first episode of a
 concentration of at least 3 mg/L under hysteresis and a minimum dwell, the maximum concentration, the
-time above 2 mg/L and the number of grade episodes; the dropout ends follow-up and competes. An
+time above 2 mg/L and the number of grade episodes; the dropout ends follow-up and competes. The
+last three are also compared by `comparison` views (issue #486): each subject among its own
+simulations and each statistic among the replicates', and Cmax by `mantra nca-check` too. An
 independent pure-Python oracle computes every metric of every observed subject and of the same
 subject in each replicate from the event documents and simulation reports alone, written from the
 documented rules, then every view: the change from baseline as a VPC of its quantiles, cumulative
@@ -197,6 +199,34 @@ VIEWS = {
     "grade_episodes": {"kind": "distribution", "name": "grade_episodes", "metric": "grade_episodes",
                        "quantiles": [0.5, 0.9]},
 }
+
+# Issue #486: each subject's number among its own simulations, each statistic among the replicates'.
+COMPARISON_STATISTICS = [{"kind": "quantile", "probability": 0.1}, {"kind": "quantile", "probability": 0.5},
+                         {"kind": "quantile", "probability": 0.9}, {"kind": "mean"}]
+COMPARISONS = [
+    {"kind": "comparison", "name": "cmax_ranks", "metric": "cmax",
+     "statistics": COMPARISON_STATISTICS + [{"kind": "geometric_mean"}], "minimum_subjects": 5},
+    {"kind": "comparison", "name": "time_above_2_ranks", "metric": "time_above_2",
+     "statistics": COMPARISON_STATISTICS + [{"kind": "geometric_mean"}], "minimum_subjects": 5},
+    {"kind": "comparison", "name": "grade_episode_ranks", "metric": "grade_episodes",
+     "statistics": COMPARISON_STATISTICS, "minimum_subjects": 5}]
+
+
+def comparison_request(**overrides):
+    return derived_request([], schema_version="mantra.derived-metric-vpc-request/v1alpha3", views=COMPARISONS,
+                           **overrides)
+
+
+def nca_request():
+    """The comparison of Cmax by `mantra nca-check` under the rules the derived check's `cmax` reads:
+    one dose, every later record, a value below the limit no value."""
+    return {"schema_version": "mantra.nca-check-request/v1alpha1", "endpoint": "CP", "time": "actual",
+            "profiles": {"doses": "first", "end": {"kind": "last_record"}},
+            "metrics": [{"metric": "cmax", "provider": "mantra"}], "integration": "linear_trapezoid",
+            "blq": {"predose": "exclude", "postdose": "exclude", "terminal": "exclude"},
+            "simulated_lloq": LLOQ, "iv_bolus_c0": "none", "statistics": COMPARISONS[0]["statistics"],
+            "quantile_type": "type7", "interval": 0.9, "minimum_profiles": 5,
+            "design_assumptions": "visits as recorded", "failure_policy": "keep_in_denominator"}
 
 
 def derived_request(names, **overrides):
@@ -761,6 +791,47 @@ def oracle(doc, sim, req):
                 out[name] = {"values": len(vals), "without_value": without,
                              "quantiles": [cmp(q7(vals, p), reps_[i]) for i, p in enumerate(view["quantiles"])]}
             views[view["name"]] = out
+        elif view["kind"] == "comparison":
+            kind = specs_of(req)[view["metric"]][1]["kind"]
+
+            def of(side):
+                return None if side is None else number(side["metrics"][view["metric"]], kind)
+
+            def among(observed, values):
+                """`values` one a replicate, `None` where it has none."""
+                have = [v for v in values if v is not None]
+                below, tied = sum(v < observed for v in have) if observed is not None else 0, have.count(observed)
+                rank = (below + tied / 2) / len(have) if observed is not None and have else None
+                return dict(cmp(observed, have), tied=tied, percentile=rank)
+
+            def reduce(values, how):
+                have = [v for v in values if v is not None]
+                if len(have) < view["minimum_subjects"]:
+                    return None
+                if how["kind"] == "quantile":
+                    return q7(have, how["probability"])
+                if how["kind"] == "mean":
+                    return math.fsum(have) / len(have)
+                if min(have) <= 0:
+                    return None
+                return math.exp(math.fsum(math.log(v) for v in have) / len(have))
+            out = {}
+            for name in names:
+                members = [s for s in subjects if name_of[s] == name]
+                mine = [of(obs[s]) for s in members]
+                table = [[of(rep_sides[s]) for s in members] for rep_sides in sims]
+                counts = [sum(v is not None for v in row) for row in table]
+                statistics = []
+                for how in view["statistics"]:
+                    per = [reduce(row, how) for row in table]
+                    statistics.append(dict(among(reduce(mine, how), per), replicates=per))
+                out[name] = {
+                    "attempted": len(members), "defined": sum(v is not None for v in mine),
+                    "simulated_defined": sum(counts), "range": [min(counts), max(counts)],
+                    "absent": sum(rep_sides[s] is None for rep_sides in sims for s in members),
+                    "statistics": statistics,
+                    "subjects": {s: among(mine[i], [row[i] for row in table]) for i, s in enumerate(members)}}
+            views[view["name"]] = out
         else:
             out = {}
             for name in names:
@@ -958,6 +1029,35 @@ def compare_derived(summary, expected):
                 c(f"{name} {s['name']} without", s["without_value"], es["without_value"])
                 for q, eq in zip(s["quantiles"], es["quantiles"]):
                     c.stat(f"{name} {s['name']} p{q['p']}", q, eq)
+        elif view["kind"] == "comparison":
+            c(f"{name} strata", sorted(s["name"] for s in view["strata"]), sorted(e))
+            for s in view["strata"]:
+                es, where = e[s["name"]], f"{name} {s['name']}"
+                reps = len(es["statistics"][0]["replicates"])
+                c(f"{where} attempted", s["observed_attempted"], es["attempted"])
+                c(f"{where} defined", s["observed_defined"], es["defined"])
+                c(f"{where} undefined", sum(s["observed_undefined"].values()), es["attempted"] - es["defined"])
+                c(f"{where} simulated attempted", s["simulated_attempted"], es["attempted"] * reps)
+                c(f"{where} simulated defined", s["simulated_defined"], es["simulated_defined"])
+                c(f"{where} simulated undefined", sum(s["simulated_undefined"].values()),
+                  es["attempted"] * reps - es["simulated_defined"])
+                c(f"{where} simulated absent", s["simulated_undefined"].get("simulation_absent", 0), es["absent"])
+                c(f"{where} defined range", s["simulated_defined_range"], es["range"])
+                pairs = [(f"{where} {t['statistic']}", t["placed"], et)
+                         for t, et in zip(s["statistics"], es["statistics"])]
+                pairs += [(f"{where} {u['subject']}", u["placed"], es["subjects"][u["subject"]])
+                          for u in s["subjects"]]
+                c(f"{where} subjects", len(s["subjects"]), len(es["subjects"]))
+                for at, mine, theirs in pairs:
+                    c.stat(at, mine, theirs)
+                    c(f"{at} percentile", mine.get("percentile"), theirs["percentile"])
+                    c(f"{at} tied", mine["tied_replicates"], theirs["tied"])
+                    c(f"{at} reason", mine.get("percentile_undefined") is None, theirs["percentile"] is not None)
+                for t, et in zip(s["statistics"], es["statistics"]):
+                    c(f"{where} {t['statistic']} replicate ids", [r["replicate"] for r in t["replicates"]],
+                      list(range(reps)))
+                    for r, er in zip(t["replicates"], et["replicates"]):
+                        c(f"{where} {t['statistic']} replicate {r['replicate']}", r.get("value"), er)
         else:
             vs = view["summary"]
             c(f"{name} strata", sorted(s["name"] for s in vs["strata"]), sorted(e))
@@ -1016,6 +1116,9 @@ def outside(summary, kind):
             elif view["kind"] == "distribution":
                 stats += [(q.get("observed"), q.get("lower"), q.get("upper"))
                           for s in view["strata"] for q in s["quantiles"]]
+            elif view["kind"] == "comparison":
+                stats += [(t["placed"].get("observed"), t["placed"].get("lower"), t["placed"].get("upper"))
+                          for s in view["strata"] for t in s["statistics"]]
             else:
                 for s in view["summary"]["strata"]:
                     for b in s["bins"]:
@@ -1027,6 +1130,61 @@ def outside(summary, kind):
         total += 1
         out += not (lo <= o <= hi)
     return out, total
+
+
+def nca_agreement(binary, scratch, events_path, sim):
+    """Cmax of the same records by the two entry points, equal bit for bit, and the counterexample:
+    the 90th percentile of the replicates' values pooled is not the median of the replicates' own."""
+    simulation = scratch / "observed_design.simulation.json"
+    derived = comparison_request(follow_up_ends_at=[])
+    derived["views"] = [COMPARISONS[0]]
+    out = {}
+    for command, req in (("vpc", derived), ("nca-check", nca_request())):
+        path, to = scratch / f"agreement_{command}.json", scratch / f"agreement_{command}.summary.json"
+        write_json(path, req)
+        run(binary, command, MODEL, str(events_path), "--simulation", str(simulation), "--request", str(path),
+            "--output", str(to))
+        out[command] = json.loads(to.read_text())
+    (stratum,) = out["vpc"]["views"][0]["strata"]
+    (metric,) = out["nca-check"]["metrics"]
+    subject_of = {p["id"]: p["subject"] for p in out["nca-check"]["profiles"]}
+    compared, mismatches = 0, []
+
+    def same(what, a, b):
+        nonlocal compared
+        compared += 1
+        if a != b:
+            mismatches.append(f"{what}: vpc {a!r}, nca-check {b!r}")
+    same("subjects", len(stratum["subjects"]), len(metric["profiles"]))
+    placed = {u["subject"]: u["placed"] for u in stratum["subjects"]}
+    for p in metric["profiles"]:
+        mine = placed[subject_of[p["profile"]]]
+        same(f"{p['profile']} observed", mine.get("observed"), p["observed"].get("value"))
+        for field in ("median", "lower", "upper", "percentile", "defined_replicates"):
+            same(f"{p['profile']} {field}", mine.get(field), p.get(field))
+    same("estimable", stratum["observed_defined"], metric["observed_estimable"])
+    same("estimable range", stratum["simulated_defined_range"], metric["simulated_estimable_range"])
+    for t, o, m in zip(stratum["statistics"], metric["observed"], metric["simulated"]):
+        same(f"{t['statistic']} observed", t["placed"].get("observed"), o.get("value"))
+        same(f"{t['statistic']} percentile", t["placed"].get("percentile"), m.get("observed_percentile"))
+        for field in ("median", "lower", "upper", "defined_replicates"):
+            same(f"{t['statistic']} {field}", t["placed"].get(field), m.get(field))
+        same(f"{t['statistic']} replicates", [r.get("value") for r in t["replicates"]], m["replicate_values"])
+    # Written from the simulation alone: every subject's largest value at or above the limit.
+    largest = {}
+    for r in sim["records"]:
+        if r.get("endpoint") == "CP" and not r.get("grid") and r["simulated_observation"] is not None \
+                and r["simulated_observation"] >= LLOQ and r["record_state"] in ("observed", "censored"):
+            at = largest.setdefault(r["replicate"], {})
+            at[r["subject"]] = max(at.get(r["subject"], 0.0), r["simulated_observation"])
+    within = q7([q7(list(v.values()), 0.9) for v in largest.values()], 0.5)
+    pooled = q7([x for v in largest.values() for x in v.values()], 0.9)
+    reported = next(t["placed"]["median"] for t in stratum["statistics"]
+                    if t["statistic"].get("probability") == 0.9)
+    same("p90 median from the simulation alone", reported, within)
+    return {"subjects": len(stratum["subjects"]), "compared": compared, "mismatch_count": len(mismatches),
+            "mismatches": mismatches[:20], "p90_of_each_replicate_then_median": within,
+            "p90_of_the_pooled_values": pooled, "pooled_median_differs": abs(within - pooled) > 1e-6 * within}
 
 
 # --- Main -----------------------------------------------------------------------------------
@@ -1073,6 +1231,12 @@ def main():
             ("derived_observed_design", "derived", MODEL, "observed_design", derived_request(all_views),
              "Every view with the true model simulated on the observed design, whose visits end at each "
              "observed dropout"),
+            ("derived_comparison", "derived", MODEL, "truth", comparison_request(),
+             "Each subject among its own simulations, and five statistics among the replicates'"),
+            ("derived_comparison_stratified", "derived", MODEL, "truth",
+             comparison_request(stratify={"covariate": "DOSEGRP"}), "The same per dose group"),
+            ("derived_comparison_control", "derived", control, "control", comparison_request(),
+             "The same on a model with twice the truth's volume"),
             ("responders", "responders", MODEL, "observed_design", responder_request(),
              "Grades at or above 1, 2, 3 and 4 at each visit time"),
             ("responders_kernel", "responders", MODEL, "observed_design",
@@ -1100,7 +1264,8 @@ def main():
             figures = []
             for view in view_names:
                 stem = name if view is None or len(view_names) == 1 else f"{name}_{view}"
-                if kind == "derived" and name != "derived" and view not in ("cfb", "fall_25"):
+                if kind == "derived" and name not in ("derived", "derived_comparison") \
+                        and view not in ("cfb", "fall_25", "cmax_ranks"):
                     continue
                 spec = scratch / f"{stem}.figure.json"
                 run(binary, "plot", "vpc", str(out), "--output", str(spec), *(["--view", view] if view else []))
@@ -1109,6 +1274,12 @@ def main():
                 run(binary, "plot", "render", str(spec), "--format", "png", "--output", str(png),
                     "--width", "1000", "--height", "900" if tall else "620")
                 figures.append({"view": view, "figure": png.relative_to(layer).as_posix()})
+                if view and view.endswith("_ranks"):
+                    run(binary, "plot", "vpc", str(out), "--output", str(spec), "--view", view, "--percentiles")
+                    png = layer / "assets" / f"{stem}_percentiles.png"
+                    run(binary, "plot", "render", str(spec), "--format", "png", "--output", str(png),
+                        "--width", "1000", "--height", "620")
+                    figures.append({"view": f"{view}, percentiles", "figure": png.relative_to(layer).as_posix()})
             checks.append({
                 "name": name, "kind": kind, "description": description,
                 "views": [{"name": v["name"], "kind": v["kind"]} for v in summary.get("views", [])],
@@ -1122,6 +1293,8 @@ def main():
                 "compared": cmp.compared, "mismatch_count": len(cmp.mismatches), "mismatches": cmp.mismatches[:20],
                 "outside_interval": out_n, "statistics": total, "figures": figures,
             })
+
+        nca = nca_agreement(binary, scratch, events_path, sims["observed_design"])
 
         def refused(case, req, phrase):
             path = scratch / f"refusal_{len(refusals)}.json"
@@ -1140,6 +1313,14 @@ def main():
             others = [x for x in (BIO, CP, GRADE) if x["endpoint"] != group["endpoint"]]
             return derived_request([], derived=[g] + others, views=views)
 
+        refused("a comparison of an indicator",
+                derived_request([], schema_version="mantra.derived-metric-vpc-request/v1alpha3",
+                                views=[dict(COMPARISONS[0], metric="responder_8h")]),
+                "an indicator a proportion")
+        refused("a comparison in a v1alpha2 request",
+                derived_request([], schema_version="mantra.derived-metric-vpc-request/v1alpha2",
+                                views=[COMPARISONS[0]]),
+                "a comparison view is a")
         refused("an incidence of an interval-detected event",
                 with_metric(GRADE, {"id": "x", "kind": "first_attainment", "detection": "interval",
                                     "condition": {"comparison": "greater_than_or_equal", "threshold": 3.0}},
@@ -1199,12 +1380,17 @@ def main():
         "simulation": {"replicates": REPLICATES, "seed": SEED, "observed_seed": OBSERVED_SEED},
         "tolerance": TOLERANCE,
         "checks": checks,
+        "nca_agreement": nca,
         "refusals": refusals,
     }
     evidence_provenance.stamp(report, root)
     write_json(layer / "reports" / "derived.json", report)
     failures = [f"{c['name']}: {c['mismatch_count']} disagreements, first {c['mismatches'][:3]}"
                 for c in checks if c["mismatch_count"]]
+    if nca["mismatch_count"]:
+        failures.append(f"Cmax by nca-check and by the comparison view: {nca['mismatches'][:3]}")
+    if not nca["pooled_median_differs"]:
+        failures.append("the counterexample does not separate the per-replicate median from the pooled one")
     failures += [f"refusal `{r['case']}`: {r['message'] or 'not refused'}" for r in refusals
                  if not (r["refused"] and r["phrase_found"])]
     for c in checks:

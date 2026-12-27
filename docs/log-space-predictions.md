@@ -6,7 +6,8 @@ that scores a record read by a logarithm takes the rerun: the value pass, the fi
 the joint second-order pass, the mode search's eta-only pass, the joint pass through third and
 fourth order, the factored joint pass, the lane passes and the occasion, group, group-chain and
 group-occasion loops. It covers the `one_compartment_linear`, analytical `mammillary_linear`,
-Michaelis-Menten, zero-order elimination and transit absorption kernels. What stays refused is
+Michaelis-Menten, zero-order elimination and transit absorption kernels and, since issue #454,
+the matrix exponential. What stays refused is
 stated in "What stays refused", and each such refusal names this issue.
 
 ## What is built
@@ -43,7 +44,8 @@ stated in "What stays refused", and each such refusal names this issue.
     them.
   - **Which plans.** The `one_compartment_linear`, analytical `mammillary_linear`,
     `one_compartment_michaelis_menten`, `one_compartment_zero_order_elimination` and
-    `transit_absorption_linear` kernels, on a plan with no residual-effect binding, `iov_lumped`,
+    `transit_absorption_linear` kernels and those the matrix exponential solves (issue #454), on a
+    plan with no residual-effect binding, `iov_lumped`,
     held-zero effect, hidden-Markov endpoint or likelihood that reads the state.
   - **A true zero stays a refusal.** A prediction that is truly zero (before a dose reaches the
     compartment) is zero on the log-space carrier too, and the record is refused as before.
@@ -102,11 +104,11 @@ stated in "What stays refused", and each such refusal names this issue.
 - **What stays refused** (each refusal names this issue, the record and what the rerun does not
   cover, in the variant the pass failed with, so a caller that counts numerical failures still
   counts it; `log_space::applies`, `refused_on_a_pass_not_built`):
-  - the matrix exponential (a `matrix_exponential` component, a `mammillary_linear` past three
-    peripherals, an affine `generic_ode`) underflows inside its scaling and squaring, which has no
-    exact form in binary units;
+  - a linear system with a negative transfer rate, inflow or amount, on the matrix exponential
+    (see "The matrix exponential" below);
   - an integrated `generic_ode`'s amount below the solver's absolute tolerance is the solver's
-    noise, not a number with a logarithm;
+    noise, not a number with a logarithm (see "An integrated `generic_ode`" below for the setting
+    that resolves it);
   - the occasion pass through third and fourth order (`occasion_aware_joint_higher_order_observation`)
     seeds its latent jets on the plain carrier only.
 
@@ -146,13 +148,53 @@ stated in "What stays refused", and each such refusal names this issue.
     from an amount below the range; without the sign hook the value comes out wrong. The transit
     record is past its dose's pruning cutoff, so it is refused without the pruning hook. The file
     also checks that a lane below the range is the per-subject function's bits and every other lane
-    its own, that a subject inside the range takes the plain passes, that the batches are the same
-    bits at 1, 2 and 8 threads, and that the matrix exponential is refused naming the issue on
-    every pass.
+    its own, that a subject inside the range takes the plain passes, and that the batches are the
+    same bits at 1, 2 and 8 threads. For the matrix exponential (issue #454) it holds a depot and
+    central system, authored as `matrix_exponential` and as an affine `generic_ode`, to its closed
+    form on every pass, and a mammillary system of four equal peripherals to its lumped analytical
+    twin; a system with a negative transfer rate and an integrated `generic_ode` are refused naming
+    the issue on every pass.
   - `crates/mantra-engine/tests/log_space_structured_loops.rs` holds the occasion, group and
     group-occasion joint terms, and the group value pass, to the closed form of a two-dose
     one-compartment bolus. `log_space.rs`'s unit test does the same for the occasion mode
     search's pass.
+
+## The matrix exponential (issue #454)
+
+This design first refused the matrix exponential, because a general matrix has no scalar to take
+out of its exponential. None is needed: the step's own scaling and squaring, run on the log-space
+carrier, holds every entry of the exponential in binary units. What decides whether those entries
+have digits is sign, not size.
+
+- **One sign: exact.** A compartmental system has no negative transfer rate (an off-diagonal entry
+  of its generator), no negative inflow and no negative amount. Its scaled generator's exponential
+  is then non-negative, so every squaring, and the product with the amounts, adds terms of one
+  sign. An entry of `1e-400` keeps the relative accuracy of its factors, as a scalar product does.
+  The relative error grows with the number of squarings, as it does inside `f64`'s range.
+- **Mixed signs: refused.** Two large terms can cancel, and what is left can be their rounding,
+  which the carrier would report as a number with a logarithm. The step refuses such a system by
+  name (`require_one_sign` in `matrix_exponential.rs`). A `generic_ode` proved affine can be
+  authored this way. The check runs on the log-space carrier only.
+
+No substitution is therefore needed on this backend, declared or not, and none is offered.
+
+## An integrated `generic_ode` (issue #454)
+
+A record the default solve cannot resolve is resolved by a tighter one. The absolute tolerance is a
+declared setting: with `--generic-ode-atol 1e-300` and `vern7_jet` at every order, a Poisson
+record's term, score and Hessian match Michaelis-Menten's exact solution to about `1e-8` at every
+amount down to `1e-290` (`validation/ode_resolution/README.md`). `rodas4_jet` is the choice for a
+stiff model. The refusal names both.
+
+So no substitution rule was built. Issue #454 proposed three (a log-linear continuation, a record
+read as censored at a floor, and the floor itself), each of which would report a value that is not
+the model's where the model's own value is available.
+
+**Near the tolerance nothing is refused.** A positive prediction a little above or below the
+absolute tolerance (default `1e-10`) is scored as it is, and its relative error is about the
+tolerance divided by the prediction. At `1e-11` the default solve's Hessian is off by about a third.
+A model whose likelihood reads the logarithm of so small a prediction should declare a tolerance
+far below it.
 
 ## The defect
 
@@ -186,7 +228,7 @@ and each factor underflows once its exponent is below about `-745`. The kernels 
 | one-compartment linear (`kernel_steps/one_compartment.rs`) | `A0 e^(-k dt)` per segment; oral and infusion terms as differences of exponentials | the segment factor; an oral difference `e^(-k t) - e^(-ka t)` loses its smaller term first, which is ordinary rounding |
 | transit absorption | Erlang terms `t^n e^(-ktr t)` and the same disposition | the exponential factor, and the pruning of a dose whose contribution is below `1e-15` of its amount (#196), which gives an exact zero; the log-space carrier keeps every dose (built) |
 | mammillary, analytical (`mammillary.rs`, arrowhead decomposition) | `sum_i P_i e^(-lambda_i dt)` per segment | each eigen-term; the sum underflows when its slowest term does |
-| mammillary/linear, matrix-exponential backend (`matrix_exponential.rs`) | Pade [6/6] with scaling and squaring | inside the squaring; a scaled matrix would need a shift whose exponential is taken apart, which a general `A` has no exact form for |
+| mammillary/linear, matrix-exponential backend (`matrix_exponential.rs`) | Pade [6/6] with scaling and squaring | inside the squaring; the same step runs on the extended carrier, exact entry by entry for a system of one sign (built, issue #454) |
 | Michaelis-Menten (`kernel_steps/michaelis_menten.rs`) | `Km W0(z)`, `z = (A0/Km) exp((A0 - Vmax t)/Km)` | `z`, then `W0(z) ~ z`; the Halley iteration runs on the extended carrier, and the step reads an amount's own sign (built) |
 | zero-order elimination | reaches an amount of exactly zero in finite time | not an underflow: the true amount is zero, and the refusal is right; a positive amount over a large volume can be below the range, and is taken (built) |
 | `generic_ode` (integrator and affine exponential backend) | integrates amounts under an absolute tolerance | an amount below `atol` is the solver's noise, not a number with a logarithm. It cannot be carried in log space in general, so the refusal stays, by name |

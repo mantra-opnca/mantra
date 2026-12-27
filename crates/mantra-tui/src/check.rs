@@ -30,10 +30,10 @@ pub fn reads(schema: &str) -> bool {
         categorical::CATEGORICAL_VPC_SUMMARY_SCHEMA,
         state_occupancy::STATE_OCCUPANCY_VPC_SUMMARY_SCHEMA,
         survival::SURVIVAL_VPC_SUMMARY_SCHEMA,
-        derived::DERIVED_METRIC_VPC_SUMMARY_SCHEMA,
         nca::NCA_SUMMARY_SCHEMA,
     ]
     .contains(&schema)
+        || derived::is_summary_schema(schema)
 }
 
 /// One of a check's figures by its name, or the builder's reason for not drawing it.
@@ -98,20 +98,23 @@ pub fn read(schema: &str, value: serde_json::Value) -> Result<CheckDocument, Str
             )],
             0,
         )
-    } else if schema == derived::DERIVED_METRIC_VPC_SUMMARY_SCHEMA {
+    } else if derived::is_summary_schema(schema) {
         let summary: derived::DerivedMetricVpcSummary = serde_json::from_value(value.clone())
             .map_err(|e| typed("derived-metric VPC summary", e))?;
-        let figures = summary
-            .views
-            .iter()
-            .enumerate()
-            .map(|(index, view)| {
-                (
-                    view.name().to_string(),
-                    plot::vpc_derived::derived_figure(&summary, index, layout),
-                )
-            })
-            .collect();
+        let mut figures = Vec::new();
+        for (index, view) in summary.views.iter().enumerate() {
+            figures.push((
+                view.name().to_string(),
+                plot::vpc_derived::derived_figure(&summary, index, layout),
+            ));
+            // `mantra plot vpc --view NAME --percentiles`.
+            if matches!(view, derived::ViewSummary::Comparison { .. }) {
+                figures.push((
+                    format!("{}-percentiles", view.name()),
+                    plot::vpc_derived::comparison_percentiles_figure(&summary, index),
+                ));
+            }
+        }
         ("derived-metric VPC summary", figures, 0)
     } else if schema == nca::NCA_SUMMARY_SCHEMA {
         let summary: nca::NcaCheckSummary =

@@ -297,6 +297,8 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("qsp cohort", "protocol"),
             ("qsp surrogate-cohort", "protocol"),
             ("qsp abc", "protocol"),
+            ("qsp posterior", "protocol"),
+            ("qsp pareto", "protocol"),
             ("qsp sensitivity", "protocol"),
             ("reduce trace", "protocol"),
             ("reduce limit", "protocol"),
@@ -315,6 +317,8 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         &[("qsp surrogate-cohort", "request")],
     ),
     ("qsp-abc-request", &[("qsp abc", "request")]),
+    ("qsp-posterior-request", &[("qsp posterior", "request")]),
+    ("qsp-pareto-request", &[("qsp pareto", "request")]),
     (
         "qsp-measurements",
         &[
@@ -323,6 +327,8 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("qsp fit", "measurements"),
             ("qsp profile", "measurements"),
             ("qsp abc", "measurements"),
+            ("qsp posterior", "measurements"),
+            ("qsp pareto", "measurements"),
             ("exchange omex-export", "measurements"),
         ],
     ),
@@ -409,6 +415,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("exchange sbml-export", "certificate", "output"),
     ("exchange omex-export", "certificate", "output"),
     ("qsp cohort", "ledger", "output"),
+    ("qsp posterior", "draws", "output"),
     ("qsp surrogate-cohort", "ledger", "output"),
     ("reduce limit", "child", "output"),
     // Stores, directories, archives and executables.

@@ -285,6 +285,8 @@ pub struct PopulationMetricField<'a> {
     approximation: MarginalApproximation,
     finite_difference_step: f64,
     ridge: f64,
+    /// The declared limits the expected metric is read under (issue #51).
+    limits: Option<&'a crate::observation_limits::LimitMetric>,
 }
 
 /// Whether a weight of one of the plan's networks is a coordinate, and not held.
@@ -1397,7 +1399,16 @@ impl<'a> PopulationMetricField<'a> {
             approximation,
             finite_difference_step,
             ridge,
+            limits: None,
         })
+    }
+
+    pub(crate) fn with_limits(
+        mut self,
+        limits: Option<&'a crate::observation_limits::LimitMetric>,
+    ) -> Self {
+        self.limits = limits;
+        self
     }
 
     /// Coordinate order is fixed effects, residual parameters, Omega log-Cholesky entries, then —
@@ -1433,6 +1444,9 @@ impl<'a> PopulationMetricField<'a> {
             ExperimentalMetricKind::ObservedExpectedCurvatureHessian => {
                 "full observed LaplaceExpectedCurvatureContinuous Hessian"
             }
+            ExperimentalMetricKind::ExpectedBlockProduct if self.limits.is_some() => {
+                "expected information of the records reported under declared limits"
+            }
             ExperimentalMetricKind::ExpectedBlockProduct => "expected block-product information",
             ExperimentalMetricKind::CompleteDataLouis { .. } => {
                 "Louis information (complete-data identity over Metropolis-Hastings draws)"
@@ -1443,6 +1457,18 @@ impl<'a> PopulationMetricField<'a> {
 
     pub fn provenance(&self) -> Result<ExperimentalMetricProvenance> {
         Ok(match self.kind {
+            ExperimentalMetricKind::ExpectedBlockProduct if self.limits.is_some() => {
+                let limits = self.limits.expect("guarded");
+                ExperimentalMetricProvenance {
+                    kind: self.kind,
+                    objective: self.expected_metric_objective_label(),
+                    expectation: limits.expectation(),
+                    chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky".into(),
+                    random_effect_treatment: "marginalized by the Laplace approximation at each simulated subject's own conditional mode".into(),
+                    block_treatment: "dense over every coordinate (cross-information included); a Monte Carlo estimate, its error reported".into(),
+                    ridge: self.ridge,
+                }
+            }
             // Issue #175: `population_mixture` is always `uses_monte_carlo_information()` — no
             // closed-form expected information exists for a K-way class marginal in general — so
             // every block here is a `MonteCarloScore`-family estimator, not the linearized
@@ -1767,6 +1793,14 @@ impl<'a> PopulationMetricField<'a> {
     /// a metric that may legitimately be indefinite away from the optimum.
     pub fn metric_values_at(&self, coordinates: &[f64]) -> Result<Vec<Vec<f64>>> {
         let candidate = self.apply_coordinates(coordinates)?;
+        if let (Some(limits), ExperimentalMetricKind::ExpectedBlockProduct) =
+            (self.limits, self.kind)
+        {
+            // The closure's own order, `[fixed; residual; omega]`, is this field's.
+            let information = limits.information(&candidate, self.policy)?;
+            crate::metric_blocks::record_monte_carlo_blocks(&information);
+            return Ok(information.values);
+        }
         let values = match self.kind {
             // Issue #175: for a `population_mixture` plan, dispatch to the class-marginalized
             // closure instead — the exact same already-FD-validated observed Hessian `Rtr`/`Bfgs`/

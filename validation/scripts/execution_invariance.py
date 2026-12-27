@@ -270,15 +270,19 @@ def cli_cases(root, mantra):
     sized for every core, and its heaviest fits take many minutes each on one thread. The
     requested-thread-count path is covered by the extra cases and by the `fit_characterization`
     example, which runs every fit at 1 and 4 threads.
-    """
-    takes_threads = {}
 
-    def supports(command):
-        if command not in takes_threads:
-            help_text = subprocess.run([str(mantra), command, "--help"], capture_output=True,
-                                       text=True).stdout
-            takes_threads[command] = bool(re.search(r"^\s+--threads\b", help_text, re.M))
-        return takes_threads[command]
+    Every command that takes `--joint-pass` and does not name one is run under `direct`: the
+    command's default became `auto` at issue #476, which takes the factored pass, equal to
+    rounding and not in bits, wherever it covers the plan. `direct` is the pass a build before that
+    ran by default, so what the gate compares did not change.
+    """
+    help_texts = {}
+
+    def supports(command, flag="--threads"):
+        if command not in help_texts:
+            help_texts[command] = subprocess.run([str(mantra), command, "--help"],
+                                                 capture_output=True, text=True).stdout
+        return bool(re.search(rf"^\s+{flag}\b", help_texts[command], re.M))
 
     cases = dict(harvest(root))
     for name, arguments in EXTRA.items():
@@ -290,7 +294,10 @@ def cli_cases(root, mantra):
             continue
         for threads in THREAD_COUNTS:
             cases[f"{name}@t{threads}"] = [*arguments, "--threads", str(threads)]
-    return cases
+    return {name: [*arguments, "--joint-pass", "direct"]
+            if "--joint-pass" not in arguments and supports(arguments[0], "--joint-pass")
+            else arguments
+            for name, arguments in cases.items()}
 
 
 def group_of(name):

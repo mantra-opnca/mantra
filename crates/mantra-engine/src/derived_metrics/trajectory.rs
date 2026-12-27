@@ -884,11 +884,10 @@ fn probability_context(
         return Ok(None);
     }
     Ok(Some(ProbabilityContext {
-        residual: sampler.model.resolved_endpoint_residual(
-            sampler.endpoint_index,
-            sampler.eta,
-            &[],
-        )?,
+        residual: sampler
+            .model
+            .resolved_endpoint_residual(sampler.endpoint_index, sampler.eta, &[])?
+            .into_owned(),
         factor: sampler.factor,
     }))
 }

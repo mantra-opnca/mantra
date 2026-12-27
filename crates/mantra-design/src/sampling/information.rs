@@ -113,6 +113,8 @@ pub(crate) enum Operator {
         form: LaplaceFormSpec,
         draws: LaplaceDraws,
         flag_below: f64,
+        /// Records are reported under the samples' declared limits (issue #51).
+        under_limits: bool,
     },
     FirstOrder(FirstOrderInformationVariant),
     EtaZero {
@@ -120,10 +122,22 @@ pub(crate) enum Operator {
     },
 }
 
+/// The default central-difference step of an operator under declared limits, as a fraction of the
+/// horizon. On fixed draws the information jumps where a moved record crosses its limit, and those
+/// jumps are part of its expectation's slope; a step of `1e-4` straddles almost none of them and
+/// would return the slope with that part left out.
+pub(crate) const LIMITED_STEP_FRACTION: f64 = 1e-2;
+
 impl Operator {
     pub fn from_spec(spec: &OperatorSpec) -> Result<Self> {
         Ok(match spec {
             OperatorSpec::LaplaceExpected {
+                form,
+                draws,
+                conditional_hessian_flag_below,
+                ..
+            }
+            | OperatorSpec::LaplaceExpectedUnderDeclaredLimits {
                 form,
                 draws,
                 conditional_hessian_flag_below,
@@ -138,6 +152,10 @@ impl Operator {
                     form: *form,
                     draws: draws.clone(),
                     flag_below: *conditional_hessian_flag_below,
+                    under_limits: matches!(
+                        spec,
+                        OperatorSpec::LaplaceExpectedUnderDeclaredLimits { .. }
+                    ),
                 }
             }
             OperatorSpec::FirstOrderFisherRao { variant } => Self::FirstOrder(*variant),
@@ -154,8 +172,15 @@ impl Operator {
 
     pub fn name(&self) -> String {
         match self {
-            Self::Laplace { form, .. } => format!(
-                "laplace_expected_information/{}",
+            Self::Laplace {
+                form, under_limits, ..
+            } => format!(
+                "{}/{}",
+                if *under_limits {
+                    mantra_information::LAPLACE_EXPECTED_UNDER_LIMITS
+                } else {
+                    "laplace_expected_information"
+                },
                 match form {
                     LaplaceFormSpec::ScoreOuterProduct => "score_outer_product",
                     LaplaceFormSpec::ExpectedObservedHessian => "expected_observed_hessian",
@@ -180,6 +205,17 @@ impl Operator {
                 names
             }
         }
+    }
+
+    /// Whether this operator reads the samples' declared limits.
+    pub fn under_limits(&self) -> bool {
+        matches!(
+            self,
+            Self::Laplace {
+                under_limits: true,
+                ..
+            }
+        )
     }
 
     /// Whether this operator has an exact time derivative.
@@ -210,7 +246,11 @@ impl Operator {
             Some(spec) => Ok(spec.clone()),
             None if self.has_exact_time_derivative() => Ok(TimeDerivativeSpec::Exact),
             None => Ok(TimeDerivativeSpec::CentralDifference {
-                step_fraction: 1e-4,
+                step_fraction: if self.under_limits() {
+                    LIMITED_STEP_FRACTION
+                } else {
+                    1e-4
+                },
             }),
         }
     }
@@ -279,7 +319,10 @@ impl<'a> InformationSource<'a> {
         }
         let mut point = self.space.baseline();
         point.groups[g].times = times.to_vec();
-        let (document, _) = self.space.materialize_groups(&point, Some(g))?;
+        let (mut document, _) = self.space.materialize_groups(&point, Some(g))?;
+        if self.operator.under_limits() {
+            self.space.carry_limits(&mut document, None);
+        }
         let population = compile_event_document(&document)?;
         let plan = &self.plans[w];
         let count = self.space.groups[g].subjects.len() as f64;

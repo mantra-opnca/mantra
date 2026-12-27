@@ -577,15 +577,15 @@ pub(crate) fn unqualified_diagnostics(
 /// The metric weights a record by its likelihood's `E[-d2 log f / d pred2]` over every value the
 /// record could have taken, whatever its limits, so a record below its limit carries a reported
 /// value's information and the covariance is too small. A report built on such a metric is not
-/// qualified. A plan whose metric is a Monte Carlo score outer product reads no such weight. SIR
-/// only proposes from the metric and weights by the censored likelihood, so it does not ask.
+/// qualified. A plan whose metric is a Monte Carlo score outer product reads no such weight, but
+/// it simulates only the records that were censored against a limit, so a record that was reported
+/// could never have been below it: that expectation is over one realized pattern, and such a
+/// report is not qualified either. Declared `observation_limits` (issue #51) replace both. SIR only
+/// proposes from the metric and weights by the censored likelihood, so it does not ask.
 pub(crate) fn censored_records_finding(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
 ) -> Option<Diagnostic> {
-    if model.uses_monte_carlo_information() {
-        return None;
-    }
     let (mut scored, mut censored, mut subjects) = (0_usize, 0_usize, 0_usize);
     for subject in &population.subjects {
         let before = censored;
@@ -600,16 +600,33 @@ pub(crate) fn censored_records_finding(
         }
         subjects += usize::from(censored > before);
     }
+    let monte_carlo = model.uses_monte_carlo_information();
     (censored > 0).then(|| Diagnostic {
-        code: "censored_records_counted_as_reported".into(),
+        code: if monte_carlo {
+            "censoring_limits_undeclared"
+        } else {
+            "censored_records_counted_as_reported"
+        }
+        .into(),
         status: Status::Warning,
-        message: format!(
-            "the metric is an expected information that gives a censored record the weight of a \
-             reported value: {censored} of {scored} scored records, in {subjects} subject(s), are \
-             censored, so the covariance is too small, by more the larger that share, and the \
-             report is not qualified; no censoring-aware expected information is implemented \
-             (issue #51)"
-        ),
+        message: if monte_carlo {
+            format!(
+                "the metric is a Monte Carlo expected information in which only the {censored} of \
+                 {scored} scored records that were censored, in {subjects} subject(s), carry a \
+                 limit: a record that was reported is never simulated below one, so the \
+                 expectation is over this data set's pattern and the report is not qualified; \
+                 declare the limits (observation_limits, issue #51)"
+            )
+        } else {
+            format!(
+                "the metric is an expected information that gives a censored record the weight of \
+                 a reported value: {censored} of {scored} scored records, in {subjects} \
+                 subject(s), are censored, so the covariance is too small, by more the larger that \
+                 share, and the report is not qualified; declare the limits the records were \
+                 reported under (observation_limits, issue #51) for the expected information of \
+                 the reported records"
+            )
+        },
         context: BTreeMap::from([
             ("censored_records".into(), censored.to_string()),
             ("scored_records".into(), scored.to_string()),

@@ -673,11 +673,12 @@ fn group_expected_information_blocks_cached_in_region(
                     let member_base = r + linearization.member_of_row[row] * model.eta_dimension();
                     let member_eta = &mode[member_base..member_base + model.eta_dimension()];
                     fisher_weight(
-                        &plan.resolved_endpoint_residual(
+                        plan.resolved_endpoint_residual(
                             linearization.included_endpoints[row],
                             member_eta,
                             &mode[..r],
-                        )?,
+                        )?
+                        .as_ref(),
                         linearization.included_predictions[row],
                         &linearization.included_records[row],
                     )

@@ -114,7 +114,7 @@ pub enum ReductionOrder {
 }
 
 /// How a subject's joint conditional derivative of third or fourth order is taken (issue #434):
-/// the same derivative, computed two ways.
+/// the same derivative, computed two ways, or the choice between them left to the plan.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum JointPassRealization {
@@ -125,16 +125,36 @@ pub enum JointPassRealization {
     /// scored over them and the residual parameters, and the sum is taken into the joint
     /// coordinate once per subject by Faà di Bruno's formula (`mantra_engine::factored_joint`).
     /// Exact, but not the direct pass's bits: it agrees with it to rounding, held by a declared
-    /// tolerance in `docs/execution-contract.md`. Opt-in, named in the result of a fit run under
-    /// it, and refused by name for a plan whose records read the parameters other than through
-    /// the kernel's individual values.
+    /// tolerance in `docs/execution-contract.md`. Named in the result of a fit run under it, and
+    /// refused by name for a plan whose records read the parameters other than through the
+    /// kernel's individual values.
     Factored,
+    /// The factored pass where the fit reads a joint pass and the plan is covered, and the direct
+    /// pass everywhere else (issue #476; `mantra_fit::resolve_joint_pass`). Decided once from the
+    /// plan, the data and the request, before any evaluation, never from a numerical failure. A
+    /// request only: a result names the pass that ran, never this. Whatever resolves no choice
+    /// takes the direct pass.
+    Auto,
 }
 
 impl JointPassRealization {
-    pub const NAMES: &'static [&'static str] = &["direct", "factored"];
+    pub const NAMES: &'static [&'static str] = &["auto", "direct", "factored"];
 
+    /// Whether the direct pass runs: every value but [`Self::Factored`], an `auto` that nothing
+    /// resolved included.
     pub fn is_direct(&self) -> bool {
+        *self != Self::Factored
+    }
+
+    /// The pass that runs under this value as it stands: `auto` unresolved is the direct pass.
+    pub fn taken(self) -> Self {
+        match self {
+            Self::Direct | Self::Auto => Self::Direct,
+            Self::Factored => Self::Factored,
+        }
+    }
+
+    fn is_unstated(&self) -> bool {
         *self == Self::Direct
     }
 
@@ -142,6 +162,7 @@ impl JointPassRealization {
         match name {
             "direct" => Some(Self::Direct),
             "factored" => Some(Self::Factored),
+            "auto" => Some(Self::Auto),
             _ => None,
         }
     }
@@ -201,7 +222,7 @@ pub struct ExecutionPolicy {
     #[serde(default)]
     pub numerical_mode: NumericalMode,
     /// How a joint conditional derivative of third or fourth order is taken (issue #434).
-    #[serde(default, skip_serializing_if = "JointPassRealization::is_direct")]
+    #[serde(default, skip_serializing_if = "JointPassRealization::is_unstated")]
     pub joint_pass: JointPassRealization,
     /// How a fixed-effects fit's gradient is taken through an integrated `generic_ode` (issue
     /// #329, slice 5).
@@ -210,8 +231,13 @@ pub struct ExecutionPolicy {
 }
 
 impl ExecutionPolicy {
+    /// Whether what runs under this policy is what the default runs, so that a result has nothing
+    /// to name: a joint pass left to `auto` that nothing resolved is the direct pass.
     pub fn is_default(&self) -> bool {
-        *self == Self::default()
+        Self {
+            joint_pass: self.joint_pass.taken(),
+            ..*self
+        } == Self::default()
     }
 
     /// The order in which this policy combines the contributions of a population's units.
@@ -227,7 +253,7 @@ impl ExecutionPolicy {
         ExecutionProvenance {
             numerical_mode: self.numerical_mode,
             reduction: self.reduction(),
-            joint_pass: self.joint_pass,
+            joint_pass: self.joint_pass.taken(),
             ode_gradient: self.ode_gradient,
         }
     }
@@ -429,7 +455,7 @@ pub mod omit {
 
 #[cfg(test)]
 mod joint_pass_tests {
-    use super::JointPassRealization;
+    use super::{ExecutionPolicy, JointPassRealization, NumericalMode};
 
     /// Every name the CLI offers parses to its realization and only `direct` is the default an
     /// execution entry leaves out; a name not offered is refused, never read as the default.
@@ -442,6 +468,7 @@ mod joint_pass_tests {
         assert_eq!(
             parsed,
             [
+                Some(JointPassRealization::Auto),
                 Some(JointPassRealization::Direct),
                 Some(JointPassRealization::Factored)
             ]
@@ -450,5 +477,25 @@ mod joint_pass_tests {
         assert!(!JointPassRealization::Factored.is_direct());
         assert_eq!(JointPassRealization::parse("reverse"), None);
         assert_eq!(JointPassRealization::parse("Direct"), None);
+    }
+
+    /// Issue #476: a policy keeps the `auto` it was asked for, and a report never repeats it: what
+    /// nothing resolved ran the direct pass, so it is the default and its provenance says so.
+    #[test]
+    fn an_unresolved_auto_is_kept_by_the_policy_and_never_reported() {
+        let policy = |joint_pass| ExecutionPolicy {
+            joint_pass,
+            ..ExecutionPolicy::default()
+        };
+        let auto = policy(JointPassRealization::Auto);
+        assert!(auto.is_default() && auto.joint_pass.is_direct());
+        assert_eq!(serde_json::to_value(auto).unwrap()["joint_pass"], "auto");
+        assert_eq!(auto.provenance(), ExecutionPolicy::default().provenance());
+        assert!(!policy(JointPassRealization::Factored).is_default());
+        assert!(!ExecutionPolicy {
+            numerical_mode: NumericalMode::Relaxed,
+            ..auto
+        }
+        .is_default());
     }
 }

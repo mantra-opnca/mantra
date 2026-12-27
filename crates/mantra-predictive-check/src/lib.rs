@@ -5,6 +5,7 @@
 
 pub mod binless;
 pub mod categorical;
+pub mod comparison;
 mod composite;
 pub mod derived;
 pub mod frem;
@@ -955,7 +956,7 @@ pub fn nca_check(
             read.replicates,
             &values,
             request,
-        ));
+        )?);
     }
     let mut notes = Vec::new();
     if read.grid_records > 0 {

@@ -1,0 +1,96 @@
+{
+  "schema_version": "mantra.qsp-measurements/v1alpha1",
+  "protocol": "binding-calibration",
+  "rows": [
+    {
+      "experiment": "early",
+      "endpoint": "COMPLEX",
+      "time": 0.25,
+      "record": {
+        "kind": "observation",
+        "value": 1.335074
+      }
+    },
+    {
+      "experiment": "early",
+      "endpoint": "COMPLEX",
+      "time": 0.5,
+      "record": {
+        "kind": "observation",
+        "value": 1.785213
+      }
+    },
+    {
+      "experiment": "early",
+      "endpoint": "COMPLEX",
+      "time": 1.0,
+      "record": {
+        "kind": "observation",
+        "value": 2.083088
+      }
+    },
+    {
+      "experiment": "early",
+      "endpoint": "COMPLEX",
+      "time": 2.0,
+      "record": {
+        "kind": "observation",
+        "value": 2.18554
+      }
+    },
+    {
+      "experiment": "early",
+      "endpoint": "COMPLEX",
+      "time": 5.0,
+      "record": {
+        "kind": "observation",
+        "value": 2.195744
+      }
+    },
+    {
+      "experiment": "late",
+      "endpoint": "COMPLEX",
+      "time": 0.25,
+      "record": {
+        "kind": "observation",
+        "value": 0.635512
+      }
+    },
+    {
+      "experiment": "late",
+      "endpoint": "COMPLEX",
+      "time": 0.5,
+      "record": {
+        "kind": "observation",
+        "value": 0.9788
+      }
+    },
+    {
+      "experiment": "late",
+      "endpoint": "COMPLEX",
+      "time": 1.0,
+      "record": {
+        "kind": "observation",
+        "value": 1.294666
+      }
+    },
+    {
+      "experiment": "late",
+      "endpoint": "COMPLEX",
+      "time": 2.0,
+      "record": {
+        "kind": "observation",
+        "value": 1.456643
+      }
+    },
+    {
+      "experiment": "late",
+      "endpoint": "COMPLEX",
+      "time": 5.0,
+      "record": {
+        "kind": "observation",
+        "value": 1.486217
+      }
+    }
+  ]
+}

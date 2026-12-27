@@ -112,6 +112,9 @@
   "categorical-covariates": {
    "class": "core"
   },
+  "censored-design": {
+    "class": "core"
+  },
   "code-harmonization-census": {
    "class": "record"
   },
@@ -1042,6 +1045,10 @@
    "class": "record",
    "note": "issue #227: the optional weak-form feasibility note; no production claim"
   },
+  "sindy-effect-design-rule": {
+   "class": "record",
+   "note": "issue #378: the design-point complexity rule against the rows-only one; fetches the published propofol data, never committed"
+  },
   "sindy-effect-propofol": {
    "class": "record",
    "note": "issue #227: the bounded propofol example; fetches the published data, never committed"
@@ -1312,6 +1319,9 @@
   "laplace-fit-cost": {
    "class": "record"
   },
+  "ode-resolution": {
+   "class": "core"
+  },
   "ode-solver-cost": {
    "class": "record"
   },
@@ -1335,6 +1345,9 @@
   },
   "qsp-dynamics": {
    "class": "record"
+  },
+  "qsp-posterior": {
+   "class": "core"
   },
   "qsp-sbi": {
    "class": "core"

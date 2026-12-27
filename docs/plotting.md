@@ -150,6 +150,7 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `covariate_search::search_figure`, `lasso_figure`, `projpred_figure` | a covariate search, stepwise search or score screen; a LASSO or projection path | `covariate-search SOURCE [--view path\|candidates]` |
 | `covariate_correlation::observed_figure`, `joint_figure` | an event document's baseline covariates; a FREM report's joint covariance | `covariate-correlation SOURCE [--view covariates\|joint]` |
 | `vpc::vpc_pair_figure` | two `mantra vpc` summaries of one check | `vpc SUMMARY --against SUMMARY --labels A,B` |
+| `decision::decision_figure` | a decision report whose combination is `pareto` (issue #350, `docs/decision-analysis.md`): each candidate under the report's own status, a declared reference and the chosen member as marks of their own; a candidate with no value is counted in the notes | `decision REPORT [--view objectives\|decisions\|parallel] [--x A --y B]` |
 | `qsp::fitted` | a QSP fitted view, `mantra qsp simulate --fit` (issue #329, `docs/qsp.md`): a panel per experiment and endpoint, the held-out protocol predictions and every record state their own layers, the bands as whiskers | `qsp-fit VIEW` |
 
 A builder that splits by a group (endpoints, strata, sources, effects, scenarios) draws the groups in a

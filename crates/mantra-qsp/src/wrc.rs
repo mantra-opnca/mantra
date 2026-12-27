@@ -248,6 +248,19 @@ impl<'a> WeightedResidualCost<'a> {
     }
 
     fn subject_cost(&self, plan: &ExecutableModelPlan, k: usize) -> Result<SubjectCost> {
+        let mut one = self.subject_costs_by(plan, k, 1, &|_| 0)?;
+        Ok(one.remove(0))
+    }
+
+    /// Replicate `k`'s cost with its records split into `groups`, `group_of` naming each scored
+    /// record's by its source row: one solve, each group's terms summed apart in record order.
+    fn subject_costs_by(
+        &self,
+        plan: &ExecutableModelPlan,
+        k: usize,
+        groups: usize,
+        group_of: &dyn Fn(usize) -> usize,
+    ) -> Result<Vec<SubjectCost>> {
         let subject = &self.population.subjects[k];
         let records = &self.records[k];
         let p = plan.fixed_parameter_ids.len();
@@ -259,18 +272,22 @@ impl<'a> WeightedResidualCost<'a> {
             &[],
             self.policy.generic_ode_solver,
         )?;
-        let mut out = SubjectCost {
-            cost: 0.0,
-            endpoint_costs: BTreeMap::new(),
-            records: 0,
-            gradient: vec![0.0; p],
-            gauss_newton: vec![vec![0.0; p]; p],
-        };
+        let mut by_group = vec![
+            SubjectCost {
+                cost: 0.0,
+                endpoint_costs: BTreeMap::new(),
+                records: 0,
+                gradient: vec![0.0; p],
+                gauss_newton: vec![vec![0.0; p]; p],
+            };
+            groups
+        ];
         for sensitivity in &sensitivities {
             let prediction = &sensitivity.prediction;
             let Some(record) = records.get(&prediction.source_row) else {
                 continue;
             };
+            let out = &mut by_group[group_of(prediction.source_row)];
             let (residual, slope) = self.residual(&subject.subject.0, prediction, record)?;
             let term = 0.5 * record.weight * residual * residual;
             out.cost += term;
@@ -289,8 +306,33 @@ impl<'a> WeightedResidualCost<'a> {
                 }
             }
         }
-        self.check_predicted(&subject.subject.0, records.len(), out.records)?;
-        Ok(out)
+        let predicted = by_group.iter().map(|g| g.records).sum();
+        self.check_predicted(&subject.subject.0, records.len(), predicted)?;
+        Ok(by_group)
+    }
+
+    /// The population's cost at `z` split into `groups` that partition the scored records
+    /// (`group_of`, by source row): each group summed as [`Self::evaluate`] sums the whole, from one
+    /// solve per replicate. The first failure in subject order fails every group.
+    pub fn evaluate_groups(
+        &self,
+        z: &[f64],
+        groups: usize,
+        group_of: &(dyn Fn(usize) -> usize + Sync),
+    ) -> Result<Vec<PopulationCost>> {
+        let plan = self.plan.with_free_fixed_coordinates(z)?;
+        let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
+        let subjects: Vec<Vec<SubjectCost>> = mantra_exec::scope(self.policy.num_threads, || {
+            mantra_exec::try_map(Axis::Subject, &indices, |&k| {
+                self.subject_costs_by(&plan, k, groups, group_of)
+            })
+        })??;
+        Ok((0..groups)
+            .map(|g| {
+                let of_group: Vec<SubjectCost> = subjects.iter().map(|s| s[g].clone()).collect();
+                self.sum(z.len(), &of_group)
+            })
+            .collect())
     }
 
     /// The transformed residual `T(y) - T(h)` of one scored record and `dT/dh` at `h`: the one

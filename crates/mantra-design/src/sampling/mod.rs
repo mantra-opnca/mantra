@@ -650,6 +650,25 @@ fn run_inner(
         TimeDerivativeSpec::CentralDifference { .. } => None,
     };
     let local_plan = bind(package.compile()?)?;
+    space.check_limits(&local_plan)?;
+    let reads_limits = |op: &Operator| -> Result<()> {
+        if op.under_limits() && !space.declares_limits() {
+            return Err(MantraError::Validation(format!(
+                "{} needs a sample with a declared lloq",
+                op.name()
+            )));
+        }
+        Ok(())
+    };
+    reads_limits(&operator)?;
+    if space.declares_limits() && !operator.under_limits() {
+        return Err(MantraError::Unsupported(format!(
+            "the design declares limits of quantification, and {} gives every record a reported \
+             value's information; search with laplace_expected_under_declared_limits (this \
+             operator may be a comparator, where it is named)",
+            operator.name()
+        )));
+    }
     let labels = operator.labels(&local_plan);
     check_local_point(&request.information.local_point, &local_plan, &labels)?;
     // Two coefficients the data identify only as a sum (issue #383): with neither restricted by
@@ -1270,8 +1289,29 @@ fn run_inner(
         .unwrap_or_default();
     let mut comparator_predictions: Vec<(String, simest::Prediction)> = Vec::new();
     let mut operator_comparisons = Vec::new();
-    for spec in &request.information.comparators {
+    // Under declared limits the same operator with every value reported is always compared.
+    let mut comparators = request.information.comparators.clone();
+    let mut every_value_reported = None;
+    if let OperatorSpec::LaplaceExpectedUnderDeclaredLimits {
+        form,
+        draws,
+        conditional_hessian_flag_below,
+        ..
+    } = &request.information.operator
+    {
+        let reference = OperatorSpec::LaplaceExpected {
+            form: *form,
+            draws: draws.clone(),
+            fresh_draws: None,
+            conditional_hessian_flag_below: *conditional_hessian_flag_below,
+        };
+        every_value_reported = Some(Operator::from_spec(&reference)?.name());
+        comparators.retain(|c| *c != reference);
+        comparators.insert(0, reference);
+    }
+    for spec in &comparators {
         let op = Operator::from_spec(spec)?;
+        reads_limits(&op)?;
         let comparator_source = InformationSource::new(
             &space,
             &plans,
@@ -1319,9 +1359,75 @@ fn run_inner(
             at,
         });
     }
+    let reporting_limits = match (&operator, every_value_reported) {
+        (Operator::Laplace { draws, .. }, Some(every_value_reported_operator)) => {
+            let values = operator_comparisons
+                .first()
+                .map(|c: &OperatorComparison| c.at.clone())
+                .unwrap_or_default();
+            let mut designs = Vec::new();
+            for (id, point) in &at_designs {
+                let reported = problem.evaluate(point, &[], false).value;
+                let criterion_loss = values
+                    .iter()
+                    .find(|(other, _)| other == id)
+                    .and_then(|(_, value)| *value)
+                    .zip(reported)
+                    .map(|(every, reported)| every - reported);
+                for (w, world) in world_ids.iter().enumerate() {
+                    for (g, group) in space.groups.iter().enumerate() {
+                        let (mut document, _) = space.materialize_groups(point, Some(g))?;
+                        space.carry_limits(&mut document, None);
+                        designs.push(report::LimitedDesign {
+                            design: id.clone(),
+                            world: world.clone(),
+                            group: group.id.clone(),
+                            below_limit: mantra_information::expected_below_limit(
+                                &plans[w],
+                                &compile_event_document(&document)?,
+                                draws,
+                                policy,
+                            )?,
+                            criterion_loss,
+                        });
+                    }
+                }
+            }
+            Some(report::ReportingLimitsReport {
+                rule: "Y is drawn from the endpoint's law; it is reported as its value where \
+                       Y >= lloq and as the event Y < lloq otherwise, scored by the likelihood's \
+                       left-censored branch, with no value substituted"
+                    .into(),
+                samples: space
+                    .groups
+                    .iter()
+                    .flat_map(|g| {
+                        g.samples.iter().filter_map(|s| {
+                            s.lloq.as_ref().map(|limit| report::LimitedSample {
+                                sample: s.id.clone(),
+                                group: g.id.clone(),
+                                endpoint: s.endpoint.clone(),
+                                lloq: limit.value,
+                                unit: limit.unit.clone(),
+                            })
+                        })
+                    })
+                    .collect(),
+                designs,
+                every_value_reported_operator,
+            })
+        }
+        _ => None,
+    };
     let fresh_draws = match (&request.information.operator, &selected_point) {
         (
             OperatorSpec::LaplaceExpected {
+                fresh_draws: Some(fresh),
+                form,
+                conditional_hessian_flag_below,
+                ..
+            }
+            | OperatorSpec::LaplaceExpectedUnderDeclaredLimits {
                 fresh_draws: Some(fresh),
                 form,
                 conditional_hessian_flag_below,
@@ -1333,6 +1439,7 @@ fn run_inner(
                 form: *form,
                 draws: fresh.clone(),
                 flag_below: *conditional_hessian_flag_below,
+                under_limits: operator.under_limits(),
             };
             let fresh_source = InformationSource::new(
                 &space,
@@ -1403,7 +1510,11 @@ fn run_inner(
             }
             let mut to_simulate = Vec::new();
             for (label, id, point) in designs {
-                let (document, _, _) = space.materialize_exact(&point)?;
+                let (mut document, lineage, _) = space.materialize_exact(&point)?;
+                if operator.under_limits() {
+                    // The simulated study reports under the same limits, and its fits read them.
+                    space.carry_limits(&mut document, Some(&lineage));
+                }
                 let e = problem.evaluate(&point, &[], false);
                 let mut predictions: Vec<simest::Prediction> =
                     prediction(operator.name(), &e, &plans[0], spec.parameters)
@@ -1538,6 +1649,7 @@ fn run_inner(
         evaluated,
         references,
         operator_comparisons,
+        reporting_limits,
         fresh_draws,
         time_derivative_check,
         baseline_efficiency,
@@ -1676,6 +1788,9 @@ fn notes(operator: &Operator, derivative: &TimeDerivativeSpec, _labels: &[String
         Operator::FirstOrder(_) => out.push("The first-order Fisher-Rao information is the Fisher information of the FO-linearized Gaussian marginal law, a named approximation of the Laplace marginal a fit uses.".into()),
         Operator::Laplace { .. } => out.push("The Laplace expected information is a sample-average over virtual subjects on draws common to every candidate; its Monte Carlo standard errors are reported with every total, and a fresh-draw re-evaluation (when declared) estimates the search's optimism.".into()),
     }
+    if operator.under_limits() {
+        out.push("Under declared limits the sample-average criterion jumps where a moved record of a virtual subject crosses its limit, so its central differences carry Monte Carlo error that falls with the step and the draws: read the step ladder in time_derivative_check, and prefer a declared clinical grid, which needs no derivative, where the ladder disagrees.".into());
+    }
     match derivative {
         TimeDerivativeSpec::Exact => out.push("Time derivatives are exact: the observed quantity's derivative from the system's right-hand side on its jets, and the information formula on dual numbers; the criterion's matrix calculus is exact.".into()),
         TimeDerivativeSpec::CentralDifference { step_fraction } => out.push(format!("Time derivatives are central differences of the information over moved designs at {step_fraction} of the horizon (a named approximation; time_derivative_check holds the step ladder).")),
@@ -1712,13 +1827,22 @@ fn information_identity(
             form,
             draws,
             flag_below,
+            under_limits,
         } => (
             format!(
                 "Monte Carlo over {} virtual subjects per template subject with record-keyed draws (seed {}): E[s s^T] and E[H] of the exact laplace_nll score and observed Hessian; a draw whose prior-whitened conditional Hessian has its smallest eigenvalue below {flag_below} is a failed draw (issue #271's audit)",
                 draws.virtual_subjects, draws.seed
             ),
             "marginalized via the Laplace approximation per virtual subject; conditional mode differentiated exactly (implicit function theorem)".to_string(),
-            "uncensored design records only".to_string(),
+            if *under_limits {
+                "a record of a sample with a declared lloq is reported as its value at or above \
+                 the limit and as the event below it otherwise, the branch drawn with the value at \
+                 every candidate design, and scored by the likelihood's left-censored branch \
+                 within its subject's joint reported history"
+                    .to_string()
+            } else {
+                "uncensored design records only".to_string()
+            },
             Some(*form),
             Some(draws.clone()),
             None,
@@ -1772,6 +1896,7 @@ fn describe_space(space: &DesignSpace, branch_enumeration: String) -> DesignSpac
                         baseline: s.baseline,
                         windows: s.windows.iter().map(|w| [w.0, w.1]).collect(),
                         cost: s.cost,
+                        lloq: s.lloq.clone(),
                         lineage: g
                             .subjects
                             .iter()

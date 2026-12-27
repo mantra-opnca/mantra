@@ -2331,6 +2331,45 @@
       ],
       "type": "object"
     },
+    "ExpectedBelowLimit": {
+      "additionalProperties": false,
+      "description": "The expected share of one endpoint's records at one time that are reported below the limit.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "expected_fraction": {
+          "format": "double",
+          "type": "number"
+        },
+        "records": {
+          "description": "Slots of the template this row covers (records, over its subjects).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "standard_error": {
+          "description": "Its Monte Carlo standard error, from the spread over virtual replicates: the records of one\nvirtual subject share its random effects and are not counted as independent.",
+          "format": "double",
+          "type": "number"
+        },
+        "time": {
+          "description": "The records' time; absent on an endpoint's overall row.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "endpoint",
+        "records",
+        "expected_fraction",
+        "standard_error"
+      ],
+      "type": "object"
+    },
     "FirstOrderInformationVariant": {
       "description": "Which terms of the FO Fisher-Rao information are kept.",
       "oneOf": [
@@ -3230,6 +3269,72 @@
           "type": "object"
         }
       ]
+    },
+    "LimitedDesign": {
+      "description": "What one design's records are expected to report in one world.",
+      "properties": {
+        "below_limit": {
+          "description": "The expected fraction below the limit by endpoint and time, then by endpoint. Its Monte\nCarlo error is over the operator's own virtual subjects.",
+          "items": {
+            "$ref": "#/$defs/ExpectedBelowLimit"
+          },
+          "type": "array"
+        },
+        "criterion_loss": {
+          "description": "The loss of the criterion's value to the limits, `every value reported - reported` (both\nmaximized), over the whole design and all worlds; absent where either is not evaluable.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "design": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "world": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "design",
+        "world",
+        "group",
+        "below_limit"
+      ],
+      "type": "object"
+    },
+    "LimitedSample": {
+      "properties": {
+        "endpoint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "group": {
+          "type": "string"
+        },
+        "lloq": {
+          "format": "double",
+          "type": "number"
+        },
+        "sample": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sample",
+        "group",
+        "lloq",
+        "unit"
+      ],
+      "type": "object"
     },
     "LocalCoordinate": {
       "additionalProperties": false,
@@ -6974,6 +7079,39 @@
       ],
       "type": "object"
     },
+    "ReportingLimitsReport": {
+      "description": "Records reported under declared limits of quantification (issue #51).",
+      "properties": {
+        "designs": {
+          "description": "At the baseline, selected and reference designs, in each world.",
+          "items": {
+            "$ref": "#/$defs/LimitedDesign"
+          },
+          "type": "array"
+        },
+        "every_value_reported_operator": {
+          "description": "The operator that gives every record a reported value's information, on the same draws; its\ncriterion at the same designs is in `operator_comparisons`.",
+          "type": "string"
+        },
+        "rule": {
+          "description": "How a record of a limited sample is reported.",
+          "type": "string"
+        },
+        "samples": {
+          "items": {
+            "$ref": "#/$defs/LimitedSample"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "rule",
+        "samples",
+        "designs",
+        "every_value_reported_operator"
+      ],
+      "type": "object"
+    },
     "RootMethod": {
       "description": "How the root is found. Its derivatives are the implicit ones either way.",
       "oneOf": [
@@ -7166,6 +7304,17 @@
           },
           "type": "array"
         },
+        "lloq": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SampleLimit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The sample's declared lower limit of quantification (issue #51)."
+        },
         "role": {
           "type": "string"
         },
@@ -7206,6 +7355,25 @@
           "type": "string"
         }
       ]
+    },
+    "SampleLimit": {
+      "additionalProperties": false,
+      "description": "A sample's lower limit of quantification.",
+      "properties": {
+        "unit": {
+          "description": "The unit of the endpoint's observations, which a limit is never converted to.",
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "type": "object"
     },
     "SamplingGridCandidate": {
       "description": "A kept candidate. (Not `deny_unknown_fields`: serde cannot combine it with the flattened\nstate, which then reads its own tag as unknown; the state itself denies unknown fields.)",
@@ -9706,6 +9874,17 @@
         }
       ],
       "description": "The best design of the continuous search (relaxed sizes where the allocation is searched)."
+    },
+    "reporting_limits": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReportingLimitsReport"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The declared limits of quantification and what they do to each reported design (issue #51);\nabsent where the search operator reads none."
     },
     "request_hash": {
       "type": "string"

@@ -542,6 +542,28 @@ fn scale_profiler(
     })
 }
 
+/// A mixture and a FREM model are searched as any single-level plan is: their class weights, joint
+/// covariance rows and covariate means are coordinates of the same chart, and a candidate is
+/// scored by the same evaluation (issue #308). A mixture alone has no closed-form scale profile
+/// (`gage`): its records have one prediction a class.
+fn refuse_scale_profile(plan: &ExecutableModelPlan, request: &GlobalSearchRequest) -> Result<()> {
+    let declared = match &request.algorithm {
+        SearchAlgorithm::Gage(spec) => spec.engineering.scale_profile.is_some(),
+        SearchAlgorithm::CmaEs(_) | SearchAlgorithm::Multistart(_) | SearchAlgorithm::Ess(_) => {
+            false
+        }
+    };
+    if declared && plan.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(
+            "global search: scale_profile solves for the scale from one eta = 0 prediction a \
+             record, and a population mixture has one for each class, weighted by class \
+             probabilities that depend on the scale; search the coordinate without a profile"
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Runs a population search as a fit: `fit_with_optimizer`'s arm for `gage` and `cma-es`.
 /// `caller_policy` is the policy the caller gave, which a polish fit resolves for itself.
 pub(crate) fn run(
@@ -567,17 +589,7 @@ pub(crate) fn run(
             request.algorithm.label()
         )));
     }
-    if initial.frem().is_some() {
-        return Err(MantraError::Unsupported(format!(
-            "the {name} population search does not support a FREM model in v1 (issue #306)"
-        )));
-    }
-    if initial.population_mixture.is_some() {
-        return Err(MantraError::Unsupported(format!(
-            "the {name} population search does not support a population mixture in v1 (issue \
-             #306)"
-        )));
-    }
+    refuse_scale_profile(initial, request)?;
     mantra_engine::eval_counts::reset();
     crate::metric_blocks::clear_closure_cache();
     let field = crate::geometric_uncertainty::PopulationMetricField::new_with_approximation(

@@ -3,8 +3,8 @@
     {
       "digest": {
         "algorithm": "sha256",
-        "hex": "be5008a58f089d9aa2eecd9d4a0c818e9e0f1384c345e941b388621483839ba6",
-        "size_bytes": 217500
+        "hex": "dd95d6feb42c1cde88e790126964f4b57123f3081b64f8c5a2a0133a01656677",
+        "size_bytes": 217660
       },
       "kind": "fit_estimates",
       "name": "estimates",
@@ -23,8 +23,8 @@
     {
       "digest": {
         "algorithm": "sha256",
-        "hex": "09285a88223b1792103f284219e249fce944f7334fe2db7debce4122f73db34b",
-        "size_bytes": 35032
+        "hex": "fdb0fe3853ac1302a53cc3bdce9dc713450126f6484e624e2408f9efc24d8b4e",
+        "size_bytes": 35021
       },
       "kind": "population_evaluation",
       "name": "subject-results",
@@ -33,8 +33,8 @@
     {
       "digest": {
         "algorithm": "sha256",
-        "hex": "bc8f1acf9333c10e704ddbf957da2d4d6d3f7a800964b2bcc9a6342bc1affb60",
-        "size_bytes": 50559
+        "hex": "49ba108a2087c88ab06ba99199ef12ac98ab5aee84e9243414804d3ed9258517",
+        "size_bytes": 50514
       },
       "kind": "population_diagnostics",
       "name": "diagnostics",
@@ -53,8 +53,8 @@
     {
       "digest": {
         "algorithm": "sha256",
-        "hex": "0d0fa2cb853c0c0014ba0d54d58699c7f76d4e821b8682da7be28d197a464232",
-        "size_bytes": 58053
+        "hex": "f0df76ff7dff5485516f9ce594ca9a28e34c1f8f4d0574e9c24a28b48ce2876c",
+        "size_bytes": 58048
       },
       "kind": "parameter_uncertainty_report",
       "name": "parameter-uncertainty",
@@ -62,9 +62,9 @@
     }
   ],
   "attempt_id": "fit-20261017-141832-9c3f",
-  "bundle_id": "run-20261220073453-9607",
+  "bundle_id": "run-20261227035321-986c",
   "command": "fit",
-  "created_at": "2026-12-20T07:34:53Z",
+  "created_at": "2026-12-27T03:53:21Z",
   "engine_version": "0.1.0",
   "environment": {
     "arch": "aarch64",
@@ -103,7 +103,7 @@
     "path": "model/package.json",
     "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9"
   },
-  "run_id": "run-run-20261220073453-9607",
+  "run_id": "run-run-20261227035321-986c",
   "runtime_policy": {
     "digest": {
       "algorithm": "sha256",

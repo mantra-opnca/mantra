@@ -303,6 +303,30 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             mantra_api::qsp::abc::ABC_REPORT_SCHEMA,
             "MANTRA QSP ABC-SMC posterior sample of one patient",
         ),
+        reg::<mantra_api::qsp::posterior::QspPosteriorRequest>(
+            Role::Input,
+            "qsp-posterior-request",
+            mantra_api::qsp::posterior::QSP_POSTERIOR_REQUEST_SCHEMA,
+            "MANTRA QSP calibration posterior request",
+        ),
+        reg::<mantra_api::qsp::posterior::QspPosteriorResult>(
+            Role::Output,
+            "qsp-posterior-result",
+            mantra_api::qsp::posterior::QSP_POSTERIOR_RESULT_SCHEMA,
+            "MANTRA QSP calibration posterior sample",
+        ),
+        reg::<mantra_api::qsp::pareto::QspParetoRequest>(
+            Role::Input,
+            "qsp-pareto-request",
+            mantra_api::qsp::pareto::QSP_PARETO_REQUEST_SCHEMA,
+            "MANTRA QSP Pareto calibration request",
+        ),
+        reg::<mantra_api::qsp::pareto::QspParetoResult>(
+            Role::Output,
+            "qsp-pareto-result",
+            mantra_api::qsp::pareto::QSP_PARETO_RESULT_SCHEMA,
+            "MANTRA QSP Pareto calibration archive",
+        ),
         reg::<mantra_api::qsp::reduction::ReductionRequest>(
             Role::Input,
             "reduction-request",
@@ -1403,25 +1427,29 @@ PFIM; issue #49)",
             mantra_api::predictive_check::survival::SURVIVAL_VPC_SUMMARY_SCHEMA,
             "MANTRA Kaplan-Meier visual predictive check summary",
         ),
-        // Issue #422: `scores` is a v1alpha2 field; a v1alpha1 request is read as it was.
+        // Issue #422: `scores` is a v1alpha2 field. Issue #486: the `comparison` view is a v1alpha3
+        // one. An older request is read as it was.
         reg::<mantra_api::predictive_check::derived::DerivedMetricVpcRequest>(
             Role::Input,
             "derived-metric-vpc-request",
-            mantra_api::predictive_check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2,
+            mantra_api::predictive_check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA3,
             "MANTRA derived-metric visual predictive check request",
         )
         .map(|mut entry| {
+            use mantra_api::predictive_check::derived::{
+                DERIVED_METRIC_VPC_REQUEST_SCHEMA as V1ALPHA1,
+                DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2 as V1ALPHA2,
+                DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA3 as V1ALPHA3,
+            };
             entry.schema["properties"]["schema_version"] = json!({
-                "description": "`mantra.derived-metric-vpc-request/v1alpha2`, or `v1alpha1` for a \
-                    request that declares no `scores`.",
-                "enum": [
-                    mantra_api::predictive_check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA,
-                    mantra_api::predictive_check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2,
-                ]
+                "description": "`mantra.derived-metric-vpc-request/v1alpha3`, `v1alpha2` for a \
+                    request with no `comparison` view, or `v1alpha1` for one that declares no \
+                    `scores` either.",
+                "enum": [V1ALPHA1, V1ALPHA2, V1ALPHA3]
             });
-            entry.legacy_versions.push(
-                mantra_api::predictive_check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA.into(),
-            );
+            entry
+                .legacy_versions
+                .extend([V1ALPHA1.to_string(), V1ALPHA2.to_string()]);
             entry
         }),
         reg::<mantra_api::model::score_definition::ScoreDefinition>(
@@ -1440,9 +1468,22 @@ PFIM; issue #49)",
         reg::<mantra_api::predictive_check::derived::DerivedMetricVpcSummary>(
             Role::Output,
             "derived-metric-vpc-summary",
-            mantra_api::predictive_check::derived::DERIVED_METRIC_VPC_SUMMARY_SCHEMA,
+            mantra_api::predictive_check::derived::DERIVED_METRIC_VPC_SUMMARY_SCHEMA_V1ALPHA2,
             "MANTRA derived-metric visual predictive check summary",
-        ),
+        )
+        .map(|mut entry| {
+            use mantra_api::predictive_check::derived::{
+                DERIVED_METRIC_VPC_SUMMARY_SCHEMA as V1ALPHA1,
+                DERIVED_METRIC_VPC_SUMMARY_SCHEMA_V1ALPHA2 as V1ALPHA2,
+            };
+            entry.schema["properties"]["schema_version"] = json!({
+                "description": "`mantra.derived-metric-vpc-summary/v1alpha2`, or `v1alpha1` for a \
+                    check with no `comparison` view.",
+                "enum": [V1ALPHA1, V1ALPHA2]
+            });
+            entry.legacy_versions.push(V1ALPHA1.to_string());
+            entry
+        }),
         reg::<mantra_api::predictive_check::nca::NcaCheckRequest>(
             Role::Input,
             "nca-check-request",

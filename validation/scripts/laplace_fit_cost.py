@@ -139,6 +139,9 @@ def fit(binary, root, case, model, optimizer, backend, out, max_iterations=300, 
         command += ["--generic-ode-backend", "integrator"]
     if mapping.get("mantra_ode_solver") and "--generic-ode-solver-value-only" not in extra:
         command += ["--generic-ode-solver-value-only", mapping["mantra_ode_solver"]]
+    if "--joint-pass" not in extra:
+        # The default is `auto` since issue #476; an arm that names no pass is the direct one.
+        command += ["--joint-pass", "direct"]
     env = dict(os.environ, RAYON_NUM_THREADS="1")
     start = time.perf_counter()
     done = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True)

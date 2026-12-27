@@ -275,8 +275,8 @@ Evidence: `validation/decision_uncertainty/README.md`.
   `selection.status = pareto_front`, `selection.front`, and a `pareto` block with every dominated
   candidate's dominator count. Infeasible and failed candidates are excluded from the comparison but
   stay in `candidates`. At least two objectives; soft constraints are rejected (their penalty would
-  need an undeclared allocation); searched by `enumerate` or `scan`. `optimize` does not trace a
-  front and says so.
+  need an undeclared allocation); searched by `enumerate` or `scan`, or approximated over continuous
+  decisions by `pareto_optimize` (next section). `optimize` does not trace a front and says so.
 * `combination: lexicographic` under `optimize` runs the priority levels in order: each level
   minimises its objective subject to the earlier levels' cost plus `tie_tolerance` as a feasibility cap
   (a trial acceptance condition, like a hard constraint). Every non-final objective needs a positive
@@ -291,6 +291,77 @@ Evidence: `validation/decision_uncertainty/README.md`.
   method.
 
 Evidence: `validation/decision_multiobjective/README.md`.
+
+## A nondominated archive over continuous decisions (issue #350)
+
+`strategy: pareto_optimize` with `combination: pareto` approximates the front where a decision is
+continuous. What it returns is a **nondominated archive**: feasible regimens none of which another
+candidate dominates. It is an approximation of the front and certifies nothing about it.
+
+```json
+{
+  "combination": { "kind": "pareto" },
+  "strategy": {
+    "kind": "pareto_optimize",
+    "algorithm": {
+      "kind": "epsilon_constraint",
+      "primary_objective": "light",
+      "caps_per_objective": 8
+    },
+    "archive": { "dominance_tolerance": 1e-6, "deduplication_tolerance": 1e-6 },
+    "verification": { "seeds": [11, 22, 33], "draws": 500 },
+    "selection": { "kind": "no_worse_than_reference", "reference": { "dose": [60.0] } }
+  }
+}
+```
+
+**The traversal.** Each discrete assignment is an outer branch (guarded by `max_branches`); a
+discrete value is never rounded to. Inside a branch each objective is first minimized alone. Their
+values give every objective's best (*ideal*) and worst (*nadir*) among those optima, and
+`caps_per_objective` caps are spaced equally from the ideal, left out, to the nadir. One
+subproblem per combination of caps then minimizes `primary_objective` under them, from the
+`starts_per_subproblem` best of the declared starts and the single-objective optima. For three or
+more objectives the nadir read this way can lie on either side of the front's own.
+
+**The solver.** A subproblem is an augmented Lagrangian around the ordinary trust-region core
+(`epsilon_constraint_augmented_lagrangian/v1`). `optimize` treats a hard constraint as a test on
+each trial, which can stop against a boundary that crosses the descent direction at an angle, short
+of the constrained optimum. A solve is `converged` only on its own optimality test at the point it
+reports (`certificate`: the excess over a cap, complementarity and stationarity, each under
+`tolerance`). It otherwise ends as `budget`, `infeasible`, `not_differentiable` or `failed`, and is
+kept with its reason. A hard constraint is held `constraint_margin` inside its bound during a
+solve. The archive then tests the bound itself, exactly.
+
+**The archive.** Every solve's last point is an ordinary candidate, scored by the ordinary
+evaluator whatever its solve's status. Failed and infeasible candidates stay in `candidates` and in
+`counts` and never enter the comparison. Points within `deduplication_tolerance` of an earlier one
+(a share of each decision's box) are listed as `duplicates`. A candidate dominates another when, in
+units of each objective's range over the feasible candidates, it is worse by no more than
+`dominance_tolerance` anywhere, better by more than it somewhere, and better in sum. Every
+candidate keeps its raw objective values, and `origins` names the solve it came from.
+
+**Fresh draws.** The search reads one frozen population: `population_digest` covers the model, the
+template scenario, the population layer with its seed and the numerics. `verification` scores every
+archive member again on independent populations, one per seed; the search's own seed is refused.
+Each set reports every member's costs, the hard constraints it violates, the member that dominates
+it there and its regret, with failed and infeasible members counted. Nothing is removed from the
+archive for it.
+
+**A choice.** `selection` picks one member and reports it apart, in `pareto_search.choice`;
+`selection.selected` stays empty. `weights` takes the lowest weighted sum of the objectives scaled
+over the archive. `no_worse_than_reference` takes the best on the primary objective among the
+members that are exactly no worse than a declared regimen on every objective, and none where no
+member qualifies. A penalty that only discourages being worse than a reference (the soft gate of
+Tandar et al. 2026) is not offered: it can choose a regimen that is worse on an objective.
+
+**What it does not cover.** A criterion with no gradient (an attained share, a quantile, the time of
+a maximum) is named by the solve that met it and never smoothed; use `scan` or `enumerate`. Soft
+constraints, a purely discrete request, and a population with no draws under `verification` are
+refused by name. No covariate-policy regimen type is added.
+
+`mantra plot decision` draws the archive from the report. Evidence:
+`crates/mantra-design/tests/pareto_optimize.rs`, `crates/mantra-fit/tests/pareto_traversal.rs` and
+`validation/decision_multiobjective/README.md`.
 
 ## A prevalence-weighted virtual population (issue #452)
 

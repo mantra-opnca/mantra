@@ -487,12 +487,29 @@ Each view names one comparison:
 - **`distribution {metric, quantiles}`:** the declared quantiles over subjects of a scalar, time,
   fraction or count metric (Cmax, an AUC, a duration above a threshold, an episode count), each against
   the replicates' interval of the same quantile; subjects without a value are counted.
+- **`comparison {metric, statistics, minimum_subjects}`** (issue #486; a `v1alpha3` request): the same
+  scalar, time, fraction or count, read two ways, as `mantra nca-check` reads a dose profile's
+  (`docs/nca-check.md`; one implementation, `comparison.rs`).
+  - **Each subject among its own simulations.** The simulated median and interval, and the percentile of
+    the observed value: the defined replicates below it plus half of those equal to it, over those
+    defined. The tied and defined counts are kept, and a subject with no percentile says why.
+  - **Each statistic among the replicates.** A `quantile`, `mean` or `geometric_mean` over the subjects,
+    formed within each replicate and only then summarized across them; subjects are never pooled across
+    replicates. Every replicate's value is kept under its number, or the reason it has none: fewer than
+    `minimum_subjects` with a value, or a geometric mean of a value not positive.
+  - **Refused by name:** an indicator, an event time or a series (each has its own view), a geometric
+    mean of a time, and the view in an older request.
+  - **Counts.** Attempted and defined subjects and subject-replicates per stratum, with every reason. A
+    failed simulation is `simulation_absent`; every other reason is the metric's own status.
+
+  A percentile is one subject's place under the model, not a test. Under the right model, percentiles of a
+  continuous metric are close to uniform over subjects; tied percentiles of a count are not.
 
 Ordinal and count responders by visit are a categorical check with `statistic: at_least`; "ever reached
 level k" is a `first_attainment` of `>= k` as an incidence. Every interval is the replicates' median and
 `interval`, Hyndman-Fan type `quantile_type`.
 
-- **Summary:** `mantra.derived-metric-vpc-summary/v1alpha1`: the request, the resolved metrics, each
+- **Summary:** `mantra.derived-metric-vpc-summary/v1alpha1` (`v1alpha2` with a `comparison` view): the request, the resolved metrics, each
   view's comparison, every metric's statuses, the subjects, absent subject-replicates, follow-up ended
   per side and the visit counts.
 
@@ -524,4 +541,7 @@ For a derived-metric check `mantra plot vpc SUMMARY --view NAME` draws one view 
 named): a series view as a continuous VPC; an incidence as each cause's observed step function over the
 replicates' interval and median, a panel per cause and strata as rows (or overlaid); a proportion or a
 distribution as the replicates' interval as whiskers with their median and the observed statistic as
-points, per stratum or per quantile.
+points, per stratum or per quantile. A comparison draws each statistic's replicate values as a histogram
+with their interval and the observed statistic as a line, a panel per statistic and stratum. With
+`--percentiles` it draws the subjects' percentiles against the uniform density instead, and leaves that line
+out where subjects tie with their simulations.

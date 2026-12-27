@@ -5,6 +5,8 @@ mantra qsp compile  MODEL PROTOCOL [--measurements M] [--request R] --out-dir DI
 mantra qsp simulate MODEL PROTOCOL [--fit QSP_FIT] [--states] [--fluxes] --output TRAJECTORIES
 mantra qsp fit      MODEL PROTOCOL MEASUREMENTS REQUEST --output QSP_FIT
 mantra qsp profile  MODEL PROTOCOL MEASUREMENTS REQUEST --fit QSP_FIT --output PROFILES
+mantra qsp posterior MODEL PROTOCOL MEASUREMENTS POSTERIOR_REQUEST [--draws DRAWS] --output POSTERIOR
+mantra qsp pareto   MODEL PROTOCOL MEASUREMENTS PARETO_REQUEST --output ARCHIVE
 mantra qsp cohort   MODEL PROTOCOL COHORT_REQUEST --ledger LEDGER --output COHORT_REPORT
 mantra qsp vpop     LEDGER VPOP_REQUEST --output VPOP
 mantra qsp simulate MODEL PROTOCOL --vpop VPOP --ledger LEDGER [--contrast E:R] [--metrics M] --output SIMULATION
@@ -647,6 +649,88 @@ marginal fit refuse it by its objective name.
     see only the product of `KACT` and a second scale, the null direction is
     $\log K_{ACT} - \log \mathrm{SCALE}$ and the profile of the scale is flat to both ends of
     its range.
+
+## The posterior of a calibration (issue #450)
+
+`mantra qsp posterior` samples `DeterministicMechanisticPosterior`, the calibrated parameters'
+posterior under `DeterministicMechanisticLikelihood` and a declared prior:
+
+$$
+p(\theta\mid y)\propto \pi(\theta)\,e^{-L(\theta)} .
+$$
+
+`mantra.qsp-posterior-request/v1alpha1` carries the digests, held parameters, dependence and failure
+policy of a calibration request, and:
+- `prior`: a population-prior document ([`population-priors.md`](population-priors.md)) with a factor
+  for every coordinate sampled, the residual parameters included unless they are held. A held
+  parameter takes none.
+- `sampling`: the sampling rules of [`posterior-sampling.md`](posterior-sampling.md), whose defaults
+  apply. Only `nuts` samples this posterior.
+
+The sampler, its chart Jacobians, diagnostics, qualification rule and draws artifact are the ones
+`mantra fit --optimizer nuts` uses, at a latent dimension of zero. The name differs because the law
+does: its unit is the experiment, no population of subjects is behind it, and it is never called a
+population posterior. Like every sample it is qualified or not, and never `converged`.
+
+**An experiment that fails.** A point where any calibration experiment has no value has no density. The
+transition that met it is ended and counted (`failed_transitions`), and one after warm-up unqualifies
+the sample. A density over the experiments that did not fail is never formed. Where a model has
+no value over part of its prior's range, narrow the prior or repair the model; a sample whose chains
+keep meeting that region says so rather than looking complete.
+
+**The gradient** is the forward sensitivities', or under `--ode-gradient checkpointed_adjoint` one
+backward solve per experiment replicate, for a model on the integrator
+([`execution-contract.md`](execution-contract.md)). The contracted adjoint, which differentiates the
+Laplace objective, is refused.
+
+`mantra.qsp-posterior-result/v1alpha1` carries the law's header, the compilation report, the sample,
+and each equilibrated experiment's certificate at the coordinates' posterior medians: one point, not
+every draw. `--draws` writes the draws as NDJSON under the digest the result records, and `mantra plot
+posterior-trace` reads the result. `simulate --posterior-sample` refuses it by name.
+
+**Not covered:** posterior bands on the protocol's trajectories, and a posterior under
+`WeightedResidualCost`, which is no likelihood.
+
+## Several costs held apart (issue #450)
+
+One summed cost hides a conflict: the experiments may want different parameters. `mantra qsp pareto`
+keeps the costs apart and reports how far one must worsen for another to improve under this model.
+
+`mantra.qsp-pareto-request/v1alpha1` declares:
+- `cost`: the transform and weights of `WeightedResidualCost`, the same in every objective;
+- `objectives`: two or more, each the cost of the records of the `experiments` and `endpoints` it
+  names. They partition the scored calibration records. A record in no objective, or in two, is
+  refused by its experiment and endpoint, so the objectives always sum to the ordinary cost;
+- `box`: a finite range for every estimated chart coordinate, in the population searches' form;
+- `search`: the objective minimized in every subproblem, the caps per other objective, the budgets, and
+  optional keyed scrambled Sobol' starts beside the package's values;
+- `archive`: the dominance tolerance, in units of each objective's range over the single-objective
+  optima, and the distance under which two solutions are one.
+
+The traversal is the one a dosing decision's `pareto_optimize` uses
+([`decision-analysis.md`](decision-analysis.md), `mantra-fit`'s `pareto.rs`): each objective minimized
+alone, then the primary one under a schedule of caps on the others. One solve per replicate gives
+every objective's residuals and Jacobian. Only a solution that meets the first-order test at its own
+point enters the archive, and each member carries that certificate.
+
+`mantra.qsp-pareto-result/v1alpha1` reports the members with their natural values, the coordinates the
+box holds, the solutions they dominate, every subproblem with its starts, and the counts by how each
+solve ended. `summed_cost` is the optimum of the objectives' sum, fitted as `qsp fit` fits it and held
+to the same rule: `not_dominated`, `dominated`, or `outside_box`.
+
+**What it is not.** The archive approximates the front and certifies nothing about it. It is not a
+posterior and not a confidence region, and no member has a probability. Where a single-objective
+optimum is not found there is no scale for the dominance rule, so no archive is formed and
+`traversal.incomplete` says why.
+
+**The likelihood is not offered as an objective.** With an estimated residual SD, each objective's
+SD would absorb its own misfit and the trade-off with it. With known SDs the likelihood is this cost
+under `known_inverse_variance` weights plus a constant, so the front is the same.
+
+**Evidence** for both: `crates/mantra-qsp/tests/{posterior,pareto}.rs` hold the sample to a grid
+quadrature under both gradients and the archive to a closed-form front, at 1, 2 and 8 threads.
+`validation/qsp_posterior/` holds simulation-based calibration, with a control that must fail, and an
+independent front.
 
 ## Determinism
 

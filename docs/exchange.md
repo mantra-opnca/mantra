@@ -27,7 +27,9 @@ refused by name.
 | derivatives | written as `N v` from the reactions by the grammar's own writer, so the compiler's structural proof holds |
 | rate rule on a species or parameter | a one-state reaction of stoichiometry one, `rate_rule_<id>`, whose rate is the rule (times the compartment size where the species is read as a concentration); an equivalent rewrite in the certificate |
 | constant parameter, compartment size | a fixed parameter (a non-constant parameter no rule changes is one too) |
-| species reference id read in math | its constant stoichiometry, as a number |
+| conversion factor of a species or the model (#479) | multiplies the rate, so the parameter keeps its derivatives; the species' own factor replaces the model's. A reaction whose species have different factors is declared as one reaction per factor (`<id>`, `<id>_part_2`, ...), an equivalent rewrite in the certificate. A factor that is not a constant parameter is refused |
+| stoichiometry set by an initial assignment, an assignment rule or `stoichiometryMath` (#479) | multiplies the rate of a one-species reaction of its own, by the same rewrite. One that is a number stays a number, whatever its `constant` attribute, where nothing changes it |
+| species reference id read in math | its stoichiometry: a number, the individual parameter its initial assignment is, or its rule inlined |
 | kinetic-law local parameter | a fixed parameter `<reaction>_<id>`, read in its own law only |
 | initial assignment of a constant | an individual parameter of the same id |
 | assignment rule | inlined wherever its variable is read; a loop through rules is refused as algebraic |
@@ -40,10 +42,9 @@ refused by name.
 ## What is refused by name
 
 Events; algebraic rules that do not determine exactly one symbol each, or whose system is not of
-index one (`docs/differential-dae.md`); the `delay` and `rateOf` symbols; a compartment whose size changes; a
-fast reaction; a variable stoichiometry (a species reference that is assigned, `stoichiometryMath`,
-or `constant="false"`), and math reading one; math reading a reaction's id (its rate); a species
-or model conversion factor; a piecewise whose condition reads a state (a switch the solver would
+index one (`docs/differential-dae.md`); the `delay` and `rateOf` symbols; a compartment a rule changes (one
+declared `constant="false"` that nothing changes keeps its size); a
+fast reaction; a stoichiometry a rate rule changes; math reading a reaction's id (its rate); a piecewise whose condition reads a state (a switch the solver would
 have to locate) or a parameter (a `select` compares time and constants); a piecewise with no
 `otherwise`; a required package; a MathML element or function outside the list above; a model
 element the subset does not name.
@@ -137,9 +138,11 @@ written.
 | parameter-table entry the model does not declare | a constant SBML parameter (observable formulas and target values) or a noise parameter |
 | condition target: constant parameter or compartment | a covariate the protocol's conditions set; the SBML import reads it through `covariate` where it read the parameter, so a piecewise may compare it with time (its value is data, not a parameter) |
 | condition target: constant parameter whose value under some condition reads an estimated parameter | an assignment rule `T = sum_k petab_select_<T>__<k> e_k` over its distinct values (`e_0` its model value, a value of 0 with no term), each selector a covariate the conditions set to 1 or 0 (an equivalent rewrite: a condition stays one set of numbers and the derivatives in the estimated parameters come through the rule) |
+| condition target: parameter the model computes by an initial assignment (#479) | the same selection, its model value a parameter `petab_model_<T>` that takes the initial assignment (an equivalent rewrite) |
 | condition target: species, or a parameter a rate rule makes a state | a declared state assignment `<condition>` (value `petab_<condition>__<species>`, an SBML initial assignment, times the compartment's size for a species read in concentration), applied by a reset at the period's start |
 | experiment period at `-inf` | an equilibrated start, `auto`, at the declared tolerances; its condition is the `pre_condition` where its covariate values differ from the next period's, and its species targets the equilibration's `assignment`, applied to the declared state before the root is found |
 | a model with no state | a state `petab_constant_state` with rate 0 (declared), since the solve needs one |
+| the first period after `-inf` | keeps every parameter value the equilibration set and it does not (PEtab v2, "Reinitialization semantics"): its condition holds both. A constant the model computes from a changed parameter by an initial assignment, or a reset value that reads one, would need the value before the change and is refused |
 | a later period | its species targets as resets; a parameter it changes is refused |
 | measurement at `time` `inf` | the experiment's start, where its only period is at `-inf` (the state is at its steady state from then on) |
 | a measurement at a period's start | ordered after the period's reset, as PEtab reads it |

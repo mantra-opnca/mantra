@@ -1805,6 +1805,90 @@ fn a_state_occupancy_check_of_a_bundle_is_written_drawn_and_refused_where_it_doe
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// Each subject's largest value among its own simulations, and the median over subjects.
+fn comparison_request() -> Value {
+    json!({
+        "schema_version": "mantra.derived-metric-vpc-request/v1alpha3",
+        "derived": [{"endpoint": "DV", "interpolation": "linear_trapezoid", "metrics": [
+            {"id": "cmax", "kind": "maximum"}]}],
+        "views": [
+            {"kind": "distribution", "name": "cmax", "metric": "cmax", "quantiles": [0.5]},
+            {"kind": "comparison", "name": "ranks", "metric": "cmax", "minimum_subjects": 1,
+             "statistics": [{"kind": "quantile", "probability": 0.5}]}],
+        "quantile_type": "type7", "interval": 0.9,
+        "design_assumptions": "visits as recorded", "failure_policy": "keep_in_denominator"
+    })
+}
+
+/// Issue #486: the comparison view through the command, each subject's percentile recomputed here
+/// from the simulation file's own records, and its two figures.
+#[test]
+fn a_comparison_ranks_each_subject_in_its_own_simulations_and_draws_both_figures() {
+    let dir = scratch("comparison");
+    let simulation = simulate(BASIC_MODEL, BASIC_EVENTS, &dir.join("sim.json"), false, &[]);
+    let request = write(&dir.join("request.json"), &comparison_request());
+    let summary = ok(&[
+        "vpc",
+        BASIC_MODEL,
+        BASIC_EVENTS,
+        "--simulation",
+        &simulation,
+        "--request",
+        &request,
+    ]);
+    assert_eq!(
+        summary["schema_version"],
+        "mantra.derived-metric-vpc-summary/v1alpha2"
+    );
+    let mut maxima: BTreeMap<(String, u64), f64> = BTreeMap::new();
+    for r in read(Path::new(&simulation))["records"].as_array().unwrap() {
+        if let Some(y) = r["simulated_observation"].as_f64() {
+            let key = (
+                r["subject"].as_str().unwrap().to_string(),
+                r["replicate"].as_u64().unwrap(),
+            );
+            let m = maxima.entry(key).or_insert(f64::MIN);
+            *m = m.max(y);
+        }
+    }
+    let observed = observed_by_subject(&read(Path::new(BASIC_EVENTS)));
+    let stratum = &summary["views"][1]["strata"][0];
+    let subjects = stratum["subjects"].as_array().unwrap();
+    assert_eq!(subjects.len(), observed.len());
+    for u in subjects {
+        let id = u["subject"].as_str().unwrap();
+        let own = observed[id]
+            .iter()
+            .map(|(_, y)| *y)
+            .fold(f64::MIN, f64::max);
+        let simulated: Vec<f64> = maxima
+            .iter()
+            .filter(|((s, _), _)| s == id)
+            .map(|(_, m)| *m)
+            .collect();
+        let below = simulated.iter().filter(|m| **m < own).count() as f64;
+        let tied = simulated.iter().filter(|m| **m == own).count() as f64;
+        assert!(
+            close(
+                u["placed"]["percentile"].as_f64().unwrap(),
+                (below + tied / 2.0) / simulated.len() as f64
+            ),
+            "{u}"
+        );
+    }
+
+    let out = write(&dir.join("summary.json"), &summary);
+    let statistics = ok(&["plot", "vpc", &out, "--view", "ranks"]);
+    let percentiles = ok(&["plot", "vpc", &out, "--view", "ranks", "--percentiles"]);
+    assert_ne!(statistics["title"], percentiles["title"]);
+    let error = refused(&["plot", "vpc", &out, "--view", "cmax", "--percentiles"]);
+    assert!(
+        error.contains("only a comparison view has percentiles"),
+        "{error}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
 /// A check of a simulation whose replicates draw their parameters says so in its notes: from a
 /// qualified or an unqualified uncertainty report, or a posterior sample (thinned, of the sampled
 /// subjects); and a continuous summary is paired only with another continuous summary.
@@ -1905,6 +1989,37 @@ fn a_check_names_where_its_replicates_take_their_parameters() {
         "posterior predictive check: each replicate simulates one draw of a qualified nuts sample \
          (one in 3 retained draws of each chain), of the sampled subjects at their drawn effects"
     );
+
+    // Issue #486: a comparison of each subject with its own simulations reads every source by the
+    // same route, so each is labelled alike and only the label differs.
+    let ranks = write(&dir.join("ranks.json"), &comparison_request());
+    let compared = |simulation: &str| -> Value {
+        ok(&[
+            "vpc",
+            &model,
+            &events,
+            "--fit",
+            FIT,
+            "--simulation",
+            simulation,
+            "--request",
+            &ranks,
+        ])
+    };
+    let of_fixed = compared(&fitted);
+    for (simulation, words) in [
+        (wrapped(true), "from a qualified uncertainty report"),
+        (wrapped(false), "from an unqualified uncertainty report"),
+        (posterior.clone(), "posterior predictive check: "),
+    ] {
+        let of_source = compared(&simulation);
+        assert_eq!(of_source["views"], of_fixed["views"]);
+        let notes = of_source["notes"].as_array().unwrap();
+        assert!(
+            notes.iter().any(|n| n.as_str().unwrap().contains(words)),
+            "{words}: {notes:?}"
+        );
+    }
 
     // A pair is two continuous summaries, and takes no censored fraction.
     let continuous = dir.join("continuous.json");

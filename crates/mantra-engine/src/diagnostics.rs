@@ -1175,7 +1175,7 @@ pub fn compute_population_diagnostics(
                     // Resolved at `eta_hat` (issue #81 axis 3 phase 4a): a Subject-level
                     // residual-effect binding's scale depends on `eta_hat`, not just `pred_raw`,
                     // and IPRED/CWRES are evaluated at the individual (not population) mode. A
-                    // no-op clone when the endpoint has no binding.
+                    // borrow when the endpoint has no binding.
                     let residual =
                         model.resolved_endpoint_residual(row.prediction.endpoint, eta_hat, &[])?;
                     let record = row.prediction.likelihood_record();
@@ -1197,7 +1197,7 @@ pub fn compute_population_diagnostics(
                         &mut notes,
                     );
                     var_obs.push(v);
-                    let discrete = matches!(&residual, ResidualError::Custom(_))
+                    let discrete = matches!(&*residual, ResidualError::Custom(_))
                         && match ObservationLaw::at_record(&residual, pred_raw, &record).support() {
                             Ok(support) => support == Support::Discrete,
                             // An ambiguous support (issue #415) is named, never guessed.

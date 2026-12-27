@@ -266,8 +266,13 @@ fn a_bundle_is_byte_identical_across_thread_counts_and_the_library_is_the_cli() 
         .document;
     let population = mantra_api::data::compile_event_document(&events).unwrap();
     let request: mantra_api::screening::ScreeningRequest = serde_json::from_value(request).unwrap();
+    // The CLI's default pass is `auto` (issue #476), the library's `direct`.
     let policy = mantra_api::model::RuntimePolicy {
         num_threads: Some(2),
+        execution: mantra_api::types::ExecutionPolicy {
+            joint_pass: mantra_api::types::JointPassRealization::Auto,
+            ..Default::default()
+        },
         ..Default::default()
     };
     let screened = mantra_api::screening::screen(

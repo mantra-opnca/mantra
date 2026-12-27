@@ -85,7 +85,8 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
   programs (#425, research, `kernel_program.rs`): one subject at many latent vectors, refused by name;
   compiled code (`mantra-kernel-jit`) holds the same bits and runs only in the `mantra` binary.
   `--device cuda` (#425, #88, `validation/accelerator_g3/`): value-only ODE batches, same bytes, opt-in.
-  The factored joint pass (#434, `--joint-pass factored`) is declared: same derivative to rounding.
+  The factored joint pass (#434, #476) is what `--joint-pass auto`, the default, takes where it covers
+  the plan: same derivative to rounding, named in the result; `direct` keeps the older bytes.
   The explicit jet steppers' flat drive and their lane loop at a subject's points (#437) hold
   bits; `vern7_jet` and `--generic-ode-backend affine_split` (#437, a feed-forward affine block
   in closed form) are declared.
@@ -143,7 +144,10 @@ Analysis requests and research capabilities:
   (`docs/qsp-vpop.md`): VP cohorts, prevalence-weighted VPops, Morris and Sobol' of an output.
   Slice 5: the checkpointed adjoint (`--ode-gradient`) and sparse LU (`--generic-ode-linear-solver`),
   both declared; `mantra structural-identifiability` (`docs/structural-identifiability.md`);
-  research `qsp surrogate-cohort` and `qsp abc` (`docs/qsp-sbi.md`).
+  research `qsp surrogate-cohort` and `qsp abc` (`docs/qsp-sbi.md`). #450: `qsp posterior`
+  (`DeterministicMechanisticPosterior`) and `qsp pareto` (costs held apart, never a posterior).
+- **Nondominated dosing archives** (#350, `docs/decision-analysis.md`, `mantra design`
+  `pareto_optimize`, `mantra plot decision`): objectives held apart; never a certified front.
 - **Model reduction** (#445, `docs/model-reduction.md`, `mantra reduce trace|limit`): MBAM over a
   QSP protocol's QoIs; a declared limit's child is accepted only on held-out gates.
 
@@ -176,7 +180,8 @@ Numerical rules that have each cost a defect (issue; evidence under `validation/
 - **Chart units** (#278): every chart coordinate has a unit, metric floors are applied in those
   units, and a collapsed variance is reported from the metric, never from a threshold on its number.
 - **Expected-information metrics** carry the random effects' variance in the fixed block (#330) and
-  count a censored record as a reported value: such a report names it and is unqualified (#53, #51).
+  count a censored record as a reported value: such a report names it and is unqualified (#53), unless
+  the request declares the assay's limits (#51, `docs/observation-limits.md`; also a design's `lloq`).
 - **Uncertainty** (#106, #297, `uncertainty_failure`): every provider factors its metric with no
   ridge first and reports `metric_spectrum`; only a full-rank metric is qualified. A fit is never
   lost to its uncertainty (#323): the fit is kept with `uncertainty_unavailable`.

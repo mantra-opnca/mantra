@@ -48,6 +48,10 @@ information. A plan whose subjects are coupled (group-level random effects) is r
     averaged away.
   - `fresh_draws` re-evaluates the selected design on independent draws; the difference estimates the
     approximation's optimism.
+* **`laplace_expected_under_declared_limits`** (issue #51): the same operator for records an assay
+  reports only above a sample's declared `lloq`. The expected fraction below the limit and the loss
+  against every value reported are in the report's `reporting_limits`
+  ([`observation-limits.md`](observation-limits.md)).
 * **`first_order_fisher_rao`** (`full` or `block_diagonal`, named separately): the Fisher information
   of the Gaussian law the first-order linearization gives the observations,
   `N(f(theta, 0), J Omega J^T + diag Var(y))`, over the fixed effects, residual scales and the

@@ -1618,11 +1618,52 @@
   ]
  },
  {
+  "script": "qsp_posterior.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": false,
+  "needs": [
+   "validation/qsp_posterior/reports/qsp_posterior.json"
+  ]
+ },
+ {
   "script": "qsp_sbi.py",
   "args": [],
   "write": false,
   "needs": [
    "validation/qsp_sbi/reports/qsp_sbi.json"
+  ]
+ },
+ {
+  "script": "censored_design.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": false,
+  "needs": [
+   "validation/censored_design/reports/censored_design.json"
+  ]
+ },
+ {
+  "script": "sindy_effect_design_rule.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": false,
+  "needs": [
+   "validation/sindy_effect_functions/reports/design_rule.json"
+  ]
+ },
+ {
+  "script": "ode_resolution.py",
+  "args": [],
+  "write": false,
+  "needs": [
+   "validation/ode_resolution/reports/ode_resolution.json"
   ]
  },
  {

@@ -130,6 +130,8 @@ pub struct GroupMetricField<'a> {
     #[allow(dead_code)]
     logdet_step: f64,
     ridge: f64,
+    /// The declared limits the metric is read under (issue #51).
+    limits: Option<&'a crate::observation_limits::LimitMetric>,
 }
 
 impl<'a> GroupMetricField<'a> {
@@ -207,7 +209,16 @@ impl<'a> GroupMetricField<'a> {
             finite_difference_step,
             logdet_step,
             ridge,
+            limits: None,
         })
+    }
+
+    pub(crate) fn with_limits(
+        mut self,
+        limits: Option<&'a crate::observation_limits::LimitMetric>,
+    ) -> Self {
+        self.limits = limits;
+        self
     }
 
     /// `[fixed_log; omega_log_cholesky; sigma_group_log_cholesky; residual_log]` (this module's
@@ -229,19 +240,22 @@ impl<'a> GroupMetricField<'a> {
     }
 
     pub fn provenance(&self) -> Result<GroupMetricProvenance> {
-        if self.model.uses_monte_carlo_information() {
+        if self.limits.is_some() || self.model.uses_monte_carlo_information() {
             return Ok(GroupMetricProvenance {
                 kind: self.kind,
                 objective: "none: optimization-style metric evaluated around a LaplaceContinuous \
                             group-hub joint-Laplace fit"
                     .into(),
-                expectation: format!(
+                expectation: match self.limits {
+                    Some(limits) => limits.expectation(),
+                    None => format!(
                     "Monte Carlo score outer product of the group-hub closure over {} simulated \
                      population replicates (fixed keyed seed): E[score score^T] estimated group \
                      by group (not subject by subject); the likelihood has no usable per-record \
                      Fisher weight (a latent chain, or a family with no closed form)",
                     crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES
                 ),
+                },
                 chart: "declared fixed-effect domain charts; residual log-positive; Omega \
                         log-Cholesky; Sigma_group log-Cholesky"
                     .into(),
@@ -322,7 +336,7 @@ impl<'a> GroupMetricField<'a> {
                 ChartBlock::Residual,
             ],
         )?;
-        if candidate.uses_monte_carlo_information() {
+        if self.limits.is_some() || candidate.uses_monte_carlo_information() {
             return Ok((self.monte_carlo_group_metric_values(&candidate)?, units));
         }
         let mut blocks = group_expected_information_blocks_cached(
@@ -342,13 +356,16 @@ impl<'a> GroupMetricField<'a> {
         &self,
         candidate: &ExecutableModelPlan,
     ) -> Result<Vec<Vec<f64>>> {
-        let information = mantra_information::monte_carlo_group_score_information(
-            candidate,
-            self.population,
-            self.policy,
-            crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES,
-            crate::MONTE_CARLO_METRIC_SEED,
-        )?;
+        let information = match self.limits {
+            Some(limits) => limits.information(candidate, self.policy)?,
+            None => mantra_information::monte_carlo_group_score_information(
+                candidate,
+                self.population,
+                self.policy,
+                crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES,
+                crate::MONTE_CARLO_METRIC_SEED,
+            )?,
+        };
         crate::metric_blocks::record_monte_carlo_blocks(&information);
         // The closure's theta holds the free coordinates only (issue #325).
         let p = candidate.fixed_parameter_ids.len();

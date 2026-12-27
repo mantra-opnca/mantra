@@ -658,7 +658,7 @@ pub struct RuntimePolicyArgs {
     eta_optimizer: String,
     /// `auto` (issue #253) picks `implicit-adjoint` for a `generic_ode` model or a model with
     /// networks (issue #103) under `bfgs`, `lbfgs` or `rbfgs` (2.5-6x faster there), and under
-    /// `--joint-pass factored` for every model those optimizers fit (issue #434), and
+    /// the factored joint pass (`--joint-pass`) for every model it covers (issue #434), and
     /// `full-implicit-closure` for every other model and optimizer, `rtr` included; the choice
     /// made is written to the fit result's `laplace_gradient_backend`, and for a model with
     /// networks how it was computed to `gradient_realization`. An explicit value is never
@@ -712,20 +712,23 @@ pub struct RuntimePolicyArgs {
     #[arg(long, default_value = "strict", value_parser = ["strict", "relaxed"])]
     numerical_mode: String,
     /// How a subject's joint conditional derivative of third or fourth order is taken (issue
-    /// #434): `direct` carries the joint coordinate through the kernel; `factored` runs the kernel
+    /// #434): `auto` (the default, issue #476) takes `factored` where the fit reads such a
+    /// derivative and the model is covered and `direct` elsewhere, decided before the fit from the
+    /// model, the data and the request; `direct` carries the joint coordinate through the kernel;
+    /// `factored` runs the kernel
     /// over its individual values and scores each record over them and the residual parameters,
     /// then takes the sum into the joint coordinate by Faa di Bruno's formula. The same
     /// derivative, not the same bits: like `--numerical-mode relaxed`, a factored fit agrees with
     /// the direct one to a tolerance (`docs/execution-contract.md`) and says so in its result's
-    /// `execution` entry. A `generic_ode` is covered through the individual parameters its
+    /// `execution` entry, which a direct fit does not have. A `generic_ode` is covered through the individual parameters its
     /// dynamics read, on the matrix exponential or, integrated, under a higher-order method whose
-    /// steps read the state alone (`tsit45_jet`, `vern7_jet`, `rodas4_jet`). Refused by name for a plan whose
+    /// steps read the state alone (`tsit45_jet`, `vern7_jet`, `rodas4_jet`). `factored` is refused by name for a plan whose
     /// records read the parameters other than through the kernel's individual values (transit
     /// absorption and matrix-exponential kernels, a `generic_ode` its factored dynamics do not
     /// cover or integrated under another higher-order method, initial amounts or doses read from
     /// the parameters, lumped occasion effects, series-backed covariates, hidden chains,
     /// likelihoods that read the state).
-    #[arg(long, default_value = "direct", value_parser = clap::builder::PossibleValuesParser::new(types::JointPassRealization::NAMES))]
+    #[arg(long, default_value = "auto", value_parser = clap::builder::PossibleValuesParser::new(types::JointPassRealization::NAMES))]
     joint_pass: String,
     /// How a fit's gradient is taken through an integrated `generic_ode` (issue #329, slice 5):
     /// `forward` sensitivities carry one tangent per coordinate through the solve;
@@ -1913,8 +1916,9 @@ enum Command {
     /// binned or binless, stratified, prediction- or reference-corrected),
     /// `mantra.categorical-vpc-request/v1alpha1` (the proportion in each category of a discrete
     /// endpoint), `mantra.survival-vpc-request/v1alpha1` (Kaplan-Meier curves of event times),
-    /// `mantra.derived-metric-vpc-request/v1alpha1` or `v1alpha2` (metrics derived from each
-    /// subject's records; `v1alpha2` adds composite item scores, issue #422)
+    /// `mantra.derived-metric-vpc-request/v1alpha1` to `v1alpha3` (metrics derived from each
+    /// subject's records; `v1alpha2` adds composite item scores, issue #422, and `v1alpha3` a
+    /// comparison of each subject with its own simulations, issue #486)
     /// or `mantra.state-occupancy-vpc-request/v1alpha1` (a hidden-Markov chain's decoded states,
     /// against each replicate's decoded or drawn states).
     /// Reads artifacts only: make the simulation with `mantra simulate MODEL EVENTS --fit FIT

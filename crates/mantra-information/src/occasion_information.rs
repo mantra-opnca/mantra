@@ -732,7 +732,7 @@ pub fn occasion_expected_information_blocks_cached(
                 // Issue #81 axis 3 phase 8d: resolved at this record's own occasion/period group,
                 // mirroring the covariance diagonal's identical fix above.
                 fisher_weight(
-                    &plan.resolved_endpoint_residual_occasion_aware(
+                    plan.resolved_endpoint_residual_occasion_aware(
                         linearization.included_endpoints[row],
                         &linearization.mode[..q],
                         &[],
@@ -740,7 +740,8 @@ pub fn occasion_expected_information_blocks_cached(
                         linearization.included_occasion_groups[row],
                         &linearization.mode[period_base..],
                         linearization.included_period_groups[row],
-                    )?,
+                    )?
+                    .as_ref(),
                     linearization.included_predictions[row],
                     &linearization.included_records[row],
                 )

@@ -320,11 +320,15 @@ portability and migration (Stage 2).
   id, nothing is written at `--bundle`, and the events object already in the store is not
   written again. A one-off run is unchanged.
 - **Ingestion and materialization** (`ingest_bundle`, `materialize_run`): a bundle the
-  standalone verifier accepts becomes objects, a revision `imported_from` the bundle's manifest
-  digest (adapter `mantra.run-bundle/v1alpha1`, capture `unknown`), a data artifact and whole
+  standalone verifier accepts becomes objects, a revision, a data artifact and whole
   view, an analysis whose requests are the bundle's configuration and request artifacts and
   whose arguments are the recorded command line's flags, a run record that keeps the bundle's
-  own id, and a completed, partial or failed attempt (`import-...`). A record materializes to
+  own id, and a completed, partial or failed attempt (`import-...`). The revision is the earliest
+  one the project holds of exactly the same model bytes (issue #477), so a fit, a simulation and a
+  search of one file are runs of one revision; the bundle's own provenance is its run record's.
+  Where the project holds none, it is a new revision `imported_from` the bundle's manifest digest
+  (adapter `mantra.run-bundle/v1alpha1`, capture `unknown`). A revision recorded by any other
+  command stays its own, equal bytes or not: it says where that model came from. A record materializes to
   a bundle the verifier accepts, byte for byte the golden bundle in the tests.
 - **The registrar** (`record_attempt_from_job`): `mantra project record-attempt --job DIR`,
   run by `submit` on exit, is idempotent, refuses a job that has not ended, records an

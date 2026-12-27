@@ -11,12 +11,13 @@
 //! and population statistics apart: each replicate's statistic is formed from its own profiles
 //! first, then summarized across replicates.
 
+pub use crate::comparison::{percentile_of, Statistic};
+use crate::comparison::{ComparisonRules, KeyedReadings, Reading, UnitKey};
 use crate::records::{RecordKey, SimulatedValue};
 use crate::vpc::FailurePolicy;
 use mantra_data::{DoseAdministration, EventKind, SegmentedPopulation};
 use mantra_engine::derived_metrics::sampled_profile::{self, SampleInterpolation};
-use mantra_types::math;
-use mantra_types::quantile::{quantile_sorted, QuantileType};
+use mantra_types::quantile::QuantileType;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -247,28 +248,6 @@ pub enum IvBolusC0 {
     /// Add the area from the dose time by a log-linear back-extrapolation from the first two
     /// samples (opnca only).
     BackExtrapolate,
-}
-
-/// A population statistic of a metric over the profiles.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-pub enum Statistic {
-    Quantile {
-        probability: f64,
-    },
-    Mean,
-    /// Defined where every value is positive.
-    GeometricMean,
-}
-
-impl Statistic {
-    pub fn label(&self) -> String {
-        match self {
-            Self::Quantile { probability } => format!("p{}", probability * 100.0),
-            Self::Mean => "mean".into(),
-            Self::GeometricMean => "geometric mean".into(),
-        }
-    }
 }
 
 /// `mantra.nca-check-request/v1alpha1`: one NCA recipe and how it is compared.
@@ -807,48 +786,6 @@ pub fn mantra_metric(
     }
 }
 
-/// A statistic of one side (the observed profiles, or one replicate's).
-pub fn statistic(
-    values: &[f64],
-    statistic: &Statistic,
-    quantile_type: QuantileType,
-    minimum: usize,
-) -> Result<f64, String> {
-    if values.len() < minimum {
-        return Err(format!(
-            "{} estimable profiles, fewer than {minimum}",
-            values.len()
-        ));
-    }
-    let n = values.len() as f64;
-    match statistic {
-        Statistic::Quantile { probability } => {
-            let mut v = values.to_vec();
-            v.sort_by(|a, b| a.partial_cmp(b).expect("finite values"));
-            quantile_sorted(&v, *probability, quantile_type).ok_or_else(|| "no values".into())
-        }
-        Statistic::Mean => Ok(values.iter().sum::<f64>() / n),
-        Statistic::GeometricMean => {
-            if values.iter().any(|v| *v <= 0.0) {
-                return Err("a value not positive".into());
-            }
-            Ok(math::exp(
-                values.iter().map(|v| math::ln(*v)).sum::<f64>() / n,
-            ))
-        }
-    }
-}
-
-/// The observed statistic's place among the replicates': the fraction below, ties counting half.
-pub fn percentile_of(observed: f64, replicates: &[f64]) -> Option<f64> {
-    if replicates.is_empty() {
-        return None;
-    }
-    let below = replicates.iter().filter(|v| **v < observed).count() as f64;
-    let ties = replicates.iter().filter(|v| **v == observed).count() as f64;
-    Some((below + 0.5 * ties) / replicates.len() as f64)
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ObservedStatistic {
@@ -1056,134 +993,91 @@ pub fn instances(
     Ok((out, observed_blq, absent))
 }
 
-fn interval_of(values: &[f64], level: f64, kind: QuantileType) -> [Option<f64>; 3] {
-    let mut v = values.to_vec();
-    v.sort_by(|a, b| a.partial_cmp(b).expect("finite"));
-    let lo = (1.0 - level) / 2.0;
-    [
-        quantile_sorted(&v, 0.5, kind),
-        quantile_sorted(&v, lo, kind),
-        quantile_sorted(&v, 1.0 - lo, kind),
-    ]
-}
-
 /// The check of one metric from its values on every instance (indexed as [`instances`] orders
-/// them).
+/// them), by the comparison every check of one number a unit shares: the unit is the dose profile,
+/// a subject's repeated doses never pooled.
 pub fn metric_check(
     metric: MetricRequest,
     profiles: &[Profile],
     replicates: usize,
     values: &[MetricValue],
     request: &NcaCheckRequest,
-) -> MetricCheck {
+) -> Result<MetricCheck, String> {
     let n = profiles.len();
-    let observed = &values[..n];
-    let mut observed_not_estimable = BTreeMap::new();
-    let observed_values: Vec<f64> = observed
+    let keys: Vec<UnitKey> = profiles
         .iter()
-        .filter_map(|v| {
-            if v.value.is_none() {
-                *observed_not_estimable.entry(v.status.clone()).or_insert(0) += 1;
-            }
-            v.value
+        .map(|p| UnitKey {
+            stratum: "all".into(),
+            metric: metric.metric.token(),
+            subject: p.subject.clone(),
+            profile: Some(p.id.clone()),
         })
         .collect();
-    let mut simulated_not_estimable = BTreeMap::new();
-    let mut per_replicate: Vec<Vec<f64>> = Vec::with_capacity(replicates);
-    for r in 0..replicates {
-        let slice = &values[n * (r + 1)..n * (r + 2)];
-        per_replicate.push(
-            slice
-                .iter()
-                .filter_map(|v| {
-                    if v.value.is_none() {
-                        *simulated_not_estimable.entry(v.status.clone()).or_insert(0) += 1;
-                    }
-                    v.value
-                })
-                .collect(),
-        );
+    let reading = |v: &MetricValue| Reading {
+        value: v.value,
+        reason: v.status.clone(),
+    };
+    let mut readings = KeyedReadings::new(keys.clone(), replicates)?;
+    for (key, value) in keys.iter().zip(values) {
+        readings.observe(key, reading(value))?;
     }
-    let counts: Vec<usize> = per_replicate.iter().map(Vec::len).collect();
-    let range = [
-        counts.iter().copied().min().unwrap_or(0),
-        counts.iter().copied().max().unwrap_or(0),
-    ];
+    for (at, value) in values.iter().enumerate().skip(n) {
+        readings.simulate(at / n - 1, &keys[at % n], reading(value))?;
+    }
+    let compared = readings.compare(&ComparisonRules {
+        statistics: &request.statistics,
+        quantile_type: request.quantile_type,
+        interval: request.interval,
+        minimum: request.minimum_profiles,
+        units: "profiles",
+        refused: &|s| {
+            (matches!(s, Statistic::GeometricMean) && metric.metric.is_time())
+                .then(|| "a geometric mean of a time is not formed".to_string())
+        },
+    })?;
     let mut observed_stats = Vec::new();
     let mut simulated_stats = Vec::new();
-    for s in &request.statistics {
-        let geometric_of_time = matches!(s, Statistic::GeometricMean) && metric.metric.is_time();
-        let obs = if geometric_of_time {
-            Err("a geometric mean of a time is not formed".to_string())
-        } else {
-            statistic(
-                &observed_values,
-                s,
-                request.quantile_type,
-                request.minimum_profiles,
-            )
-        };
-        let replicate_values: Vec<Option<f64>> = per_replicate
-            .iter()
-            .map(|v| {
-                (!geometric_of_time)
-                    .then(|| statistic(v, s, request.quantile_type, request.minimum_profiles).ok())
-                    .flatten()
-            })
-            .collect();
-        let defined: Vec<f64> = replicate_values.iter().flatten().copied().collect();
-        let [median, lower, upper] = interval_of(&defined, request.interval, request.quantile_type);
+    for s in compared.statistics {
         simulated_stats.push(SimulatedStatistic {
-            statistic: *s,
-            defined_replicates: defined.len(),
-            median,
-            lower,
-            upper,
-            observed_percentile: obs.as_ref().ok().and_then(|o| percentile_of(*o, &defined)),
-            replicate_values,
+            statistic: s.statistic,
+            defined_replicates: s.placed.defined,
+            median: s.placed.median,
+            lower: s.placed.lower,
+            upper: s.placed.upper,
+            observed_percentile: s.placed.percentile,
+            replicate_values: s.replicates.into_iter().map(Result::ok).collect(),
         });
-        observed_stats.push(match obs {
-            Ok(v) => ObservedStatistic {
-                statistic: *s,
-                value: Some(v),
-                undefined: None,
-            },
-            Err(e) => ObservedStatistic {
-                statistic: *s,
-                value: None,
-                undefined: Some(e),
-            },
+        observed_stats.push(ObservedStatistic {
+            statistic: s.statistic,
+            value: s.observed.as_ref().ok().copied(),
+            undefined: s.observed.err(),
         });
     }
-    let profile_checks = (0..n)
-        .map(|i| {
-            let sims: Vec<f64> = (0..replicates)
-                .filter_map(|r| values[n * (r + 1) + i].value)
-                .collect();
-            let [median, lower, upper] =
-                interval_of(&sims, request.interval, request.quantile_type);
-            ProfileCheck {
-                profile: profiles[i].id.clone(),
-                observed: observed[i].clone(),
-                defined_replicates: sims.len(),
-                median,
-                lower,
-                upper,
-                percentile: observed[i].value.and_then(|o| percentile_of(o, &sims)),
-            }
-        })
-        .collect();
-    MetricCheck {
+    Ok(MetricCheck {
         metric: metric.metric,
         provider: metric.provider,
-        observed_estimable: observed_values.len(),
-        observed_not_estimable,
+        observed_estimable: compared.observed_defined,
+        observed_not_estimable: compared.observed_undefined,
         observed: observed_stats,
-        simulated_not_estimable,
-        simulated_estimable_range: range,
+        simulated_not_estimable: compared.simulated_undefined,
+        simulated_estimable_range: compared.simulated_defined_range,
         simulated: simulated_stats,
-        profiles: profile_checks,
-    }
+        profiles: compared
+            .units
+            .into_iter()
+            .zip(profiles)
+            .zip(values)
+            .map(|((unit, profile), observed)| ProfileCheck {
+                profile: profile.id.clone(),
+                observed: observed.clone(),
+                defined_replicates: unit.placed.defined,
+                median: unit.placed.median,
+                lower: unit.placed.lower,
+                upper: unit.placed.upper,
+                percentile: unit.placed.percentile,
+            })
+            .collect(),
+    })
 }
 
 #[cfg(test)]
@@ -1262,29 +1156,5 @@ mod tests {
             SampleInterpolation::LinearTrapezoid,
         );
         assert_eq!(iv.flags, vec!["leading_area_missing".to_string()]);
-    }
-
-    #[test]
-    fn statistics_keep_their_denominators() {
-        assert_eq!(
-            statistic(&[1.0, 2.0], &Statistic::Mean, QuantileType::Type7, 3),
-            Err("2 estimable profiles, fewer than 3".into())
-        );
-        assert!(statistic(
-            &[1.0, -1.0],
-            &Statistic::GeometricMean,
-            QuantileType::Type7,
-            1
-        )
-        .is_err());
-        let g = statistic(
-            &[1.0, 4.0],
-            &Statistic::GeometricMean,
-            QuantileType::Type7,
-            1,
-        )
-        .unwrap();
-        assert!((g - 2.0).abs() < 1e-15);
-        assert_eq!(percentile_of(2.0, &[1.0, 2.0, 3.0, 4.0]), Some(0.375));
     }
 }

@@ -59,6 +59,10 @@ pub struct ExperimentalDesignReport {
     /// designs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub operator_comparisons: Vec<OperatorComparison>,
+    /// The declared limits of quantification and what they do to each reported design (issue #51);
+    /// absent where the search operator reads none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reporting_limits: Option<ReportingLimitsReport>,
     /// The selected design re-evaluated on the Laplace operator's fresh draws.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fresh_draws: Option<FreshDrawEvaluation>,
@@ -80,6 +84,44 @@ pub struct ExperimentalDesignReport {
     /// thread-invariance comparison.
     pub runtime: DesignRuntime,
     pub notes: Vec<String>,
+}
+
+/// Records reported under declared limits of quantification (issue #51).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct ReportingLimitsReport {
+    /// How a record of a limited sample is reported.
+    pub rule: String,
+    pub samples: Vec<LimitedSample>,
+    /// At the baseline, selected and reference designs, in each world.
+    pub designs: Vec<LimitedDesign>,
+    /// The operator that gives every record a reported value's information, on the same draws; its
+    /// criterion at the same designs is in `operator_comparisons`.
+    pub every_value_reported_operator: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct LimitedSample {
+    pub sample: String,
+    pub group: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
+    pub lloq: f64,
+    pub unit: String,
+}
+
+/// What one design's records are expected to report in one world.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct LimitedDesign {
+    pub design: String,
+    pub world: String,
+    pub group: String,
+    /// The expected fraction below the limit by endpoint and time, then by endpoint. Its Monte
+    /// Carlo error is over the operator's own virtual subjects.
+    pub below_limit: Vec<mantra_information::ExpectedBelowLimit>,
+    /// The loss of the criterion's value to the limits, `every value reported - reported` (both
+    /// maximized), over the whole design and all worlds; absent where either is not evaluable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub criterion_loss: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -197,6 +239,9 @@ pub struct SampleDescription {
     pub baseline: f64,
     pub windows: Vec<[f64; 2]>,
     pub cost: f64,
+    /// The sample's declared lower limit of quantification (issue #51).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lloq: Option<super::request::SampleLimit>,
     /// `(subject, source_row)` of the template record each subject's sample rewrites.
     pub lineage: Vec<(String, usize)>,
 }

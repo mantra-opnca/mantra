@@ -178,6 +178,51 @@ pub enum QspCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// The posterior of a calibration's parameters under `DeterministicMechanisticLikelihood` and a
+    /// declared prior (`mantra.qsp-posterior-request/v1alpha1`, `docs/qsp.md`), sampled by `nuts`
+    /// as `DeterministicMechanisticPosterior` (`mantra.qsp-posterior-result/v1alpha1`). The model
+    /// has no random effect, so this is never a population's posterior, and a sample is never
+    /// converged: it is qualified or not, with its reasons. A transition that met an experiment
+    /// with no value is counted. The draws do not depend on the threads.
+    Posterior {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        /// The model package: `mantra.model-package/v1alpha5` with no random effect.
+        model: PathBuf,
+        /// The `mantra.qsp-protocol/v1alpha1`.
+        protocol: PathBuf,
+        /// The `mantra.qsp-measurements/v1alpha1`.
+        measurements: PathBuf,
+        /// The `mantra.qsp-posterior-request/v1alpha1`.
+        request: PathBuf,
+        /// Where the draws are written as NDJSON, under the digest the result records. Beside
+        /// `--output`, `mantra plot posterior-trace` finds them; without this they stay in the
+        /// result.
+        #[arg(long)]
+        draws: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// A calibration whose experiments' or endpoints' residual costs are held apart instead of
+    /// summed (`mantra.qsp-pareto-request/v1alpha1`, `docs/qsp.md`): a nondominated archive of
+    /// `WeightedResidualCost` objectives over a declared box
+    /// (`mantra.qsp-pareto-result/v1alpha1`), with every subproblem and how it ended. The archive
+    /// approximates the front; it is not a posterior and not a confidence region. The summed
+    /// cost's own optimum is reported beside it under the same dominance rule.
+    Pareto {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        /// The model package: `mantra.model-package/v1alpha5` with no random effect.
+        model: PathBuf,
+        /// The `mantra.qsp-protocol/v1alpha1`.
+        protocol: PathBuf,
+        /// The `mantra.qsp-measurements/v1alpha1`.
+        measurements: PathBuf,
+        /// The `mantra.qsp-pareto-request/v1alpha1`.
+        request: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Global sensitivity of one protocol output over the model's chart coordinates
     /// (`mantra.qsp-sensitivity-result/v1alpha1`): a `mantra.surface-exploration-request/v1alpha1`
     /// with a `morris` or `saltelli_sobol` design over a box of chart coordinates and one
@@ -295,6 +340,8 @@ impl QspCommand {
             Self::Cohort { .. } => "qsp-cohort",
             Self::SurrogateCohort { .. } => "qsp-surrogate-cohort",
             Self::Abc { .. } => "qsp-abc",
+            Self::Posterior { .. } => "qsp-posterior",
+            Self::Pareto { .. } => "qsp-pareto",
             Self::Vpop { .. } => "qsp-vpop",
             Self::Sensitivity { .. } => "qsp-sensitivity",
         }
@@ -812,6 +859,95 @@ pub(crate) fn run(
                 ctx.progress.failures("failed_simulations", failed);
             }
             ctx.write_json(&report, output.as_deref())?;
+        }
+        QspCommand::Posterior {
+            runtime,
+            model: model_path,
+            protocol: protocol_path,
+            measurements: measurements_path,
+            request: request_path,
+            draws,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let package = {
+                let _phase = ctx.progress.phase("load");
+                load_package(ctx, &model_path)?
+            };
+            let protocol: QspProtocol = read_json(&protocol_path)?;
+            let measurements: QspMeasurements = read_json(&measurements_path)?;
+            let request: qsp::posterior::QspPosteriorRequest = read_json(&request_path)?;
+            check_input_digests(
+                request.digests.as_ref(),
+                &model_path,
+                &protocol_path,
+                Some(&measurements_path),
+            )?;
+            let mut result = {
+                let _phase = ctx.progress.phase("sample");
+                qsp::posterior::run(&package, &protocol, &measurements, &request, &policy)
+                    .map_err(anyhow::Error::msg)?
+            };
+            for reason in &result.sample.qualification.reasons {
+                ctx.frontend
+                    .warning(&format!("the sample is not qualified: {reason}"));
+            }
+            if let Some(path) = &draws {
+                if let Some(text) = result
+                    .sample
+                    .take_draws_ndjson()
+                    .map_err(anyhow::Error::msg)?
+                {
+                    fs::write(path, text).with_context(|| format!("write {}", path.display()))?;
+                    if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                        result.sample.draws_artifact.filename = name.into();
+                    }
+                }
+            }
+            ctx.write_json(&result, output.as_deref())?;
+        }
+        QspCommand::Pareto {
+            runtime,
+            model: model_path,
+            protocol: protocol_path,
+            measurements: measurements_path,
+            request: request_path,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let package = {
+                let _phase = ctx.progress.phase("load");
+                load_package(ctx, &model_path)?
+            };
+            let protocol: QspProtocol = read_json(&protocol_path)?;
+            let measurements: QspMeasurements = read_json(&measurements_path)?;
+            let request: qsp::pareto::QspParetoRequest = read_json(&request_path)?;
+            check_input_digests(
+                request.digests.as_ref(),
+                &model_path,
+                &protocol_path,
+                Some(&measurements_path),
+            )?;
+            let result = {
+                let _phase = ctx.progress.phase("traverse");
+                qsp::pareto::run(&package, &protocol, &measurements, &request, &policy)
+                    .map_err(anyhow::Error::msg)?
+            };
+            if let Some(reason) = &result.traversal.incomplete {
+                ctx.frontend
+                    .warning(&format!("the archive is incomplete: {reason}"));
+            }
+            let unsolved = result.counts.subproblems_unsolved;
+            if unsolved > 0 {
+                ctx.progress.failures("unsolved_subproblems", unsolved);
+            }
+            ctx.write_json(&result, output.as_deref())?;
         }
         QspCommand::Sensitivity {
             runtime,

@@ -3,7 +3,9 @@
 
 use mantra_interop::bundle::verify_run_bundle;
 use mantra_jobs::{JobId, JobState};
-use mantra_project::fixtures::{EVENTS_INPUT, GOLDEN_BUNDLE, MODEL_INPUT};
+use mantra_project::fixtures::{
+    EVENTS_INPUT, EXPLORE_BUNDLE, GOLDEN_BUNDLE, GOLDEN_BUNDLE_B, GOLDEN_BUNDLE_C, MODEL_INPUT,
+};
 use mantra_project::provenance::{Capture, Derivation};
 use mantra_project::steps::STEP_ANALYSIS_SCHEMA;
 use mantra_project::*;
@@ -273,6 +275,59 @@ fn relocation_and_alias_changes_preserve_pinned_inputs() {
     );
     assert_eq!(store.refs().unwrap().generation, 2);
     let _ = fs::remove_dir_all(&moved);
+}
+
+/// Issue #477: bundles of one model file are runs of one revision, the earliest the project holds;
+/// each keeps its own provenance on its run, and a bundle of another file is another revision.
+#[test]
+fn bundles_of_one_model_file_are_runs_of_one_revision() {
+    let dir = scratch("one-model");
+    let store = init(&dir);
+    let ingest = |bundle: &str, n: usize, at: &str| {
+        ingest_bundle(
+            &store,
+            &root().join(bundle),
+            &JobId::parse(&format!("import-20261018-090000-000{n}")).unwrap(),
+            &Recorder {
+                recorded_at: at.into(),
+                ..recorder()
+            },
+        )
+        .unwrap()
+    };
+    let golden = ingest(GOLDEN_BUNDLE, 1, "2026-10-18T09:00:00Z");
+    let b = ingest(GOLDEN_BUNDLE_B, 2, "2026-10-18T09:01:00Z");
+    let other = ingest(GOLDEN_BUNDLE_C, 3, "2026-10-18T09:02:00Z");
+    assert_eq!(golden.revision, b.revision);
+    assert_ne!(golden.revision.model.digest, other.revision.model.digest);
+    assert_eq!(store.list_ids(layout::REVISIONS_DIR).unwrap().len(), 2);
+    assert_ne!(golden.run.bundle_id, b.run.bundle_id);
+    assert_eq!(golden.run.model, b.run.model);
+
+    // A revision recorded before them is the one used, whatever it was derived by; one recorded
+    // by another command afterwards stays its own.
+    let bytes = fs::read(root().join(GOLDEN_BUNDLE).join("model/package.json")).unwrap();
+    let register = |at: &str| {
+        register_model(
+            &store,
+            &bytes,
+            Derivation::Created,
+            Capture::Recorded,
+            None,
+            &Recorder {
+                recorded_at: at.into(),
+                ..recorder()
+            },
+        )
+        .unwrap()
+    };
+    let later = register("2026-10-18T10:00:00Z");
+    assert_ne!(later.revision_id, golden.revision.revision_id);
+    let earlier = register("2026-10-17T08:00:00Z");
+    let explore = ingest(EXPLORE_BUNDLE, 4, "2026-10-18T10:01:00Z");
+    assert_eq!(explore.revision, earlier);
+    assert!(store.verify().unwrap().valid);
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]

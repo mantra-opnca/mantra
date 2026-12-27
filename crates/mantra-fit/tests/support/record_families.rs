@@ -345,7 +345,7 @@ const PANELS: usize = 400;
 /// `(baseline, E_z[exp(-(g(sd z) - baseline)) f(sd z)])` for `z ~ N(0, 1)` by the reference rule,
 /// `g` a data negative log-likelihood in the random effect, the baseline its smallest value on the
 /// rule's nodes. `g` is evaluated once per node.
-fn shifted_expectation(g: &dyn Fn(f64) -> f64, sd: f64, f: &dyn Fn(f64) -> f64) -> (f64, f64) {
+pub fn shifted_expectation(g: &dyn Fn(f64) -> f64, sd: f64, f: &dyn Fn(f64) -> f64) -> (f64, f64) {
     let step = 2.0 * HALF_WIDTH / PANELS as f64;
     let values: Vec<f64> = (0..=PANELS)
         .map(|k| g(sd * (-HALF_WIDTH + k as f64 * step)))

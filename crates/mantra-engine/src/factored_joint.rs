@@ -12,8 +12,9 @@
 //! (`HigherOrderDual::compose_through`) with the joint jets of `v` (seeded as the direct pass
 //! seeds them) and of `s` (as `ConditionalJoint` seeds them). The value is the direct pass's
 //! value; the derivatives are the same derivatives to rounding, not its bits, so the pass is a
-//! declared realization (`JointPassRealization::Factored`), never a default nor a fallback, and
-//! a plan it does not cover is refused by name ([`refusal`]).
+//! declared realization (`JointPassRealization::Factored`), named in the result it runs in and never
+//! a fallback, and a plan it does not cover is refused by name ([`refusal`]). `auto` (issue #476)
+//! asks [`refusal`] before a fit starts and takes this pass where there is none.
 //!
 //! The kernel pass and the record terms are the kernels' and the likelihoods' own
 //! (`simulate_subject_forward` of each, `record_nll_dual`), with no second implementation: what
@@ -82,7 +83,11 @@ pub fn refusal(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> O
             );
         }
     }
-    let reason = if !model.iov_lumped.is_empty() {
+    let reason = if crate::sde_kalman::applies(model) {
+        "process noise makes a subject's records one law, whose term is not a sum over records"
+    } else if model.occasion_block.is_some() || !model.group_chain.is_empty() {
+        "a random effect above the subject level is outside the pass's joint coordinate"
+    } else if !model.iov_lumped.is_empty() {
         "lumped occasion effects change the individual values within a subject"
     } else if !model.series_backed_covariates.is_empty()
         || !model.series_backed_categorical_covariates.is_empty()
@@ -211,6 +216,7 @@ pub(crate) fn factors(
                 m,
                 max_order,
                 local,
+                solver,
                 || kernel_predictions(model, subject, &point, m, max_order, local, integrator),
                 error,
             )

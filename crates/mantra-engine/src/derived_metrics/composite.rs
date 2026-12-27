@@ -164,7 +164,11 @@ pub(crate) fn evaluate(
         };
         predictions.push(sampler.read(&points)?);
         evaluations += sampler.evaluations;
-        residuals.push(model.resolved_endpoint_residual(item.endpoint_index, eta, &[])?);
+        residuals.push(
+            model
+                .resolved_endpoint_residual(item.endpoint_index, eta, &[])?
+                .into_owned(),
+        );
     }
     let budget = ScoreBudget {
         enumeration_limit: target

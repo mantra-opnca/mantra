@@ -594,6 +594,86 @@ fn lossy_request() -> PetabImportRequest {
     }
 }
 
+/// An initial assignment of `symbol`.
+fn assignment(symbol: &str, content: &str) -> String {
+    format!(
+        "<listOfInitialAssignments><initialAssignment symbol=\"{symbol}\"><math \
+         xmlns=\"{MATHML}\">{content}</math></initialAssignment></listOfInitialAssignments>"
+    )
+}
+
+/// A condition overrides a parameter the model computes by an initial assignment, `kr = 0.15 V`,
+/// and one declared `constant="false"` that nothing changes (issue #479): the experiments that do
+/// not set it keep the assignment's value.
+#[test]
+fn a_condition_overrides_an_initial_assignment_only_where_it_sets_the_parameter() {
+    let model = sbml_with(&assignment(
+        "kr",
+        "<apply><times/><cn>0.15</cn><ci>V</ci></apply>",
+    ))
+    .replace(
+        &format!("<parameter id=\"kr\" value=\"{KR}\" constant=\"true\"/>"),
+        "<parameter id=\"kr\" constant=\"false\"/>",
+    );
+    let imported = import(&write_problem(
+        "overridden-assignment",
+        &[("model.xml", model)],
+    ));
+    holds_the_closed_form(&imported, 0.0);
+    assert!(has_entry(&imported, "initial assignment of kr"));
+    let unchanged = sbml().replace(
+        &format!("value=\"{KR}\" constant=\"true\""),
+        &format!("value=\"{KR}\" constant=\"false\""),
+    );
+    holds_the_closed_form(
+        &import(&write_problem(
+            "unchanged-parameter",
+            &[("model.xml", unchanged)],
+        )),
+        0.0,
+    );
+}
+
+/// The period after a pre-equilibration keeps what the equilibration set and it does not change
+/// (PEtab v2, "Reinitialization semantics"): `e2` stays at the equilibrium under `pre`'s kr. Read
+/// back to the model's kr, B would fall from there.
+#[test]
+fn a_period_keeps_the_values_the_equilibration_set() {
+    let imported = import(&write_problem(
+        "kept-values",
+        &[(
+            "experiments.tsv",
+            EXPERIMENTS.replace("e2\t0\tdrug", "e2\t0\t"),
+        )],
+    ));
+    let trajectories = mantra_qsp::trajectories::simulate(
+        &package_of(&imported.package),
+        &imported.protocol,
+        None,
+        &RuntimePolicy::default(),
+    )
+    .unwrap();
+    let e2 = trajectories
+        .experiments
+        .iter()
+        .find(|x| x.id == "e2")
+        .unwrap();
+    assert!(e2.failure.is_none(), "{:?}", e2.failure);
+    let b = e2
+        .endpoints
+        .iter()
+        .find(|x| x.endpoint == "obs_B__1")
+        .unwrap();
+    let expected = 2.0 * (A0 * KF / (KF + 0.1)) + 0.1;
+    assert_eq!(b.times.len(), 2);
+    for (t, value) in b.times.iter().zip(&b.values) {
+        assert!(
+            (value - expected).abs() < 1e-5,
+            "{t}: {value} against {expected}"
+        );
+    }
+}
+
 /// The base SBML model with `extra` inserted before its reactions.
 fn sbml_with(extra: &str) -> String {
     sbml().replace("<listOfReactions>", &format!("{extra}<listOfReactions>"))
@@ -968,23 +1048,27 @@ fn every_target_and_symbol_the_import_cannot_read_is_refused_by_name() {
             "high's target A's value reads `time`",
         ),
         (
-            "assigned-covariate",
-            vec![(
-                "model.xml",
-                sbml_with("<listOfInitialAssignments><initialAssignment symbol=\"kr\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\"><cn>0.3</cn></math></initialAssignment></listOfInitialAssignments>"),
-            )],
-            "has an initial assignment in the model",
-        ),
-        (
-            "varying-compartment",
+            "assigned-compartment",
             vec![
-                (
-                    "model.xml",
-                    sbml().replace("size=\"2\" constant=\"true\"", "size=\"2\" constant=\"false\""),
-                ),
+                ("model.xml", sbml_with(&assignment("V", "<cn>2</cn>"))),
                 ("conditions.tsv", format!("{CONDITIONS}high\tV\t3\n")),
             ],
-            "is a compartment that is not constant",
+            "sets the compartment V, which has an initial assignment",
+        ),
+        (
+            // `q` is computed once from the first period's kr, which `drug` then changes.
+            "kept-initial-assignment",
+            vec![(
+                "model.xml",
+                sbml_with(&assignment("q", "<ci>kr</ci>"))
+                    .replace("</listOfParameters>", "<parameter id=\"q\" constant=\"true\"/></listOfParameters>"),
+            )],
+            "the model computes q from kr by an initial assignment, evaluated once",
+        ),
+        (
+            "reset-reads-a-changed-value",
+            vec![("conditions.tsv", format!("{CONDITIONS}drug\tA\tkr\n"))],
+            "the value of A at 0 reads kr, which the same period changes",
         ),
         (
             "unknown-target",

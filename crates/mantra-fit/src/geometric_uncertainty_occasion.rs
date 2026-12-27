@@ -125,6 +125,8 @@ pub struct OccasionMetricField<'a> {
     kind: OccasionExperimentalMetricKind,
     finite_difference_step: f64,
     ridge: f64,
+    /// The declared limits the metric is read under (issue #51).
+    limits: Option<&'a crate::observation_limits::LimitMetric>,
 }
 
 impl<'a> OccasionMetricField<'a> {
@@ -185,7 +187,16 @@ impl<'a> OccasionMetricField<'a> {
             kind,
             finite_difference_step,
             ridge,
+            limits: None,
         })
+    }
+
+    pub(crate) fn with_limits(
+        mut self,
+        limits: Option<&'a crate::observation_limits::LimitMetric>,
+    ) -> Self {
+        self.limits = limits;
+        self
     }
 
     /// `[fixed_log; omega_log_cholesky; pi_log_cholesky; rho_log_cholesky?; residual_log]` (this
@@ -208,11 +219,14 @@ impl<'a> OccasionMetricField<'a> {
     }
 
     pub fn provenance(&self) -> Result<OccasionMetricProvenance> {
-        if self.model.uses_monte_carlo_information() {
+        if self.limits.is_some() || self.model.uses_monte_carlo_information() {
             return Ok(OccasionMetricProvenance {
                 kind: self.kind,
                 objective: "none: optimization-style metric evaluated around a LaplaceContinuous joint_laplace fit".into(),
-                expectation: format!("Monte Carlo score outer product of the occasion-aware closure over {} simulated population replicates (fixed keyed seed): E[score score^T] estimated subject by subject; the likelihood has no usable per-record Fisher weight (a latent chain, or a family with no closed form)", MONTE_CARLO_UNCERTAINTY_SAMPLES),
+                expectation: match self.limits {
+                    Some(limits) => limits.expectation(),
+                    None => format!("Monte Carlo score outer product of the occasion-aware closure over {} simulated population replicates (fixed keyed seed): E[score score^T] estimated subject by subject; the likelihood has no usable per-record Fisher weight (a latent chain, or a family with no closed form)", MONTE_CARLO_UNCERTAINTY_SAMPLES),
+                },
                 chart: format!("declared fixed-effect domain charts; residual on its declared chart; Omega log-Cholesky; Pi log-Cholesky{}", rho_chart(self.model)),
                 random_effect_treatment: "marginalized by the joint_laplace closure at each simulated subject's own conditional mode".into(),
                 block_treatment: "dense over every coordinate (cross-information included); a noisy estimate, not an exact information".into(),
@@ -265,7 +279,7 @@ impl<'a> OccasionMetricField<'a> {
                 ChartBlock::Residual,
             ],
         )?;
-        if candidate.uses_monte_carlo_information() {
+        if self.limits.is_some() || candidate.uses_monte_carlo_information() {
             return Ok((self.monte_carlo_metric_values(&candidate)?, units));
         }
         let mut blocks = occasion_expected_information_blocks_cached(
@@ -282,13 +296,16 @@ impl<'a> OccasionMetricField<'a> {
     /// The dense Monte Carlo score information in `[fixed; omega; pi; rho?; residual]` order (the
     /// closure's own layout is `[fixed; residual; omega; pi; rho?]`).
     fn monte_carlo_metric_values(&self, candidate: &ExecutableModelPlan) -> Result<Vec<Vec<f64>>> {
-        let information = mantra_information::monte_carlo_occasion_score_information(
-            candidate,
-            self.population,
-            self.policy,
-            MONTE_CARLO_UNCERTAINTY_SAMPLES,
-            crate::MONTE_CARLO_METRIC_SEED,
-        )?;
+        let information = match self.limits {
+            Some(limits) => limits.information(candidate, self.policy)?,
+            None => mantra_information::monte_carlo_occasion_score_information(
+                candidate,
+                self.population,
+                self.policy,
+                MONTE_CARLO_UNCERTAINTY_SAMPLES,
+                crate::MONTE_CARLO_METRIC_SEED,
+            )?,
+        };
         crate::metric_blocks::record_monte_carlo_blocks(&information);
         // The closure's theta holds the free coordinates only (issue #325).
         let p = candidate.free_fixed_parameter_ids().len();

@@ -15,7 +15,9 @@
 //! * `proportion`: an indicator (a responder: a condition at, at any or at all assessments), the
 //!   share of subjects meeting it;
 //! * `distribution`: a scalar, time, fraction or count per subject (Cmax, AUC, time above a
-//!   threshold, episode count), its quantiles over subjects.
+//!   threshold, episode count), its quantiles over subjects;
+//! * `comparison` (issue #486): the same numbers, each subject's among its own simulations and
+//!   each population statistic among the replicates' (`comparison.rs`, which the NCA check shares).
 //!
 //! A visit is a record observed or censored at a limit (missing and excluded records are not
 //! visits on either side); a censored visit is known to lie beyond its limit. A time-to-event
@@ -24,6 +26,7 @@
 //! censored there. The simulation is of the observed design, so a simulated subject has the
 //! observed subject's visits and no others.
 
+use crate::comparison::{ComparisonRules, KeyedReadings, Reading, Statistic, UnitKey};
 use crate::incidence::{
     aalen_johansen, at_risk_pairs, earliest, incidence_at, Estimator, EventPoint, EventStratum,
     IncidencePoint, Outcome, OutcomeCounts, PrevalentShare, RuleOutcome,
@@ -50,7 +53,22 @@ pub const DERIVED_METRIC_VPC_REQUEST_SCHEMA: &str = "mantra.derived-metric-vpc-r
 /// declares one needs it, so every other request keeps its version.
 pub const DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2: &str =
     "mantra.derived-metric-vpc-request/v1alpha2";
+/// The issue #486 version: `v1alpha2` plus the `comparison` view. Only a request with one needs it.
+pub const DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA3: &str =
+    "mantra.derived-metric-vpc-request/v1alpha3";
 pub const DERIVED_METRIC_VPC_SUMMARY_SCHEMA: &str = "mantra.derived-metric-vpc-summary/v1alpha1";
+/// The version of a summary with a `comparison` view (issue #486); any other keeps `v1alpha1`.
+pub const DERIVED_METRIC_VPC_SUMMARY_SCHEMA_V1ALPHA2: &str =
+    "mantra.derived-metric-vpc-summary/v1alpha2";
+
+/// Whether `schema` is a version of the derived-metric VPC summary this crate reads.
+pub fn is_summary_schema(schema: &str) -> bool {
+    [
+        DERIVED_METRIC_VPC_SUMMARY_SCHEMA,
+        DERIVED_METRIC_VPC_SUMMARY_SCHEMA_V1ALPHA2,
+    ]
+    .contains(&schema)
+}
 
 /// The series and metrics derived from one endpoint's visits, in the derived-metric vocabulary.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -167,6 +185,19 @@ pub enum View {
         /// The quantiles over subjects compared, in (0, 1).
         quantiles: Vec<f64>,
     },
+    /// Where each subject's `metric` falls among its own simulated values, and where each
+    /// statistic over subjects falls among the replicates' (`v1alpha3`, issue #486).
+    Comparison {
+        /// The view's name, unique over the request; what `plot vpc --view` selects.
+        name: String,
+        /// The id of a declared scalar, time, fraction or count metric.
+        metric: String,
+        /// The statistics over subjects compared, each once. A geometric mean is refused for a
+        /// time, and undefined where a value is not positive.
+        statistics: Vec<Statistic>,
+        /// Fewer subjects with a value leave a side's statistic undefined; at least one.
+        minimum_subjects: usize,
+    },
 }
 
 impl View {
@@ -175,17 +206,19 @@ impl View {
             Self::Series { name, .. }
             | Self::Incidence { name, .. }
             | Self::Proportion { name, .. }
-            | Self::Distribution { name, .. } => name,
+            | Self::Distribution { name, .. }
+            | Self::Comparison { name, .. } => name,
         }
     }
 }
 
-/// `mantra.derived-metric-vpc-request/v1alpha1`.
+/// `mantra.derived-metric-vpc-request/v1alpha3` and the versions it extends.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(title = "mantra derived-metric VPC request")]
 pub struct DerivedMetricVpcRequest {
-    /// `mantra.derived-metric-vpc-request/v1alpha2`, or `v1alpha1` with no `scores`.
+    /// `mantra.derived-metric-vpc-request/v1alpha3`, `v1alpha2` with no `comparison` view, or
+    /// `v1alpha1` with no `scores` either.
     pub schema_version: String,
     /// Composite item scores (`v1alpha2`, issue #422): each one's id may be named as a
     /// `derived` endpoint, whose visits are then its assessments, observed and in each replicate,
@@ -290,18 +323,21 @@ fn increasing(times: &[f64]) -> bool {
 impl DerivedMetricVpcRequest {
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
-        if self.schema_version != DERIVED_METRIC_VPC_REQUEST_SCHEMA
-            && self.schema_version != DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2
+        let version = self.schema_version.as_str();
+        if ![
+            DERIVED_METRIC_VPC_REQUEST_SCHEMA,
+            DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2,
+            DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA3,
+        ]
+        .contains(&version)
         {
             out.push(format!(
-                "schema_version: expected {DERIVED_METRIC_VPC_REQUEST_SCHEMA} or \
-                 {DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2}, found {}",
-                self.schema_version
+                "schema_version: expected {DERIVED_METRIC_VPC_REQUEST_SCHEMA}, \
+                 {DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2} or \
+                 {DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA3}, found {version}"
             ));
         }
-        if !self.scores.is_empty()
-            && self.schema_version != DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2
-        {
+        if !self.scores.is_empty() && version == DERIVED_METRIC_VPC_REQUEST_SCHEMA {
             out.push(format!(
                 "scores: composite scores are a {DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2} field"
             ));
@@ -434,6 +470,66 @@ impl DerivedMetricVpcRequest {
                     }
                     if quantiles.is_empty() || quantiles.iter().any(|p| !(*p > 0.0 && *p < 1.0)) {
                         out.push(format!("{at}.quantiles: one or more in (0, 1)"));
+                    }
+                }
+                View::Comparison {
+                    metric,
+                    statistics,
+                    minimum_subjects,
+                    ..
+                } => {
+                    if version != DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA3 {
+                        out.push(format!(
+                            "{at}: a comparison view is a \
+                             {DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA3} view"
+                        ));
+                    }
+                    let output = metric_kind(self, metric).map(MetricKind::output_kind);
+                    match output {
+                        None => out.push(format!("{at}.metric: no metric `{metric}` is declared")),
+                        Some(
+                            OutputKind::Scalar
+                            | OutputKind::Time
+                            | OutputKind::Fraction
+                            | OutputKind::Count,
+                        ) => {}
+                        Some(_) => out.push(format!(
+                            "{at}.metric: `{metric}` is not a scalar, time, fraction or count (an \
+                             event time is an incidence, an indicator a proportion, a series a \
+                             series view)"
+                        )),
+                    }
+                    if statistics.is_empty() {
+                        out.push(format!("{at}.statistics: at least one"));
+                    }
+                    for (j, s) in statistics.iter().enumerate() {
+                        if statistics[..j].contains(s) {
+                            out.push(format!(
+                                "{at}.statistics[{j}]: `{}` is named twice",
+                                s.label()
+                            ));
+                        }
+                        match s {
+                            Statistic::Quantile { probability }
+                                if !(*probability > 0.0 && *probability < 1.0) =>
+                            {
+                                out.push(format!(
+                                    "{at}.statistics[{j}].probability: {probability} is not in (0, 1)"
+                                ));
+                            }
+                            Statistic::GeometricMean if output == Some(OutputKind::Time) => {
+                                out.push(format!(
+                                    "{at}.statistics[{j}]: `{metric}` is a time, whose geometric \
+                                     mean is not formed"
+                                ));
+                            }
+                            Statistic::Quantile { .. }
+                            | Statistic::Mean
+                            | Statistic::GeometricMean => {}
+                        }
+                    }
+                    if *minimum_subjects == 0 {
+                        out.push(format!("{at}.minimum_subjects: at least one"));
                     }
                 }
             }
@@ -1040,6 +1136,105 @@ pub struct DistributionStratum {
     pub quantiles: Vec<QuantilePoint>,
 }
 
+/// One replicate's statistic, or why it is undefined.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReplicateStatistic {
+    pub replicate: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undefined: Option<String>,
+}
+
+/// An observed number among the replicates that have one.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PlacedNumber {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed: Option<f64>,
+    /// Why there is no observed number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_undefined: Option<String>,
+    pub defined_replicates: usize,
+    /// Defined replicates equal to the observed number.
+    pub tied_replicates: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub median: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lower: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upper: Option<f64>,
+    /// The midrank: the replicates below the observed number plus half those tied with it, over
+    /// those defined.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub percentile: Option<f64>,
+    /// Why there is no percentile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub percentile_undefined: Option<String>,
+}
+
+impl PlacedNumber {
+    fn new(observed: Result<f64, String>, placed: crate::comparison::Placed) -> Self {
+        let percentile_undefined = match (&observed, placed.percentile) {
+            (_, Some(_)) => None,
+            (Err(why), None) => Some(format!("no observed value: {why}")),
+            (Ok(_), None) => Some("no replicate has a value".into()),
+        };
+        Self {
+            observed: observed.as_ref().ok().copied(),
+            observed_undefined: observed.err(),
+            defined_replicates: placed.defined,
+            tied_replicates: placed.tied,
+            median: placed.median,
+            lower: placed.lower,
+            upper: placed.upper,
+            percentile: placed.percentile,
+            percentile_undefined,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ComparedStatistic {
+    pub statistic: Statistic,
+    /// Every replicate's own statistic, in replicate order.
+    pub replicates: Vec<ReplicateStatistic>,
+    /// The observed number and its place among the replicates'.
+    pub placed: PlacedNumber,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ComparedSubject {
+    pub subject: String,
+    /// The observed number and its place among the replicates'.
+    pub placed: PlacedNumber,
+}
+
+/// One stratum of a `comparison` view. A subject-replicate a failed simulation left absent is
+/// counted under `simulation_absent`; every other reason is the metric's own status.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ComparisonStratum {
+    pub name: String,
+    pub observed_attempted: usize,
+    pub observed_defined: usize,
+    pub observed_undefined: BTreeMap<String, usize>,
+    /// Subject-replicates.
+    pub simulated_attempted: usize,
+    pub simulated_defined: usize,
+    pub simulated_undefined: BTreeMap<String, usize>,
+    /// The fewest and most subjects with a value in a replicate.
+    pub simulated_defined_range: [usize; 2],
+    pub statistics: Vec<ComparedStatistic>,
+    pub subjects: Vec<ComparedSubject>,
+}
+
+/// The reason a subject-replicate has no value where its simulation failed.
+pub const SIMULATION_ABSENT: &str = "simulation_absent";
+
 /// One view's comparison.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -1068,6 +1263,11 @@ pub enum ViewSummary {
         metric: String,
         strata: Vec<DistributionStratum>,
     },
+    Comparison {
+        name: String,
+        metric: String,
+        strata: Vec<ComparisonStratum>,
+    },
 }
 
 impl ViewSummary {
@@ -1076,12 +1276,13 @@ impl ViewSummary {
             Self::Series { name, .. }
             | Self::Incidence { name, .. }
             | Self::Proportion { name, .. }
-            | Self::Distribution { name, .. } => name,
+            | Self::Distribution { name, .. }
+            | Self::Comparison { name, .. } => name,
         }
     }
 }
 
-/// `mantra.derived-metric-vpc-summary/v1alpha1`.
+/// `mantra.derived-metric-vpc-summary/v1alpha1`, or `v1alpha2` with a `comparison` view.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(title = "mantra derived-metric VPC summary")]
@@ -1248,6 +1449,26 @@ fn number_of(computed: &Computed, kind: &MetricKind) -> Option<f64> {
         None => r.value,
     }
     .filter(|v| v.is_finite())
+}
+
+/// A subject's number for a `comparison` view, or why it has none.
+fn reading_of(side: &SubjectSide, metric: &str, kind: &MetricKind) -> Reading {
+    if side.absent {
+        return Reading {
+            value: None,
+            reason: SIMULATION_ABSENT.into(),
+        };
+    }
+    let computed = &side.metrics[metric];
+    let status = computed.status();
+    Reading {
+        value: number_of(computed, kind),
+        reason: if status == "ok" {
+            "not_finite".into()
+        } else {
+            status
+        },
+    }
 }
 
 fn values_of(sides: &[&SubjectSide], metric: &str, kind: &MetricKind) -> (Vec<f64>, usize) {
@@ -1491,6 +1712,13 @@ pub fn summarize(
     let mut incidence: BTreeMap<usize, Vec<IncidenceAcc>> = BTreeMap::new();
     let mut proportion: BTreeMap<usize, Vec<Vec<f64>>> = BTreeMap::new();
     let mut distribution: BTreeMap<usize, Vec<Vec<Vec<f64>>>> = BTreeMap::new();
+    let mut comparison: BTreeMap<usize, Vec<KeyedReadings>> = BTreeMap::new();
+    let unit = |stratum: usize, metric: &str, subject: usize| UnitKey {
+        stratum: names[stratum].clone(),
+        metric: metric.into(),
+        subject: subjects[subject].clone(),
+        profile: None,
+    };
     let mut series_sim: BTreeMap<RecordKey, Vec<SimulatedValue>> = BTreeMap::new();
     for (v, view) in views.iter().enumerate() {
         match view {
@@ -1517,6 +1745,22 @@ pub fn summarize(
             }
             View::Distribution { quantiles, .. } => {
                 distribution.insert(v, vec![vec![Vec::new(); quantiles.len()]; members.len()]);
+            }
+            View::Comparison { metric, .. } => {
+                let kind = metric_kind(request, metric).expect("validated");
+                let mut strata = Vec::with_capacity(members.len());
+                for (m, idx) in members.iter().enumerate() {
+                    let keys = idx.iter().map(|i| unit(m, metric, *i)).collect();
+                    let mut readings = KeyedReadings::new(keys, replicates)?;
+                    for i in idx {
+                        readings.observe(
+                            &unit(m, metric, *i),
+                            reading_of(&observed[*i], metric, kind),
+                        )?;
+                    }
+                    strata.push(readings);
+                }
+                comparison.insert(v, strata);
             }
             View::Series { .. } => {}
         }
@@ -1653,6 +1897,17 @@ pub fn summarize(
                             if let Some(x) = quantile_of(&values, *p, request.quantile_type) {
                                 acc[q].push(x);
                             }
+                        }
+                    }
+                    View::Comparison { metric, .. } => {
+                        let kind = metric_kind(request, metric).expect("validated");
+                        let readings = &mut comparison.get_mut(&v).expect("allocated")[m];
+                        for i in idx {
+                            readings.simulate(
+                                rep,
+                                &unit(m, metric, *i),
+                                reading_of(&sides[*i], metric, kind),
+                            )?;
                         }
                     }
                     View::Series { .. } => {}
@@ -1899,6 +2154,71 @@ pub fn summarize(
                     strata,
                 }
             }
+            View::Comparison {
+                name,
+                metric,
+                statistics,
+                minimum_subjects,
+            } => {
+                let readings = comparison.remove(&v).expect("allocated");
+                let mut strata = Vec::with_capacity(readings.len());
+                for (m, readings) in readings.into_iter().enumerate() {
+                    let compared = readings.compare(&ComparisonRules {
+                        statistics,
+                        quantile_type: request.quantile_type,
+                        interval: request.interval,
+                        minimum: *minimum_subjects,
+                        units: "subjects",
+                        refused: &|_| None,
+                    })?;
+                    let attempted = members[m].len();
+                    let undefined: usize = compared.simulated_undefined.values().sum();
+                    strata.push(ComparisonStratum {
+                        name: names[m].clone(),
+                        observed_attempted: attempted,
+                        observed_defined: compared.observed_defined,
+                        observed_undefined: compared.observed_undefined,
+                        simulated_attempted: attempted * replicates,
+                        simulated_defined: attempted * replicates - undefined,
+                        simulated_undefined: compared.simulated_undefined,
+                        simulated_defined_range: compared.simulated_defined_range,
+                        statistics: compared
+                            .statistics
+                            .into_iter()
+                            .map(|s| ComparedStatistic {
+                                statistic: s.statistic,
+                                replicates: s
+                                    .replicates
+                                    .into_iter()
+                                    .enumerate()
+                                    .map(|(replicate, value)| ReplicateStatistic {
+                                        replicate,
+                                        value: value.as_ref().ok().copied(),
+                                        undefined: value.err(),
+                                    })
+                                    .collect(),
+                                placed: PlacedNumber::new(s.observed, s.placed),
+                            })
+                            .collect(),
+                        subjects: compared
+                            .units
+                            .into_iter()
+                            .map(|u| ComparedSubject {
+                                subject: u.key.subject,
+                                placed: PlacedNumber::new(
+                                    u.observed.value.ok_or(u.observed.reason),
+                                    u.placed,
+                                ),
+                            })
+                            .collect(),
+                    });
+                }
+                ViewSummary::Comparison {
+                    name: name.clone(),
+                    metric: metric.clone(),
+                    strata,
+                }
+            }
         });
     }
     let visits = VisitCounts {
@@ -1969,7 +2289,12 @@ pub fn summarize(
         })
         .collect();
     Ok(DerivedMetricVpcSummary {
-        schema_version: DERIVED_METRIC_VPC_SUMMARY_SCHEMA.into(),
+        schema_version: if views.iter().any(|v| matches!(v, View::Comparison { .. })) {
+            DERIVED_METRIC_VPC_SUMMARY_SCHEMA_V1ALPHA2
+        } else {
+            DERIVED_METRIC_VPC_SUMMARY_SCHEMA
+        }
+        .into(),
         request: request.clone(),
         request_digest: digest(request),
         resolved_metrics: resolved.into_iter().flatten().collect(),

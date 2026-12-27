@@ -36,7 +36,8 @@ pub(crate) fn joint_simultaneous_production_config(
 /// `bfgs`/`lbfgs`/`rbfgs`, without `eta_predictor`, without a `population_mixture` — `rbfgs`
 /// rejects the adjoint for one) and `FullImplicitClosure` everywhere else, so every other kernel
 /// and optimizer — `rtr` above all, whose matrix-free Hessian action makes the adjoint 3.5-4x slower
-/// — runs as it did before `Auto` existed. Under the declared factored joint pass (issue #434) the
+/// — runs as it did before `Auto` existed. Under the factored joint pass (issue #434; `policy` is
+/// read as it stands, its own `auto` already resolved, issue #476) the
 /// same optimizers take the adjoint on every kernel the pass covers: contracted in the individual
 /// values it was about 10% faster than the factored closure under `lbfgs` on the FeRx cases. A
 /// direct-pass fit resolves as before.
@@ -141,23 +142,13 @@ pub(crate) fn bind_for_fit<'a>(
     }
 }
 
-/// Refuses a declared adjoint ODE gradient (`OdeGradientRealization`) wherever it would not be read,
-/// before anything runs. The checkpointed adjoint (issue #329, slice 5) is the gradient of a plan with no random effect, integrated by `bdf`, under an
-/// optimizer that steps on a gradient alone, or a population search (which takes no gradient)
-/// polished by one. The contracted adjoint (issue #455) is the `LaplaceContinuous` gradient of a
-/// plan with random effects under the same optimizers, `rbfgs` and `rtr`. Every other fit, stage and structure would
-/// ignore either.
-pub fn refuse_ode_gradient_unless_read(
+/// The optimizer that steps on the fit's derivatives: a population search's polish (none where it
+/// declares none), and otherwise the optimizer itself.
+pub(crate) fn derivative_reader(
     optimizer: OptimizerKind,
-    plan: &ExecutableModelPlan,
-    policy: &RuntimePolicy,
     config: &FitConfig,
-) -> Result<()> {
-    if policy.execution.ode_gradient.is_forward() {
-        return Ok(());
-    }
-    let entry_point = optimizer.spec().entry_point;
-    let reader = match optimizer {
+) -> Option<OptimizerKind> {
+    match optimizer {
         OptimizerKind::Gage
         | OptimizerKind::CmaEs
         | OptimizerKind::Multistart
@@ -184,7 +175,26 @@ pub fn refuse_ode_gradient_unless_read(
         | OptimizerKind::MetropolisGibbs
         | OptimizerKind::Npag
         | OptimizerKind::GroupLasso => Some(optimizer),
-    };
+    }
+}
+
+/// Refuses a declared adjoint ODE gradient (`OdeGradientRealization`) wherever it would not be read,
+/// before anything runs. The checkpointed adjoint (issue #329, slice 5) is the gradient of a plan with no random effect, integrated by `bdf`, under an
+/// optimizer that steps on a gradient alone, or a population search (which takes no gradient)
+/// polished by one. The contracted adjoint (issue #455) is the `LaplaceContinuous` gradient of a
+/// plan with random effects under the same optimizers, `rbfgs` and `rtr`. Every other fit, stage and structure would
+/// ignore either.
+pub fn refuse_ode_gradient_unless_read(
+    optimizer: OptimizerKind,
+    plan: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<()> {
+    if policy.execution.ode_gradient.is_forward() {
+        return Ok(());
+    }
+    let entry_point = optimizer.spec().entry_point;
+    let reader = derivative_reader(optimizer, config);
     if policy.execution.ode_gradient == OdeGradientRealization::ContractedAdjoint {
         return refuse_contracted_adjoint(entry_point, optimizer, reader, plan, policy, config);
     }
@@ -203,6 +213,15 @@ pub fn refuse_ode_gradient_unless_read(
     if !variational {
         mantra_information::checkpointed_adjoint::refuse_unless_fixed_effects(plan, entry_point)?;
     }
+    refuse_checkpointed_adjoint_plan(entry_point, plan, policy)
+}
+
+/// Refuses a plan or solver the checkpointed adjoint does not differentiate.
+pub(crate) fn refuse_checkpointed_adjoint_plan(
+    entry_point: &str,
+    plan: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+) -> Result<()> {
     if ExplicitAdjoint::is_declared(policy.generic_ode_solver) {
         return match ExplicitAdjoint::refusal(plan, policy.generic_ode_solver) {
             Some(reason) => Err(mantra_types::MantraError::Unsupported(format!(
@@ -365,6 +384,13 @@ pub fn fit_with_optimizer(
     // matrix-free Hessian backend, and a plan whose likelihood needs the Monte Carlo information
     // metric), each reject explicitly at their own entry point instead of a single blanket check
     // here.
+    // Issue #476: the joint pass first, which the gradient backend's own choice reads. A search
+    // is handed the caller's policy, and its polish resolves both for itself by the same rule.
+    let caller_policy = policy;
+    let policy = &crate::joint_pass::with_joint_pass(
+        policy,
+        crate::joint_pass::resolve_joint_pass(optimizer, initial, population, policy, config),
+    );
     let resolved_backend = if crate::adaptive_closure::NonLaplace::of(config.marginal_approximation)
         .is_some()
         && policy.laplace_gradient_backend == LaplaceGradientBackend::Auto
@@ -377,7 +403,6 @@ pub fn fit_with_optimizer(
     };
     let realization =
         gradient_realization(initial, resolved_backend, policy.execution.ode_gradient)?;
-    let caller_policy = policy;
     let resolved_policy = RuntimePolicy {
         laplace_gradient_backend: resolved_backend,
         ..policy.clone()

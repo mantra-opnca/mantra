@@ -10,6 +10,7 @@ use crate::geometric_uncertainty_occasion::{
     OccasionExperimentalMetricKind, OccasionMetricField, OccasionMetricProvenance,
     OccasionNaturalParameterDescriptor,
 };
+use crate::observation_limits::{expected_information_limits, LimitMetric};
 use crate::occasion_fit::OccasionFitResult;
 use crate::uncertainty::{
     validate_regularization_and_draws, DofvQualification, DofvQualificationPolicy,
@@ -18,9 +19,9 @@ use crate::uncertainty::{
     UncertaintyProvider,
 };
 use crate::uncertainty_pipeline::{
-    censored_records_finding, compile_unheld_fit, d_ofv_assessment, draw_approximation,
-    escalate_ridge, matrix_summaries, run_uncertainty, sampling_stream, unqualified_diagnostics,
-    RegularizedField, UncertaintyRun, COVARIANCE_APPROXIMATION,
+    compile_unheld_fit, d_ofv_assessment, draw_approximation, escalate_ridge, matrix_summaries,
+    run_uncertainty, sampling_stream, unqualified_diagnostics, RegularizedField, UncertaintyRun,
+    COVARIANCE_APPROXIMATION,
 };
 use mantra_data::SegmentedPopulation;
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
@@ -56,6 +57,11 @@ pub struct OccasionParameterUncertaintyRequest {
     pub draws: Option<UncertaintyDrawRequest>,
     #[serde(default)]
     pub d_ofv: Option<DofvQualificationPolicy>,
+    /// The lower limits of quantification the records were reported under (issue #51): the metric
+    /// is then the expected information of the reported records. Absent, a report over censored
+    /// records names them and is not qualified.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observation_limits: Option<crate::observation_limits::ObservationLimitsRequest>,
 }
 
 impl Default for OccasionParameterUncertaintyRequest {
@@ -68,6 +74,7 @@ impl Default for OccasionParameterUncertaintyRequest {
             regularization: MetricRegularizationPolicy::default(),
             draws: None,
             d_ofv: None,
+            observation_limits: None,
         }
     }
 }
@@ -79,6 +86,9 @@ impl OccasionParameterUncertaintyRequest {
                 "unsupported occasion parameter uncertainty request schema {}",
                 self.schema_version
             )));
+        }
+        if let Some(limits) = &self.observation_limits {
+            limits.validate(self.draws.as_ref())?;
         }
         validate_regularization_and_draws(
             self.finite_difference_step,
@@ -175,6 +185,10 @@ pub struct OccasionParameterUncertaintyReport {
     /// #283). Absent where every mode search converged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<mantra_information::BlockEvaluationReport>,
+    /// What the expected information under declared limits was estimated from (issue #51); absent
+    /// where the request declares none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observation_limits: Option<crate::observation_limits::ObservationLimitsReport>,
     /// The local Gaussian approximation of the posterior of a fit under a population prior
     /// (issue #202), which then qualifies the report. Absent for every fit without a prior.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -186,6 +200,7 @@ fn regularized_occasion_field_and_metric<'a>(
     population: &'a SegmentedPopulation,
     policy: &'a RuntimePolicy,
     request: &OccasionParameterUncertaintyRequest,
+    limits: Option<&'a LimitMetric>,
 ) -> Result<RegularizedField<OccasionMetricField<'a>>> {
     escalate_ridge(
         &request.regularization,
@@ -199,6 +214,7 @@ fn regularized_occasion_field_and_metric<'a>(
                 request.finite_difference_step,
                 ridge,
             )
+            .map(|field| field.with_limits(limits))
         },
     )
 }
@@ -261,6 +277,7 @@ fn estimate_occasion_parameter_uncertainty_in_region(
             .observed_rule("the occasion-aware parameter uncertainty")?,
         &population.declarations,
     )?;
+    let limits = LimitMetric::of(request.observation_limits.as_ref(), &model, population)?;
     let RegularizedField {
         field,
         metric,
@@ -268,7 +285,13 @@ fn estimate_occasion_parameter_uncertainty_in_region(
         spectrum,
         unregularized,
         units,
-    } = regularized_occasion_field_and_metric(&model, population, policy, request)?;
+    } = regularized_occasion_field_and_metric(
+        &model,
+        population,
+        policy,
+        request,
+        limits.as_ref(),
+    )?;
     let run = run_uncertainty(
         &field,
         &metric,
@@ -318,7 +341,8 @@ fn estimate_occasion_parameter_uncertainty_in_region(
         }
         None => None,
     };
-    let censored = censored_records_finding(&model, population);
+    let (observation_limits, censored) =
+        expected_information_limits(limits.as_ref(), &model, population, policy)?;
     let qualified = run.qualified(
         fit_qualified && censored.is_none(),
         posterior_local
@@ -418,6 +442,7 @@ fn estimate_occasion_parameter_uncertainty_in_region(
         },
         metric_spectrum: spectrum,
         block_evaluations,
+        observation_limits,
         posterior_local,
     })
 }

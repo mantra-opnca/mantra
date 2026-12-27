@@ -546,7 +546,8 @@ fn record_attempt_ingests_a_standalone_bundle_and_the_committed_store_opens() {
         listing["project"]["project_id"],
         "proj-20261017-120000-1a2b"
     );
-    assert_eq!(listing["revisions"].as_array().unwrap().len(), 7);
+    // One revision per model file (issue #477).
+    assert_eq!(listing["revisions"].as_array().unwrap().len(), 5);
     assert_eq!(
         manifest(&["project", "show", "--project", STORE_FIXTURE, "base"])["derivation"]["kind"],
         "created"

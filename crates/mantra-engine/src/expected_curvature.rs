@@ -114,7 +114,9 @@ pub fn expected_curvature_information(
     // Issue #312: name every zero-variance record of the subject, not only the first.
     let predictions: Vec<_> = sensitivities.iter().map(|s| s.prediction.clone()).collect();
     crate::zero_variance::require_positive_variances(&predictions, |p| {
-        Ok(model.endpoint_residual(p.endpoint).clone())
+        Ok(std::borrow::Cow::Borrowed(
+            model.endpoint_residual(p.endpoint),
+        ))
     })?;
     let mut information = vec![vec![0.0; q]; q];
     for sensitivity in &sensitivities {

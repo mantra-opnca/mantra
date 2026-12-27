@@ -630,6 +630,7 @@ fn propagate<T: DualNumber>(
     memo: &mut crate::kernel_steps::matrix_exponential::ExponentialMemo<T>,
 ) -> Result<()> {
     let inflow = inflows(generator.constant.as_deref(), infusion_rates);
+    require_one_sign(&generator.rates, &inflow, amounts)?;
     let Some(integral) = integral.filter(|integral| {
         // Wholly outside: an interval that only touches an edge has no interior overlap.
         to > integral.window.start && from < integral.window.end
@@ -670,6 +671,43 @@ fn propagate<T: DualNumber>(
     window.segments += 1;
     augmented.truncate(n);
     *amounts = augmented;
+    Ok(())
+}
+
+/// On the log-space carrier (issues #357, #454), refuses a system with a negative transfer rate,
+/// inflow or amount; a carrier in `f64`'s range is not asked.
+///
+/// With none, the scaled generator's off-diagonal entries are non-negative and so is its
+/// exponential: every squaring, and the product with the amounts, adds terms of one sign, so an
+/// entry far below `f64`'s range keeps the relative accuracy of its factors. A term of the other
+/// sign would let two large terms cancel, and what is left would be their rounding, which this
+/// carrier would report as a number.
+fn require_one_sign<T: DualNumber>(rates: &[Vec<T>], inflow: &[T], amounts: &[T]) -> Result<()> {
+    if !amounts
+        .first()
+        .is_some_and(DualNumber::holds_an_unbounded_exponent)
+    {
+        return Ok(());
+    }
+    let transfers = rates.iter().enumerate().flat_map(|(to, row)| {
+        row.iter()
+            .enumerate()
+            .filter(move |(from, _)| *from != to)
+            .map(|(_, rate)| rate)
+    });
+    if transfers
+        .chain(inflow)
+        .chain(amounts)
+        .any(|value| value.value_for_sign() < 0.0)
+    {
+        return Err(MantraError::Numerical(
+            "a prediction below f64's normal range, read by a logarithm, cannot be taken again in \
+             binary units (issue #357's log-space rerun): the linear system has a negative \
+             transfer rate, inflow or amount, so its matrix exponential loses such a value to \
+             cancellation"
+                .into(),
+        ));
+    }
     Ok(())
 }
 

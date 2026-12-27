@@ -25,10 +25,13 @@ use mantra_fit::group_chain_uncertainty::{
 };
 use mantra_fit::group_fit::{fit_trust_region_group, GroupFitConfig};
 use mantra_fit::group_occasion_fit::{fit_trust_region_group_occasion, GroupOccasionFitConfig};
+use mantra_fit::observation_limits::ObservationLimitsRequest;
 use mantra_fit::occasion_fit::{
     fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
-use mantra_fit::uncertainty::{DofvQualificationPolicy, MetricOperator, UncertaintyDrawRequest};
+use mantra_fit::uncertainty::{
+    DofvQualificationPolicy, DrawConstruction, MetricOperator, UncertaintyDrawRequest,
+};
 use mantra_fit::OptimizerKind;
 use mantra_fit::{
     estimate_group_occasion_parameter_uncertainty, estimate_group_parameter_uncertainty,
@@ -37,7 +40,7 @@ use mantra_fit::{
     GroupParameterUncertaintyRequest, OccasionParameterUncertaintyRequest,
     ParameterUncertaintyRequest, SirRequest, SirStage,
 };
-use mantra_information::LogdetGradientCandidate;
+use mantra_information::{LogdetGradientCandidate, ObservationLimit};
 use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
 use serde_json::Value;
 
@@ -70,6 +73,17 @@ fn structured_report_of(
     policy: &RuntimePolicy,
     max_iterations: usize,
 ) -> Value {
+    structured_report_under(layout, population, policy, max_iterations, None).unwrap()
+}
+
+/// [`structured_report_of`] with the limits its records were reported under declared.
+fn structured_report_under(
+    layout: Layout,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    max_iterations: usize,
+    observation_limits: Option<ObservationLimitsRequest>,
+) -> mantra_types::Result<Value> {
     let package = indefinite_start::package(layout);
     let plan = package.compile().unwrap();
     let fit_policy = capped(400);
@@ -78,112 +92,107 @@ fn structured_report_of(
         ..FitConfig::default()
     };
     let d_ofv = Some(DofvQualificationPolicy::default());
-    let value = |report: mantra_types::Result<Value>| report.unwrap();
     match layout {
-        Layout::Occasion => value(
-            fit_trust_region_occasion(
-                &plan,
+        Layout::Occasion => fit_trust_region_occasion(
+            &plan,
+            population,
+            &fit_policy,
+            &OccasionFitConfig {
+                fit,
+                inner: OccasionInnerTreatment::WarmStart,
+                logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference {
+                    step: LOGDET_STEP,
+                },
+                metric_density: Default::default(),
+            },
+        )
+        .and_then(|fit| {
+            estimate_occasion_parameter_uncertainty(
+                &package,
+                &fit,
                 population,
-                &fit_policy,
-                &OccasionFitConfig {
-                    fit,
-                    inner: OccasionInnerTreatment::WarmStart,
-                    logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference {
-                        step: LOGDET_STEP,
-                    },
-                    metric_density: Default::default(),
+                policy,
+                &OccasionParameterUncertaintyRequest {
+                    draws: draws(),
+                    d_ofv,
+                    observation_limits,
+                    ..OccasionParameterUncertaintyRequest::default()
                 },
             )
-            .and_then(|fit| {
-                estimate_occasion_parameter_uncertainty(
-                    &package,
-                    &fit,
-                    population,
-                    policy,
-                    &OccasionParameterUncertaintyRequest {
-                        draws: draws(),
-                        d_ofv,
-                        ..OccasionParameterUncertaintyRequest::default()
-                    },
-                )
-            })
-            .map(|report| serde_json::to_value(report).unwrap()),
-        ),
-        Layout::Group => value(
-            fit_trust_region_group(
-                &plan,
+        })
+        .map(|report| serde_json::to_value(report).unwrap()),
+        Layout::Group => fit_trust_region_group(
+            &plan,
+            population,
+            &fit_policy,
+            &GroupFitConfig {
+                fit,
+                logdet_step: LOGDET_STEP,
+            },
+        )
+        .and_then(|fit| {
+            estimate_group_parameter_uncertainty(
+                &package,
+                &fit,
                 population,
-                &fit_policy,
-                &GroupFitConfig {
-                    fit,
-                    logdet_step: LOGDET_STEP,
+                policy,
+                &GroupParameterUncertaintyRequest {
+                    draws: draws(),
+                    d_ofv,
+                    observation_limits,
+                    ..GroupParameterUncertaintyRequest::default()
                 },
             )
-            .and_then(|fit| {
-                estimate_group_parameter_uncertainty(
-                    &package,
-                    &fit,
-                    population,
-                    policy,
-                    &GroupParameterUncertaintyRequest {
-                        draws: draws(),
-                        d_ofv,
-                        ..GroupParameterUncertaintyRequest::default()
-                    },
-                )
-            })
-            .map(|report| serde_json::to_value(report).unwrap()),
-        ),
-        Layout::GroupOccasion => value(
-            fit_trust_region_group_occasion(
-                &plan,
+        })
+        .map(|report| serde_json::to_value(report).unwrap()),
+        Layout::GroupOccasion => fit_trust_region_group_occasion(
+            &plan,
+            population,
+            &fit_policy,
+            &GroupOccasionFitConfig {
+                fit,
+                logdet_step: LOGDET_STEP,
+            },
+        )
+        .and_then(|fit| {
+            estimate_group_occasion_parameter_uncertainty(
+                &package,
+                &fit,
                 population,
-                &fit_policy,
-                &GroupOccasionFitConfig {
-                    fit,
-                    logdet_step: LOGDET_STEP,
+                policy,
+                &GroupOccasionParameterUncertaintyRequest {
+                    draws: draws(),
+                    d_ofv,
+                    observation_limits,
+                    ..GroupOccasionParameterUncertaintyRequest::default()
                 },
             )
-            .and_then(|fit| {
-                estimate_group_occasion_parameter_uncertainty(
-                    &package,
-                    &fit,
-                    population,
-                    policy,
-                    &GroupOccasionParameterUncertaintyRequest {
-                        draws: draws(),
-                        d_ofv,
-                        ..GroupOccasionParameterUncertaintyRequest::default()
-                    },
-                )
-            })
-            .map(|report| serde_json::to_value(report).unwrap()),
-        ),
-        Layout::GroupChain => value(
-            fit_trust_region_group_chain(
-                &plan,
+        })
+        .map(|report| serde_json::to_value(report).unwrap()),
+        Layout::GroupChain => fit_trust_region_group_chain(
+            &plan,
+            population,
+            &fit_policy,
+            &GroupChainFitConfig {
+                fit,
+                logdet_step: LOGDET_STEP,
+            },
+        )
+        .and_then(|fit| {
+            estimate_group_chain_parameter_uncertainty(
+                &package,
+                &fit,
                 population,
-                &fit_policy,
-                &GroupChainFitConfig {
-                    fit,
-                    logdet_step: LOGDET_STEP,
+                policy,
+                &GroupChainParameterUncertaintyRequest {
+                    draws: draws(),
+                    d_ofv,
+                    observation_limits,
+                    ..GroupChainParameterUncertaintyRequest::default()
                 },
             )
-            .and_then(|fit| {
-                estimate_group_chain_parameter_uncertainty(
-                    &package,
-                    &fit,
-                    population,
-                    policy,
-                    &GroupChainParameterUncertaintyRequest {
-                        draws: draws(),
-                        d_ofv,
-                        ..GroupChainParameterUncertaintyRequest::default()
-                    },
-                )
-            })
-            .map(|report| serde_json::to_value(report).unwrap()),
-        ),
+        })
+        .map(|report| serde_json::to_value(report).unwrap()),
     }
 }
 
@@ -389,6 +398,171 @@ fn only_the_expected_single_level_metric_is_unqualified_by_a_censored_record() {
     let observed = report(&censored, MetricOperator::FullObservedLaplaceHessian);
     assert_eq!(observed["qualification"]["qualified"], true);
     assert!(finding(&observed, CENSORED).is_none());
+}
+
+/// `population` as an assay with a lower limit reports it, the limit at the `fraction` quantile of
+/// its values.
+fn reported_under(
+    mut population: SegmentedPopulation,
+    fraction: f64,
+) -> (SegmentedPopulation, f64) {
+    let records = population
+        .subjects
+        .iter_mut()
+        .flat_map(|subject| &mut subject.events);
+    let mut observed: Vec<(&mut EventKind, f64)> = records
+        .filter_map(|record| match record.event {
+            EventKind::Observation { value } => Some((&mut record.event, value)),
+            _ => None,
+        })
+        .collect();
+    observed.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let below = (fraction * observed.len() as f64).ceil() as usize;
+    let lloq = observed[below].1;
+    for (event, value) in observed {
+        if value < lloq {
+            *event = EventKind::left_censored(lloq);
+        }
+    }
+    (population, lloq)
+}
+
+fn declared(lloq: f64, samples: usize) -> Option<ObservationLimitsRequest> {
+    Some(ObservationLimitsRequest {
+        limits: vec![ObservationLimit {
+            endpoint: None,
+            lloq,
+            unit: "mg/L".into(),
+        }],
+        samples,
+        seed: 51,
+        maximum_relative_monte_carlo_error: 0.2,
+    })
+}
+
+const LIMITS_UNQUALIFIED: &str = "observation_limits_information_unqualified";
+
+/// Issue #51: with the limits declared, every structured report reads the expected information of
+/// the reported records, says what it was estimated from and counts no censored record as
+/// reported; a limit the records were not reported under is refused.
+#[test]
+fn a_structured_report_reads_its_records_under_declared_limits() {
+    for layout in LAYOUTS {
+        let (population, lloq) = reported_under(indefinite_start::ordinary_population(layout), 0.3);
+        let report = |limits| structured_report_under(layout, &population, &capped(400), 8, limits);
+        let counted = report(None).unwrap();
+        assert!(finding(&counted, CENSORED).is_some(), "{layout:?}");
+        assert!(counted.get("observation_limits").is_none(), "{layout:?}");
+        let read = report(declared(lloq, 64)).unwrap();
+        assert!(finding(&read, CENSORED).is_none(), "{layout:?}");
+        let record = &read["observation_limits"];
+        assert_eq!(record["batches"], 8, "{layout:?}");
+        assert_eq!(record["failed_blocks"], 0, "{layout:?}");
+        let blocks = record["scored_blocks"].as_u64().unwrap();
+        assert!(blocks > 0 && blocks.is_multiple_of(64), "{layout:?}");
+        assert_ne!(read["metric"], counted["metric"], "{layout:?}");
+        assert!(
+            read["provenance"]["metric"]["expectation"]
+                .as_str()
+                .unwrap()
+                .contains("declared lower limits"),
+            "{layout:?}"
+        );
+        let error = report(declared(0.9 * lloq, 64)).unwrap_err().to_string();
+        assert!(error.contains("declared limit"), "{layout:?}: {error}");
+    }
+}
+
+/// The single-level report under declared limits is qualified, its standard errors are those of
+/// the observed Hessian (which reads the censored likelihood itself) within sampling, and what it
+/// cannot do it refuses by name.
+#[test]
+fn a_single_level_report_under_declared_limits_is_qualified() {
+    // Proportional error alone: this population's additive part is estimated at zero, which would
+    // leave its coordinate uninformed and the report unqualified whatever the limits.
+    let mut package: Value = serde_json::from_slice(include_bytes!(
+        "../../../validation/geometric_uncertainty/fixtures/positive_initial.model.json"
+    ))
+    .unwrap();
+    let model = &mut package["scientific_model"];
+    model["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|parameter| parameter["id"] != "SIGMA_ADD");
+    model["endpoints"][0]["likelihood"] =
+        serde_json::json!({"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"});
+    let package = load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package;
+    let (population, lloq) = reported_under(single_level().2, 0.3);
+    let policy = RuntimePolicy::default();
+    let fit = mantra_fit::fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &package.compile().unwrap(),
+        &population,
+        &policy,
+        &FitConfig::default(),
+    )
+    .unwrap();
+    let report = |metric_operator, observation_limits, construction| {
+        estimate_parameter_uncertainty(
+            &package,
+            &fit,
+            &population,
+            &policy,
+            &ParameterUncertaintyRequest {
+                metric_operator,
+                observation_limits,
+                draws: construction,
+                ..ParameterUncertaintyRequest::default()
+            },
+        )
+        .map(|report| serde_json::to_value(report).unwrap())
+    };
+    let expected = MetricOperator::ExpectedBlockProductInformation;
+    let hessian = MetricOperator::FullObservedLaplaceHessian;
+    let read = report(expected, declared(lloq, 256), None).unwrap();
+    assert_eq!(read["qualification"]["qualified"], true, "{read}");
+    assert!(finding(&read, LIMITS_UNQUALIFIED).is_none());
+    let worst = read["observation_limits"]["largest_relative_monte_carlo_error"]
+        .as_f64()
+        .unwrap();
+    assert!(worst > 0.0 && worst < 0.2, "{worst}");
+    let errors = |report: &Value| -> Vec<f64> {
+        let errors: Vec<f64> = report["parameter_summaries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|parameter| parameter["relative_standard_error_percent"].as_f64())
+            .collect();
+        assert!(errors.len() > 3, "{report}");
+        errors
+    };
+    let observed = report(hessian, None, None).unwrap();
+    for (a, b) in errors(&read).iter().zip(errors(&observed)) {
+        assert!((0.5..2.0).contains(&(a / b)), "{a} vs {b}");
+    }
+
+    // Too few replicates for the declared error: still reported, and said not to qualify.
+    let mut strict = declared(lloq, 8).unwrap();
+    strict.maximum_relative_monte_carlo_error = 1e-6;
+    let thin = report(expected, Some(strict), None).unwrap();
+    assert_eq!(thin["qualification"]["qualified"], false);
+    let message = finding(&thin, LIMITS_UNQUALIFIED).unwrap()["message"].to_string();
+    assert!(message.contains("samples"), "{message}");
+
+    let connection = Some(UncertaintyDrawRequest {
+        construction: DrawConstruction::ConnectionAware,
+        ..UncertaintyDrawRequest::default()
+    });
+    for (operator, limits, draws, why) in [
+        (hessian, declared(lloq, 64), None, "expected_block_product"),
+        (expected, declared(lloq, 60), None, "multiple of 8"),
+        (expected, declared(lloq, 64), connection, "connection-aware"),
+    ] {
+        let error = report(operator, limits, draws).unwrap_err().to_string();
+        assert!(error.contains(why), "{error}");
+    }
 }
 
 #[test]

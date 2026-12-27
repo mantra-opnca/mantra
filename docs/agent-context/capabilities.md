@@ -333,8 +333,10 @@ individual values as coordinates of their own, scores the records over them and 
 parameters, and takes the sum into the joint coordinate once per subject by Faà di Bruno's formula
 (`HigherOrderDual::compose_through`). The value is the direct pass's bits, the derivatives agree to
 rounding (held per entry by `the_factored_pass_is_the_direct_pass_derivative_on_every_admitted_kernel`),
-a fit under it names it in `execution` and is thread-invariant, and the default (`direct`) is
-byte-identical. It covers the one-compartment, mammillary, Michaelis-Menten and zero-order kernels,
+a fit under it names it in `execution` and is thread-invariant. `mantra fit` defaults to
+`--joint-pass auto` (issue #476, `mantra-fit`'s `joint_pass.rs`): factored where the plan is covered
+and the fit reads a joint pass, direct elsewhere, decided once from the plan and the request;
+`direct` keeps the bytes a fit had before, and is still the library type's default. It covers the one-compartment, mammillary, Michaelis-Menten and zero-order kernels,
 and a `generic_ode` through its factored dynamics (`mantra-model`'s `factored_dynamics.rs`: the
 model with each individual parameter the dynamics read as a leaf, compiled once per body) on the
 matrix exponential or under a higher-order method whose steps read the state alone: `tsit45_jet`
@@ -344,7 +346,7 @@ drive, `explicit_flat.rs`, also under the declared `--generic-ode-backend affine
 solves a feed-forward affine block in closed form; `docs/model-ir.md`) or `rodas4_jet`; every other integrator method is
 refused, its augmented solve's error norm reads every derivative slot so its steps follow the carrier;
 every plan whose records read the joint coordinate another way is refused by name before the fit
-(`factored_joint::refusal`), never sent to the direct pass. Under `--lanes` it runs each subject in
+(`factored_joint::refusal`), never sent to the direct pass, where `factored` is named. Under `--lanes` it runs each subject in
 turn. Under it the implicit-adjoint gradient never composes the third-order jet: it contracts the
 Laplace term in the individual values (`mantra-information`'s `factored_adjoint.rs`, the direct
 adjoint gradient to rounding), and the `auto` gradient backend picks that gradient for `bfgs`,
@@ -762,6 +764,25 @@ dependence, optimizer and search.
     calibration under uniform-ball noise, a grid quadrature, the screen against the plain
     cohort). A grid quadrature replaced the planned NUTS reference: the ABC target is an
     indicator, which NUTS cannot sample.
+
+  - **Posterior and Pareto calibration** (#450, `docs/qsp.md`): `mantra qsp posterior` samples
+    `DeterministicMechanisticPosterior` by `nuts` on `PosteriorTarget` at latent dimension zero
+    (`mantra-fit`'s `sample_fixed_effects_posterior`), under a required prior; a transition that met
+    an experiment with no value is counted and unqualifies. It is never a population's posterior.
+    `mantra qsp pareto` holds `WeightedResidualCost` objectives that partition the scored records
+    apart, over a declared box, by `mantra-fit`'s `pareto.rs` (#350); the archive is neither a
+    posterior nor a confidence region, and the summed cost's optimum is held to the same dominance
+    rule. The likelihood is not offered as an objective there (`docs/qsp.md` says why).
+
+**Nondominated dosing archives** (issue #350, `docs/decision-analysis.md`, `mantra design` with
+`strategy.kind: pareto_optimize`): declared objectives held apart over continuous decisions, each
+discrete assignment a branch. `mantra-fit`'s `pareto.rs` minimizes one objective under a schedule of
+caps on the others by an augmented Lagrangian around the unchanged `rtr_core`; only a solution that
+meets its first-order test enters, and every member is then scored as an ordinary candidate. The
+archive approximates the front and certifies nothing about it; a choice from it, and what fresh draws
+make of it, are reported apart. `mantra plot decision` draws it. `mantra-reference`'s `pareto.rs`
+(NSGA-II, a dominance sweep, the hypervolume) is the oracle; `validation/decision_multiobjective/`
+is the evidence.
 
 **Model reduction by manifold boundaries** (issue #445, `docs/model-reduction.md`,
 `mantra-qsp`'s `reduction/`, `mantra reduce trace|limit`): Transtrum and Qiu's MBAM over a

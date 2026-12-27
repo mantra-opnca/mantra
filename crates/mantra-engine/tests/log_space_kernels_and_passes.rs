@@ -592,72 +592,292 @@ fn the_batches_with_a_rerun_are_the_same_bits_at_every_thread_count() {
     assert_eq!(one, at(8));
 }
 
-/// The matrix exponential stays refused below the range, and every pass's refusal names issue
-/// #357, the record and what the rerun does not cover, as the numerical failure it was (a caller
-/// that counts numerical failures still counts it).
-#[test]
-fn the_matrix_exponential_is_refused_naming_the_issue() {
-    let package = json!({
+/// A package over `individual` with one component `PK` whose endpoint observes `Central`'s amount.
+fn compile_amount(id: &str, parameters: Value, individual: Value, component: Value) -> Value {
+    json!({
         "schema_version": "mantra.model-package/v1alpha5",
         "scientific_model": {
-            "id": "issue-357-matrix-exponential",
-            "parameters": [parameter("K", 0.2, "1/h")],
+            "id": id,
+            "parameters": parameters,
             "random_effects": [{"id": "IIV", "effects": ["ETA"], "covariance": [[0.25]]}],
-            "individual_parameters": [with_effect("K", "1/h")],
-            "components": [{"kind": "matrix_exponential", "id": "PK", "compartments": ["Central"],
-                "transfers": [], "eliminations": [{"compartment": "Central", "rate": "K_i"}],
-                "routes": {"iv": {"compartment": "Central"}}}],
+            "individual_parameters": individual,
+            "components": [component],
             "endpoints": [{"id": "DV", "component": "PK",
                 "prediction": {"compartment": {"id": "Central"}},
                 "likelihood": {"kind": "poisson"}}]
         },
         "data_bindings": [], "capability_requirements": [], "extensions": {}
-    });
-    let plan = load_model_package(&serde_json::to_vec(&package).unwrap())
+    })
+}
+
+fn plan_of(package: &Value) -> ExecutableModelPlan {
+    load_model_package(&serde_json::to_vec(package).unwrap())
         .unwrap()
         .package
         .compile()
-        .unwrap();
-    let population = population(
+        .unwrap()
+}
+
+const KA: f64 = 400.0;
+const K: f64 = 0.2;
+
+/// `Depot -> Central -> out` at rates `KA` and `K_i = K exp(ETA)`, as `matrix_exponential`.
+fn absorption_by_rates() -> ExecutableModelPlan {
+    plan_of(&compile_amount(
+        "issue-454-matrix-exponential",
+        json!([parameter("K", K, "1/h"), parameter("KA", KA, "1/h")]),
+        json!([with_effect("K", "1/h"), fixed("KA", "1/h")]),
+        json!({"kind": "matrix_exponential", "id": "PK", "compartments": ["Depot", "Central"],
+            "transfers": [{"from": "Depot", "to": "Central", "rate": "KA_i"}],
+            "eliminations": [{"compartment": "Central", "rate": "K_i"}],
+            "dose_compartment": "Depot"}),
+    ))
+}
+
+/// The same system as a `generic_ode`, `dCentral = KA Depot - K_i Central`, which
+/// compilation proves affine.
+fn absorption_by_ode() -> ExecutableModelPlan {
+    let flow = |rate: &str, state: &str| {
+        json!({"op": "multiply", "args": [{"op": "individual", "id": rate},
+            {"op": "state", "id": state}]})
+    };
+    plan_of(&compile_amount(
+        "issue-454-affine-ode",
+        json!([parameter("K", K, "1/h"), parameter("KA", KA, "1/h")]),
+        json!([with_effect("K", "1/h"), fixed("KA", "1/h")]),
+        json!({"kind": "generic_ode", "id": "PK", "compartments": ["Depot", "Central"],
+            "derivatives": [
+                {"op": "negate", "arg": flow("KA_i", "Depot")},
+                {"op": "subtract", "left": flow("KA_i", "Depot"), "right": flow("K_i", "Central")}
+            ],
+            "dosing": {"mode": "direct", "dose_compartment": "Depot"}}),
+    ))
+}
+
+fn into_the_depot(times: &[f64], counts: &[f64]) -> SegmentedPopulation {
+    population(
         1,
         json!({"kind": "dose", "administration": "iv", "amount": 50.0}),
-        &[1.0, 8.0],
-        &[4.0, 1.0],
+        times,
+        counts,
+    )
+}
+
+/// Issue #454: the matrix exponential's scaling and squaring over the log-space carrier. From a
+/// dose `D` in the depot, once `exp(-KA t)` is gone against `exp(-k t)`,
+/// `L = ln D + ln(KA / (KA - k)) - k t`, so `L' = k / (KA - k) - k t` and
+/// `L'' = k KA / (KA - k)^2 - k t` in the random effect. Two records below the range, so the
+/// second interval starts from amounts below it. The generator's norm over an interval is in the
+/// thousands, so the value goes through a dozen squarings.
+#[test]
+fn the_matrix_exponential_scores_a_prediction_below_the_range() {
+    let times = [8.0, 10.0];
+    let counts = [4.0, 1.0];
+    let eta = ln(930.0 / (K * times[0]));
+    let k = K * exp(eta);
+    let mut closed = Closed {
+        value: 0.0,
+        d1: 0.0,
+        d2: 0.0,
+    };
+    for (&t, &y) in times.iter().zip(&counts) {
+        let log_rate = ln(50.0) + ln(KA / (KA - k)) - k * t;
+        assert!(log_rate < -900.0 && (KA - k) * t > 800.0);
+        closed.value += -y * log_rate + ln_factorial(y);
+        closed.d1 += -y * (k / (KA - k) - k * t);
+        closed.d2 += -y * (k * KA / (KA - k).powi(2) - k * t);
+    }
+    let population = into_the_depot(&times, &counts);
+    every_pass_is_the_closed_form(
+        &absorption_by_rates(),
+        &population,
+        eta,
+        &closed,
+        1e-8,
+        "matrix exponential",
+        false,
     );
+    every_pass_is_the_closed_form(
+        &absorption_by_ode(),
+        &population,
+        eta,
+        &closed,
+        1e-8,
+        "affine generic_ode",
+        true,
+    );
+}
+
+/// A mammillary system past three peripherals, which runs on the matrix exponential: four equal
+/// peripherals of `(Q / 4, V2 / 4)` are one of `(Q, V2)`, whose analytical kernel has a rerun of
+/// its own (issue #357), so the two agree on every pass.
+#[test]
+fn a_mammillary_system_of_four_peripherals_is_its_lumped_analytical_twin() {
+    let plan = |share: f64| {
+        let count = share as usize;
+        compile(
+            "issue-454-mammillary",
+            json!([
+                parameter("CL", 2.0, "L/h"),
+                parameter("V", 10.0, "L"),
+                parameter("Q", 40.0 / share, "L/h"),
+                parameter("V2", 5.0 / share, "L")
+            ]),
+            json!([
+                with_effect("CL", "L/h"),
+                fixed("V", "L"),
+                fixed("Q", "L/h"),
+                fixed("V2", "L")
+            ]),
+            json!({"kind": "mammillary_linear", "id": "PK",
+                "dosing": {"mode": "direct", "route": "iv_bolus"},
+                "central_clearance": "CL_i", "central_volume": "V_i",
+                "peripherals": vec![json!({"clearance": "Q_i", "volume": "V2_i"}); count]}),
+        )
+    };
+    let population = into_the_depot(&[200.0, 260.0], &[4.0, 1.0]);
     let subject = &population.subjects[0];
-    let eta = [ln(950.0 / (0.2 * 8.0))];
-    let predictions = simulate_subject(&plan, subject, &eta, solver()).unwrap();
-    assert_eq!(predictions.last().unwrap().prediction, 0.0);
+    let eta = 4.6;
+    let (four, one) = (plan(4.0), plan(1.0));
+    let predictions = simulate_subject(&four, subject, &[eta], solver()).unwrap();
+    assert!(predictions
+        .iter()
+        .all(|p| p.prediction.abs() < f64::MIN_POSITIVE));
+    let at = |plan: &ExecutableModelPlan| {
+        let (value, gradient, hessian) =
+            observation_nll_joint_gradient_hessian(plan, subject, &[eta], solver()).unwrap();
+        let fourth = conditional_nll_joint_derivatives(
+            plan,
+            subject,
+            &[eta],
+            4,
+            GradingPolicy::Dense,
+            solver(),
+        )
+        .unwrap();
+        let e = gradient.len() - 1;
+        assert!(value > 900.0);
+        [
+            observation_nll_at_eta(plan, subject, &[eta], solver()).unwrap(),
+            value,
+            gradient[e],
+            hessian[e][e],
+            fourth.value,
+            fourth.d1[e],
+            fourth.d2[e][e],
+            fourth.d3[[e, e, e]],
+        ]
+    };
+    for (index, (got, want)) in at(&four).iter().zip(at(&one)).enumerate() {
+        close(
+            *got,
+            want,
+            1e-7,
+            &format!("four peripherals, entry {index}"),
+        );
+    }
+}
+
+/// Every pass of `plan` at `eta` fails with a numerical error (a caller that counts numerical
+/// failures still counts it) whose message holds each of `parts`.
+fn every_pass_is_refused(
+    plan: &ExecutableModelPlan,
+    subject: &mantra_data::SubjectEvents,
+    eta: &[f64],
+    solver: GenericOdeSolverPolicy,
+    parts: &[&str],
+) {
     let named = |pass: &str, error: mantra_model::MantraError| {
         let message = error.to_string();
         assert!(
             matches!(error, mantra_model::MantraError::Numerical(_))
-                && message.contains("issue #357")
-                && message.contains("source row 2")
-                && message.contains("matrix_exponential"),
+                && parts.iter().all(|part| message.contains(part)),
             "{pass}: {message}"
         );
     };
     named(
         "value pass",
-        observation_nll_at_eta(&plan, subject, &eta, solver()).unwrap_err(),
+        observation_nll_at_eta(plan, subject, eta, solver).unwrap_err(),
     );
     named(
         "joint pass",
-        observation_nll_joint_gradient_hessian(&plan, subject, &eta, solver()).unwrap_err(),
+        observation_nll_joint_gradient_hessian(plan, subject, eta, solver).unwrap_err(),
     );
     named(
         "first-order pass",
-        observation_nll_joint_gradient(&plan, subject, &eta, solver()).unwrap_err(),
+        observation_nll_joint_gradient(plan, subject, eta, solver).unwrap_err(),
     );
     named(
         "mode pass",
-        mantra_engine::conditional_nll_gradient_hessian(&plan, subject, &eta, solver())
-            .unwrap_err(),
+        mantra_engine::conditional_nll_gradient_hessian(plan, subject, eta, solver).unwrap_err(),
     );
     named(
         "fourth-order pass",
-        conditional_nll_joint_derivatives(&plan, subject, &eta, 4, GradingPolicy::Dense, solver())
+        conditional_nll_joint_derivatives(plan, subject, eta, 4, GradingPolicy::Dense, solver)
             .unwrap_err(),
+    );
+}
+
+/// A negative transfer rate lets two large terms cancel, so what the squaring leaves below the
+/// range could be their rounding: an affine system with a negative off-diagonal entry is refused
+/// by name on every pass.
+#[test]
+fn a_linear_system_with_a_negative_transfer_is_refused_below_the_range() {
+    let flow = |rate: &str, state: &str| {
+        json!({"op": "multiply", "args": [{"op": "individual", "id": rate},
+            {"op": "state", "id": state}]})
+    };
+    // Central starts at zero and only `-K_i Depot` moves it, so its amount is negative; the
+    // observed `Depot` underflows as `D exp(-K_i t)`.
+    let mut package = compile_amount(
+        "issue-454-negative",
+        json!([parameter("K", K, "1/h")]),
+        json!([with_effect("K", "1/h")]),
+        json!({"kind": "generic_ode", "id": "PK", "compartments": ["Depot", "Central"],
+            "derivatives": [
+                {"op": "negate", "arg": flow("K_i", "Depot")},
+                {"op": "negate", "arg": flow("K_i", "Depot")}
+            ],
+            "dosing": {"mode": "direct", "dose_compartment": "Depot"}}),
+    );
+    package["scientific_model"]["endpoints"][0]["prediction"] =
+        json!({"compartment": {"id": "Depot"}});
+    let plan = plan_of(&package);
+    let population = into_the_depot(&[8.0], &[1.0]);
+    every_pass_is_refused(
+        &plan,
+        &population.subjects[0],
+        &[ln(930.0 / (K * 8.0))],
+        solver(),
+        &["issue #357", "negative transfer rate"],
+    );
+}
+
+/// An integrated `generic_ode` stays refused, and every pass's refusal names issue #357, the
+/// record and what the rerun does not cover: here the affine system the matrix exponential takes,
+/// under a policy that asks for the integrator, from a dose of `5e-324`, the
+/// smallest number there is, whose absorbed part the solver rounds to zero.
+#[test]
+fn an_integrated_ode_is_refused_naming_the_issue() {
+    let solver = GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..GenericOdeSolverPolicy::default()
+    };
+    let plan = absorption_by_ode();
+    let population = population(
+        1,
+        json!({"kind": "dose", "administration": "iv", "amount": 5e-324}),
+        &[0.001],
+        &[1.0],
+    );
+    let subject = &population.subjects[0];
+    let predictions = simulate_subject(&plan, subject, &[0.0], solver).unwrap();
+    assert!(predictions[0].prediction.abs() < f64::MIN_POSITIVE);
+    every_pass_is_refused(
+        &plan,
+        subject,
+        &[0.0],
+        solver,
+        &["issue #357", "source row 1", "integrated generic_ode"],
     );
 }

@@ -8,7 +8,10 @@
 //! * `proportion`: per stratum, the replicates' interval as whiskers, their median and the
 //!   observed share as points.
 //! * `distribution`: per quantile (panels per stratum), the same.
+//! * `comparison` (issue #486): each statistic's replicate values with the observed one, and in a
+//!   second figure each subject's percentile among its own simulations (`placement.rs`).
 
+use crate::placement::{self, PercentilePanel, StatisticPanel, Study};
 use crate::vpc::VpcFigure;
 use crate::vpc_discrete::{category_column, percent, qualification, stamp, stat, unit_scale};
 use crate::GroupLayout;
@@ -17,7 +20,9 @@ use crate::{
     FacetVariable, Figure, Geom, IntervalDefinition, Layer, Mapping, Scale, SeriesRole, StatRecord,
     StepDirection,
 };
-use mantra_predictive_check::derived::{Compared, DerivedMetricVpcSummary, ViewSummary};
+use mantra_predictive_check::derived::{
+    Compared, ComparisonStratum, DerivedMetricVpcSummary, ViewSummary,
+};
 use mantra_predictive_check::incidence::{Estimator, EventStratum};
 use std::collections::BTreeMap;
 
@@ -179,7 +184,160 @@ pub fn derived_figure(
             }
             figure
         }
+        ViewSummary::Comparison {
+            name,
+            metric,
+            strata,
+        } => {
+            let mut names = Vec::new();
+            let mut panels = Vec::new();
+            for s in strata {
+                for c in &s.statistics {
+                    let label = c.statistic.label();
+                    names.push(if strata.len() > 1 {
+                        format!("{} · {label}", s.name)
+                    } else {
+                        label.clone()
+                    });
+                    panels.push(StatisticPanel {
+                        label,
+                        values: c.replicates.iter().filter_map(|r| r.value).collect(),
+                        defined: c.placed.defined_replicates,
+                        median: c.placed.median,
+                        lower: c.placed.lower,
+                        upper: c.placed.upper,
+                        observed: c.placed.observed,
+                        undefined: c.placed.observed_undefined.clone(),
+                        percentile: c.placed.percentile,
+                    });
+                }
+            }
+            let mut figure = comparison_base(
+                format!("Derived-metric VPC · {name} · statistics across subjects"),
+                &format!("Statistic of `{metric}`"),
+                "Replicates",
+            );
+            let study = comparison_study(summary, &names, "statistic");
+            if placement::draw_statistics(&mut figure, &study, &panels)? == 0 {
+                return Err(format!(
+                    "view `{name}`: every statistic is undefined in every replicate: there is nothing to draw"
+                ));
+            }
+            figure.facet = Some(study.facet(FacetScales::Free));
+            comparison_notes(&mut figure, strata);
+            common_notes(&mut figure, summary, name);
+            figure
+        }
     })
+}
+
+/// Bins of the percentile histogram on `[0, 1]`.
+const PERCENTILE_BINS: usize = 10;
+
+/// A comparison view's second figure: each subject's percentile among its own simulated values, a
+/// panel per stratum.
+pub fn comparison_percentiles_figure(
+    summary: &DerivedMetricVpcSummary,
+    index: usize,
+) -> Result<Figure, String> {
+    let view = summary
+        .views
+        .get(index)
+        .ok_or_else(|| format!("the summary has no view {index}"))?;
+    let ViewSummary::Comparison {
+        name,
+        metric,
+        strata,
+    } = view
+    else {
+        return Err(format!(
+            "view `{}` compares no subject with its own simulations: only a comparison view has \
+             percentiles",
+            view.name()
+        ));
+    };
+    let names: Vec<String> = strata.iter().map(|s| s.name.clone()).collect();
+    let panels: Vec<PercentilePanel> = strata
+        .iter()
+        .map(|s| PercentilePanel {
+            values: s
+                .subjects
+                .iter()
+                .filter_map(|u| u.placed.percentile)
+                .collect(),
+            tied: s
+                .subjects
+                .iter()
+                .filter(|u| u.placed.tied_replicates > 0)
+                .count(),
+        })
+        .collect();
+    let mut figure = comparison_base(
+        format!("Derived-metric VPC · {name} · each subject against its simulations"),
+        &format!("Percentile of the subject's observed `{metric}` among its simulations"),
+        "Density",
+    );
+    let study = comparison_study(summary, &names, "stratum");
+    if placement::draw_percentiles(&mut figure, &study, &panels, PERCENTILE_BINS)? == 0 {
+        return Err(format!(
+            "view `{name}`: no subject has an observed and simulated value"
+        ));
+    }
+    if strata.len() > 1 {
+        figure.facet = Some(study.facet(FacetScales::FreeY));
+    }
+    comparison_notes(&mut figure, strata);
+    common_notes(&mut figure, summary, name);
+    Ok(figure)
+}
+
+fn comparison_base(title: String, x: &str, y: &str) -> Figure {
+    let mut figure = Figure::new(title, Scale::continuous(x), Scale::continuous(y));
+    builder::stamp(&mut figure, "derived_metric_vpc");
+    figure
+}
+
+fn comparison_study<'a>(
+    summary: &'a DerivedMetricVpcSummary,
+    names: &'a [String],
+    label: &'a str,
+) -> Study<'a> {
+    Study {
+        analysis: "derived_metric_vpc",
+        column: "panel",
+        label,
+        names,
+        units: "subjects",
+        with_value: "subjects with a value",
+        interval: summary.request.interval,
+        quantile_type: summary.request.quantile_type,
+        replicates: summary.replicates,
+        request_digest: &summary.request_digest,
+        qualification: qualification(summary.simulated_absent),
+    }
+}
+
+/// Each stratum's denominators on both sides.
+fn comparison_notes(figure: &mut Figure, strata: &[ComparisonStratum]) {
+    for s in strata {
+        let without = |undefined: &BTreeMap<String, usize>| {
+            if undefined.is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", crate::nca::reasons(undefined))
+            }
+        };
+        figure.notes.push(format!(
+            "{}: {} of {} observed subjects with a value{}; {} of {} simulated subject-replicates{}",
+            s.name,
+            s.observed_defined,
+            s.observed_attempted,
+            without(&s.observed_undefined),
+            s.simulated_defined,
+            s.simulated_attempted,
+            without(&s.simulated_undefined),
+        ));
+    }
 }
 
 /// Observed points against the replicates' interval (whiskers) and median, on a discrete x;

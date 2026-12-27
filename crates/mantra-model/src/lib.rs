@@ -7411,13 +7411,16 @@ impl ExecutableModelPlan {
     /// (its four plain-eta call sites, plus `diagnostics.rs`/`simulate.rs`, are all eta-only); use
     /// [`Self::resolved_endpoint_residual_occasion_aware`] instead where that context exists
     /// (issue #81 axis 3 phase 8).
+    ///
+    /// Borrowed where no binding applies: a scorer asks once a record at every evaluation, and a
+    /// library or custom likelihood is an expression tree.
     pub fn resolved_endpoint_residual(
         &self,
         endpoint: usize,
         eta: &[f64],
         group: &[f64],
-    ) -> Result<ResidualError> {
-        let mut residual = self.endpoint_residual(endpoint).clone();
+    ) -> Result<std::borrow::Cow<'_, ResidualError>> {
+        let mut residual = std::borrow::Cow::Borrowed(self.endpoint_residual(endpoint));
         for binding in &self.residual_effect_bindings {
             if binding.endpoint != endpoint {
                 continue;
@@ -7440,7 +7443,9 @@ axis 3 phase 8)",
                     )));
                 }
             };
-            residual = residual.scaled_by_effect(binding.scale_index, effect_value);
+            residual = std::borrow::Cow::Owned(
+                residual.scaled_by_effect(binding.scale_index, effect_value),
+            );
         }
         Ok(residual)
     }
@@ -7466,8 +7471,8 @@ axis 3 phase 8)",
         occasion_group: usize,
         rho: &[f64],
         period_group: Option<usize>,
-    ) -> Result<ResidualError> {
-        let mut residual = self.endpoint_residual(endpoint).clone();
+    ) -> Result<std::borrow::Cow<'_, ResidualError>> {
+        let mut residual = std::borrow::Cow::Borrowed(self.endpoint_residual(endpoint));
         for binding in &self.residual_effect_bindings {
             if binding.endpoint != endpoint {
                 continue;
@@ -7497,7 +7502,9 @@ was supplied to resolve it against",
                     rho[period_group * period_dimension + binding.effect_index]
                 }
             };
-            residual = residual.scaled_by_effect(binding.scale_index, effect_value);
+            residual = std::borrow::Cow::Owned(
+                residual.scaled_by_effect(binding.scale_index, effect_value),
+            );
         }
         Ok(residual)
     }
@@ -34591,7 +34598,7 @@ mod tests {
         );
         let eta = vec![0.3, -0.2, 0.05]; // ETA_CL, ETA_V, ETA_KA in that declared order
         let resolved = plan.resolved_endpoint_residual(0, &eta, &[]).unwrap();
-        match resolved {
+        match resolved.into_owned() {
             ResidualError::Combined {
                 sigma_add,
                 sigma_prop,
@@ -34637,7 +34644,7 @@ mod tests {
         let eta = vec![0.0; plan.eta_dimension()];
         let group = vec![10.0, 0.4]; // flat [KAPPA_SITE (tier 0), KAPPA_REGION (tier 1)]
         let resolved = plan.resolved_endpoint_residual(0, &eta, &group).unwrap();
-        match resolved {
+        match resolved.into_owned() {
             ResidualError::Combined {
                 sigma_add,
                 sigma_prop,
@@ -34704,7 +34711,7 @@ mod tests {
         let resolved_group_1 = plan
             .resolved_endpoint_residual_occasion_aware(0, &eta, &[], &kappa, 1, &[], None)
             .unwrap();
-        match (resolved_group_0, resolved_group_1) {
+        match (resolved_group_0.into_owned(), resolved_group_1.into_owned()) {
             (
                 ResidualError::Combined { sigma_add: a0, .. },
                 ResidualError::Combined { sigma_add: a1, .. },
@@ -34752,7 +34759,7 @@ got {a1}"
         let resolved = plan
             .resolved_endpoint_residual_occasion_aware(0, &eta, &[], &kappa, 0, &rho, Some(1))
             .unwrap();
-        match resolved {
+        match resolved.into_owned() {
             ResidualError::Combined { sigma_add, .. } => {
                 assert!(
                     (sigma_add - 0.05 * math::exp(0.7f64)).abs() < 1e-12,

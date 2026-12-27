@@ -44,7 +44,8 @@ pub(crate) enum Consumer {
     /// closed form reads the draws' moments alone. Censored records on a built-in normal
     /// residual error and `poisson` likelihoods are taken from chains and from importance draws
     /// (issues #355 and #356, `validation/saem/README.md` section 7), and so are hidden chains
-    /// (issue #404); every other record family is refused, naming what is not shown.
+    /// (issue #404) and the discrete, waiting-time, mixed and lagged families (issue #308,
+    /// `tests/draw_m_step_families.rs`); `time_to_event` and process noise are refused by name.
     DrawMStep,
     PosteriorSampling,
     Nonparametric,
@@ -89,24 +90,15 @@ fn draw_m_step_family_refusal(family: LikelihoodFamily) -> Option<&'static str> 
         LikelihoodFamily::Poisson => None,
         // A continuous library family was never refused: the stage's first release covered it.
         LikelihoodFamily::Distribution(family) if !family.is_discrete() => None,
+        // Issue #308: recovered by both stages against an independent quadrature of the exact
+        // marginal (`tests/draw_m_step_families.rs`). A lagged record is conditioned on the
+        // previous observed value, which is data, so no draw changes what it is conditioned on.
         LikelihoodFamily::NegativeBinomial
         | LikelihoodFamily::BernoulliLogit
         | LikelihoodFamily::ExponentialTte
-        | LikelihoodFamily::Distribution(_) => Some(
-            "the M-step over draws reads only each record's likelihood and its second-order pass, \
-             which this family has, but the stage's recovery of the exact maximum-likelihood \
-             estimate on it is not shown (issue #355 shows `poisson` and left-censored normal \
-             records)",
-        ),
-        LikelihoodFamily::MixedLikelihood => Some(
-            "a mixed likelihood's point masses and components are scored record by record, but \
-             the stage's recovery of the exact maximum-likelihood estimate on one is not shown \
-             (issue #355 shows `poisson` and left-censored normal records)",
-        ),
-        LikelihoodFamily::ObservedLagLikelihood => Some(
-            "an observed-lag likelihood conditions each record on the previous observed record, \
-             and the stage's recovery on one is not shown (issue #355)",
-        ),
+        | LikelihoodFamily::Distribution(_)
+        | LikelihoodFamily::MixedLikelihood
+        | LikelihoodFamily::ObservedLagLikelihood => None,
         // A chain's forward-algorithm marginal is a subject-level term, and every reader here takes
         // the subject's whole observation term (the sampler's target, the importance weights and
         // the surrogate's joint pass), never a record's alone. Issue #404 holds the importance
@@ -160,7 +152,7 @@ pub(crate) fn refuse_unsupported_for(
     mantra_engine::reject_frem_covariate_density(plan, what)?;
     mantra_engine::reject_non_subject_residual_effect_bindings(plan, what)?;
     mantra_engine::reject_free_omega_sigma_reads(plan, what)?;
-    if plan.uses_observed_lag() {
+    if plan.uses_observed_lag() && consumer != Consumer::DrawMStep {
         return Err(MantraError::Unsupported(format!(
             "{what}: an observed-lag likelihood {lacks}"
         )));

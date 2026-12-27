@@ -1,0 +1,477 @@
+{
+  "$defs": {
+    "ArchiveTolerances": {
+      "additionalProperties": false,
+      "description": "The archive's rule. A point dominates another where no objective is worse by more than\n`dominance`, one is better by more than it, and the sum is better, each objective in units of\nits range over the single-objective optima.",
+      "properties": {
+        "dominance": {
+          "format": "double",
+          "type": "number"
+        },
+        "duplicate": {
+          "description": "Two points are one where every coordinate agrees within this fraction of its box's width.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "dominance",
+        "duplicate"
+      ],
+      "type": "object"
+    },
+    "CalibrationObjective": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoints": {
+          "description": "The endpoints whose records it holds; absent, every endpoint.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "experiments": {
+          "description": "The experiments whose records it holds; absent, every calibration experiment.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "CoordinateBox": {
+      "additionalProperties": false,
+      "description": "One searched coordinate.",
+      "properties": {
+        "label": {
+          "description": "The model's own chart label (`log_CL`, `omega_log_cholesky_1_0`, ...), as `mantra explore`\nnames it.",
+          "type": "string"
+        },
+        "range": {
+          "$ref": "#/$defs/CoordinateRange"
+        },
+        "scale": {
+          "description": "The unit this coordinate is searched in, for a coordinate with no unit of its own (the\nidentity chart of a `real`-domain fixed effect), which is refused without one. Refused on\na coordinate whose chart already has a unit.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "range"
+      ],
+      "type": "object"
+    },
+    "CoordinateRange": {
+      "description": "A box side pair in chart coordinates.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]` in chart coordinates.",
+          "properties": {
+            "absolute": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "absolute"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]` added to the package's value of the coordinate.",
+          "properties": {
+            "offset": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "offset"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Dependence": {
+      "description": "The records' dependence given the parameters. Only independence is provided; any other is a\ndifferent likelihood and is not offered.",
+      "oneOf": [
+        {
+          "const": "independent_records",
+          "description": "Every record independent of every other given the parameters, replicates included.",
+          "type": "string"
+        }
+      ]
+    },
+    "FailurePolicy": {
+      "description": "What a trial point at which an experiment cannot be evaluated is.",
+      "oneOf": [
+        {
+          "const": "refuse_trial",
+          "description": "The trial is refused and the experiment named: an objective over fewer experiments than\nthe protocol's is never formed.",
+          "type": "string"
+        }
+      ]
+    },
+    "HeldParameterRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "held": {
+          "items": {
+            "$ref": "#/$defs/HeldTarget"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "held"
+      ],
+      "type": "object"
+    },
+    "HeldTarget": {
+      "description": "One declared hold target. `RandomEffectGroup` is restricted to a whole block or a diagonal\nsub-block (the named `effects`' own covariance among themselves); a single interior covariance\ncell independent of its row/column is the separate `CovarianceCell` target (issue #209), on its\nown chart (`mantra_manifolds::CholeskyPattern::with_held_cells`).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A structural or residual population parameter, held at `PopulationParameter.value`.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A whole random-effect block, or a diagonal sub-block of one (a subset of its own\n`effects`), held at the block's declared `covariance` entries. Covers both subject-level\n(Omega) and occasion-level (Pi) blocks.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "random_effect_group",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One interior covariance cell of a subject-, occasion- or period-level block (issues #209,\n#325): `Cov(effects[0],\neffects[1])` held at the block's declared `covariance` entry while the variances of the two\neffects, and every other cell of their rows and columns, are fit. Always a *covariance*,\nthe model's own number: a held correlation is refused (`docs/model-ir.md`, \"Held\nparameters\"). Not a group: the effects are one pair, never a sub-block.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_cell",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The correlation of one interior cell of a subject-level block (issue #325): `Corr(effects[0],\neffects[1])` held at the value the block's declared covariance has, `Omega_ij / sqrt(Omega_ii\nOmega_jj)`, while both variances and the covariance they make are fit. A global chart\nexists only between an effect and the *first* effect of its group (declare that one first,\nor hold the covariance), and not beside a held covariance cell; anything else is refused by\nname at resolution (`docs/model-ir.md`, \"Held parameters\").",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "correlation_cell",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InputDigests": {
+      "additionalProperties": false,
+      "description": "SHA-256 digests (lowercase hex) of the input files.",
+      "properties": {
+        "measurements": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "protocol": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ParetoSearch": {
+      "additionalProperties": false,
+      "properties": {
+        "additional_starts": {
+          "default": 0,
+          "description": "Scrambled Sobol' points of the box tried as starts beside the package's values.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "caps_per_objective": {
+          "default": 8,
+          "description": "Caps on each other objective, from its best value to its value at the others' optima.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maximum_iterations": {
+          "default": 100,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maximum_subproblems": {
+          "default": 256,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "primary_objective": {
+          "description": "The objective minimized while each other one is held under a cap.",
+          "type": "string"
+        },
+        "seed": {
+          "description": "The seed of those points; required with them.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "starts_per_subproblem": {
+          "default": 2,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "primary_objective"
+      ],
+      "type": "object"
+    },
+    "ResidualScoring": {
+      "additionalProperties": false,
+      "description": "`0.5 * w * (T(y) - T(h))^2` of each record.",
+      "properties": {
+        "transform": {
+          "$ref": "#/$defs/ResidualTransform"
+        },
+        "weights": {
+          "description": "As a calibration request's: a measurement row's own `weight` takes precedence.",
+          "items": {
+            "$ref": "#/$defs/WeightRule"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "transform",
+        "weights"
+      ],
+      "type": "object"
+    },
+    "ResidualTransform": {
+      "description": "The scale residuals are taken on.",
+      "oneOf": [
+        {
+          "enum": [
+            "identity"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "log",
+          "description": "Natural logarithm of observation and prediction; an observation at or below zero is\nrefused by name.",
+          "type": "string"
+        }
+      ]
+    },
+    "WeightRule": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "experiment": {
+          "description": "Absent, every experiment.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "weight": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "endpoint",
+        "weight"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.qsp-pareto-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "archive": {
+      "$ref": "#/$defs/ArchiveTolerances"
+    },
+    "box": {
+      "description": "The box searched: a finite range for every estimated chart coordinate.",
+      "items": {
+        "$ref": "#/$defs/CoordinateBox"
+      },
+      "type": "array"
+    },
+    "cost": {
+      "$ref": "#/$defs/ResidualScoring",
+      "description": "How a record's residual is scored, in every objective alike."
+    },
+    "dependence": {
+      "$ref": "#/$defs/Dependence"
+    },
+    "digests": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/InputDigests"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The SHA-256 of the exact input files the request was written for, checked when given."
+    },
+    "failure_policy": {
+      "$ref": "#/$defs/FailurePolicy"
+    },
+    "held": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HeldParameterRequest"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "objectives": {
+      "description": "Two or more objectives that partition the calibration experiments' observed records: one\nleft out, or claimed twice, is refused.",
+      "items": {
+        "$ref": "#/$defs/CalibrationObjective"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.qsp-pareto-request/v1alpha1"
+    },
+    "search": {
+      "$ref": "#/$defs/ParetoSearch"
+    }
+  },
+  "required": [
+    "schema_version",
+    "cost",
+    "objectives",
+    "dependence",
+    "failure_policy",
+    "box",
+    "search",
+    "archive"
+  ],
+  "title": "MANTRA QSP Pareto calibration request",
+  "type": "object"
+}

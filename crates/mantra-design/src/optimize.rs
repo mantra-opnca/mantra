@@ -34,12 +34,12 @@ fn unsupported(message: impl Into<String>) -> MantraError {
 
 /// The continuous (free) coordinates of a request: the product manifold, each coordinate's box and
 /// its index in the full coordinate vector. Discrete decisions are outer branches, never free.
-struct Layout {
-    manifold: ProductManifold,
+pub(crate) struct Layout {
+    pub(crate) manifold: ProductManifold,
     /// `(lower, upper)` per free coordinate for a bounded one, `None` for a real one.
     bounds: Vec<Option<(f64, f64)>>,
     /// Index of each free coordinate in the full coordinate vector.
-    free: Vec<usize>,
+    pub(crate) free: Vec<usize>,
 }
 
 /// How the objective is presented to the trust region.
@@ -57,13 +57,13 @@ enum Mode {
 }
 
 /// One outer branch: fixed discrete choices, and (with `fit_cutpoints`) fixed cutpoints.
-struct Branch {
-    frozen: Assignment,
+pub(crate) struct Branch {
+    pub(crate) frozen: Assignment,
     cutpoints: Option<Vec<f64>>,
 }
 
 impl Context<'_> {
-    fn free_layout(&self) -> Result<Layout> {
+    pub(crate) fn free_layout(&self) -> Result<Layout> {
         let mut factors = Vec::new();
         let mut bounds = Vec::new();
         let mut free = Vec::new();
@@ -107,7 +107,7 @@ impl Context<'_> {
     }
 
     /// The full assignment from the free coordinates and a branch's fixed discrete choices.
-    fn assemble(&self, frozen: &Assignment, free_values: &[f64]) -> Assignment {
+    pub(crate) fn assemble(&self, frozen: &Assignment, free_values: &[f64]) -> Assignment {
         let mut assignment = Assignment::new();
         let mut cursor = 0;
         for decision in &self.binding.decisions {
@@ -137,7 +137,7 @@ impl Context<'_> {
         assignment
     }
 
-    fn natural_of(&self, assignment: &Assignment) -> Result<Vec<f64>> {
+    pub(crate) fn natural_of(&self, assignment: &Assignment) -> Result<Vec<f64>> {
         let mut natural = Vec::new();
         for decision in &self.binding.decisions {
             let values = assignment.get(&decision.id).ok_or_else(|| {
@@ -157,7 +157,7 @@ impl Context<'_> {
     }
 
     /// The free coordinates of a start (continuous decisions only; a discrete entry is ignored).
-    fn free_of_start(&self, start: &Assignment) -> Result<Vec<f64>> {
+    pub(crate) fn free_of_start(&self, start: &Assignment) -> Result<Vec<f64>> {
         let mut free = Vec::new();
         for decision in &self.binding.decisions {
             if decision.continuous.is_none() {
@@ -179,7 +179,7 @@ impl Context<'_> {
         Ok(free)
     }
 
-    fn default_start(&self) -> Result<Assignment> {
+    pub(crate) fn default_start(&self) -> Result<Assignment> {
         let mut assignment = Assignment::new();
         for decision in &self.binding.decisions {
             let Some((lower, upper, initial)) = decision.continuous else {
@@ -200,7 +200,7 @@ impl Context<'_> {
     }
 
     /// A covariate policy's resolved event value must stay inside the decision's declared domain.
-    fn policy_range_violation(&self, assignment: &Assignment) -> Option<String> {
+    pub(crate) fn policy_range_violation(&self, assignment: &Assignment) -> Option<String> {
         for decision in &self.binding.decisions {
             let (Some(_), Some((lower, upper, _))) = (&decision.policy, decision.continuous) else {
                 continue;
@@ -231,7 +231,7 @@ impl Context<'_> {
 
     /// Outer branches: every discrete assignment, and with `fit_cutpoints` every admissible
     /// cutpoint subset. A branch with cutpoints carries its own re-bound request.
-    fn branches(
+    pub(crate) fn branches(
         &self,
         spec: &OptimizeSpec,
     ) -> Result<(Vec<Branch>, Vec<Option<crate::request::DecisionRequest>>)> {
@@ -350,7 +350,8 @@ impl Context<'_> {
         if matches!(self.request.combination, Combination::Pareto) {
             return Err(unsupported(
                 "`pareto` describes a front, which `optimize` (a single trust-region run) does not \
-trace: use `scan` or `enumerate` for the front, or a `weighted` combination to optimize one point",
+trace: use `pareto_optimize` to approximate the front, `scan` or `enumerate` for a finite set, or a \
+`weighted` combination to optimize one point",
             ));
         }
         let lexicographic = matches!(self.request.combination, Combination::Lexicographic);

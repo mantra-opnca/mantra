@@ -303,11 +303,15 @@ fn every_construct_outside_the_subset_is_refused_by_name() {
             "math reads reaction `conversion`'s rate",
         ),
         (
-            base.replacen("<model ", r#"<model conversionFactor="kf" "#, 1),
-            "the model declares a conversion factor",
+            base.replacen("<model ", r#"<model conversionFactor="A" "#, 1),
+            "the conversion factor `A` is not a constant parameter",
         ),
         (
-            base.replace(r#"<compartment id="V" size="2" units="litre" constant="true"/>"#, r#"<compartment id="V" size="2" constant="false"/>"#),
+            base.replace(r#"units="litre" constant="true"/>"#, r#"units="litre" constant="false"/>"#)
+                .replace(
+                    "</listOfParameters>",
+                    &format!(r#"</listOfParameters><listOfRules><rateRule variable="V">{}</rateRule></listOfRules>"#, math("<cn>1</cn>")),
+                ),
             "changes size",
         ),
         (

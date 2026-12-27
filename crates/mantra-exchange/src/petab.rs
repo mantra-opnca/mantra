@@ -779,6 +779,9 @@ struct SbmlFacts {
     /// Every name the document's math reads.
     math_symbols: BTreeSet<String>,
     initial_assignments: BTreeMap<String, Range<usize>>,
+    /// What each initial assignment's math reads, and each assignment rule's.
+    initial_reads: BTreeMap<String, BTreeSet<String>>,
+    rule_reads: BTreeMap<String, BTreeSet<String>>,
     lists: BTreeMap<&'static str, Range<usize>>,
     first_model_child: usize,
 }
@@ -842,11 +845,29 @@ fn sbml_facts(text: &str) -> Result<SbmlFacts, String> {
             },
         );
     }
+    let mut rule_targets = BTreeSet::new();
+    let mut rate_rules = BTreeSet::new();
+    for kind in ["assignmentRule", "rateRule", "algebraicRule"] {
+        for (target, _) in elements(model, "listOfRules", kind) {
+            if kind == "rateRule" {
+                rate_rules.insert(target.clone());
+            }
+            rule_targets.insert(target);
+        }
+    }
+    // A symbol declared `constant="false"` is a constant all the same where no rule sets it; an
+    // algebraic rule names none, so beside one only a declared constant is.
+    let algebraic = !item("listOfRules", "algebraicRule").is_empty();
+    let is_constant = |node: Node<'_, '_>| {
+        let id = node.attribute("id").unwrap_or("");
+        !rule_targets.contains(id)
+            && !(algebraic && matches!(node.attribute("constant"), Some("false" | "0")))
+    };
     let mut constants = BTreeMap::new();
     let mut parameter_elements = BTreeMap::new();
     for node in item("listOfParameters", "parameter") {
         parameter_elements.insert(node.attribute("id").unwrap_or("").to_string(), node.range());
-        if node.attribute("constant") != Some("false") {
+        if is_constant(node) {
             constants.insert(
                 node.attribute("id").unwrap_or("").to_string(),
                 value(node, "value"),
@@ -856,21 +877,11 @@ fn sbml_facts(text: &str) -> Result<SbmlFacts, String> {
     let mut compartments = BTreeSet::new();
     for node in item("listOfCompartments", "compartment") {
         compartments.insert(node.attribute("id").unwrap_or("").to_string());
-        if node.attribute("constant") != Some("false") {
+        if is_constant(node) {
             constants.insert(
                 node.attribute("id").unwrap_or("").to_string(),
                 value(node, "size"),
             );
-        }
-    }
-    let mut rule_targets = BTreeSet::new();
-    let mut rate_rules = BTreeSet::new();
-    for kind in ["assignmentRule", "rateRule", "algebraicRule"] {
-        for (target, _) in elements(model, "listOfRules", kind) {
-            if kind == "rateRule" {
-                rate_rules.insert(target.clone());
-            }
-            rule_targets.insert(target);
         }
     }
     let ids: BTreeSet<String> = document
@@ -882,6 +893,20 @@ fn sbml_facts(text: &str) -> Result<SbmlFacts, String> {
         .filter(|n| n.is_element() && n.tag_name().name() == "ci")
         .filter_map(|n| n.text().map(|t| t.trim().to_string()))
         .collect();
+    let reads = |node: Node<'_, '_>| -> BTreeSet<String> {
+        node.descendants()
+            .filter(|n| n.is_element() && n.tag_name().name() == "ci")
+            .filter_map(|n| n.text().map(|t| t.trim().to_string()))
+            .collect()
+    };
+    let reads_of = |list: &str, name: &str, key: &str| -> BTreeMap<String, BTreeSet<String>> {
+        item(list, name)
+            .into_iter()
+            .map(|n| (n.attribute(key).unwrap_or("").to_string(), reads(n)))
+            .collect()
+    };
+    let initial_reads = reads_of("listOfInitialAssignments", "initialAssignment", "symbol");
+    let rule_reads = reads_of("listOfRules", "assignmentRule", "variable");
     let initial_assignments = elements(model, "listOfInitialAssignments", "initialAssignment")
         .into_iter()
         .collect();
@@ -913,9 +938,41 @@ fn sbml_facts(text: &str) -> Result<SbmlFacts, String> {
         ids,
         math_symbols,
         initial_assignments,
+        initial_reads,
+        rule_reads,
         lists,
         first_model_child,
     })
+}
+
+impl SbmlFacts {
+    /// A symbol of `changed` that `symbols` read, themselves or through the model's rules and
+    /// initial assignments.
+    fn reached(&self, symbols: &BTreeSet<String>, changed: &BTreeSet<String>) -> Option<String> {
+        let mut seen: BTreeSet<&String> = symbols.iter().collect();
+        let mut pending: Vec<&String> = symbols.iter().collect();
+        while let Some(symbol) = pending.pop() {
+            if changed.contains(symbol) {
+                return Some(symbol.clone());
+            }
+            for map in [&self.initial_reads, &self.rule_reads] {
+                for read in map.get(symbol).into_iter().flatten() {
+                    if seen.insert(read) {
+                        pending.push(read);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// The constant an initial assignment computes from a symbol of `changed`, with that symbol.
+    fn initially_reading(&self, changed: &BTreeSet<String>) -> Option<(String, String)> {
+        self.initial_reads
+            .iter()
+            .filter(|(id, _)| !self.species.contains_key(*id) && !self.rate_rules.contains(*id))
+            .find_map(|(id, reads)| Some((id.clone(), self.reached(reads, changed)?)))
+    }
 }
 
 /// Writes the problem's declarations into the document: new elements at the end of each list (a
@@ -1409,18 +1466,7 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
             if facts.species.contains_key(target) || facts.rate_rules.contains(target) {
                 state_targets.insert(target.clone());
             } else if facts.constants.contains_key(target) {
-                if facts.initial_assignments.contains_key(target) {
-                    return Err(format!(
-                        "{what} has an initial assignment in the model, which is not read as a \
-                         condition's covariate"
-                    ));
-                }
                 covariate_targets.insert(target.clone());
-            } else if facts.compartments.contains(target) {
-                return Err(format!(
-                    "{what} is a compartment that is not constant: a varying compartment is not \
-                     read"
-                ));
             } else {
                 return Err(format!(
                     "{what} is neither a species nor a constant parameter or compartment of the \
@@ -1430,9 +1476,10 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
         }
     }
 
-    // A parameter target whose value under some condition reads an estimated parameter is
-    // selected: the model computes it as `sum_k petab_select_<target>__<k> * e_k` over its
+    // A parameter target whose value under some condition reads an estimated parameter, or whose
+    // value in the model is an initial assignment, is selected: the model computes it as `sum_k petab_select_<target>__<k> * e_k` over its
     // distinct values (e_0 its model value), the selectors covariates the conditions set to 0 or 1.
+    let model_value_of = |target: &str| format!("petab_model_{target}");
     let mut selected: BTreeMap<String, Vec<Ast>> = BTreeMap::new();
     for target in &covariate_targets {
         let values: Vec<&Ast> = conditions
@@ -1444,8 +1491,15 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                 .iter()
                 .any(|s| parameters.get(s).is_some_and(|p| p.estimate))
         });
-        if !estimated {
+        let assigned = facts.initial_assignments.contains_key(target);
+        if !estimated && !assigned {
             continue;
+        }
+        if assigned && facts.compartments.contains(target) {
+            return Err(format!(
+                "a condition sets the compartment {target}, which has an initial assignment in the \
+                 model: a compartment's size is a number"
+            ));
         }
         if facts.compartments.contains(target) {
             return Err(format!(
@@ -1453,12 +1507,18 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                  parameter: a compartment's size is a number"
             ));
         }
-        let default = facts.constants[target].ok_or_else(|| {
-            format!(
-                "the model gives {target} no value, so a condition that does not set it has none"
-            )
-        })?;
-        let mut distinct = vec![Ast::Number(default)];
+        // The model's own value: the initial assignment moves to a parameter of its own.
+        let default = if assigned {
+            Ast::Symbol(model_value_of(target))
+        } else {
+            Ast::Number(facts.constants[target].ok_or_else(|| {
+                format!(
+                    "the model gives {target} no value, so a condition that does not set it has \
+                     none"
+                )
+            })?)
+        };
+        let mut distinct = vec![default];
         for value in values {
             for symbol in value.symbol_set() {
                 if facts.species.contains_key(&symbol) || facts.rate_rules.contains(&symbol) {
@@ -1878,8 +1938,28 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
             (Some(pre), None) => (pre, 0.0),
             (None, None) => return Err(format!("{what} has no period")),
         };
-        let main_id = combined_id(&main.conditions);
-        let main_values = covariates_under(&main.conditions)?;
+        let main_id = match pre.filter(|_| !rest.is_empty()) {
+            // Named by both where the values kept are not the period's own.
+            Some(pre)
+                if covariates_under(&main.conditions)?
+                    != covariates_under(
+                        &[pre.conditions.clone(), main.conditions.clone()].concat(),
+                    )? =>
+            {
+                combined_id(&[pre.conditions.clone(), main.conditions.clone()].concat())
+            }
+            _ => combined_id(&main.conditions),
+        };
+        // A later period keeps what it does not change, so the first period after an
+        // equilibration keeps the values that one set (PEtab v2, "Reinitialization semantics").
+        let kept = pre.filter(|_| !rest.is_empty());
+        let main_values = covariates_under(
+            &kept
+                .into_iter()
+                .chain([main])
+                .flat_map(|p| p.conditions.iter().cloned())
+                .collect::<Vec<_>>(),
+        )?;
         protocol_conditions.insert(main_id.clone(), main_values.clone());
         let mut initial = json!({"policy": "declared"});
         let mut interventions: Vec<Value> = Vec::new();
@@ -1894,6 +1974,32 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
             if !rest.is_empty() {
                 let pre_values = covariates_under(&pre.conditions)?;
                 if pre_values != main_values {
+                    let changed: BTreeSet<String> = pre_values
+                        .iter()
+                        .filter(|(t, v)| main_values[*t] != **v)
+                        .map(|(t, _)| selector_of.get(t).unwrap_or(t).clone())
+                        .collect();
+                    if let Some((id, symbol)) = facts.initially_reading(&changed) {
+                        return Err(format!(
+                            "{what}: the model computes {id} from {symbol} by an initial \
+                             assignment, evaluated once, and {symbol} changes after the \
+                             equilibration: a value kept from the first period is not read"
+                        ));
+                    }
+                    for (target, value) in main
+                        .conditions
+                        .iter()
+                        .flat_map(|c| &conditions[c])
+                        .filter(|(t, _)| state_targets.contains(t))
+                    {
+                        if let Some(symbol) = facts.reached(&value.symbol_set(), &changed) {
+                            return Err(format!(
+                                "{what}: the value of {target} at {} reads {symbol}, which the same \
+                                 period changes: its value before the change is not read",
+                                main.start
+                            ));
+                        }
+                    }
                     let pre_id = combined_id(&pre.conditions);
                     protocol_conditions.insert(pre_id.clone(), pre_values);
                     initial["pre_condition"] = json!(pre_id);
@@ -2099,6 +2205,16 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
     }
     let mut removed = Vec::new();
     for (target, distinct) in &selected {
+        if let Some(range) = facts.initial_assignments.get(target) {
+            let own = model_value_of(target);
+            claim(&own)?;
+            parameters_xml.push_str(&format!("<parameter id=\"{own}\" constant=\"true\"/>"));
+            let mut moved = sbml_text[range.clone()].to_string();
+            let symbol = attribute_range(&moved, "symbol")
+                .ok_or_else(|| format!("the initial assignment of {target} names no symbol"))?;
+            moved.replace_range(symbol, &format!(" symbol=\"{own}\""));
+            initial_xml.push_str(&moved);
+        }
         let range = facts
             .parameter_elements
             .get(target)
@@ -2154,6 +2270,18 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
         .chain(selected.keys())
     {
         if let Some(range) = facts.initial_assignments.get(id) {
+            if selected.contains_key(id) {
+                removed.push(range.clone());
+                ledger.add(
+                    format!("initial assignment of {id}"),
+                    TranslationClass::EquivalentRewrite,
+                    format!(
+                        "computes {}, which {id} is under every condition that does not set it",
+                        model_value_of(id)
+                    ),
+                );
+                continue;
+            }
             if facts.constants.get(id).copied().flatten().is_none() && !parameters.contains_key(id)
             {
                 return Err(format!(

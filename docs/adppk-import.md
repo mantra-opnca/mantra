@@ -116,6 +116,9 @@ policy, to an independent statement of the rules.
 | §4 | missing values, `-99` | conditional | only the declared `missing_tokens`; an undeclared `-99` in a time or numeric covariate is refused |
 | §5 | imputation flags | conditional | listed row by row in the report; no value is imputed here |
 
+What a reset or steady-state record would have to declare before either is read is
+`docs/reset-steady-state-conventions.md`.
+
 Not in scope: XPT files, Define-XML, building ADPPK from SDTM or ADSL, and writing ADPPK.
 
 ## Columns the request does not mention

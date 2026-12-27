@@ -416,3 +416,165 @@ fn a_comparator_operator_reports_its_own_criterion_at_the_baseline() {
         }
     }
 }
+
+// --- Declared limits of quantification (issue #51) ------------------------------------------------
+
+/// `request` with the concentration limit `lloq` at the samples named.
+fn with_limits(mut request: Value, lloq: f64, samples: &[&str]) -> Value {
+    for sample in request["design"]["groups"][0]["samples"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if samples.contains(&sample["id"].as_str().unwrap()) {
+            sample["lloq"] = json!({"value": lloq, "unit": "mg/L"});
+        }
+    }
+    request
+}
+
+fn under_limits(virtual_subjects: usize) -> Value {
+    json!({"kind": "laplace_expected_under_declared_limits", "form": "score_outer_product",
+           "draws": {"virtual_subjects": virtual_subjects, "seed": 49}})
+}
+
+/// The criterion of a design under limits is the reported records' information; the same operator
+/// with every value reported stands beside it, on the same draws and with its own bits.
+#[test]
+fn a_design_under_declared_limits_reports_what_they_take() {
+    let late = ["s3", "s4"];
+    let free = run(request(laplace("score_outer_product"))).unwrap();
+    let mut last = f64::INFINITY;
+    for lloq in [1e-6, 0.8, 2.5] {
+        let report = run(with_limits(request(under_limits(64)), lloq, &late)).unwrap();
+        assert_eq!(
+            report.information.operator,
+            "laplace_expected_information_under_declared_limits/score_outer_product"
+        );
+        assert_eq!(
+            report.information.time_derivative,
+            TimeDerivativeSpec::CentralDifference {
+                step_fraction: 1e-2
+            }
+        );
+        let limits = report.reporting_limits.as_ref().unwrap();
+        assert_eq!(limits.samples.len(), 2);
+        assert_eq!(
+            limits.every_value_reported_operator,
+            "laplace_expected_information/score_outer_product"
+        );
+        let every = &report.operator_comparisons[0];
+        assert_eq!(every.at[0].1, free.baseline.value, "the uncensored bits");
+        let value = report.baseline.value.unwrap();
+        let loss = limits.designs[0].criterion_loss.unwrap();
+        assert!(close(loss, free.baseline.value.unwrap() - value, 1e-12));
+        let at = |time: f64| {
+            limits.designs[0]
+                .below_limit
+                .iter()
+                .find(|row| row.time == Some(time))
+                .unwrap()
+                .expected_fraction
+        };
+        if lloq < 1e-3 {
+            // Not inert: the additive error takes a few late values below zero.
+            assert!(at(12.0) < 0.1 && loss >= 0.0, "{limits:?}");
+        } else {
+            assert!(at(12.0) > 0.0 && at(12.0) >= at(6.0), "{limits:?}");
+            assert!(loss > 0.0, "{loss}");
+        }
+        assert!(value <= last, "a higher limit reports less");
+        last = value;
+    }
+}
+
+/// A simulated study reports each limited sample as it was drawn: its value at or above the limit,
+/// the event below it otherwise. A limit no value falls below gives the study without one, bit for
+/// bit, jittered times included; a study whose every limited record stayed the template's event
+/// would give each replicate the same estimates.
+#[test]
+fn a_simulated_study_under_limits_reports_what_was_drawn() {
+    let study = |operator, lloq: Option<f64>, timing: bool| {
+        let mut request = request(operator);
+        request["simulation_estimation"] = json!({
+            "replicates": 3, "seed": 51, "start_multiplier": 1.1, "max_iterations": 12, "level": 0.95
+        });
+        if timing {
+            request["simulation_estimation"]["timing"] = json!({"half_width": 0.2});
+        }
+        if let Some(lloq) = lloq {
+            request = with_limits(request, lloq, &["s2", "s4"]);
+        }
+        let report = run(request).unwrap();
+        let study = report.simulation_estimation.unwrap();
+        let replicates = study.designs[0].replicates.clone();
+        assert_eq!(replicates.len(), 3);
+        replicates
+            .into_iter()
+            .map(|r| r.estimates.expect("every replicate has estimates"))
+            .collect::<Vec<_>>()
+    };
+    for timing in [false, true] {
+        let free = study(laplace("score_outer_product"), None, timing);
+        let inert = study(under_limits(8), Some(1e-9), timing);
+        assert_eq!(free, inert, "timing: {timing}");
+        let limited = study(under_limits(8), Some(1.5), timing);
+        assert_ne!(limited, free);
+        assert!(limited[0] != limited[1] && limited[1] != limited[2]);
+    }
+}
+
+/// A limit is never read by an operator that would ignore it, never converted and never optional
+/// for the one that reads it.
+#[test]
+fn declared_limits_and_their_operator_come_together() {
+    let limited = |operator| with_limits(request(operator), 0.5, &["s4"]);
+    refused(
+        limited(laplace("score_outer_product")),
+        "laplace_expected_under_declared_limits",
+    );
+    refused(
+        limited(first_order()),
+        "laplace_expected_under_declared_limits",
+    );
+    refused(request(under_limits(8)), "needs a sample with a declared");
+    let mut unit = limited(under_limits(8));
+    unit["design"]["groups"][0]["samples"][3]["lloq"]["unit"] = json!("ng/mL");
+    refused(unit, "never converted");
+    let mut comparator = request(laplace("score_outer_product"));
+    comparator["information"]["comparators"] = json!([under_limits(8)]);
+    refused(comparator, "needs a sample with a declared");
+}
+
+/// The searched criterion under limits moves a late sample to where the assay reads it.
+#[test]
+fn a_search_under_limits_keeps_its_bits_across_threads_and_moves_from_the_limit() {
+    let mut search = with_limits(request(under_limits(48)), 1.0, &["s4"]);
+    search["design"]["groups"][0]["samples"][3]["windows"] = json!([[7.0, 24.0]]);
+    search["search"]["mode"] = json!({"kind": "optimize"});
+    search["search"]["max_iterations"] = json!(6);
+    let at = |threads| {
+        let (package, template) = load();
+        let request: ExperimentalDesignRequest = serde_json::from_value(search.clone()).unwrap();
+        run_experimental_design(
+            &package,
+            &template,
+            &request,
+            &RuntimePolicy {
+                num_threads: Some(threads),
+                ..RuntimePolicy::default()
+            },
+        )
+        .unwrap()
+    };
+    let one = at(1);
+    let eight = at(8);
+    assert_eq!(one.selected, eight.selected);
+    assert_eq!(one.reporting_limits, eight.reporting_limits);
+    let selected = one.selected.as_ref().unwrap();
+    assert!(
+        selected.value.unwrap() >= one.baseline.value.unwrap(),
+        "{:?} {:?}",
+        selected.value,
+        one.baseline.value
+    );
+}

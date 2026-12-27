@@ -217,7 +217,7 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn digest_of<T: Serialize>(value: &T) -> Result<String> {
+pub(crate) fn digest_of<T: Serialize>(value: &T) -> Result<String> {
     let bytes = serde_json::to_vec(value).map_err(|e| MantraError::Serialization(e.to_string()))?;
     Ok(sha256_hex(&bytes))
 }

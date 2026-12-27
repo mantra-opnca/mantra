@@ -20,7 +20,7 @@ an analysis request, and changing any of it never changes which model is being f
 | Prepared population | what is computed once per run instead of once per pass | `mantra-engine::prepared` | never |
 | Lanes | how many subjects, quadrature nodes or mixture classes one kernel pass carries | `RuntimePolicy.lanes`, `mantra fit --lanes`; `mantra-engine::lane_passes` | never |
 | Numerical mode | the order a population's contributions are summed in | `RuntimePolicy.execution`, `mantra fit --numerical-mode`; `mantra-exec::reduce` | the last bits, in the relaxed mode only |
-| Joint pass | the coordinate a subject's third- or fourth-order joint derivative is carried in | `RuntimePolicy.execution.joint_pass`, `mantra fit --joint-pass`; `mantra-engine::factored_joint` | to rounding, in the factored pass only (section "The factored joint pass") |
+| Joint pass | the coordinate a subject's third- or fourth-order joint derivative is carried in | `RuntimePolicy.execution.joint_pass`, `mantra fit --joint-pass`; `mantra-engine::factored_joint` | to rounding, in the factored pass only, which `mantra fit` takes by default where it covers the plan (section "The factored joint pass") |
 | ODE gradient | how a fixed-effects fit's gradient of an integrated `generic_ode` is taken: forward sensitivities, or one backward solve per subject | `RuntimePolicy.execution.ode_gradient`, `--ode-gradient`; `mantra-information::checkpointed_adjoint` | to the solver's tolerance, under `checkpointed_adjoint` only (section "The checkpointed adjoint gradient") |
 | ODE gradient, random effects | whether the `LaplaceContinuous` gradient through an integrated `generic_ode` carries every parameter forward, or takes one backward sweep per subject | `--ode-gradient contracted_adjoint`; `mantra-engine::contracted_adjoint` | to rounding on the same stepper (section "The contracted adjoint gradient") |
 | ODE linear solver | how an implicit `generic_ode` solve factors its Newton iterations' Jacobian: dense LU, or sparse LU over the detected pattern | `RuntimePolicy.generic_ode_solver.linear_solver`, `--generic-ode-linear-solver`; `mantra-engine::ode` (`OdeAlgebra`) | to the solver's tolerance, under `sparse` or an `auto` that chose it (section "The sparse linear solver") |
@@ -654,7 +654,7 @@ sensitivity closure under transit dosing, whose forcing reads the maps.
 The Laplace closure reads each subject's conditional objective with its derivatives in the joint
 coordinate `[fixed_log; residual_log; eta]`: third order under the gradient grading for a
 gradient, fourth under the Hessian grading for `rtr`'s metric and the observed-information
-uncertainty. The **direct** pass (the default) seeds the kernel's individual values in that
+uncertainty. The **direct** pass seeds the kernel's individual values in that
 coordinate and carries every amount and every record's likelihood at its width. A record reads
 the joint coordinate only through `u = [v; s]`, the kernel's `m` individual values and the `r`
 residual parameters, so the **factored** pass (`RuntimePolicy.execution.joint_pass = factored`,
@@ -670,6 +670,15 @@ on `HigherOrderDual`. The Laplace closure then reads the observation term's valu
 Hessian at the mode from that pass, where the direct pass takes a second-order joint pass of its
 own for them (`conditional_closure_in`, `AtJointPass::take_joint_derivative`).
 
+- **Which one a fit takes.** `mantra fit` leaves the choice to the plan (`--joint-pass auto`, the
+  default, issue #476): the factored pass where it covers the plan and the fit reads a joint pass,
+  the direct pass elsewhere. The choice is made once, from the plan, the data and the request,
+  before any evaluation (`mantra-fit`'s `joint_pass.rs`), and never from a numerical failure, a
+  timing, a thread count or a lane count. A fit that took the factored pass names it in its
+  result's `execution`; an uncertainty report made from it under `auto` takes the pass its fit
+  named. `direct` and `factored` are taken as given: `direct` holds the bytes a fit had before
+  `auto` was the default, and `factored` refuses an uncovered plan. The library's
+  `ExecutionPolicy::default()` stays `direct`.
 - **What it changes.** The value is the direct pass's bits. The derivatives are the same
   derivatives summed in another order: every entry of each order within `1e-11` of that order's
   largest entry plus `1e-10` of its own size, on every fixture of each admitted kernel at both
@@ -707,7 +716,8 @@ own for them (`conditional_closure_in`, `AtJointPass::take_joint_derivative`).
   value moved by `1.3e-7` on the Michaelis-Menten fixture and `1.6e-4` on `mm_oral_ode`), lumped
   occasion effects, a series-backed covariate, initial amounts or a
   dose read from the parameters, a structural read of a covariance cell or a residual parameter,
-  a hidden chain, and a likelihood that reads the state. It is never a fallback either way.
+  a hidden chain, process noise, and a likelihood that reads the state. An explicit pass is never a
+  fallback for the other.
 - **Where it runs.** Every closure that takes the joint pass through `subject_axis` (the
   single-level Laplace closures and the adaptive Gauss-Hermite node passes), the implicit-adjoint
   gradient (`--laplace-gradient-backend implicit-adjoint`) and the Laplace Hessian-vector operator;

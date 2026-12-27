@@ -56,6 +56,7 @@ pub mod importance_em;
 #[doc(hidden)]
 pub mod intrinsic_hessian;
 pub mod iterative_two_stage;
+mod joint_pass;
 #[doc(hidden)]
 pub mod joint_simultaneous;
 mod line_search;
@@ -63,6 +64,7 @@ mod marginal_approximation;
 mod metric_assembly;
 mod metric_blocks;
 pub mod no_estimated_coordinate;
+pub mod observation_limits;
 mod structured_two_start;
 mod two_start;
 pub mod variational;
@@ -74,6 +76,7 @@ pub mod objective_line_search;
 pub mod objective_trace;
 pub mod occasion_fit;
 pub mod occasion_uncertainty;
+pub mod pareto;
 pub mod pipeline;
 pub mod population_prior;
 pub mod posterior_sampling;
@@ -232,6 +235,7 @@ pub use descent::{fit_euclidean, fit_fisher, fit_natural_gradient};
 pub use dispatch::{fit_with_optimizer, resolve_gradient_backend, PATHWAY_OVERLAP_DRAWS};
 pub use episode::EpisodeStop;
 pub(crate) use finalize::*;
+pub use joint_pass::resolve_joint_pass;
 pub(crate) use metric_blocks::*;
 pub use metric_blocks::{
     expected_information_metric_is_degenerate, MONTE_CARLO_METRIC_SAMPLES, MONTE_CARLO_METRIC_SEED,

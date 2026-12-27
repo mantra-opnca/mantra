@@ -45,7 +45,7 @@ use mantra_information::{
 };
 use mantra_model::parameter_relations::RelationTarget;
 use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
-use mantra_types::{MantraError, Result};
+use mantra_types::{MantraError, OdeGradientRealization, Result};
 use std::sync::Arc;
 
 /// The posterior's negative log density at a state, by part (each up to its own constant).
@@ -491,6 +491,9 @@ impl<'a> PosteriorTarget<'a> {
     /// The potential at `state` and its gradient over the whole state, from one first-order pass
     /// per subject (`mantra_information::subject_moving_joint_gradient_in_program`).
     pub fn potential_with_gradient(&self, state: &[f64]) -> Result<PotentialWithGradient> {
+        if self.policy.execution.ode_gradient == OdeGradientRealization::CheckpointedAdjoint {
+            return self.potential_with_adjoint_gradient(state);
+        }
         // With no hierarchical factor the state's population slots are the chart coordinates:
         // read in place, as before the auxiliary block existed (the allocation count of issue
         // #341 holds this).
@@ -557,8 +560,6 @@ impl<'a> PosteriorTarget<'a> {
                 .collect::<Result<Vec<_>>>()?
         };
         let order = self.policy.execution.reduction();
-        let p = self.population_dimension;
-        let k = self.latent_dimension;
         // A subject of zero density makes the state's: an infinite potential, which NUTS ends
         // as a divergence, as Stan ends one at a log density of minus infinity. Its gradient is
         // never read.
@@ -574,6 +575,8 @@ impl<'a> PosteriorTarget<'a> {
                 gradient: vec![0.0; self.dimension()],
             });
         };
+        let p = self.population_dimension;
+        let k = self.latent_dimension;
         let mut joint = Accumulator::scalar(order);
         let mut population_gradient = Accumulator::vector(order, p);
         let mut gradient = vec![0.0; self.dimension()];
@@ -598,6 +601,40 @@ impl<'a> PosteriorTarget<'a> {
             },
             gradient,
         })
+    }
+}
+
+impl PosteriorTarget<'_> {
+    /// The potential of a plan with no random effect, its value from [`Self::potential`] and its
+    /// records' gradient by one backward solve per subject (the checkpointed adjoint, issue #329
+    /// slice 5): the forward gradient to the solver's tolerance, at a cost that does not grow with
+    /// the number of coordinates. The entry point refused every other plan.
+    fn potential_with_adjoint_gradient(&self, state: &[f64]) -> Result<PotentialWithGradient> {
+        let parts = self.potential(state)?;
+        if !parts.likelihood.is_finite() {
+            return Ok(PotentialWithGradient {
+                parts,
+                gradient: vec![0.0; self.dimension()],
+            });
+        }
+        let population = self.population_at(state)?;
+        let plan = apply_coordinates_of(self.plan, &population)?;
+        let data =
+            mantra_information::checkpointed_adjoint::population_checkpointed_adjoint_gradient(
+                &plan,
+                self.population,
+                self.policy,
+            )?;
+        if let Some(subject) = data.failed_subjects.first() {
+            return Err(MantraError::Numerical(format!(
+                "posterior potential: subject {} has no gradient",
+                subject.0
+            )));
+        }
+        let (_, _, mut gradient, auxiliary) =
+            self.prior_at(state, &population, Some(&data.values))?;
+        gradient.extend(auxiliary);
+        Ok(PotentialWithGradient { parts, gradient })
     }
 }
 

@@ -487,47 +487,18 @@ fn the_draw_m_step_takes_censored_and_count_records_and_refuses_the_rest_by_name
             }
         }
     }
-    // A family with no evidence is refused, naming what is not shown.
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let load = |path: &str| {
-        load_model_package(&std::fs::read(root.join(path)).unwrap())
-            .unwrap()
-            .package
-            .compile()
-            .unwrap()
-    };
-    let events = |path: &str| {
-        let document =
-            mantra_data::load_event_document(&std::fs::read(root.join(path)).unwrap()).unwrap();
-        mantra_data::compile_event_document(&document.document).unwrap()
-    };
-    let negative_binomial =
-        load("validation/custom_likelihood/fixtures/one_compartment_negative_binomial.model.json");
-    let counts =
-        events("validation/custom_likelihood/fixtures/one_compartment_poisson.events.json");
-    let (censored_count_plan, censored_counts) = with_a_censored_count();
-    for (plan, population, needles) in [
-        (
-            &negative_binomial,
-            &counts,
-            &["negative_binomial likelihood", "is not shown"][..],
-        ),
-        (
-            &censored_count_plan,
-            &censored_counts,
-            &["censored record on a poisson likelihood", "censored slot"][..],
-        ),
-    ] {
-        let saem = fit_saem(plan, population, &policy, &saem_config(short.clone()))
-            .unwrap_err()
-            .to_string();
-        let importance_em = fit_importance_em(plan, population, &policy, &importance)
-            .unwrap_err()
-            .to_string();
-        for needle in needles {
-            assert!(saem.contains(needle), "{needle}: {saem}");
-            assert!(importance_em.contains(needle), "{needle}: {importance_em}");
-        }
-        assert!(saem.contains("SAEM"), "{saem}");
+    // A censored record is refused on a likelihood whose censored slot has no evidence. The
+    // families themselves are taken (issue #308, `tests/draw_m_step_families.rs`).
+    let (plan, population) = with_a_censored_count();
+    let saem = fit_saem(&plan, &population, &policy, &saem_config(short))
+        .unwrap_err()
+        .to_string();
+    let importance_em = fit_importance_em(&plan, &population, &policy, &importance)
+        .unwrap_err()
+        .to_string();
+    for needle in ["censored record on a poisson likelihood", "censored slot"] {
+        assert!(saem.contains(needle), "{needle}: {saem}");
+        assert!(importance_em.contains(needle), "{needle}: {importance_em}");
     }
+    assert!(saem.contains("SAEM"), "{saem}");
 }

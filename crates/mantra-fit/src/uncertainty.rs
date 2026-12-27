@@ -13,9 +13,9 @@ use crate::geometric_uncertainty::{
 };
 use crate::metric_spectrum::{MetricOutcome, MetricSpectrum};
 use crate::uncertainty_pipeline::{
-    censored_records_finding, d_ofv_assessment_for, draw_approximation, draw_qualification,
-    matrix_summaries, qualified, sampling_stream, simulate_draws, unqualified_diagnostics,
-    RegularizedField, COVARIANCE_APPROXIMATION,
+    d_ofv_assessment_for, draw_approximation, draw_qualification, matrix_summaries, qualified,
+    sampling_stream, simulate_draws, unqualified_diagnostics, RegularizedField,
+    COVARIANCE_APPROXIMATION,
 };
 use crate::FitResult;
 use mantra_data::SegmentedPopulation;
@@ -187,6 +187,11 @@ pub struct ParameterUncertaintyRequest {
         skip_serializing_if = "NetworkWeightTreatment::is_conditional"
     )]
     pub network_weights: NetworkWeightTreatment,
+    /// The lower limits of quantification the records were reported under (issue #51): the metric
+    /// is then the expected information of the reported records. Absent, a report over censored
+    /// records names them and is not qualified.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observation_limits: Option<crate::observation_limits::ObservationLimitsRequest>,
 }
 
 /// What a parameter uncertainty report does with the weights of a model's declared networks
@@ -240,6 +245,7 @@ impl Default for ParameterUncertaintyRequest {
             draws: None,
             d_ofv: None,
             network_weights: NetworkWeightTreatment::Conditional,
+            observation_limits: None,
         }
     }
 }
@@ -288,6 +294,18 @@ impl ParameterUncertaintyRequest {
                 return Err(MantraError::Validation(
                     "connection-aware draws differentiate the metric along the chart; a Louis \
                      information is a Monte Carlo estimate with no derivative to take (issue #54)"
+                        .into(),
+                ));
+            }
+        }
+        if let Some(limits) = &self.observation_limits {
+            limits.validate(self.draws.as_ref())?;
+            if self.metric_operator != MetricOperator::ExpectedBlockProductInformation {
+                return Err(MantraError::Validation(
+                    "observation_limits declare an expected information's reporting rule: request \
+                     metric_operator expected_block_product_information. The observed Hessian and \
+                     the Louis information read the censored likelihood of the records as they \
+                     were reported and need no limit declared"
                         .into(),
                 ));
             }
@@ -584,6 +602,10 @@ pub struct ParameterUncertaintyReport {
     /// before the field existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<mantra_model::held::HeldParameterRequest>,
+    /// What the expected information under declared limits was estimated from (issue #51); absent
+    /// where the request declares none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observation_limits: Option<crate::observation_limits::ObservationLimitsReport>,
 }
 
 impl ParameterUncertaintyReport {
@@ -822,47 +844,7 @@ pub(crate) fn fit_marginal_approximation(fit: &FitResult) -> Result<MarginalAppr
     }
 }
 
-fn regularized_field_and_metric<'a>(
-    model: &'a mantra_model::ExecutableModelPlan,
-    population: &'a SegmentedPopulation,
-    policy: &'a RuntimePolicy,
-    approximation: MarginalApproximation,
-    request: &ParameterUncertaintyRequest,
-) -> Result<RegularizedField<PopulationMetricField<'a>>> {
-    regularized_field_and_metric_for(
-        model,
-        population,
-        policy,
-        approximation,
-        metric_kind(request.metric_operator),
-        request.finite_difference_step,
-        &request.regularization,
-    )
-}
-
-pub(crate) fn regularized_field_and_metric_for<'a>(
-    model: &'a mantra_model::ExecutableModelPlan,
-    population: &'a SegmentedPopulation,
-    policy: &'a RuntimePolicy,
-    approximation: MarginalApproximation,
-    kind: ExperimentalMetricKind,
-    finite_difference_step: f64,
-    regularization: &MetricRegularizationPolicy,
-) -> Result<RegularizedField<PopulationMetricField<'a>>> {
-    regularized_field_and_metric_shaped_for(
-        model,
-        population,
-        policy,
-        approximation,
-        kind,
-        finite_difference_step,
-        regularization,
-        PopulationMetricField::operator_label,
-        |_| {},
-    )
-}
-
-/// [`regularized_field_and_metric_for`] of the metric `shape` makes of the field's own (the SIR
+/// The field and its regularized metric, `shape` applied to the field's own (the SIR
 /// block covariance keeps only part of it), named by `operator`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn regularized_field_and_metric_shaped_for<'a>(
@@ -1453,21 +1435,48 @@ pub fn estimate_parameter_uncertainty(
     )?;
     let (source_model_hash, fitted_model_hash, model, held_weights) =
         compile_fitted_plan_for_uncertainty(package, fit, population, request.network_weights)?;
+    // Issue #476: under `auto` the report takes the pass its fit named, where the plan it reads
+    // is covered.
+    let policy = &crate::joint_pass::for_a_report(policy, fit, &model, population);
     let (conditional_on_network_weights, held_weight_names) = match held_weights {
         Some((condition, names)) => (Some(condition), names),
         None => (None, Vec::new()),
     };
+    let limits = crate::observation_limits::LimitMetric::of(
+        request.observation_limits.as_ref(),
+        &model,
+        population,
+    )?;
+    let approximation = fit_marginal_approximation(fit)?;
+    if limits.is_some() && approximation != MarginalApproximation::default() {
+        return Err(MantraError::Unsupported(
+            "observation_limits: the expected information under declared limits is \
+             LaplaceContinuous's, and this fit's objective is another marginal approximation; \
+             use the observed Hessian, which is the fit's own (issue #51)"
+                .into(),
+        ));
+    }
     // Issue #383: under a population prior the report is qualified by the posterior's curvature,
     // so a likelihood metric that factors at no declared ridge (a direction only the prior
     // informs, or an observed Hessian indefinite at a MAP) leaves the posterior's report standing:
     // the likelihood's covariance is named unavailable with its own failure, never replaced.
     let (field, metric, effective_ridge, spectrum, unregularized, units, likelihood_unfactored) =
-        match regularized_field_and_metric(
-            &model,
-            population,
-            policy,
-            fit_marginal_approximation(fit)?,
-            request,
+        match crate::uncertainty_pipeline::escalate_ridge_shaped(
+            &request.regularization,
+            PopulationMetricField::operator_label,
+            |ridge| {
+                PopulationMetricField::new_with_approximation(
+                    &model,
+                    population,
+                    policy,
+                    approximation,
+                    metric_kind(request.metric_operator),
+                    request.finite_difference_step,
+                    ridge,
+                )
+                .map(|field| field.with_limits(limits.as_ref()))
+            },
+            |_| {},
         ) {
             Ok(RegularizedField {
                 field,
@@ -1494,7 +1503,8 @@ pub fn estimate_parameter_uncertainty(
                     metric_kind(request.metric_operator),
                     request.finite_difference_step,
                     0.0,
-                )?;
+                )
+                .map(|field| field.with_limits(limits.as_ref()))?;
                 let at = field.coordinates()?;
                 let (values, units) = field.unregularized_metric_at(&at)?;
                 let spectrum = crate::metric_spectrum::spectrum_without_ridge(
@@ -1594,12 +1604,17 @@ pub fn estimate_parameter_uncertainty(
     // A Monte Carlo metric (issue #54) qualifies nothing: its spectrum is an estimate's.
     let monte_carlo = request.metric_operator.is_monte_carlo();
     // An observed Hessian reads the censored likelihood itself.
-    let censored = match request.metric_operator {
+    let (observation_limits, censored) = match request.metric_operator {
         MetricOperator::ExpectedBlockProductInformation => {
-            censored_records_finding(&model, population)
+            crate::observation_limits::expected_information_limits(
+                limits.as_ref(),
+                &model,
+                population,
+                policy,
+            )?
         }
         MetricOperator::FullObservedLaplaceHessian
-        | MetricOperator::CompleteDataLouisInformation { .. } => None,
+        | MetricOperator::CompleteDataLouisInformation { .. } => (None, None),
     };
     let qualified = !monte_carlo
         && censored.is_none()
@@ -1729,6 +1744,7 @@ pub fn estimate_parameter_uncertainty(
         posterior_local,
         conditional_on_network_weights,
         held: fit.held.clone(),
+        observation_limits,
     }
     .with_likelihood_block_named())
 }

@@ -1,0 +1,65 @@
+{
+  "schema_version": "mantra.qsp-protocol/v1alpha1",
+  "id": "binding-calibration",
+  "context_of_use": {
+    "question": "Which binding constants explain the complex?",
+    "intended_outputs": [
+      "complex concentration"
+    ]
+  },
+  "units": {
+    "time": "h",
+    "amount": "nmol",
+    "concentration": "nmol/L"
+  },
+  "conditions": [
+    {
+      "id": "baseline",
+      "values": {}
+    }
+  ],
+  "experiments": [
+    {
+      "id": "early",
+      "condition": "baseline",
+      "split": "calibration",
+      "initial_state": {
+        "policy": "declared"
+      },
+      "interventions": [],
+      "outputs": [
+        {
+          "endpoint": "COMPLEX",
+          "times": [
+            0.25,
+            0.5,
+            1.0,
+            2.0,
+            5.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "late",
+      "condition": "baseline",
+      "split": "calibration",
+      "initial_state": {
+        "policy": "declared"
+      },
+      "interventions": [],
+      "outputs": [
+        {
+          "endpoint": "COMPLEX",
+          "times": [
+            0.25,
+            0.5,
+            1.0,
+            2.0,
+            5.0
+          ]
+        }
+      ]
+    }
+  ]
+}

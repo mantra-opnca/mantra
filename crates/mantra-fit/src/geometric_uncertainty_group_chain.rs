@@ -112,6 +112,8 @@ pub struct GroupChainMetricField<'a> {
     #[allow(dead_code)]
     logdet_step: f64,
     ridge: f64,
+    /// The declared limits the metric is read under (issue #51).
+    limits: Option<&'a crate::observation_limits::LimitMetric>,
 }
 
 impl<'a> GroupChainMetricField<'a> {
@@ -176,7 +178,16 @@ impl<'a> GroupChainMetricField<'a> {
             finite_difference_step,
             logdet_step,
             ridge,
+            limits: None,
         })
+    }
+
+    pub(crate) fn with_limits(
+        mut self,
+        limits: Option<&'a crate::observation_limits::LimitMetric>,
+    ) -> Self {
+        self.limits = limits;
+        self
     }
 
     /// `[fixed_log; omega_log_cholesky; sigma_tier_0_log_cholesky; ...; residual_log]` (this
@@ -226,13 +237,15 @@ impl<'a> GroupChainMetricField<'a> {
     }
 
     pub fn provenance(&self) -> Result<GroupChainMetricProvenance> {
-        if self.model.uses_monte_carlo_information() {
+        if self.limits.is_some() || self.model.uses_monte_carlo_information() {
             return Ok(GroupChainMetricProvenance {
                 kind: self.kind,
                 objective: "none: optimization-style metric evaluated around a LaplaceContinuous \
                             group-chain joint-Laplace fit"
                     .into(),
-                expectation: format!(
+                expectation: match self.limits {
+                    Some(limits) => limits.expectation(),
+                    None => format!(
                     "Monte Carlo score outer product of the group-chain closure over {} simulated \
                      population replicates (fixed keyed seed): E[score score^T] estimated \
                      top-level unit by top-level unit (not subject by subject); the likelihood \
@@ -240,6 +253,7 @@ impl<'a> GroupChainMetricField<'a> {
                      closed form)",
                     crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES
                 ),
+                },
                 chart: "declared fixed-effect domain charts; residual log-positive; Omega \
                         log-Cholesky; one Sigma_tier log-Cholesky block per declared tier"
                     .into(),
@@ -306,7 +320,7 @@ impl<'a> GroupChainMetricField<'a> {
     ) -> Result<(Vec<Vec<f64>>, Vec<crate::chart_units::ChartUnit>)> {
         let candidate = self.apply_coordinates(coordinates)?;
         let units = self.chart_units(&candidate)?;
-        if candidate.uses_monte_carlo_information() {
+        if self.limits.is_some() || candidate.uses_monte_carlo_information() {
             return Ok((
                 self.monte_carlo_group_chain_metric_values(&candidate)?,
                 units,
@@ -330,13 +344,16 @@ impl<'a> GroupChainMetricField<'a> {
         &self,
         candidate: &ExecutableModelPlan,
     ) -> Result<Vec<Vec<f64>>> {
-        let information = mantra_information::monte_carlo_group_chain_score_information(
-            candidate,
-            self.population,
-            self.policy,
-            crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES,
-            crate::MONTE_CARLO_METRIC_SEED,
-        )?;
+        let information = match self.limits {
+            Some(limits) => limits.information(candidate, self.policy)?,
+            None => mantra_information::monte_carlo_group_chain_score_information(
+                candidate,
+                self.population,
+                self.policy,
+                crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES,
+                crate::MONTE_CARLO_METRIC_SEED,
+            )?,
+        };
         crate::metric_blocks::record_monte_carlo_blocks(&information);
         // The closure's theta holds the free coordinates only (issue #325).
         let p = candidate.fixed_parameter_ids.len();

@@ -46,6 +46,9 @@ pub struct DecisionReport {
     /// `pareto` combination only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pareto: Option<ParetoFront>,
+    /// `pareto_optimize` only (issue #350): the traversal behind the archive in `pareto`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pareto_search: Option<ParetoSearchResult>,
     /// `enumerate` (issue #361) or a tensor-grid `scan` (issue #372) with `declare_grid` only:
     /// the axes the candidates span.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -126,6 +129,131 @@ pub struct DominatedCandidate {
     pub candidate: usize,
     pub dominated_by: usize,
     pub example_dominator: usize,
+}
+
+/// How a `pareto_optimize` archive was reached, counted and checked (issue #350).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParetoSearchResult {
+    pub algorithm: String,
+    pub primary_objective: String,
+    /// The objectives, in the order of every cost vector here.
+    pub objectives: Vec<String>,
+    /// The continuous coordinates, in the order of every traversal point.
+    pub coordinates: Vec<crate::sensitivity::Coordinate>,
+    /// SHA-256 over the model hash, the template scenario, the population layer with its seed and
+    /// the numerics: the same digest is the same frozen population.
+    pub population_digest: String,
+    pub branches: Vec<ParetoBranch>,
+    pub origins: Vec<CandidateOrigin>,
+    pub counts: ParetoCounts,
+    pub normalization: ArchiveNormalization,
+    pub duplicates: Vec<ArchiveDuplicate>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub choice: Option<ArchiveChoice>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification: Option<FreshDrawReport>,
+    /// Every anchor and subproblem of every branch has a converged solve.
+    pub every_subproblem_converged: bool,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParetoBranch {
+    /// The discrete decisions this branch holds.
+    pub discrete: Assignment,
+    pub traversal: mantra_fit::pareto::Traversal,
+}
+
+/// Which solve a candidate is the last point of; `subproblem` counts the anchors first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CandidateOrigin {
+    pub candidate: usize,
+    pub branch: usize,
+    pub subproblem: usize,
+    pub solve: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParetoCounts {
+    pub subproblems: usize,
+    pub subproblems_converged: usize,
+    pub attempted: usize,
+    pub evaluated: usize,
+    pub failed: usize,
+    pub feasible: usize,
+    pub duplicate: usize,
+    pub dominated: usize,
+    pub nondominated: usize,
+}
+
+/// Each objective's best and worst cost over the distinct feasible candidates.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ArchiveNormalization {
+    pub ideal: Vec<f64>,
+    pub nadir: Vec<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ArchiveDuplicate {
+    pub candidate: usize,
+    pub same_as: usize,
+}
+
+/// One member chosen from the archive by the declared rule: a choice, never part of the front.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ArchiveChoice {
+    pub rule: String,
+    /// `None` where no member qualifies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected: Option<usize>,
+    /// The members the rule could choose from.
+    pub qualifying: Vec<usize>,
+    /// The reference regimen, scored like a candidate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<CandidateResult>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FreshDrawReport {
+    pub sets: Vec<FreshDrawSet>,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FreshDrawSet {
+    pub seed: u64,
+    pub failed: usize,
+    pub infeasible: usize,
+    pub dominance_reversals: usize,
+    /// Every archive member, in the archive's order.
+    pub members: Vec<FreshDrawMember>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FreshDrawMember {
+    pub candidate: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
+    pub feasible: bool,
+    /// The hard constraints it violates on these draws.
+    pub violated: Vec<String>,
+    pub costs: Vec<f64>,
+    /// A member that dominates it on these draws.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dominated_by: Option<usize>,
+    /// Absent for a failed or infeasible member.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regret: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

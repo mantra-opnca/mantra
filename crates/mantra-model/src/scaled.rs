@@ -17,7 +17,8 @@
 //!   that then underflows is the sum's own rounding, as in any floating-point sum;
 //! - `exp` of an argument outside `(-700, 700)` splits it as `k ln 2 + r` (Cody and Waite's two-part
 //!   `ln 2`, so the split is exact for `|k| < 2^20`) and returns exponent `k` with unit `exp(r)`;
-//!   inside that range it is the carrier's `exp`;
+//!   inside that range, and past `2^52`, where an argument has no remainder left, it is the
+//!   carrier's `exp`;
 //! - `log` is `log(unit) + exponent ln 2`, a plain number with the unit's derivatives over the
 //!   unit;
 //! - `sqrt` halves an even exponent; `abs` keeps it; a function whose value at a tiny argument is
@@ -41,6 +42,11 @@ const LN2_LO: f64 = f64::from_bits(0x3dea_39ef_3579_3c76);
 /// Below this binary order of magnitude, `x` is its own `sin`, `asin`, `atan`, `log1p`, `expm1`
 /// and `tanh` to rounding: the next term is `x^3` or `x^2` relative, below `2^-120`.
 const TINY_ORDER: i64 = -60;
+
+/// `2^52`: from here on an `f64` is a whole number, so the remainder of an argument of `exp` over
+/// `ln 2` has no digit left, and the carrier's own `exp` (zero or infinity) is the answer. An
+/// exponent taken from there would also leave `i64`.
+const WHOLE_ARGUMENT: f64 = 4_503_599_627_370_496.0;
 
 /// `ln(2^exponent * unit)` for a positive `unit`: the exponent's multiple of `ln 2` in its two
 /// parts, so a logarithm below `f64`'s range is the sum of two exact terms and the unit's own.
@@ -241,7 +247,7 @@ impl<T: DualNumber> DualNumber for Scaled<T> {
     fn exp(&self) -> Self {
         let argument = self.to_plain();
         let x = argument.value();
-        if !x.is_finite() || x.abs() < 700.0 {
+        if !x.is_finite() || x.abs() < 700.0 || x.abs() >= WHOLE_ARGUMENT {
             return Self::from_plain(argument.exp_owned());
         }
         let k = (x / std::f64::consts::LN_2).floor() as i64;
@@ -388,6 +394,20 @@ mod tests {
         let mut x = SecondOrderDual::constant(value, 1);
         x.gradient[0] = 1.0;
         Scaled::from_plain(x)
+    }
+
+    /// An argument past `2^52` has no remainder over `ln 2`: its exponential is the carrier's own
+    /// zero, whose logarithm is refused, and never an exponent wrapped around `i64`.
+    #[test]
+    fn an_exponential_of_a_whole_argument_is_the_carriers_own() {
+        for x in [-1e300, -1e19, -4_503_599_627_370_496.0] {
+            let amount = seeded(x).exp();
+            assert_eq!((amount.exponent(), amount.value()), (0, 0.0), "{x}");
+            assert!(amount.log().is_err(), "{x}");
+        }
+        assert_eq!(seeded(1e300).exp().value(), f64::INFINITY);
+        // Just inside, the exponent is still the split's.
+        assert!(seeded(-4e15).exp().exponent() < -5_000_000_000_000_000);
     }
 
     /// `exp(-k t)` with `k t = 921` underflows in `f64`; its logarithm, and the logarithm of a

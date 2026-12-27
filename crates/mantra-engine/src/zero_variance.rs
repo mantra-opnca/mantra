@@ -9,6 +9,8 @@
 //! decides the set once, at the analysis's starting point, and turns each into an `excluded`
 //! record with a named reason.
 
+use std::borrow::Cow;
+
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{ExecutableModelPlan, ResidualError};
 use mantra_types::{MantraError, Result};
@@ -168,9 +170,9 @@ variance is {variance}, which has no likelihood (issue #312)"
 
 /// Every scored record of `predictions` whose variance under its endpoint's residual (`residual_of`
 /// resolves it, so a residual-effect binding is honoured) is zero.
-pub fn zero_variance_records(
+pub fn zero_variance_records<'r>(
     predictions: &[Prediction],
-    mut residual_of: impl FnMut(&Prediction) -> Result<ResidualError>,
+    mut residual_of: impl FnMut(&Prediction) -> Result<Cow<'r, ResidualError>>,
 ) -> Result<Vec<ZeroVarianceRecord>> {
     let mut found = Vec::new();
     for prediction in predictions {
@@ -192,9 +194,9 @@ pub fn zero_variance_records(
 /// Refuses `predictions` by name if any scored record's variance is zero, listing every such row.
 /// The subject-level sibling of [`require_positive_variance`], for the value paths that hold the
 /// whole subject.
-pub(crate) fn require_positive_variances(
+pub(crate) fn require_positive_variances<'r>(
     predictions: &[Prediction],
-    residual_of: impl FnMut(&Prediction) -> Result<ResidualError>,
+    residual_of: impl FnMut(&Prediction) -> Result<Cow<'r, ResidualError>>,
 ) -> Result<()> {
     let found = zero_variance_records(predictions, residual_of)?;
     if found.is_empty() {

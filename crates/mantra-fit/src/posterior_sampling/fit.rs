@@ -10,7 +10,7 @@ use mantra_engine::rng::KeyedRng;
 use mantra_exec::Axis;
 use mantra_information::MovingBasis;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
-use mantra_types::{MantraError, Result};
+use mantra_types::{MantraError, OdeGradientRealization, Result};
 
 use super::gibbs::{run_gibbs_chains, GibbsChainRun, GibbsFailure, GibbsStart};
 use super::nuts::{run_chains, ChainRun, ChainSchedule};
@@ -26,7 +26,7 @@ use super::target::{PosteriorTarget, PotentialParts};
 use crate::geometric_uncertainty::{
     apply_coordinates_of, natural_parameter_descriptors_of, parameter_point_at_of,
 };
-use crate::population_prior::ResolvedPopulationPrior;
+use crate::population_prior::{PopulationPriorDocument, ResolvedPopulationPrior};
 use crate::{FitConfig, OptimizerKind};
 
 const ENTRY_POINT: &str = "fit_posterior_sampling";
@@ -79,8 +79,88 @@ fn fit_in_region(
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
     let plan = bound.as_ref();
     crate::catalog::validate_plan_structure(plan, ENTRY_POINT)?;
-    let mut rules = config.posterior_sampling.clone().unwrap_or_default();
+    let rules = config.posterior_sampling.clone().unwrap_or_default();
     rules.validate_for(name)?;
+    sample(
+        kernel,
+        POSTERIOR_SAMPLING_OBJECTIVE,
+        plan,
+        population,
+        policy,
+        document,
+        rules,
+    )
+}
+
+/// Samples the posterior of a plan with no random effect (issue #450, `docs/qsp.md`) by `nuts`:
+/// its records' likelihood under `prior`, over the population coordinates alone. The caller names
+/// the law in `objective`; it is never the population posterior ([`POSTERIOR_SAMPLING_OBJECTIVE`]).
+/// The gradient is the forward sensitivities', or under `--ode-gradient checkpointed_adjoint` one
+/// backward solve per subject; the metric adapts from the draws and needs no curvature.
+pub fn sample_fixed_effects_posterior(
+    objective: &str,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    prior: &PopulationPriorDocument,
+    rules: &PosteriorSamplingPolicy,
+) -> Result<PosteriorSampleResult> {
+    let name = OptimizerKind::Nuts.name();
+    if !initial.eta_ids.is_empty()
+        || initial.population_mixture.is_some()
+        || initial.occasion_block.is_some()
+        || initial.group_dimension() > 0
+    {
+        return Err(MantraError::Unsupported(format!(
+            "{objective} is the posterior of a plan with no random effect; this plan declares \
+             some, whose posterior is {POSTERIOR_SAMPLING_OBJECTIVE} (`mantra fit --optimizer \
+             nuts`)"
+        )));
+    }
+    if rules.retain_latent {
+        return Err(MantraError::Validation(format!(
+            "{objective}: `retain_latent` keeps each subject's random effects, and there are none"
+        )));
+    }
+    rules.validate_for(name)?;
+    policy.generic_ode_solver.tolerances.validate()?;
+    match policy.execution.ode_gradient {
+        OdeGradientRealization::Forward => {}
+        OdeGradientRealization::CheckpointedAdjoint => {
+            crate::dispatch::refuse_checkpointed_adjoint_plan(objective, initial, policy)?
+        }
+        OdeGradientRealization::ContractedAdjoint => {
+            return Err(MantraError::Unsupported(format!(
+                "{objective}: the contracted adjoint differentiates the Laplace objective of a \
+                 plan with random effects; `--ode-gradient checkpointed_adjoint` differentiates \
+                 this one"
+            )))
+        }
+    }
+    mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
+        let bound = crate::dispatch::bind_for_fit(initial, population)?;
+        sample(
+            OptimizerKind::Nuts,
+            objective,
+            bound.as_ref(),
+            population,
+            policy,
+            prior,
+            rules.clone(),
+        )
+    })?
+}
+
+fn sample(
+    kernel: OptimizerKind,
+    objective: &str,
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    document: &PopulationPriorDocument,
+    mut rules: PosteriorSamplingPolicy,
+) -> Result<PosteriorSampleResult> {
+    let name = kernel.name();
     let target = PosteriorTarget::new(plan, population, policy, document, name)?;
     let resolved = Arc::new(ResolvedPopulationPrior::resolve(document, plan)?);
     let (starts, start) = starts(&target, plan, population, policy, &rules, &resolved)?;
@@ -229,7 +309,7 @@ fn fit_in_region(
     let retained = rules.retain_latent;
     let header = DrawsHeader {
         schema_version: POSTERIOR_DRAWS_SCHEMA.into(),
-        objective: POSTERIOR_SAMPLING_OBJECTIVE.into(),
+        objective: objective.into(),
         optimizer: name.into(),
         parameters: labels.to_vec(),
         auxiliary: target.auxiliary_labels().to_vec(),
@@ -258,9 +338,13 @@ fn fit_in_region(
     };
 
     Ok(PosteriorSampleResult {
-        objective_name: POSTERIOR_SAMPLING_OBJECTIVE.into(),
+        objective_name: objective.into(),
         optimizer: name.into(),
         state: match (nuts, auxiliary.is_empty()) {
+            _ if plan.eta_ids.is_empty() => {
+                "population chart coordinates c, and the hyperparameters of a hierarchical prior \
+                 where it has any; the plan has no random effect, so there is no latent vector"
+            }
             (true, true) => {
                 "non-centred: population chart coordinates c and each subject's w_i ~ N(0, I), \
                  eta_i = B(c) w_i"
@@ -299,7 +383,7 @@ fn fit_in_region(
         population_prior: SamplingPriorRecord {
             schema_version: crate::population_prior::document::POPULATION_PRIOR_SCHEMA.into(),
             digest: resolved.digest.clone(),
-            declaration: document.as_ref().clone(),
+            declaration: document.clone(),
         },
         held: plan.held_parameter_request(),
         lanes: target.lane_use(),
@@ -327,15 +411,24 @@ fn starts(
     let k = target.latent_dimension();
     match rules.start {
         StartPolicy::Package { jitter } => {
-            let mut evaluation_policy = policy.clone();
-            evaluation_policy.capture_subject_failures = true;
-            evaluation_policy.retry_captured_subjects = true;
-            let evaluation =
-                mantra_engine::evaluate_population(plan, population, &evaluation_policy)?;
-            let basis = MovingBasis::for_omega(plan)?;
             let mut base = target.start()?;
             let mut subjects_at_prior_mean = Vec::new();
+            // A plan with no random effect has no conditional mode to start from.
+            let modes = if k > 0 {
+                let mut evaluation_policy = policy.clone();
+                evaluation_policy.capture_subject_failures = true;
+                evaluation_policy.retry_captured_subjects = true;
+                Some((
+                    mantra_engine::evaluate_population(plan, population, &evaluation_policy)?,
+                    MovingBasis::for_omega(plan)?,
+                ))
+            } else {
+                None
+            };
             for (i, subject) in population.subjects.iter().enumerate() {
+                let Some((evaluation, basis)) = &modes else {
+                    break;
+                };
                 let mode = evaluation
                     .subjects
                     .iter()

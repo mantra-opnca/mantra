@@ -750,7 +750,19 @@ fn the_lineage_lists_derivations_both_ways_and_assessments_beside_attempts() {
         .descendants
         .iter()
         .any(|e| e.relation == "initialized_from_attempt" && e.revision == warm.revision_id));
-    assert_eq!(from_fit.analyses.len(), 1);
+    // Both fits are of one model file, so of one revision (issue #477): each is its own analysis.
+    assert_eq!(
+        from_fit
+            .analyses
+            .iter()
+            .map(|a| a.analysis_id.clone())
+            .collect::<BTreeSet<_>>(),
+        [GOLDEN_ATTEMPT, UNCONVERGED_ATTEMPT]
+            .iter()
+            .map(|id| store.attempt(id).unwrap().analysis_id)
+            .collect::<BTreeSet<_>>()
+    );
+    assert_eq!(from_fit.analyses.len(), 2);
     assert!(!from_fit
         .ancestors
         .iter()

@@ -64,7 +64,9 @@ fn zero_rows(plan: &ExecutableModelPlan, population: &SegmentedPopulation) -> Ve
         )
         .unwrap();
         let found = zero_variance_records(&predictions, |p| {
-            Ok(plan.endpoint_residual(p.endpoint).clone())
+            Ok(std::borrow::Cow::Borrowed(
+                plan.endpoint_residual(p.endpoint),
+            ))
         })
         .unwrap();
         rows.extend(found.into_iter().map(|r| (r.subject, r.source_row)));

@@ -122,6 +122,47 @@
       }
     },
     {
+      "key": "acharya2016",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Acharya",
+          "given": "Chayan"
+        },
+        {
+          "family": "Hooker",
+          "given": "Andrew C."
+        },
+        {
+          "family": "Türkyılmaz",
+          "given": "Gülbeyaz Yıldız"
+        },
+        {
+          "family": "Jönsson",
+          "given": "Siv"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "A diagnostic tool for population models using non-compartmental analysis: The ncappc package for R",
+      "container": "Computer Methods and Programs in Biomedicine",
+      "year": 2016,
+      "volume": "127",
+      "pages": "83-93",
+      "doi": "10.1016/j.cmpb.2016.01.013",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-26",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/27000291/ (via the Europe PMC API)"
+        }
+      }
+    },
+    {
       "key": "akaike1974",
       "type": "article",
       "authors": [
@@ -7515,6 +7556,73 @@
           "kind": "open_access_article",
           "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5251293/"
         }
+      }
+    },
+    {
+      "key": "tandar2026",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Tandar",
+          "given": "Sebastian T."
+        },
+        {
+          "family": "Beldjenna",
+          "given": "Massinissa"
+        },
+        {
+          "family": "Nicholl-Morris",
+          "given": "Kieran"
+        },
+        {
+          "family": "van Wijk",
+          "given": "Rob C."
+        },
+        {
+          "family": "Guo",
+          "given": "Tingjie"
+        },
+        {
+          "family": "Aulin",
+          "given": "Linda B. S."
+        },
+        {
+          "family": "van Hasselt",
+          "given": "J. G. Coen"
+        }
+      ],
+      "title": "Multi-Objective Optimization of Population-Level Dosing Regimens",
+      "container": "Clinical Pharmacokinetics",
+      "year": 2026,
+      "doi": "10.1007/s40262-026-01714-5",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-26",
+        "pending_reason": "Springer page answered 503 to an automated read on 2026-12-26; the text was not read"
+      }
+    },
+    {
+      "key": "hestenes1969",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Hestenes",
+          "given": "Magnus R."
+        }
+      ],
+      "title": "Multiplier and gradient methods",
+      "container": "Journal of Optimization Theory and Applications",
+      "year": 1969,
+      "volume": "4",
+      "issue": "5",
+      "pages": "303-320",
+      "doi": "10.1007/BF00927673",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-26",
+        "pending_reason": "paywalled: Springer (J Optim Theory Appl); the text was not read"
       }
     }
   ]

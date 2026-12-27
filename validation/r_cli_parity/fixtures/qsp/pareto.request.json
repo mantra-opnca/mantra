@@ -1,0 +1,73 @@
+{
+  "schema_version": "mantra.qsp-pareto-request/v1alpha1",
+  "dependence": "independent_records",
+  "failure_policy": "refuse_trial",
+  "held": {
+    "schema_version": "mantra.held-parameter-request/v1alpha1",
+    "held": [
+      {
+        "kind": "parameter",
+        "id": "V"
+      },
+      {
+        "kind": "parameter",
+        "id": "L0"
+      },
+      {
+        "kind": "parameter",
+        "id": "R0"
+      }
+    ]
+  },
+  "cost": {
+    "transform": "log",
+    "weights": [
+      {
+        "endpoint": "COMPLEX",
+        "weight": 100.0
+      }
+    ]
+  },
+  "objectives": [
+    {
+      "id": "early",
+      "experiments": [
+        "early"
+      ]
+    },
+    {
+      "id": "late",
+      "experiments": [
+        "late"
+      ]
+    }
+  ],
+  "box": [
+    {
+      "label": "log_KON",
+      "range": {
+        "absolute": [
+          -3.0,
+          1.5
+        ]
+      }
+    },
+    {
+      "label": "log_KOFF",
+      "range": {
+        "absolute": [
+          -4.0,
+          1.5
+        ]
+      }
+    }
+  ],
+  "search": {
+    "primary_objective": "early",
+    "caps_per_objective": 3
+  },
+  "archive": {
+    "dominance": 0.0001,
+    "duplicate": 0.001
+  }
+}

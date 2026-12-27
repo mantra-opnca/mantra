@@ -17,6 +17,11 @@ pub const DETERMINISTIC_MECHANISTIC_LIKELIHOOD_NAME: &str = "DeterministicMechan
 /// It is never a log likelihood: it has no normalization and reads no residual parameter.
 pub const WEIGHTED_RESIDUAL_COST_NAME: &str = "WeightedResidualCost";
 
+/// The posterior of a protocol's calibrated parameters under
+/// [`DETERMINISTIC_MECHANISTIC_LIKELIHOOD_NAME`] and a declared prior (issue #450): no random
+/// effect, so never a population posterior.
+pub const DETERMINISTIC_MECHANISTIC_POSTERIOR_NAME: &str = "DeterministicMechanisticPosterior";
+
 /// The schema of a QSP calibration's result (`mantra-qsp`'s `QspFitResult`).
 pub const QSP_FIT_RESULT_SCHEMA: &str = "mantra.qsp-fit-result/v1alpha1";
 

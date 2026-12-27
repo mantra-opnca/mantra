@@ -1,5 +1,75 @@
 {
   "$defs": {
+    "ArchiveSelection": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The lowest weighted sum of the objectives, each scaled over the archive.",
+          "properties": {
+            "kind": {
+              "const": "weights",
+              "type": "string"
+            },
+            "weights": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "weights"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The best on the primary objective among the members exactly no worse than a declared\nreference regimen on every objective.",
+          "properties": {
+            "kind": {
+              "const": "no_worse_than_reference",
+              "type": "string"
+            },
+            "reference": {
+              "additionalProperties": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "reference"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ArchiveSpec": {
+      "additionalProperties": false,
+      "description": "What counts as dominated and as repeated in an archive.",
+      "properties": {
+        "deduplication_tolerance": {
+          "default": 1e-6,
+          "description": "As a share of each decision's box: candidates this close in every coordinate are one.",
+          "format": "double",
+          "type": "number"
+        },
+        "dominance_tolerance": {
+          "default": 1e-6,
+          "description": "As a share of each objective's range over the feasible candidates: a member dominates\nanother when it is worse by no more than this anywhere, better by more than it somewhere,\nand better in the sum of the scaled objectives.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "AssessmentRule": {
       "description": "How an assessment's records are found.",
       "oneOf": [
@@ -972,6 +1042,33 @@
         "after"
       ],
       "type": "string"
+    },
+    "FreshDrawSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "draws": {
+          "description": "Variability draws of each; absent takes the search's number.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "seeds": {
+          "description": "One independent population per seed; the search's own seed is refused.",
+          "items": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "seeds"
+      ],
+      "type": "object"
     },
     "HessianModel": {
       "description": "The Hessian model of the trust-region subproblem.",
@@ -2330,6 +2427,48 @@
         "scenario_set"
       ],
       "type": "string"
+    },
+    "ParetoAlgorithm": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Minimize one objective under caps on every other, the caps equally spaced from each\nobjective's best value among the single-objective optima (left out) to its worst.",
+          "properties": {
+            "caps_per_objective": {
+              "default": 8,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "epsilon_constraint",
+              "type": "string"
+            },
+            "maximum_subproblems": {
+              "default": 256,
+              "description": "Guards the number of cap combinations of one branch.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "primary_objective": {
+              "type": "string"
+            },
+            "starts_per_subproblem": {
+              "default": 2,
+              "description": "Starts tried in each subproblem, the best at its caps of the declared starts and the\nsingle-objective optima.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "primary_objective"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "PeriodicRegimen": {
       "additionalProperties": false,
@@ -3875,6 +4014,99 @@
           },
           "required": [
             "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A nondominated archive of regimens under a `pareto` combination (issue #350): each discrete\nassignment an outer branch, the continuous decisions traversed inside it by declared\nconstrained solves of the certified gradients. An approximation of the front, never a\ncertificate; a criterion with no gradient (a quantile, an attained share) is named, never\nsmoothed.",
+          "properties": {
+            "algorithm": {
+              "$ref": "#/$defs/ParetoAlgorithm"
+            },
+            "archive": {
+              "$ref": "#/$defs/ArchiveSpec",
+              "default": {
+                "deduplication_tolerance": 1e-6,
+                "dominance_tolerance": 1e-6
+              }
+            },
+            "constraint_margin": {
+              "default": 1e-6,
+              "description": "How far inside its bound, as a share of the bound (or of the criterion's `scale`), a hard\nconstraint is held during a solve, so that a solution satisfies the bound itself exactly.",
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "pareto_optimize",
+              "type": "string"
+            },
+            "max_branches": {
+              "default": 1000,
+              "description": "Guards the number of discrete assignments.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_iterations": {
+              "default": 100,
+              "description": "Trust-region iterations of one solve at fixed multipliers.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_multiplier_updates": {
+              "default": 30,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "selection": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ArchiveSelection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Choose one member of the archive, reported apart from it."
+            },
+            "starts": {
+              "description": "Start points (decision id -> coordinates); empty starts from each decision's `initial`, or\nthe midpoint of its domain.",
+              "items": {
+                "additionalProperties": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "tolerance": {
+              "default": 1e-6,
+              "description": "The largest scaled constraint excess, complementarity and stationarity residual of a solve\nreported as converged.",
+              "format": "double",
+              "type": "number"
+            },
+            "verification": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FreshDrawSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Score every archive member again on fresh population draws."
+            }
+          },
+          "required": [
+            "kind",
+            "algorithm"
           ],
           "type": "object"
         }

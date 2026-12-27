@@ -34,6 +34,7 @@ pub(crate) struct Sample {
     pub role: SampleRole,
     pub windows: Vec<(f64, f64)>,
     pub cost: f64,
+    pub lloq: Option<super::request::SampleLimit>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -232,6 +233,7 @@ impl DesignSpace {
                     role: s.role,
                     windows,
                     cost: s.cost,
+                    lloq: s.lloq.clone(),
                 });
             }
             // Per-endpoint sequences in baseline order.
@@ -381,6 +383,76 @@ impl DesignSpace {
             tie_orders: spec.tie_orders.clone(),
         };
         Ok(space)
+    }
+
+    /// Whether a sample declares a limit of quantification (issue #51).
+    pub(crate) fn declares_limits(&self) -> bool {
+        self.groups
+            .iter()
+            .flat_map(|g| &g.samples)
+            .any(|s| s.lloq.is_some())
+    }
+
+    /// Holds every declared limit to the plan: its endpoint's law, its unit and its value.
+    pub(crate) fn check_limits(&self, plan: &mantra_model::ExecutableModelPlan) -> Result<()> {
+        let unit = self
+            .template
+            .units
+            .as_ref()
+            .map(|units| units.concentration.as_str());
+        for sample in self.groups.iter().flat_map(|g| &g.samples) {
+            let Some(limit) = &sample.lloq else { continue };
+            mantra_information::resolve_limits(
+                plan,
+                &[mantra_information::ObservationLimit {
+                    endpoint: sample.endpoint.clone(),
+                    lloq: limit.value,
+                    unit: limit.unit.clone(),
+                }],
+                unit,
+            )
+            .map_err(|e| match e {
+                MantraError::Unsupported(m) => {
+                    MantraError::Unsupported(format!("sample {}: {m}", sample.id))
+                }
+                other => MantraError::Validation(format!("sample {}: {other}", sample.id)),
+            })?;
+        }
+        Ok(())
+    }
+
+    /// Makes each record of a sample that declares a limit a slot that carries it, in a document
+    /// this space materialized. `lineage` maps an exact design's cloned subjects to the template's.
+    pub(crate) fn carry_limits(
+        &self,
+        document: &mut CanonicalEventDocument,
+        lineage: Option<&[RecordLineage]>,
+    ) {
+        let mut limits: BTreeMap<(&str, usize), f64> = BTreeMap::new();
+        for group in &self.groups {
+            for (subject, rows) in group.subjects.iter().zip(&group.rows) {
+                for (sample, &row) in group.samples.iter().zip(rows) {
+                    if let Some(limit) = &sample.lloq {
+                        limits.insert(
+                            (subject.0.as_str(), self.template.records[row].source_row),
+                            limit.value,
+                        );
+                    }
+                }
+            }
+        }
+        for (index, record) in document.records.iter_mut().enumerate() {
+            let key = match lineage {
+                Some(lineage) => (
+                    lineage[index].template_subject.as_str(),
+                    lineage[index].template_source_row,
+                ),
+                None => (record.subject.0.as_str(), record.source_row),
+            };
+            if let Some(limit) = limits.get(&key) {
+                record.event = EventKind::left_censored(*limit);
+            }
+        }
     }
 
     pub(crate) fn baseline(&self) -> DesignPoint {

@@ -135,8 +135,8 @@ struct GroupOccasionLinearization {
 /// phase 10). Takes raw member/endpoint/occasion/period arguments rather than a
 /// [`GroupOccasionLinearization`] so the first call site can use it before that struct exists yet.
 #[allow(clippy::too_many_arguments)]
-fn resolved_group_occasion_residual(
-    model: &ExecutableModelPlan,
+fn resolved_group_occasion_residual<'m>(
+    model: &'m ExecutableModelPlan,
     schedules: &[MemberSchedule],
     mode: &[f64],
     group_dim: usize,
@@ -148,7 +148,7 @@ fn resolved_group_occasion_residual(
     endpoint: usize,
     occasion_group: usize,
     period_group: Option<usize>,
-) -> Result<mantra_model::ResidualError> {
+) -> Result<std::borrow::Cow<'m, mantra_model::ResidualError>> {
     let base = group_dim + member_offset;
     let (occasion_schedule, period_schedule) = &schedules[member_index];
     let period_base_local = base + q + r * occasion_schedule.group_count();
@@ -968,7 +968,7 @@ fn group_occasion_expected_information_blocks_cached_in_region(
                     // residual-log-coordinate plan in turn.
                     let member_index = linearization.member_of_row[row];
                     fisher_weight(
-                        &resolved_group_occasion_residual(
+                        resolved_group_occasion_residual(
                             plan,
                             &schedules,
                             &mode,
@@ -981,7 +981,8 @@ fn group_occasion_expected_information_blocks_cached_in_region(
                             linearization.included_endpoints[row],
                             linearization.included_occasion_groups[row],
                             linearization.included_period_groups[row],
-                        )?,
+                        )?
+                        .as_ref(),
                         linearization.included_predictions[row],
                         &linearization.included_records[row],
                     )

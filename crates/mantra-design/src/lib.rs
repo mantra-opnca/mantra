@@ -13,6 +13,7 @@ mod evaluate;
 mod factor;
 pub mod mie_be;
 mod optimize;
+mod pareto_search;
 mod reoptimize;
 pub mod report;
 pub mod request;
@@ -181,6 +182,7 @@ fn run_in(
     let mut band_dp = None;
     let mut optimization = None;
     let mut grid = None;
+    let mut searched = None;
     let (candidates, selection, strategy_name) = match &request.strategy {
         Strategy::Enumerate {
             max_candidates,
@@ -246,6 +248,11 @@ fn run_in(
             grid = declared;
             (candidates, selection, "scan")
         }
+        Strategy::ParetoOptimize(spec) => {
+            let (candidates, selection, dominated, result) = ctx.pareto_optimize(spec)?;
+            searched = Some((dominated, result));
+            (candidates, selection, "pareto_optimize")
+        }
     };
 
     let reoptimization = if request.robustness.reoptimize_per_world {
@@ -257,7 +264,21 @@ fn run_in(
         .robustness
         .decision_covariance
         .then(|| ctx.decision_covariance());
-    let pareto = pareto_report(ctx, &candidates, &selection);
+    let mut pareto = pareto_report(ctx, &candidates, &selection);
+    let mut pareto_search = None;
+    if let Some((dominated, result)) = searched {
+        // The archive's own dominance and duplicates, declared in the request.
+        if let Some(front) = pareto.as_mut() {
+            front.front = selection.front.clone();
+            front.dominated = dominated;
+            front.note = "The nondominated archive of the traversal in `pareto_search`: an \
+approximation of the front. Costs are the objectives with their direction folded in; dominance and \
+repeats are judged at the request's `archive` tolerances. Infeasible and failed candidates are \
+excluded from the comparison but stay in `candidates`."
+                .into();
+        }
+        pareto_search = Some(result);
+    }
     let failed = candidates
         .iter()
         .filter(|c| c.status == CandidateStatus::Failed)
@@ -291,6 +312,7 @@ declared scenario and the declared population treatment; not a prescribing recom
         reoptimization,
         decision_covariance,
         pareto,
+        pareto_search,
         grid,
         virtual_population: ctx.vpop.as_ref().map(|layer| layer.report.clone()),
     })

@@ -5,6 +5,8 @@ the same profile in every simulated replicate, then compares them. Population st
 as each replicate's statistic against the observed one; each profile is compared by its percentile among
 its own simulations. This page holds the check to an independent oracle, and on demand holds its two
 NCA providers to each other and to PKNCA.
+The comparison and its drawing are the code a derived-metric check shares (issue #486,
+`validation/vpc/README.md`), so this evidence covers both.
 
 `validation/scripts/nca_check_evidence.py` makes a population of 36 subjects in three groups: 100 mg as
 an IV bolus, 100 mg as a 1 h infusion, and 200 mg extravascular, each dose given at 0 and 24 h. After

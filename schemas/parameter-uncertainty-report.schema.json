@@ -926,7 +926,7 @@
       "type": "object"
     },
     "JointPassRealization": {
-      "description": "How a subject's joint conditional derivative of third or fourth order is taken (issue #434):\nthe same derivative, computed two ways.",
+      "description": "How a subject's joint conditional derivative of third or fourth order is taken (issue #434):\nthe same derivative, computed two ways, or the choice between them left to the plan.",
       "oneOf": [
         {
           "const": "direct",
@@ -935,7 +935,12 @@
         },
         {
           "const": "factored",
-          "description": "The kernel carries its individual values as coordinates of their own, the records are\nscored over them and the residual parameters, and the sum is taken into the joint\ncoordinate once per subject by Faà di Bruno's formula (`mantra_engine::factored_joint`).\nExact, but not the direct pass's bits: it agrees with it to rounding, held by a declared\ntolerance in `docs/execution-contract.md`. Opt-in, named in the result of a fit run under\nit, and refused by name for a plan whose records read the parameters other than through\nthe kernel's individual values.",
+          "description": "The kernel carries its individual values as coordinates of their own, the records are\nscored over them and the residual parameters, and the sum is taken into the joint\ncoordinate once per subject by Faà di Bruno's formula (`mantra_engine::factored_joint`).\nExact, but not the direct pass's bits: it agrees with it to rounding, held by a declared\ntolerance in `docs/execution-contract.md`. Named in the result of a fit run under it, and\nrefused by name for a plan whose records read the parameters other than through the\nkernel's individual values.",
+          "type": "string"
+        },
+        {
+          "const": "auto",
+          "description": "The factored pass where the fit reads a joint pass and the plan is covered, and the direct\npass everywhere else (issue #476; `mantra_fit::resolve_joint_pass`). Decided once from the\nplan, the data and the request, before any evaluation, never from a numerical failure. A\nrequest only: a result names the pass that ran, never this. Whatever resolves no choice\ntakes the direct pass.",
           "type": "string"
         }
       ]
@@ -1494,6 +1499,112 @@
         }
       ]
     },
+    "ObservationLimit": {
+      "additionalProperties": false,
+      "description": "One endpoint's declared lower limit of quantification.",
+      "properties": {
+        "endpoint": {
+          "description": "The endpoint the limit applies to; required for a multi-endpoint model.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lloq": {
+          "description": "A value below this is reported only as below it. Positive and finite.",
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "description": "The unit of `lloq`, which must be the unit the endpoint's observations are in: a limit is\nnever converted.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lloq",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "ObservationLimitsReport": {
+      "additionalProperties": false,
+      "description": "What the expected information of a report under declared limits was estimated from.",
+      "properties": {
+        "batches": {
+          "description": "Independent batches behind the Monte Carlo errors.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_blocks": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "largest_error_coordinate": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "largest_relative_monte_carlo_error": {
+          "description": "The largest Monte Carlo relative error of a coordinate's standard error, and whose it is.\nAbsent where the information has no inverse.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "scored_blocks": {
+          "description": "Simulated and scored blocks (subjects, groups or group trees), and how many had no score.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "scored_blocks",
+        "failed_blocks",
+        "batches"
+      ],
+      "type": "object"
+    },
+    "ObservationLimitsRequest": {
+      "additionalProperties": false,
+      "description": "The limits a data set's records were reported under, and how the expectation is estimated.",
+      "properties": {
+        "limits": {
+          "description": "One limit per limited endpoint. Every censored record must be left-censored at its\nendpoint's limit and no reported value may lie below it; nothing is inferred from the rows.",
+          "items": {
+            "$ref": "#/$defs/ObservationLimit"
+          },
+          "type": "array"
+        },
+        "maximum_relative_monte_carlo_error": {
+          "default": 0.05,
+          "description": "The report is qualified only while the Monte Carlo relative error of every coordinate's\nstandard error is at most this.",
+          "format": "double",
+          "type": "number"
+        },
+        "samples": {
+          "default": 128,
+          "description": "Simulated replicates of the population, a multiple of eight (the independent batches the\nMonte Carlo error is read from).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "default": 20260921,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "limits"
+      ],
+      "type": "object"
+    },
     "OccasionLatentTreatmentMode": {
       "description": "Which occasion-level latent treatment a pure forward evaluation (e.g. `mantra diagnostics`)\nuses for a model with an occasion-level random-effect block (issue #52 Stage 4). A named\npreset, not the raw policy struct: `mantra_engine::composed_latent_treatment`'s own module doc\nstates its policy has no default by design (\"the constructor names one policy, it does not\nimpose it\"), which would conflict with `RuntimePolicy: Default`. This field is consulted only\nby forward-evaluation paths — the occasion-level fitter is fixed to `JointLaplace`\nregardless of this setting, since its gradient/Hessian closure is mathematically defined only\nunder that exact treatment (the composed policy's screening/carry-over switches make the\npopulation objective piecewise in theta, non-differentiable at switch boundaries).",
       "oneOf": [
@@ -1817,6 +1928,17 @@
         "network_weights": {
           "$ref": "#/$defs/NetworkWeightTreatment",
           "description": "What the report does with a network's weights (issue #103): held at their estimates by\ndefault, so the covariance is of every other parameter conditional on them."
+        },
+        "observation_limits": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObservationLimitsRequest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The lower limits of quantification the records were reported under (issue #51): the metric\nis then the expected information of the reported records. Absent, a report over censored\nrecords names them and is not qualified."
         },
         "provider": {
           "$ref": "#/$defs/UncertaintyProvider",
@@ -2709,6 +2831,17 @@
     },
     "natural_matrix_summary": {
       "$ref": "#/$defs/MatrixSummary"
+    },
+    "observation_limits": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ObservationLimitsReport"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the expected information under declared limits was estimated from (issue #51); absent\nwhere the request declares none."
     },
     "parameter_summaries": {
       "items": {

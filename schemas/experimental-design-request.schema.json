@@ -3237,6 +3237,45 @@
         },
         {
           "additionalProperties": false,
+          "description": "`laplace_expected` of the *reported* records (issue #51): a sample with a declared `lloq` is\nreported as its value at or above the limit and as the event below it otherwise, drawn with\nthe value at every candidate design, and each virtual subject's joint reported history is\nscored. At least one sample must declare a limit. The same operator with every value\nreported is evaluated beside it at the baseline, selected and reference designs.",
+          "properties": {
+            "conditional_hessian_flag_below": {
+              "default": 0.3,
+              "description": "As `laplace_expected`'s.",
+              "format": "double",
+              "type": "number"
+            },
+            "draws": {
+              "$ref": "#/$defs/LaplaceDraws"
+            },
+            "form": {
+              "$ref": "#/$defs/LaplaceFormSpec",
+              "default": "score_outer_product"
+            },
+            "fresh_draws": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LaplaceDraws"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "As `laplace_expected`'s."
+            },
+            "kind": {
+              "const": "laplace_expected_under_declared_limits",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "draws"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "The Fisher-Rao information of each subject's first-order Gaussian marginal law.",
           "properties": {
             "kind": {
@@ -4912,6 +4951,25 @@
         }
       ]
     },
+    "SampleLimit": {
+      "additionalProperties": false,
+      "description": "A sample's lower limit of quantification.",
+      "properties": {
+        "unit": {
+          "description": "The unit of the endpoint's observations, which a limit is never converted to.",
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "type": "object"
+    },
     "SampleRole": {
       "oneOf": [
         {
@@ -4949,6 +5007,17 @@
         "id": {
           "description": "The sample's identity: a declared observation opportunity, the same for every subject of the\ngroup, reported with each subject's source-row lineage.",
           "type": "string"
+        },
+        "lloq": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SampleLimit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The assay's lower limit of quantification at this sample (issue #51): fixed, never searched,\nand read only by `laplace_expected_under_declared_limits`; any other search operator refuses\na design that declares one, because it would give every record a reported value's\ninformation."
         },
         "role": {
           "$ref": "#/$defs/SampleRole",

@@ -367,6 +367,48 @@
       ],
       "type": "object"
     },
+    "ComparedStatistic": {
+      "additionalProperties": false,
+      "properties": {
+        "placed": {
+          "$ref": "#/$defs/PlacedNumber",
+          "description": "The observed number and its place among the replicates'."
+        },
+        "replicates": {
+          "description": "Every replicate's own statistic, in replicate order.",
+          "items": {
+            "$ref": "#/$defs/ReplicateStatistic"
+          },
+          "type": "array"
+        },
+        "statistic": {
+          "$ref": "#/$defs/Statistic"
+        }
+      },
+      "required": [
+        "statistic",
+        "replicates",
+        "placed"
+      ],
+      "type": "object"
+    },
+    "ComparedSubject": {
+      "additionalProperties": false,
+      "properties": {
+        "placed": {
+          "$ref": "#/$defs/PlacedNumber",
+          "description": "The observed number and its place among the replicates'."
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "placed"
+      ],
+      "type": "object"
+    },
     "Comparison": {
       "enum": [
         "greater_than",
@@ -375,6 +417,88 @@
         "less_than_or_equal"
       ],
       "type": "string"
+    },
+    "ComparisonStratum": {
+      "additionalProperties": false,
+      "description": "One stratum of a `comparison` view. A subject-replicate a failed simulation left absent is\ncounted under `simulation_absent`; every other reason is the metric's own status.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "observed_attempted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed_defined": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed_undefined": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "simulated_attempted": {
+          "description": "Subject-replicates.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "simulated_defined": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "simulated_defined_range": {
+          "description": "The fewest and most subjects with a value in a replicate.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "simulated_undefined": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "statistics": {
+          "items": {
+            "$ref": "#/$defs/ComparedStatistic"
+          },
+          "type": "array"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/ComparedSubject"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "observed_attempted",
+        "observed_defined",
+        "observed_undefined",
+        "simulated_attempted",
+        "simulated_defined",
+        "simulated_undefined",
+        "simulated_defined_range",
+        "statistics",
+        "subjects"
+      ],
+      "type": "object"
     },
     "ConditionSpec": {
       "additionalProperties": false,
@@ -691,7 +815,7 @@
     },
     "DerivedMetricVpcRequest": {
       "additionalProperties": false,
-      "description": "`mantra.derived-metric-vpc-request/v1alpha1`.",
+      "description": "`mantra.derived-metric-vpc-request/v1alpha3` and the versions it extends.",
       "properties": {
         "derived": {
           "description": "What is derived from each endpoint's visits.",
@@ -735,7 +859,7 @@
           "$ref": "#/$defs/QuantileType"
         },
         "schema_version": {
-          "description": "`mantra.derived-metric-vpc-request/v1alpha2`, or `v1alpha1` with no `scores`.",
+          "description": "`mantra.derived-metric-vpc-request/v1alpha3`, `v1alpha2` with no `comparison` view, or\n`v1alpha1` with no `scores` either.",
           "type": "string"
         },
         "scores": {
@@ -2796,6 +2920,78 @@
       ],
       "type": "object"
     },
+    "PlacedNumber": {
+      "additionalProperties": false,
+      "description": "An observed number among the replicates that have one.",
+      "properties": {
+        "defined_replicates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lower": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "median": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observed": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observed_undefined": {
+          "description": "Why there is no observed number.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "percentile": {
+          "description": "The midrank: the replicates below the observed number plus half those tied with it, over\nthose defined.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "percentile_undefined": {
+          "description": "Why there is no percentile.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tied_replicates": {
+          "description": "Defined replicates equal to the observed number.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "defined_replicates",
+        "tied_replicates"
+      ],
+      "type": "object"
+    },
     "PrevalentConvention": {
       "description": "What a condition that already holds at the origin is. The default is `already_met`, written\ninto the report's resolved metrics.",
       "oneOf": [
@@ -3259,6 +3455,34 @@
         "exit"
       ],
       "type": "string"
+    },
+    "ReplicateStatistic": {
+      "additionalProperties": false,
+      "description": "One replicate's statistic, or why it is undefined.",
+      "properties": {
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "undefined": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "replicate"
+      ],
+      "type": "object"
     },
     "SampleInterpolation": {
       "oneOf": [
@@ -3856,6 +4080,57 @@
       ],
       "type": "object"
     },
+    "Statistic": {
+      "description": "A statistic over the units of one side.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "quantile",
+              "type": "string"
+            },
+            "probability": {
+              "description": "In (0, 1).",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "probability"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "mean",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Defined where every value is positive.",
+          "properties": {
+            "kind": {
+              "const": "geometric_mean",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "StatusCounts": {
       "additionalProperties": false,
       "description": "A metric's results over subjects, by status (`failed` where it could not run), with the reason\na failure gave first.",
@@ -4128,6 +4403,45 @@
             "quantiles"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Where each subject's `metric` falls among its own simulated values, and where each\nstatistic over subjects falls among the replicates' (`v1alpha3`, issue #486).",
+          "properties": {
+            "kind": {
+              "const": "comparison",
+              "type": "string"
+            },
+            "metric": {
+              "description": "The id of a declared scalar, time, fraction or count metric.",
+              "type": "string"
+            },
+            "minimum_subjects": {
+              "description": "Fewer subjects with a value leave a side's statistic undefined; at least one.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "name": {
+              "description": "The view's name, unique over the request; what `plot vpc --view` selects.",
+              "type": "string"
+            },
+            "statistics": {
+              "description": "The statistics over subjects compared, each once. A geometric mean is refused for a\ntime, and undefined where a value is not positive.",
+              "items": {
+                "$ref": "#/$defs/Statistic"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "metric",
+            "statistics",
+            "minimum_subjects"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -4242,6 +4556,34 @@
             "strata": {
               "items": {
                 "$ref": "#/$defs/DistributionStratum"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "metric",
+            "strata"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "comparison",
+              "type": "string"
+            },
+            "metric": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "strata": {
+              "items": {
+                "$ref": "#/$defs/ComparisonStratum"
               },
               "type": "array"
             }
@@ -4755,10 +5097,10 @@
       ]
     }
   },
-  "$id": "mantra.derived-metric-vpc-summary/v1alpha1",
+  "$id": "mantra.derived-metric-vpc-summary/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "`mantra.derived-metric-vpc-summary/v1alpha1`.",
+  "description": "`mantra.derived-metric-vpc-summary/v1alpha1`, or `v1alpha2` with a `comparison` view.",
   "properties": {
     "follow_up_ended": {
       "$ref": "#/$defs/FollowUpEnded",
@@ -4816,7 +5158,11 @@
       "type": "array"
     },
     "schema_version": {
-      "const": "mantra.derived-metric-vpc-summary/v1alpha1"
+      "description": "`mantra.derived-metric-vpc-summary/v1alpha2`, or `v1alpha1` for a check with no `comparison` view.",
+      "enum": [
+        "mantra.derived-metric-vpc-summary/v1alpha1",
+        "mantra.derived-metric-vpc-summary/v1alpha2"
+      ]
     },
     "selection": {
       "anyOf": [
