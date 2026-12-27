@@ -264,6 +264,11 @@ pub fn reduce_population(
     }
     let plan = compile(package, request.held.as_ref())?;
     let chart = Chart::of(&plan, &request.real_scales)?;
+    if !trace.chart.iter().map(|c| &c.label).eq(&chart.labels) {
+        return Err(MantraError::Validation(
+            "the trace is over other coordinates than the request leaves free".into(),
+        ));
+    }
     let templates = select(discovery, request.discovery.iter().map(|t| &t.subject))?;
     let weights: Vec<f64> = request.discovery.iter().map(|t| t.weight).collect();
     let mut candidate = PopulationCandidate {
@@ -357,7 +362,7 @@ pub fn reduce_population(
         };
         let (projection, coordinates) =
             project(&field, &parent, &request.projection, &start, &weights)?;
-        let calibrated = if projection.converged {
+        let calibrated = if projection.converged && approach.converges {
             let mut calibrated = child.clone();
             calibrated.scientific_model = child_chart
                 .plan_at(&child_plan, &coordinates)?
@@ -394,6 +399,26 @@ fn branch_refusals(
             branch.branch.outcome, branch.stop
         ));
         return refusals;
+    }
+    // What is removed and not moved would be removed unread.
+    let taken = limit
+        .substitutions
+        .iter()
+        .map(|s| &s.parameter)
+        .chain(&limit.dropped_effects)
+        .chain(limit.merged_effects.iter().map(|m| &m.effect));
+    for name in taken {
+        if !limit
+            .approach
+            .parameters
+            .iter()
+            .any(|e| &e.parameter == name)
+        {
+            refusals.push(format!(
+                "the limit removes {name} and its approach does not name it: nothing says the \
+                 branch takes it there"
+            ));
+        }
     }
     for entry in &limit.approach.parameters {
         let expected = match entry.direction {

@@ -88,9 +88,10 @@ the first one. A drop declared on such a branch is refused by name. A limit decl
 a control, and claims no boundary.
 
 The child is compiled by the normal compiler. The parent, moved toward the limit by declared factors, must
-converge to it. The child is then calibrated: `rtr_core` minimizes
+converge to it. Everything a limit removes on a branch has to be named in that approach, so that the
+branch is read for it. The child is then calibrated: `rtr_core` minimizes
 $\sum_d a_d \mathrm{KL}(p_{\text{parent},d} \Vert p_{\text{child},d})$ on the discovery templates, both
-laws being first-order. A child is never a fit and has no convergence status of one.
+laws being first-order. No child is returned unless both the approach and the calibration converge. A child is never a fit and has no convergence status of one.
 
 `gate_population` reads the frozen child on held-out templates. Each has four gates: the divergence of its
 joint law, the mean error in standard deviations, the log ratio of standard deviations, and the correlation

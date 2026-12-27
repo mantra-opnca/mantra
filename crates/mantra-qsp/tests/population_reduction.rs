@@ -940,7 +940,9 @@ fn a_vanishing_distribution_clearance_gives_a_compiled_child_valid_only_near_its
     // Losing the volume's variability fails where the structural limit passes.
     let control = reduce(json!({"description": "no variability of V1",
         "substitutions": [{"parameter": "Q", "value": 0.0}], "dropped_effects": ["ETA_V1"],
-        "approach": approach}));
+        "approach": {"parameters": [{"parameter": "Q", "direction": "vanishing"},
+                                    {"parameter": "ETA_V1", "direction": "vanishing"}],
+                     "factors": [10.0, 100.0, 1000.0]}}));
     assert_eq!(gate(control.child.as_ref().unwrap()), [Rejected, Rejected]);
     // A limit the branch did not take, and one that does not compile, are invalid candidates.
     let wrong = reduce(json!({"branch": sign, "description": "V1 -> 0",
@@ -948,6 +950,23 @@ fn a_vanishing_distribution_clearance_gives_a_compiled_child_valid_only_near_its
         "approach": {"parameters": [{"parameter": "V1", "direction": "vanishing"}],
                      "factors": [10.0]}}));
     assert!(!wrong.candidate.valid && wrong.projection.is_none());
+    // An effect removed beside the limit, which the approach does not name.
+    let unread = reduce(
+        json!({"branch": sign, "description": "Q -> 0, and an effect",
+        "substitutions": [{"parameter": "Q", "value": 0.0}], "dropped_effects": ["ETA_V1"],
+        "approach": approach}),
+    );
+    assert!(!unread.candidate.valid && unread.child.is_none());
+    assert!(unread.candidate.refusals[0].contains("does not name it"));
+    // A child the parent does not converge to is calibrated and never handed on.
+    let far = reduce(
+        json!({"branch": sign, "description": "Q -> 0, read too early",
+        "substitutions": [{"parameter": "Q", "value": 0.0}],
+        "approach": {"parameters": [{"parameter": "Q", "direction": "vanishing"}],
+                     "factors": [1.5]}}),
+    );
+    assert!(far.projection.as_ref().unwrap().converged);
+    assert!(!far.approach.as_ref().unwrap().converges && far.child.is_none());
     let unknown = reduce(json!({"description": "an effect that is not there",
         "dropped_effects": ["ETA_KA"], "approach": approach}));
     assert!(unknown.candidate.refusals[0].contains("ETA_KA"));
