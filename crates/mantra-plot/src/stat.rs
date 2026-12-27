@@ -165,8 +165,10 @@ pub fn histogram(values: &[f64], request: &HistogramRequest) -> Result<Histogram
             } else {
                 (lo - 0.5, hi + 0.5)
             };
-            (0..=count)
+            // The last edge is the maximum itself: the arithmetic can round below it.
+            (0..count)
                 .map(|i| lo + (hi - lo) * i as f64 / count as f64)
+                .chain([hi])
                 .collect()
         }
     };
@@ -715,6 +717,34 @@ mod tests {
                 .len(),
             5
         );
+    }
+
+    /// `lo + (hi - lo)` rounds below `hi` for some of these ranges, which dropped the maximum.
+    #[test]
+    fn a_rule_s_bins_hold_the_minimum_and_the_maximum_whatever_the_rounding() {
+        let mut rounded_below = 0;
+        for i in 1..200 {
+            let (lo, hi) = (-1.7 - 0.013 * i as f64, 2.3 + 0.007 * i as f64);
+            rounded_below += usize::from(lo + (hi - lo) < hi);
+            let values = [lo, -0.4, 0.1, 0.2, 0.9, hi];
+            for bins in [
+                Bins::Count { count: 6 },
+                Bins::Sturges,
+                Bins::FreedmanDiaconis,
+            ] {
+                for closed in [Closed::Left, Closed::Right] {
+                    let request = HistogramRequest {
+                        bins: bins.clone(),
+                        closed,
+                        normalization: Normalization::Count,
+                    };
+                    let h = histogram(&values, &request).unwrap();
+                    assert_eq!((h.outside, h.counts.iter().sum::<usize>()), (0, 6));
+                    assert_eq!((h.edges[0], h.edges[h.edges.len() - 1]), (lo, hi));
+                }
+            }
+        }
+        assert!(rounded_below > 0, "no range here exercises the rounding");
     }
 
     #[test]
