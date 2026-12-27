@@ -1524,6 +1524,13 @@
    ],
    "seconds": 1259.1
   },
+  "model-averaging": {
+   "head": "679e8191ffa785a59ef9e7aa327552a6b4ceebd1",
+   "reports": [
+    "validation/model_averaging/reports/studies.json"
+   ],
+   "seconds": 10201.0
+  },
   "model-composition-flatten-full": {
    "head": "e25fafb58905b036790b46041c2cc61bdc2eb0b6",
    "reports": [

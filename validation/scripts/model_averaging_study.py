@@ -13,7 +13,7 @@ repeated simulated studies.
 The data are simulated here in NumPy from closed forms, never by MANTRA, and every truth is a
 closed form or a quadrature of one. A study that gives no answer is counted against the procedure.
 
-    model_averaging_study.py ROOT --mode smoke|full [--binary PATH] [--output DIR] [--check]
+    model_averaging_study.py ROOT --mode smoke|full [--binary PATH] [--output DIR] [--check | --render]
 """
 import argparse
 import hashlib
@@ -437,7 +437,7 @@ def render(report):
               f"{SCHEDULES['sparse'][0]} and {len(SCHEDULES['sparse'][1])}. The candidates are linear, Emax and "
               f"sigmoid (exponent {HILL:g}). The target is the smallest of {len(SCENARIOS)} doses whose effect above "
               f"placebo, averaged over {HORIZON:g} h, is {THRESHOLD:g} or more. RMSE and coverage (of the 90% "
-              "intervals) are over those doses.", "",
+              "intervals) are over those doses in the studies a procedure answered.", "",
               "| truth | design | true shape | procedure | answered | right dose | dose too low | RMSE | coverage |",
               "|---|---|---|---|---|---|---|---|---|"]
     for row in report["scores"]["dose"]:
@@ -461,6 +461,9 @@ def render(report):
               f"Fits that ended in an error: {failures['fits']} of {failures['fits_planned']}. Fits that gave a result "
               f"the averaging would not use: {failures['ineligible']}. AIC averages renormalized over the survivors: "
               f"{failures['survivors']}.", "",
+              "The procedures do not turn away the same fits. The first four need a converged fit with no variance at "
+              "its boundary and no other finding; bootstrap selection chooses among the refits that converged. It "
+              "therefore answers more of the sparse studies, and part of its lead there is that count.", "",
               "These are two simulated settings. They say nothing of a dose-response or a crossover unlike them, and "
               "no agreement with NONMEM or PsN is claimed.", "", f"Run it with `just {RECIPE}`.", ""]
     return "\n".join(lines)
@@ -476,7 +479,9 @@ def draw(report, path):
 
     def bar(axis, x, p, i, label):
         if p["share"] is not None:
-            axis.errorbar(x, 100 * p["share"], yerr=[[100 * (p["share"] - p["low"])], [100 * (p["high"] - p["share"])]],
+            # At a share of 0 or 1 the interval's end is the share itself, up to rounding on either side.
+            lengths = [[100 * max(p["share"] - p["low"], 0.0)], [100 * max(p["high"] - p["share"], 0.0)]]
+            axis.errorbar(x, 100 * p["share"], yerr=lengths,
                           fmt="o", color=colors[i], ms=6, lw=1.6, label=label)
 
     for k, row in enumerate(rows):
@@ -503,6 +508,11 @@ def draw(report, path):
     plt.close(fig)
 
 
+def write_page(report, folder, page, mode):
+    draw(report, evidence_tier.asset_path(folder / "assets", "dose-and-equivalence", "png", mode))
+    page.write_bytes(evidence_tier._stamped(render(report), mode).encode())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("root", type=Path)
@@ -510,6 +520,7 @@ def main():
     parser.add_argument("--binary", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--check", action="store_true", help="the page is what the report renders")
+    parser.add_argument("--render", action="store_true", help="draw the page and figure from the report there is")
     options = parser.parse_args()
     folder = (options.output or options.root / LAYER).resolve()
     mode = options.mode
@@ -517,6 +528,9 @@ def main():
     if options.check:
         if page.read_text() != evidence_tier._stamped(render(json.loads(path.read_text())), mode):
             sys.exit(f"{page} is not what its report renders")
+        return
+    if options.render:
+        write_page(json.loads(path.read_text()), folder, page, mode)
         return
     binary = (options.binary or options.root / "target/release/mantra").resolve()
     settings = SETTINGS[mode]
@@ -562,8 +576,7 @@ def main():
         "studies": studies, **evidence_provenance.provenance(options.root)}
     path.parent.mkdir(parents=True, exist_ok=True)
     write(path, report)
-    draw(report, evidence_tier.asset_path(folder / "assets", "dose-and-equivalence", "png", mode))
-    page.write_bytes(evidence_tier._stamped(render(report), mode).encode())
+    write_page(report, folder, page, mode)
 
 
 if __name__ == "__main__":

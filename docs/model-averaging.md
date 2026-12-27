@@ -95,5 +95,22 @@ selection. MANTRA differs from them in four ways:
 
 Bayesian model averaging, stacking and weights that vary with the scenario are not implemented.
 
+## What a study shows
+
+[`validation/model_averaging`](../validation/model_averaging/README.md) puts 600 simulated studies
+through every procedure: a dose choice with the true shape in the candidate set and left out of it,
+and a 2x2 bioequivalence crossover.
+
+- **With the true shape in the set, AIC weights did about as well as the lowest-AIC model alone**
+  (56% against 57%, 30% against 29%, 85% against 84% and 59% against 61% of studies chose the right
+  dose), and bootstrap selection about as well as both. The intervals overlap everywhere, so the
+  study does not rank them.
+- **Equal weights did worse there**: 1% against 57% in one design. A model the data reject keeps a
+  third of the weight.
+- **No procedure made up for a missing shape.** With the true one left out, the 90% intervals
+  covered the true effect 22% to 49% of the time, whatever the weights.
+- **Bioequivalence**: 5% to 7% of studies were accepted at the limit (nominal 5%; 100 studies, so
+  the intervals reach 11% to 14%) and 96% to 100% well inside it, and the procedures hardly differed.
+
 Results are the same bits at any thread count. The oracles are `mantra-reference`'s
 `model_averaging.rs`; `crates/mantra-averaging/tests/` holds the checks.
