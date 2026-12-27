@@ -17,15 +17,15 @@
      "observed": [
       {
        "probability": 0.05,
-       "value": 10.47438233327004
+       "value": 10.474382333270045
       },
       {
        "probability": 0.5,
-       "value": 23.940354240157696
+       "value": 23.940354240157724
       },
       {
        "probability": 0.95,
-       "value": 55.74137045375765
+       "value": 55.741370453757696
       }
      ],
      "observed_censored": 0,
@@ -34,24 +34,24 @@
      "simulated": [
       {
        "defined_replicates": 200,
-       "lower": 8.613724486169719,
-       "median": 12.042390864311741,
+       "lower": 8.613724486169843,
+       "median": 12.042390864311905,
        "probability": 0.05,
-       "upper": 15.818728909240633
+       "upper": 15.818728909240825
       },
       {
        "defined_replicates": 200,
-       "lower": 21.88547699019229,
-       "median": 26.793272583898755,
+       "lower": 21.885476990192583,
+       "median": 26.793272583899004,
        "probability": 0.5,
-       "upper": 31.642137070027314
+       "upper": 31.642137070027662
       },
       {
        "defined_replicates": 200,
-       "lower": 43.32574022934908,
-       "median": 52.96049862096908,
+       "lower": 43.325740229349435,
+       "median": 52.96049862096938,
        "probability": 0.95,
-       "upper": 67.50134436156064
+       "upper": 67.50134436156101
       }
      ],
      "simulated_absent": 0,
@@ -64,15 +64,15 @@
      "observed": [
       {
        "probability": 0.05,
-       "value": 10.22335412677204
+       "value": 10.223354126772048
       },
       {
        "probability": 0.5,
-       "value": 20.299119204567894
+       "value": 20.29911920456791
       },
       {
        "probability": 0.95,
-       "value": 29.461486190810625
+       "value": 29.461486190810675
       }
      ],
      "observed_censored": 0,
@@ -81,24 +81,24 @@
      "simulated": [
       {
        "defined_replicates": 200,
-       "lower": 7.682820099670504,
-       "median": 10.228003828789532,
+       "lower": 7.682820099670616,
+       "median": 10.228003828789674,
        "probability": 0.05,
-       "upper": 13.036453077979855
+       "upper": 13.036453077979992
       },
       {
        "defined_replicates": 200,
-       "lower": 16.959188952990907,
-       "median": 19.4763652087161,
+       "lower": 16.959188952991077,
+       "median": 19.476365208716274,
        "probability": 0.5,
-       "upper": 21.836715714864006
+       "upper": 21.83671571486423
       },
       {
        "defined_replicates": 200,
-       "lower": 26.349189412857452,
-       "median": 29.735398317011942,
+       "lower": 26.349189412857644,
+       "median": 29.73539831701215,
        "probability": 0.95,
-       "upper": 33.5589393644306
+       "upper": 33.55893936443079
       }
      ],
      "simulated_absent": 0,
@@ -111,15 +111,15 @@
      "observed": [
       {
        "probability": 0.05,
-       "value": 7.885716170100799
+       "value": 7.8857161701008325
       },
       {
        "probability": 0.5,
-       "value": 12.112010992800894
+       "value": 12.112010992800913
       },
       {
        "probability": 0.95,
-       "value": 17.43132244220945
+       "value": 17.431322442209346
       }
      ],
      "observed_censored": 0,
@@ -128,24 +128,24 @@
      "simulated": [
       {
        "defined_replicates": 200,
-       "lower": 6.13067362748258,
-       "median": 7.584042744965311,
+       "lower": 6.130673627482634,
+       "median": 7.584042744965421,
        "probability": 0.05,
-       "upper": 9.110621810228816
+       "upper": 9.110621810228963
       },
       {
        "defined_replicates": 200,
-       "lower": 11.162325660862514,
-       "median": 12.551104005453736,
+       "lower": 11.162325660862646,
+       "median": 12.551104005453858,
        "probability": 0.5,
-       "upper": 13.815066476833584
+       "upper": 13.815066476833747
       },
       {
        "defined_replicates": 200,
-       "lower": 16.133810167058314,
-       "median": 18.124766750098658,
+       "lower": 16.133810167058467,
+       "median": 18.124766750098832,
        "probability": 0.95,
-       "upper": 20.253574177273524
+       "upper": 20.25357417727369
       }
      ],
      "simulated_absent": 0,
@@ -158,15 +158,15 @@
      "observed": [
       {
        "probability": 0.05,
-       "value": 4.063366059032824
+       "value": 4.06336605903286
       },
       {
        "probability": 0.5,
-       "value": 7.985321613962611
+       "value": 7.985321613962709
       },
       {
        "probability": 0.95,
-       "value": 11.979953627029145
+       "value": 11.979953627029143
       }
      ],
      "observed_censored": 0,
@@ -175,24 +175,24 @@
      "simulated": [
       {
        "defined_replicates": 200,
-       "lower": 3.034847013235602,
-       "median": 4.3565407738921245,
+       "lower": 3.034847013235643,
+       "median": 4.356540773892224,
        "probability": 0.05,
-       "upper": 5.343935079673886
+       "upper": 5.343935079673954
       },
       {
        "defined_replicates": 200,
-       "lower": 6.868226327643973,
-       "median": 7.903726684562519,
+       "lower": 6.8682263276440745,
+       "median": 7.903726684562647,
        "probability": 0.5,
-       "upper": 8.773296973298725
+       "upper": 8.773296973298825
       },
       {
        "defined_replicates": 200,
-       "lower": 10.712261737410069,
-       "median": 12.242662756210791,
+       "lower": 10.712261737410236,
+       "median": 12.24266275621099,
        "probability": 0.95,
-       "upper": 14.50571533587774
+       "upper": 14.505715335877925
       }
      ],
      "simulated_absent": 0,
@@ -211,15 +211,15 @@
      "observed": [
       {
        "probability": 0.05,
-       "value": 1.6984205519868667
+       "value": 1.6984205519868527
       },
       {
        "probability": 0.5,
-       "value": 4.805511512164431
+       "value": 4.80551151216441
       },
       {
        "probability": 0.95,
-       "value": 7.503728350563744
+       "value": 7.503728350563501
       }
      ],
      "observed_censored": 1,
@@ -228,24 +228,24 @@
      "simulated": [
       {
        "defined_replicates": 193,
-       "lower": 1.2483347763494022,
-       "median": 1.9627366324843134,
+       "lower": 1.248334776349409,
+       "median": 1.9627366324843385,
        "probability": 0.05,
-       "upper": 2.7309809282505073
+       "upper": 2.7309809282505504
       },
       {
        "defined_replicates": 200,
-       "lower": 3.8606918763740707,
-       "median": 4.600545230309144,
+       "lower": 3.8606918763741165,
+       "median": 4.6005452303091765,
        "probability": 0.5,
-       "upper": 5.347174192058444
+       "upper": 5.347174192058475
       },
       {
        "defined_replicates": 200,
-       "lower": 6.752489248550485,
-       "median": 8.424647027939137,
+       "lower": 6.7524892485504875,
+       "median": 8.424647027939164,
        "probability": 0.95,
-       "upper": 10.721519441352186
+       "upper": 10.721519441352198
       }
      ],
      "simulated_absent": 0,
@@ -264,15 +264,15 @@
      "observed": [
       {
        "probability": 0.05,
-       "value": 1.0972740971053303
+       "value": 1.0972740971053125
       },
       {
        "probability": 0.5,
-       "value": 2.9818167953214436
+       "value": 2.9818167953215307
       },
       {
        "probability": 0.95,
-       "value": 6.15575576956727
+       "value": 6.155755769567204
       }
      ],
      "observed_censored": 0,
@@ -281,24 +281,24 @@
      "simulated": [
       {
        "defined_replicates": 108,
-       "lower": 0.6602356110162508,
-       "median": 1.0703093337348015,
+       "lower": 0.6602356110162979,
+       "median": 1.0703093337348397,
        "probability": 0.05,
-       "upper": 1.58603854045039
+       "upper": 1.5860385404504365
       },
       {
        "defined_replicates": 200,
-       "lower": 2.2911178151735117,
-       "median": 2.9445851834429244,
+       "lower": 2.2911178151735823,
+       "median": 2.9445851834430434,
        "probability": 0.5,
-       "upper": 3.531029691864888
+       "upper": 3.5310296918650095
       },
       {
        "defined_replicates": 200,
-       "lower": 4.89954320222941,
-       "median": 6.418269579300628,
+       "lower": 4.899543202229537,
+       "median": 6.418269579300825,
        "probability": 0.95,
-       "upper": 8.379560171814328
+       "upper": 8.379560171814521
       }
      ],
      "simulated_absent": 0,
@@ -321,11 +321,11 @@
       },
       {
        "probability": 0.5,
-       "value": 2.0652768076705597
+       "value": 2.0652768076705676
       },
       {
        "probability": 0.95,
-       "value": 4.922441720514397
+       "value": 4.922441720514247
       }
      ],
      "observed_censored": 5,
@@ -334,24 +334,24 @@
      "simulated": [
       {
        "defined_replicates": 24,
-       "lower": 0.49748455294679933,
-       "median": 0.7186339112174045,
+       "lower": 0.4974845529468112,
+       "median": 0.7186339112174137,
        "probability": 0.05,
-       "upper": 1.1057428407413343
+       "upper": 1.1057428407413377
       },
       {
        "defined_replicates": 200,
-       "lower": 1.54980347286211,
-       "median": 1.9655211365713514,
+       "lower": 1.5498034728621293,
+       "median": 1.9655211365713607,
        "probability": 0.5,
-       "upper": 2.4116579325495286
+       "upper": 2.411657932549543
       },
       {
        "defined_replicates": 200,
-       "lower": 3.734331640396779,
-       "median": 5.050832739440399,
+       "lower": 3.7343316403967997,
+       "median": 5.05083273944043,
        "probability": 0.95,
-       "upper": 7.27713843900098
+       "upper": 7.27713843900095
       }
      ],
      "simulated_absent": 0,
@@ -374,11 +374,11 @@
       },
       {
        "probability": 0.5,
-       "value": 0.7764184066537398
+       "value": 0.7764184066537377
       },
       {
        "probability": 0.95,
-       "value": 3.658275555979786
+       "value": 3.6582755559796407
       }
      ],
      "observed_censored": 10,
@@ -391,17 +391,17 @@
       },
       {
        "defined_replicates": 197,
-       "lower": 0.4764932347258132,
-       "median": 0.8503000009158422,
+       "lower": 0.47649323472581573,
+       "median": 0.8503000009158386,
        "probability": 0.5,
-       "upper": 1.22138833274805
+       "upper": 1.2213883327480635
       },
       {
        "defined_replicates": 200,
-       "lower": 2.228131321318964,
-       "median": 3.4979001312268263,
+       "lower": 2.2281313213188585,
+       "median": 3.497900131226867,
        "probability": 0.95,
-       "upper": 5.4535828314635
+       "upper": 5.453582831463554
       }
      ],
      "simulated_absent": 0,
