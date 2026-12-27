@@ -2109,6 +2109,33 @@
       "constant_terms": 0
     },
     {
+      "path": "validation/nlme_model_reduction/fixtures/eta_squared.model.json",
+      "model": "eta-squared",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/nlme_model_reduction/fixtures/linear_mixed.model.json",
+      "model": "linear-mixed",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/nlme_model_reduction/fixtures/two_compartment.model.json",
+      "model": "two-compartment-iv",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 4,
+      "constant_terms": 0
+    },
+    {
       "path": "validation/observed_lag_likelihoods/fixtures/seizure_clustering.model.json",
       "model": "weekly-seizure-clustering-fixture",
       "compartments": 1,

@@ -604,8 +604,8 @@ account for (asserted at 20 objective units).
 | model | objective | vs complex | iterations | converged |
 |---|---:|---:|---:|---|
 | complex (transit + released depot) | -559.75 | — | 44 | yes |
-| control (a): first-order in place of transit | -72.31 | +487.44 | 102 | yes |
-| control (b): late share enters its depot at once | -404.10 | +155.65 | 152 | yes |
+| control (a): first-order in place of transit | -72.31 | +487.44 | 97 | yes |
+| control (b): late share enters its depot at once | -404.10 | +155.65 | 148 | yes |
 <!-- complex-controls:end -->
 
 ![Complex administration: the two shares of one dose against both oracles, and the controls](assets/complex-administration.png)

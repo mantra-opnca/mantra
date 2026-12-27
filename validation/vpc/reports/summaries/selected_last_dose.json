@@ -86,23 +86,23 @@
           "simulated": [
             {
               "probability": 0.05,
-              "median": 1.787009890596102,
-              "lower": 1.5513943428570252,
-              "upper": 2.0071256023120148,
+              "median": 1.787009890596093,
+              "lower": 1.5513943428570356,
+              "upper": 2.0071256023120023,
               "defined_replicates": 200
             },
             {
               "probability": 0.5,
-              "median": 2.4983447592322503,
-              "lower": 2.281235354106945,
-              "upper": 2.726595143278638,
+              "median": 2.4983447592322485,
+              "lower": 2.2812353541069417,
+              "upper": 2.7265951432786357,
               "defined_replicates": 200
             },
             {
               "probability": 0.95,
-              "median": 3.5246055971252903,
-              "lower": 3.0727481694001155,
-              "upper": 4.149196696381017,
+              "median": 3.5246055971252876,
+              "lower": 3.0727481694001546,
+              "upper": 4.149196696381014,
               "defined_replicates": 200
             }
           ],
@@ -133,23 +133,23 @@
           "simulated": [
             {
               "probability": 0.05,
-              "median": 2.6022464273699475,
-              "lower": 2.3067111031746776,
-              "upper": 2.8916502538702975,
+              "median": 2.6022464273699484,
+              "lower": 2.3067111031746768,
+              "upper": 2.8916502538702855,
               "defined_replicates": 200
             },
             {
               "probability": 0.5,
-              "median": 3.46112182492273,
-              "lower": 3.183504868230239,
-              "upper": 3.763113787905624,
+              "median": 3.461121824922719,
+              "lower": 3.1835048682302407,
+              "upper": 3.763113787905653,
               "defined_replicates": 200
             },
             {
               "probability": 0.95,
-              "median": 4.633220336660282,
-              "lower": 4.099042818380819,
-              "upper": 5.239231100532393,
+              "median": 4.633220336660284,
+              "lower": 4.099042818380845,
+              "upper": 5.239231100532417,
               "defined_replicates": 200
             }
           ],
@@ -180,23 +180,23 @@
           "simulated": [
             {
               "probability": 0.05,
-              "median": 2.9167418430890395,
-              "lower": 2.6156003839893534,
-              "upper": 3.199712143362279,
+              "median": 2.9167418430890377,
+              "lower": 2.61560038398937,
+              "upper": 3.199712143362287,
               "defined_replicates": 200
             },
             {
               "probability": 0.5,
-              "median": 3.7044759767887774,
-              "lower": 3.4577125525667314,
-              "upper": 3.9627393752395177,
+              "median": 3.7044759767887783,
+              "lower": 3.457712552566725,
+              "upper": 3.962739375239523,
               "defined_replicates": 200
             },
             {
               "probability": 0.95,
-              "median": 4.6832035923017585,
-              "lower": 4.268385295778023,
-              "upper": 5.197032238965359,
+              "median": 4.683203592301776,
+              "lower": 4.268385295778033,
+              "upper": 5.197032238965339,
               "defined_replicates": 200
             }
           ],
@@ -227,23 +227,23 @@
           "simulated": [
             {
               "probability": 0.05,
-              "median": 2.028130794080732,
-              "lower": 1.7774022914602066,
-              "upper": 2.267756545063281,
+              "median": 2.0281307940807407,
+              "lower": 1.777402291460214,
+              "upper": 2.2677565450632895,
               "defined_replicates": 200
             },
             {
               "probability": 0.5,
-              "median": 2.707424672384549,
-              "lower": 2.50923359517111,
-              "upper": 2.9129271873101277,
+              "median": 2.7074246723845583,
+              "lower": 2.509233595171119,
+              "upper": 2.9129271873101295,
               "defined_replicates": 200
             },
             {
               "probability": 0.95,
-              "median": 3.5351612079558477,
-              "lower": 3.2216258112609,
-              "upper": 3.905153648637859,
+              "median": 3.5351612079558397,
+              "lower": 3.221625811260893,
+              "upper": 3.9051536486378557,
               "defined_replicates": 200
             }
           ],
@@ -274,23 +274,23 @@
           "simulated": [
             {
               "probability": 0.05,
-              "median": 0.24764109823311423,
-              "lower": 0.13553853509973784,
-              "upper": 0.3673955713279465,
+              "median": 0.24764109823311511,
+              "lower": 0.13553853509973682,
+              "upper": 0.36739557132794914,
               "defined_replicates": 200
             },
             {
               "probability": 0.5,
-              "median": 0.8746205439994106,
-              "lower": 0.7303760131978881,
-              "upper": 1.0255353822766762,
+              "median": 0.8746205439994184,
+              "lower": 0.7303760131978915,
+              "upper": 1.025535382276686,
               "defined_replicates": 200
             },
             {
               "probability": 0.95,
-              "median": 1.780378599406047,
-              "lower": 1.5900230770522215,
-              "upper": 2.081170035649541,
+              "median": 1.7803785994060584,
+              "lower": 1.5900230770522303,
+              "upper": 2.08117003564955,
               "defined_replicates": 200
             }
           ],
@@ -1349,8 +1349,8 @@
   ],
   "sources": {
     "events_fingerprint": "b4df815637d5f96baa5d4c2edad5b3b04df38ba2fc7997d173fb5b5b017698cd",
-    "fitted_estimates": "sha256:0c5cb366855b4ddf70ffeede0e0e1b7c7c903aa390ed1d8258b7afbaa1c5d967",
-    "model_hash": "d5e95d38b70f585c5a16bd4e8b7081449552719d0d1e2905f3c65b29961441ca",
+    "fitted_estimates": "sha256:92c33764537a30d0662f72964307af4a7bf3f5df47038abee06f6b08dca6015b",
+    "model_hash": "3bea8f0df958bf79522cf1146672f9940ed339c86bc824942f7987326e62f40c",
     "simulation_seed": "89"
   }
 }

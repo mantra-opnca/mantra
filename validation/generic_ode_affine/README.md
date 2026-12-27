@@ -55,11 +55,11 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 <!-- generated:affine-survey-summary:begin -->
 | verdict | packages |
 |:--|--:|
-| affine | 35 |
-| affine, with constant input | 43 |
+| affine | 36 |
+| affine, with constant input | 45 |
 | not affine | 92 |
 | does not compile | 3 |
-| **total** | 173 |
+| **total** | 176 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -224,6 +224,9 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/model_reduction/fixtures/pkpd_emax.model.json` | 1 | affine | 1 rates, 0 constant terms |
 | `validation/model_reduction/fixtures/pkpd_linear.model.json` | 1 | affine | 1 rates, 0 constant terms |
 | `validation/model_reduction/fixtures/sum_of_exponentials.model.json` | 2 | affine | 2 rates, 0 constant terms |
+| `validation/nlme_model_reduction/fixtures/eta_squared.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
+| `validation/nlme_model_reduction/fixtures/linear_mixed.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
+| `validation/nlme_model_reduction/fixtures/two_compartment.model.json` | 2 | affine | 4 rates, 0 constant terms |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering_no_clustering.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/pmx_coveval/transforms/strm_3_statm_2_covm_3_clint_pooled_covs_unchanged.model.json` | 3 | not affine | state in a denominator in dCentral/dt |

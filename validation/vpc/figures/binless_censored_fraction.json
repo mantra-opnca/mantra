@@ -407,7 +407,7 @@
     ]
   },
   "provenance": {
-    "model_semantic_hash": "ec6d74c918c1505b6f3dd6454b7e32597a16516a773dbabe06310aa43c523d16",
+    "model_semantic_hash": "602245bc3ef2476ed72a62977f3297d764a38fa2d735aecfe0a8381db5efa62e",
     "events_fingerprint": "12c4beb5afd2098099058e5879af3a29944ba98e0fcd18cbf07e61a716e42e99",
     "request_digest": "sha256:f2de2ee6be286ae37947ded0991f4c3cdbcadd1d3aa5a46a02f1f045110f2d80",
     "builder": {
@@ -418,7 +418,7 @@
     "sources": [
       {
         "kind": "vpc_summary",
-        "digest": "sha256:a4dbc979204b611383f2e7dbf29d38ef7fd79a4566527746270135ec3058b733"
+        "digest": "sha256:09823d40596570d6b5c2b8cec6285f9baa867837db6b43263aa57467cab04500"
       }
     ]
   }

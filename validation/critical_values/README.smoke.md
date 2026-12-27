@@ -90,7 +90,7 @@
 <!-- control:start -->
 | pairs compared | pairs not compared | largest relative difference of a statistic |
 |---:|---:|---:|
-| 8 | 0 | 6.8e-12 |
+| 8 | 0 | 9.8e-12 |
 <!-- control:end -->
 
 <!-- cost:start -->

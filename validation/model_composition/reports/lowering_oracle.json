@@ -3133,6 +3133,136 @@
         "depot"
       ],
       "concentration_output": "central_concentration",
+      "fixture": "validation/mmf/fixtures/final.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": -2.355433023702357,
+        "generic_ode": -2.3554330237023304,
+        "relative_gap": 7.940957963632215e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 1.5015973675074903e-14,
+        "gradient": 2.075298111811942e-14,
+        "hessian": 1.901715058347163e-14,
+        "prediction": 1.9650013377072593e-15
+      },
+      "smallest_prediction_at_modes": 0.12081065503004744,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/mmf/fixtures/fixed_absorption.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": -4.30641586128789,
+        "generic_ode": -4.306415861287903,
+        "relative_gap": 2.3432950226377128e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 2.384193437670126e-14,
+        "gradient": 2.48939455020972e-14,
+        "hessian": 2.0127285602328668e-14,
+        "prediction": 1.7620293449471839e-15
+      },
+      "smallest_prediction_at_modes": 0.12318880810084736,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/mmf/fixtures/truth.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": -1.154523709251543,
+        "generic_ode": -1.1545237092514986,
+        "relative_gap": 2.061194350951627e-14
+      },
+      "max_relative_gap": {
+        "conditional_nll": 4.657122200977804e-15,
+        "gradient": 5.566953460153708e-15,
+        "hessian": 1.1782050556634986e-14,
+        "prediction": 5.390667835745824e-16
+      },
+      "smallest_prediction_at_modes": 0.22983061583121753,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/model_averaging/fixtures/fixed_absorption.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": -5.0042216226841605,
+        "generic_ode": -5.004221622684231,
+        "relative_gap": 1.1686126789727264e-14
+      },
+      "max_relative_gap": {
+        "conditional_nll": 4.719448069235939e-15,
+        "gradient": 4.579649042900145e-15,
+        "hessian": 7.346390508196045e-15,
+        "prediction": 9.03494697848491e-16
+      },
+      "smallest_prediction_at_modes": 0.21834250302868005,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/model_averaging/fixtures/variable_absorption.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": -2.4398059136015844,
+        "generic_ode": -2.439805913601572,
+        "relative_gap": 3.614883568469258e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 1.1916166667982294e-15,
+        "gradient": 1.7285655165195623e-15,
+        "hessian": 2.4218308995168996e-15,
+        "prediction": 6.407123902125105e-16
+      },
+      "smallest_prediction_at_modes": 0.21984527454717892,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/model_composition/fixtures/pk_autoinduction.model.json",
       "kind": "one_compartment_linear",
       "reason": "validation error: unresolved fixed parameter or covariate ENZ",

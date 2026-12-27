@@ -1382,6 +1382,24 @@
     "p90_of_the_pooled_values": 9.31755646777213,
     "pooled_median_differs": true
   },
+  "calibration": {
+    "first_seed": 100001,
+    "datasets": 100,
+    "interval": 0.9,
+    "statistics": {
+      "truth": 1300,
+      "control": 1300
+    },
+    "outside_interval": {
+      "truth": 94,
+      "control": 802
+    },
+    "mean_share_outside": {
+      "truth": 0.07230769230769231,
+      "control": 0.6169230769230769
+    },
+    "datasets_at_or_above_the_observed": 1
+  },
   "refusals": [
     {
       "case": "a comparison of an indicator",
@@ -1482,6 +1500,6 @@
       "phrase_found": true
     }
   ],
-  "head": "b3a1dcf72946a81e9d983d57b3af16b15a7a753e",
+  "head": "73ecdf75dbbabca3ad370c1b90cd958548540463",
   "working_tree_dirty": true
 }

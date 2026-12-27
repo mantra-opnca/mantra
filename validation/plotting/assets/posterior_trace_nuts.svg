@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">Posterior draws of exp(log_CL) by chain · nuts</title>
+  <desc id="figure-desc">Posterior draws of exp(log_CL) by chain · nuts. analysis posterior_trace. x: Retained draw; y: Clearance (L/h). layers: retained draws (estimate, line, 200 rows). notes: NOT QUALIFIED: R-hat of log_CL is 1.0283, above 1.01; bulk ESS of log_CL is 71.9, below 200 (100 per chain); tail ESS of log_CL is 48.8, below 200 (100 per chain); 21 reasons not of this coordinate, in the result; diagnostics of log_CL (the sampler&#39;s coordinate, not its exponential): split R-hat 1.028, bulk ESS 72, tail ESS 49, of 200 draws; 2 chains; 100 warm-up draws per chain are not drawn</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:b2d643881f1891dcecc6c35d6aa399e5c30c51d0e1338d403dadef29207fb6fc","figure_id":null,"footer":"Posterior draws of exp(log_CL) by chain · nuts [posterior_trace] · BayesianJointContinuous","notes":["NOT QUALIFIED: R-hat of log_CL is 1.0283, above 1.01; bulk ESS of log_CL is 71.9, below 200 (100 per chain); tail ESS of log_CL is 48.8, below 200 (100 per chain); 21 reasons not of this coordinate, in the result","diagnostics of log_CL (the sampler's coordinate, not its exponential): split R-hat 1.028, bulk ESS 72, tail ESS 49, of 200 draws","2 chains; 100 warm-up draws per chain are not drawn"],"provenance":{"builder":{"name":"mantra-plot::posterior_trace","version":"0.1.0"},"objective":"BayesianJointContinuous","sources":[{"digest":"sha256:4fa6566eef399f3aeb1f313cfb9b5c5bc820ef87d5efa52989e12841a2f2d96a","kind":"fit_stage_result"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="56.7" y="41" width="565.02" height="310.6"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">Posterior draws of exp(log_CL) by chain · nuts</text>
+  <g id="panel-all" class="panel">
+    <rect x="56.7" y="41" width="565.02" height="310.6" fill="#FFFFFF"/>
+    <path d="M77.19 41 L77.19 351.6 M129.08 41 L129.08 351.6 M180.96 41 L180.96 351.6 M232.85 41 L232.85 351.6 M284.73 41 L284.73 351.6 M336.61 41 L336.61 351.6 M388.5 41 L388.5 351.6 M440.38 41 L440.38 351.6 M492.27 41 L492.27 351.6 M544.15 41 L544.15 351.6 M596.03 41 L596.03 351.6 M56.7 351.6 L621.72 351.6 M56.7 317.09 L621.72 317.09 M56.7 282.58 L621.72 282.58 M56.7 248.07 L621.72 248.07 M56.7 213.56 L621.72 213.56 M56.7 179.04 L621.72 179.04 M56.7 144.53 L621.72 144.53 M56.7 110.02 L621.72 110.02 M56.7 75.51 L621.72 75.51 M56.7 41 L621.72 41" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-draws-all" class="layer role-estimate" data-layer="draws" data-table="draws">
+        <title>retained draws</title>
+        <path d="M82.38 208.68 L87.57 214.56 L92.76 282.62 L97.95 275.18 L103.13 289.48 L108.32 249.83 L113.51 260.57 L118.7 296.31 L123.89 301.19 L129.08 306.6 L134.27 158.41 L139.45 177.66 L144.64 296.35 L149.83 300.56 L155.02 232.66 L160.21 231.34 L165.4 251.93 L170.58 243.68 L175.77 234.71 L180.96 242.13 L186.15 150.53 L191.34 238.07 L196.53 265.46 L201.71 261.99 L206.9 260.33 L212.09 255.49 L217.28 268.28 L222.47 224.42 L227.66 250.34 L232.85 258.08 L238.03 253.64 L243.22 248.78 L248.41 245.75 L253.6 246.54 L258.79 216.68 L263.98 208.82 L269.16 215.39 L274.35 218.79 L279.54 219.4 L284.73 228.81 L289.92 229 L295.11 227.1 L300.29 271.53 L305.48 278.1 L310.67 298.1 L315.86 304.85 L321.05 300.37 L326.24 310.3 L331.43 314.38 L336.61 258.17 L341.8 289.72 L346.99 212.33 L352.18 153.56 L357.37 204.73 L362.56 214.91 L367.74 264.12 L372.93 245.9 L378.12 253.28 L383.31 258.7 L388.5 271.8 L393.69 266.62 L398.87 267.68 L404.06 262.11 L409.25 237.82 L414.44 253.84 L419.63 256.9 L424.82 250.63 L430 208.3 L435.19 259.53 L440.38 262.14 L445.57 262.06 L450.76 241.36 L455.95 240.55 L461.14 212.31 L466.32 213.41 L471.51 244.22 L476.7 273.29 L481.89 233.66 L487.08 220.52 L492.27 247.09 L497.45 221.2 L502.64 263.26 L507.83 239.53 L513.02 272.84 L518.21 270.63 L523.4 250.07 L528.58 244.8 L533.77 247.19 L538.96 240.21 L544.15 243.82 L549.34 239.4 L554.53 217.46 L559.72 241.89 L564.9 266.22 L570.09 263.33 L575.28 263.66 L580.47 266.68 L585.66 253.8 L590.85 271.46 L596.03 276.01" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M82.38 217.88 L87.57 214.26 L92.76 257.9 L97.95 287.56 L103.13 186.69 L108.32 208.21 L113.51 217.14 L118.7 203.46 L123.89 258.65 L129.08 257.25 L134.27 254.31 L139.45 241.74 L144.64 250.98 L149.83 270.97 L155.02 258.54 L160.21 265.99 L165.4 243.68 L170.58 229.92 L175.77 209.21 L180.96 221.31 L186.15 228.25 L191.34 235.21 L196.53 196.66 L201.71 147.29 L206.9 257.18 L212.09 230 L217.28 234.97 L222.47 225.13 L227.66 213.27 L232.85 232.79 L238.03 223.26 L243.22 255.35 L248.41 264.36 L253.6 270.81 L258.79 249.55 L263.98 230.12 L269.16 278.7 L274.35 264.86 L279.54 257.21 L284.73 266.77 L289.92 259.46 L295.11 261.63 L300.29 248.98 L305.48 247.37 L310.67 246.37 L315.86 260.56 L321.05 240.54 L326.24 250.04 L331.43 252.81 L336.61 257.72 L341.8 230.4 L346.99 305.45 L352.18 307.8 L357.37 334.05 L362.56 292.4 L367.74 301.56 L372.93 289.17 L378.12 307.67 L383.31 201.75 L388.5 229.77 L393.69 209.61 L398.87 234.71 L404.06 240.99 L409.25 242.26 L414.44 232.73 L419.63 213.67 L424.82 216.59 L430 293.86 L435.19 284.3 L440.38 272.82 L445.57 272.58 L450.76 300.14 L455.95 252.41 L461.14 255.28 L466.32 247.24 L471.51 238.39 L476.7 233.45 L481.89 232.52 L487.08 192.16 L492.27 193.31 L497.45 181.37 L502.64 272.66 L507.83 284.98 L513.02 207.53 L518.21 241.99 L523.4 253.69 L528.58 245.89 L533.77 240.94 L538.96 247.93 L544.15 266.73 L549.34 268.81 L554.53 271.76 L559.72 223.41 L564.9 241.14 L570.09 262.13 L575.28 232.83 L580.47 234.82 L585.66 214.83 L590.85 154.53 L596.03 269.64" fill="none" stroke="#D55E00" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+    </g>
+    <path d="M56.7 41 L56.7 351.6 L621.72 351.6" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="77.19" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="129.08" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">10</text>
+    <text x="180.96" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">20</text>
+    <text x="232.85" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">30</text>
+    <text x="284.73" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">40</text>
+    <text x="336.61" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">50</text>
+    <text x="388.5" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">60</text>
+    <text x="440.38" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">70</text>
+    <text x="492.27" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">80</text>
+    <text x="544.15" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">90</text>
+    <text x="596.03" y="366.35" font-size="10.5" fill="#1A1A1A" text-anchor="middle">100</text>
+    <text x="49.7" y="355.01" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.5</text>
+    <text x="49.7" y="320.5" font-size="10.5" fill="#1A1A1A" text-anchor="end">3.0</text>
+    <text x="49.7" y="285.99" font-size="10.5" fill="#1A1A1A" text-anchor="end">3.5</text>
+    <text x="49.7" y="251.48" font-size="10.5" fill="#1A1A1A" text-anchor="end">4.0</text>
+    <text x="49.7" y="216.97" font-size="10.5" fill="#1A1A1A" text-anchor="end">4.5</text>
+    <text x="49.7" y="182.46" font-size="10.5" fill="#1A1A1A" text-anchor="end">5.0</text>
+    <text x="49.7" y="147.94" font-size="10.5" fill="#1A1A1A" text-anchor="end">5.5</text>
+    <text x="49.7" y="113.43" font-size="10.5" fill="#1A1A1A" text-anchor="end">6.0</text>
+    <text x="49.7" y="78.92" font-size="10.5" fill="#1A1A1A" text-anchor="end">6.5</text>
+    <text x="49.7" y="44.41" font-size="10.5" fill="#1A1A1A" text-anchor="end">7.0</text>
+    <path d="M77.19 351.6 L77.19 355.6 M129.08 351.6 L129.08 355.6 M180.96 351.6 L180.96 355.6 M232.85 351.6 L232.85 355.6 M284.73 351.6 L284.73 355.6 M336.61 351.6 L336.61 355.6 M388.5 351.6 L388.5 355.6 M440.38 351.6 L440.38 355.6 M492.27 351.6 L492.27 355.6 M544.15 351.6 L544.15 355.6 M596.03 351.6 L596.03 355.6 M52.7 351.6 L56.7 351.6 M52.7 317.09 L56.7 317.09 M52.7 282.58 L56.7 282.58 M52.7 248.07 L56.7 248.07 M52.7 213.56 L56.7 213.56 M52.7 179.04 L56.7 179.04 M52.7 144.53 L56.7 144.53 M52.7 110.02 L56.7 110.02 M52.7 75.51 L56.7 75.51 M52.7 41 L56.7 41" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="339.21" y="384.39" font-size="12" fill="#1A1A1A" text-anchor="middle">Retained draw</text>
+  <text x="25.14" y="196.3" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 196.3)">Clearance (L/h)</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <text x="637.72" y="62.21" font-size="11" fill="#1A1A1A">chain</text>
+    <rect x="637.72" y="69.6" width="14" height="11" fill="#0072B2"/>
+    <text x="657.72" y="78.28" font-size="11" fill="#1A1A1A">chain 1</text>
+    <rect x="637.72" y="87.2" width="14" height="11" fill="#D55E00"/>
+    <text x="657.72" y="95.88" font-size="11" fill="#1A1A1A">chain 2</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="403.73" font-size="10" fill="#555555">NOT QUALIFIED: R-hat of log_CL is 1.0283, above 1.01; bulk ESS of log_CL is 71.9, below 200 (100 per chain); tail ESS of log_CL is 48.8,</text>
+    <text x="14" y="417.23" font-size="10" fill="#555555">below 200 (100 per chain); 21 reasons not of this coordinate, in the result</text>
+    <text x="14" y="430.73" font-size="10" fill="#555555">diagnostics of log_CL (the sampler&#39;s coordinate, not its exponential): split R-hat 1.028, bulk ESS 72, tail ESS 49, of 200 draws</text>
+    <text x="14" y="444.23" font-size="10" fill="#555555">2 chains; 100 warm-up draws per chain are not drawn</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="462.2" font-size="9" fill="#555555">Posterior draws of exp(log_CL) by chain · nuts [posterior_trace] · BayesianJointContinuous</text>
+  </g>
+</svg>

@@ -732,20 +732,20 @@
    ],
    "runtime": {
     "joint": {
-     "median_seconds": 206.36335783347022,
-     "median_peak_rss_mib": 55.390625
+     "median_seconds": 151.85181802115403,
+     "median_peak_rss_mib": 62.8359375
     },
     "baseline": {
-     "median_seconds": 0.6753494795411825,
-     "median_peak_rss_mib": 46.40625
+     "median_seconds": 0.3667939999140799,
+     "median_peak_rss_mib": 49.6875
     },
     "interpolation": {
-     "median_seconds": 15.49026212503668,
-     "median_peak_rss_mib": 49.1484375
+     "median_seconds": 10.945962771074846,
+     "median_peak_rss_mib": 52.8828125
     },
     "plug_in": {
-     "median_seconds": 43.159176604123786,
-     "median_peak_rss_mib": 53.265625
+     "median_seconds": 30.420869645895436,
+     "median_peak_rss_mib": 56.140625
     }
    },
    "failures": []
@@ -1638,7 +1638,7 @@
    3.797551330956258
   ],
   "prospective": {
-   "seconds": 2.767716000089422,
+   "seconds": 2.1140241250395775,
    "parameter_uncertainty": "the random effects' Laplace posterior at the fitted point only: no parameter uncertainty",
    "points": [
     {
@@ -9544,7 +9544,7 @@
    ]
   },
   "retrospective": {
-   "seconds": 2.9501263750717044,
+   "seconds": 2.181376500055194,
    "parameter_uncertainty": "the random effects' Laplace posterior at the fitted point only: no parameter uncertainty",
    "points": [
     {

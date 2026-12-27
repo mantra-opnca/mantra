@@ -3,8 +3,8 @@
  "maturity": "research",
  "objective_name": "LaplaceContinuous",
  "label": "exploratory",
- "proposal_digest": "sha256:21177bbc0090b96dd8d35d10f14e4b00e1127c3437b7019512076951e5832604",
- "teacher_fit_digest": "sha256:947899b6551f8a824f1c7ff8fd5756d65d35d8d33a604d3f3004e9a776cd43e5",
+ "proposal_digest": "sha256:64ae8ab9d19d5533933505fa26cf545d25c8ce00f8ebb3fe653e852d05e72ef5",
+ "teacher_fit_digest": "sha256:43c5b1c81d5e19a2e69e5a05ab8a6e7b01602ff428ae07a4c69daace272e754d",
  "subjects": 24,
  "request": {
   "schema_version": "mantra.effect-refit-request/v1alpha1",
@@ -99,12 +99,12 @@
     "CRCL:saturating(0.5)"
    ],
    "expression_text": "exp(XI_1 * (CRCL / 80.0 / (0.5 + CRCL / 80.0) - 0.6666666666666666))",
-   "model_hash": "1993d9195e3985d113f7c6c79e29c4fbc01bb8e96c933c70e7052a13608aa420",
+   "model_hash": "adae515d0a2341b7785c522e951cd94565d530dda085bd0db8e44a74c8630b97",
    "operations": [
     {
      "kind": "add_parameter",
      "id": "XI_1",
-     "value": 2.3095250553806865,
+     "value": 2.3095250553812128,
      "unit": "1",
      "domain": "real",
      "role": "structural"
@@ -186,7 +186,7 @@
    "lowered": [
     {
      "id": "XI_1",
-     "value": 2.3095250553806865,
+     "value": 2.3095250553812128,
      "role": "coefficient",
      "term": "CRCL:saturating(0.5)",
      "unit": "1",
@@ -195,16 +195,16 @@
    ],
    "status": "converged",
    "failure": null,
-   "objective": 78.26870050619944,
+   "objective": 78.26870050619947,
    "iterations": 7,
    "parameters": [
     {
      "id": "CL",
-     "value": 4.134116250933166
+     "value": 4.134116250933185
     },
     {
      "id": "V",
-     "value": 20.17901863230934
+     "value": 20.179018632309347
     },
     {
      "id": "SIGMA_ADD",
@@ -212,11 +212,11 @@
     },
     {
      "id": "SIGMA_PROP",
-     "value": 0.09863667919560998
+     "value": 0.09863667919561003
     },
     {
      "id": "XI_1",
-     "value": 1.0683880043482037
+     "value": 1.0683880043481968
     }
    ],
    "boundary_diagnostics": [],
@@ -228,7 +228,7 @@
     ],
     "covariance": [
      [
-      0.40932385709397645
+      0.4093238570939727
      ]
     ]
    },
@@ -241,7 +241,7 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 62.915573581127894
+      "nll": 62.9155735811279
      },
      {
       "fold": 1,
@@ -250,10 +250,10 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 85.82877501181389
+      "nll": 85.8287750118141
      }
     ],
-    "score": 6.197681191372574,
+    "score": 6.197681191372584,
     "unavailable": null
    }
   },
@@ -263,7 +263,7 @@
    "proposal": null,
    "terms": null,
    "expression_text": null,
-   "model_hash": "79573fd9c913bfc750d47e3f6136301f30ef425104c6550368d0bf1f33802a70",
+   "model_hash": "01780e39682c76d3263665ae93496e5afafcc6559fbb1e756e087afec69f1e19",
    "operations": [],
    "lowered": [],
    "status": "converged",
@@ -273,15 +273,15 @@
    "parameters": [
     {
      "id": "CL",
-     "value": 4.486502746034136
+     "value": 4.486502746034132
     },
     {
      "id": "V",
-     "value": 20.18560709140407
+     "value": 20.18560709140408
     },
     {
      "id": "SIGMA_ADD",
-     "value": 0.06413324554032095
+     "value": 0.064133245540321
     },
     {
      "id": "SIGMA_PROP",
@@ -289,19 +289,19 @@
     },
     {
      "id": "S_WT_1",
-     "value": 0.9533674447541205
+     "value": 0.9533674447541164
     },
     {
      "id": "S_WT_2",
-     "value": -0.8290826838083679
+     "value": -0.8290826838083561
     },
     {
      "id": "S_CRCL_1",
-     "value": 0.31315728964603606
+     "value": 0.3131572896460335
     },
     {
      "id": "S_CRCL_2",
-     "value": -0.1177942291042218
+     "value": -0.11779422910421727
     }
    ],
    "boundary_diagnostics": [],
@@ -317,7 +317,7 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 67.92552383174896
+      "nll": 67.92552383174936
      },
      {
       "fold": 1,
@@ -326,10 +326,10 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 90.1718231771067
+      "nll": 90.17182317732828
      }
     ],
-    "score": 6.587389458702319,
+    "score": 6.587389458711567,
     "unavailable": null
    }
   },
@@ -339,7 +339,7 @@
    "proposal": null,
    "terms": null,
    "expression_text": null,
-   "model_hash": "670917432fbe1e8ad983a151cbeaa0d26efa5e8f280d97102e65c9467697f120",
+   "model_hash": "74e13622f4a517858dae6b2331d69bd14660ac8c86df8e942656ad72ec37941e",
    "operations": [
     {
      "kind": "set_expression",
@@ -372,12 +372,12 @@
    "lowered": [],
    "status": "converged",
    "failure": null,
-   "objective": 79.59147075469275,
+   "objective": 79.59147075469274,
    "iterations": 6,
    "parameters": [
     {
      "id": "CL",
-     "value": 3.9864169612795286
+     "value": 3.9864169612795304
     },
     {
      "id": "V",
@@ -385,11 +385,11 @@
     },
     {
      "id": "SIGMA_ADD",
-     "value": 0.06406303113798728
+     "value": 0.06406303113798731
     },
     {
      "id": "SIGMA_PROP",
-     "value": 0.09868005425338941
+     "value": 0.09868005425338937
     }
    ],
    "boundary_diagnostics": [],
@@ -405,7 +405,7 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 62.96005187694999
+      "nll": 62.960051876949905
      },
      {
       "fold": 1,
@@ -414,10 +414,10 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 85.44274519825099
+      "nll": 85.44274519824943
      }
     ],
-    "score": 6.1834498781333735,
+    "score": 6.183449878133305,
     "unavailable": null
    }
   },
@@ -427,7 +427,7 @@
    "proposal": null,
    "terms": null,
    "expression_text": "exp(B_WT * log(covariate(WT) / 70))",
-   "model_hash": "e5e3e380d2be15573520b6fcccdfad3e8bbeea1a07afd3c2d60b5ad65b993c72",
+   "model_hash": "886bc7300a4110bb508a38e2e9765ad7827f389cadba540cb8031bb883819a4d",
    "operations": [
     {
      "kind": "add_parameter",
@@ -501,15 +501,15 @@
    "parameters": [
     {
      "id": "CL",
-     "value": 4.071559372347039
+     "value": 4.071559372347045
     },
     {
      "id": "V",
-     "value": 20.185061635980613
+     "value": 20.18506163598062
     },
     {
      "id": "SIGMA_ADD",
-     "value": 0.06378313735990253
+     "value": 0.0637831373599025
     },
     {
      "id": "SIGMA_PROP",
@@ -517,7 +517,7 @@
     },
     {
      "id": "B_WT",
-     "value": 0.415112676470108
+     "value": 0.41511267647010947
     }
    ],
    "boundary_diagnostics": [],
@@ -529,7 +529,7 @@
     ],
     "covariance": [
      [
-      0.06367709819978393
+      0.06367709819978339
      ]
     ]
    },
@@ -542,7 +542,7 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 63.182155611916144
+      "nll": 63.18215561191618
      },
      {
       "fold": 1,
@@ -551,10 +551,10 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 85.94108367007108
+      "nll": 85.94108367051527
      }
     ],
-    "score": 6.213468303416135,
+    "score": 6.213468303434644,
     "unavailable": null
    }
   },
@@ -564,7 +564,7 @@
    "proposal": null,
    "terms": null,
    "expression_text": "exp(B_WT * log(covariate(WT) / 70) + B_CR * log(covariate(CRCL) / 80))",
-   "model_hash": "bd79ae637a94a858ec1181aeac89b314a098e3466bcc701b7f45a3482549406a",
+   "model_hash": "d05aae5d29085085e777de4e3c2e2bf0e160ce46d05581d813b59227864a8bd2",
    "operations": [
     {
      "kind": "add_parameter",
@@ -682,27 +682,27 @@
    "parameters": [
     {
      "id": "CL",
-     "value": 4.199533639599158
+     "value": 4.199533639599149
     },
     {
      "id": "V",
-     "value": 20.183242402354242
+     "value": 20.183242402354235
     },
     {
      "id": "SIGMA_ADD",
-     "value": 0.06403450874525735
+     "value": 0.06403450874525748
     },
     {
      "id": "SIGMA_PROP",
-     "value": 0.09862562839219681
+     "value": 0.09862562839219677
     },
     {
      "id": "B_WT",
-     "value": 0.42901479716937146
+     "value": 0.4290147971693624
     },
     {
      "id": "B_CR",
-     "value": 0.2401337316515976
+     "value": 0.24013373165160107
     }
    ],
    "boundary_diagnostics": [],
@@ -715,12 +715,12 @@
     ],
     "covariance": [
      [
-      0.056467126748627014,
-      0.001131470355455826
+      0.05646712674862791,
+      0.0011314703554558155
      ],
      [
-      0.0011314703554558257,
-      0.01817761813543312
+      0.0011314703554558146,
+      0.01817761813543346
      ]
     ]
    },
@@ -733,7 +733,7 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 62.07003735917043
+      "nll": 62.0700373591705
      },
      {
       "fold": 1,
@@ -742,10 +742,10 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 86.83451429272606
+      "nll": 86.83451429273612
      }
     ],
-    "score": 6.204356318829021,
+    "score": 6.204356318829443,
     "unavailable": null
    }
   },
@@ -755,7 +755,7 @@
    "proposal": null,
    "terms": null,
    "expression_text": "exp(B_WT * ((covariate(WT) - 70) / 20) + B_CR * ((covariate(CRCL) - 80) / 30))",
-   "model_hash": "28dd94babb1eb2b19ab87ec94361d05824fd501a69ca96b8fb64476d74c5d61a",
+   "model_hash": "7fea7621a8c96505d74a4c553f9ae959623e86627b20c85c28c292766dbaff51",
    "operations": [
     {
      "kind": "add_parameter",
@@ -876,16 +876,16 @@
    ],
    "status": "converged",
    "failure": null,
-   "objective": 77.46792963622931,
+   "objective": 77.46792963622934,
    "iterations": 7,
    "parameters": [
     {
      "id": "CL",
-     "value": 4.044486992579098
+     "value": 4.044486992579097
     },
     {
      "id": "V",
-     "value": 20.18313979245753
+     "value": 20.183139792457524
     },
     {
      "id": "SIGMA_ADD",
@@ -897,11 +897,11 @@
     },
     {
      "id": "B_WT",
-     "value": 0.10955796340832866
+     "value": 0.10955796340832934
     },
     {
      "id": "B_CR",
-     "value": 0.07736164538052843
+     "value": 0.07736164538052857
     }
    ],
    "boundary_diagnostics": [],
@@ -914,12 +914,12 @@
     ],
     "covariance": [
      [
-      0.004572334557779595,
-      0.0002179262589564327
+      0.004572334557779568,
+      0.0002179262589564306
      ],
      [
-      0.0002179262589564327,
-      0.0026263029207866133
+      0.00021792625895643056,
+      0.0026263029207866505
      ]
     ]
    },
@@ -932,7 +932,7 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 63.89055024371362
+      "nll": 63.89055024371365
      },
      {
       "fold": 1,
@@ -941,10 +941,10 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 89.8311707250019
+      "nll": 89.8311711290427
      }
     ],
-    "score": 6.405071707029813,
+    "score": 6.405071723864848,
     "unavailable": null
    }
   },
@@ -954,7 +954,7 @@
    "proposal": null,
    "terms": null,
    "expression_text": "exp(T1 * log(covariate(WT) / 70) + T2 * (covariate(CRCL) / 80 / (0.5 + covariate(CRCL) / 80) - 0.6666666666666666))",
-   "model_hash": "6d8ea426a7a35cc30de8258259629fe1737fa69fcc320f346727df35ec9000d5",
+   "model_hash": "4bed9d077b50698ea0df20eeb5c6084eb703bc5d06a2563105aa7341a39e5788",
    "operations": [
     {
      "kind": "add_parameter",
@@ -1099,7 +1099,7 @@
    "parameters": [
     {
      "id": "CL",
-     "value": 4.230087065847424
+     "value": 4.230087065847415
     },
     {
      "id": "V",
@@ -1107,19 +1107,19 @@
     },
     {
      "id": "SIGMA_ADD",
-     "value": 0.06394827549140251
+     "value": 0.06394827549140242
     },
     {
      "id": "SIGMA_PROP",
-     "value": 0.09865368972605833
+     "value": 0.09865368972605837
     },
     {
      "id": "T1",
-     "value": 0.4286652636082752
+     "value": 0.4286652636082859
     },
     {
      "id": "T2",
-     "value": 1.1020832339738131
+     "value": 1.1020832339737718
     }
    ],
    "boundary_diagnostics": [],
@@ -1132,12 +1132,12 @@
     ],
     "covariance": [
      [
-      0.056041884238797836,
-      0.004805853770227206
+      0.05604188423879718,
+      0.004805853770227896
      ],
      [
-      0.004805853770227202,
-      0.3611387973651966
+      0.004805853770227893,
+      0.36113879736519994
      ]
     ]
    },
@@ -1150,7 +1150,7 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 61.76866947807086
+      "nll": 61.76866947807081
      },
      {
       "fold": 1,
@@ -1159,10 +1159,10 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 86.77459949819567
+      "nll": 86.77459950626208
      }
     ],
-    "score": 6.189302874011105,
+    "score": 6.189302874347203,
     "unavailable": null
    }
   }

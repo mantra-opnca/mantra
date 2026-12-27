@@ -74,14 +74,14 @@
 <!-- ffem:start -->
 | scenario | control fits converged | largest \|b - B_all\| | largest \|omega - V_all\| | largest \|FREM - (FFEM + covariate density)\| |
 |---|---:|---:|---:|---:|
-| rich_complete | 3 of 3 | 2.4e-07 | 8.2e-09 | 2e-07 |
+| rich_complete | 3 of 3 | 2.3e-07 | 8.2e-09 | 2e-07 |
 <!-- ffem:end -->
 
 <!-- runtime:start -->
 | scenario | FREM fit (s, median) | base fit (s, median) | FREM peak RSS (MB) | base peak RSS (MB) |
 |---|---:|---:|---:|---:|
-| rich_mcar | 1.05 | 0.511 | 123 | 123 |
-| rich_complete | 0.968 | 0.416 | 123 | 120 |
+| rich_mcar | 0.87 | 0.382 | 56 | 54 |
+| rich_complete | 0.846 | 0.411 | 56 | 54 |
 <!-- runtime:end -->
 
 <!-- figures:start -->

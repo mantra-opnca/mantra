@@ -52,7 +52,7 @@ the two are at most, relative to the check's value. The study takes a few second
 | Repeated-dose population (selection checks) | 36 subjects in studies S1, S2, S3, 100 mg at 0, 24, 48 h, 7 samples after each dose; 714 observations, 42 censored; fit CL 3.806, V 19, Ka 1.346 (converged); simulated with seed 89, 0 failed |
 | Statistics compared with the oracle | 7,847 across 15 checks |
 | Disagreements beyond a relative 1e-9 | 0 |
-| MANTRA revision | `441236ed8d` |
+| MANTRA revision | `73ecdf75db` |
 <!-- summary:end -->
 
 ## Each check against the oracle
@@ -79,8 +79,8 @@ the two are at most, relative to the check's value. The study takes a few second
 |---|---|---|---:|---:|---:|---:|---|
 | `binless_kernel` | `kernel_quantile` | bandwidth 1.36 h | 49 | 1128 | 0 | 1e-09 | — |
 | `binless_kernel_pcvpc` | `kernel_quantile` | bandwidth 1 h | 49 | 1128 | 0 | 1e-09 | — |
-| `binless_aqr` | `additive_quantile_regression` | lambda 0.3, 10, 0.3 | 49 | 803 | 0 | 1e-06 | 0.48% (1 defined-or-not) |
-| `binless_aqr_stratified` | `additive_quantile_regression` | lambda 0.3, 0.3, 0.3; lambda 0.3, 0.3, 0.3 | 98 | 1606 | 0 | 1e-06 | 5.00% (5 defined-or-not) |
+| `binless_aqr` | `additive_quantile_regression` | lambda 0.3, 10, 0.3 | 49 | 803 | 0 | 1e-06 | 0.48% (5 defined-or-not) |
+| `binless_aqr_stratified` | `additive_quantile_regression` | lambda 0.3, 0.3, 0.3; lambda 0.3, 0.3, 0.3 | 98 | 1606 | 0 | 1e-06 | 5.30% (5 defined-or-not) |
 | `selected_binless` | `kernel_quantile` | bandwidth 1.95 h | 25 | 576 | 0 | 1e-09 | — |
 <!-- binless:end -->
 
@@ -155,7 +155,7 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | Values compared with the oracle | 7,950 across 15 checks |
 | Disagreements beyond a relative 1e-12 (1e-07 for a logit fit) | 0 |
 | Requests refused by name | 12 of 12 |
-| MANTRA revision | `441236ed8d` |
+| MANTRA revision | `73ecdf75db` |
 <!-- discrete_summary:end -->
 
 <!-- discrete_checks:start -->
@@ -316,6 +316,12 @@ are whole numbers that tie with their simulations, so their figure draws no unif
 comparison is run by `mantra nca-check` on the same records and simulation, and every number the two
 summaries share must be equal bit for bit.
 
+The observed data set is an unusual draw of its own model: its mean number of grade episodes is above that
+of every one of the 200 replicates, and more of its comparison statistics lie outside their intervals than a
+quarter. The statistics of one data set move together, so that count says little about the intervals. They
+are held instead to 100 further data sets of the true model: on average 4% to 13% of the statistics may lie
+outside a 90% interval (counts that tie leave it less often), and at least half against the control.
+
 <!-- derived_summary:start -->
 |  |  |
 |---|---|
@@ -325,8 +331,10 @@ summaries share must be equal bit for bit.
 | Disagreements beyond a relative 1e-12 | 0 |
 | Cmax by the comparison view and by `mantra nca-check` on the same records | 399 values over 60 subjects, 0 not equal bit for bit |
 | Cmax 90th percentile: median of the replicates' own, and of the replicates pooled | 9.061 and 9.318 mg/L |
+| Comparison statistics outside their 90% interval, over 100 data sets of the true model | 7.2% against the true model, 61.7% against the misspecified one |
+| Of those data sets, with a share outside at least the observed data set's | 1 of 100 |
 | Requests refused by name | 14 of 14 |
-| MANTRA revision | a working tree based at `b3a1dcf729` with uncommitted changes to the code |
+| MANTRA revision | a working tree based at `73ecdf75db` with uncommitted changes to the code |
 <!-- derived_summary:end -->
 
 <!-- derived_checks:start -->
@@ -591,7 +599,7 @@ The study takes about a minute and runs in `just validation` (`just vpc-evidence
 | Values compared with the oracle | 2,098 across 8 checks |
 | Disagreements beyond a relative 1e-09 | 0 |
 | Requests refused by name | 8 of 8 |
-| MANTRA revision | `441236ed8d` |
+| MANTRA revision | `73ecdf75db` |
 <!-- latent_summary:end -->
 
 <!-- latent_checks:start -->

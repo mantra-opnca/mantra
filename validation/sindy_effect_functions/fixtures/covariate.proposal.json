@@ -4,11 +4,11 @@
  "method": "SINDy-style sparse symbolic regression",
  "surrogate": "SparseLibraryLeastSquares",
  "label": "exploratory",
- "samples_digest": "sha256:b6baffa008eed3fffa3bf6f364313bcb34e6111c28f9f493fea02aac89a8fcff",
+ "samples_digest": "sha256:b6e608731c23294f94bce287cb0448fe79a2d712f26064625a7c9f45ba79db51",
  "teacher": {
   "kind": "spline",
-  "model_hash": "79573fd9c913bfc750d47e3f6136301f30ef425104c6550368d0bf1f33802a70",
-  "fit_digest": "sha256:947899b6551f8a824f1c7ff8fd5756d65d35d8d33a604d3f3004e9a776cd43e5",
+  "model_hash": "01780e39682c76d3263665ae93496e5afafcc6559fbb1e756e087afec69f1e19",
+  "fit_digest": "sha256:43c5b1c81d5e19a2e69e5a05ab8a6e7b01602ff428ae07a4c69daace272e754d",
   "events_digest": "223e1b3df260cc03924fdb8f7c244442dd38fb69d0e3dd82be0891c3007d61da",
   "latent": "typical",
   "cross_fitting": {
@@ -19,13 +19,13 @@
      "fold": 0,
      "training_subjects": 12,
      "converged": true,
-     "objective": 23.11302585646045
+     "objective": 23.11302585646044
     },
     {
      "fold": 1,
      "training_subjects": 12,
      "converged": true,
-     "objective": 43.730580162285136
+     "objective": 43.73058016229623
     }
    ]
   }
@@ -303,7 +303,7 @@
      "setting": null,
      "terms": [],
      "failure": null,
-     "criterion": 0.07858378634249943,
+     "criterion": 0.0785837863424564,
      "standard_error": null,
      "admissible": false
     },
@@ -324,7 +324,7 @@
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.0032307218987351564,
+     "criterion": 0.003230721898579023,
      "standard_error": null,
      "admissible": true
     },
@@ -344,7 +344,7 @@
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.003604640810899206,
+     "criterion": 0.0036046408109340036,
      "standard_error": null,
      "admissible": true
     },
@@ -357,7 +357,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012211369178003086,
+     "criterion": 0.012211369178029894,
      "standard_error": null,
      "admissible": true
     },
@@ -367,7 +367,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.029530103391014275,
+     "criterion": 0.029530103390948862,
      "standard_error": null,
      "admissible": true
     },
@@ -375,7 +375,7 @@
      "setting": 0.2,
      "terms": [],
      "failure": null,
-     "criterion": 0.07858378634249943,
+     "criterion": 0.0785837863424564,
      "standard_error": null,
      "admissible": false
     },
@@ -383,7 +383,7 @@
      "setting": 0.4,
      "terms": [],
      "failure": null,
-     "criterion": 0.07858378634249943,
+     "criterion": 0.0785837863424564,
      "standard_error": null,
      "admissible": false
     },
@@ -391,7 +391,7 @@
      "setting": 0.8,
      "terms": [],
      "failure": null,
-     "criterion": 0.07858378634249943,
+     "criterion": 0.0785837863424564,
      "standard_error": null,
      "admissible": false
     }
@@ -656,284 +656,284 @@
   {
    "solver": "lasso",
    "settings": [
-    0.221480660445749,
-    0.17453701090327386,
-    0.1375432424381424,
-    0.1083904407580453,
-    0.08541668379678484,
-    0.06731230004983976,
-    0.05304520775799782,
-    0.0418020787286387,
-    0.03294197270387434,
-    0.025959799096769494,
-    0.020457523148435342,
-    0.016121475047195116,
-    0.012704468464317149,
-    0.01001170913259023,
-    0.007889690154068018,
-    0.006217440988629003,
-    0.004899631251951284,
-    0.003861136189149631,
-    0.0030427540164831087,
-    0.002397830988412543,
-    0.001889601794244607,
-    0.001489093667596777,
-    0.0011734747276545934,
-    0.0009247523956410406,
-    0.0007287476867550889,
-    0.0005742869047478941,
-    0.00045256465983919476,
-    0.0003566418973549079,
-    0.0002810503210615317,
-    0.00022148066044574903
+    0.22148066044579942,
+    0.1745370109033136,
+    0.1375432424381737,
+    0.10839044075806997,
+    0.08541668379680428,
+    0.0673123000498551,
+    0.0530452077580099,
+    0.04180207872864822,
+    0.03294197270388184,
+    0.025959799096775406,
+    0.02045752314844,
+    0.016121475047198786,
+    0.01270446846432004,
+    0.010011709132592509,
+    0.007889690154069815,
+    0.006217440988630418,
+    0.0048996312519524,
+    0.00386113618915051,
+    0.0030427540164838017,
+    0.002397830988413089,
+    0.0018896017942450372,
+    0.0014890936675971162,
+    0.0011734747276548605,
+    0.0009247523956412511,
+    0.0007287476867552548,
+    0.000574286904748025,
+    0.0004525646598392978,
+    0.00035664189735498913,
+    0.00028105032106159574,
+    0.00022148066044579948
    ],
    "path": [
     {
      "setting": null,
      "terms": [],
      "failure": null,
-     "criterion": 0.07858378634249943,
+     "criterion": 0.0785837863424564,
      "standard_error": null,
      "admissible": false
     },
     {
-     "setting": 0.221480660445749,
+     "setting": 0.22148066044579942,
      "terms": [],
      "failure": null,
-     "criterion": 0.07858378634249943,
+     "criterion": 0.0785837863424564,
      "standard_error": null,
      "admissible": false
     },
     {
-     "setting": 0.17453701090327386,
+     "setting": 0.1745370109033136,
      "terms": [
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.029530103391014275,
+     "criterion": 0.029530103390948862,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.1375432424381424,
+     "setting": 0.1375432424381737,
      "terms": [
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.029530103391014275,
+     "criterion": 0.029530103390948862,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.1083904407580453,
-     "terms": [
-      "WT:log",
-      "CRCL:saturating(0.5)"
-     ],
-     "failure": null,
-     "criterion": 0.012644683754213711,
-     "standard_error": null,
-     "admissible": true
-    },
-    {
-     "setting": 0.08541668379678484,
+     "setting": 0.10839044075806997,
      "terms": [
       "WT:log",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012644683754213711,
+     "criterion": 0.012644683754242825,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.06731230004983976,
+     "setting": 0.08541668379680428,
      "terms": [
       "WT:log",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012644683754213711,
+     "criterion": 0.012644683754242825,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.05304520775799782,
+     "setting": 0.0673123000498551,
      "terms": [
       "WT:log",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012644683754213711,
+     "criterion": 0.012644683754242825,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.0418020787286387,
+     "setting": 0.0530452077580099,
      "terms": [
       "WT:log",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012644683754213711,
+     "criterion": 0.012644683754242825,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.03294197270387434,
+     "setting": 0.04180207872864822,
      "terms": [
       "WT:log",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012644683754213711,
+     "criterion": 0.012644683754242825,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.025959799096769494,
+     "setting": 0.03294197270388184,
      "terms": [
       "WT:log",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012644683754213711,
+     "criterion": 0.012644683754242825,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.020457523148435342,
+     "setting": 0.025959799096775406,
      "terms": [
       "WT:log",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012644683754213711,
+     "criterion": 0.012644683754242825,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.016121475047195116,
+     "setting": 0.02045752314844,
      "terms": [
       "WT:log",
-      "CRCL:exp(0.5)",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012610188279027797,
+     "criterion": 0.012644683754242825,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.012704468464317149,
+     "setting": 0.016121475047198786,
      "terms": [
       "WT:log",
       "CRCL:exp(0.5)",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012610188279027797,
+     "criterion": 0.012610188279060663,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.01001170913259023,
+     "setting": 0.01270446846432004,
      "terms": [
       "WT:log",
       "CRCL:exp(0.5)",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012610188279027797,
+     "criterion": 0.012610188279060663,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.007889690154068018,
+     "setting": 0.010011709132592509,
      "terms": [
       "WT:log",
       "CRCL:exp(0.5)",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012610188279027797,
+     "criterion": 0.012610188279060663,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.006217440988629003,
+     "setting": 0.007889690154069815,
      "terms": [
       "WT:log",
       "CRCL:exp(0.5)",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012610188279027797,
+     "criterion": 0.012610188279060663,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.004899631251951284,
+     "setting": 0.006217440988630418,
      "terms": [
       "WT:log",
       "CRCL:exp(0.5)",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012610188279027797,
+     "criterion": 0.012610188279060663,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.003861136189149631,
+     "setting": 0.0048996312519524,
      "terms": [
       "WT:log",
       "CRCL:exp(0.5)",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012610188279027797,
+     "criterion": 0.012610188279060663,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.0030427540164831087,
+     "setting": 0.00386113618915051,
      "terms": [
       "WT:log",
       "CRCL:exp(0.5)",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012610188279027797,
+     "criterion": 0.012610188279060663,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.002397830988412543,
+     "setting": 0.0030427540164838017,
      "terms": [
       "WT:log",
       "CRCL:exp(0.5)",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012610188279027797,
+     "criterion": 0.012610188279060663,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.001889601794244607,
+     "setting": 0.002397830988413089,
      "terms": [
       "WT:log",
       "CRCL:exp(0.5)",
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012610188279027797,
+     "criterion": 0.012610188279060663,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.001489093667596777,
+     "setting": 0.0018896017942450372,
+     "terms": [
+      "WT:log",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.012610188279060663,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0014890936675971162,
      "terms": [
       "WT:log",
       "CRCL:linear",
@@ -941,12 +941,12 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.011738540552531257,
+     "criterion": 0.011738540552567763,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.0011734747276545934,
+     "setting": 0.0011734747276548605,
      "terms": [
       "WT:log",
       "WT:power(2)",
@@ -955,12 +955,12 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.011595783617884721,
+     "criterion": 0.011595783617925896,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.0009247523956410406,
+     "setting": 0.0009247523956412511,
      "terms": [
       "WT:log",
       "WT:power(2)",
@@ -969,12 +969,12 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.011595783617884721,
+     "criterion": 0.011595783617925896,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.0007287476867550889,
+     "setting": 0.0007287476867552548,
      "terms": [
       "WT:log",
       "WT:power(2)",
@@ -983,12 +983,12 @@
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.01125981903233868,
+     "criterion": 0.011259819032380915,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.0005742869047478941,
+     "setting": 0.000574286904748025,
      "terms": [
       "WT:log",
       "WT:power(2)",
@@ -998,43 +998,28 @@
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.009123238691568029,
+     "criterion": 0.009123238691612282,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.00045256465983919476,
-     "terms": [
-      "WT:log",
-      "WT:power(2)",
-      "WT:exp(0.5)",
-      "CRCL:log",
-      "CRCL:exp(0.5)",
-      "CRCL:saturating(0.5)",
-      "CRCL:saturating(2)"
-     ],
-     "failure": null,
-     "criterion": 0.007030106123112998,
-     "standard_error": null,
-     "admissible": true
-    },
-    {
-     "setting": 0.0003566418973549079,
+     "setting": 0.0004525646598392978,
      "terms": [
       "WT:log",
       "WT:power(2)",
       "WT:exp(0.5)",
       "CRCL:log",
-      "CRCL:power(2)",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)",
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.008109394443751052,
+     "criterion": 0.007030106123160237,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.0002810503210615317,
+     "setting": 0.00035664189735498913,
      "terms": [
       "WT:log",
       "WT:power(2)",
@@ -1044,12 +1029,27 @@
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.008109394443751052,
+     "criterion": 0.00810939444379879,
      "standard_error": null,
      "admissible": true
     },
     {
-     "setting": 0.00022148066044574903,
+     "setting": 0.00028105032106159574,
+     "terms": [
+      "WT:log",
+      "WT:power(2)",
+      "WT:exp(0.5)",
+      "CRCL:log",
+      "CRCL:power(2)",
+      "CRCL:saturating(2)"
+     ],
+     "failure": null,
+     "criterion": 0.00810939444379879,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.00022148066044579948,
      "terms": [
       "WT:power(2)",
       "WT:exp(0.5)",
@@ -1060,7 +1060,7 @@
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.006096744671993528,
+     "criterion": 0.006096744672042787,
      "standard_error": null,
      "admissible": true
     }
@@ -1254,15 +1254,15 @@
      "frequency": 0.5
     }
    ],
-   "constant": -0.05391444697878821,
-   "constant_surrogate_standard_error": 0.03889721803224764,
+   "constant": -0.05391444697855183,
+   "constant_surrogate_standard_error": 0.038897218032204556,
    "constant_parameter": null,
    "coefficients": [
     {
      "parameter": "XI_1",
      "term": "CRCL:saturating(0.5)",
-     "value": 2.3095250553806865,
-     "surrogate_standard_error": 0.3820392744529568
+     "value": 2.3095250553812128,
+     "surrogate_standard_error": 0.3820392744525337
     }
    ],
    "expression": {
@@ -1323,18 +1323,18 @@
    "approximation": {
     "fitted": {
      "rows": 24,
-     "rmse": 0.17184325238720977,
-     "relative": 0.6130078113661022
+     "rmse": 0.17184325238701945,
+     "relative": 0.6130078113655911
     },
     "evaluated_inside": {
      "rows": 18,
-     "rmse": 0.13074155249519673,
-     "relative": 1.177459246734071
+     "rmse": 0.13074155249516245,
+     "relative": 1.177459246733759
     },
     "evaluated_outside": {
      "rows": 4,
-     "rmse": 0.5944112779971686,
-     "relative": 1.1354960511010792
+     "rmse": 0.5944112779972951,
+     "relative": 1.1354960511013175
     }
    }
   }

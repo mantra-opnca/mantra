@@ -86,8 +86,8 @@
 <!-- invariance:start -->
 | cell | variant | what it is | largest change of an A (nats) | A(WT+AGE) | both fits converged |
 |---|---|---|---:|---:|---:|
-| rich_complete | recorded units (g, months) | same model | 4.00e-15 | 0.660992 | yes |
-| rich_complete | references (85 kg, 55 a) | same model | 2.22e-15 | 0.660992 | yes |
+| rich_complete | recorded units (g, months) | same model | 5.77e-15 | 0.660992 | yes |
+| rich_complete | references (85 kg, 55 a) | same model | 5.77e-15 | 0.660992 | yes |
 | rich_complete | weight untransformed | another model | 6.52e-02 | 0.595803 | yes |
 | rich_complete | stopped at 3 iterations | another estimate | 4.69e-01 | 0.191648 | no |
 | rich_complete | relative ridge on the joint covariance | another matrix | 1.11e-01 | 0.549742 |  |
@@ -97,8 +97,8 @@
 <!-- numerics:start -->
 | cell | association against the oracle, largest | node doubling: objective (nats), largest | node doubling: information over its scale, largest | subjects the quadrature refused, converged fits (unconverged fits) | smallest 1 - rho^2 |
 |---|---:|---:|---:|---:|---:|
-| rich_complete | 8.9e-16 | 2.5e-05 | 2.0e-05 | 0 (0) | 0.263 |
-| sparse_masked | 4.4e-16 | 8.0e-04 | 7.8e-04 | 0 (0) | 0.151 |
+| rich_complete | 4.4e-16 | 2.5e-05 | 2.0e-05 | 0 (0) | 0.263 |
+| sparse_masked | 8.9e-16 | 8.0e-04 | 7.8e-04 | 0 (0) | 0.151 |
 <!-- numerics:end -->
 
 <!-- figures:start -->

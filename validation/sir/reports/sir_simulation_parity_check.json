@@ -5,7 +5,7 @@
       "draw_construction": "affine",
       "replicates": 20,
       "records": 240,
-      "median_prediction_cv_across_replicates": 0.2079734329063504,
+      "median_prediction_cv_across_replicates": 0.2079734329063498,
       "record_keys": [
         "eta",
         "prediction",
@@ -32,7 +32,7 @@
       "draw_construction": "sampling_importance_resampling",
       "replicates": 20,
       "records": 240,
-      "median_prediction_cv_across_replicates": 0.1904657896576841,
+      "median_prediction_cv_across_replicates": 0.1904657896576834,
       "record_keys": [
         "eta",
         "prediction",
@@ -55,7 +55,7 @@
       ]
     }
   },
-  "spread_ratio_sir_over_geometry": 0.9158178859482022,
+  "spread_ratio_sir_over_geometry": 0.9158178859482016,
   "failures": [],
   "passed": true
 }

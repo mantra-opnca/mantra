@@ -81,10 +81,10 @@
 <!-- runtime:start -->
 | scenario | arm | median wall seconds | median peak RSS (MiB) |
 |---|---|---:|---:|
-| rich | joint (FREM) | 206 | 55 |
-| rich | baseline only | 0.675 | 46 |
-| rich | interpolation | 15.5 | 49 |
-| rich | plug-in (ipp) | 43.2 | 53 |
+| rich | joint (FREM) | 152 | 63 |
+| rich | baseline only | 0.367 | 50 |
+| rich | interpolation | 10.9 | 53 |
+| rich | plug-in (ipp) | 30.4 | 56 |
 <!-- runtime:end -->
 
 <!-- failures:start -->

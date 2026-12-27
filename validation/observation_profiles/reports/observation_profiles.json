@@ -15,32 +15,32 @@
     "agreement": {
       "individual": {
         "records": 34,
-        "max_relative_gap": 3.727338956586585e-15,
+        "max_relative_gap": 5.243314055250116e-15,
         "against": "IPRED"
       },
       "typical": {
         "records": 34,
-        "max_relative_gap": 3.6111785851066e-15,
+        "max_relative_gap": 2.3047816298213404e-15,
         "against": "PRED"
       }
     },
     "peaks": [
       {
         "subject": "simple-01",
-        "grid_maximum": 2.856161055015282,
+        "grid_maximum": 2.856161047752163,
         "grid_maximum_time": 2.2,
         "observation_before": 0.25,
         "observation_after": 8.0,
-        "largest_record_ipred": 1.1973542320311779,
+        "largest_record_ipred": 1.1973542284147678,
         "grid_step": 0.2
       },
       {
         "subject": "simple-02",
-        "grid_maximum": 2.9780982817080144,
+        "grid_maximum": 2.978098279255453,
         "grid_maximum_time": 2.6,
         "observation_before": 0.25,
         "observation_after": 8.0,
-        "largest_record_ipred": 2.7256439376101045,
+        "largest_record_ipred": 2.725643934840273,
         "grid_step": 0.2
       }
     ],
@@ -48,28 +48,28 @@
       {
         "subject": "simple-01",
         "x": 2.2,
-        "y": 2.856161055015282,
+        "y": 2.856161047752163,
         "context": "individual",
         "label": "simple-01 individual sampled-grid maximum 2.856161 at 2.2 (after); not Cmax"
       },
       {
         "subject": "simple-02",
         "x": 2.6,
-        "y": 2.9780982817080144,
+        "y": 2.978098279255453,
         "context": "individual",
         "label": "simple-02 individual sampled-grid maximum 2.978098 at 2.6 (after); not Cmax"
       },
       {
         "subject": "simple-01",
         "x": 2.0,
-        "y": 3.687950163326601,
+        "y": 3.687950149198505,
         "context": "typical",
         "label": "simple-01 typical sampled-grid maximum 3.68795 at 2 (after); not Cmax"
       },
       {
         "subject": "simple-02",
         "x": 2.0,
-        "y": 3.687950163326601,
+        "y": 3.687950149198505,
         "context": "typical",
         "label": "simple-02 typical sampled-grid maximum 3.68795 at 2 (after); not Cmax"
       }
@@ -289,13 +289,13 @@
     "panels_naming_the_failure": 3
   },
   "refusals": {
-    "model": "the diagnostics report is of model e9f7b43d136dcae754d412f769e843b426fc3649c17fa97288bbd80091cd2dec and the traces of model cf53c3d1587057d57651e752733f8d528290622cca4400dbe04e0700715c3187: a fit's diagnostics and its traces are of its fitted model",
+    "model": "the diagnostics report is of model e9f7b43d136dcae754d412f769e843b426fc3649c17fa97288bbd80091cd2dec and the traces of model e4729116fb533d182d4afa86fcb650d61766b3243f0e330baee08aa6af710790: a fit's diagnostics and its traces are of its fitted model",
     "events": "the conditional_modes trace was evaluated on events 93e61a135213844366d23b6f7d09492b9a2890763427b7bca23f7ca24aa20bff, not the given events (bfadb9387ea31f1d28a81450c576ef534b6848a4d2f9666f15e7b5fcb6966d94)",
     "subject": "subject `simple-99` has no record in the events",
     "endpoint": "the conditional_modes trace predicts no endpoint `PD` (it predicts DV)",
     "missing_curve": "the individual curve was requested and no conditional_modes trace was given: a missing curve is never replaced by the other",
     "record_source_option": "--trace is read with `--curve-source trace`; the record source draws the diagnostics report's predictions at its records",
-    "context_from_another_fit": "the conditional_modes trace is of model cf53c3d1587057d57651e752733f8d528290622cca4400dbe04e0700715c3187 and the typical_for_subject trace of model 9d7c4abb03a4089ba0c5ecde5ed53456b975cb03f9d7c04b23be2c8124118482"
+    "context_from_another_fit": "the conditional_modes trace is of model e4729116fb533d182d4afa86fcb650d61766b3243f0e330baee08aa6af710790 and the typical_for_subject trace of model c500b5c5ea457b26a375459aaa178ae9c69edb3ae6f11968b1be612f7f4abe34"
   },
   "default_unchanged": true,
   "plotset": {
@@ -312,6 +312,6 @@
     "occasion",
     "sparse_oral"
   ],
-  "head": "441236ed8d13aed4126bdc68d77ec24884bd28da",
+  "head": "73ecdf75dbbabca3ad370c1b90cd958548540463",
   "working_tree_dirty": false
 }

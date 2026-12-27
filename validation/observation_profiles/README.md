@@ -28,7 +28,7 @@ It takes a few seconds and runs in `just validation` (`just observation-profiles
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Trace at the fitted records against IPRED and PRED | 68 records, largest relative gap 3.7e-15 (bound 1.0e-09) |
+| Trace at the fitted records against IPRED and PRED | 68 records, largest relative gap 5.2e-15 (bound 1.0e-09) |
 | Sampled peak between two observation times | yes (2 subjects) |
 | Bolus, infusion, reset and simultaneous-dose sides as stated | yes |
 | Line groups spanning a boundary (events, occasion, series) | 0 |
@@ -40,7 +40,7 @@ It takes a few seconds and runs in `just validation` (`just observation-profiles
 | Project plotset's recorded figure against the command's | same layers and tables |
 | Default `--curve-source record` figure against the committed one | byte-identical |
 | Mismatches refused by name | 10 |
-| MANTRA revision | `441236ed8d` |
+| MANTRA revision | `73ecdf75db` |
 <!-- summary:end -->
 
 ## A sparse design and its sampled peak
@@ -53,8 +53,8 @@ the same point, and the trace's records are the probes its request anchored on t
 <!-- agreement:start -->
 | Curve | Diagnostics value | Records | Largest relative gap |
 |---|---|---:|---:|
-| individual (`conditional_modes`) | IPRED | 34 | 3.7e-15 |
-| typical (`typical_for_subject`) | PRED | 34 | 3.6e-15 |
+| individual (`conditional_modes`) | IPRED | 34 | 5.2e-15 |
+| typical (`typical_for_subject`) | PRED | 34 | 2.3e-15 |
 <!-- agreement:end -->
 
 The dense grid (0.2 h) reveals the peak between the first two observations. The marked point is the
@@ -135,13 +135,13 @@ The figure's notes:
 <!-- refusals:start -->
 | Request | Message |
 |---|---|
-| Diagnostics of another model | the diagnostics report is of model e9f7b43d136dcae754d412f769e843b426fc3649c17fa97288bbd80091cd2dec and the traces of model cf53c3d1587057d57651e752733f8d528290622cca4400dbe04e0700715c3187: a fit's diagnostics and its traces are of its fitted model |
+| Diagnostics of another model | the diagnostics report is of model e9f7b43d136dcae754d412f769e843b426fc3649c17fa97288bbd80091cd2dec and the traces of model e4729116fb533d182d4afa86fcb650d61766b3243f0e330baee08aa6af710790: a fit's diagnostics and its traces are of its fitted model |
 | Traces of other events | the conditional_modes trace was evaluated on events 93e61a135213844366d23b6f7d09492b9a2890763427b7bca23f7ca24aa20bff, not the given events (bfadb9387ea31f1d28a81450c576ef534b6848a4d2f9666f15e7b5fcb6966d94) |
 | A subject not in the events | subject `simple-99` has no record in the events |
 | An endpoint no trace predicts | the conditional_modes trace predicts no endpoint `PD` (it predicts DV) |
 | Both curves requested, one trace given | the individual curve was requested and no conditional_modes trace was given: a missing curve is never replaced by the other |
 | A trace option on the record source | --trace is read with `--curve-source trace`; the record source draws the diagnostics report's predictions at its records |
-| A typical trace of another fit | the conditional_modes trace is of model cf53c3d1587057d57651e752733f8d528290622cca4400dbe04e0700715c3187 and the typical_for_subject trace of model 9d7c4abb03a4089ba0c5ecde5ed53456b975cb03f9d7c04b23be2c8124118482 |
+| A typical trace of another fit | the conditional_modes trace is of model e4729116fb533d182d4afa86fcb650d61766b3243f0e330baee08aa6af710790 and the typical_for_subject trace of model c500b5c5ea457b26a375459aaa178ae9c69edb3ae6f11968b1be612f7f4abe34 |
 | A curve not monotone in its x quantity | `parent` is not monotone along the typical curve of subject `subject-01`, endpoint `DV_Metabolite`: a prediction curve against it would not be single-valued; draw it as a path in time order or as points |
 | Subjects and endpoints both overlaid | the subjects and the endpoints cannot both be overlaid: the colours show one of them; draw the other in panels |
 | A time-varying series as an annotation | `WT` is a time-varying series: it is read through its declared mapping as an evaluated trace quantity (an individual parameter or expression), never annotated as one value |

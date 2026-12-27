@@ -119,6 +119,8 @@ validation/decision_multiobjective/reports/fitted_cutpoints.json
 validation/decision_multiobjective/reports/lexicographic.json
 validation/decision_multiobjective/reports/mixed_interval_dose.json
 validation/decision_multiobjective/reports/pareto.json
+validation/decision_multiobjective/reports/pareto_archive.json
+validation/decision_multiobjective/reports/pareto_archive_population.json
 validation/decision_optimize/reports/bound.json
 validation/decision_optimize/reports/constrained.json
 validation/decision_optimize/reports/nonsmooth.json
@@ -658,6 +660,8 @@ validation/plotting/figures/forest.figure.json
 validation/plotting/figures/geometry_probes.figure.json
 validation/plotting/figures/geometry_spectrum.figure.json
 validation/plotting/figures/observations.figure.json
+validation/plotting/figures/posterior_trace_metropolis_gibbs.figure.json
+validation/plotting/figures/posterior_trace_nuts.figure.json
 validation/plotting/figures/profile_slice.figure.json
 validation/plotting/figures/random_effects.figure.json
 validation/plotting/figures/random_effects_group.figure.json
@@ -920,6 +924,9 @@ validation/vpc/reports/summaries/categorical_counts_stratified.json
 validation/vpc/reports/summaries/categorical_zero_inflated.json
 validation/vpc/reports/summaries/chain_marginal_pcvpc.json
 validation/vpc/reports/summaries/derived.json
+validation/vpc/reports/summaries/derived_comparison.json
+validation/vpc/reports/summaries/derived_comparison_control.json
+validation/vpc/reports/summaries/derived_comparison_stratified.json
 validation/vpc/reports/summaries/derived_control.json
 validation/vpc/reports/summaries/derived_observed_design.json
 validation/vpc/reports/summaries/derived_selected.json

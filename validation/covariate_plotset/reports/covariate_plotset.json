@@ -21,8 +21,8 @@
       "fits": 4,
       "failed_fits": 0
     },
-    "base_objective": 69.10387509195552,
-    "refit_objective": 13.810424506993114,
+    "base_objective": 69.10387509195549,
+    "refit_objective": 13.810424506993115,
     "refit_is_the_searchs_selected_fit": true,
     "full_model": {
       "objective": "ImportanceRecycledMarginalContinuous",
@@ -360,7 +360,7 @@
             "observed_below": 4
           }
         },
-        "model_hash": "728f6545ff52",
+        "model_hash": "a9a5ee096782",
         "strata": [
           "WT < 60",
           "WT in [60, 80)",
@@ -389,7 +389,7 @@
             "observed_below": 1
           }
         },
-        "model_hash": "97a7c8904849",
+        "model_hash": "9e8ef06d8f26",
         "strata": [
           "WT < 60",
           "WT in [60, 80)",
@@ -426,6 +426,6 @@
     "exports_drawn_again_to_the_same_bytes": 42,
     "exports_of_the_two_starters": 28
   },
-  "head": "0e92378b4d9bdc721146a9627e49c5de75cbea32",
-  "working_tree_dirty": true
+  "head": "73ecdf75dbbabca3ad370c1b90cd958548540463",
+  "working_tree_dirty": false
 }

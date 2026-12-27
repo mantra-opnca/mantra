@@ -57,23 +57,23 @@
           "simulated": [
             {
               "probability": 0.05,
-              "median": 0.7964982815563584,
-              "lower": 0.6799537788919732,
-              "upper": 0.9175757496637919,
+              "median": 0.796498281556357,
+              "lower": 0.6799537788919674,
+              "upper": 0.9175757496637904,
               "defined_replicates": 200
             },
             {
               "probability": 0.5,
-              "median": 1.2512872592502031,
-              "lower": 1.1653514128502782,
-              "upper": 1.3590120096739122,
+              "median": 1.2512872592502045,
+              "lower": 1.16535141285027,
+              "upper": 1.3590120096739084,
               "defined_replicates": 200
             },
             {
               "probability": 0.95,
-              "median": 1.967468954821185,
-              "lower": 1.7467416789428327,
-              "upper": 2.2668909414609244,
+              "median": 1.9674689548211837,
+              "lower": 1.7467416789428296,
+              "upper": 2.266890941460921,
               "defined_replicates": 200
             }
           ],
@@ -90,11 +90,11 @@
           "observed": [
             {
               "probability": 0.05,
-              "value": 1.7143629650831125
+              "value": 1.714362965083112
             },
             {
               "probability": 0.5,
-              "value": 2.552032262015646
+              "value": 2.5520322620156453
             },
             {
               "probability": 0.95,
@@ -104,23 +104,23 @@
           "simulated": [
             {
               "probability": 0.05,
-              "median": 1.7577424527984102,
-              "lower": 1.5753434360418435,
-              "upper": 1.9837957411882345,
+              "median": 1.7577424527984051,
+              "lower": 1.5753434360418308,
+              "upper": 1.98379574118823,
               "defined_replicates": 200
             },
             {
               "probability": 0.5,
-              "median": 2.600016011833471,
-              "lower": 2.457698738066118,
-              "upper": 2.7687678336085595,
+              "median": 2.6000160118334597,
+              "lower": 2.4576987380661013,
+              "upper": 2.7687678336085573,
               "defined_replicates": 200
             },
             {
               "probability": 0.95,
-              "median": 3.7661527757444606,
-              "lower": 3.4100521142446825,
-              "upper": 4.1161726260586216,
+              "median": 3.766152775744456,
+              "lower": 3.410052114244664,
+              "upper": 4.116172626058621,
               "defined_replicates": 200
             }
           ],
@@ -137,11 +137,11 @@
           "observed": [
             {
               "probability": 0.05,
-              "value": 2.6281452356248343
+              "value": 2.6281452356248347
             },
             {
               "probability": 0.5,
-              "value": 3.426184108079915
+              "value": 3.4261841080799145
             },
             {
               "probability": 0.95,
@@ -151,23 +151,23 @@
           "simulated": [
             {
               "probability": 0.05,
-              "median": 2.608377746964657,
-              "lower": 2.38296115423297,
-              "upper": 2.780719530055424,
+              "median": 2.6083777469646447,
+              "lower": 2.3829611542329574,
+              "upper": 2.7807195300554124,
               "defined_replicates": 200
             },
             {
               "probability": 0.5,
-              "median": 3.418861898149789,
-              "lower": 3.2881590182448024,
-              "upper": 3.5725212788028173,
+              "median": 3.41886189814978,
+              "lower": 3.2881590182447926,
+              "upper": 3.5725212788028067,
               "defined_replicates": 200
             },
             {
               "probability": 0.95,
-              "median": 4.4310536457784515,
-              "lower": 4.156787192285129,
-              "upper": 4.698750958109972,
+              "median": 4.431053645778439,
+              "lower": 4.156787192285127,
+              "upper": 4.698750958109963,
               "defined_replicates": 200
             }
           ],
@@ -184,37 +184,37 @@
           "observed": [
             {
               "probability": 0.05,
-              "value": 2.2100783314076757
+              "value": 2.210078331407676
             },
             {
               "probability": 0.5,
-              "value": 2.8347290274404626
+              "value": 2.8347290274404617
             },
             {
               "probability": 0.95,
-              "value": 3.501272828767775
+              "value": 3.5012728287677755
             }
           ],
           "simulated": [
             {
               "probability": 0.05,
-              "median": 2.2279782058230397,
-              "lower": 2.0863707347665943,
-              "upper": 2.3571305583920226,
+              "median": 2.227978205823031,
+              "lower": 2.086370734766586,
+              "upper": 2.3571305583920124,
               "defined_replicates": 200
             },
             {
               "probability": 0.5,
-              "median": 2.8112877741072086,
-              "lower": 2.722916331582447,
-              "upper": 2.9380632696316047,
+              "median": 2.8112877741071967,
+              "lower": 2.722916331582437,
+              "upper": 2.938063269631593,
               "defined_replicates": 200
             },
             {
               "probability": 0.95,
-              "median": 3.5224466548953344,
-              "lower": 3.3323110457341714,
-              "upper": 3.7394730050164435,
+              "median": 3.522446654895317,
+              "lower": 3.3323110457341563,
+              "upper": 3.739473005016421,
               "defined_replicates": 200
             }
           ],
@@ -231,7 +231,7 @@
           "observed": [
             {
               "probability": 0.05,
-              "value": 0.8945910518478657
+              "value": 0.8945910518478661
             },
             {
               "probability": 0.5,
@@ -239,29 +239,29 @@
             },
             {
               "probability": 0.95,
-              "value": 1.991775116398549
+              "value": 1.9917751163985504
             }
           ],
           "simulated": [
             {
               "probability": 0.05,
-              "median": 0.9053586044944515,
-              "lower": 0.7623062836822666,
-              "upper": 1.041818742422607,
+              "median": 0.9053586044944433,
+              "lower": 0.7623062836822597,
+              "upper": 1.0418187424226002,
               "defined_replicates": 200
             },
             {
               "probability": 0.5,
-              "median": 1.446895989917131,
-              "lower": 1.371756460577118,
-              "upper": 1.534983199050946,
+              "median": 1.4468959899171203,
+              "lower": 1.3717564605771113,
+              "upper": 1.5349831990509364,
               "defined_replicates": 200
             },
             {
               "probability": 0.95,
-              "median": 2.0247528796610332,
-              "lower": 1.849841272378652,
-              "upper": 2.2086979574780647,
+              "median": 2.0247528796610195,
+              "lower": 1.849841272378638,
+              "upper": 2.2086979574780488,
               "defined_replicates": 200
             }
           ],
@@ -282,11 +282,11 @@
             },
             {
               "probability": 0.5,
-              "value": 0.15677989682054871
+              "value": 0.15677989682054844
             },
             {
               "probability": 0.95,
-              "value": 0.5295585628844984
+              "value": 0.5295585628845014
             }
           ],
           "simulated": [
@@ -296,16 +296,16 @@
             },
             {
               "probability": 0.5,
-              "median": 0.1529695577214607,
-              "lower": 0.12073237325484534,
-              "upper": 0.18357805542320424,
+              "median": 0.1529695577214588,
+              "lower": 0.1207323732548437,
+              "upper": 0.18357805542320246,
               "defined_replicates": 200
             },
             {
               "probability": 0.95,
-              "median": 0.5536793125916064,
-              "lower": 0.431530204587856,
-              "upper": 0.7357277795524377,
+              "median": 0.5536793125916052,
+              "lower": 0.4315302045878539,
+              "upper": 0.7357277795524357,
               "defined_replicates": 200
             }
           ],
@@ -325,7 +325,7 @@
           "subject": "s01",
           "source_row": 2,
           "x": 0.25,
-          "value": 1.7821580000000001,
+          "value": 1.782158,
           "censored": false
         },
         {
@@ -409,7 +409,7 @@
           "subject": "s13",
           "source_row": 158,
           "x": 0.25,
-          "value": 1.6835239999999998,
+          "value": 1.683524,
           "censored": false
         },
         {
@@ -430,7 +430,7 @@
           "subject": "s16",
           "source_row": 197,
           "x": 0.25,
-          "value": 1.9185199999999998,
+          "value": 1.91852,
           "censored": false
         },
         {
@@ -451,7 +451,7 @@
           "subject": "s19",
           "source_row": 236,
           "x": 0.25,
-          "value": 1.7662780000000002,
+          "value": 1.7662779999999998,
           "censored": false
         },
         {
@@ -542,7 +542,7 @@
           "subject": "s32",
           "source_row": 405,
           "x": 0.25,
-          "value": 0.9145370000000002,
+          "value": 0.914537,
           "censored": false
         },
         {
@@ -584,7 +584,7 @@
           "subject": "s38",
           "source_row": 483,
           "x": 0.25,
-          "value": 0.9776629999999998,
+          "value": 0.9776630000000001,
           "censored": false
         },
         {
@@ -619,56 +619,56 @@
           "subject": "s43",
           "source_row": 548,
           "x": 0.25,
-          "value": 1.6357280000000003,
+          "value": 1.635728,
           "censored": false
         },
         {
           "subject": "s44",
           "source_row": 561,
           "x": 0.25,
-          "value": 0.884022,
+          "value": 0.8840220000000001,
           "censored": false
         },
         {
           "subject": "s45",
           "source_row": 574,
           "x": 0.25,
-          "value": 1.797845,
+          "value": 1.7978450000000001,
           "censored": false
         },
         {
           "subject": "s01",
           "source_row": 3,
           "x": 0.5,
-          "value": 3.6635858758331254,
+          "value": 3.663585875833124,
           "censored": false
         },
         {
           "subject": "s01",
           "source_row": 4,
           "x": 1.0,
-          "value": 3.348516865702759,
+          "value": 3.3485168657027584,
           "censored": false
         },
         {
           "subject": "s02",
           "source_row": 16,
           "x": 0.5,
-          "value": 2.573881117006805,
+          "value": 2.573881117006804,
           "censored": false
         },
         {
           "subject": "s02",
           "source_row": 17,
           "x": 1.0,
-          "value": 2.555447525494491,
+          "value": 2.5554475254944906,
           "censored": false
         },
         {
           "subject": "s03",
           "source_row": 29,
           "x": 0.5,
-          "value": 2.618709110343565,
+          "value": 2.618709110343564,
           "censored": false
         },
         {
@@ -682,21 +682,21 @@
           "subject": "s04",
           "source_row": 42,
           "x": 0.5,
-          "value": 2.8821119618462947,
+          "value": 2.882111961846294,
           "censored": false
         },
         {
           "subject": "s04",
           "source_row": 43,
           "x": 1.0,
-          "value": 3.0460210051772125,
+          "value": 3.046021005177212,
           "censored": false
         },
         {
           "subject": "s05",
           "source_row": 55,
           "x": 0.5,
-          "value": 2.4331809230671215,
+          "value": 2.4331809230671206,
           "censored": false
         },
         {
@@ -710,21 +710,21 @@
           "subject": "s06",
           "source_row": 68,
           "x": 0.5,
-          "value": 2.6756009813061667,
+          "value": 2.6756009813061654,
           "censored": false
         },
         {
           "subject": "s06",
           "source_row": 69,
           "x": 1.0,
-          "value": 2.6582595244720317,
+          "value": 2.6582595244720313,
           "censored": false
         },
         {
           "subject": "s07",
           "source_row": 81,
           "x": 0.5,
-          "value": 1.391564598638557,
+          "value": 1.3915645986385567,
           "censored": false
         },
         {
@@ -738,7 +738,7 @@
           "subject": "s08",
           "source_row": 94,
           "x": 0.5,
-          "value": 2.3886969099477993,
+          "value": 2.3886969099477984,
           "censored": false
         },
         {
@@ -752,77 +752,77 @@
           "subject": "s09",
           "source_row": 107,
           "x": 0.5,
-          "value": 2.8428429345234796,
+          "value": 2.8428429345234787,
           "censored": false
         },
         {
           "subject": "s09",
           "source_row": 108,
           "x": 1.0,
-          "value": 2.6922435128165576,
+          "value": 2.692243512816557,
           "censored": false
         },
         {
           "subject": "s10",
           "source_row": 120,
           "x": 0.5,
-          "value": 1.4968692282039273,
+          "value": 1.4968692282039269,
           "censored": false
         },
         {
           "subject": "s10",
           "source_row": 121,
           "x": 1.0,
-          "value": 1.6490712426807383,
+          "value": 1.6490712426807381,
           "censored": false
         },
         {
           "subject": "s11",
           "source_row": 133,
           "x": 0.5,
-          "value": 3.0616573503408793,
+          "value": 3.0616573503408784,
           "censored": false
         },
         {
           "subject": "s11",
           "source_row": 134,
           "x": 1.0,
-          "value": 2.7719315599184347,
+          "value": 2.771931559918434,
           "censored": false
         },
         {
           "subject": "s12",
           "source_row": 146,
           "x": 0.5,
-          "value": 3.719421236127884,
+          "value": 3.7194212361278822,
           "censored": false
         },
         {
           "subject": "s12",
           "source_row": 147,
           "x": 1.0,
-          "value": 3.661177147007197,
+          "value": 3.6611771470071965,
           "censored": false
         },
         {
           "subject": "s13",
           "source_row": 159,
           "x": 0.5,
-          "value": 2.8254535060312405,
+          "value": 2.825453506031239,
           "censored": false
         },
         {
           "subject": "s13",
           "source_row": 160,
           "x": 1.0,
-          "value": 2.5850090843918756,
+          "value": 2.585009084391875,
           "censored": false
         },
         {
           "subject": "s14",
           "source_row": 172,
           "x": 0.5,
-          "value": 4.028708591635216,
+          "value": 4.0287085916352146,
           "censored": false
         },
         {
@@ -836,7 +836,7 @@
           "subject": "s15",
           "source_row": 185,
           "x": 0.5,
-          "value": 2.556841811235886,
+          "value": 2.556841811235885,
           "censored": false
         },
         {
@@ -850,7 +850,7 @@
           "subject": "s16",
           "source_row": 198,
           "x": 0.5,
-          "value": 4.062209807812071,
+          "value": 4.062209807812069,
           "censored": false
         },
         {
@@ -864,7 +864,7 @@
           "subject": "s17",
           "source_row": 211,
           "x": 0.5,
-          "value": 2.320969662135918,
+          "value": 2.320969662135917,
           "censored": false
         },
         {
@@ -878,21 +878,21 @@
           "subject": "s18",
           "source_row": 224,
           "x": 0.5,
-          "value": 2.4663934415614843,
+          "value": 2.4663934415614834,
           "censored": false
         },
         {
           "subject": "s18",
           "source_row": 225,
           "x": 1.0,
-          "value": 2.1109364520457716,
+          "value": 2.110936452045771,
           "censored": false
         },
         {
           "subject": "s19",
           "source_row": 237,
           "x": 0.5,
-          "value": 3.2678120656558045,
+          "value": 3.2678120656558036,
           "censored": false
         },
         {
@@ -906,7 +906,7 @@
           "subject": "s20",
           "source_row": 250,
           "x": 0.5,
-          "value": 2.318291530443012,
+          "value": 2.318291530443011,
           "censored": false
         },
         {
@@ -920,7 +920,7 @@
           "subject": "s21",
           "source_row": 263,
           "x": 0.5,
-          "value": 2.478039628923295,
+          "value": 2.478039628923294,
           "censored": false
         },
         {
@@ -934,7 +934,7 @@
           "subject": "s22",
           "source_row": 276,
           "x": 0.5,
-          "value": 2.134807568458768,
+          "value": 2.1348075684587675,
           "censored": false
         },
         {
@@ -948,35 +948,35 @@
           "subject": "s23",
           "source_row": 289,
           "x": 0.5,
-          "value": 3.173672051147833,
+          "value": 3.1736720511478316,
           "censored": false
         },
         {
           "subject": "s23",
           "source_row": 290,
           "x": 1.0,
-          "value": 3.1651862966480433,
+          "value": 3.1651862966480437,
           "censored": false
         },
         {
           "subject": "s24",
           "source_row": 302,
           "x": 0.5,
-          "value": 2.176037283020977,
+          "value": 2.1760372830209764,
           "censored": false
         },
         {
           "subject": "s24",
           "source_row": 303,
           "x": 1.0,
-          "value": 2.218815905928426,
+          "value": 2.2188159059284254,
           "censored": false
         },
         {
           "subject": "s25",
           "source_row": 315,
           "x": 0.5,
-          "value": 1.9357019905997577,
+          "value": 1.9357019905997572,
           "censored": false
         },
         {
@@ -990,21 +990,21 @@
           "subject": "s26",
           "source_row": 328,
           "x": 0.5,
-          "value": 2.249348066862334,
+          "value": 2.2493480668623334,
           "censored": false
         },
         {
           "subject": "s26",
           "source_row": 329,
           "x": 1.0,
-          "value": 2.231830243109861,
+          "value": 2.2318302431098607,
           "censored": false
         },
         {
           "subject": "s27",
           "source_row": 341,
           "x": 0.5,
-          "value": 3.3098882172530644,
+          "value": 3.309888217253063,
           "censored": false
         },
         {
@@ -1018,7 +1018,7 @@
           "subject": "s28",
           "source_row": 354,
           "x": 0.5,
-          "value": 2.521227573723344,
+          "value": 2.521227573723343,
           "censored": false
         },
         {
@@ -1032,7 +1032,7 @@
           "subject": "s29",
           "source_row": 367,
           "x": 0.5,
-          "value": 2.11614172765968,
+          "value": 2.1161417276596795,
           "censored": false
         },
         {
@@ -1046,7 +1046,7 @@
           "subject": "s30",
           "source_row": 380,
           "x": 0.5,
-          "value": 2.4549315293161578,
+          "value": 2.454931529316157,
           "censored": false
         },
         {
@@ -1060,7 +1060,7 @@
           "subject": "s31",
           "source_row": 393,
           "x": 0.5,
-          "value": 2.080367785046185,
+          "value": 2.0803677850461844,
           "censored": false
         },
         {
@@ -1074,7 +1074,7 @@
           "subject": "s32",
           "source_row": 406,
           "x": 0.5,
-          "value": 1.7941639591304586,
+          "value": 1.7941639591304581,
           "censored": false
         },
         {
@@ -1088,35 +1088,35 @@
           "subject": "s33",
           "source_row": 419,
           "x": 0.5,
-          "value": 2.548616998536801,
+          "value": 2.5486169985368,
           "censored": false
         },
         {
           "subject": "s33",
           "source_row": 420,
           "x": 1.0,
-          "value": 2.5946802504087896,
+          "value": 2.594680250408789,
           "censored": false
         },
         {
           "subject": "s34",
           "source_row": 432,
           "x": 0.5,
-          "value": 2.8182299214650532,
+          "value": 2.8182299214650524,
           "censored": false
         },
         {
           "subject": "s34",
           "source_row": 433,
           "x": 1.0,
-          "value": 3.358786682798313,
+          "value": 3.3587866827983124,
           "censored": false
         },
         {
           "subject": "s35",
           "source_row": 445,
           "x": 0.5,
-          "value": 2.166055714211408,
+          "value": 2.166055714211407,
           "censored": false
         },
         {
@@ -1130,7 +1130,7 @@
           "subject": "s36",
           "source_row": 458,
           "x": 0.5,
-          "value": 2.254556910154958,
+          "value": 2.2545569101549576,
           "censored": false
         },
         {
@@ -1144,21 +1144,21 @@
           "subject": "s37",
           "source_row": 471,
           "x": 0.5,
-          "value": 2.8273208272116146,
+          "value": 2.8273208272116137,
           "censored": false
         },
         {
           "subject": "s37",
           "source_row": 472,
           "x": 1.0,
-          "value": 2.9600176107809424,
+          "value": 2.960017610780943,
           "censored": false
         },
         {
           "subject": "s38",
           "source_row": 484,
           "x": 0.5,
-          "value": 2.095404634551308,
+          "value": 2.0954046345513073,
           "censored": false
         },
         {
@@ -1172,7 +1172,7 @@
           "subject": "s39",
           "source_row": 497,
           "x": 0.5,
-          "value": 2.470472064139671,
+          "value": 2.47047206413967,
           "censored": false
         },
         {
@@ -1186,7 +1186,7 @@
           "subject": "s40",
           "source_row": 510,
           "x": 0.5,
-          "value": 5.308720405758807,
+          "value": 5.308720405758806,
           "censored": false
         },
         {
@@ -1200,35 +1200,35 @@
           "subject": "s41",
           "source_row": 523,
           "x": 0.5,
-          "value": 2.33578538150126,
+          "value": 2.335785381501259,
           "censored": false
         },
         {
           "subject": "s41",
           "source_row": 524,
           "x": 1.0,
-          "value": 2.2251270373701515,
+          "value": 2.225127037370152,
           "censored": false
         },
         {
           "subject": "s42",
           "source_row": 536,
           "x": 0.5,
-          "value": 2.487935202678505,
+          "value": 2.487935202678504,
           "censored": false
         },
         {
           "subject": "s42",
           "source_row": 537,
           "x": 1.0,
-          "value": 2.3442586020196514,
+          "value": 2.344258602019651,
           "censored": false
         },
         {
           "subject": "s43",
           "source_row": 549,
           "x": 0.5,
-          "value": 2.8723576656803895,
+          "value": 2.8723576656803886,
           "censored": false
         },
         {
@@ -1249,21 +1249,21 @@
           "subject": "s44",
           "source_row": 563,
           "x": 1.0,
-          "value": 1.8666109266123694,
+          "value": 1.8666109266123692,
           "censored": false
         },
         {
           "subject": "s45",
           "source_row": 575,
           "x": 0.5,
-          "value": 3.6953180508917307,
+          "value": 3.6953180508917294,
           "censored": false
         },
         {
           "subject": "s45",
           "source_row": 576,
           "x": 1.0,
-          "value": 3.4905447261839306,
+          "value": 3.490544726183931,
           "censored": false
         },
         {
@@ -1284,21 +1284,21 @@
           "subject": "s02",
           "source_row": 18,
           "x": 1.5,
-          "value": 3.617917099730326,
+          "value": 3.617917099730325,
           "censored": false
         },
         {
           "subject": "s02",
           "source_row": 19,
           "x": 2.0,
-          "value": 3.770311768121468,
+          "value": 3.7703117681214677,
           "censored": false
         },
         {
           "subject": "s03",
           "source_row": 31,
           "x": 1.5,
-          "value": 3.4405287788619394,
+          "value": 3.4405287788619385,
           "censored": false
         },
         {
@@ -1312,7 +1312,7 @@
           "subject": "s04",
           "source_row": 44,
           "x": 1.5,
-          "value": 3.449503290500002,
+          "value": 3.4495032905000014,
           "censored": false
         },
         {
@@ -1326,7 +1326,7 @@
           "subject": "s05",
           "source_row": 57,
           "x": 1.5,
-          "value": 3.232981283053343,
+          "value": 3.2329812830533426,
           "censored": false
         },
         {
@@ -1340,7 +1340,7 @@
           "subject": "s06",
           "source_row": 70,
           "x": 1.5,
-          "value": 3.7100902002545117,
+          "value": 3.7100902002545113,
           "censored": false
         },
         {
@@ -1354,7 +1354,7 @@
           "subject": "s07",
           "source_row": 83,
           "x": 1.5,
-          "value": 2.5079671584011987,
+          "value": 2.5079671584011978,
           "censored": false
         },
         {
@@ -1368,7 +1368,7 @@
           "subject": "s08",
           "source_row": 96,
           "x": 1.5,
-          "value": 3.0463776587310036,
+          "value": 3.0463776587310027,
           "censored": false
         },
         {
@@ -1382,7 +1382,7 @@
           "subject": "s09",
           "source_row": 109,
           "x": 1.5,
-          "value": 3.704898126724386,
+          "value": 3.7048981267243857,
           "censored": false
         },
         {
@@ -1410,7 +1410,7 @@
           "subject": "s11",
           "source_row": 135,
           "x": 1.5,
-          "value": 3.6729480626534956,
+          "value": 3.6729480626534947,
           "censored": false
         },
         {
@@ -1424,7 +1424,7 @@
           "subject": "s12",
           "source_row": 148,
           "x": 1.5,
-          "value": 3.8249729789148135,
+          "value": 3.824972978914813,
           "censored": false
         },
         {
@@ -1445,21 +1445,21 @@
           "subject": "s13",
           "source_row": 162,
           "x": 2.0,
-          "value": 3.9582836444614533,
+          "value": 3.9582836444614538,
           "censored": false
         },
         {
           "subject": "s14",
           "source_row": 174,
           "x": 1.5,
-          "value": 4.255804718999643,
+          "value": 4.255804718999642,
           "censored": false
         },
         {
           "subject": "s14",
           "source_row": 175,
           "x": 2.0,
-          "value": 4.219594354573623,
+          "value": 4.219594354573624,
           "censored": false
         },
         {
@@ -1487,14 +1487,14 @@
           "subject": "s16",
           "source_row": 201,
           "x": 2.0,
-          "value": 3.9484360272058248,
+          "value": 3.948436027205825,
           "censored": false
         },
         {
           "subject": "s17",
           "source_row": 213,
           "x": 1.5,
-          "value": 3.6478856478162887,
+          "value": 3.647885647816288,
           "censored": false
         },
         {
@@ -1522,7 +1522,7 @@
           "subject": "s19",
           "source_row": 239,
           "x": 1.5,
-          "value": 3.553826344734299,
+          "value": 3.5538263447342984,
           "censored": false
         },
         {
@@ -1550,14 +1550,14 @@
           "subject": "s21",
           "source_row": 265,
           "x": 1.5,
-          "value": 3.2006248827931385,
+          "value": 3.200624882793138,
           "censored": false
         },
         {
           "subject": "s21",
           "source_row": 266,
           "x": 2.0,
-          "value": 3.3389951028264697,
+          "value": 3.33899510282647,
           "censored": false
         },
         {
@@ -1578,7 +1578,7 @@
           "subject": "s23",
           "source_row": 291,
           "x": 1.5,
-          "value": 3.846739555772027,
+          "value": 3.8467395557720265,
           "censored": false
         },
         {
@@ -1592,7 +1592,7 @@
           "subject": "s24",
           "source_row": 304,
           "x": 1.5,
-          "value": 2.761616253960381,
+          "value": 2.7616162539603804,
           "censored": false
         },
         {
@@ -1606,21 +1606,21 @@
           "subject": "s25",
           "source_row": 317,
           "x": 1.5,
-          "value": 2.587368259690891,
+          "value": 2.5873682596908916,
           "censored": false
         },
         {
           "subject": "s25",
           "source_row": 318,
           "x": 2.0,
-          "value": 2.8719559069199594,
+          "value": 2.871955906919959,
           "censored": false
         },
         {
           "subject": "s26",
           "source_row": 330,
           "x": 1.5,
-          "value": 3.326579068488211,
+          "value": 3.3265790684882104,
           "censored": false
         },
         {
@@ -1648,7 +1648,7 @@
           "subject": "s28",
           "source_row": 356,
           "x": 1.5,
-          "value": 3.554769446013201,
+          "value": 3.5547694460132004,
           "censored": false
         },
         {
@@ -1662,7 +1662,7 @@
           "subject": "s29",
           "source_row": 369,
           "x": 1.5,
-          "value": 2.968030021635829,
+          "value": 2.9680300216358284,
           "censored": false
         },
         {
@@ -1683,14 +1683,14 @@
           "subject": "s30",
           "source_row": 383,
           "x": 2.0,
-          "value": 3.1006189750070146,
+          "value": 3.100618975007015,
           "censored": false
         },
         {
           "subject": "s31",
           "source_row": 395,
           "x": 1.5,
-          "value": 3.017161585069696,
+          "value": 3.0171615850696956,
           "censored": false
         },
         {
@@ -1704,7 +1704,7 @@
           "subject": "s32",
           "source_row": 408,
           "x": 1.5,
-          "value": 3.2040160342002544,
+          "value": 3.204016034200254,
           "censored": false
         },
         {
@@ -1725,14 +1725,14 @@
           "subject": "s33",
           "source_row": 422,
           "x": 2.0,
-          "value": 3.8182142463912583,
+          "value": 3.818214246391258,
           "censored": false
         },
         {
           "subject": "s34",
           "source_row": 434,
           "x": 1.5,
-          "value": 3.5362886741436514,
+          "value": 3.536288674143651,
           "censored": false
         },
         {
@@ -1746,7 +1746,7 @@
           "subject": "s35",
           "source_row": 447,
           "x": 1.5,
-          "value": 2.7784164996148655,
+          "value": 2.778416499614865,
           "censored": false
         },
         {
@@ -1760,7 +1760,7 @@
           "subject": "s36",
           "source_row": 460,
           "x": 1.5,
-          "value": 2.944392291709304,
+          "value": 2.9443922917093035,
           "censored": false
         },
         {
@@ -1774,21 +1774,21 @@
           "subject": "s37",
           "source_row": 473,
           "x": 1.5,
-          "value": 3.087653389171463,
+          "value": 3.0876533891714626,
           "censored": false
         },
         {
           "subject": "s37",
           "source_row": 474,
           "x": 2.0,
-          "value": 3.371672646523413,
+          "value": 3.3716726465234124,
           "censored": false
         },
         {
           "subject": "s38",
           "source_row": 486,
           "x": 1.5,
-          "value": 3.2464355257661905,
+          "value": 3.24643552576619,
           "censored": false
         },
         {
@@ -1802,21 +1802,21 @@
           "subject": "s39",
           "source_row": 499,
           "x": 1.5,
-          "value": 3.6801567676416993,
+          "value": 3.6801567676416984,
           "censored": false
         },
         {
           "subject": "s39",
           "source_row": 500,
           "x": 2.0,
-          "value": 3.769300094891259,
+          "value": 3.7693000948912596,
           "censored": false
         },
         {
           "subject": "s40",
           "source_row": 512,
           "x": 1.5,
-          "value": 4.992938698384912,
+          "value": 4.992938698384911,
           "censored": false
         },
         {
@@ -1830,21 +1830,21 @@
           "subject": "s41",
           "source_row": 525,
           "x": 1.5,
-          "value": 3.0812021751040795,
+          "value": 3.081202175104079,
           "censored": false
         },
         {
           "subject": "s41",
           "source_row": 526,
           "x": 2.0,
-          "value": 3.016540457436309,
+          "value": 3.0165404574363084,
           "censored": false
         },
         {
           "subject": "s42",
           "source_row": 538,
           "x": 1.5,
-          "value": 3.411839437297891,
+          "value": 3.4118394372978904,
           "censored": false
         },
         {
@@ -1858,7 +1858,7 @@
           "subject": "s43",
           "source_row": 551,
           "x": 1.5,
-          "value": 3.8611770317330922,
+          "value": 3.861177031733092,
           "censored": false
         },
         {
@@ -1879,7 +1879,7 @@
           "subject": "s44",
           "source_row": 565,
           "x": 2.0,
-          "value": 2.998360240964378,
+          "value": 2.9983602409643786,
           "censored": false
         },
         {
@@ -1900,112 +1900,112 @@
           "subject": "s01",
           "source_row": 7,
           "x": 3.0,
-          "value": 3.48913219949449,
+          "value": 3.489132199494489,
           "censored": false
         },
         {
           "subject": "s01",
           "source_row": 8,
           "x": 4.0,
-          "value": 2.7363200695052248,
+          "value": 2.7363200695052257,
           "censored": false
         },
         {
           "subject": "s02",
           "source_row": 20,
           "x": 3.0,
-          "value": 3.055083506249458,
+          "value": 3.0550835062494572,
           "censored": false
         },
         {
           "subject": "s02",
           "source_row": 21,
           "x": 4.0,
-          "value": 3.2559288642772906,
+          "value": 3.2559288642772914,
           "censored": false
         },
         {
           "subject": "s03",
           "source_row": 33,
           "x": 3.0,
-          "value": 2.805967540476289,
+          "value": 2.805967540476288,
           "censored": false
         },
         {
           "subject": "s03",
           "source_row": 34,
           "x": 4.0,
-          "value": 2.966457102739309,
+          "value": 2.96645710273931,
           "censored": false
         },
         {
           "subject": "s04",
           "source_row": 46,
           "x": 3.0,
-          "value": 2.6349992899632038,
+          "value": 2.634999289963203,
           "censored": false
         },
         {
           "subject": "s04",
           "source_row": 47,
           "x": 4.0,
-          "value": 3.201315064143779,
+          "value": 3.20131506414378,
           "censored": false
         },
         {
           "subject": "s05",
           "source_row": 59,
           "x": 3.0,
-          "value": 3.534337364036933,
+          "value": 3.534337364036932,
           "censored": false
         },
         {
           "subject": "s05",
           "source_row": 60,
           "x": 4.0,
-          "value": 3.2563231877439587,
+          "value": 3.2563231877439596,
           "censored": false
         },
         {
           "subject": "s06",
           "source_row": 72,
           "x": 3.0,
-          "value": 3.4916114001139826,
+          "value": 3.491611400113982,
           "censored": false
         },
         {
           "subject": "s06",
           "source_row": 73,
           "x": 4.0,
-          "value": 3.609445328859926,
+          "value": 3.609445328859927,
           "censored": false
         },
         {
           "subject": "s07",
           "source_row": 85,
           "x": 3.0,
-          "value": 2.6273639040107764,
+          "value": 2.6273639040107755,
           "censored": false
         },
         {
           "subject": "s07",
           "source_row": 86,
           "x": 4.0,
-          "value": 3.0195319460098524,
+          "value": 3.0195319460098538,
           "censored": false
         },
         {
           "subject": "s08",
           "source_row": 98,
           "x": 3.0,
-          "value": 2.435642122523382,
+          "value": 2.4356421225233817,
           "censored": false
         },
         {
           "subject": "s08",
           "source_row": 99,
           "x": 4.0,
-          "value": 2.3548011620743505,
+          "value": 2.3548011620743514,
           "censored": false
         },
         {
@@ -2019,133 +2019,133 @@
           "subject": "s09",
           "source_row": 112,
           "x": 4.0,
-          "value": 2.9995474136505282,
+          "value": 2.999547413650529,
           "censored": false
         },
         {
           "subject": "s10",
           "source_row": 124,
           "x": 3.0,
-          "value": 2.0326317331379773,
+          "value": 2.032631733137977,
           "censored": false
         },
         {
           "subject": "s10",
           "source_row": 125,
           "x": 4.0,
-          "value": 1.8343226649896889,
+          "value": 1.8343226649896895,
           "censored": false
         },
         {
           "subject": "s11",
           "source_row": 137,
           "x": 3.0,
-          "value": 2.836131914618469,
+          "value": 2.836131914618468,
           "censored": false
         },
         {
           "subject": "s11",
           "source_row": 138,
           "x": 4.0,
-          "value": 2.5178101018230303,
+          "value": 2.517810101823031,
           "censored": false
         },
         {
           "subject": "s12",
           "source_row": 150,
           "x": 3.0,
-          "value": 2.8321118379182146,
+          "value": 2.8321118379182137,
           "censored": false
         },
         {
           "subject": "s12",
           "source_row": 151,
           "x": 4.0,
-          "value": 2.7635338654201282,
+          "value": 2.763533865420129,
           "censored": false
         },
         {
           "subject": "s13",
           "source_row": 163,
           "x": 3.0,
-          "value": 3.1877644358782034,
+          "value": 3.187764435878203,
           "censored": false
         },
         {
           "subject": "s13",
           "source_row": 164,
           "x": 4.0,
-          "value": 2.9506348736392574,
+          "value": 2.9506348736392587,
           "censored": false
         },
         {
           "subject": "s14",
           "source_row": 176,
           "x": 3.0,
-          "value": 2.8048268322135166,
+          "value": 2.804826832213516,
           "censored": false
         },
         {
           "subject": "s14",
           "source_row": 177,
           "x": 4.0,
-          "value": 2.466405656571011,
+          "value": 2.466405656571012,
           "censored": false
         },
         {
           "subject": "s15",
           "source_row": 189,
           "x": 3.0,
-          "value": 3.4711706439859187,
+          "value": 3.471170643985918,
           "censored": false
         },
         {
           "subject": "s15",
           "source_row": 190,
           "x": 4.0,
-          "value": 3.657990928978603,
+          "value": 3.657990928978604,
           "censored": false
         },
         {
           "subject": "s16",
           "source_row": 202,
           "x": 3.0,
-          "value": 2.5438346215432586,
+          "value": 2.543834621543258,
           "censored": false
         },
         {
           "subject": "s16",
           "source_row": 203,
           "x": 4.0,
-          "value": 1.9975506733309625,
+          "value": 1.9975506733309631,
           "censored": false
         },
         {
           "subject": "s17",
           "source_row": 215,
           "x": 3.0,
-          "value": 3.3442254530816773,
+          "value": 3.3442254530816764,
           "censored": false
         },
         {
           "subject": "s17",
           "source_row": 216,
           "x": 4.0,
-          "value": 3.28310432318849,
+          "value": 3.2831043231884918,
           "censored": false
         },
         {
           "subject": "s18",
           "source_row": 228,
           "x": 3.0,
-          "value": 2.9000161769638075,
+          "value": 2.9000161769638066,
           "censored": false
         },
         {
           "subject": "s18",
           "source_row": 229,
           "x": 4.0,
-          "value": 2.683513585260608,
+          "value": 2.6835135852606093,
           "censored": false
         },
         {
@@ -2159,63 +2159,63 @@
           "subject": "s19",
           "source_row": 242,
           "x": 4.0,
-          "value": 2.807473548379531,
+          "value": 2.807473548379532,
           "censored": false
         },
         {
           "subject": "s20",
           "source_row": 254,
           "x": 3.0,
-          "value": 3.159062744105224,
+          "value": 3.1590627441052233,
           "censored": false
         },
         {
           "subject": "s20",
           "source_row": 255,
           "x": 4.0,
-          "value": 3.1037638198619795,
+          "value": 3.1037638198619804,
           "censored": false
         },
         {
           "subject": "s21",
           "source_row": 267,
           "x": 3.0,
-          "value": 3.2004962119723714,
+          "value": 3.200496211972371,
           "censored": false
         },
         {
           "subject": "s21",
           "source_row": 268,
           "x": 4.0,
-          "value": 3.1455402004695228,
+          "value": 3.145540200469524,
           "censored": false
         },
         {
           "subject": "s22",
           "source_row": 280,
           "x": 3.0,
-          "value": 2.2839371228348546,
+          "value": 2.283937122834854,
           "censored": false
         },
         {
           "subject": "s22",
           "source_row": 281,
           "x": 4.0,
-          "value": 2.3874314289411234,
+          "value": 2.3874314289411243,
           "censored": false
         },
         {
           "subject": "s23",
           "source_row": 293,
           "x": 3.0,
-          "value": 3.4153541328216384,
+          "value": 3.4153541328216375,
           "censored": false
         },
         {
           "subject": "s23",
           "source_row": 294,
           "x": 4.0,
-          "value": 3.233945331010552,
+          "value": 3.233945331010553,
           "censored": false
         },
         {
@@ -2229,175 +2229,175 @@
           "subject": "s24",
           "source_row": 307,
           "x": 4.0,
-          "value": 2.5585020928972373,
+          "value": 2.5585020928972377,
           "censored": false
         },
         {
           "subject": "s25",
           "source_row": 319,
           "x": 3.0,
-          "value": 2.42943262189942,
+          "value": 2.4294326218994198,
           "censored": false
         },
         {
           "subject": "s25",
           "source_row": 320,
           "x": 4.0,
-          "value": 2.6311233313419184,
+          "value": 2.63112333134192,
           "censored": false
         },
         {
           "subject": "s26",
           "source_row": 332,
           "x": 3.0,
-          "value": 3.264385073947802,
+          "value": 3.2643850739478015,
           "censored": false
         },
         {
           "subject": "s26",
           "source_row": 333,
           "x": 4.0,
-          "value": 2.9622236021874437,
+          "value": 2.9622236021874446,
           "censored": false
         },
         {
           "subject": "s27",
           "source_row": 345,
           "x": 3.0,
-          "value": 2.4571821902433926,
+          "value": 2.457182190243392,
           "censored": false
         },
         {
           "subject": "s27",
           "source_row": 346,
           "x": 4.0,
-          "value": 2.2013490896775534,
+          "value": 2.2013490896775543,
           "censored": false
         },
         {
           "subject": "s28",
           "source_row": 358,
           "x": 3.0,
-          "value": 3.0772629225522317,
+          "value": 3.077262922552231,
           "censored": false
         },
         {
           "subject": "s28",
           "source_row": 359,
           "x": 4.0,
-          "value": 2.989212852794939,
+          "value": 2.9892128527949398,
           "censored": false
         },
         {
           "subject": "s29",
           "source_row": 371,
           "x": 3.0,
-          "value": 2.3307245601288846,
+          "value": 2.330724560128884,
           "censored": false
         },
         {
           "subject": "s29",
           "source_row": 372,
           "x": 4.0,
-          "value": 2.4726272046006605,
+          "value": 2.472627204600662,
           "censored": false
         },
         {
           "subject": "s30",
           "source_row": 384,
           "x": 3.0,
-          "value": 2.2926994181597786,
+          "value": 2.292699418159778,
           "censored": false
         },
         {
           "subject": "s30",
           "source_row": 385,
           "x": 4.0,
-          "value": 2.693278567775455,
+          "value": 2.693278567775456,
           "censored": false
         },
         {
           "subject": "s31",
           "source_row": 397,
           "x": 3.0,
-          "value": 2.356537684204199,
+          "value": 2.3565376842041985,
           "censored": false
         },
         {
           "subject": "s31",
           "source_row": 398,
           "x": 4.0,
-          "value": 2.413237709148615,
+          "value": 2.4132377091486164,
           "censored": false
         },
         {
           "subject": "s32",
           "source_row": 410,
           "x": 3.0,
-          "value": 2.7988565123543294,
+          "value": 2.798856512354329,
           "censored": false
         },
         {
           "subject": "s32",
           "source_row": 411,
           "x": 4.0,
-          "value": 3.1325384794991105,
+          "value": 3.132538479499112,
           "censored": false
         },
         {
           "subject": "s33",
           "source_row": 423,
           "x": 3.0,
-          "value": 3.212225268706522,
+          "value": 3.212225268706521,
           "censored": false
         },
         {
           "subject": "s33",
           "source_row": 424,
           "x": 4.0,
-          "value": 3.0059825535579567,
+          "value": 3.005982553557958,
           "censored": false
         },
         {
           "subject": "s34",
           "source_row": 436,
           "x": 3.0,
-          "value": 2.973182492834446,
+          "value": 2.9731824928344457,
           "censored": false
         },
         {
           "subject": "s34",
           "source_row": 437,
           "x": 4.0,
-          "value": 3.0010863705134962,
+          "value": 3.0010863705134976,
           "censored": false
         },
         {
           "subject": "s35",
           "source_row": 449,
           "x": 3.0,
-          "value": 2.2207474046333813,
+          "value": 2.2207474046333804,
           "censored": false
         },
         {
           "subject": "s35",
           "source_row": 450,
           "x": 4.0,
-          "value": 2.4193825831708575,
+          "value": 2.4193825831708584,
           "censored": false
         },
         {
           "subject": "s36",
           "source_row": 462,
           "x": 3.0,
-          "value": 2.66049043993209,
+          "value": 2.6604904399320897,
           "censored": false
         },
         {
           "subject": "s36",
           "source_row": 463,
           "x": 4.0,
-          "value": 2.3122744715371746,
+          "value": 2.3122744715371755,
           "censored": false
         },
         {
@@ -2411,35 +2411,35 @@
           "subject": "s37",
           "source_row": 476,
           "x": 4.0,
-          "value": 2.0761393402378854,
+          "value": 2.0761393402378863,
           "censored": false
         },
         {
           "subject": "s38",
           "source_row": 488,
           "x": 3.0,
-          "value": 3.036749380703449,
+          "value": 3.0367493807034482,
           "censored": false
         },
         {
           "subject": "s38",
           "source_row": 489,
           "x": 4.0,
-          "value": 2.9732208455356277,
+          "value": 2.9732208455356286,
           "censored": false
         },
         {
           "subject": "s39",
           "source_row": 501,
           "x": 3.0,
-          "value": 2.8333261402624563,
+          "value": 2.8333261402624554,
           "censored": false
         },
         {
           "subject": "s39",
           "source_row": 502,
           "x": 4.0,
-          "value": 2.909088515053937,
+          "value": 2.9090885150539383,
           "censored": false
         },
         {
@@ -2453,7 +2453,7 @@
           "subject": "s40",
           "source_row": 515,
           "x": 4.0,
-          "value": 2.4255931777708777,
+          "value": 2.4255931777708786,
           "censored": false
         },
         {
@@ -2467,700 +2467,700 @@
           "subject": "s41",
           "source_row": 528,
           "x": 4.0,
-          "value": 2.566289981363929,
+          "value": 2.56628998136393,
           "censored": false
         },
         {
           "subject": "s42",
           "source_row": 540,
           "x": 3.0,
-          "value": 2.7288685408771407,
+          "value": 2.7288685408771403,
           "censored": false
         },
         {
           "subject": "s42",
           "source_row": 541,
           "x": 4.0,
-          "value": 2.9793876264171293,
+          "value": 2.97938762641713,
           "censored": false
         },
         {
           "subject": "s43",
           "source_row": 553,
           "x": 3.0,
-          "value": 2.878871677431694,
+          "value": 2.878871677431693,
           "censored": false
         },
         {
           "subject": "s43",
           "source_row": 554,
           "x": 4.0,
-          "value": 2.5265837989563926,
+          "value": 2.526583798956393,
           "censored": false
         },
         {
           "subject": "s44",
           "source_row": 566,
           "x": 3.0,
-          "value": 2.556658390239263,
+          "value": 2.5566583902392623,
           "censored": false
         },
         {
           "subject": "s44",
           "source_row": 567,
           "x": 4.0,
-          "value": 2.696843909119911,
+          "value": 2.696843909119912,
           "censored": false
         },
         {
           "subject": "s45",
           "source_row": 579,
           "x": 3.0,
-          "value": 3.926566220487103,
+          "value": 3.926566220487102,
           "censored": false
         },
         {
           "subject": "s45",
           "source_row": 580,
           "x": 4.0,
-          "value": 3.5091776340299687,
+          "value": 3.50917763402997,
           "censored": false
         },
         {
           "subject": "s01",
           "source_row": 9,
           "x": 6.0,
-          "value": 0.922261496859238,
+          "value": 0.9222614968592374,
           "censored": false
         },
         {
           "subject": "s01",
           "source_row": 10,
           "x": 8.0,
-          "value": 0.7664534805157905,
+          "value": 0.766453480515791,
           "censored": false
         },
         {
           "subject": "s02",
           "source_row": 22,
           "x": 6.0,
-          "value": 1.7493464747446883,
+          "value": 1.7493464747446872,
           "censored": false
         },
         {
           "subject": "s02",
           "source_row": 23,
           "x": 8.0,
-          "value": 1.8536414267092114,
+          "value": 1.8536414267092123,
           "censored": false
         },
         {
           "subject": "s03",
           "source_row": 35,
           "x": 6.0,
-          "value": 1.517573196727356,
+          "value": 1.5175731967273551,
           "censored": false
         },
         {
           "subject": "s03",
           "source_row": 36,
           "x": 8.0,
-          "value": 1.2940455007505207,
+          "value": 1.2940455007505216,
           "censored": false
         },
         {
           "subject": "s04",
           "source_row": 48,
           "x": 6.0,
-          "value": 1.8412366995021414,
+          "value": 1.8412366995021399,
           "censored": false
         },
         {
           "subject": "s04",
           "source_row": 49,
           "x": 8.0,
-          "value": 1.7598696301945969,
+          "value": 1.759869630194598,
           "censored": false
         },
         {
           "subject": "s05",
           "source_row": 61,
           "x": 6.0,
-          "value": 1.8194413728251886,
+          "value": 1.8194413728251875,
           "censored": false
         },
         {
           "subject": "s05",
           "source_row": 62,
           "x": 8.0,
-          "value": 1.8791649320614172,
+          "value": 1.8791649320614185,
           "censored": false
         },
         {
           "subject": "s06",
           "source_row": 74,
           "x": 6.0,
-          "value": 1.9154228846557018,
+          "value": 1.9154228846557007,
           "censored": false
         },
         {
           "subject": "s06",
           "source_row": 75,
           "x": 8.0,
-          "value": 2.1434390354799255,
+          "value": 2.143439035479927,
           "censored": false
         },
         {
           "subject": "s07",
           "source_row": 87,
           "x": 6.0,
-          "value": 1.5569341141852626,
+          "value": 1.5569341141852615,
           "censored": false
         },
         {
           "subject": "s07",
           "source_row": 88,
           "x": 8.0,
-          "value": 1.9345708434824447,
+          "value": 1.9345708434824458,
           "censored": false
         },
         {
           "subject": "s08",
           "source_row": 100,
           "x": 6.0,
-          "value": 1.0478005888348023,
+          "value": 1.0478005888348016,
           "censored": false
         },
         {
           "subject": "s08",
           "source_row": 101,
           "x": 8.0,
-          "value": 0.9049871560367834,
+          "value": 0.9049871560367839,
           "censored": false
         },
         {
           "subject": "s09",
           "source_row": 113,
           "x": 6.0,
-          "value": 1.5016930338328323,
+          "value": 1.5016930338328314,
           "censored": false
         },
         {
           "subject": "s09",
           "source_row": 114,
           "x": 8.0,
-          "value": 1.3442232509073992,
+          "value": 1.3442232509074004,
           "censored": false
         },
         {
           "subject": "s10",
           "source_row": 126,
           "x": 6.0,
-          "value": 1.0146740135834644,
+          "value": 1.0146740135834638,
           "censored": false
         },
         {
           "subject": "s10",
           "source_row": 127,
           "x": 8.0,
-          "value": 1.117503722738114,
+          "value": 1.1175037227381146,
           "censored": false
         },
         {
           "subject": "s11",
           "source_row": 139,
           "x": 6.0,
-          "value": 1.2344329182952662,
+          "value": 1.2344329182952654,
           "censored": false
         },
         {
           "subject": "s11",
           "source_row": 140,
           "x": 8.0,
-          "value": 1.2040316813566185,
+          "value": 1.2040316813566192,
           "censored": false
         },
         {
           "subject": "s12",
           "source_row": 152,
           "x": 6.0,
-          "value": 1.0436512693209892,
+          "value": 1.0436512693209887,
           "censored": false
         },
         {
           "subject": "s12",
           "source_row": 153,
           "x": 8.0,
-          "value": 1.049216377840961,
+          "value": 1.0492163778409616,
           "censored": false
         },
         {
           "subject": "s13",
           "source_row": 165,
           "x": 6.0,
-          "value": 1.6083143791579069,
+          "value": 1.6083143791579058,
           "censored": false
         },
         {
           "subject": "s13",
           "source_row": 166,
           "x": 8.0,
-          "value": 1.8190624940879208,
+          "value": 1.819062494087922,
           "censored": false
         },
         {
           "subject": "s14",
           "source_row": 178,
           "x": 6.0,
-          "value": 1.0343702239749075,
+          "value": 1.034370223974907,
           "censored": false
         },
         {
           "subject": "s14",
           "source_row": 179,
           "x": 8.0,
-          "value": 0.8384937633420758,
+          "value": 0.8384937633420764,
           "censored": false
         },
         {
           "subject": "s15",
           "source_row": 191,
           "x": 6.0,
-          "value": 1.5128559883290351,
+          "value": 1.512855988329034,
           "censored": false
         },
         {
           "subject": "s15",
           "source_row": 192,
           "x": 8.0,
-          "value": 1.3015412982256256,
+          "value": 1.3015412982256263,
           "censored": false
         },
         {
           "subject": "s16",
           "source_row": 204,
           "x": 6.0,
-          "value": 1.116938780677752,
+          "value": 1.1169387806777513,
           "censored": false
         },
         {
           "subject": "s16",
           "source_row": 205,
           "x": 8.0,
-          "value": 0.8076438324899131,
+          "value": 0.8076438324899137,
           "censored": false
         },
         {
           "subject": "s17",
           "source_row": 217,
           "x": 6.0,
-          "value": 1.5994984223727142,
+          "value": 1.5994984223727131,
           "censored": false
         },
         {
           "subject": "s17",
           "source_row": 218,
           "x": 8.0,
-          "value": 1.4661023982568144,
+          "value": 1.4661023982568153,
           "censored": false
         },
         {
           "subject": "s18",
           "source_row": 230,
           "x": 6.0,
-          "value": 1.557064272659522,
+          "value": 1.557064272659521,
           "censored": false
         },
         {
           "subject": "s18",
           "source_row": 231,
           "x": 8.0,
-          "value": 1.480627867985883,
+          "value": 1.4806278679858842,
           "censored": false
         },
         {
           "subject": "s19",
           "source_row": 243,
           "x": 6.0,
-          "value": 1.6853284022458566,
+          "value": 1.6853284022458555,
           "censored": false
         },
         {
           "subject": "s19",
           "source_row": 244,
           "x": 8.0,
-          "value": 1.5745684774184243,
+          "value": 1.5745684774184254,
           "censored": false
         },
         {
           "subject": "s20",
           "source_row": 256,
           "x": 6.0,
-          "value": 2.1449867847500945,
+          "value": 2.144986784750093,
           "censored": false
         },
         {
           "subject": "s20",
           "source_row": 257,
           "x": 8.0,
-          "value": 2.0149333512029384,
+          "value": 2.0149333512029397,
           "censored": false
         },
         {
           "subject": "s21",
           "source_row": 269,
           "x": 6.0,
-          "value": 1.7581010829496566,
+          "value": 1.7581010829496555,
           "censored": false
         },
         {
           "subject": "s21",
           "source_row": 270,
           "x": 8.0,
-          "value": 1.8194820067869475,
+          "value": 1.8194820067869486,
           "censored": false
         },
         {
           "subject": "s22",
           "source_row": 282,
           "x": 6.0,
-          "value": 1.4241078057209033,
+          "value": 1.4241078057209022,
           "censored": false
         },
         {
           "subject": "s22",
           "source_row": 283,
           "x": 8.0,
-          "value": 1.525431320322796,
+          "value": 1.525431320322797,
           "censored": false
         },
         {
           "subject": "s23",
           "source_row": 295,
           "x": 6.0,
-          "value": 1.4762623892601614,
+          "value": 1.4762623892601603,
           "censored": false
         },
         {
           "subject": "s23",
           "source_row": 296,
           "x": 8.0,
-          "value": 1.5570850022319531,
+          "value": 1.5570850022319542,
           "censored": false
         },
         {
           "subject": "s24",
           "source_row": 308,
           "x": 6.0,
-          "value": 1.3799782797028664,
+          "value": 1.3799782797028655,
           "censored": false
         },
         {
           "subject": "s24",
           "source_row": 309,
           "x": 8.0,
-          "value": 1.3595927852261018,
+          "value": 1.3595927852261027,
           "censored": false
         },
         {
           "subject": "s25",
           "source_row": 321,
           "x": 6.0,
-          "value": 1.3466643425713842,
+          "value": 1.3466643425713833,
           "censored": false
         },
         {
           "subject": "s25",
           "source_row": 322,
           "x": 8.0,
-          "value": 1.636588327788074,
+          "value": 1.6365883277880748,
           "censored": false
         },
         {
           "subject": "s26",
           "source_row": 334,
           "x": 6.0,
-          "value": 1.7737947129989042,
+          "value": 1.7737947129989031,
           "censored": false
         },
         {
           "subject": "s26",
           "source_row": 335,
           "x": 8.0,
-          "value": 1.8647276481849968,
+          "value": 1.864727648184998,
           "censored": false
         },
         {
           "subject": "s27",
           "source_row": 347,
           "x": 6.0,
-          "value": 1.039991080379234,
+          "value": 1.0399910803792332,
           "censored": false
         },
         {
           "subject": "s27",
           "source_row": 348,
           "x": 8.0,
-          "value": 0.8860851484205694,
+          "value": 0.8860851484205697,
           "censored": false
         },
         {
           "subject": "s28",
           "source_row": 360,
           "x": 6.0,
-          "value": 1.5259248939865278,
+          "value": 1.5259248939865266,
           "censored": false
         },
         {
           "subject": "s28",
           "source_row": 361,
           "x": 8.0,
-          "value": 1.9270019777294312,
+          "value": 1.9270019777294323,
           "censored": false
         },
         {
           "subject": "s29",
           "source_row": 373,
           "x": 6.0,
-          "value": 1.0922285674052814,
+          "value": 1.0922285674052807,
           "censored": false
         },
         {
           "subject": "s29",
           "source_row": 374,
           "x": 8.0,
-          "value": 1.151627868319318,
+          "value": 1.1516278683193188,
           "censored": false
         },
         {
           "subject": "s30",
           "source_row": 386,
           "x": 6.0,
-          "value": 1.3570015783391638,
+          "value": 1.357001578339163,
           "censored": false
         },
         {
           "subject": "s30",
           "source_row": 387,
           "x": 8.0,
-          "value": 1.4309792329448947,
+          "value": 1.4309792329448954,
           "censored": false
         },
         {
           "subject": "s31",
           "source_row": 399,
           "x": 6.0,
-          "value": 1.2141447770081462,
+          "value": 1.2141447770081453,
           "censored": false
         },
         {
           "subject": "s31",
           "source_row": 400,
           "x": 8.0,
-          "value": 1.2887505701979385,
+          "value": 1.2887505701979391,
           "censored": false
         },
         {
           "subject": "s32",
           "source_row": 412,
           "x": 6.0,
-          "value": 1.8513840862851727,
+          "value": 1.8513840862851714,
           "censored": false
         },
         {
           "subject": "s32",
           "source_row": 413,
           "x": 8.0,
-          "value": 2.445494477768752,
+          "value": 2.4454944777687535,
           "censored": false
         },
         {
           "subject": "s33",
           "source_row": 425,
           "x": 6.0,
-          "value": 1.5313351755344087,
+          "value": 1.5313351755344078,
           "censored": false
         },
         {
           "subject": "s33",
           "source_row": 426,
           "x": 8.0,
-          "value": 1.5230956550255113,
+          "value": 1.5230956550255121,
           "censored": false
         },
         {
           "subject": "s34",
           "source_row": 438,
           "x": 6.0,
-          "value": 1.2835664987759157,
+          "value": 1.2835664987759148,
           "censored": false
         },
         {
           "subject": "s34",
           "source_row": 439,
           "x": 8.0,
-          "value": 1.2845226884624001,
+          "value": 1.2845226884624008,
           "censored": false
         },
         {
           "subject": "s35",
           "source_row": 451,
           "x": 6.0,
-          "value": 1.2507731955414711,
+          "value": 1.2507731955414705,
           "censored": false
         },
         {
           "subject": "s35",
           "source_row": 452,
           "x": 8.0,
-          "value": 1.5194674370879815,
+          "value": 1.5194674370879824,
           "censored": false
         },
         {
           "subject": "s36",
           "source_row": 464,
           "x": 6.0,
-          "value": 1.2624998937478424,
+          "value": 1.2624998937478416,
           "censored": false
         },
         {
           "subject": "s36",
           "source_row": 465,
           "x": 8.0,
-          "value": 0.9892311010716973,
+          "value": 0.989231101071698,
           "censored": false
         },
         {
           "subject": "s37",
           "source_row": 477,
           "x": 6.0,
-          "value": 0.9845087508802465,
+          "value": 0.9845087508802458,
           "censored": false
         },
         {
           "subject": "s37",
           "source_row": 478,
           "x": 8.0,
-          "value": 1.0341151804738882,
+          "value": 1.0341151804738888,
           "censored": false
         },
         {
           "subject": "s38",
           "source_row": 490,
           "x": 6.0,
-          "value": 1.9254998034749624,
+          "value": 1.9254998034749609,
           "censored": false
         },
         {
           "subject": "s38",
           "source_row": 491,
           "x": 8.0,
-          "value": 1.963470607193185,
+          "value": 1.9634706071931862,
           "censored": false
         },
         {
           "subject": "s39",
           "source_row": 503,
           "x": 6.0,
-          "value": 1.496291871668498,
+          "value": 1.4962918716684972,
           "censored": false
         },
         {
           "subject": "s39",
           "source_row": 504,
           "x": 8.0,
-          "value": 1.4230803001433976,
+          "value": 1.4230803001433985,
           "censored": false
         },
         {
           "subject": "s40",
           "source_row": 516,
           "x": 6.0,
-          "value": 1.0421051192923656,
+          "value": 1.042105119292365,
           "censored": false
         },
         {
           "subject": "s40",
           "source_row": 517,
           "x": 8.0,
-          "value": 0.7349862486950899,
+          "value": 0.7349862486950903,
           "censored": false
         },
         {
           "subject": "s41",
           "source_row": 529,
           "x": 6.0,
-          "value": 1.1537015028596764,
+          "value": 1.1537015028596755,
           "censored": false
         },
         {
           "subject": "s41",
           "source_row": 530,
           "x": 8.0,
-          "value": 1.2850064508540708,
+          "value": 1.2850064508540717,
           "censored": false
         },
         {
           "subject": "s42",
           "source_row": 542,
           "x": 6.0,
-          "value": 1.4957447086556879,
+          "value": 1.4957447086556868,
           "censored": false
         },
         {
           "subject": "s42",
           "source_row": 543,
           "x": 8.0,
-          "value": 1.558943204127042,
+          "value": 1.558943204127043,
           "censored": false
         },
         {
           "subject": "s43",
           "source_row": 555,
           "x": 6.0,
-          "value": 1.1575764118322163,
+          "value": 1.1575764118322156,
           "censored": false
         },
         {
           "subject": "s43",
           "source_row": 556,
           "x": 8.0,
-          "value": 1.156552418290778,
+          "value": 1.1565524182907787,
           "censored": false
         },
         {
           "subject": "s44",
           "source_row": 568,
           "x": 6.0,
-          "value": 1.7979859504440725,
+          "value": 1.7979859504440712,
           "censored": false
         },
         {
           "subject": "s44",
           "source_row": 569,
           "x": 8.0,
-          "value": 1.9316481123661013,
+          "value": 1.9316481123661025,
           "censored": false
         },
         {
           "subject": "s45",
           "source_row": 581,
           "x": 6.0,
-          "value": 1.8955674995696228,
+          "value": 1.8955674995696215,
           "censored": false
         },
         {
           "subject": "s45",
           "source_row": 582,
           "x": 8.0,
-          "value": 2.035039725606749,
+          "value": 2.0350397256067505,
           "censored": false
         },
         {
           "subject": "s01",
           "source_row": 11,
           "x": 12.0,
-          "value": 0.07255844585861669,
+          "value": 0.07255844585861654,
           "censored": false
         },
         {
@@ -3173,7 +3173,7 @@
           "subject": "s02",
           "source_row": 24,
           "x": 12.0,
-          "value": 0.23502645675378792,
+          "value": 0.2350264567537875,
           "censored": false
         },
         {
@@ -3186,35 +3186,35 @@
           "subject": "s03",
           "source_row": 37,
           "x": 12.0,
-          "value": 0.14972511776779973,
+          "value": 0.14972511776779945,
           "censored": false
         },
         {
           "subject": "s03",
           "source_row": 38,
           "x": 24.0,
-          "value": 0.22409153953256428,
+          "value": 0.22409153953256555,
           "censored": false
         },
         {
           "subject": "s04",
           "source_row": 50,
           "x": 12.0,
-          "value": 0.264652982209609,
+          "value": 0.2646529822096085,
           "censored": false
         },
         {
           "subject": "s04",
           "source_row": 51,
           "x": 24.0,
-          "value": 0.5345244071255564,
+          "value": 0.5345244071255594,
           "censored": false
         },
         {
           "subject": "s05",
           "source_row": 63,
           "x": 12.0,
-          "value": 0.20375498462785488,
+          "value": 0.20375498462785452,
           "censored": false
         },
         {
@@ -3227,21 +3227,21 @@
           "subject": "s06",
           "source_row": 76,
           "x": 12.0,
-          "value": 0.29463878302117646,
+          "value": 0.29463878302117597,
           "censored": false
         },
         {
           "subject": "s06",
           "source_row": 77,
           "x": 24.0,
-          "value": 0.5234891977009831,
+          "value": 0.5234891977009861,
           "censored": false
         },
         {
           "subject": "s07",
           "source_row": 89,
           "x": 12.0,
-          "value": 0.2607197583425663,
+          "value": 0.26071975834256583,
           "censored": false
         },
         {
@@ -3254,7 +3254,7 @@
           "subject": "s08",
           "source_row": 102,
           "x": 12.0,
-          "value": 0.0786054228976223,
+          "value": 0.07860542289762217,
           "censored": false
         },
         {
@@ -3267,21 +3267,21 @@
           "subject": "s09",
           "source_row": 115,
           "x": 12.0,
-          "value": 0.15423568954352587,
+          "value": 0.1542356895435256,
           "censored": false
         },
         {
           "subject": "s09",
           "source_row": 116,
           "x": 24.0,
-          "value": 0.19594659500166822,
+          "value": 0.19594659500166933,
           "censored": false
         },
         {
           "subject": "s10",
           "source_row": 128,
           "x": 12.0,
-          "value": 0.10370488092318338,
+          "value": 0.1037048809231832,
           "censored": false
         },
         {
@@ -3294,7 +3294,7 @@
           "subject": "s11",
           "source_row": 141,
           "x": 12.0,
-          "value": 0.09714191981036005,
+          "value": 0.09714191981035988,
           "censored": false
         },
         {
@@ -3307,35 +3307,35 @@
           "subject": "s12",
           "source_row": 154,
           "x": 12.0,
-          "value": 0.11219667892064561,
+          "value": 0.11219667892064542,
           "censored": false
         },
         {
           "subject": "s12",
           "source_row": 155,
           "x": 24.0,
-          "value": 0.11734126663455748,
+          "value": 0.11734126663455814,
           "censored": false
         },
         {
           "subject": "s13",
           "source_row": 167,
           "x": 12.0,
-          "value": 0.2454018935424664,
+          "value": 0.24540189354246594,
           "censored": false
         },
         {
           "subject": "s13",
           "source_row": 168,
           "x": 24.0,
-          "value": 0.466275373035293,
+          "value": 0.46627537303529554,
           "censored": false
         },
         {
           "subject": "s14",
           "source_row": 180,
           "x": 12.0,
-          "value": 0.06811550626647915,
+          "value": 0.06811550626647904,
           "censored": false
         },
         {
@@ -3348,7 +3348,7 @@
           "subject": "s15",
           "source_row": 193,
           "x": 12.0,
-          "value": 0.08870175321158866,
+          "value": 0.08870175321158849,
           "censored": false
         },
         {
@@ -3361,7 +3361,7 @@
           "subject": "s16",
           "source_row": 206,
           "x": 12.0,
-          "value": 0.07161027563601303,
+          "value": 0.07161027563601291,
           "censored": false
         },
         {
@@ -3374,7 +3374,7 @@
           "subject": "s17",
           "source_row": 219,
           "x": 12.0,
-          "value": 0.14900689696939742,
+          "value": 0.14900689696939717,
           "censored": false
         },
         {
@@ -3387,63 +3387,63 @@
           "subject": "s18",
           "source_row": 232,
           "x": 12.0,
-          "value": 0.21390904973268957,
+          "value": 0.21390904973268918,
           "censored": false
         },
         {
           "subject": "s18",
           "source_row": 233,
           "x": 24.0,
-          "value": 0.17669938152663123,
+          "value": 0.17669938152663223,
           "censored": false
         },
         {
           "subject": "s19",
           "source_row": 245,
           "x": 12.0,
-          "value": 0.18911146218509728,
+          "value": 0.18911146218509695,
           "censored": false
         },
         {
           "subject": "s19",
           "source_row": 246,
           "x": 24.0,
-          "value": 0.5692937800300664,
+          "value": 0.5692937800300695,
           "censored": false
         },
         {
           "subject": "s20",
           "source_row": 258,
           "x": 12.0,
-          "value": 0.2898976019950676,
+          "value": 0.28989760199506703,
           "censored": false
         },
         {
           "subject": "s20",
           "source_row": 259,
           "x": 24.0,
-          "value": 0.7144193755788958,
+          "value": 0.7144193755788998,
           "censored": false
         },
         {
           "subject": "s21",
           "source_row": 271,
           "x": 12.0,
-          "value": 0.24453158280926232,
+          "value": 0.24453158280926188,
           "censored": false
         },
         {
           "subject": "s21",
           "source_row": 272,
           "x": 24.0,
-          "value": 0.4624466961851811,
+          "value": 0.4624466961851837,
           "censored": false
         },
         {
           "subject": "s22",
           "source_row": 284,
           "x": 12.0,
-          "value": 0.20589480093398124,
+          "value": 0.20589480093398088,
           "censored": false
         },
         {
@@ -3456,7 +3456,7 @@
           "subject": "s23",
           "source_row": 297,
           "x": 12.0,
-          "value": 0.16630127109573895,
+          "value": 0.16630127109573867,
           "censored": false
         },
         {
@@ -3469,21 +3469,21 @@
           "subject": "s24",
           "source_row": 310,
           "x": 12.0,
-          "value": 0.15408508421763215,
+          "value": 0.1540850842176319,
           "censored": false
         },
         {
           "subject": "s24",
           "source_row": 311,
           "x": 24.0,
-          "value": 0.22296035831957026,
+          "value": 0.2229603583195715,
           "censored": false
         },
         {
           "subject": "s25",
           "source_row": 323,
           "x": 12.0,
-          "value": 0.19477804943055319,
+          "value": 0.19477804943055285,
           "censored": false
         },
         {
@@ -3496,21 +3496,21 @@
           "subject": "s26",
           "source_row": 336,
           "x": 12.0,
-          "value": 0.24220932456399197,
+          "value": 0.24220932456399152,
           "censored": false
         },
         {
           "subject": "s26",
           "source_row": 337,
           "x": 24.0,
-          "value": 0.33767905975137424,
+          "value": 0.33767905975137613,
           "censored": false
         },
         {
           "subject": "s27",
           "source_row": 349,
           "x": 12.0,
-          "value": 0.07867932342993379,
+          "value": 0.07867932342993367,
           "censored": false
         },
         {
@@ -3523,21 +3523,21 @@
           "subject": "s28",
           "source_row": 362,
           "x": 12.0,
-          "value": 0.2711654666195588,
+          "value": 0.27116546661955837,
           "censored": false
         },
         {
           "subject": "s28",
           "source_row": 363,
           "x": 24.0,
-          "value": 0.4954573712913865,
+          "value": 0.4954573712913892,
           "censored": false
         },
         {
           "subject": "s29",
           "source_row": 375,
           "x": 12.0,
-          "value": 0.10716731880983099,
+          "value": 0.1071673188098308,
           "censored": false
         },
         {
@@ -3550,49 +3550,49 @@
           "subject": "s30",
           "source_row": 388,
           "x": 12.0,
-          "value": 0.1822307947659527,
+          "value": 0.18223079476595236,
           "censored": false
         },
         {
           "subject": "s30",
           "source_row": 389,
           "x": 24.0,
-          "value": 0.24565622955473337,
+          "value": 0.24565622955473476,
           "censored": false
         },
         {
           "subject": "s31",
           "source_row": 401,
           "x": 12.0,
-          "value": 0.10616207362254036,
+          "value": 0.10616207362254017,
           "censored": false
         },
         {
           "subject": "s31",
           "source_row": 402,
           "x": 24.0,
-          "value": 0.4860388427537055,
+          "value": 0.48603884275370823,
           "censored": false
         },
         {
           "subject": "s32",
           "source_row": 414,
           "x": 12.0,
-          "value": 0.3208658839906691,
+          "value": 0.32086588399066857,
           "censored": false
         },
         {
           "subject": "s32",
           "source_row": 415,
           "x": 24.0,
-          "value": 0.7893498099432816,
+          "value": 0.789349809943286,
           "censored": false
         },
         {
           "subject": "s33",
           "source_row": 427,
           "x": 12.0,
-          "value": 0.15642433298707237,
+          "value": 0.15642433298707206,
           "censored": false
         },
         {
@@ -3605,7 +3605,7 @@
           "subject": "s34",
           "source_row": 440,
           "x": 12.0,
-          "value": 0.11111868789686086,
+          "value": 0.11111868789686066,
           "censored": false
         },
         {
@@ -3618,21 +3618,21 @@
           "subject": "s35",
           "source_row": 453,
           "x": 12.0,
-          "value": 0.19005666318988484,
+          "value": 0.1900566631898845,
           "censored": false
         },
         {
           "subject": "s35",
           "source_row": 454,
           "x": 24.0,
-          "value": 0.24377450547851925,
+          "value": 0.2437745054785206,
           "censored": false
         },
         {
           "subject": "s36",
           "source_row": 466,
           "x": 12.0,
-          "value": 0.1090633293419476,
+          "value": 0.1090633293419474,
           "censored": false
         },
         {
@@ -3645,49 +3645,49 @@
           "subject": "s37",
           "source_row": 479,
           "x": 12.0,
-          "value": 0.11852985556581291,
+          "value": 0.1185298555658127,
           "censored": false
         },
         {
           "subject": "s37",
           "source_row": 480,
           "x": 24.0,
-          "value": 0.5122979348097999,
+          "value": 0.5122979348098028,
           "censored": false
         },
         {
           "subject": "s38",
           "source_row": 492,
           "x": 12.0,
-          "value": 0.24777561822988223,
+          "value": 0.24777561822988178,
           "censored": false
         },
         {
           "subject": "s38",
           "source_row": 493,
           "x": 24.0,
-          "value": 0.25886504083566186,
+          "value": 0.2588650408356633,
           "censored": false
         },
         {
           "subject": "s39",
           "source_row": 505,
           "x": 12.0,
-          "value": 0.1571354606540251,
+          "value": 0.15713546065402478,
           "censored": false
         },
         {
           "subject": "s39",
           "source_row": 506,
           "x": 24.0,
-          "value": 0.16726908705297572,
+          "value": 0.16726908705297663,
           "censored": false
         },
         {
           "subject": "s40",
           "source_row": 518,
           "x": 12.0,
-          "value": 0.03308071551520176,
+          "value": 0.033080715515201704,
           "censored": false
         },
         {
@@ -3700,7 +3700,7 @@
           "subject": "s41",
           "source_row": 531,
           "x": 12.0,
-          "value": 0.14163795817605193,
+          "value": 0.1416379581760517,
           "censored": false
         },
         {
@@ -3713,21 +3713,21 @@
           "subject": "s42",
           "source_row": 544,
           "x": 12.0,
-          "value": 0.1926049119022685,
+          "value": 0.19260491190226817,
           "censored": false
         },
         {
           "subject": "s42",
           "source_row": 545,
           "x": 24.0,
-          "value": 0.2642835639818468,
+          "value": 0.2642835639818483,
           "censored": false
         },
         {
           "subject": "s43",
           "source_row": 557,
           "x": 12.0,
-          "value": 0.12654674366924662,
+          "value": 0.1265467436692464,
           "censored": false
         },
         {
@@ -3740,28 +3740,28 @@
           "subject": "s44",
           "source_row": 570,
           "x": 12.0,
-          "value": 0.3400942086545551,
+          "value": 0.3400942086545545,
           "censored": false
         },
         {
           "subject": "s44",
           "source_row": 571,
           "x": 24.0,
-          "value": 1.2844892945434252,
+          "value": 1.2844892945434323,
           "censored": false
         },
         {
           "subject": "s45",
           "source_row": 583,
           "x": 12.0,
-          "value": 0.26018760852730544,
+          "value": 0.26018760852730494,
           "censored": false
         },
         {
           "subject": "s45",
           "source_row": 584,
           "x": 24.0,
-          "value": 0.24546632321970518,
+          "value": 0.24546632321970654,
           "censored": false
         }
       ],
@@ -3775,8 +3775,8 @@
   ],
   "sources": {
     "events_fingerprint": "12c4beb5afd2098099058e5879af3a29944ba98e0fcd18cbf07e61a716e42e99",
-    "fitted_estimates": "sha256:c474820ddba0964712d57967a0c7550ae2ec2d14add01de1f1a67d3e4ca00323",
-    "model_hash": "ec6d74c918c1505b6f3dd6454b7e32597a16516a773dbabe06310aa43c523d16",
+    "fitted_estimates": "sha256:a0d922fe8e183f18b0be815ef41f24d0bc1defab20dfa96e2c2dcaa4d225c057",
+    "model_hash": "602245bc3ef2476ed72a62977f3297d764a38fa2d735aecfe0a8381db5efa62e",
     "simulation_seed": "87"
   }
 }

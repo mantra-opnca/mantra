@@ -31,7 +31,7 @@ Each run is recorded in one project; the two starters are written, recorded and 
 | Simulations | 200 replicates of each fit, seed 380 |
 | Starter figures | 14 plots in two plotsets, 14 written, 0 failed |
 | Exports verified | 42 exports of 21 figures drawn again to the same bytes; all figures verify: yes |
-| MANTRA revision | a working tree based at `0e92378b4d` with uncommitted changes to the code |
+| MANTRA revision | `73ecdf75db` |
 <!-- summary:end -->
 
 ## What each starter draws
@@ -151,8 +151,8 @@ The matched VPC against the two named checks' summaries (one request: yes):
 
 | Column | Model | Strata, in order | Replicates | Values plotted | Equal to the named check's summary |
 |---|---|---|---:|---:|---:|
-| `base` | `728f6545ff52` | WT < 60; WT in [60, 80); WT >= 80 | 200 | 252 | 252 |
-| `refit` | `97a7c8904849` | WT < 60; WT in [60, 80); WT >= 80 | 200 | 252 | 252 |
+| `base` | `a9a5ee096782` | WT < 60; WT in [60, 80); WT >= 80 | 200 | 252 | 252 |
+| `refit` | `9e8ef06d8f26` | WT < 60; WT in [60, 80); WT >= 80 | 200 | 252 | 252 |
 
 Where the observed median leaves the 90% interval of the simulated medians:
 

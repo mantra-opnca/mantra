@@ -231,8 +231,8 @@
           "argument": "request"
         }
       ],
-      "fields": 54,
-      "described_fields": 26
+      "fields": 57,
+      "described_fields": 27
     },
     {
       "key": "effect-refit-request",
@@ -481,6 +481,14 @@
           "argument": "protocol"
         },
         {
+          "command": "qsp posterior",
+          "argument": "protocol"
+        },
+        {
+          "command": "qsp pareto",
+          "argument": "protocol"
+        },
+        {
           "command": "qsp sensitivity",
           "argument": "protocol"
         },
@@ -535,6 +543,14 @@
         },
         {
           "command": "qsp abc",
+          "argument": "measurements"
+        },
+        {
+          "command": "qsp posterior",
+          "argument": "measurements"
+        },
+        {
+          "command": "qsp pareto",
           "argument": "measurements"
         },
         {
@@ -660,6 +676,56 @@
       ],
       "fields": 327,
       "described_fields": 141
+    },
+    {
+      "key": "qsp-posterior-request",
+      "schema_id": "mantra.qsp-posterior-request/v1alpha1",
+      "title": "MANTRA QSP calibration posterior request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_qsp::posterior::QspPosteriorRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "qsp posterior",
+          "argument": "request"
+        }
+      ],
+      "fields": 228,
+      "described_fields": 129
+    },
+    {
+      "key": "qsp-pareto-request",
+      "schema_id": "mantra.qsp-pareto-request/v1alpha1",
+      "title": "MANTRA QSP Pareto calibration request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_qsp::pareto::QspParetoRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "qsp pareto",
+          "argument": "request"
+        }
+      ],
+      "fields": 48,
+      "described_fields": 25
     },
     {
       "key": "reduction-request",
@@ -1009,6 +1075,118 @@
       "described_fields": 255
     },
     {
+      "key": "model-averaging-request",
+      "schema_id": "mantra.model-averaging-request/v1alpha1",
+      "title": "MANTRA model-averaging request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_averaging::request::ModelAveragingRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "average-models",
+          "argument": "request"
+        }
+      ],
+      "fields": 483,
+      "described_fields": 367
+    },
+    {
+      "key": "mmf-request",
+      "schema_id": "mantra.mmf-request/v1alpha1",
+      "title": "MANTRA Model Master File request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_mmf::request::MmfRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "mmf check",
+          "argument": "request"
+        },
+        {
+          "command": "mmf build",
+          "argument": "request"
+        }
+      ],
+      "fields": 66,
+      "described_fields": 18
+    },
+    {
+      "key": "mmf-evidence-plan",
+      "schema_id": "mantra.mmf-evidence-plan/v1alpha1",
+      "title": "MANTRA Model Master File evidence plan",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_mmf::plan::MmfEvidencePlan",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "mmf check",
+          "argument": "plan"
+        },
+        {
+          "command": "mmf build",
+          "argument": "plan"
+        }
+      ],
+      "fields": 55,
+      "described_fields": 32
+    },
+    {
+      "key": "mmf-assessment",
+      "schema_id": "mantra.mmf-assessment/v1alpha1",
+      "title": "MANTRA Model Master File assessment",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_mmf::assessment::MmfAssessment",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "mmf check",
+          "argument": "assessment"
+        },
+        {
+          "command": "mmf build",
+          "argument": "assessment"
+        }
+      ],
+      "fields": 188,
+      "described_fields": 55
+    },
+    {
       "key": "mie-bioequivalence-design-request",
       "schema_id": "mantra.mie-bioequivalence-design-request/v1alpha1",
       "title": "MANTRA MIE bioequivalence design request",
@@ -1196,8 +1374,8 @@
           "argument": "request"
         }
       ],
-      "fields": 517,
-      "described_fields": 431
+      "fields": 541,
+      "described_fields": 449
     },
     {
       "key": "surface-exploration-request",
@@ -1354,8 +1532,8 @@
           "argument": "request"
         }
       ],
-      "fields": 782,
-      "described_fields": 568
+      "fields": 808,
+      "described_fields": 585
     },
     {
       "key": "parameter-uncertainty-request",
@@ -1383,8 +1561,8 @@
           "argument": "uncertainty_request"
         }
       ],
-      "fields": 24,
-      "described_fields": 4
+      "fields": 32,
+      "described_fields": 11
     },
     {
       "key": "sir-request",
@@ -1537,8 +1715,8 @@
           "argument": "uncertainty_request"
         }
       ],
-      "fields": 17,
-      "described_fields": 3
+      "fields": 25,
+      "described_fields": 10
     },
     {
       "key": "group-parameter-uncertainty-request",
@@ -1566,8 +1744,8 @@
           "argument": "uncertainty_request"
         }
       ],
-      "fields": 18,
-      "described_fields": 4
+      "fields": 26,
+      "described_fields": 11
     },
     {
       "key": "group-occasion-parameter-uncertainty-request",
@@ -1595,8 +1773,8 @@
           "argument": "uncertainty_request"
         }
       ],
-      "fields": 18,
-      "described_fields": 4
+      "fields": 26,
+      "described_fields": 11
     },
     {
       "key": "segmentation-request",
@@ -1695,8 +1873,8 @@
           "argument": "request"
         }
       ],
-      "fields": 2159,
-      "described_fields": 1218
+      "fields": 2172,
+      "described_fields": 1229
     },
     {
       "key": "covariate-screening-request",
@@ -2060,7 +2238,7 @@
     },
     {
       "key": "derived-metric-vpc-request",
-      "schema_id": "mantra.derived-metric-vpc-request/v1alpha2",
+      "schema_id": "mantra.derived-metric-vpc-request/v1alpha3",
       "title": "MANTRA derived-metric visual predictive check request",
       "role": "input",
       "authoring": {
@@ -2068,7 +2246,8 @@
       },
       "owner_type": "mantra_predictive_check::derived::DerivedMetricVpcRequest",
       "legacy_versions": [
-        "mantra.derived-metric-vpc-request/v1alpha1"
+        "mantra.derived-metric-vpc-request/v1alpha1",
+        "mantra.derived-metric-vpc-request/v1alpha2"
       ],
       "layers": {
         "typed": true,
@@ -2097,8 +2276,8 @@
           "argument": "vpc_request"
         }
       ],
-      "fields": 344,
-      "described_fields": 344
+      "fields": 353,
+      "described_fields": 353
     },
     {
       "key": "score-definition",
@@ -2148,7 +2327,7 @@
         }
       ],
       "fields": 37,
-      "described_fields": 31
+      "described_fields": 32
     },
     {
       "key": "fit-pipeline-request",
@@ -2268,74 +2447,74 @@
     {
       "keyword": "$defs",
       "supported": true,
-      "nodes": 76,
-      "entries": 76
+      "nodes": 82,
+      "entries": 82
     },
     {
       "keyword": "$id",
       "supported": true,
-      "nodes": 78,
-      "entries": 78
+      "nodes": 84,
+      "entries": 84
     },
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 4374,
-      "entries": 76
+      "nodes": 4666,
+      "entries": 82
     },
     {
       "keyword": "$schema",
       "supported": true,
-      "nodes": 78,
-      "entries": 78
+      "nodes": 84,
+      "entries": 84
     },
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 3893,
-      "entries": 78
+      "nodes": 4175,
+      "entries": 84
     },
     {
       "keyword": "anyOf",
       "supported": true,
-      "nodes": 878,
-      "entries": 55
+      "nodes": 959,
+      "entries": 61
     },
     {
       "keyword": "const",
       "supported": true,
-      "nodes": 4079,
-      "entries": 76
+      "nodes": 4325,
+      "entries": 82
     },
     {
       "keyword": "default",
       "supported": true,
-      "nodes": 653,
-      "entries": 49
+      "nodes": 731,
+      "entries": 52
     },
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 8833,
-      "entries": 78
+      "nodes": 9571,
+      "entries": 84
     },
     {
       "keyword": "enum",
       "supported": true,
-      "nodes": 375,
-      "entries": 59
+      "nodes": 408,
+      "entries": 65
     },
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 2677,
-      "entries": 72
+      "nodes": 2960,
+      "entries": 78
     },
     {
       "keyword": "format:double",
       "supported": true,
-      "nodes": 1916,
-      "entries": 70
+      "nodes": 2139,
+      "entries": 76
     },
     {
       "keyword": "format:int32",
@@ -2352,20 +2531,20 @@
     {
       "keyword": "format:uint",
       "supported": true,
-      "nodes": 563,
-      "entries": 57
+      "nodes": 601,
+      "entries": 60
     },
     {
       "keyword": "format:uint32",
       "supported": true,
-      "nodes": 48,
-      "entries": 16
+      "nodes": 49,
+      "entries": 17
     },
     {
       "keyword": "format:uint64",
       "supported": true,
-      "nodes": 122,
-      "entries": 40
+      "nodes": 143,
+      "entries": 45
     },
     {
       "keyword": "format:uint8",
@@ -2376,14 +2555,14 @@
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 1100,
-      "entries": 73
+      "nodes": 1245,
+      "entries": 79
     },
     {
       "keyword": "maxItems",
       "supported": true,
-      "nodes": 25,
-      "entries": 10
+      "nodes": 33,
+      "entries": 13
     },
     {
       "keyword": "maximum",
@@ -2394,44 +2573,44 @@
     {
       "keyword": "minItems",
       "supported": true,
-      "nodes": 25,
-      "entries": 10
+      "nodes": 33,
+      "entries": 13
     },
     {
       "keyword": "minimum",
       "supported": true,
-      "nodes": 738,
-      "entries": 60
+      "nodes": 798,
+      "entries": 65
     },
     {
       "keyword": "oneOf",
       "supported": true,
-      "nodes": 988,
-      "entries": 71
+      "nodes": 1058,
+      "entries": 77
     },
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 4163,
-      "entries": 78
+      "nodes": 4466,
+      "entries": 84
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 4037,
-      "entries": 78
+      "nodes": 4327,
+      "entries": 84
     },
     {
       "keyword": "title",
       "supported": true,
-      "nodes": 85,
-      "entries": 78
+      "nodes": 91,
+      "entries": 84
     },
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 15661,
-      "entries": 78
+      "nodes": 17072,
+      "entries": 84
     },
     {
       "keyword": "uniqueItems",

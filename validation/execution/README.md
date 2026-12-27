@@ -1760,7 +1760,7 @@ How to read it:
   kernel that reads an absorption history step through the document's own records, and a subject
   with no declared-value record is that stream as it stands. The row counts every subject that would
   be, whichever model it is fitted with, and most are fitted with a model that asks for the lowered
-  stream. It is 232 of 294 fixtures and 4,811 of 7,097 subjects; of the 2,286 subjects that are not,
+  stream. It is 238 of 300 fixtures and 4,869 of 7,155 subjects; of the 2,286 subjects that are not,
   600 are the virtual population of `validation/pediatric_ads`, each subject of which carries
   covariate values.
 <!-- r-pediatric:end -->
