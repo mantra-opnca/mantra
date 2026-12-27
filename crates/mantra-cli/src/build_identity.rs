@@ -38,11 +38,13 @@ impl BuildIdentity {
                 "modified" => TreeState::Modified,
                 _ => TreeState::Unknown,
             },
-            features: if cfg!(feature = "kernel-jit") {
-                vec!["kernel-jit".to_string()]
-            } else {
-                Vec::new()
-            },
+            features: [
+                ("device-cuda", cfg!(feature = "device-cuda")),
+                ("kernel-jit", cfg!(feature = "kernel-jit")),
+            ]
+            .into_iter()
+            .filter_map(|(name, enabled)| enabled.then(|| name.to_string()))
+            .collect(),
         }
     }
 }

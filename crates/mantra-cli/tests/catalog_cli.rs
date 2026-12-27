@@ -64,10 +64,11 @@ fn the_verbose_version_is_the_catalogs_build() {
         "mantra {version}\ncommit: {}\ntree: {}\nfeatures: {}\nsurface: {}\n",
         build["commit"].as_str().unwrap(),
         build["tree"].as_str().unwrap(),
-        if cfg!(feature = "kernel-jit") {
-            "kernel-jit"
-        } else {
-            "none"
+        match (cfg!(feature = "device-cuda"), cfg!(feature = "kernel-jit")) {
+            (true, true) => "device-cuda, kernel-jit",
+            (true, false) => "device-cuda",
+            (false, true) => "kernel-jit",
+            (false, false) => "none",
         },
         spec["surface"].as_str().unwrap()
     );
