@@ -202,7 +202,10 @@ one_compartment_michaelis_menten component"
         initial = &initial_store;
     }
     let dimension = vmax.dimension();
-    let carries_sensitivity = baseline_carries_sensitivity(model);
+    // A generated dose may carry derivatives at a zero amount (a bioavailability that is a
+    // parameter at 0), so an empty compartment is not taken as one that nothing moves.
+    let carries_sensitivity =
+        baseline_carries_sensitivity(model) || crate::dose_events::runs_rules_natively(model);
     // Single compartment `central` (issue #105).
     let mut central = crate::initial_state::amount_or_zero(initial.at_start(), 0, dimension);
     let mut time = crate::dose_events::EventTime::<T>::fixed(subject.state_start());

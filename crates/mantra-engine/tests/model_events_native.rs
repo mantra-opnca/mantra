@@ -38,6 +38,34 @@ const KINDS: &[Kind] = &[
         administration: "iv",
         partial_reset: "central",
     },
+    Kind {
+        name: "one_compartment_michaelis_menten",
+        package: include_bytes!(
+            "../../../fixtures/one_compartment_michaelis_menten_multi_dose.model.json"
+        ),
+        administration: "iv",
+        partial_reset: "central",
+    },
+    Kind {
+        name: "mammillary_linear (direct)",
+        package: include_bytes!("../../../fixtures/mammillary_two_compartment.model.json"),
+        administration: "iv",
+        partial_reset: "peripheral_1",
+    },
+    Kind {
+        name: "mammillary_linear (depot route)",
+        package: include_bytes!("../../../fixtures/mammillary_multi_route_depot.model.json"),
+        administration: "extravascular",
+        partial_reset: "depot_1",
+    },
+    Kind {
+        name: "matrix_exponential (routes)",
+        package: include_bytes!(
+            "../../../fixtures/two_compartment_depot_matrix_exponential_multi_route.model.json"
+        ),
+        administration: "extravascular",
+        partial_reset: "Peripheral",
+    },
 ];
 
 fn policy() -> GenericOdeSolverPolicy {

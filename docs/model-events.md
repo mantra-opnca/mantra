@@ -248,7 +248,9 @@ with two) emits nothing for that subject.
 ## What is supported
 
 - Rules execute on the `generic_ode` event loops and, where every rule's schedule is known before
-  the solve, on the closed-form `one_compartment_linear` kernel itself (issue #332). Such a plan keeps its kernel and has no notice. Its triggers are
+  the solve, on four closed-form kernels themselves (issue #332): `one_compartment_linear`,
+  `one_compartment_michaelis_menten`, `matrix_exponential`, and `mammillary_linear` dosed into
+  central or into one whole depot. Such a plan keeps its kernel and has no notice. Its triggers are
   `state_start`, `record` and `event`; its actions are all four; its values read parameters and
   registers. Every derivative order the kernel has carries a generated instant that moves.
   `crates/mantra-engine/tests/model_events_native.rs` holds each kernel to the `generic_ode` with

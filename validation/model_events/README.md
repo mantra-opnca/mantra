@@ -395,10 +395,10 @@ effect, by that structure's own fitter, is in [`structured/`](structured/README.
 
 ## What is not claimed
 
-- The one-compartment closed form runs the rules that need no trajectory itself (issue #332); every
+- Four closed-form kernels run the rules that need no trajectory themselves (issue #332); every
   other closed-form model with rules runs as the `generic_ode` it solves (compilation notice
   `lowered_for_model_events`), at the integrator's speed, and what the lowering cannot write is
-  refused by name. The studies here use `generic_ode` models: the native kernel is held by
+  refused by name. The studies here use `generic_ode` models: the native kernels are held by
   `crates/mantra-engine/tests/model_events_native.rs`, not by a study. Group-, occasion- and period-level
   random effects carry events at the full derivative scope, which every structured fitter runs, and
   at a truncated one (block elimination), where an event applied after its root occasion left the

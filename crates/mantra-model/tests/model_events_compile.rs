@@ -594,7 +594,7 @@ fn every_closed_form_fixture_with_a_rule_is_native_lowered_or_refused_by_name() 
     }
     eprintln!("native {native}, lowered {lowered}, refused {refused_by_name}");
     assert!(
-        native >= 2 && lowered >= 5 && refused_by_name >= 3,
+        native >= 5 && lowered >= 5 && refused_by_name >= 3,
         "{native} {lowered} {refused_by_name}"
     );
 }

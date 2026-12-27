@@ -468,7 +468,7 @@ const SOLVE_LEAVES: &[&str] = &[
 /// at the state start, at a record or at an earlier rule's event, and values that read parameters
 /// and registers. Each remaining case is a feature only the integrator's event loop has.
 pub(crate) fn lowering_reason(model: &crate::ScientificModel) -> Option<String> {
-    use crate::StructuralComponent;
+    use crate::{MammillaryDosing, StructuralComponent};
     // Named in full, so a field added to a model is placed here before this compiles.
     let crate::ScientificModel {
         id: _,
@@ -519,7 +519,23 @@ pub(crate) fn lowering_reason(model: &crate::ScientificModel) -> Option<String> 
         }
     }
     match components.as_slice() {
-        [StructuralComponent::OneCompartmentLinear { .. }] => {}
+        [StructuralComponent::OneCompartmentLinear { .. }
+        | StructuralComponent::OneCompartmentMichaelisMenten { .. }
+        | StructuralComponent::MatrixExponential { .. }] => {}
+        // Doses into central or into one whole depot. A split, a release window and an absorption
+        // submodel keep a dose's share or history apart from the compartments a rule acts on.
+        [StructuralComponent::MammillaryLinear { dosing, .. }] => match dosing.execution_form() {
+            MammillaryDosing::Direct { .. } => {}
+            MammillaryDosing::Depot { depots }
+                if matches!(depots.as_slice(), [only]
+                    if only.dose_fraction.is_none() && only.release.is_none()) => {}
+            MammillaryDosing::Depot { .. }
+            | MammillaryDosing::Absorption { .. }
+            | MammillaryDosing::Routes { .. }
+            | MammillaryDosing::Complex { .. } => {
+                return because("a dose is split, released over time or kept as a history")
+            }
+        },
         _ => return because("its kernel has no event loop for generated events"),
     }
     if random_effects
