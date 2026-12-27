@@ -519,7 +519,9 @@ mod em_stages {
                 .objective;
         let saem = FitConfig {
             saem: Some(SaemPolicy {
-                chains: 2,
+                // The end's excess is the draws' own noise and falls as one over the chains (eight
+                // seeds each: 0.03 at 2 chains, 0.004 at 8, 0.001 at 32); a bias would not.
+                chains: 32,
                 adaptation_iterations: 50,
                 burn_in_iterations: 150,
                 accumulation_iterations: 300,
@@ -531,7 +533,7 @@ mod em_stages {
         let excess = oracle_objective(&fit.model, &subjects) - optimum;
         let test = fit.stationarity.as_ref().expect("the stage's own test");
         eprintln!("SAEM {excess} {:?}", test.newton_decrement);
-        assert!((-1e-6..0.1).contains(&excess), "SAEM ends {excess} above");
+        assert!((-1e-6..0.01).contains(&excess), "SAEM ends {excess} above");
         assert!(
             test.information_positive_definite && test.passed,
             "{test:?}"
