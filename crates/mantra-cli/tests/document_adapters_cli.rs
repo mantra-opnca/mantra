@@ -580,3 +580,42 @@ fn an_adppk_import_request_is_checked_by_the_importer_alone_and_with_its_data() 
         "{found:?}"
     );
 }
+
+/// A model-averaging request is judged by the averaging crate's own rules, alone.
+#[test]
+fn a_model_averaging_request_is_judged_by_its_owner() {
+    let dir = scratch("averaging");
+    let file = |id: &str| serde_json::json!({"path": format!("{id}.model.json")});
+    let mut request = serde_json::json!({
+        "schema_version": "mantra.model-averaging-request/v1alpha1",
+        "candidates": [{"id": "full", "model": file("full")},
+                       {"id": "fixed", "model": file("fixed")}],
+        "weights": {"method": "bootstrap_selection", "replicates": 3, "criterion": "aic"},
+        "target": {
+            "kind": "derived_metric", "endpoint": "DV", "unit": "mg/L",
+            "trajectory": {"kind": "continuous_prediction",
+                           "window": {"start": 0.0, "end": 24.0}, "event_side": "after"},
+            "metric": {"id": "cmax", "kind": "maximum"},
+            "template": {"path": "events.json"},
+            "scenarios": [{"id": "100 mg", "value": 100.0, "dose": 100.0}],
+            "population": {"kind": "typical"},
+            "statistic": {"kind": "mean"}
+        },
+        "failures": {"max_failed_draw_fraction": 0.7},
+        "seed": 3,
+        "prespecification": {"declared": false}
+    });
+    let (passed, report) = check(&write(&dir.join("good.json"), &request), &[]);
+    assert!(passed, "{:?}", diagnostics(&report));
+    assert_eq!(state(&report, "standalone"), "passed");
+    request["candidates"][1]["id"] = "full".into();
+    let (passed, report) = check(&write(&dir.join("twice.json"), &request), &[]);
+    assert!(!passed);
+    let found = diagnostics(&report);
+    assert!(
+        found
+            .iter()
+            .any(|(c, _, m)| c == "request_invalid" && m.contains("`full` is empty or given twice")),
+        "{found:?}"
+    );
+}

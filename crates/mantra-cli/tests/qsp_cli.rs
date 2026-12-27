@@ -614,3 +614,66 @@ fn a_calibration_posterior_is_drawn_under_its_digest_and_refused_as_a_population
     let stderr = String::from_utf8_lossy(&altered.stderr);
     assert!(stderr.contains("these are not its draws"), "{stderr}");
 }
+
+/// `mantra qsp pareto` writes an archive no member of which another dominates, and counts the
+/// subproblems its budget left unsolved.
+#[test]
+fn a_pareto_archive_is_written_and_counts_what_its_budget_left_unsolved() {
+    let dir = scratch("pareto");
+    let fixtures = "validation/r_cli_parity/fixtures/qsp";
+    let run = |request: &str, out: &std::path::Path| {
+        mantra(&[
+            "qsp",
+            "pareto",
+            "fixtures/reactions/binding.model.json",
+            &format!("{fixtures}/two.protocol.json"),
+            &format!("{fixtures}/two.measurements.json"),
+            request,
+            "--threads",
+            "1",
+            "--output",
+            out.to_str().unwrap(),
+        ])
+    };
+    let declared = format!("{fixtures}/pareto.request.json");
+    let out = dir.join("archive.json");
+    let output = run(&declared, &out);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    let whole: serde_json::Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
+    assert_eq!(whole["counts"]["subproblems_unsolved"], 0);
+    let members = whole["members"].as_array().unwrap();
+    assert!(members.len() >= 2);
+    // Nothing in the archive is dominated: along it one cost falls as the other rises.
+    let mut values: Vec<(f64, f64)> = members
+        .iter()
+        .map(|m| {
+            (
+                m["values"][0].as_f64().unwrap(),
+                m["values"][1].as_f64().unwrap(),
+            )
+        })
+        .collect();
+    values.sort_by(|a, b| a.0.total_cmp(&b.0));
+    assert!(values.windows(2).all(|w| w[0].1 > w[1].1), "{values:?}");
+
+    let mut request: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(root().join(&declared)).unwrap()).unwrap();
+    request["search"]["maximum_iterations"] = 1.into();
+    let short = dir.join("short.json");
+    std::fs::write(&short, serde_json::to_vec(&request).unwrap()).unwrap();
+    let out = dir.join("short-archive.json");
+    let output = run(short.to_str().unwrap(), &out);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    let result: serde_json::Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
+    // A subproblem its budget left unsolved is counted, and gives the archive no member.
+    let counts = &result["counts"];
+    assert_eq!(counts["subproblems"], whole["counts"]["subproblems"]);
+    assert!(
+        counts["subproblems_unsolved"].as_u64().unwrap() > 0,
+        "{counts}"
+    );
+    assert!(result["members"].as_array().unwrap().len() < members.len());
+    let _ = std::fs::remove_dir_all(&dir);
+}

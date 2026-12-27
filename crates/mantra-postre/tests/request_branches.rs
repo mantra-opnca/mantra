@@ -288,3 +288,65 @@ fn a_projpred_section_is_validated_with_the_request() {
     let why = refusal(with(one_fold));
     assert!(why.contains("at least two subject folds"), "{why}");
 }
+
+/// Each number a projection predictive request declares is refused where it could not be read.
+#[test]
+fn each_projpred_number_is_checked_in_its_own_words() {
+    let refusal = |edit: Value| {
+        let mut request = json!({"reference": {"kind": "gaussian", "scale": 1.0}, "seed": 1,
+                                 "fold_seed": 1});
+        for (key, value) in edit.as_object().unwrap() {
+            request[key] = value.clone();
+        }
+        let request: mantra_postre::projpred::ProjpredRequest =
+            serde_json::from_value(request).unwrap();
+        request.validate().unwrap_err().to_string()
+    };
+    for (edit, wording) in [
+        (
+            json!({"draws": 0}),
+            "at least one reference, search and prediction draw",
+        ),
+        (
+            json!({"search_draws": 0}),
+            "at least one reference, search and prediction draw",
+        ),
+        (
+            json!({"prediction_draws": 0}),
+            "at least one reference, search and prediction draw",
+        ),
+        (
+            json!({"se_multiplier": -1.0}),
+            "multiplier is a nonnegative number",
+        ),
+        (json!({"max_iterations": 0}), "at least one iteration"),
+        (
+            json!({"omega_scale": 0.0}),
+            "Omega's prior scale is positive",
+        ),
+        (
+            json!({"reference": {"kind": "ard", "initial_scale": 0.0}}),
+            "a positive initial scale and at least one round",
+        ),
+        (
+            json!({"reference": {"kind": "ard", "max_rounds": 0}}),
+            "a positive initial scale and at least one round",
+        ),
+        (
+            json!({"reference": {"kind": "cv_gaussian", "scales": []}}),
+            "at least one positive scale",
+        ),
+        (
+            json!({"reference": {"kind": "cv_gaussian", "scales": [1.0, -1.0]}}),
+            "at least one positive scale",
+        ),
+        (
+            json!({"reference": {"kind": "horseshoe", "global_scale": 0.1, "slab_scale": 1.0,
+                                 "chains": 0}}),
+            "positive scales, a chain and a draw per chain",
+        ),
+    ] {
+        let why = refusal(edit.clone());
+        assert!(why.contains(wording), "{edit}: {why}");
+    }
+}

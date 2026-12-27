@@ -209,3 +209,49 @@ fn a_report_or_axis_it_cannot_draw_is_refused_by_name() {
         );
     }
 }
+
+/// A candidate the report could not evaluate is drawn nowhere and named with its reason, and a
+/// report with nothing to draw is refused.
+#[test]
+fn a_candidate_with_no_value_is_named_and_never_drawn() {
+    let mut report = report(json!({"kind": "enumerate"}), "pareto");
+    let view = DecisionView::Objectives {
+        x: "light".into(),
+        y: "heavy".into(),
+    };
+    let total = report.candidates.len();
+    let k = (0..total)
+        .find(|k| !report.selection.front.contains(k))
+        .unwrap();
+    let lose = |candidate: &mut mantra_design::CandidateResult| {
+        candidate.status = mantra_design::CandidateStatus::Failed;
+        candidate.failure = Some("the solve failed".into());
+        for criterion in &mut candidate.criteria {
+            criterion.value = None;
+        }
+    };
+    lose(&mut report.candidates[k]);
+    let figure = decision_figure("t", &report, &view).unwrap();
+    for layer in &figure.layers {
+        assert!(!column(&figure, &layer.name, "candidate").contains(&(k as f64)));
+    }
+    let said = |words: &str| figure.notes.iter().any(|n| n.contains(words));
+    assert!(
+        said(&format!(
+            "1 failed with no value to draw; the first, candidate {k}: the solve failed"
+        )),
+        "{:?}",
+        figure.notes
+    );
+    assert!(said("1 failed"), "{:?}", figure.notes);
+
+    report.candidates.iter_mut().for_each(lose);
+    let refused = decision_figure("t", &report, &view).unwrap_err();
+    assert!(
+        refused.contains(&format!("none of the {total} candidates has a value")),
+        "{refused}"
+    );
+    report.selection.front.clear();
+    let refused = decision_figure("t", &report, &DecisionView::Parallel).unwrap_err();
+    assert!(refused.contains("the archive has no member"), "{refused}");
+}

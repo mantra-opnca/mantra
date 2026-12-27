@@ -185,6 +185,24 @@ fn a_bioequivalence_average_mixes_the_draws_mie_be_makes() {
         .unwrap()
         .contains("same model"));
 
+    // A checkpoint holds bootstrap replicates, and declared weights have none.
+    let store = dir.join("replicates.ndjson");
+    let output = mantra(&[
+        "average-models",
+        &events,
+        path.to_str().unwrap(),
+        "--checkpoint",
+        store.to_str().unwrap(),
+    ]);
+    assert!(!output.status.success());
+    let message = stderr(&output);
+    assert!(
+        message.contains("keeps finished bootstrap replicates")
+            && message.contains("weights are fixed"),
+        "{message}"
+    );
+    assert!(!store.exists());
+
     request["duplicates"] = json!("refuse");
     write(&path, &request);
     let output = mantra(&["average-models", &events, path.to_str().unwrap()]);

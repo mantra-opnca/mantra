@@ -610,6 +610,20 @@ fn what_the_bank_cannot_carry_is_refused_by_name() {
         changed(&|v| v["target"]["chart"] = json!({"kind": "logit", "lower": 0.0, "upper": 2.0}));
     let on_logit = refusal(check_slot(&read(slotted), &bank, &logit, columns.axis));
     assert!(on_logit.contains("logit chart"), "{on_logit}");
+    // An axis on another chart than the slot's, on which a step of the slot is no constant step,
+    // and one on a chart the search does not read.
+    for (chart, wording) in [
+        ("identity", "does not act additively on axis `CL`"),
+        (
+            "logit",
+            "is on the logit chart; the bank search reads an identity or log axis",
+        ),
+    ] {
+        let mut other = bank.clone();
+        other.axes[0].chart = chart.into();
+        let refused = refusal(check_slot(&read(slotted), &other, &settings(&base), 0));
+        assert!(refused.contains(wording), "{refused}");
+    }
     // More folds than subjects, and a bank edited after it was written.
     let run = |bank: IndividualBank, request: &LibrarySearchRequest| {
         let policy = RuntimePolicy::default();

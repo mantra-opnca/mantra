@@ -439,6 +439,38 @@ fn what_a_posterior_predictive_simulation_does_not_read_is_refused_by_name() {
     ]));
     let other = predictive(&fit_bundle, &[]);
     assert!(!other.status.success());
+    // Another stage's result, a sample whose artifact is gone, and a bundle changed after its run.
+    let mut stage = read_json(&bundle.join("stage-result.json"));
+    let lone = dir.join("lone");
+    std::fs::create_dir_all(&lone).unwrap();
+    let lone = lone.join("stage-result.json");
+    std::fs::write(&lone, serde_json::to_vec(&stage).unwrap()).unwrap();
+    refused(predictive(&lone, &[]), "none is beside it");
+    refused(
+        mantra(&[
+            "simulate",
+            MODEL,
+            EVENTS,
+            "--support-distribution",
+            lone.to_str().unwrap(),
+        ]),
+        "not a support distribution",
+    );
+    let broken = dir.join("broken");
+    std::fs::create_dir_all(&broken).unwrap();
+    for entry in std::fs::read_dir(&bundle).unwrap() {
+        let entry = entry.unwrap();
+        if entry.path().is_file() {
+            std::fs::copy(entry.path(), broken.join(entry.file_name())).unwrap();
+        }
+    }
+    stage["edited"] = json!(true);
+    std::fs::write(
+        broken.join("stage-result.json"),
+        serde_json::to_vec(&stage).unwrap(),
+    )
+    .unwrap();
+    refused(predictive(&broken, &[]), "is not a valid run bundle");
     // A sample's draws without their recorded digest.
     let tampered = dir.join("tampered");
     std::fs::create_dir_all(&tampered).unwrap();

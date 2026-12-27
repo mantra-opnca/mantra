@@ -12,7 +12,7 @@ use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
 use mantra_postre::request::PointSequence;
 use mantra_postre::{
     bank_digest, build_bank, check_bank, unit_points, with_chart_coordinates, AxisKind, BankDesign,
-    BankInputs, ColdStartControl, PointRole, PostreRequest, RowFailure, SurfaceBank,
+    BankInputs, BankMixture, ColdStartControl, PointRole, PostreRequest, RowFailure, SurfaceBank,
 };
 use serde_json::json;
 use support::{base, build, request};
@@ -125,6 +125,18 @@ fn a_fit_of_another_structure_is_refused_by_what_it_is() {
         (
             "fixtures/one_compartment_oral_iov_same.model.json",
             "axis_not_population_location: `CL` is not proved the population location",
+        ),
+        (
+            "validation/first_order_gaussian/fixtures/oral_occasion_cl.model.json",
+            "the base fit is not a fit of this plan's latent structure, Occasion",
+        ),
+        (
+            "fixtures/one_compartment_oral_segmented_iov.model.json",
+            "occasion boundaries are inferred (an inferred_occasion block, issue #293)",
+        ),
+        (
+            "validation/population_mixture/fixtures/study1_cohort.model.json",
+            "a bank does not read a Gauss-Hermite cohort",
         ),
         (
             "fixtures/frem/one_compartment_oral_frem.model.json",
@@ -770,5 +782,46 @@ fn a_latin_hypercube_covers_any_number_of_axes_one_point_per_stratum() {
     assert!(
         error.contains("supports 1..=20 dimensions, got 25"),
         "{error}"
+    );
+}
+
+/// A bank's class terms are held to its mixture: terms with no mixture to marginalize them, a
+/// mixture without its terms, and a subject with terms and no marginal value are each a problem.
+#[test]
+fn class_terms_that_do_not_belong_to_the_banks_mixture_are_named() {
+    let mut unowned = small().clone();
+    unowned.points[2].class_nll = vec![unowned.points[2].nll.clone()];
+    let found = problems(&redigested(unowned), None);
+    assert_eq!(found, ["point 2 has class terms and the bank no mixture"]);
+
+    // Two classes with one subject term between them: the marginal is that term, at any weights.
+    let mut mixed = small().clone();
+    mixed.mixture = Some(BankMixture {
+        mixture: "MIX".into(),
+        classes: vec!["A".into(), "B".into()],
+        weights: vec![0.3, 0.7],
+    });
+    for point in &mut mixed.points {
+        point.class_nll = vec![point.nll.clone(), point.nll.clone()];
+    }
+    let whole = check_bank(&redigested(mixed.clone()), None, &RuntimePolicy::default()).unwrap();
+    assert!(whole.passed, "{whole:#?}");
+
+    let mut short = mixed.clone();
+    short.points[3].class_nll.pop();
+    let found = problems(&redigested(short), None);
+    assert_eq!(
+        found,
+        ["point 3 does not have one term per class and subject"]
+    );
+
+    let mut lost = mixed;
+    lost.points[4].nll[1] = None;
+    let found = problems(&redigested(lost), None);
+    assert!(
+        found
+            .iter()
+            .any(|p| p.starts_with("point 4, subject 1: the term is not its class terms")),
+        "{found:?}"
     );
 }
