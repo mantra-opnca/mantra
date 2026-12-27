@@ -379,7 +379,8 @@ def block(report):
     cases = report["cases"]
     counts = Counter(c["outcome"] for c in cases)
     time_courses = sum(1 for c in cases if c["outcome"] != "not_a_time_course")
-    failed = counts["failed"] + counts["simulation_failed"]
+    failed = counts["failed"]
+    stopped = [c for c in cases if c["outcome"] == "simulation_failed"]
     passed = [c for c in cases if c["outcome"] == "passed"]
     worst = max((c["worst_error_over_bound"] for c in passed), default=0.0)
     levels = Counter(c["level"] for c in passed)
@@ -390,10 +391,16 @@ def block(report):
                       if c["round_trip"]["outcome"] == "passed"), default=0.0)
     trip_reasons = Counter(c["round_trip"].get("reason", "") for c in passed
                            if c["round_trip"]["outcome"] != "passed")
-    verdict = (
-        "No case that imported failed: every construct outside the subset was refused by name."
+    wrong = (
+        "No case that imported gave a value outside the criterion"
         if failed == 0
-        else f"**{failed} cases imported and failed** (listed in the report): the importer is wrong on them."
+        else f"**{failed} of the imported cases gave a value outside the criterion** (listed in the "
+             "report): the importer is wrong on them"
+    )
+    verdict = wrong + (
+        ": every construct outside the subset was refused by name." if not stopped
+        else ". The criterion stated above is still not met, because the simulation stopped with an error "
+             "in " + "; ".join(f"case {c['case']} (`{c['reason']}`)" for c in stopped) + "."
     )
     lines = [
         f"Recorded at {describe(report)} on SBML Test Suite release {report['release']} "
@@ -406,7 +413,8 @@ def block(report):
             [
                 ["passed (every value within the case's own tolerance)", str(counts["passed"])],
                 ["refused by name at import", str(counts["refused"])],
-                ["imported and failed", str(failed)],
+                ["imported and gave a wrong value", str(failed)],
+                ["imported, and the simulation stopped with an error", str(len(stopped))],
                 ["not a time course (flux balance, stochastic)", str(counts["not_a_time_course"])],
                 ["no level the importer reads", str(counts["no_level_read"])],
             ],

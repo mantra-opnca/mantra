@@ -258,8 +258,8 @@
    "case": "0016",
    "description": "Simultaneous state-dependent re-initialization of compartment size and contained species followed by event.",
    "outcome": "refused",
-   "reason": "condition condition2's target C is a compartment that is not constant: a varying compartment is not read",
-   "construct": "a compartment that changes size"
+   "reason": "the target value of S reads the species S: a value that reads the state is not read",
+   "construct": "a target value reading the state"
   },
   {
    "case": "0017",
@@ -398,8 +398,8 @@
    "case": "0030",
    "description": "Simultaneous trigger of PEtab condition and SBML event.",
    "outcome": "refused",
-   "reason": "condition condition2's target C is a compartment that is not constant: a varying compartment is not read",
-   "construct": "a compartment that changes size"
+   "reason": "the target value of S reads the species S: a value that reads the state is not read",
+   "construct": "a target value reading the state"
   },
   {
    "case": "0031",
@@ -460,8 +460,8 @@
    "case": "0045",
    "description": "Simulation. Initial assignments to a parameter and a species are evaluated once, after the first period's condition changes. Condition changes replace initial assignments.",
    "outcome": "refused",
-   "reason": "condition c_override's target q has an initial assignment in the model, which is not read as a condition's covariate",
-   "construct": "a condition overriding an initial assignment"
+   "reason": "experiment e_override's period at 10 changes k: a QSP condition is one set of covariate values, so a later change of a parameter is not read",
+   "construct": "a later period changing a parameter"
   }
  ],
  "fujita": {
@@ -500,7 +500,7 @@
   "llh": 53.08376865357385,
   "amici_llh": 53.08377736998929,
   "hand_translation_llh": 53.08376705400491,
-  "hand_translation_head": "d213909341494c9a3e2757fad19823fba7df319b",
+  "hand_translation_head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
   "lossy_entries": [
    "SBML: annotations and notes",
    "SBML: units"
@@ -508,6 +508,6 @@
   "holds_amici": true,
   "holds_hand_translation": true
  },
- "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+ "head": "e4ff593c9052fe00f76f43c62e21a4e42899f968",
  "working_tree_dirty": false
 }

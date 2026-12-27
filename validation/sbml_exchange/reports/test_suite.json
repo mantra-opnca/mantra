@@ -14,8 +14,9 @@
  "criterion": "every value: |simulated - expected| <= absolute + relative * |expected| (each case's settings)",
  "counts": {
   "not_a_time_course": 34,
-  "passed": 641,
-  "refused": 1148
+  "passed": 806,
+  "refused": 982,
+  "simulation_failed": 1
  },
  "cases": [
   {
@@ -1799,9 +1800,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.004323117820011606,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.004323117820011606
+   }
   },
   {
    "case": "00069",
@@ -1820,9 +1831,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction2`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.574792363159246e-05,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.574792363159246e-05
+   }
   },
   {
    "case": "00070",
@@ -1841,9 +1862,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction2`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00029059802214498234,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00029059802214498234
+   }
   },
   {
    "case": "00071",
@@ -3445,9 +3476,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.8872637741105926e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.8872637741105926e-05
+   }
   },
   {
    "case": "00130",
@@ -3467,9 +3508,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction2`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0033635128163123293,
+   "lossy_entries": 1,
+   "absolute": 1e-07,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0033635128163123293
+   }
   },
   {
    "case": "00131",
@@ -3489,9 +3540,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction2`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0012273958642237202,
+   "lossy_entries": 1,
+   "absolute": 1e-06,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0012273958642237202
+   }
   },
   {
    "case": "00132",
@@ -11693,9 +11754,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.767675167113988e-05,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.767675167113988e-05
+   }
   },
   {
    "case": "00481",
@@ -11712,9 +11783,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0004993292116746399,
+   "lossy_entries": 1,
+   "absolute": 1e-06,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0004993292116746399
+   }
   },
   {
    "case": "00482",
@@ -11731,9 +11812,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00012934622609811402,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00012934622609811402
+   }
   },
   {
    "case": "00483",
@@ -11750,9 +11841,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00278418162155012,
+   "lossy_entries": 1,
+   "absolute": 1e-07,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00278418162155012
+   }
   },
   {
    "case": "00484",
@@ -11769,9 +11870,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.213917961270967e-05,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.213917961270967e-05
+   }
   },
   {
    "case": "00485",
@@ -11788,9 +11899,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.000498069226729634,
+   "lossy_entries": 1,
+   "absolute": 1e-06,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.000498069226729634
+   }
   },
   {
    "case": "00486",
@@ -11954,9 +12075,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0001415155975279938,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0001415155975279938
+   }
   },
   {
    "case": "00493",
@@ -11974,9 +12105,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.1483233211392595e-06,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.1483233211392595e-06
+   }
   },
   {
    "case": "00494",
@@ -11994,9 +12135,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0001415155975279938,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0001415155975279938
+   }
   },
   {
    "case": "00495",
@@ -12014,9 +12165,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.002885622360223166,
+   "lossy_entries": 1,
+   "absolute": 1e-07,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.002885622360223166
+   }
   },
   {
    "case": "00496",
@@ -12034,9 +12195,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0001932521123964757,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0001932521123964757
+   }
   },
   {
    "case": "00497",
@@ -12054,9 +12225,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0004878335775054819,
+   "lossy_entries": 1,
+   "absolute": 1e-06,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0004878335775054819
+   }
   },
   {
    "case": "00498",
@@ -12612,9 +12793,19 @@
     "InitialValueReassigned"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0036307263391897045,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0036307263391897045
+   }
   },
   {
    "case": "00517",
@@ -12635,9 +12826,19 @@
     "InitialValueReassigned"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0036307263391897045,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0036307263391897045
+   }
   },
   {
    "case": "00518",
@@ -12657,9 +12858,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0036307263391897045,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0036307263391897045
+   }
   },
   {
    "case": "00519",
@@ -12680,9 +12891,19 @@
     "InitialValueReassigned"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00012055477834902844,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00012055477834902844
+   }
   },
   {
    "case": "00520",
@@ -12702,9 +12923,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.002880762508931319,
+   "lossy_entries": 1,
+   "absolute": 1e-07,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.002880762508931319
+   }
   },
   {
    "case": "00521",
@@ -12725,9 +12956,19 @@
     "InitialValueReassigned"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.6265159268645314e-05,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.6265159268645314e-05
+   }
   },
   {
    "case": "00522",
@@ -13786,9 +14027,19 @@
     "InitialValueReassigned"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `T` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.634082244526257e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.634082244526257e-05
+   }
   },
   {
    "case": "00562",
@@ -13809,9 +14060,19 @@
     "InitialValueReassigned"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `X0` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 3.4987793753677074e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 3.4987793753677074e-05
+   }
   },
   {
    "case": "00563",
@@ -13831,9 +14092,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.016406970049006844,
+   "lossy_entries": 1,
+   "absolute": 1e-06,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.016406970049006844
+   }
   },
   {
    "case": "00564",
@@ -13853,9 +14124,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction2`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00018882322571808435,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00018882322571808435
+   }
   },
   {
    "case": "00565",
@@ -15108,9 +15389,19 @@
     "InitialValueReassigned"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00014620300639225082,
+   "lossy_entries": 1,
+   "absolute": 1e-07,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00014620300639225082
+   }
   },
   {
    "case": "00610",
@@ -15131,9 +15422,19 @@
     "InitialValueReassigned"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.017591159021109012,
+   "lossy_entries": 1,
+   "absolute": 1e-08,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.017591159021109012
+   }
   },
   {
    "case": "00611",
@@ -18160,9 +18461,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction2`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0002000966052576028,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0002000966052576028
+   }
   },
   {
    "case": "00726",
@@ -18182,9 +18493,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.171535929776159e-05,
+   "lossy_entries": 1,
+   "absolute": 0.01,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.171535929776159e-05
+   }
   },
   {
    "case": "00727",
@@ -18205,9 +18526,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.07427144353768268,
+   "lossy_entries": 1,
+   "absolute": 1e-09,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.07427144353768268
+   }
   },
   {
    "case": "00728",
@@ -18229,9 +18560,19 @@
     "InitialValueReassigned"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 8.089003489653528e-05,
+   "lossy_entries": 1,
+   "absolute": 1e-08,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 8.089003489653528e-05
+   }
   },
   {
    "case": "00729",
@@ -18253,9 +18594,19 @@
     "InitialValueReassigned"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.1936632104771765e-05,
+   "lossy_entries": 1,
+   "absolute": 0.01,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.1936632104771765e-05
+   }
   },
   {
    "case": "00730",
@@ -19392,9 +19743,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.878387642463904e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.878387642463904e-05
+   }
   },
   {
    "case": "00782",
@@ -19412,9 +19773,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 8.826893062498602e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 8.826893062498602e-05
+   }
   },
   {
    "case": "00783",
@@ -19432,9 +19803,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.739411554163407e-06,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.739411554163407e-06
+   }
   },
   {
    "case": "00784",
@@ -19452,9 +19833,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00017277556723644449,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00017277556723644449
+   }
   },
   {
    "case": "00785",
@@ -19472,9 +19863,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0007894501498627642,
+   "lossy_entries": 1,
+   "absolute": 1e-06,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0007894501498627642
+   }
   },
   {
    "case": "00786",
@@ -19492,9 +19893,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 8.54242238406833e-05,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 8.54242238406833e-05
+   }
   },
   {
    "case": "00787",
@@ -19690,9 +20101,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 8.826893051775389e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 8.826893051775389e-05
+   }
   },
   {
    "case": "00795",
@@ -19709,9 +20130,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 8.826893051775389e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 8.826893051775389e-05
+   }
   },
   {
    "case": "00796",
@@ -19728,9 +20159,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "compartment `C` changes size: a varying compartment is not read",
-   "construct": "varying compartment"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.8783876317556097e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.8783876317556097e-05
+   }
   },
   {
    "case": "00797",
@@ -20581,9 +21022,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.180274863782083e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.180274863782083e-05
+   }
   },
   {
    "case": "00828",
@@ -20602,9 +21053,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.6256442191990066e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.6256442191990066e-05
+   }
   },
   {
    "case": "00829",
@@ -20623,9 +21084,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.8863905143347674e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.8863905143347674e-05
+   }
   },
   {
    "case": "00830",
@@ -22382,9 +22853,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 8.405850694745967e-05,
+   "lossy_entries": 1,
+   "absolute": 1e-06,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 8.405850694745967e-05
+   }
   },
   {
    "case": "00899",
@@ -22404,9 +22885,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction2`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.3212323024625972e-07,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.3212323024625972e-07
+   }
   },
   {
    "case": "00900",
@@ -22427,9 +22918,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.150747358004022e-06,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.150747358004022e-06
+   }
   },
   {
    "case": "00901",
@@ -23656,9 +24157,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 101,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.50573312422641e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 101,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.50573312422641e-12
+   }
   },
   {
    "case": "00969",
@@ -23677,9 +24188,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 101,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.50573312422641e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 101,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.50573312422641e-12
+   }
   },
   {
    "case": "00970",
@@ -23698,9 +24219,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 101,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.50573312422641e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 101,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.50573312422641e-12
+   }
   },
   {
    "case": "00971",
@@ -23719,9 +24250,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 101,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.50573312422641e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 101,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.50573312422641e-12
+   }
   },
   {
    "case": "00972",
@@ -23762,9 +24303,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 101,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.366793078450665e-11,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 101,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.366793078450665e-11
+   }
   },
   {
    "case": "00974",
@@ -23785,9 +24336,19 @@
     "SpeciesReferenceInMath"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 404,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 404,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "00975",
@@ -23804,9 +24365,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 202,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00030504461599743945,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 202,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00030504461599743945
+   }
   },
   {
    "case": "00976",
@@ -23823,9 +24394,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 202,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00026940525159819775,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 202,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00026940525159819775
+   }
   },
   {
    "case": "00977",
@@ -23842,9 +24423,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 202,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00025519420429848425,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 202,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00025519420429848425
+   }
   },
   {
    "case": "00978",
@@ -24079,9 +24670,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 202,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.207029237859067e-06,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 202,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.207029237859067e-06
+   }
   },
   {
    "case": "00990",
@@ -24102,9 +24703,19 @@
     "NonConstantParameter"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 101,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.069021167141575e-11,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 101,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.069021167141575e-11
+   }
   },
   {
    "case": "00991",
@@ -24150,9 +24761,19 @@
     "NonConstantParameter"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 101,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.207029237859068e-07,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 101,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.207029237859068e-07
+   }
   },
   {
    "case": "00993",
@@ -24174,9 +24795,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 101,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0006039725525393942,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.002,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 101,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0006039725525393942
+   }
   },
   {
    "case": "00994",
@@ -24196,9 +24827,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 101,
+   "missed_points": 0,
+   "worst_error_over_bound": 6.471439536010332e-06,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 101,
+    "missed_points": 0,
+    "worst_error_over_bound": 6.471439536010332e-06
+   }
   },
   {
    "case": "00995",
@@ -24345,8 +24986,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01001",
@@ -25129,9 +25770,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.180274863782083e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.180274863782083e-05
+   }
   },
   {
    "case": "01028",
@@ -25151,9 +25802,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.6256442191990066e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.6256442191990066e-05
+   }
   },
   {
    "case": "01029",
@@ -25173,9 +25834,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.8863905143347674e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.8863905143347674e-05
+   }
   },
   {
    "case": "01030",
@@ -26092,9 +26763,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.8863905143347674e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.8863905143347674e-05
+   }
   },
   {
    "case": "01065",
@@ -26113,9 +26794,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.004323117820011606,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.004323117820011606
+   }
   },
   {
    "case": "01066",
@@ -26134,9 +26825,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction2`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.574792363159246e-05,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.574792363159246e-05
+   }
   },
   {
    "case": "01067",
@@ -26155,9 +26856,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction2`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00029059802214498234,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00029059802214498234
+   }
   },
   {
    "case": "01068",
@@ -26177,9 +26888,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.8872637741105926e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.8872637741105926e-05
+   }
   },
   {
    "case": "01069",
@@ -26199,9 +26920,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction2`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0033635128163123293,
+   "lossy_entries": 1,
+   "absolute": 1e-07,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0033635128163123293
+   }
   },
   {
    "case": "01070",
@@ -26221,9 +26952,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction2`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0012273958642237202,
+   "lossy_entries": 1,
+   "absolute": 1e-06,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0012273958642237202
+   }
   },
   {
    "case": "01071",
@@ -26375,9 +27116,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0036307263391897045,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0036307263391897045
+   }
   },
   {
    "case": "01078",
@@ -26397,9 +27148,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0036307263391897045,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0036307263391897045
+   }
   },
   {
    "case": "01079",
@@ -26419,9 +27180,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0036307263391897045,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0036307263391897045
+   }
   },
   {
    "case": "01080",
@@ -26441,9 +27212,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00012055477834902844,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00012055477834902844
+   }
   },
   {
    "case": "01081",
@@ -26463,9 +27244,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.002880762508931319,
+   "lossy_entries": 1,
+   "absolute": 1e-07,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.002880762508931319
+   }
   },
   {
    "case": "01082",
@@ -26485,9 +27276,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.6265159268645314e-05,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.6265159268645314e-05
+   }
   },
   {
    "case": "01083",
@@ -26507,9 +27308,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `T` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.634082244526257e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.634082244526257e-05
+   }
   },
   {
    "case": "01084",
@@ -26529,9 +27340,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `X0` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 3.4987793753677074e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 3.4987793753677074e-05
+   }
   },
   {
    "case": "01085",
@@ -26551,9 +27372,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.016406970049006844,
+   "lossy_entries": 1,
+   "absolute": 1e-06,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.016406970049006844
+   }
   },
   {
    "case": "01086",
@@ -26573,9 +27404,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction2`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00018882322571808435,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00018882322571808435
+   }
   },
   {
    "case": "01087",
@@ -26596,9 +27437,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00014620300639225082,
+   "lossy_entries": 1,
+   "absolute": 1e-07,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00014620300639225082
+   }
   },
   {
    "case": "01088",
@@ -26619,9 +27470,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.017591159021109012,
+   "lossy_entries": 1,
+   "absolute": 1e-08,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.017591159021109012
+   }
   },
   {
    "case": "01089",
@@ -26641,9 +27502,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction2`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0002000966052576028,
+   "lossy_entries": 1,
+   "absolute": 1e-05,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0002000966052576028
+   }
   },
   {
    "case": "01090",
@@ -26663,9 +27534,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.171535929776159e-05,
+   "lossy_entries": 1,
+   "absolute": 0.01,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.171535929776159e-05
+   }
   },
   {
    "case": "01091",
@@ -26686,9 +27567,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.07427144353768268,
+   "lossy_entries": 1,
+   "absolute": 1e-09,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.07427144353768268
+   }
   },
   {
    "case": "01092",
@@ -26710,9 +27601,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 8.089003489653528e-05,
+   "lossy_entries": 1,
+   "absolute": 1e-08,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 8.089003489653528e-05
+   }
   },
   {
    "case": "01093",
@@ -26733,9 +27634,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.1936632104771765e-05,
+   "lossy_entries": 1,
+   "absolute": 0.01,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.1936632104771765e-05
+   }
   },
   {
    "case": "01094",
@@ -26800,9 +27711,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.180274863782083e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.180274863782083e-05
+   }
   },
   {
    "case": "01097",
@@ -26821,9 +27742,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.6256442191990066e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.6256442191990066e-05
+   }
   },
   {
    "case": "01098",
@@ -26842,9 +27773,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S3` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.8863905143347674e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.8863905143347674e-05
+   }
   },
   {
    "case": "01099",
@@ -26864,9 +27805,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 8.405850694745967e-05,
+   "lossy_entries": 1,
+   "absolute": 1e-06,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 8.405850694745967e-05
+   }
   },
   {
    "case": "01100",
@@ -26886,9 +27837,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction2`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.3212323024625972e-07,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.3212323024625972e-07
+   }
   },
   {
    "case": "01101",
@@ -26909,9 +27870,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 204,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.150747358004022e-06,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 204,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.150747358004022e-06
+   }
   },
   {
    "case": "01102",
@@ -26930,9 +27901,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 101,
+   "missed_points": 0,
+   "worst_error_over_bound": 7.50573312422641e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 101,
+    "missed_points": 0,
+    "worst_error_over_bound": 7.50573312422641e-12
+   }
   },
   {
    "case": "01103",
@@ -26972,9 +27953,19 @@
     "HasOnlySubstanceUnits"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 202,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.207029237859067e-06,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 202,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.207029237859067e-06
+   }
   },
   {
    "case": "01105",
@@ -26995,9 +27986,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 101,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.069021167141575e-11,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 101,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.069021167141575e-11
+   }
   },
   {
    "case": "01106",
@@ -27041,9 +28042,19 @@
     "HasOnlySubstanceUnits"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 101,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.6047011269653053e-07,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.002,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 101,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.6047011269653053e-07
+   }
   },
   {
    "case": "01108",
@@ -27065,9 +28076,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 101,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0006039725525393942,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.002,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 101,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0006039725525393942
+   }
   },
   {
    "case": "01109",
@@ -27087,9 +28108,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `X` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 101,
+   "missed_points": 0,
+   "worst_error_over_bound": 6.471439536010332e-06,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 101,
+    "missed_points": 0,
+    "worst_error_over_bound": 6.471439536010332e-06
+   }
   },
   {
    "case": "01110",
@@ -27109,9 +28140,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 102,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.180274863782083e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 102,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.180274863782083e-05
+   }
   },
   {
    "case": "01111",
@@ -27131,9 +28172,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `reaction1`: a variable stoichiometry of `S2` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 153,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.6256442191990066e-05,
+   "lossy_entries": 1,
+   "absolute": 0.001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 153,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.6256442191990066e-05
+   }
   },
   {
    "case": "01112",
@@ -27326,8 +28377,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "compartment `comp` changes size: a varying compartment is not read",
+   "construct": "varying compartment"
   },
   {
    "case": "01122",
@@ -32849,9 +33900,8 @@
     "NonConstantParameter"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `pp9_v1`: a variable stoichiometry of `pp9_mrna` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "simulation_failed",
+   "reason": "Error: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.0000046740002764603465"
   },
   {
    "case": "01396",
@@ -32994,8 +34044,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "--observe P0: the rateOf symbol is not held",
+   "construct": "rateOf"
   },
   {
    "case": "01403",
@@ -33017,8 +34067,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "--observe P0: the rateOf symbol is not held",
+   "construct": "rateOf"
   },
   {
    "case": "01404",
@@ -33039,8 +34089,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "--observe P0: the delay symbol (a delay differential equation) is not held",
+   "construct": "delay"
   },
   {
    "case": "01405",
@@ -33061,8 +34111,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "--observe P0: the rateOf symbol is not held",
+   "construct": "rateOf"
   },
   {
    "case": "01406",
@@ -33084,8 +34134,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "--observe P0: the rateOf symbol is not held",
+   "construct": "rateOf"
   },
   {
    "case": "01407",
@@ -33106,8 +34156,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "--observe P0: the delay symbol (a delay differential equation) is not held",
+   "construct": "delay"
   },
   {
    "case": "01408",
@@ -33128,8 +34178,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "--observe P0: the rateOf symbol is not held",
+   "construct": "rateOf"
   },
   {
    "case": "01409",
@@ -33151,8 +34201,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "--observe P0: the rateOf symbol is not held",
+   "construct": "rateOf"
   },
   {
    "case": "01410",
@@ -33173,8 +34223,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "--observe P0: the delay symbol (a delay differential equation) is not held",
+   "construct": "delay"
   },
   {
    "case": "01411",
@@ -33755,9 +34805,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `A` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "01435",
@@ -33775,9 +34835,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `A` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "01436",
@@ -33795,9 +34865,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `A` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "01437",
@@ -33815,9 +34895,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `A` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "01438",
@@ -33835,9 +34925,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `A` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "01439",
@@ -33855,9 +34955,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `A` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "01440",
@@ -33875,9 +34985,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `A` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 33,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 33,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "01441",
@@ -33895,9 +35015,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `A` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 33,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 33,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "01442",
@@ -33915,9 +35045,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `A` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 33,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 33,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "01443",
@@ -33935,9 +35075,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `A` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 33,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 33,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "01444",
@@ -34739,8 +35889,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "reason": "reaction `J0`: the stoichiometry of `S1`: the delay symbol (a delay differential equation) is not held",
+   "construct": "delay"
   },
   {
    "case": "01481",
@@ -34760,8 +35910,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "reason": "reaction `J0`: the stoichiometry of `S1`: the delay symbol (a delay differential equation) is not held",
+   "construct": "delay"
   },
   {
    "case": "01482",
@@ -34819,9 +35969,19 @@
     "NonConstantParameter"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.609547913895528e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.609547913895528e-12
+   }
   },
   {
    "case": "01485",
@@ -35099,9 +36259,19 @@
     "NonConstantParameter"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 55,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0008217420143541113,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 55,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0008217420143541113
+   }
   },
   {
    "case": "01500",
@@ -35120,9 +36290,19 @@
     "NonConstantParameter"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 55,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.001011573727994903,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 55,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.001011573727994903
+   }
   },
   {
    "case": "01501",
@@ -35141,9 +36321,19 @@
     "NonConstantParameter"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 77,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0007089578687824719,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 77,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0007089578687824719
+   }
   },
   {
    "case": "01502",
@@ -35498,8 +36688,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `P2` is not read",
-   "construct": "variable stoichiometry"
+   "reason": "the initial assignment of `P10_sr`: the MathML function <ceiling> (with 1 arguments) is not in the subset SBML import reads",
+   "construct": "MathML outside the subset"
   },
   {
    "case": "01517",
@@ -35519,8 +36709,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `P2` is not read",
-   "construct": "variable stoichiometry"
+   "reason": "reaction `J0`: the stoichiometry of `P10`: the MathML function <ceiling> (with 1 arguments) is not in the subset SBML import reads",
+   "construct": "MathML outside the subset"
   },
   {
    "case": "01518",
@@ -35840,8 +37030,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "reason": "--observe P0: the delay symbol (a delay differential equation) is not held",
+   "construct": "delay"
   },
   {
    "case": "01535",
@@ -36026,8 +37216,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "reason": "--observe P0: the rateOf symbol is not held",
+   "construct": "rateOf"
   },
   {
    "case": "01543",
@@ -36070,8 +37260,8 @@
    ],
    "level": "l3v1",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "reaction `J0` is fast (an algebraic equilibrium), which is not read",
+   "construct": "fast reaction"
   },
   {
    "case": "01545",
@@ -36089,8 +37279,8 @@
    ],
    "level": "l3v1",
    "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "reaction `J0` is fast (an algebraic equilibrium), which is not read",
+   "construct": "fast reaction"
   },
   {
    "case": "01546",
@@ -36108,8 +37298,8 @@
    ],
    "level": "l3v1",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "reaction `J0` is fast (an algebraic equilibrium), which is not read",
+   "construct": "fast reaction"
   },
   {
    "case": "01547",
@@ -36408,8 +37598,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S0` is not read",
-   "construct": "variable stoichiometry"
+   "reason": "the initial assignment of `S10_stoich`: the MathML function <ceiling> (with 1 arguments) is not in the subset SBML import reads",
+   "construct": "MathML outside the subset"
   },
   {
    "case": "01562",
@@ -36429,8 +37619,8 @@
    ],
    "level": "l2v4",
    "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S0` is not read",
-   "construct": "variable stoichiometry"
+   "reason": "reaction `J10`: the stoichiometry of `S10`: the MathML function <ceiling> (with 1 arguments) is not in the subset SBML import reads",
+   "construct": "MathML outside the subset"
   },
   {
    "case": "01563",
@@ -36657,9 +37847,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 33,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.7755575615628905e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 33,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.7755575615628905e-12
+   }
   },
   {
    "case": "01574",
@@ -36678,9 +37878,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 33,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.7755575615628905e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 33,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.7755575615628905e-12
+   }
   },
   {
    "case": "01575",
@@ -37890,9 +39100,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 33,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 33,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "01633",
@@ -37936,9 +39156,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "01635",
@@ -37980,9 +39210,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 33,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 33,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "01637",
@@ -38018,9 +39258,19 @@
     "LocalParameters"
    ],
    "level": "l3v1",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0
+   }
   },
   {
    "case": "01639",
@@ -38112,9 +39362,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 55,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.1895208476421e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 55,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.1895208476421e-12
+   }
   },
   {
    "case": "01643",
@@ -38133,9 +39393,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.415722071342227e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.415722071342227e-12
+   }
   },
   {
    "case": "01644",
@@ -38154,9 +39424,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.1895208476421e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.1895208476421e-12
+   }
   },
   {
    "case": "01645",
@@ -38174,9 +39454,19 @@
     "NonUnityCompartment"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 55,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.1895208476421e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 55,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.1895208476421e-12
+   }
   },
   {
    "case": "01646",
@@ -38194,9 +39484,19 @@
     "NonUnityCompartment"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.415722071342227e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.415722071342227e-12
+   }
   },
   {
    "case": "01647",
@@ -38214,9 +39514,19 @@
     "NonUnityCompartment"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.1895208476421e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.1895208476421e-12
+   }
   },
   {
    "case": "01648",
@@ -38233,9 +39543,19 @@
     "LocalParameters"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 55,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.1895208476421e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 55,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.1895208476421e-12
+   }
   },
   {
    "case": "01649",
@@ -38252,9 +39572,19 @@
     "LocalParameters"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.415722071342227e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.415722071342227e-12
+   }
   },
   {
    "case": "01650",
@@ -38271,9 +39601,19 @@
     "LocalParameters"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.1895208476421e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.1895208476421e-12
+   }
   },
   {
    "case": "01651",
@@ -38293,9 +39633,19 @@
     "SpeciesReferenceInMath"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 55,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.7755575615628914e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 55,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.7755575615628914e-12
+   }
   },
   {
    "case": "01652",
@@ -38315,9 +39665,19 @@
     "SpeciesReferenceInMath"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.415722071342227e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.415722071342227e-12
+   }
   },
   {
    "case": "01653",
@@ -38337,9 +39697,19 @@
     "SpeciesReferenceInMath"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.934324553889585e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.934324553889585e-12
+   }
   },
   {
    "case": "01654",
@@ -38616,9 +39986,19 @@
     "ConversionFactors"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 55,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.415722071342227e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 55,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.415722071342227e-12
+   }
   },
   {
    "case": "01667",
@@ -38634,9 +40014,19 @@
     "ConversionFactors"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.415722071342227e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.415722071342227e-12
+   }
   },
   {
    "case": "01668",
@@ -38652,9 +40042,19 @@
     "ConversionFactors"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 55,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.415722071342227e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 55,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.415722071342227e-12
+   }
   },
   {
    "case": "01669",
@@ -38673,8 +40073,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01670",
@@ -38713,8 +40113,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01672",
@@ -38733,8 +40133,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01673",
@@ -38773,8 +40173,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01675",
@@ -38793,8 +40193,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01676",
@@ -38833,8 +40233,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01678",
@@ -38853,8 +40253,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01679",
@@ -38893,8 +40293,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01681",
@@ -38914,8 +40314,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01682",
@@ -38956,8 +40356,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01684",
@@ -38976,8 +40376,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01685",
@@ -39016,8 +40416,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01687",
@@ -39036,8 +40436,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01688",
@@ -39076,8 +40476,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01690",
@@ -39096,8 +40496,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01691",
@@ -39136,8 +40536,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "events"
   },
   {
    "case": "01693",
@@ -39756,9 +41156,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0014667889511089968,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0014667889511089968
+   }
   },
   {
    "case": "01723",
@@ -39798,9 +41208,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 55,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.995906561123877e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 55,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.995906561123877e-12
+   }
   },
   {
    "case": "01725",
@@ -39820,9 +41240,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 3.2219289711008172e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 3.2219289711008172e-12
+   }
   },
   {
    "case": "01726",
@@ -39842,9 +41272,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.6122894697062505e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.6122894697062505e-12
+   }
   },
   {
    "case": "01727",
@@ -39864,8 +41304,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "a rate rule names `S1_stoich`, which is neither a species nor a parameter",
+   "construct": "rate rule on another kind of symbol"
   },
   {
    "case": "01728",
@@ -39885,8 +41325,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "a rate rule names `S1_stoich`, which is neither a species nor a parameter",
+   "construct": "rate rule on another kind of symbol"
   },
   {
    "case": "01729",
@@ -39906,8 +41346,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "a rate rule names `S1_stoich`, which is neither a species nor a parameter",
+   "construct": "rate rule on another kind of symbol"
   },
   {
    "case": "01730",
@@ -39924,9 +41364,19 @@
     "ConversionFactors"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 77,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.1895208476421e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 77,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.1895208476421e-12
+   }
   },
   {
    "case": "01731",
@@ -39943,9 +41393,19 @@
     "ConversionFactors"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 66,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.415722071342227e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 66,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.415722071342227e-12
+   }
   },
   {
    "case": "01732",
@@ -39962,9 +41422,19 @@
     "ConversionFactors"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 66,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.1895208476421e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 66,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.1895208476421e-12
+   }
   },
   {
    "case": "01733",
@@ -39985,9 +41455,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 77,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.995906561123877e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 77,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.995906561123877e-12
+   }
   },
   {
    "case": "01734",
@@ -40008,9 +41488,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 66,
+   "missed_points": 0,
+   "worst_error_over_bound": 3.2219289711008172e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 66,
+    "missed_points": 0,
+    "worst_error_over_bound": 3.2219289711008172e-12
+   }
   },
   {
    "case": "01735",
@@ -40031,9 +41521,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 66,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.6122894697062505e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 66,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.6122894697062505e-12
+   }
   },
   {
    "case": "01736",
@@ -40054,8 +41554,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "a rate rule names `S1_stoich`, which is neither a species nor a parameter",
+   "construct": "rate rule on another kind of symbol"
   },
   {
    "case": "01737",
@@ -40076,8 +41576,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "a rate rule names `S1_stoich`, which is neither a species nor a parameter",
+   "construct": "rate rule on another kind of symbol"
   },
   {
    "case": "01738",
@@ -40098,8 +41598,8 @@
    ],
    "level": "l3v2",
    "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "reason": "a rate rule names `S1_stoich`, which is neither a species nor a parameter",
+   "construct": "rate rule on another kind of symbol"
   },
   {
    "case": "01739",
@@ -40116,9 +41616,19 @@
     "LocalParameters"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 55,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.1895208476421e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 55,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.1895208476421e-12
+   }
   },
   {
    "case": "01740",
@@ -40135,9 +41645,19 @@
     "LocalParameters"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 5.415722071342227e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 5.415722071342227e-12
+   }
   },
   {
    "case": "01741",
@@ -40154,9 +41674,19 @@
     "LocalParameters"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 4.1895208476421e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 4.1895208476421e-12
+   }
   },
   {
    "case": "01742",
@@ -40198,9 +41728,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 33,
+   "missed_points": 0,
+   "worst_error_over_bound": 3.098296812907413e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 33,
+    "missed_points": 0,
+    "worst_error_over_bound": 3.098296812907413e-12
+   }
   },
   {
    "case": "01744",
@@ -40220,9 +41760,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.935339507700259e-06,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.935339507700259e-06
+   }
   },
   {
    "case": "01745",
@@ -40242,9 +41792,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.935339507700259e-06,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.935339507700259e-06
+   }
   },
   {
    "case": "01746",
@@ -40264,9 +41824,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.114710523095536e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.114710523095536e-12
+   }
   },
   {
    "case": "01747",
@@ -40286,9 +41856,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 2.114710523095536e-12,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 2.114710523095536e-12
+   }
   },
   {
    "case": "01748",
@@ -40309,9 +41889,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.935339507700259e-06,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.935339507700259e-06
+   }
   },
   {
    "case": "01749",
@@ -40332,9 +41922,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.935339507700259e-06,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.935339507700259e-06
+   }
   },
   {
    "case": "01750",
@@ -40354,9 +41954,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l3v1",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.935339507700259e-06,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.935339507700259e-06
+   }
   },
   {
    "case": "01751",
@@ -40376,9 +41986,19 @@
     "NonUnityStoichiometry"
    ],
    "level": "l2v4",
-   "outcome": "refused",
-   "reason": "reaction `J0`: a variable stoichiometry of `S1` is not read",
-   "construct": "variable stoichiometry"
+   "outcome": "passed",
+   "points": 22,
+   "missed_points": 0,
+   "worst_error_over_bound": 1.935339507700259e-06,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 22,
+    "missed_points": 0,
+    "worst_error_over_bound": 1.935339507700259e-06
+   }
   },
   {
    "case": "01752",
@@ -41003,9 +42623,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 55,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0006428603698778085,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 55,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0006428603698778085
+   }
   },
   {
    "case": "01776",
@@ -41024,9 +42654,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "species `S1` declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.00048758114715069506,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.00048758114715069506
+   }
   },
   {
    "case": "01777",
@@ -41045,9 +42685,19 @@
     "InitialValueReassigned"
    ],
    "level": "l3v2",
-   "outcome": "refused",
-   "reason": "the model declares a conversion factor, which is not read",
-   "construct": "conversion factor"
+   "outcome": "passed",
+   "points": 44,
+   "missed_points": 0,
+   "worst_error_over_bound": 0.0006428603698778085,
+   "lossy_entries": 1,
+   "absolute": 0.0001,
+   "relative": 0.0001,
+   "round_trip": {
+    "outcome": "passed",
+    "points": 44,
+    "missed_points": 0,
+    "worst_error_over_bound": 0.0006428603698778085
+   }
   },
   {
    "case": "01778",
@@ -43282,6 +44932,6 @@
    }
   }
  ],
- "head": "94599c141025da499d302fee62ffb0a60be4720b",
+ "head": "e4ff593c9052fe00f76f43c62e21a4e42899f968",
  "working_tree_dirty": false
 }

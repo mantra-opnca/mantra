@@ -29,7 +29,7 @@ derivatives, priors (`unnorm_log_posterior`) or `chi2`.
 ## Result
 
 <!-- generated:petab-test-suite:begin -->
-Recorded at `de174fbf9b` on the PEtab test suite at `ea4203023e38` (archive `a3c9dc67665d`, fetched and checked, never committed): 34 v2 SBML cases.
+Recorded at `e4ff593c90` on the PEtab test suite at `ea4203023e38` (archive `a3c9dc67665d`, fetched and checked, never committed): 34 v2 SBML cases.
 
 | outcome | cases |
 |---|---:|
@@ -57,7 +57,7 @@ No case that imported failed: every construct outside the subset was refused by 
 | 0013 | Simulation. Species with InitialAssignment overridden by parameter. | passed | llh error 1.3e-13; largest row error 9.8e-15 |
 | 0014 | Simulation. Multiple numeric noise parameter overrides. | passed | llh error 3.1e-15; largest row error 1.4e-15 |
 | 0015 | Simulation. Single parametric noise parameter override. | passed | llh error 8.9e-16; largest row error 1.4e-15 |
-| 0016 | Simultaneous state-dependent re-initialization of compartment size and contained species followed by event. | refused | a compartment that changes size: condition condition2's target C is a compartment that is not constant: a varying compartment is not read |
+| 0016 | Simultaneous state-dependent re-initialization of compartment size and contained species followed by event. | refused | a target value reading the state: the target value of S reads the species S: a value that reads the state is not read |
 | 0017 | Simulation. Pre-equilibration. One species reinitialized, one not.InitialAssignment to species overridden. | passed | llh error 1.8e-15; largest row error 1.6e-15 |
 | 0018 | Simulation. Preequilibration and RateRules. Non-zero simulation start time. InitialAssignment to species overridden. | refused at evaluation | an equilibrium whose conserved total no reaction declares: numerical failure: the state start's equilibration found no root (newton: numerical failure: the Jacobian of the dynamics, each declared conserved total in place of a row, is singular: a conserved total the model does not declare, or a degenerate root; continuation: numerical failure: the Jacobian of the dynamics, each declared conserved total in place of a row, is singular: a conserved total the model does not declare, or a degenerate root) |
 | 0020 | Simulation. Estimated initial value via conditions table. | passed | llh error 1.4e-13; largest row error 8e-15 |
@@ -70,12 +70,12 @@ No case that imported failed: every construct outside the subset was refused by 
 | 0027 | Simulation. Condition-specific parameters defined via math expressions in the parameter table. | passed | llh error 8.9e-16; largest row error 1.3e-15 |
 | 0028 | Simulation. None t0 condition applied at time-point without measurements. | refused | a target value reading the state: the target value of A reads the species A: a value that reads the state is not read |
 | 0029 | Simulation. Non-zero simulation start time | passed | llh error 6.2e-15; largest row error 1.3e-15 |
-| 0030 | Simultaneous trigger of PEtab condition and SBML event. | refused | a compartment that changes size: condition condition2's target C is a compartment that is not constant: a varying compartment is not read |
+| 0030 | Simultaneous trigger of PEtab condition and SBML event. | refused | a target value reading the state: the target value of S reads the species S: a value that reads the state is not read |
 | 0031 | Simulation. Two PEtab conditions applied at the same time point. | refused | a target value reading the state: the target value of A reads the species A: a value that reads the state is not read |
 | 0032 | Simulation. A parameter to estimate both sets initial value and appears in observable formulas | passed | llh error 2e-13; largest row error 8e-15 |
 | 0033 | Simulation. Single numeric noise parameter override in non-trivial noise formula. | passed | llh error 3.1e-15; largest row error 1.4e-15 |
 | 0044 | Simulation. Parameter table entries replace InitialAssignments to parameters. | passed | llh error 0; largest row error 2e-15 |
-| 0045 | Simulation. Initial assignments to a parameter and a species are evaluated once, after the first period's condition changes. Condition changes replace initial assignments. | refused | a condition overriding an initial assignment: condition c_override's target q has an initial assignment in the model, which is not read as a condition's covariate |
+| 0045 | Simulation. Initial assignments to a parameter and a species are evaluated once, after the first period's condition changes. Condition changes replace initial assignments. | refused | a later period changing a parameter: experiment e_override's period at 10 changes k: a QSP condition is one set of covariate values, so a later change of a parameter is not read |
 
 **Fujita through PEtab.** Fujita_SciSignal2010, converted from the collection's PEtab v1 by this script, imported and evaluated at its nominal values under `--generic-ode-rtol 1e-10 --generic-ode-atol 1e-14`:
 
@@ -83,5 +83,5 @@ No case that imported failed: every construct outside the subset was refused by 
 |---|---:|---:|---|
 | imported through PEtab | 53.083769 |  |  |
 | AMICI's recorded value | 53.083777 | 1e-03 | yes |
-| the hand translation (`qsp-fujita` at `d213909341`) | 53.083767 | 1e-05 | yes |
+| the hand translation (`qsp-fujita` at `de174fbf9b`) | 53.083767 | 1e-05 | yes |
 <!-- generated:petab-test-suite:end -->
