@@ -111,6 +111,7 @@ struct Driver<'a> {
     /// refreshed from a moment-adapted proposal.
     mode_placed: usize,
     refreshed: Vec<SubjectId>,
+    prior_placed: Vec<SubjectId>,
     trace: Vec<ImportanceEmIteration>,
     laplace_evaluations: usize,
     surrogate_evaluations: usize,
@@ -134,6 +135,8 @@ struct DriverState {
     draws_start: usize,
     mode_placed: usize,
     refreshed: Vec<SubjectId>,
+    #[serde(default)]
+    prior_placed: Vec<SubjectId>,
     trace: Vec<ImportanceEmIteration>,
     blocks: BlockEvaluations,
     laplace_evaluations: usize,
@@ -170,6 +173,7 @@ impl Driver<'_> {
             draws_start: self.draws_start,
             mode_placed: self.mode_placed,
             refreshed: self.refreshed.clone(),
+            prior_placed: self.prior_placed.clone(),
             trace: self.trace.clone(),
             blocks: self.blocks.clone(),
             laplace_evaluations: self.laplace_evaluations,
@@ -195,6 +199,7 @@ impl Driver<'_> {
         self.draws_start = state.draws_start;
         self.mode_placed = state.mode_placed;
         self.refreshed = state.refreshed;
+        self.prior_placed = state.prior_placed;
         self.trace = state.trace;
         self.blocks = state.blocks;
         self.laplace_evaluations = state.laplace_evaluations;
@@ -242,8 +247,11 @@ impl Driver<'_> {
     }
 
     /// Places the proposals of the integrals `which` selects by their conditional mode and
-    /// covariance in `evaluation`, which must be at the current model.
+    /// covariance in `evaluation`, which must be at the current model, or by the prior where a
+    /// plan with `model_events` leaves a subject no mode ([`crate::importance::prior_proposal`]).
     fn place_by_mode(&mut self, evaluation: &PopulationEvaluation, which: &[bool]) {
+        let prior = crate::importance::prior_proposal(&self.model);
+        let mut by_prior = Vec::new();
         for u in 0..which.len() {
             if !which[u] {
                 continue;
@@ -263,6 +271,11 @@ impl Driver<'_> {
                         covariance: s.conditional_covariance_whitened.clone()?,
                     })
                 });
+            let found = found.or_else(|| {
+                let (centre, covariance) = prior.clone()?;
+                by_prior.push(subject.subject.clone());
+                Some(Proposal { centre, covariance })
+            });
             self.proposals[u] = found.ok_or_else(|| {
                 match evaluation
                     .failures
@@ -284,7 +297,8 @@ impl Driver<'_> {
                 }
             });
         }
-        self.mode_placed = self.subjects_of(which).len();
+        self.mode_placed = self.subjects_of(which).len() - by_prior.len();
+        self.prior_placed = by_prior;
     }
 
     /// A production Laplace evaluation at the current model, for the proposals it places.
@@ -867,6 +881,7 @@ impl Driver<'_> {
             coordinates: read_coordinates(&model)?.to_theta_order_vec(),
             mode_placed_subjects: self.mode_placed,
             refreshed_subjects: std::mem::take(&mut self.refreshed),
+            prior_placed_subjects: std::mem::take(&mut self.prior_placed),
             zero_weight_draws: 0,
             failed_draws: 0,
             smallest_effective_sample_size: 0.0,
@@ -1194,6 +1209,7 @@ fn fit_in_region(
         draws_start: rules.draws,
         mode_placed: 0,
         refreshed: Vec::new(),
+        prior_placed: Vec::new(),
         trace: Vec::new(),
         laplace_evaluations: 1,
         surrogate_evaluations: 0,

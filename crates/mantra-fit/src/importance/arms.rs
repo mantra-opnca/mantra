@@ -70,6 +70,15 @@ pub(super) fn placements(found: &SubjectEvaluation) -> Option<Vec<Placement<'_>>
     }
 }
 
+/// The placement by the prior ([`super::prior_proposal`]).
+pub(super) fn prior_placement((centre, covariance): &(Vec<f64>, Vec<Vec<f64>>)) -> Placement<'_> {
+    Placement {
+        centre,
+        covariance,
+        class: None,
+    }
+}
+
 /// The integrals of a subject whose covariates `plan` is bound to.
 pub(super) fn arms<'a>(
     plan: &'a ExecutableModelPlan,

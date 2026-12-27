@@ -913,7 +913,7 @@ fn importance_nonlinear(label: &str, config: Config) -> Value {
                 "subject": subject.subject.0,
                 "importance_minus_agq": subject.negative_log_likelihood - agq,
                 "standard_error": subject.estimate.standard_error,
-                "laplace_minus_agq": subject.laplace_negative_log_likelihood - agq,
+                "laplace_minus_agq": subject.laplace_negative_log_likelihood.expect("every subject has a mode") - agq,
                 "effective_sample_size": subject.estimate.effective_sample_size,
                 "largest_normalized_weight": subject.estimate.largest_normalized_weight,
             })

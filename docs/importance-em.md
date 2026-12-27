@@ -192,6 +192,14 @@ a mixture class with a covariance of its own, group effects, residual-effect bin
 scaled charts and held-zero effects. Its records and model-triggered events are SAEM's too (`docs/saem.md`, "Scope");
 the evaluation takes events on any plan, because it reads values alone.
 
+A subject's density jumps where a model-triggered event crosses a record, so its mode search can end
+where there is no curvature to scale a proposal by. On a plan with `model_events` such a subject's
+proposal is the prior's own location and scale: an importance estimate is unbiased under any proposal
+that covers the prior, and what this one costs is effective sample size. It is counted, never silent.
+The evaluation leaves the subject's `laplace_negative_log_likelihood` out and names it in the boundary
+diagnostics, and each EM iterate lists it in `prior_placed_subjects`. On every other plan, and on a
+mixture, a subject without a mode is a named failure as before.
+
 It refused `poisson` until issue #356. A draw far in the Student's t tail keeps a positive weight,
 and there a count's rate can be below `1e-154`. The record's curvature in its rate, `y / lambda^2`,
 then overflows while its value `lambda - y ln lambda` is finite, so the second-order pass at that

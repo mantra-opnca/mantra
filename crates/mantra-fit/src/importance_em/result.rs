@@ -82,6 +82,10 @@ pub struct ImportanceEmIteration {
     /// floor (`moment_adaptation`, `hybrid`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refreshed_subjects: Vec<SubjectId>,
+    /// Subjects the Laplace evaluation has no mode for, whose proposal is the prior's own location
+    /// and scale (a plan with `model_events` only, whose rules make a density jump).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prior_placed_subjects: Vec<SubjectId>,
     /// Draws whose integrand is exactly zero, over every subject, at the iterate's final sample.
     pub zero_weight_draws: usize,
     /// Draws whose evaluation failed numerically: an iterate with one is not stationary.

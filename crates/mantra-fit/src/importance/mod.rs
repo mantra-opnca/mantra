@@ -232,8 +232,10 @@ pub struct ImportanceSubject {
     pub subject: SubjectId,
     /// `-ln L_hat`, this subject's term of the objective.
     pub negative_log_likelihood: f64,
-    /// The subject's `LaplaceContinuous` term at the same point, for comparison.
-    pub laplace_negative_log_likelihood: f64,
+    /// The subject's `LaplaceContinuous` term at the same point, for comparison. Absent where the
+    /// subject has none and its proposal is the prior (a plan with `model_events` only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub laplace_negative_log_likelihood: Option<f64>,
     #[serde(flatten)]
     pub estimate: SubjectImportanceEstimate,
     /// On a population mixture (issue #308), each class's own integral behind the estimate.
@@ -383,6 +385,7 @@ fn evaluate_in_region(
         iteration: 0,
     };
     let indices: Vec<usize> = (0..population.subjects.len()).collect();
+    let prior = prior_proposal(initial);
     let estimate_of = |i: usize, drawn: Option<SubjectImportanceDraws>| {
         let subject = &population.subjects[i];
         let failed = |stage: &str, message: String| SubjectUpdateFailure {
@@ -394,7 +397,9 @@ fn evaluate_in_region(
             .subjects
             .iter()
             .find(|s| s.subject == subject.subject);
-        let placed = found.and_then(|s| Some((arms::placements(s)?, s.laplace_nll)));
+        let placed = found
+            .and_then(|s| Some((arms::placements(s)?, Some(s.laplace_nll))))
+            .or_else(|| Some((vec![arms::prior_placement(prior.as_ref()?)], None)));
         let Some((placed, laplace)) = placed else {
             return Err(
                 match evaluation
@@ -620,6 +625,20 @@ fn evaluate_in_region(
         "{IMPORTANCE_SAMPLING_OBJECTIVE} is a Monte Carlo estimate of the exact marginal \
          likelihood at the point given: no parameter was moved and no stationarity test applied"
     )];
+    let by_prior: Vec<&str> = subjects
+        .iter()
+        .filter(|s| s.laplace_negative_log_likelihood.is_none())
+        .map(|s| s.subject.0.as_str())
+        .collect();
+    if !by_prior.is_empty() {
+        boundary_diagnostics.push(format!(
+            "{} of {} subjects have no Laplace term here (a model-triggered event makes their \
+             density jump) and were drawn from the prior's own location and scale: {}",
+            by_prior.len(),
+            population.subjects.len(),
+            by_prior.join(", ")
+        ));
+    }
     boundary_diagnostics.extend(
         unqualified
             .iter()
@@ -655,6 +674,23 @@ fn evaluate_in_region(
         execution: (!policy.execution.is_default()).then(|| policy.execution.provenance()),
         rules,
     })
+}
+
+/// The proposal of a subject with no conditional mode, as a whitened centre and covariance: the
+/// prior's own. Only on a plan with `model_events`, whose rules make a subject's density jump, so
+/// that a mode search can end where there is no curvature to scale a proposal by. An importance
+/// estimate is unbiased under any proposal that covers the prior; what this one costs is
+/// effective sample size, which is reported. Everywhere else, and on a mixture, a subject without
+/// a mode stays a named failure.
+pub(crate) fn prior_proposal(plan: &ExecutableModelPlan) -> Option<(Vec<f64>, Vec<Vec<f64>>)> {
+    if plan.model_events.is_empty() || plan.population_mixture.is_some() {
+        return None;
+    }
+    let q = subject_whitening(plan).ok()?.dimension();
+    let identity = (0..q)
+        .map(|a| (0..q).map(|b| f64::from(u8::from(a == b))).collect())
+        .collect();
+    Some((vec![0.0; q], identity))
 }
 
 /// What the requested diagnostics found over the subjects that have an estimate.

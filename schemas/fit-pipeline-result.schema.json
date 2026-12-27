@@ -7708,6 +7708,35 @@
         }
       ]
     },
+    "ImportanceClassEstimate": {
+      "additionalProperties": false,
+      "description": "One class's share of a subject's estimate.",
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "estimate": {
+          "$ref": "#/$defs/SubjectImportanceEstimate"
+        },
+        "posterior_probability": {
+          "description": "The estimated posterior probability of the class, `w_k L_k / L`.",
+          "format": "double",
+          "type": "number"
+        },
+        "weight": {
+          "description": "The class's mixing weight.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "class",
+        "weight",
+        "posterior_probability",
+        "estimate"
+      ],
+      "type": "object"
+    },
     "ImportanceDiagnosticsRequest": {
       "additionalProperties": false,
       "description": "What an evaluation reports beyond its estimate (issue #304). Off by default.",
@@ -7980,6 +8009,13 @@
         "rules": {
           "$ref": "#/$defs/ImportanceEmPolicy"
         },
+        "single_level_form": {
+          "description": "The single-level form the stage ran on, where the plan has occasion effects (issue #308):\n`model` is in the package's own form, the stage's trace and effects are in this one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "stop": {
           "$ref": "#/$defs/ImportanceEmStop"
         },
@@ -8123,6 +8159,13 @@
           "description": "The closed form's moves at the last M-step.",
           "items": {
             "$ref": "#/$defs/PopulationMove"
+          },
+          "type": "array"
+        },
+        "prior_placed_subjects": {
+          "description": "Subjects the Laplace evaluation has no mode for, whose proposal is the prior's own location\nand scale (a plan with `model_events` only, whose rules make a density jump).",
+          "items": {
+            "type": "string"
           },
           "type": "array"
         },
@@ -8410,6 +8453,13 @@
         "rules": {
           "$ref": "#/$defs/ImportanceSamplingPolicy"
         },
+        "single_level_form": {
+          "description": "The single-level form the stage ran on, where the plan has occasion effects (issue #308):\n`model` is in the package's own form, the stage's trace and effects are in this one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "smallest_effective_sample_size": {
           "format": "double",
           "type": "number"
@@ -8562,6 +8612,13 @@
       "additionalProperties": false,
       "description": "One subject's estimate beside the Laplace term its proposal was placed by.",
       "properties": {
+        "classes": {
+          "description": "On a population mixture (issue #308), each class's own integral behind the estimate.",
+          "items": {
+            "$ref": "#/$defs/ImportanceClassEstimate"
+          },
+          "type": "array"
+        },
         "diagnostics": {
           "anyOf": [
             {
@@ -8596,9 +8653,12 @@
           ]
         },
         "laplace_negative_log_likelihood": {
-          "description": "The subject's `LaplaceContinuous` term at the same point, for comparison.",
+          "description": "The subject's `LaplaceContinuous` term at the same point, for comparison. Absent where the\nsubject has none and its proposal is the prior (a plan with `model_events` only).",
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "largest_normalized_weight": {
           "description": "The largest weight over the sum of the weights.",
@@ -8633,7 +8693,6 @@
       "required": [
         "subject",
         "negative_log_likelihood",
-        "laplace_negative_log_likelihood",
         "log_likelihood",
         "standard_error",
         "effective_sample_size",
@@ -9445,6 +9504,13 @@
         },
         "rules": {
           "$ref": "#/$defs/IterativeTwoStagePolicy"
+        },
+        "single_level_form": {
+          "description": "The single-level form the stage ran on, where the plan has occasion effects (issue #308):\n`model` is in the package's own form, the stage's trace and effects are in this one.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "stop": {
           "$ref": "#/$defs/IterativeTwoStageStop"
@@ -18689,6 +18755,13 @@
         "rules": {
           "$ref": "#/$defs/SaemPolicy"
         },
+        "single_level_form": {
+          "description": "The single-level form the stage ran on, where the plan has occasion effects (issue #308):\n`model` is in the package's own form, the stage's trace and effects are in this one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "stationarity": {
           "anyOf": [
             {
@@ -21699,6 +21772,65 @@
         "checkpointed_adjoint"
       ],
       "type": "string"
+    },
+    "SubjectImportanceEstimate": {
+      "additionalProperties": false,
+      "description": "One subject's estimate.",
+      "properties": {
+        "draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "effective_sample_size": {
+          "description": "`(sum w)^2 / sum w^2`: between one and the number of draws. A small value says the\nestimate rests on a few draws; a large one does not show that the proposal covers the\nintegrand.",
+          "format": "double",
+          "type": "number"
+        },
+        "failed_draws": {
+          "description": "Draws whose evaluation failed numerically.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "first_failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "largest_normalized_weight": {
+          "description": "The largest weight over the sum of the weights.",
+          "format": "double",
+          "type": "number"
+        },
+        "log_likelihood": {
+          "description": "`ln L_hat`.",
+          "format": "double",
+          "type": "number"
+        },
+        "standard_error": {
+          "description": "The standard error of `ln L_hat` by the delta method: the weights' standard deviation over\ntheir mean, over `sqrt(draws)`. It assumes the weights have a variance, which a proposal\nwith lighter tails than the integrand does not give.",
+          "format": "double",
+          "type": "number"
+        },
+        "zero_weight_draws": {
+          "description": "Draws whose integrand is exactly zero.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "log_likelihood",
+        "standard_error",
+        "effective_sample_size",
+        "largest_normalized_weight",
+        "draws",
+        "zero_weight_draws",
+        "failed_draws"
+      ],
+      "type": "object"
     },
     "SubjectObjectiveDecomposition": {
       "additionalProperties": false,

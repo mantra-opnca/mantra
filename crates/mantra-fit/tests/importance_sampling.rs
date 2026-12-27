@@ -71,7 +71,8 @@ fn with_the_exact_posterior_as_the_proposal_every_weight_is_the_marginal_likelih
         assert!((subject.estimate.effective_sample_size - 50.0).abs() < 1e-6);
         // Laplace is exact here too: the two terms are the same number.
         assert!(
-            (subject.negative_log_likelihood - subject.laplace_negative_log_likelihood).abs()
+            (subject.negative_log_likelihood - subject.laplace_negative_log_likelihood.unwrap())
+                .abs()
                 < 1e-7
         );
     }
