@@ -645,6 +645,51 @@ fn a_rule_the_kernel_cannot_run_keeps_the_model_lowered_and_says_why() {
     }
 }
 
+/// A metric's reducer cuts the trajectory at the jumps the records state, and a generated event is
+/// none of them: a plan with rules is refused, on its own kernel and on the integrator alike.
+#[test]
+fn derived_metrics_refuse_a_plan_with_rules_on_either_kernel() {
+    let kind = &KINDS[0];
+    let plan = native(kind, rules(kind, literal(6.123)));
+    let request = serde_json::from_value(json!({
+        "schema_version": mantra_engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA,
+        "target": {"endpoint": "DV"},
+        "trajectory": {"kind": "continuous_prediction", "window": {"start": 0.0, "end": 24.0},
+                       "event_side": "after"},
+        "metrics": [{"id": "auc", "kind": "integral"}],
+        "population": {"kind": "typical"}}))
+    .unwrap();
+    let subjects = population(vec![supplied(kind)]);
+    let run = |plan: &ExecutableModelPlan| {
+        mantra_engine::derived_metrics::compute_derived_metrics(
+            plan,
+            &subjects,
+            &request,
+            &RuntimePolicy::default(),
+            "test",
+        )
+    };
+    let lowered = as_generic_ode(&plan);
+    for plan in [&plan, &lowered] {
+        let error = run(plan).unwrap_err().to_string();
+        assert!(error.contains("model event rules"), "{error}");
+        let error = mantra_engine::derived_metrics::endpoint_window_integral(
+            plan,
+            &subjects.subjects[0],
+            &eta(plan),
+            &RuntimePolicy::default(),
+            &mantra_types::SemanticId("DV".into()),
+            0,
+            0.0,
+            24.0,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("model event rules"), "{error}");
+    }
+    run(&compile(&model(kind, json!([])))).expect("the same request without rules");
+}
+
 /// The population objective is the integrator's, and is bitwise the same at any thread count.
 #[test]
 fn the_population_objective_is_the_lowered_one_and_thread_invariant() {

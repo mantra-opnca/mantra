@@ -802,6 +802,19 @@ fn validate_model(
     validate_model_at_supplied_latent(model, request, policy)
 }
 
+/// The reducers cut the trajectory at its jumps, which they read from the records; a generated event
+/// is none of them, whichever kernel runs it (issue #332).
+fn refuse_model_events(model: &ExecutableModelPlan) -> Result<()> {
+    if model.model_events.is_empty() {
+        return Ok(());
+    }
+    Err(MantraError::Unsupported(
+        "derived metrics do not support a model with model event rules: the times its rules \
+         generate are not among the trajectory's known discontinuities (issue #332)"
+            .into(),
+    ))
+}
+
 /// [`validate_model`] for a caller that supplies the latent vector (issue #237,
 /// [`evaluate_subject_metrics`]): an occasion- or period-level plan is accepted, since the caller
 /// says which effects are in force; every other refusal is shared.
@@ -842,16 +855,7 @@ fn validate_model_at_supplied_latent(
             "derived metrics do not support iov_lumped models".into(),
         ));
     }
-    // The reducers cut the trajectory at its jumps, which they read from the records; a generated
-    // event is none of them.
-    if crate::dose_events::runs_rules_natively(model) {
-        return Err(MantraError::Unsupported(
-            "derived metrics do not support a closed-form model with model event rules: the \
-             times its rules generate are not among the trajectory's known discontinuities \
-             (issue #332)"
-                .into(),
-        ));
-    }
+    refuse_model_events(model)?;
     // A decision-seeded plan resolves doses at execution only to carry the decision block through
     // them (issue #66 stage 3); its dose times are still data, so its discontinuities are known.
     let mut resolves = crate::dose_events::resolves_doses_at_execution(model);
@@ -1886,6 +1890,7 @@ pub fn endpoint_window_integral(
             "cumulative integral window [{start}, {end}] has no positive length"
         )));
     }
+    refuse_model_events(model)?;
     let request = DerivedMetricRequest {
         schema_version: DERIVED_METRIC_REQUEST_SCHEMA.into(),
         target: EndpointTarget {
