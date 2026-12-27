@@ -315,7 +315,10 @@ the same bytes at 1, 2 and 8 threads.
 - **Group effects** (`Group`, `GroupChain`, `GroupOccasion`). The subjects of a group share its
   effects, so the likelihood has one term a group and none a subject. A covariate map moves the
   subjects of a group to different locations, so the group's term would be needed at every
-  combination of them, a surface over the axes times the group's size.
+  combination of them, a surface over the axes times the group's size. Measured
+  (`crates/mantra-postre/tests/group_terms.rs`): with two subjects at one site, a shift of 0.5 in
+  both subjects' log clearance leaves 1.75 nats that no sum of a term a subject can hold. With the
+  same two at a site each, nothing is left.
 - **Segmented occasions.** A subject's term is a sum over the segmentations its request admits, each
   with its own number of occasion effects.
 - **FREM.** Its covariates already move the individual parameters through the joint covariance. A
