@@ -1180,7 +1180,8 @@ fn model_events_clocks_and_processed_values_are_annotations_never_relations() {
 
 #[test]
 fn a_component_lowered_to_a_generic_ode_and_parameter_relations_are_named() {
-    // A closed-form kernel with a model event compiles as the generic_ode it solves.
+    // A closed-form kernel runs a rule scheduled before the solve itself (issue #332): the map
+    // draws the authored kernel, names no lowering, and annotates what the rule acts on.
     let mut source = document("fixtures/one_compartment_oral.model.json");
     source["scientific_model"]["model_events"] = serde_json::json!([{
         "id": "extra",
@@ -1188,9 +1189,29 @@ fn a_component_lowered_to_a_generic_ode_and_parameter_relations_are_named() {
         "events": [{
             "delay": {"source": "literal", "value": 2.0},
             "unit": {"symbol": "h"},
-            "action": {"kind": "breakpoint"}
+            "action": {"kind": "reset", "compartments": ["central"]}
         }]
     }]);
+    let native = project(&package_of(source.clone())).expect("the native model compiles");
+    assert_eq!(native.component_kind, "one_compartment_linear");
+    assert!(native
+        .omissions
+        .iter()
+        .all(|o| o.code != "lowered_component"));
+    let central = &native.nodes[native.index_of("state:central").unwrap()];
+    assert!(central
+        .annotations
+        .iter()
+        .any(|x| x.code == "model_event_reset"));
+
+    // A rule with a guard compiles it as the generic_ode it solves.
+    source["scientific_model"]["model_events"][0]["guard"] = serde_json::json!({
+        "any": [{"all": [{
+            "cmp": "gt",
+            "lhs": {"op": "constant", "value": 1.0},
+            "rhs": {"op": "constant", "value": 0.0}
+        }]}]
+    });
     let map = project(&package_of(source)).expect("the lowered model compiles");
     assert_eq!(map.component_kind, "generic_ode");
     let lowered = map
