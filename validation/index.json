@@ -780,16 +780,16 @@
     "runs": "Tests every commit (`cargo test -p mantra-information --lib`, `-p mantra-fit --lib`, `-p mantra-geometry --lib`); evidence example, figures and README in `just validation`"
   },
   {
-    "dir": "model",
-    "evidence": "Typed model grammar, lossless v1alpha migration (canonical graphs, semantic hashes, predictions, `LaplaceContinuous` objectives, information and geometry reports identical from either input), and adversarial rejections including unsupported multi-component execution.",
-    "tier": "tests",
-    "runs": "`cargo test -p mantra-cli --test model_migration` and `-p mantra-model` (including `--test semantic_hash_golden`) in `just check`; no generated reports"
-  },
-  {
     "dir": "mmf",
     "evidence": "Issue #328: one synthetic population PK packet end to end: a declared context of use, thirteen criteria pinned before the runs, a fit, a recovery, a simulation and its predictive check, a criterion that fails, one that is inconclusive and evidence that was never supplied; a use outside the context; the claims each changed input invalidates; and damaged packets that do not verify. An example of evidence assembly, not evidence for any model or method.",
     "tier": "on demand",
     "runs": "`just on-demand mmf-example`; `cargo test -p mantra-mmf` and `cargo test -p mantra-cli --test mmf_cli` every commit"
+  },
+  {
+    "dir": "model",
+    "evidence": "Typed model grammar, lossless v1alpha migration (canonical graphs, semantic hashes, predictions, `LaplaceContinuous` objectives, information and geometry reports identical from either input), and adversarial rejections including unsupported multi-component execution.",
+    "tier": "tests",
+    "runs": "`cargo test -p mantra-cli --test model_migration` and `-p mantra-model` (including `--test semantic_hash_golden`) in `just check`; no generated reports"
   },
   {
     "dir": "model_authoring",
