@@ -921,7 +921,7 @@
     "dir": "nlme_model_reduction",
     "evidence": "Issue #446, phase 1 (research): the boundary reduction of a new subject's first-order Gaussian law against references computed in Python: a linear mixed model's law, information and Levi-Civita geodesic, and its correlated pair merged where a conditional variance vanishes; an `eta^2` effect the linearization cannot see, accepted by the first-order gates and refused by the marginal law's quadrature; a two-compartment model whose weak distribution clearance vanishes, its compiled child accepted on matched regimens and rejected on late and repeated ones, each gate repeated on the marginal laws by quadrature; reports byte-identical at 1, 2 and 8 threads.",
     "tier": "on demand",
-    "runs": "`just on-demand nlme-model-reduction` (about ten minutes); `cargo test -p mantra-qsp --test population_reduction` and `-p mantra-manifolds --test tangent_geodesic` every commit"
+    "runs": "`just on-demand nlme-model-reduction` (about six minutes); `cargo test -p mantra-qsp --test population_reduction` and `-p mantra-manifolds --test tangent_geodesic` every commit"
   },
   {
     "dir": "nonparametric",

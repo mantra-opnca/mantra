@@ -853,7 +853,7 @@ def figure(root, report, protocol, path):
     ax.axhline(0.02, color=style.TEXT_MUTED, lw=1, ls="--", label="declared decline (0.02)")
     ax.set(yscale="log", xlabel="metric length from the anchor",
            ylabel="weakest singular value / anchor's", title="The boundary branches")
-    ax.legend(fontsize=8, loc="lower left")
+    ax.legend(fontsize=8, loc="upper right")
 
     folder = root / LAYER / "fixtures"
     settings = protocol["quadrature"]["smoke" if report["mode"] == "smoke" else "full"]

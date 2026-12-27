@@ -2981,7 +2981,7 @@ model-reduction:
 
 # The boundary reduction of a new subject's first-order Gaussian law (issue #446, research) against
 # closed forms, a Levi-Civita geodesic, scipy's minima and quadrature of the marginal laws, at 1, 2
-# and 8 threads (validation/nlme_model_reduction/README.md); about ten minutes, on demand. The driver
+# and 8 threads (validation/nlme_model_reduction/README.md); about six minutes, on demand. The driver
 # is an example of the dev profile, which is optimized: the capability has no command.
 nlme-model-reduction:
     cargo build -q -p mantra-qsp --example population_reduction

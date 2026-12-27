@@ -1755,6 +1755,13 @@
    ],
    "seconds": 4658.3
   },
+  "nlme-model-reduction": {
+   "head": "a751d08c8375674dabe6aa4cea2af0cebd25bbef",
+   "reports": [
+    "validation/nlme_model_reduction/reports/nlme_model_reduction.json"
+   ],
+   "seconds": 335.1
+  },
   "nonparametric-nlmixr2": {
    "head": "542f5013bb1a1cae096d68b4144ec60c3aa7bd11",
    "reports": [
