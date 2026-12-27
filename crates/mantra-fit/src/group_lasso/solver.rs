@@ -212,10 +212,10 @@ pub fn proximal_newton(
 ) -> std::result::Result<ProximalFit, ProximalFailure> {
     let (fit, stop) =
         proximal_newton_traced(objective, units, penalty, lambda, start, max_iterations)?;
-    if stop.settled {
-        Ok(fit)
-    } else {
-        Err(ProximalFailure::Unsettled(max_iterations))
+    match stop.no_step {
+        _ if stop.settled => Ok(fit),
+        Some(failure) => Err(failure),
+        None => Err(ProximalFailure::Unsettled(max_iterations)),
     }
 }
 
@@ -223,16 +223,18 @@ pub fn proximal_newton(
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProximalStop {
     /// The predicted decrease of the penalized objective fell within its stop; `false` where
-    /// the budget ran out first.
+    /// the budget ran out first, or no step decreased the penalized objective.
     pub settled: bool,
+    /// The [`ProximalFailure::NoStep`] the iteration ended on, where it did.
+    pub no_step: Option<ProximalFailure>,
     /// The smooth objective's gradient at the point, in `x`.
     pub gradient: Vec<f64>,
     /// The smooth value and the penalty at every point adopted, the start first.
     pub path: Vec<(f64, f64)>,
 }
 
-/// [`proximal_newton`] with its path, its last gradient, and the point the budget ended at
-/// where it did not settle (the same iteration, bit for bit).
+/// [`proximal_newton`] with its path, its last gradient, and the point it ended at where it did
+/// not settle, on its budget or for want of a step (the same iteration, bit for bit).
 pub fn proximal_newton_traced(
     objective: &dyn SmoothObjective,
     units: &[f64],
@@ -301,6 +303,7 @@ pub fn proximal_newton_traced(
                         },
                         ProximalStop {
                             settled: true,
+                            no_step: None,
                             gradient: at.gradient,
                             path,
                         },
@@ -339,11 +342,25 @@ pub fn proximal_newton_traced(
             None => {
                 let (predicted, d) = undamped.expect("the undamped direction is formed first");
                 let full: Vec<f64> = (0..p).map(|k| gamma[k] + d[k]).collect();
-                return Err(ProximalFailure::NoStep {
-                    predicted,
-                    at: to_x(&gamma),
-                    full_step: to_x(&full),
-                });
+                let x = to_x(&gamma);
+                return Ok((
+                    ProximalFit {
+                        x: x.clone(),
+                        value: at.value,
+                        penalty: penalty.value(lambda, &gamma),
+                        iterations: iteration,
+                    },
+                    ProximalStop {
+                        settled: false,
+                        no_step: Some(ProximalFailure::NoStep {
+                            predicted,
+                            at: x,
+                            full_step: to_x(&full),
+                        }),
+                        gradient: at.gradient,
+                        path,
+                    },
+                ));
             }
         }
     }
@@ -356,6 +373,7 @@ pub fn proximal_newton_traced(
         },
         ProximalStop {
             settled: false,
+            no_step: None,
             gradient: at.gradient,
             path,
         },
@@ -455,5 +473,37 @@ mod tests {
             assert!(grad[0].abs() <= lambda + 1e-12);
         }
         assert!(d[0] != 0.0, "this case has the penalized column in");
+    }
+
+    /// An iteration with no step that decreases keeps the point it reached and says why, and is
+    /// not settled. Here the first step lands where the gradient's sign is wrong.
+    #[test]
+    fn an_iteration_with_no_step_keeps_its_point() {
+        struct Misled;
+        impl SmoothObjective for Misled {
+            fn evaluate(&self, x: &[f64]) -> std::result::Result<SmoothEvaluation, String> {
+                let away: f64 = x.iter().map(|v| (v - 1.0) * (v - 1.0)).sum();
+                let moved = x[0] != 0.0;
+                Ok(SmoothEvaluation {
+                    value: 0.5 * away,
+                    gradient: x
+                        .iter()
+                        .map(|v| if moved { -1.0 } else { v - 1.0 })
+                        .collect(),
+                    hessian: (0..3)
+                        .map(|i| (0..3).map(|j| f64::from(u8::from(i == j))).collect())
+                        .collect(),
+                })
+            }
+        }
+        let (units, start) = ([1.0; 3], [0.0; 3]);
+        let penalty = layout(true);
+        let (fit, stop) =
+            proximal_newton_traced(&Misled, &units, &penalty, 0.0, &start, 200).unwrap();
+        assert_eq!((fit.x, fit.iterations), (vec![1.0; 3], 1));
+        assert!(!stop.settled);
+        assert_eq!(stop.path.len(), 2);
+        let refused = proximal_newton(&Misled, &units, &penalty, 0.0, &start, 200).unwrap_err();
+        assert_eq!(stop.no_step, Some(refused));
     }
 }

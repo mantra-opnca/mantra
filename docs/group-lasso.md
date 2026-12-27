@@ -67,7 +67,9 @@ The fit is `converged` when the solver settled and the proximal condition holds:
 - for a group at zero, the excess of `|| grad_g L / u_g ||` over `lambda w_g`;
 - for an unpenalized coordinate, its gradient.
 
-The largest of these, `kkt_residual`, must be within `kkt_tolerance` (1e-4) of `1 + |F|`. The
+The largest of these, `kkt_residual`, must be within `kkt_tolerance` (1e-4) of `1 + |F|`. An
+iteration that finds no step that decreases the penalized value, or spends its budget, gives the
+point it reached with `converged` and `settled` false and the reason in the boundary diagnostics. The
 optimizer's own stopping settings are the solver's: a declared `stopping` policy, saddle audit,
 latent coordinates or fixed-effect metric is refused as one it would ignore.
 

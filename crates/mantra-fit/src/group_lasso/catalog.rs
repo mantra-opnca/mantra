@@ -68,8 +68,8 @@ pub struct GroupLassoRecord {
     /// unpenalized coordinate (whose residual is its gradient).
     pub kkt_residual: f64,
     pub kkt_tolerance: f64,
-    /// The proximal Newton iterations taken, and whether the iteration settled inside the
-    /// request's budget.
+    /// The proximal Newton iterations taken, and whether the iteration settled: not where the
+    /// request's budget ran out, nor where no step decreased the penalized objective.
     pub iterations: usize,
     pub settled: bool,
     /// The likelihood and the penalty at every point adopted, the start first.
@@ -254,10 +254,10 @@ pub(crate) fn fit(
             record.groups.iter().filter(|group| group.zeroed).count(),
             record.groups.len(),
             record.kkt_residual,
-            if stop.settled {
-                ""
-            } else {
-                "; the iteration did not settle inside its budget"
+            match &stop.no_step {
+                _ if stop.settled => String::new(),
+                Some(failure) => format!("; not converged: {failure}"),
+                None => "; the iteration did not settle inside its budget".into(),
             }
         ),
     );
