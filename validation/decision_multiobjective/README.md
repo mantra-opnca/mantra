@@ -55,3 +55,42 @@ A two-band weight policy whose cutpoint is searched over every admissible weight
 cutpoints with the closed-form inner optimum selects cutpoint 28 kg (loss 0.28860259);
 MANTRA selects [28.0] (loss 0.28860259), band doses [21.407, 62.64049]
 against [21.40699, 62.64049]: **agrees**.
+
+## E. A nondominated archive over a continuous dose (issue #350)
+
+`strategy: pareto_optimize`: the interval (6, 8, 12, 18 h) is enumerated and the dose is
+continuous on 1-300 mg. The objectives are the two groups' losses over 0-24 h against 40, and
+no child's AUC(0-12) may exceed 45. The reference is the closed form on 4001 doses at each interval,
+filtered by the cap and by dominance in the script.
+
+| quantity | value |
+|---|---|
+| subproblems converged | 32 of 32 |
+| candidates: attempted / failed / infeasible / repeated / dominated / nondominated | 56 / 0 / 0 / 28 / 15 / 13 |
+| intervals in the archive (h) | 12 |
+| largest difference of a reported loss from the closed form | 2.0e-09 |
+| every member meets the cap | yes |
+| furthest a member lies behind the dense front (loss units) | 0.0e+00 |
+| largest gap the archive leaves in the dense front (loss units) | 0.005 |
+| agrees | yes |
+
+Where the exposure cap alone decides the dose (the shorter and the longer intervals), the two
+losses have no range to trace: the branch reports its single-objective optima and places no caps.
+
+![nondominated archive](assets/pareto_archive.png)
+
+The right panel repeats the search over 50 population draws per child, with the cap on the mean,
+and scores the 23 archive members again on 8 fresh populations. A *reversal* is a member that
+another member dominates on the fresh draws. Its regret is the share of the search's objective ranges by
+which that other member is better on every objective.
+
+| seed | members | failed | infeasible | reversals | largest regret |
+|---|---|---|---|---|---|
+| 11 | 23 | 0 | 3 | 1 | 0.00057 |
+| 22 | 23 | 0 | 0 | 0 | 0 |
+| 33 | 23 | 0 | 0 | 0 | 0 |
+| 44 | 23 | 0 | 1 | 0 | 0 |
+| 55 | 23 | 0 | 3 | 1 | 0.0037 |
+| 66 | 23 | 0 | 0 | 0 | 0 |
+| 77 | 23 | 0 | 0 | 2 | 0.0019 |
+| 88 | 23 | 0 | 0 | 3 | 0.0028 |

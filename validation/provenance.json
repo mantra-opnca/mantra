@@ -1914,6 +1914,12 @@
    "recipe": "neural-scenarios",
    "working_tree_dirty": false
   },
+  "validation/ode_resolution/reports/ode_resolution.json": {
+   "finished": "2026-12-27T07:41:17Z",
+   "head": "e4ff593c9052fe00f76f43c62e21a4e42899f968",
+   "recipe": "ode-resolution",
+   "working_tree_dirty": false
+  },
   "validation/optimizer_scaling/reports/optimizer_scaling_benchmark.json": {
    "finished": "2026-12-14T13:50:26Z",
    "head": "2d22aa468f4adbf5ff03ff4276875bc8d26908ae",

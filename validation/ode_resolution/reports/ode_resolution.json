@@ -1,0 +1,1520 @@
+{
+  "schema": "mantra.ode-resolution-study/v1",
+  "issue": 454,
+  "model": {
+    "vmax": 40.0,
+    "km": 80.0,
+    "dose": 100.0,
+    "omega_variance": 0.09
+  },
+  "entries": [
+    "term",
+    "score",
+    "hessian"
+  ],
+  "rule_floor": 1e-07,
+  "solves": [
+    {
+      "method": "default",
+      "atol": "1e-10",
+      "amount": 1e-05,
+      "relative_error": [
+        1.1405895339322569e-07,
+        5.203744161130786e-07,
+        3.6193878555357273e-06
+      ]
+    },
+    {
+      "method": "default",
+      "atol": "1e-10",
+      "amount": 1e-09,
+      "relative_error": [
+        0.00026655325180535705,
+        0.0016391581159347357,
+        0.013161650685265647
+      ]
+    },
+    {
+      "method": "default",
+      "atol": "1e-10",
+      "amount": 1e-11,
+      "relative_error": [
+        0.005528157618768126,
+        0.03668626508455841,
+        0.29642739770814963
+      ]
+    },
+    {
+      "method": "default",
+      "atol": "1e-10",
+      "amount": 1e-13,
+      "relative_error": [
+        0.12463816236366487,
+        0.41518377945518037,
+        1.0515871398408783
+      ]
+    },
+    {
+      "method": "default",
+      "atol": "1e-10",
+      "amount": 1e-20,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "default",
+      "atol": "1e-10",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite"
+    },
+    {
+      "method": "default",
+      "atol": "1e-10",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite"
+    },
+    {
+      "method": "default",
+      "atol": "1e-20",
+      "amount": 1e-05,
+      "relative_error": [
+        1.650342862369314e-09,
+        7.501502863327403e-09,
+        5.1109305121421755e-08
+      ]
+    },
+    {
+      "method": "default",
+      "atol": "1e-20",
+      "amount": 1e-09,
+      "relative_error": [
+        1.4583555474345644e-09,
+        7.620793662788117e-09,
+        5.105040279396178e-08
+      ]
+    },
+    {
+      "method": "default",
+      "atol": "1e-20",
+      "amount": 1e-11,
+      "relative_error": [
+        1.4043320950563043e-09,
+        7.599345819286896e-09,
+        5.06734622041094e-08
+      ]
+    },
+    {
+      "method": "default",
+      "atol": "1e-20",
+      "amount": 1e-13,
+      "relative_error": [
+        1.5131956798697388e-09,
+        8.381756400055451e-09,
+        5.564772809218965e-08
+      ]
+    },
+    {
+      "method": "default",
+      "atol": "1e-20",
+      "amount": 1e-20,
+      "relative_error": [
+        0.00012798922054291229,
+        0.0008935345200502542,
+        0.007158061496106982
+      ]
+    },
+    {
+      "method": "default",
+      "atol": "1e-20",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite"
+    },
+    {
+      "method": "default",
+      "atol": "1e-20",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite"
+    },
+    {
+      "method": "default",
+      "atol": "1e-60",
+      "amount": 1e-05,
+      "failure": "ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.0000000000000000000000000000000000000000000000000006574170825562953"
+    },
+    {
+      "method": "default",
+      "atol": "1e-60",
+      "amount": 1e-09,
+      "failure": "ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.0000000000000000000000000000000000000000000000000008189473192000534"
+    },
+    {
+      "method": "default",
+      "atol": "1e-60",
+      "amount": 1e-11,
+      "failure": "ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.0000000000000000000000000000000000000000000000000008886206399924875"
+    },
+    {
+      "method": "default",
+      "atol": "1e-60",
+      "amount": 1e-13,
+      "failure": "ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.0000000000000000000000000000000000000000000000000009546931621480473"
+    },
+    {
+      "method": "default",
+      "atol": "1e-60",
+      "amount": 1e-20,
+      "failure": "ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.0000000000000000000000000000000000000000000000000011690216753855015"
+    },
+    {
+      "method": "default",
+      "atol": "1e-60",
+      "amount": 1e-100,
+      "failure": "ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.00000000000000000000000000000000000000000000000000032240297714943493"
+    },
+    {
+      "method": "default",
+      "atol": "1e-60",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite"
+    },
+    {
+      "method": "default",
+      "atol": "1e-300",
+      "amount": 1e-05,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (NonFiniteState): generic_ode solve failed: the stepper accepted a non-finite state at t=0 (a stage left the right-hand side's domain and the error test did not see it)"
+    },
+    {
+      "method": "default",
+      "atol": "1e-300",
+      "amount": 1e-09,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (NonFiniteState): generic_ode solve failed: the stepper accepted a non-finite state at t=0 (a stage left the right-hand side's domain and the error test did not see it)"
+    },
+    {
+      "method": "default",
+      "atol": "1e-300",
+      "amount": 1e-11,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (NonFiniteState): generic_ode solve failed: the stepper accepted a non-finite state at t=0 (a stage left the right-hand side's domain and the error test did not see it)"
+    },
+    {
+      "method": "default",
+      "atol": "1e-300",
+      "amount": 1e-13,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (NonFiniteState): generic_ode solve failed: the stepper accepted a non-finite state at t=0 (a stage left the right-hand side's domain and the error test did not see it)"
+    },
+    {
+      "method": "default",
+      "atol": "1e-300",
+      "amount": 1e-20,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (NonFiniteState): generic_ode solve failed: the stepper accepted a non-finite state at t=0 (a stage left the right-hand side's domain and the error test did not see it)"
+    },
+    {
+      "method": "default",
+      "atol": "1e-300",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (NonFiniteState): generic_ode solve failed: the stepper accepted a non-finite state at t=0 (a stage left the right-hand side's domain and the error test did not see it)"
+    },
+    {
+      "method": "default",
+      "atol": "1e-300",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (NonFiniteState): generic_ode solve failed: the stepper accepted a non-finite state at t=0 (a stage left the right-hand side's domain and the error test did not see it)"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-10",
+      "amount": 1e-05,
+      "relative_error": [
+        4.25022476613357e-06,
+        1.8064646799209605e-05,
+        0.0001166060831879756
+      ]
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-10",
+      "amount": 1e-09,
+      "relative_error": [
+        0.0011331558109274331,
+        0.006121073697987756,
+        0.04320408525620323
+      ]
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-10",
+      "amount": 1e-11,
+      "relative_error": [
+        0.019066064398970406,
+        0.11753648585687027,
+        0.7955379892806482
+      ]
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-10",
+      "amount": 1e-13,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-10",
+      "amount": 1e-20,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-10",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-10",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-20",
+      "amount": 1e-05,
+      "relative_error": [
+        1.7937793528322032e-07,
+        8.457566502695357e-07,
+        5.702251290595761e-06
+      ]
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-20",
+      "amount": 1e-09,
+      "relative_error": [
+        1.7220054537858687e-07,
+        8.994689316699223e-07,
+        5.861486797487103e-06
+      ]
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-20",
+      "amount": 1e-11,
+      "relative_error": [
+        1.7057628076688758e-07,
+        9.144680220840584e-07,
+        5.90575639614066e-06
+      ]
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-20",
+      "amount": 1e-13,
+      "relative_error": [
+        1.7669947038889688e-07,
+        9.630082552503083e-07,
+        6.170322825904684e-06
+      ]
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-20",
+      "amount": 1e-20,
+      "relative_error": [
+        0.0013737329701242196,
+        0.009397908341888805,
+        0.07455645453964588
+      ]
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-20",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-20",
+      "amount": 1e-290,
+      "relative_error": [
+        0.8842045816453924,
+        0.8886625058853626,
+        0.1018779171197548
+      ]
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-60",
+      "amount": 1e-05,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.00000000000000000000000000000000000000000000000000063639610306789274"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-60",
+      "amount": 1e-09,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.00000000000000000000000000000000000000000000000000063639610306789274"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-60",
+      "amount": 1e-11,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.00000000000000000000000000000000000000000000000000063639610306789274"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-60",
+      "amount": 1e-13,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.00000000000000000000000000000000000000000000000000063639610306789274"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-60",
+      "amount": 1e-20,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.00000000000000000000000000000000000000000000000000063639610306789274"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-60",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.00000000000000000000000000000000000000000000000000063639610306789274"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-60",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.00000000000000000000000000000000000000000000000000063639610306789274"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-300",
+      "amount": 1e-05,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (NonFiniteState): generic_ode solve failed: the stepper accepted a non-finite state at t=0 (a stage left the right-hand side's domain and the error test did not see it)"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-300",
+      "amount": 1e-09,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (NonFiniteState): generic_ode solve failed: the stepper accepted a non-finite state at t=0 (a stage left the right-hand side's domain and the error test did not see it)"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-300",
+      "amount": 1e-11,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (NonFiniteState): generic_ode solve failed: the stepper accepted a non-finite state at t=0 (a stage left the right-hand side's domain and the error test did not see it)"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-300",
+      "amount": 1e-13,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (NonFiniteState): generic_ode solve failed: the stepper accepted a non-finite state at t=0 (a stage left the right-hand side's domain and the error test did not see it)"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-300",
+      "amount": 1e-20,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (NonFiniteState): generic_ode solve failed: the stepper accepted a non-finite state at t=0 (a stage left the right-hand side's domain and the error test did not see it)"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-300",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (NonFiniteState): generic_ode solve failed: the stepper accepted a non-finite state at t=0 (a stage left the right-hand side's domain and the error test did not see it)"
+    },
+    {
+      "method": "bdf",
+      "atol": "1e-300",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (NonFiniteState): generic_ode solve failed: the stepper accepted a non-finite state at t=0 (a stage left the right-hand side's domain and the error test did not see it)"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-10",
+      "amount": 1e-05,
+      "relative_error": [
+        4.761361775740269e-06,
+        1.2584465178155924e-05,
+        4.98612153854161e-05
+      ]
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-10",
+      "amount": 1e-09,
+      "relative_error": [
+        0.0009192388802305995,
+        0.0027915062546031155,
+        0.010810044859584034
+      ]
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-10",
+      "amount": 1e-11,
+      "relative_error": [
+        0.00845568009113884,
+        0.03327908212021824,
+        0.16853491309601587
+      ]
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-10",
+      "amount": 1e-13,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-10",
+      "amount": 1e-20,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-10",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-10",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-20",
+      "amount": 1e-05,
+      "relative_error": [
+        4.577274173023227e-07,
+        1.300685702476656e-06,
+        5.3547371898776674e-06
+      ]
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-20",
+      "amount": 1e-09,
+      "relative_error": [
+        4.046908514965253e-07,
+        1.3173164294943973e-06,
+        5.362107089679213e-06
+      ]
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-20",
+      "amount": 1e-11,
+      "relative_error": [
+        3.9243667582233854e-07,
+        1.3213342293649788e-06,
+        5.3610589614283555e-06
+      ]
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-20",
+      "amount": 1e-13,
+      "relative_error": [
+        4.0027469738745936e-07,
+        1.3786545878247125e-06,
+        5.5762939290548985e-06
+      ]
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-20",
+      "amount": 1e-20,
+      "relative_error": [
+        0.0005080311360237122,
+        0.0017426295658227176,
+        0.006761101313205176
+      ]
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-20",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-20",
+      "amount": 1e-290,
+      "relative_error": [
+        0.8961801837609276,
+        0.9081735052397775,
+        0.8576621410498144
+      ]
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-60",
+      "amount": 1e-05,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-60",
+      "amount": 1e-09,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-60",
+      "amount": 1e-11,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-60",
+      "amount": 1e-13,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-60",
+      "amount": 1e-20,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-60",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-60",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-300",
+      "amount": 1e-05,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-300",
+      "amount": 1e-09,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-300",
+      "amount": 1e-11,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-300",
+      "amount": 1e-13,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-300",
+      "amount": 1e-20,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-300",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0"
+    },
+    {
+      "method": "esdirk34",
+      "atol": "1e-300",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0"
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-10",
+      "amount": 1e-05,
+      "relative_error": [
+        7.794218825907251e-08,
+        2.5943156700680703e-07,
+        1.3021688323178182e-06
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-10",
+      "amount": 1e-09,
+      "relative_error": [
+        0.0002689987707135133,
+        0.001087285337722177,
+        0.005689106808493549
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-10",
+      "amount": 1e-11,
+      "relative_error": [
+        0.005502692336320392,
+        0.023816496828874878,
+        0.12587000595538678
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-10",
+      "amount": 1e-13,
+      "relative_error": [
+        0.04264915269954095,
+        0.1605141507906006,
+        0.5734241697441264
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-10",
+      "amount": 1e-20,
+      "relative_error": [
+        0.3490084382018891,
+        0.46010928786862126,
+        0.5282259641661006
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-10",
+      "amount": 1e-100,
+      "relative_error": [
+        0.8489224776392184,
+        0.873350457447104,
+        0.8954479138875474
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-10",
+      "amount": 1e-290,
+      "relative_error": [
+        0.9448156792254001,
+        0.9548385838081047,
+        0.96407744662282
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-20",
+      "amount": 1e-05,
+      "relative_error": [
+        8.539845497423926e-10,
+        3.03692826442159e-09,
+        1.617815859056293e-08
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-20",
+      "amount": 1e-09,
+      "relative_error": [
+        9.33542576575519e-10,
+        3.776892132378862e-09,
+        1.9465156819720164e-08
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-20",
+      "amount": 1e-11,
+      "relative_error": [
+        9.554848023896056e-10,
+        3.9982201993638e-09,
+        2.0488241325722356e-08
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-20",
+      "amount": 1e-13,
+      "relative_error": [
+        1.287008832839831e-09,
+        5.487220122724068e-09,
+        2.788303632428324e-08
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-20",
+      "amount": 1e-20,
+      "relative_error": [
+        0.0004167792198802589,
+        0.0019423444532348233,
+        0.010316082634212131
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-20",
+      "amount": 1e-100,
+      "relative_error": [
+        0.7523075565409855,
+        0.7772429140956467,
+        0.7993383341218568
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-20",
+      "amount": 1e-290,
+      "relative_error": [
+        0.9082245318695976,
+        0.920395672514299,
+        0.9296986774864096
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-60",
+      "amount": 1e-05,
+      "relative_error": [
+        8.553275865352816e-10,
+        3.0408088269595623e-09,
+        1.6312287853814667e-08
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-60",
+      "amount": 1e-09,
+      "relative_error": [
+        9.347069784837458e-10,
+        3.778932278208913e-09,
+        1.960893336594438e-08
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-60",
+      "amount": 1e-11,
+      "relative_error": [
+        9.520725319234202e-10,
+        3.982073226715954e-09,
+        2.0522908483755486e-08
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-60",
+      "amount": 1e-13,
+      "relative_error": [
+        9.650633625568616e-10,
+        4.13709300151055e-09,
+        2.1222418045141467e-08
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-60",
+      "amount": 1e-20,
+      "relative_error": [
+        9.88768622534053e-10,
+        4.457270219582199e-09,
+        2.266493615010745e-08
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-60",
+      "amount": 1e-100,
+      "relative_error": [
+        0.36127516376800795,
+        0.38906302942313475,
+        0.40569952135322573
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-60",
+      "amount": 1e-290,
+      "relative_error": [
+        0.7734289629111063,
+        0.7842695671836959,
+        0.7917746791418404
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-300",
+      "amount": 1e-05,
+      "relative_error": [
+        8.553275865352816e-10,
+        3.0408088269595623e-09,
+        1.6312287853814667e-08
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-300",
+      "amount": 1e-09,
+      "relative_error": [
+        9.347069784837458e-10,
+        3.778932278208913e-09,
+        1.960893336594438e-08
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-300",
+      "amount": 1e-11,
+      "relative_error": [
+        9.520725319234202e-10,
+        3.982073226715954e-09,
+        2.0522908483755486e-08
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-300",
+      "amount": 1e-13,
+      "relative_error": [
+        9.650633625568616e-10,
+        4.13709300151055e-09,
+        2.1222418045141467e-08
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-300",
+      "amount": 1e-20,
+      "relative_error": [
+        9.88768622534053e-10,
+        4.457270219582199e-09,
+        2.266493615010745e-08
+      ]
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-300",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (StepBudgetExceeded): rodas4_jet solve exceeded the 5000-step budget without reaching the target time"
+    },
+    {
+      "method": "rodas4_jet",
+      "atol": "1e-300",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (StepBudgetExceeded): rodas4_jet solve exceeded the 5000-step budget without reaching the target time"
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-10",
+      "amount": 1e-05,
+      "relative_error": [
+        7.846106664377572e-08,
+        3.5651661645097477e-07,
+        2.469733213272818e-06
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-10",
+      "amount": 1e-09,
+      "relative_error": [
+        0.000482383883835813,
+        0.003005723182858744,
+        0.02444161900393249
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-10",
+      "amount": 1e-11,
+      "relative_error": [
+        0.015250718318061907,
+        0.09476474429051085,
+        0.6496912546573839
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-10",
+      "amount": 1e-13,
+      "relative_error": [
+        0.12456847232584045,
+        0.5082607830838364,
+        1.464393114255515
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-10",
+      "amount": 1e-20,
+      "relative_error": [
+        0.49459888268923835,
+        1.1919319761900633,
+        1.1786063101257933
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-10",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite"
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-10",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite"
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-20",
+      "amount": 1e-05,
+      "relative_error": [
+        1.4577324902731448e-09,
+        6.7178999030304e-09,
+        4.709796530555366e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-20",
+      "amount": 1e-09,
+      "relative_error": [
+        1.2317384889826144e-09,
+        6.503376059896482e-09,
+        4.446669221724875e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-20",
+      "amount": 1e-11,
+      "relative_error": [
+        1.1822343104483934e-09,
+        6.453551248952749e-09,
+        4.3796473669921454e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-20",
+      "amount": 1e-13,
+      "relative_error": [
+        1.4186615215905363e-09,
+        7.898853460197586e-09,
+        5.3087898410630885e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-20",
+      "amount": 1e-20,
+      "relative_error": [
+        0.0017697725689811428,
+        0.01287658396491953,
+        0.10579701180706724
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-20",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite"
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-20",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite"
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-60",
+      "amount": 1e-05,
+      "relative_error": [
+        1.4577326012954472e-09,
+        6.7178999030304e-09,
+        4.709801770808042e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-60",
+      "amount": 1e-09,
+      "relative_error": [
+        1.2316909714371604e-09,
+        6.503131477764157e-09,
+        4.446517798406546e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-60",
+      "amount": 1e-11,
+      "relative_error": [
+        1.1784242470724848e-09,
+        6.4334969573920375e-09,
+        4.3665555726768446e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-60",
+      "amount": 1e-13,
+      "relative_error": [
+        1.1447442993528512e-09,
+        6.3989856746715645e-09,
+        4.318324753338487e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-60",
+      "amount": 1e-20,
+      "relative_error": [
+        1.07572961649538e-09,
+        6.30255336808716e-09,
+        4.2014257184419534e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-60",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite"
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-60",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite"
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-300",
+      "amount": 1e-05,
+      "relative_error": [
+        1.4577326012954472e-09,
+        6.7178999030304e-09,
+        4.709801770808042e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-300",
+      "amount": 1e-09,
+      "relative_error": [
+        1.2316909714371604e-09,
+        6.503131477764157e-09,
+        4.446517798406546e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-300",
+      "amount": 1e-11,
+      "relative_error": [
+        1.1784242470724848e-09,
+        6.4334969573920375e-09,
+        4.3665555726768446e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-300",
+      "amount": 1e-13,
+      "relative_error": [
+        1.1447442993528512e-09,
+        6.3989856746715645e-09,
+        4.318324753338487e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-300",
+      "amount": 1e-20,
+      "relative_error": [
+        1.07572961649538e-09,
+        6.30255336808716e-09,
+        4.2014257184419534e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-300",
+      "amount": 1e-100,
+      "relative_error": [
+        9.740183104511857e-10,
+        6.1406799645169485e-09,
+        4.002286269066957e-08
+      ]
+    },
+    {
+      "method": "tsit45_jet",
+      "atol": "1e-300",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: ode solver failure (StepBudgetExceeded): tsit45_jet solve exceeded the 5000-step budget without reaching the target time"
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-10",
+      "amount": 1e-05,
+      "relative_error": [
+        2.787037378659818e-09,
+        1.1378684328100519e-08,
+        5.1362514130737225e-08
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-10",
+      "amount": 1e-09,
+      "relative_error": [
+        5.918551482642087e-05,
+        0.0005633687239288143,
+        0.006888219230854586
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-10",
+      "amount": 1e-11,
+      "relative_error": [
+        0.003618928394918619,
+        0.03863566354269521,
+        0.5348785960282181
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-10",
+      "amount": 1e-13,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-10",
+      "amount": 1e-20,
+      "relative_error": [
+        0.3844007597643513,
+        1.4308513446514792,
+        10.329888043865168
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-10",
+      "amount": 1e-100,
+      "relative_error": [
+        0.8879388585235055,
+        2.775487356510638,
+        1.9635884409137905
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-10",
+      "amount": 1e-290,
+      "relative_error": [
+        0.9620427353597708,
+        3.00238541779002,
+        0.48092458661498827
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-20",
+      "amount": 1e-05,
+      "relative_error": [
+        1.5179191237280065e-11,
+        3.414180049787774e-11,
+        4.375211304363802e-10
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-20",
+      "amount": 1e-09,
+      "relative_error": [
+        5.374911626887524e-11,
+        4.0528946865237003e-10,
+        3.2885700829154985e-09
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-20",
+      "amount": 1e-11,
+      "relative_error": [
+        7.067924023829164e-11,
+        5.167581917930875e-10,
+        4.1461462041425534e-09
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-20",
+      "amount": 1e-13,
+      "relative_error": [
+        1.063868992901007e-10,
+        7.549116887162199e-10,
+        5.966025007353437e-09
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-20",
+      "amount": 1e-20,
+      "relative_error": [
+        0.0003782426501608427,
+        0.004200085133977183,
+        0.05351198311721417
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-20",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-20",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-60",
+      "amount": 1e-05,
+      "relative_error": [
+        1.517896919267514e-11,
+        3.4145575256161464e-11,
+        4.3757342194084003e-10
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-60",
+      "amount": 1e-09,
+      "relative_error": [
+        5.37447863990792e-11,
+        4.0526726419187753e-10,
+        3.2883946676776077e-09
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-60",
+      "amount": 1e-11,
+      "relative_error": [
+        7.058875706178469e-11,
+        5.161915339613188e-10,
+        4.1416838847396775e-09
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-60",
+      "amount": 1e-13,
+      "relative_error": [
+        8.16328116215459e-11,
+        5.944624792419972e-10,
+        4.742923720435499e-09
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-60",
+      "amount": 1e-20,
+      "relative_error": [
+        1.0293510488423863e-10,
+        7.593837780817125e-10,
+        6.010306696779821e-09
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-60",
+      "amount": 1e-100,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-60",
+      "amount": 1e-290,
+      "failure": "numerical failure: subject s failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value"
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-300",
+      "amount": 1e-05,
+      "relative_error": [
+        1.517896919267514e-11,
+        3.4145575256161464e-11,
+        4.3757342194084003e-10
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-300",
+      "amount": 1e-09,
+      "relative_error": [
+        5.37447863990792e-11,
+        4.0526726419187753e-10,
+        3.2883946676776077e-09
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-300",
+      "amount": 1e-11,
+      "relative_error": [
+        7.058875706178469e-11,
+        5.161915339613188e-10,
+        4.1416838847396775e-09
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-300",
+      "amount": 1e-13,
+      "relative_error": [
+        8.16328116215459e-11,
+        5.944624792419972e-10,
+        4.742923720435499e-09
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-300",
+      "amount": 1e-20,
+      "relative_error": [
+        1.0293510488423863e-10,
+        7.593837780817125e-10,
+        6.010306696779821e-09
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-300",
+      "amount": 1e-100,
+      "relative_error": [
+        1.3449874547433183e-10,
+        1.0444088927030748e-09,
+        8.197338252635689e-09
+      ]
+    },
+    {
+      "method": "vern7_jet",
+      "atol": "1e-300",
+      "amount": 1e-290,
+      "relative_error": [
+        1.3965650857983292e-10,
+        1.0964547048075701e-09,
+        8.590539057884428e-09
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "amount": 1e-09,
+      "log_linear": [
+        2.180621239133984e-10,
+        1.6542910619143925e-07,
+        8.181218968950077e-08
+      ],
+      "floor": [
+        0.22222221743425963,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "amount": 1e-11,
+      "log_linear": [
+        4.0519843036435077e-10,
+        1.6541670411207576e-07,
+        8.209216484367232e-08
+      ],
+      "floor": [
+        0.3636363596884832,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "amount": 1e-13,
+      "log_linear": [
+        5.351639131845332e-10,
+        1.6541660463609276e-07,
+        8.206951918054983e-08
+      ],
+      "floor": [
+        0.46153845819773653,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "amount": 1e-20,
+      "log_linear": [
+        7.853564465420959e-10,
+        1.6541667990921383e-07,
+        8.211677915426208e-08
+      ],
+      "floor": [
+        0.6499999978285276,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "amount": 1e-100,
+      "log_linear": [
+        1.1570712166175667e-09,
+        1.6541664948910295e-07,
+        8.18202565699977e-08
+      ],
+      "floor": [
+        0.9299999995657056,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "amount": 1e-290,
+      "log_linear": [
+        1.217955292176498e-09,
+        1.6541660419200355e-07,
+        8.223011649377554e-08
+      ],
+      "floor": [
+        0.9758620688157605,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "matrix_exponential": [
+    {
+      "log_prediction": -195.3948298140119,
+      "relative_error": [
+        6.661338147750939e-16,
+        6.661338147750939e-16,
+        7.283063041541027e-14
+      ]
+    },
+    {
+      "log_prediction": -915.3948298140119,
+      "relative_error": [
+        0.0,
+        4.440892098500626e-16,
+        1.2656542480726785e-13
+      ]
+    },
+    {
+      "log_prediction": -3995.3948298140117,
+      "relative_error": [
+        4.440892098500626e-16,
+        6.661338147750939e-16,
+        9.313660953580438e-13
+      ]
+    }
+  ]
+}

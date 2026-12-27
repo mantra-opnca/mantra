@@ -481,7 +481,9 @@
     "validation/decision_multiobjective/reports/fitted_cutpoints.json",
     "validation/decision_multiobjective/reports/lexicographic.json",
     "validation/decision_multiobjective/reports/mixed_interval_dose.json",
-    "validation/decision_multiobjective/reports/pareto.json"
+    "validation/decision_multiobjective/reports/pareto.json",
+    "validation/decision_multiobjective/reports/pareto_archive.json",
+    "validation/decision_multiobjective/reports/pareto_archive_population.json"
    ],
    "seconds": 1.5
   },
@@ -1802,6 +1804,13 @@
     "validation/occasion_metric_density/reports/occasion_metric_density.json"
    ],
    "seconds": 381.7
+  },
+  "ode-resolution": {
+   "head": "e4ff593c9052fe00f76f43c62e21a4e42899f968",
+   "reports": [
+    "validation/ode_resolution/reports/ode_resolution.json"
+   ],
+   "seconds": 91.9
   },
   "ode-solver-cost": {
    "head": "48ef3c8f3e7140fcf3c715dcd29b1a53c2d3b099",
