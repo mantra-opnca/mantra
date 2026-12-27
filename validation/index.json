@@ -792,6 +792,12 @@
     "runs": "`just validation` (`validation/scripts/model_authoring.py`, `render_model_authoring.py`); needs the release binary"
   },
   {
+    "dir": "model_averaging",
+    "evidence": "Issue #322: one target answered by a frozen set of fitted models, over repeated simulated studies. A dose choice from linear, Emax and sigmoid candidates in a rich and a sparse design, with the true shape in the set and left out; and a 2x2 bioequivalence decision at the limit (type I error) and inside it (power). The lowest-AIC model, equal weights, AIC weights and bootstrap selection beside the true model alone, every failure in its denominator.",
+    "tier": "on demand",
+    "runs": "`just on-demand model-averaging`; `cargo test -p mantra-averaging` and `cargo test -p mantra-cli --test average_models_cli` every commit"
+  },
+  {
     "dir": "model_composition",
     "evidence": "Model composition (issue #34): a declared block-diagonal Omega keeps disconnected subsystems' effects independent under every optimizer; analytical kernels lowered to `generic_ode` held to their closed forms; seven compositions flattened by `mantra compose` equal hand-written monoliths with a gap of exactly zero, twelve invalid ones refused by name; coupled-solve step traces; the sequential methods against the simultaneous fit.",
     "tier": "every commit",

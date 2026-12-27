@@ -112,6 +112,9 @@
   "categorical-covariates": {
    "class": "core"
   },
+  "model-averaging": {
+    "class": "core"
+  },
   "censored-design": {
     "class": "core"
   },

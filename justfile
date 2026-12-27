@@ -2929,6 +2929,13 @@ qsp-posterior:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/qsp_posterior.py . --mode full
 
+# What model averaging does to a dose choice and a bioequivalence decision (issue #322): simulated
+# studies fitted by every candidate and answered by the lowest AIC, equal weights, AIC weights and
+# bootstrap selection (validation/model_averaging/README.md); several hours, on demand.
+model-averaging:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/model_averaging_study.py . --mode full
+
 # Designs chosen with and without an assay's declared limit (issue #51): two schedules, limits that
 # put about 0, 10, 30 and 60% of the conventional design's records below them, three designs each,
 # simulated on common keys, censored and refitted (validation/censored_design/README.md); on demand.

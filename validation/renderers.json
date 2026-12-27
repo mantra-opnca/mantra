@@ -1637,6 +1637,17 @@
   ]
  },
  {
+  "script": "model_averaging_study.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": false,
+  "needs": [
+   "validation/model_averaging/reports/studies.json"
+  ]
+ },
+ {
   "script": "censored_design.py",
   "args": [
    "--mode",

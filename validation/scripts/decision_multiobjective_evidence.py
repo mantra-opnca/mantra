@@ -213,13 +213,12 @@ filtered by the cap and by dominance in the script.
     ["largest gap the archive leaves in the dense front (loss units)", f"{uncovered:.3f}"],
     ["agrees", "yes" if ok else "**NO**"]])}
 
-A subproblem that did not converge is usually one whose cap no regimen of its interval meets
-together with the exposure cap. It is reported with its reason, and its last point is a candidate
-like any other.
+Where the exposure cap alone decides the dose (the shorter and the longer intervals), the two
+losses have no range to trace: the branch reports its single-objective optima and places no caps.
 
 ![nondominated archive](assets/pareto_archive.png)
 
-The right panel repeats the search over 200 population draws per child, with the cap on the mean,
+The right panel repeats the search over 50 population draws per child, with the cap on the mean,
 and scores the {len(members)} archive members again on {len(sets)} fresh populations. A *reversal* is a member that
 another member dominates on the fresh draws. Its regret is the share of the search's objective ranges by
 which that other member is better on every objective.
