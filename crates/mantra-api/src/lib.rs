@@ -24,6 +24,7 @@ pub use mantra_interop as interop;
 pub use mantra_interop::bundle;
 pub use mantra_jobs as jobs;
 pub use mantra_manifolds as manifolds;
+pub use mantra_mmf as mmf;
 pub use mantra_model as model;
 pub use mantra_plot as plot;
 pub use mantra_plot_render as plot_render;

@@ -1320,6 +1320,25 @@ parity_cases <- function() {
       function(out) c("average-models", "validation/basic/fixtures/simple_population.events.json",
         "validation/model_averaging/fixtures/bootstrap.request.json",
         "--output", file.path(out, "averaging.json"))),
+    # Issue #328: the committed example's documents and packet. Its runs are not beside the documents, so
+    # the packet built here holds every one as unavailable.
+    case("mmf-check", "mmf check",
+      function(out) mantra::mantra_mmf_check("validation/mmf/fixtures/request.json",
+        "validation/mmf/fixtures/evidence-plan.json"),
+      function(out) c("mmf", "check", "validation/mmf/fixtures/request.json",
+        "validation/mmf/fixtures/evidence-plan.json")),
+    case("mmf-build", "mmf build",
+      function(out) mantra::mantra_mmf_build("validation/mmf/fixtures/request.json",
+        "validation/mmf/fixtures/evidence-plan.json", "validation/mmf/fixtures/assessment.json",
+        output_dir = file.path(out, "packet")),
+      function(out) c("mmf", "build", "validation/mmf/fixtures/request.json",
+        "validation/mmf/fixtures/evidence-plan.json", "validation/mmf/fixtures/assessment.json",
+        "--output-dir", file.path(out, "packet")),
+      report = "stdout", files = c("packet/manifest.json", "packet/assessment-result.json",
+        "packet/report/model-analysis-report.md", "packet/report/orientation.md")),
+    case("mmf-verify", "mmf verify",
+      function(out) mantra::mantra_mmf_verify("validation/mmf/packet"),
+      function(out) c("mmf", "verify", "validation/mmf/packet")),
     # Issue #237: the MIE bioequivalence report of the committed crossover fit (typical target); the
     # report records the thread count it ran on.
     case("mie-be", "mie-be",

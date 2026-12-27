@@ -56,7 +56,7 @@ The project should explicitly exclude the following from its primary roadmap:
 - full NM-TRAN compatibility or behavioral reproduction of a named commercial estimator;
 - broad endpoint, solver, and estimator parity with NONMEM, Monolix, Pumas, nlmixr2, or FeRx;
 - routine-modeling workflow parity as a prerequisite for a useful geometric release;
-- graphical model-building, reporting, or regulatory-workflow claims before the geometric methods are calibrated;
+- graphical model-building, reporting, or regulatory-workflow claims before the geometric methods are calibrated (G4, section 6.1, assembles evidence and makes no such claim);
 - neural, variational, or high-dimensional extensions that do not test a specific information-geometric hypothesis;
 - performance claims based only on language choice, iteration count, or a single favorable model.
 
@@ -810,6 +810,7 @@ Bitwise identity across hardware is not always practical. The claim should inste
 - **G1 — Population geometry and commutability release:** continuous-data Laplace/FOCE-style objective; multiple continuous endpoints/analytes (#46; reclassified from G3 — the matrix row below is required at G1); first bidirectional adapter; expected/observed metrics; natural-gradient and Riemannian optimization; eigenspectrum, curvature, and initialization analyses; CLI/R and calibration bundle.
 - **G2 — Design and screening release:** ordered-time/group design, robust/Bayesian criteria, compositional model-space evidence, population-aware IIV proposals, simulation verification, and established-tool comparisons.
 - **G3 — Broader hierarchical geometry:** BLQ/IOV information, importance-based metric audits, stochastic/Louis information, higher-dimensional or approximate metrics, and bounded declarative neural covariate/structural/ODE components with one validated scalable `LaplaceContinuous` fitting route for their tested envelope (#56/#103; reclassified from X on 2026-11-18).
+- **G4 — Regulatory-facing evidence and reuse support** (added for #328): assembly of existing, pinned results against a declared context of use, with criteria declared before the results, applicability to other uses, and a packet that verifies offline ([`mmf.md`](mmf.md)). It adds no scientific method, changes no G0–G3 exit criterion, and supplies no evidence for another tier. Its outputs record evidence and gaps and claim no regulatory decision. The matrix below has no G4 column, because no capability in it depends on this tier.
 - **X — Exploratory research:** variational geometry, neural-scale inference beyond the G3 envelope (general variational inference, $10^4$–$10^5+$ weights, amortized inference; #55/#58/#177), discrete/TTE geometry, nonparametric manifolds, and accelerator backends.
 
 These are research-capability tiers, not claims of parity with general-purpose NLME packages.

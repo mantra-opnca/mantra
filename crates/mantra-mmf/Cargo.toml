@@ -1,0 +1,22 @@
+[package]
+name = "mantra-mmf"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+mantra-data = { path = "../mantra-data" }
+mantra-fit = { path = "../mantra-fit" }
+mantra-interop = { path = "../mantra-interop" }
+mantra-model = { path = "../mantra-model" }
+mantra-project = { path = "../mantra-project" }
+mantra-types = { path = "../mantra-types" }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+mantra-discrimination = { path = "../mantra-discrimination" }

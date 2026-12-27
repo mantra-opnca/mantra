@@ -488,6 +488,14 @@ crates/
                        plan (`target.rs`), the weighted mixture (`combine.rs`), eligibility and the three
                        procedures (`run.rs`), dose and bioequivalence decisions read from the mixture
                        (`decision.rs`); `mantra-reference`'s `model_averaging.rs` is the oracle
+  mantra-mmf           Model Master File evidence assembly (#328, docs/mmf.md, `mantra mmf check|build|
+                       verify`), above `mantra-project` and `mantra-interop`, which never depend on it: the
+                       request (`request.rs`), the evidence plan pinned to it (`plan.rs`), the assessment and
+                       its result (`assessment.rs`), what the artifacts say of themselves (`evidence.rs`), the
+                       rules (`rules.rs`), uses against the declared context (`applicability.rs`), the one
+                       pure assessment (`assess.rs`), the two Markdown renderings (`render.rs`), and the
+                       packet with its verifier, which assesses and renders again (`export.rs`);
+                       `load.rs` alone reads paths. `tests/packet.rs` holds the wrong implementations
   mantra-effect-discovery  sparse-library proposals for empirical effect functions (#227, research,
                        docs/effect-discovery.md): typed samples of a fitted teacher (`samples.rs`,
                        `sample.rs`: a continuous slot at subjects and design points, an event-scoped

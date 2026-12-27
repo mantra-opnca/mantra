@@ -115,6 +115,9 @@
   "model-averaging": {
     "class": "core"
   },
+  "mmf-example": {
+    "class": "core"
+  },
   "censored-design": {
     "class": "core"
   },

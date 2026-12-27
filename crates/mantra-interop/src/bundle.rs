@@ -359,52 +359,11 @@ impl RunBundleBuilder {
     /// If an error occurs or the process is aborted before rename, the staging directory is
     /// removed, ensuring no corrupted or partial directory is ever left at `target_dir`.
     pub fn write_atomically(self, target_dir: &Path, overwrite: bool) -> Result<RunBundleManifest> {
-        if target_dir.exists() && !overwrite {
-            return Err(MantraError::Validation(format!(
-                "target bundle directory already exists at '{}'; pass overwrite to replace it",
-                target_dir.display()
-            )));
-        }
-
-        let parent_dir = target_dir.parent().unwrap_or_else(|| Path::new("."));
-        if !parent_dir.exists() {
-            fs::create_dir_all(parent_dir).map_err(|e| MantraError::Io(e.to_string()))?;
-        }
-
-        let target_name = target_dir
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("bundle");
-        let pid = std::process::id();
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos();
-        let staging_dir = parent_dir.join(format!("{target_name}.staging.{pid}.{nanos}"));
-        fs::create_dir_all(&staging_dir).map_err(|e| MantraError::Io(e.to_string()))?;
-
-        struct StagingGuard<'a> {
-            path: &'a Path,
-            active: bool,
-        }
-        impl<'a> Drop for StagingGuard<'a> {
-            fn drop(&mut self) {
-                if self.active && self.path.exists() {
-                    let _ = fs::remove_dir_all(self.path);
-                }
-            }
-        }
-
-        let mut guard = StagingGuard {
-            path: &staging_dir,
-            active: true,
-        };
-
-        let write_res = (|| -> Result<RunBundleManifest> {
-            let created_at = self
-                .created_at
-                .clone()
-                .unwrap_or_else(|| format_utc_rfc3339(std::time::SystemTime::now()));
+        let created_at = self
+            .created_at
+            .clone()
+            .unwrap_or_else(|| format_utc_rfc3339(std::time::SystemTime::now()));
+        publish_directory_atomically(target_dir, overwrite, |staging_dir| {
             let manifest = self.manifest(created_at)?;
 
             // 1. Write Model
@@ -429,38 +388,85 @@ impl RunBundleBuilder {
             // 5. Write Manifest
             let manifest_bytes = serde_json::to_vec_pretty(&manifest)
                 .map_err(|e| MantraError::Serialization(e.to_string()))?;
-            let manifest_dest = staging_dir.join("manifest.json");
-            write_file_with_parents(&manifest_dest, &manifest_bytes)?;
-
-            // 6. Atomic directory transition
-            if target_dir.exists() && overwrite {
-                let tombstone = parent_dir.join(format!("{target_name}.tombstone.{pid}.{nanos}"));
-                fs::rename(target_dir, &tombstone)
-                    .map_err(|e| MantraError::Io(format!("failed to move existing bundle: {e}")))?;
-                if let Err(e) = fs::rename(&staging_dir, target_dir) {
-                    let _ = fs::rename(&tombstone, target_dir);
-                    return Err(MantraError::Io(format!(
-                        "failed to commit staging directory: {e}"
-                    )));
-                }
-                let _ = fs::remove_dir_all(&tombstone);
-            } else {
-                fs::rename(&staging_dir, target_dir).map_err(|e| {
-                    MantraError::Io(format!("failed to commit staging directory: {e}"))
-                })?;
-            }
-
+            write_file_with_parents(&staging_dir.join("manifest.json"), &manifest_bytes)?;
             Ok(manifest)
-        })();
-
-        if write_res.is_ok() {
-            guard.active = false;
-        }
-        write_res
+        })
     }
 }
 
-fn write_file_with_parents(dest: &Path, bytes: &[u8]) -> Result<()> {
+/// Publishes a directory whole or not at all: `fill` writes into an adjacent staging directory
+/// `<target>.staging.<pid>.<nanos>`, which an atomic rename then makes `target_dir`. An error or
+/// an early return removes the staging directory and leaves `target_dir` as it was. An existing
+/// target is refused unless `overwrite`. What a run bundle and an evidence export (issue #328)
+/// are written by.
+pub fn publish_directory_atomically<T>(
+    target_dir: &Path,
+    overwrite: bool,
+    fill: impl FnOnce(&Path) -> Result<T>,
+) -> Result<T> {
+    if target_dir.exists() && !overwrite {
+        return Err(MantraError::Validation(format!(
+            "target bundle directory already exists at '{}'; pass overwrite to replace it",
+            target_dir.display()
+        )));
+    }
+
+    let parent_dir = target_dir.parent().unwrap_or_else(|| Path::new("."));
+    if !parent_dir.exists() {
+        fs::create_dir_all(parent_dir).map_err(|e| MantraError::Io(e.to_string()))?;
+    }
+
+    let target_name = target_dir
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("bundle");
+    let pid = std::process::id();
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let staging_dir = parent_dir.join(format!("{target_name}.staging.{pid}.{nanos}"));
+    fs::create_dir_all(&staging_dir).map_err(|e| MantraError::Io(e.to_string()))?;
+
+    struct StagingGuard<'a> {
+        path: &'a Path,
+        active: bool,
+    }
+    impl Drop for StagingGuard<'_> {
+        fn drop(&mut self) {
+            if self.active && self.path.exists() {
+                let _ = fs::remove_dir_all(self.path);
+            }
+        }
+    }
+
+    let mut guard = StagingGuard {
+        path: &staging_dir,
+        active: true,
+    };
+
+    let written = fill(&staging_dir)?;
+    if target_dir.exists() && overwrite {
+        let tombstone = parent_dir.join(format!("{target_name}.tombstone.{pid}.{nanos}"));
+        fs::rename(target_dir, &tombstone)
+            .map_err(|e| MantraError::Io(format!("failed to move existing bundle: {e}")))?;
+        if let Err(e) = fs::rename(&staging_dir, target_dir) {
+            let _ = fs::rename(&tombstone, target_dir);
+            return Err(MantraError::Io(format!(
+                "failed to commit staging directory: {e}"
+            )));
+        }
+        let _ = fs::remove_dir_all(&tombstone);
+    } else {
+        fs::rename(&staging_dir, target_dir)
+            .map_err(|e| MantraError::Io(format!("failed to commit staging directory: {e}")))?;
+    }
+    guard.active = false;
+    Ok(written)
+}
+
+/// Writes one file of a staged directory, its parent directories made, synced to disk.
+pub fn write_file_with_parents(dest: &Path, bytes: &[u8]) -> Result<()> {
     if let Some(parent) = dest.parent() {
         if !parent.exists() {
             fs::create_dir_all(parent).map_err(|e| MantraError::Io(e.to_string()))?;
@@ -528,6 +534,40 @@ pub fn format_utc_rfc3339(time: std::time::SystemTime) -> String {
     let y = if m <= 2 { y + 1 } else { y };
 
     format!("{y:04}-{m:02}-{d:02}T{hour:02}:{minute:02}:{second:02}Z")
+}
+
+/// Every entry under `base` that is not a directory, `/`-separated and relative to it, in
+/// directory order: what a verifier compares with the files a manifest tracks.
+pub fn relative_files(base: &Path) -> std::io::Result<Vec<String>> {
+    let mut files = Vec::new();
+    collect_relative_files(base, base, &mut files)?;
+    Ok(files)
+}
+
+fn collect_relative_files(
+    base: &Path,
+    current: &Path,
+    out: &mut Vec<String>,
+) -> std::io::Result<()> {
+    for entry in fs::read_dir(current)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_relative_files(base, &path, out)?;
+        } else {
+            // Every other entry is listed, not only regular files: a dangling link or any
+            // other entry the manifest does not track is then reported as untracked.
+            if let Ok(rel) = path.strip_prefix(base) {
+                // Manifest paths are `/`-separated on every platform.
+                let parts: Vec<_> = rel
+                    .components()
+                    .map(|c| c.as_os_str().to_string_lossy())
+                    .collect();
+                out.push(parts.join("/"));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Cryptographically verifies a run bundle directory.
@@ -743,39 +783,13 @@ what the bundled model compiles to"
     }
 
     // 5. Detect untracked rogue files
-    fn collect_relative_files(
-        base: &Path,
-        current: &Path,
-        out: &mut Vec<String>,
-    ) -> std::io::Result<()> {
-        for entry in fs::read_dir(current)? {
-            let entry = entry?;
-            let path = entry.path();
-            if path.is_dir() {
-                collect_relative_files(base, &path, out)?;
-            } else {
-                // Every other entry is listed, not only regular files: a dangling link or any
-                // other entry the manifest does not track is then reported as untracked.
-                if let Ok(rel) = path.strip_prefix(base) {
-                    // Manifest paths are `/`-separated on every platform.
-                    let parts: Vec<_> = rel
-                        .components()
-                        .map(|c| c.as_os_str().to_string_lossy())
-                        .collect();
-                    out.push(parts.join("/"));
+    match relative_files(bundle_dir) {
+        Err(e) => errors.push(format!("failed to scan bundle directory: {e}")),
+        Ok(actual_files) => {
+            for file in actual_files {
+                if !tracked_files.contains(&file) {
+                    errors.push(format!("untracked file found in bundle: '{file}'"));
                 }
-            }
-        }
-        Ok(())
-    }
-
-    let mut actual_files = Vec::new();
-    if let Err(e) = collect_relative_files(bundle_dir, bundle_dir, &mut actual_files) {
-        errors.push(format!("failed to scan bundle directory: {e}"));
-    } else {
-        for file in actual_files {
-            if !tracked_files.contains(&file) {
-                errors.push(format!("untracked file found in bundle: '{file}'"));
             }
         }
     }

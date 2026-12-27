@@ -603,6 +603,30 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             mantra_api::averaging::MODEL_AVERAGING_REPORT_SCHEMA,
             "MANTRA model-averaging report",
         ),
+        reg::<mantra_api::mmf::MmfRequest>(
+            Role::Input,
+            "mmf-request",
+            mantra_api::mmf::MMF_REQUEST_SCHEMA,
+            "MANTRA Model Master File request",
+        ),
+        reg::<mantra_api::mmf::MmfEvidencePlan>(
+            Role::Input,
+            "mmf-evidence-plan",
+            mantra_api::mmf::MMF_EVIDENCE_PLAN_SCHEMA,
+            "MANTRA Model Master File evidence plan",
+        ),
+        reg::<mantra_api::mmf::MmfAssessment>(
+            Role::Input,
+            "mmf-assessment",
+            mantra_api::mmf::MMF_ASSESSMENT_SCHEMA,
+            "MANTRA Model Master File assessment",
+        ),
+        reg::<mantra_api::mmf::MmfExportManifest>(
+            Role::Output,
+            "mmf-export-manifest",
+            mantra_api::mmf::MMF_EXPORT_MANIFEST_SCHEMA,
+            "MANTRA Model Master File export manifest",
+        ),
         reg::<mantra_api::design::mie_be::MieBeDesignRequest>(
             Role::Input,
             "mie-bioequivalence-design-request",

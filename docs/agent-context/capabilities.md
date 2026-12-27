@@ -795,6 +795,26 @@ make of it, are reported apart. `mantra plot decision` draws it. `mantra-referen
 (NSGA-II, a dominance sweep, the hypervolume) is the oracle; `validation/decision_multiobjective/`
 is the evidence.
 
+**Model Master File evidence assembly** (issue #328, G4, `docs/mmf.md`, `mantra-mmf`,
+`mantra mmf check|build|verify`): a request (context of use, pinned model, data, objective and engine
+version), an evidence plan that pins the request and declares every criterion before the results, an
+assessment that pins the plan, and an export manifest. It computes no scientific quantity: it reads
+what verified run bundles, project attempts and JSON reports state.
+- An outcome is `met`, `not_met`, `indeterminate` or `not_run`. A criterion is met only when its value
+  was read, satisfies its rule and no finding stands that the plan did not accept in advance. A new
+  finding code decides in `FindingCode::acceptable` whether a plan may accept it: never where the
+  evidence is absent or about another subject.
+- What an artifact is about comes from its bytes: model hash, events digest, objective, engine
+  version. An evidence class is checked against that, so a software report cannot answer for a model.
+  A simulation or a predictive check inherits the findings of the fit it names by digest.
+- A new count or audit in a fit result that qualifies its numbers needs a finding here, or a packet
+  would pass over it.
+- `assess` is a pure function of bytes and reads no clock or path; the report and orientation are pure
+  functions of the result. `verify` therefore computes both again. A change to any of them changes
+  packets built by the same version, so it needs a new engine version before packets are exchanged.
+- Only population PK/NLME is built; the other profiles are refused by name. No output says that
+  anything is approved or accepted, and there is no overall verdict.
+
 **Model reduction by manifold boundaries** (issue #445, `docs/model-reduction.md`,
 `mantra-qsp`'s `reduction/`, `mantra reduce trace|limit`): Transtrum and Qiu's MBAM over a
 deterministic model's declared QoIs, through a QSP protocol (a PK/PD model's regimens are its

@@ -954,8 +954,13 @@ fn enum_word<T: Serialize>(value: &T) -> String {
 
 /// The objective by its name with its quadrature declaration.
 pub fn objective_declaration(fit: &LoadedFit) -> (String, Option<Quadrature>) {
-    let mut name = fit.result.objective_name();
-    let Some(population) = fit.result.single_level() else {
+    declared_objective(&fit.result)
+}
+
+/// The same of a fit result on its own (issue #328).
+pub fn declared_objective(fit: &AnyFitResult) -> (String, Option<Quadrature>) {
+    let mut name = fit.objective_name();
+    let Some(population) = fit.single_level() else {
         return (name, None);
     };
     // Issue #212: a FREM fit's objective is the joint density of the responses and the observed

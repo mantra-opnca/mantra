@@ -1,0 +1,530 @@
+{
+  "$defs": {
+    "AcceptedFinding": {
+      "additionalProperties": false,
+      "description": "A finding the plan accepts in advance for one criterion, with the reason.",
+      "properties": {
+        "finding": {
+          "$ref": "#/$defs/FindingCode"
+        },
+        "rationale": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding",
+        "rationale"
+      ],
+      "type": "object"
+    },
+    "Criterion": {
+      "additionalProperties": false,
+      "properties": {
+        "accepts": {
+          "description": "Findings that do not stop it from being met. Any other finding does.",
+          "items": {
+            "$ref": "#/$defs/AcceptedFinding"
+          },
+          "type": "array"
+        },
+        "class": {
+          "$ref": "#/$defs/EvidenceClass"
+        },
+        "context": {
+          "description": "The context of use it applies to, by the request's id.",
+          "type": "string"
+        },
+        "evidence": {
+          "description": "The planned evidence that decides it.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "rationale": {
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/Rule"
+        },
+        "statement": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "class",
+        "context",
+        "statement",
+        "rationale",
+        "evidence",
+        "rule"
+      ],
+      "type": "object"
+    },
+    "EvidenceClass": {
+      "description": "What a piece of evidence can speak to. Software verification is about the engine and never\nabout a model; every other class needs a run of a model the request pins.",
+      "enum": [
+        "software_verification",
+        "model_estimation",
+        "parameter_recovery",
+        "predictive_validation",
+        "external_validation",
+        "sensitivity_uncertainty",
+        "applicability"
+      ],
+      "type": "string"
+    },
+    "FindingCode": {
+      "description": "Something an artifact says, or does not say, that a criterion must reckon with.",
+      "enum": [
+        "evidence_not_supplied",
+        "reference_without_payload",
+        "payload_unavailable",
+        "wrong_evidence_class",
+        "other_model",
+        "other_data_cut",
+        "other_objective",
+        "other_engine_version",
+        "upstream_not_in_ledger",
+        "measure_unavailable",
+        "no_human_assertion",
+        "run_failed",
+        "run_partial",
+        "fit_not_converged",
+        "failed_subjects",
+        "records_excluded",
+        "mode_search_stopped_short",
+        "conditional_hessian_flagged",
+        "boundary_diagnostic",
+        "uncertainty_unqualified",
+        "uncertainty_unavailable",
+        "failed_simulation_tasks",
+        "undefined_check_cells",
+        "too_few_units",
+        "provenance_not_recorded",
+        "made_before_plan",
+        "seen_before_revision"
+      ],
+      "type": "string"
+    },
+    "FitState": {
+      "description": "A property a fit reports of itself.",
+      "enum": [
+        "converged",
+        "all_subjects_evaluated",
+        "all_mode_searches_converged",
+        "conditional_hessian_audit_clear",
+        "uncertainty_qualified"
+      ],
+      "type": "string"
+    },
+    "Measure": {
+      "description": "A number read from an artifact. The denominators come with it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A fitted population parameter on its natural scale.",
+          "properties": {
+            "parameter": {
+              "type": "string"
+            },
+            "quantity": {
+              "const": "parameter_estimate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "quantity",
+            "parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Its relative standard error in percent, from the fit's own uncertainty report.",
+          "properties": {
+            "parameter": {
+              "type": "string"
+            },
+            "quantity": {
+              "const": "parameter_rse_percent",
+              "type": "string"
+            }
+          },
+          "required": [
+            "quantity",
+            "parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A random effect's shrinkage of the empirical Bayes estimates' SD, in percent.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "quantity": {
+              "const": "eta_shrinkage_percent",
+              "type": "string"
+            }
+          },
+          "required": [
+            "quantity",
+            "effect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Subjects without an evaluation, of all subjects.",
+          "properties": {
+            "quantity": {
+              "const": "failed_subject_fraction",
+              "type": "string"
+            }
+          },
+          "required": [
+            "quantity"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Blocks the conditional-Hessian audit flags or could not audit, of all blocks.",
+          "properties": {
+            "quantity": {
+              "const": "flagged_block_fraction",
+              "type": "string"
+            }
+          },
+          "required": [
+            "quantity"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Subject tasks of a simulation that failed, of `replicates * subjects`.",
+          "properties": {
+            "quantity": {
+              "const": "failed_simulation_fraction",
+              "type": "string"
+            }
+          },
+          "required": [
+            "quantity"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Observed quantiles of a binned VPC outside their simulated interval, of all bins and\nquantiles; one with no value on either side stays in the denominator as a finding.",
+          "properties": {
+            "quantity": {
+              "const": "vpc_quantiles_outside_interval",
+              "type": "string"
+            }
+          },
+          "required": [
+            "quantity"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A number a report states, by RFC 6901 pointer, with the pointer of its denominator.",
+          "properties": {
+            "denominator": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pointer": {
+              "type": "string"
+            },
+            "quantity": {
+              "const": "reported_value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "quantity",
+            "pointer"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Party": {
+      "additionalProperties": false,
+      "description": "A person or organization, as supplied. Never inferred.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "PlanRevision": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "results_seen": {
+          "$ref": "#/$defs/ResultsSeen"
+        },
+        "supersedes_sha256": {
+          "description": "The SHA-256 of the superseded plan's bytes.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "supersedes_sha256",
+        "reason",
+        "results_seen"
+      ],
+      "type": "object"
+    },
+    "PlannedEvidence": {
+      "additionalProperties": false,
+      "description": "A piece of evidence the plan calls for, before it exists. Its position is its place in the\nexecution order.",
+      "properties": {
+        "class": {
+          "$ref": "#/$defs/EvidenceClass"
+        },
+        "command": {
+          "description": "The command that makes it, with paths relative to the packet's sources.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "method": {
+          "description": "The planned method in words.",
+          "type": "string"
+        },
+        "reads": {
+          "description": "The planned evidence it reads.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "class",
+        "method"
+      ],
+      "type": "object"
+    },
+    "ResultsSeen": {
+      "description": "Which results the author had seen when the plan was revised.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The author states that no result had been seen.",
+          "properties": {
+            "kind": {
+              "const": "none",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "evidence": {
+              "description": "Planned evidence ids whose results had been seen.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "seen",
+              "type": "string"
+            },
+            "statement": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "evidence",
+            "statement"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Rule": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Met where `lower <= value <= upper`, each bound given or left open.",
+          "properties": {
+            "kind": {
+              "const": "range",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "measure": {
+              "$ref": "#/$defs/Measure"
+            },
+            "minimum_denominator": {
+              "description": "Fewer units than this leave the criterion indeterminate.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "upper": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "measure"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "state",
+              "type": "string"
+            },
+            "state": {
+              "$ref": "#/$defs/FitState"
+            }
+          },
+          "required": [
+            "kind",
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Decided by a named person's recorded assertion, never by MANTRA.",
+          "properties": {
+            "kind": {
+              "const": "human_judgement",
+              "type": "string"
+            },
+            "rule": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "rule"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.mmf-evidence-plan/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "criteria": {
+      "items": {
+        "$ref": "#/$defs/Criterion"
+      },
+      "type": "array"
+    },
+    "declared_by": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Party"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "declared_on": {
+      "description": "`YYYY-MM-DD`. Evidence made before this day must be named as seen.",
+      "type": "string"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/PlannedEvidence"
+      },
+      "type": "array"
+    },
+    "plan_id": {
+      "type": "string"
+    },
+    "request_sha256": {
+      "description": "The SHA-256 of the request's bytes.",
+      "type": "string"
+    },
+    "revision": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlanRevision"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schema_version": {
+      "const": "mantra.mmf-evidence-plan/v1alpha1"
+    },
+    "version": {
+      "description": "1 for the first plan. A later one says what it supersedes.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "plan_id",
+    "version",
+    "declared_on",
+    "request_sha256",
+    "evidence",
+    "criteria"
+  ],
+  "title": "MANTRA Model Master File evidence plan",
+  "type": "object"
+}

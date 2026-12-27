@@ -471,6 +471,9 @@ Commands, and values of method-selecting flags, that run no published method of 
 | --- | --- | --- |
 | `bind-data` |  | binds a tabular data file to an event document; data plumbing |
 | `generate-events` |  | draws covariates from declared textbook laws, redrawn within their bounds; no published method |
+| `mmf check` |  | assembles run artifacts against declared criteria; computes no estimate and uses no published method |
+| `mmf build` |  | freezes assessed files into a checked directory |
+| `mmf verify` |  | checks a packet's bytes and computes its assessment again |
 | `validate-data` |  | checks an event document against its contract |
 | `compose` |  | composes model packages (MANTRA's grammar operation) |
 | `compose-rebind-events` |  | rebinds an event document to a composed package |

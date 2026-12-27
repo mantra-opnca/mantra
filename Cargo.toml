@@ -22,6 +22,7 @@ members = [
   "crates/mantra-postre",
   "crates/mantra-evidence",
   "crates/mantra-averaging",
+  "crates/mantra-mmf",
   "crates/mantra-discrimination",
   "crates/mantra-effect-discovery",
   "crates/mantra-aggregation",

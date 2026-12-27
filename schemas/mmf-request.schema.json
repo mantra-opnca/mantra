@@ -1,0 +1,501 @@
+{
+  "$defs": {
+    "AssessedSubject": {
+      "additionalProperties": false,
+      "description": "What is under assessment. Evidence made under another model, data cut, objective or engine\nversion is not evidence about this subject.",
+      "properties": {
+        "data": {
+          "items": {
+            "$ref": "#/$defs/PinnedData"
+          },
+          "type": "array"
+        },
+        "engine_version": {
+          "type": "string"
+        },
+        "models": {
+          "items": {
+            "$ref": "#/$defs/PinnedModel"
+          },
+          "type": "array"
+        },
+        "objective": {
+          "description": "The objective by the name a fit reports it under, such as `LaplaceContinuous`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "models",
+        "data",
+        "objective",
+        "engine_version"
+      ],
+      "type": "object"
+    },
+    "CitedMaterial": {
+      "additionalProperties": false,
+      "description": "Regulatory feedback, an authorization or another holder-controlled document, as supplied and\nattributed. MANTRA never writes one.",
+      "properties": {
+        "citation": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "supplied_by": {
+          "$ref": "#/$defs/Party"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "citation",
+        "supplied_by",
+        "date"
+      ],
+      "type": "object"
+    },
+    "ContextOfUse": {
+      "additionalProperties": false,
+      "properties": {
+        "assumptions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/UseScope"
+        },
+        "statement": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "statement",
+        "scope"
+      ],
+      "type": "object"
+    },
+    "CovariateRange": {
+      "additionalProperties": false,
+      "properties": {
+        "covariate": {
+          "description": "The covariate's id in the event document.",
+          "type": "string"
+        },
+        "range": {
+          "$ref": "#/$defs/Interval"
+        }
+      },
+      "required": [
+        "covariate",
+        "range"
+      ],
+      "type": "object"
+    },
+    "DataRole": {
+      "oneOf": [
+        {
+          "const": "development",
+          "description": "The data the model was developed on.",
+          "type": "string"
+        },
+        {
+          "const": "external_validation",
+          "description": "Data no development step read.",
+          "type": "string"
+        },
+        {
+          "const": "simulated",
+          "description": "Data drawn from a declared model.",
+          "type": "string"
+        }
+      ]
+    },
+    "DoseAdministration": {
+      "description": "The scientific administration route of a canonical dose. Whether an IV dose is\ninstantaneous or finite-duration is determined by its common amount/rate/duration\nfields, not by a different event kind.",
+      "enum": [
+        "iv",
+        "extravascular"
+      ],
+      "type": "string"
+    },
+    "HolderOperation": {
+      "description": "The steps that stay with the holder and the regulatory team.",
+      "enum": [
+        "letter_of_intent",
+        "dmf_number",
+        "letter_of_authorization",
+        "confidentiality_choices",
+        "module_placement",
+        "file_formats",
+        "ectd_assembly_and_validation",
+        "submission"
+      ],
+      "type": "string"
+    },
+    "HolderStatement": {
+      "additionalProperties": false,
+      "description": "What the holder says of one of those steps.",
+      "properties": {
+        "date": {
+          "type": "string"
+        },
+        "operation": {
+          "$ref": "#/$defs/HolderOperation"
+        },
+        "statement": {
+          "type": "string"
+        },
+        "supplied_by": {
+          "$ref": "#/$defs/Party"
+        }
+      },
+      "required": [
+        "operation",
+        "statement",
+        "supplied_by",
+        "date"
+      ],
+      "type": "object"
+    },
+    "Interval": {
+      "additionalProperties": false,
+      "description": "A closed interval in a stated unit. Units are compared as written and never converted.",
+      "properties": {
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lower",
+        "upper",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "Level": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "type": "string"
+    },
+    "MmfType": {
+      "description": "What the file would describe. A framework or a method is not any fitted model, and a claim\nabout one says nothing of a product until that product is assessed.",
+      "enum": [
+        "product_model",
+        "framework",
+        "method"
+      ],
+      "type": "string"
+    },
+    "ModelRole": {
+      "oneOf": [
+        {
+          "const": "assessed",
+          "description": "The revision the packet is about.",
+          "type": "string"
+        },
+        {
+          "const": "sensitivity_alternative",
+          "description": "Another structure, start or assumption fitted to see how much the answer moves.",
+          "type": "string"
+        },
+        {
+          "const": "simulation_truth",
+          "description": "The model simulated data were drawn from, for a recovery study.",
+          "type": "string"
+        }
+      ]
+    },
+    "Party": {
+      "additionalProperties": false,
+      "description": "A person or organization, as supplied. Never inferred.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "PinnedData": {
+      "additionalProperties": false,
+      "description": "A data view by the SHA-256 of its canonical event document's bytes.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/DataRole"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "source": {
+          "description": "Where the data came from, as the holder states it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "PinnedModel": {
+      "additionalProperties": false,
+      "description": "A model revision by its canonical scientific hash (`mantra inspect-model`, a bundle's\n`model.semantic_hash`).",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/ModelRole"
+        },
+        "semantic_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "semantic_hash"
+      ],
+      "type": "object"
+    },
+    "Profile": {
+      "description": "The modeling approach a packet covers. Only `population_pk_nlme` is built; the others are named\nso that a request for one is refused by its name.",
+      "oneOf": [
+        {
+          "enum": [
+            "population_pk_nlme"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "qsp_context_of_use",
+          "description": "Not built: the QSP context-of-use report moved to issue #328 from #329.",
+          "type": "string"
+        },
+        {
+          "const": "physiologically_based_pk",
+          "description": "Not built.",
+          "type": "string"
+        },
+        {
+          "const": "computational_fluid_dynamics",
+          "description": "Not built.",
+          "type": "string"
+        },
+        {
+          "const": "modeling_platform",
+          "description": "Not built: a claim about a whole modeling platform.",
+          "type": "string"
+        }
+      ]
+    },
+    "Rating": {
+      "additionalProperties": false,
+      "description": "A judgement the holder makes and explains. It is recorded, never computed.",
+      "properties": {
+        "level": {
+          "$ref": "#/$defs/Level"
+        },
+        "rationale": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "level",
+        "rationale"
+      ],
+      "type": "object"
+    },
+    "UseScope": {
+      "additionalProperties": false,
+      "description": "The dimensions a use is compared on. A dimension left out is not declared, which is reported as\na gap and never read as unlimited.",
+      "properties": {
+        "covariates": {
+          "items": {
+            "$ref": "#/$defs/CovariateRange"
+          },
+          "type": "array"
+        },
+        "dose_amount": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Interval"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The amounts of single administrations."
+        },
+        "endpoints": {
+          "description": "Endpoint ids of the model.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "formulations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "population": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "product": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/DoseAdministration"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "mantra.mmf-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "cited_material": {
+      "items": {
+        "$ref": "#/$defs/CitedMaterial"
+      },
+      "type": "array"
+    },
+    "context_of_use": {
+      "$ref": "#/$defs/ContextOfUse"
+    },
+    "decision_consequence": {
+      "$ref": "#/$defs/Rating",
+      "description": "What follows from a wrong decision."
+    },
+    "exclusions": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "holder": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Party"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The holder, as supplied. Left out, it is listed as unresolved."
+    },
+    "holder_statements": {
+      "items": {
+        "$ref": "#/$defs/HolderStatement"
+      },
+      "type": "array"
+    },
+    "intended_decision": {
+      "type": "string"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "mmf_type": {
+      "$ref": "#/$defs/MmfType"
+    },
+    "model_influence": {
+      "$ref": "#/$defs/Rating",
+      "description": "How much the model's answer weighs in the decision."
+    },
+    "profile": {
+      "$ref": "#/$defs/Profile"
+    },
+    "question": {
+      "description": "The question of interest.",
+      "type": "string"
+    },
+    "request_id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.mmf-request/v1alpha1"
+    },
+    "scientific_rationale": {
+      "type": "string"
+    },
+    "subject": {
+      "$ref": "#/$defs/AssessedSubject"
+    },
+    "title": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "request_id",
+    "title",
+    "profile",
+    "mmf_type",
+    "question",
+    "intended_decision",
+    "scientific_rationale",
+    "context_of_use",
+    "model_influence",
+    "decision_consequence",
+    "subject"
+  ],
+  "title": "MANTRA Model Master File request",
+  "type": "object"
+}

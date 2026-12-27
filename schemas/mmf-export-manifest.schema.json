@@ -1,0 +1,244 @@
+{
+  "$defs": {
+    "Disclosure": {
+      "oneOf": [
+        {
+          "const": "full",
+          "description": "Every file the assessment read is in the packet.",
+          "type": "string"
+        },
+        {
+          "const": "restricted",
+          "description": "At least one is withheld or was never supplied.",
+          "type": "string"
+        }
+      ]
+    },
+    "Disposition": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "included",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The file is not in the packet; its digest and size are what the assessment read.",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "status": {
+              "const": "withheld",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ExportRole": {
+      "oneOf": [
+        {
+          "enum": [
+            "request",
+            "evidence_plan",
+            "superseded_plan",
+            "previous_assessment",
+            "model_analysis_report",
+            "orientation",
+            "evidence",
+            "data",
+            "supporting_file"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "assessment",
+          "description": "The assessment as its author wrote it.",
+          "type": "string"
+        },
+        {
+          "const": "assessment_result",
+          "description": "The same with its result.",
+          "type": "string"
+        }
+      ]
+    },
+    "ExportedFile": {
+      "additionalProperties": false,
+      "properties": {
+        "disposition": {
+          "$ref": "#/$defs/Disposition"
+        },
+        "item": {
+          "description": "The evidence, data or supporting file it belongs to.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/ExportRole"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "role",
+        "sha256",
+        "size_bytes",
+        "disposition"
+      ],
+      "type": "object"
+    },
+    "NotReproducible": {
+      "additionalProperties": false,
+      "properties": {
+        "item": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "OutcomeCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "criteria": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "indeterminate": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "met": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_met": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_run": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "criteria",
+        "met",
+        "not_met",
+        "indeterminate",
+        "not_run"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.mmf-export-manifest/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "built_with": {
+      "type": "string"
+    },
+    "claims_sha256": {
+      "type": "string"
+    },
+    "counts": {
+      "$ref": "#/$defs/OutcomeCounts"
+    },
+    "derived_from_withheld_data": {
+      "description": "Included files computed from a withheld dataset. They may still hold values of its subjects;\nwithholding a dataset does not redact its results.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "disclosure": {
+      "$ref": "#/$defs/Disclosure"
+    },
+    "files": {
+      "description": "Every file but this one, withheld files too.",
+      "items": {
+        "$ref": "#/$defs/ExportedFile"
+      },
+      "type": "array"
+    },
+    "not_reproducible": {
+      "description": "What a reader cannot make again from this packet, and why.",
+      "items": {
+        "$ref": "#/$defs/NotReproducible"
+      },
+      "type": "array"
+    },
+    "notice": {
+      "description": "What this packet is not.",
+      "type": "string"
+    },
+    "plan_sha256": {
+      "type": "string"
+    },
+    "request_id": {
+      "type": "string"
+    },
+    "request_sha256": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.mmf-export-manifest/v1alpha1"
+    },
+    "title": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "request_id",
+    "title",
+    "notice",
+    "built_with",
+    "request_sha256",
+    "plan_sha256",
+    "claims_sha256",
+    "counts",
+    "disclosure",
+    "files"
+  ],
+  "title": "MANTRA Model Master File export manifest",
+  "type": "object"
+}

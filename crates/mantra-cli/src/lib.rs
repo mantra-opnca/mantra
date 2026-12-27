@@ -44,6 +44,7 @@ pub mod project_cli;
 pub mod qsp_cli;
 
 pub mod device;
+pub mod mmf_cli;
 pub mod reduce_cli;
 mod score_cli;
 mod status_cli;
@@ -299,6 +300,7 @@ impl Command {
             Command::Aggregate { action } => (action.name(), true),
             Command::Qsp { action } => (action.name(), true),
             Command::Reduce { action } => (action.name(), true),
+            Command::Mmf { action } => (action.name(), true),
             Command::Exchange { action } => (action.name(), true),
             Command::Discriminate { action } => (action.name(), true),
             Command::Prior { action } => (action.name(), true),
@@ -2886,6 +2888,14 @@ enum Command {
     Reduce {
         #[command(subcommand)]
         action: reduce_cli::ReduceCommand,
+    },
+    /// Model Master File evidence assembly for a population PK/NLME model (issue #328,
+    /// `docs/mmf.md`): criteria pinned before the results, evidence read from run bundles or
+    /// project attempts, and a packet with a draft model analysis report that verifies offline.
+    /// It records evidence and gaps, and no regulatory decision.
+    Mmf {
+        #[command(subcommand)]
+        action: mmf_cli::MmfCommand,
     },
     /// Model exchange with the systems biology formats (issue #329, slice 3,
     /// `docs/exchange.md`): `sbml-import` reads the SBML Core subset into a model package with a
@@ -8464,6 +8474,7 @@ fn run(
         Command::Reduce { action } => {
             return reduce_cli::run(ctx, action, generic_ode_solver);
         }
+        Command::Mmf { action } => return mmf_cli::run(ctx, action),
         Command::Exchange { action } => {
             exchange_cli::run(ctx, action, generic_ode_solver)?;
             return Ok(Exit::Success);

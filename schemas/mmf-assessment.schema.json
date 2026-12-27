@@ -1,0 +1,1428 @@
+{
+  "$defs": {
+    "AgainstPrevious": {
+      "additionalProperties": false,
+      "properties": {
+        "assessment_sha256": {
+          "type": "string"
+        },
+        "invalidated": {
+          "items": {
+            "$ref": "#/$defs/InvalidatedClaim"
+          },
+          "type": "array"
+        },
+        "unchanged": {
+          "description": "Claims whose every input is the same.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "assessment_sha256",
+        "invalidated",
+        "unchanged"
+      ],
+      "type": "object"
+    },
+    "ApplicabilityResult": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate_use": {
+          "type": "string"
+        },
+        "dimensions": {
+          "items": {
+            "$ref": "#/$defs/DimensionResult"
+          },
+          "type": "array"
+        },
+        "message": {
+          "type": "string"
+        },
+        "standing": {
+          "$ref": "#/$defs/UseStanding"
+        }
+      },
+      "required": [
+        "candidate_use",
+        "standing",
+        "dimensions",
+        "message"
+      ],
+      "type": "object"
+    },
+    "AssessmentResult": {
+      "additionalProperties": false,
+      "properties": {
+        "against_previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgainstPrevious"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "applicability": {
+          "items": {
+            "$ref": "#/$defs/ApplicabilityResult"
+          },
+          "type": "array"
+        },
+        "assessed_with": {
+          "description": "The engine version that read the evidence.",
+          "type": "string"
+        },
+        "claims_sha256": {
+          "description": "The digest of the claims, the ledger, the data and the applicability: what a sign-off signs.",
+          "type": "string"
+        },
+        "context_support": {
+          "description": "The declared context against what the data held.",
+          "items": {
+            "$ref": "#/$defs/DimensionResult"
+          },
+          "type": "array"
+        },
+        "counts": {
+          "$ref": "#/$defs/OutcomeCounts"
+        },
+        "criteria": {
+          "items": {
+            "$ref": "#/$defs/CriterionResult"
+          },
+          "type": "array"
+        },
+        "data": {
+          "items": {
+            "$ref": "#/$defs/DataRecord"
+          },
+          "type": "array"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "type": "array"
+        },
+        "ledger": {
+          "items": {
+            "$ref": "#/$defs/LedgerEntry"
+          },
+          "type": "array"
+        },
+        "plan_sha256": {
+          "type": "string"
+        },
+        "request_sha256": {
+          "type": "string"
+        },
+        "sign_offs": {
+          "items": {
+            "$ref": "#/$defs/SignOffStatus"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "assessed_with",
+        "request_sha256",
+        "plan_sha256",
+        "claims_sha256",
+        "counts",
+        "criteria",
+        "ledger",
+        "data",
+        "context_support",
+        "applicability",
+        "sign_offs",
+        "gaps"
+      ],
+      "type": "object"
+    },
+    "Basis": {
+      "additionalProperties": false,
+      "description": "What a claim rests on, by digest. A later assessment compares these.",
+      "properties": {
+        "criterion": {
+          "type": "string"
+        },
+        "engine_version": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "product": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProductBasis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Absent for software verification, which is about no model, data or use."
+        }
+      },
+      "required": [
+        "criterion",
+        "engine_version"
+      ],
+      "type": "object"
+    },
+    "Binding": {
+      "additionalProperties": false,
+      "description": "A pinned item an artifact was made from: the hash the artifact records, and the id the request\npins it under, absent where the request pins no such thing.",
+      "properties": {
+        "pinned_as": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "recorded": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "recorded"
+      ],
+      "type": "object"
+    },
+    "CandidateUse": {
+      "additionalProperties": false,
+      "description": "Another use somebody would make of the model.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/UseScope"
+        },
+        "statement": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "statement",
+        "scope"
+      ],
+      "type": "object"
+    },
+    "ChangedInput": {
+      "enum": [
+        "criterion_removed",
+        "criterion",
+        "model_revision",
+        "data_cut",
+        "objective",
+        "engine_version",
+        "context_of_use",
+        "evidence"
+      ],
+      "type": "string"
+    },
+    "CountOf": {
+      "additionalProperties": false,
+      "description": "A count with what it is out of.",
+      "properties": {
+        "count": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "of": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "count",
+        "of"
+      ],
+      "type": "object"
+    },
+    "CovariateRange": {
+      "additionalProperties": false,
+      "properties": {
+        "covariate": {
+          "description": "The covariate's id in the event document.",
+          "type": "string"
+        },
+        "range": {
+          "$ref": "#/$defs/Interval"
+        }
+      },
+      "required": [
+        "covariate",
+        "range"
+      ],
+      "type": "object"
+    },
+    "CriterionFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted_because": {
+          "description": "The plan's reason for accepting it; absent, it stops the criterion from being met.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "$ref": "#/$defs/FindingCode"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "CriterionResult": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/Basis"
+        },
+        "class": {
+          "$ref": "#/$defs/EvidenceClass"
+        },
+        "criterion": {
+          "type": "string"
+        },
+        "decided_by_assertion": {
+          "description": "The assertion that decided it, for a rule a person decides.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/CriterionFinding"
+          },
+          "type": "array"
+        },
+        "observed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Observed"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/Outcome"
+        },
+        "reason": {
+          "description": "Why the outcome is what it is.",
+          "type": "string"
+        },
+        "rule": {
+          "description": "The rule as it was applied, in words.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "criterion",
+        "class",
+        "evidence",
+        "outcome",
+        "rule",
+        "reason",
+        "basis"
+      ],
+      "type": "object"
+    },
+    "DataRecord": {
+      "additionalProperties": false,
+      "description": "A pinned data view as its event document describes it. Record states are never merged.",
+      "properties": {
+        "data": {
+          "type": "string"
+        },
+        "read": {
+          "description": "False where no supplied file holds the document; the fields below are then absent.",
+          "type": "boolean"
+        },
+        "records": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Records by state: `dose`, `observed`, `censored`, `missing`, `excluded` and the rest.",
+          "type": "object"
+        },
+        "role": {
+          "$ref": "#/$defs/DataRole"
+        },
+        "scenario_fingerprint": {
+          "description": "The compiled records' fingerprint, which a predictive check names its events by.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "subjects": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "support": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UseScope"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "data",
+        "role",
+        "sha256",
+        "read"
+      ],
+      "type": "object"
+    },
+    "DataRole": {
+      "oneOf": [
+        {
+          "const": "development",
+          "description": "The data the model was developed on.",
+          "type": "string"
+        },
+        {
+          "const": "external_validation",
+          "description": "Data no development step read.",
+          "type": "string"
+        },
+        {
+          "const": "simulated",
+          "description": "Data drawn from a declared model.",
+          "type": "string"
+        }
+      ]
+    },
+    "DimensionResult": {
+      "additionalProperties": false,
+      "properties": {
+        "dimension": {
+          "type": "string"
+        },
+        "fit": {
+          "$ref": "#/$defs/Fit"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "dimension",
+        "fit",
+        "message"
+      ],
+      "type": "object"
+    },
+    "DoseAdministration": {
+      "description": "The scientific administration route of a canonical dose. Whether an IV dose is\ninstantaneous or finite-duration is determined by its common amount/rate/duration\nfields, not by a different event kind.",
+      "enum": [
+        "iv",
+        "extravascular"
+      ],
+      "type": "string"
+    },
+    "Estimate": {
+      "additionalProperties": false,
+      "description": "A fitted parameter on its natural scale. The standard error is the fit's own report's, and is\nworth what that report's qualification says.",
+      "properties": {
+        "parameter": {
+          "type": "string"
+        },
+        "rse_percent": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "value",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "EvidenceClass": {
+      "description": "What a piece of evidence can speak to. Software verification is about the engine and never\nabout a model; every other class needs a run of a model the request pins.",
+      "enum": [
+        "software_verification",
+        "model_estimation",
+        "parameter_recovery",
+        "predictive_validation",
+        "external_validation",
+        "sensitivity_uncertainty",
+        "applicability"
+      ],
+      "type": "string"
+    },
+    "EvidenceSource": {
+      "description": "Where a piece of evidence is. A relative path is read beside the assessment.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A run bundle, verified before it is read.",
+          "properties": {
+            "kind": {
+              "const": "run_bundle",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An attempt of the project given with `--project`, by its id. A ref is refused: a name can\nmove, and a record pins what it read.",
+          "properties": {
+            "attempt_id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "project_attempt",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "attempt_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A JSON report outside a bundle.",
+          "properties": {
+            "kind": {
+              "const": "document",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An external reference with no payload here. It is listed, and it meets nothing.",
+          "properties": {
+            "citation": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "reference",
+              "type": "string"
+            },
+            "supplied_by": {
+              "$ref": "#/$defs/Party"
+            }
+          },
+          "required": [
+            "kind",
+            "citation",
+            "supplied_by"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FileRole": {
+      "enum": [
+        "script",
+        "data_dictionary",
+        "source_data",
+        "protocol",
+        "figure",
+        "reference",
+        "other"
+      ],
+      "type": "string"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/FindingCode"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "FindingCode": {
+      "description": "Something an artifact says, or does not say, that a criterion must reckon with.",
+      "enum": [
+        "evidence_not_supplied",
+        "reference_without_payload",
+        "payload_unavailable",
+        "wrong_evidence_class",
+        "other_model",
+        "other_data_cut",
+        "other_objective",
+        "other_engine_version",
+        "upstream_not_in_ledger",
+        "measure_unavailable",
+        "no_human_assertion",
+        "run_failed",
+        "run_partial",
+        "fit_not_converged",
+        "failed_subjects",
+        "records_excluded",
+        "mode_search_stopped_short",
+        "conditional_hessian_flagged",
+        "boundary_diagnostic",
+        "uncertainty_unqualified",
+        "uncertainty_unavailable",
+        "failed_simulation_tasks",
+        "undefined_check_cells",
+        "too_few_units",
+        "provenance_not_recorded",
+        "made_before_plan",
+        "seen_before_revision"
+      ],
+      "type": "string"
+    },
+    "Fit": {
+      "oneOf": [
+        {
+          "enum": [
+            "within",
+            "outside"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "undetermined",
+          "description": "One side does not say, or says it in another unit.",
+          "type": "string"
+        }
+      ]
+    },
+    "Gap": {
+      "additionalProperties": false,
+      "description": "Something the packet leaves open.",
+      "properties": {
+        "about": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "about",
+        "message"
+      ],
+      "type": "object"
+    },
+    "HumanAssertion": {
+      "additionalProperties": false,
+      "description": "A person's statement. It is shown as theirs and is never inferred from an artifact.",
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/Party"
+        },
+        "criterion": {
+          "description": "The criterion it speaks to, where it speaks to one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "date": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Verdict"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The person's decision of a `human_judgement` criterion; refused for any other."
+        }
+      },
+      "required": [
+        "id",
+        "by",
+        "date",
+        "text"
+      ],
+      "type": "object"
+    },
+    "Interval": {
+      "additionalProperties": false,
+      "description": "A closed interval in a stated unit. Units are compared as written and never converted.",
+      "properties": {
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lower",
+        "upper",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "InvalidatedClaim": {
+      "additionalProperties": false,
+      "description": "A claim of the previous assessment that no longer stands, and what moved under it.",
+      "properties": {
+        "changed": {
+          "items": {
+            "$ref": "#/$defs/ChangedInput"
+          },
+          "type": "array"
+        },
+        "criterion": {
+          "type": "string"
+        },
+        "previous_outcome": {
+          "$ref": "#/$defs/Outcome"
+        }
+      },
+      "required": [
+        "criterion",
+        "previous_outcome",
+        "changed"
+      ],
+      "type": "object"
+    },
+    "LedgerEntry": {
+      "additionalProperties": false,
+      "description": "What one supplied artifact says of itself, read from its bytes.",
+      "properties": {
+        "artifact": {
+          "description": "What it is: a run of a command, or a document by its schema.",
+          "type": "string"
+        },
+        "command": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "counts": {
+          "items": {
+            "$ref": "#/$defs/CountOf"
+          },
+          "type": "array"
+        },
+        "created_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "data": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Binding"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "engine_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "estimates": {
+          "description": "A fit's population parameters, as its result states them.",
+          "items": {
+            "$ref": "#/$defs/Estimate"
+          },
+          "type": "array"
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "type": "array"
+        },
+        "made_from": {
+          "description": "Ledger evidence this artifact was computed from, found by digest.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Binding"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "numerical_mode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "objective": {
+          "description": "The objective by its declared name, with its quadrature, prior or penalty.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "optimizer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "planned_class": {
+          "$ref": "#/$defs/EvidenceClass"
+        },
+        "platform": {
+          "description": "Operating system, architecture and toolchain.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "run_id": {
+          "description": "A run's own id.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sha256": {
+          "description": "The digest of the bundle's manifest or of the document: what the claim is pinned to.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Absent where nothing was supplied."
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "evidence",
+        "planned_class",
+        "artifact"
+      ],
+      "type": "object"
+    },
+    "Observed": {
+      "additionalProperties": false,
+      "properties": {
+        "denominator": {
+          "description": "How many units the value is over, where it is over any.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "description",
+        "value"
+      ],
+      "type": "object"
+    },
+    "Outcome": {
+      "oneOf": [
+        {
+          "enum": [
+            "met",
+            "not_met"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "Evidence is there and does not decide.",
+          "type": "string"
+        },
+        {
+          "const": "not_run",
+          "description": "The planned evidence is not there.",
+          "type": "string"
+        }
+      ]
+    },
+    "OutcomeCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "criteria": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "indeterminate": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "met": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_met": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_run": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "criteria",
+        "met",
+        "not_met",
+        "indeterminate",
+        "not_run"
+      ],
+      "type": "object"
+    },
+    "Party": {
+      "additionalProperties": false,
+      "description": "A person or organization, as supplied. Never inferred.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "PinnedFile": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "ProductBasis": {
+      "additionalProperties": false,
+      "properties": {
+        "context_of_use": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string"
+        },
+        "models": {
+          "type": "string"
+        },
+        "objective": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "models",
+        "data",
+        "objective",
+        "context_of_use"
+      ],
+      "type": "object"
+    },
+    "SignOff": {
+      "additionalProperties": false,
+      "description": "A signature on exact claims: `claims_sha256` is the digest the signer read in the result. One\nover other claims is reported as stale and signs nothing.",
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/Party"
+        },
+        "claims_sha256": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "statement": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "date",
+        "statement",
+        "claims_sha256"
+      ],
+      "type": "object"
+    },
+    "SignOffStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "current": {
+          "description": "Whether it signs these claims. False, it signed others and does not count.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "by",
+        "current"
+      ],
+      "type": "object"
+    },
+    "SuppliedDataset": {
+      "additionalProperties": false,
+      "description": "The canonical event document of a data view the request pins, where no supplied run holds it.",
+      "properties": {
+        "data": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "data",
+        "path"
+      ],
+      "type": "object"
+    },
+    "SuppliedEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "description": "The planned evidence it answers.",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/EvidenceSource"
+        }
+      },
+      "required": [
+        "evidence",
+        "source"
+      ],
+      "type": "object"
+    },
+    "SupportingFile": {
+      "additionalProperties": false,
+      "description": "A file that travels with the packet and decides no criterion.",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/FileRole"
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "role",
+        "description"
+      ],
+      "type": "object"
+    },
+    "UseScope": {
+      "additionalProperties": false,
+      "description": "The dimensions a use is compared on. A dimension left out is not declared, which is reported as\na gap and never read as unlimited.",
+      "properties": {
+        "covariates": {
+          "items": {
+            "$ref": "#/$defs/CovariateRange"
+          },
+          "type": "array"
+        },
+        "dose_amount": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Interval"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The amounts of single administrations."
+        },
+        "endpoints": {
+          "description": "Endpoint ids of the model.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "formulations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "population": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "product": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/DoseAdministration"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "UseStanding": {
+      "description": "Whether the packet speaks to a candidate use at all. Never that the use is validated.",
+      "oneOf": [
+        {
+          "enum": [
+            "undetermined"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "within_declared_context",
+          "description": "Every dimension is within the declared context; the criteria's outcomes are what it has.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported_outside_context",
+          "description": "The packet does not support this use, whatever its criteria's outcomes.",
+          "type": "string"
+        }
+      ]
+    },
+    "Verdict": {
+      "enum": [
+        "met",
+        "not_met",
+        "indeterminate"
+      ],
+      "type": "string"
+    },
+    "WithheldItem": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every file of a piece of evidence.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "evidence",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A dataset, wherever its exact bytes appear in the packet.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "data",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "supporting_file",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Withholding": {
+      "additionalProperties": false,
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/WithheldItem"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "reason"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.mmf-assessment/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "assertions": {
+      "items": {
+        "$ref": "#/$defs/HumanAssertion"
+      },
+      "type": "array"
+    },
+    "assessed_on": {
+      "description": "`YYYY-MM-DD`, declared. The packet prints this date and reads no clock.",
+      "type": "string"
+    },
+    "assessment_id": {
+      "type": "string"
+    },
+    "candidate_uses": {
+      "items": {
+        "$ref": "#/$defs/CandidateUse"
+      },
+      "type": "array"
+    },
+    "datasets": {
+      "items": {
+        "$ref": "#/$defs/SuppliedDataset"
+      },
+      "type": "array"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/SuppliedEvidence"
+      },
+      "type": "array"
+    },
+    "plan_sha256": {
+      "description": "The SHA-256 of the evidence plan's bytes.",
+      "type": "string"
+    },
+    "previous": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PinnedFile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "An earlier completed assessment, to name the claims that no longer stand."
+    },
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AssessmentResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Written by `mantra mmf check` and `build`."
+    },
+    "schema_version": {
+      "const": "mantra.mmf-assessment/v1alpha1"
+    },
+    "sign_offs": {
+      "items": {
+        "$ref": "#/$defs/SignOff"
+      },
+      "type": "array"
+    },
+    "superseded_plan": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PinnedFile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The plan a revised plan supersedes."
+    },
+    "supporting_files": {
+      "items": {
+        "$ref": "#/$defs/SupportingFile"
+      },
+      "type": "array"
+    },
+    "withheld": {
+      "items": {
+        "$ref": "#/$defs/Withholding"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "assessment_id",
+    "assessed_on",
+    "plan_sha256"
+  ],
+  "title": "MANTRA Model Master File assessment",
+  "type": "object"
+}

@@ -2936,6 +2936,13 @@ model-averaging:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/model_averaging_study.py . --mode full
 
+# The Model Master File example (issue #328): one synthetic population PK packet from its declared
+# request to the verified export, and what must not pass (validation/mmf/README.md); seconds, on
+# demand because its runs carry their own times and ids. `generate_mmf_fixtures.py` writes its inputs.
+mmf-example:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/mmf_example.py .
+
 # Designs chosen with and without an assay's declared limit (issue #51): two schedules, limits that
 # put about 0, 10, 30 and 60% of the conventional design's records below them, three designs each,
 # simulated on common keys, censored and refitted (validation/censored_design/README.md); on demand.

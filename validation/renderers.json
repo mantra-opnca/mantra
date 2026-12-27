@@ -1653,6 +1653,14 @@
   ]
  },
  {
+  "script": "mmf_example.py",
+  "args": [],
+  "write": false,
+  "needs": [
+   "validation/mmf/reports/mmf_example.json"
+  ]
+ },
+ {
   "script": "censored_design.py",
   "args": [
    "--mode",

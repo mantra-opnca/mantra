@@ -47,7 +47,7 @@ map, testing philosophy). This file is the tool-agnostic list of invariants.
 
 ## Roadmap tiers
 
-The roadmap is tiered G0 → G1 → G2 → G3/X, defined in section 6.1 of
+The roadmap is tiered G0 → G1 → G2 → G3/X, with G4 beside it, defined in section 6.1 of
 [`docs/fim_riemannian_nlme_engine_scientific_development_spec.md`](docs/fim_riemannian_nlme_engine_scientific_development_spec.md):
 
 - **G0** — portable geometric numerical kernel: model package, data bindings,
@@ -66,12 +66,16 @@ The roadmap is tiered G0 → G1 → G2 → G3/X, defined in section 6.1 of
   declarative neural covariate/structural/ODE components with one validated
   scalable `LaplaceContinuous` fitting route for their tested envelope (#56/#103,
   reclassified from X on 2026-11-18).
+- **G4** — regulatory-facing evidence and reuse support: assembling existing results against a
+  declared context of use and criteria pinned before them (#328, [`docs/mmf.md`](docs/mmf.md)). It
+  adds no scientific method and changes no G0–G3 exit criterion, and a G4 packet is never evidence
+  for another tier. No G4 output claims a regulatory decision.
 - **X** — exploratory research (variational geometry, neural-scale inference
   beyond the G3 envelope, discrete/TTE geometry, nonparametric manifolds,
   accelerator backends), never presented as G1/G2/G3 evidence.
 
 Every issue is expected to carry one `gen:G0`/`gen:G1`/`gen:G2`/`gen:G3`/
-`gen:X` label, or `roadmap:unscheduled` for work explicitly outside this tier
+`gen:G4`/`gen:X` label, or `roadmap:unscheduled` for work explicitly outside this tier
 scheme (see this file's closing paragraph). See `CLAUDE.md`'s "Issue and
 roadmap hygiene" section for the Claude-Code-session mechanics of keeping this
 current.

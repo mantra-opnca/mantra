@@ -114,6 +114,8 @@ Analysis requests and research capabilities:
   over item endpoints; exact laws, never the plug-in `g(E[s])`; read by metrics, VPCs, decisions.
 - **Model-integrated-evidence bioequivalence** (#237, `docs/mie-bioequivalence.md`, `mantra mie-be`,
   `mantra design-mie-be`).
+- **Model Master File evidence** (#328, `docs/mmf.md`, `mantra mmf`): criteria pinned before the
+  results, a ledger read from runs, a packet that verifies offline; never a regulatory claim.
 - **Model averaging** (#322, `docs/model-averaging.md`, `mantra average-models`): one target from a
   frozen set of fits, mixed under fixed, AIC-relative or bootstrap-selection weights; never averages
   parameters, intervals or decisions.
@@ -271,6 +273,7 @@ crates/
   mantra-postre            likelihood-surface covariate identification, draw bank (#318, docs/postre.md)
   mantra-evidence          model-integrated-evidence bioequivalence (#237)
   mantra-averaging         model averaging over a frozen set of fitted models (#322)
+  mantra-mmf               Model Master File evidence assembly: plan, ledger, packet (#328)
   mantra-effect-discovery  sparse-library effect proposals (#227, research)
   mantra-aggregation       aggregate contributions from an individual model (#207, research)
   mantra-discrimination    calibrated discrimination of a model pair (#238, research)
@@ -358,11 +361,11 @@ unless you ran it.
 
 ## Issue and roadmap hygiene
 
-Work is tracked against the G0-G3/X roadmap tiers (`AGENTS.md`,
+Work is tracked against the G0-G4/X roadmap tiers (`AGENTS.md`,
 `docs/fim_riemannian_nlme_engine_scientific_development_spec.md` section 6) and the "MANTRA
 Development" project (`gh project view 4 --owner jprybylski`).
 
-- Every issue carries exactly one generation label (`gen:G0`, `gen:G1`, `gen:G2`, `gen:G3`, `gen:X`
+- Every issue carries exactly one generation label (`gen:G0`, `gen:G1`, `gen:G2`, `gen:G3`, `gen:G4`, `gen:X`
   or `roadmap:unscheduled`) and one type label (`type:capability`, `type:validation`, `type:infra`,
   `type:research`, `type:docs`). New issues go on project #4 with matching field values.
 - A defect that invalidates a delivered G0 contract or its evidence is `gen:G0`, and G0 is not

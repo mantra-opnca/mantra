@@ -1967,6 +1967,7 @@ dependencies = [
  "mantra-interop",
  "mantra-jobs",
  "mantra-manifolds",
+ "mantra-mmf",
  "mantra-model",
  "mantra-plot",
  "mantra-plot-render",
@@ -2414,6 +2415,22 @@ dependencies = [
  "mantra-reference",
  "mantra-types",
  "nalgebra 0.33.3",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mantra-mmf"
+version = "0.1.0"
+dependencies = [
+ "mantra-data",
+ "mantra-discrimination",
+ "mantra-fit",
+ "mantra-interop",
+ "mantra-model",
+ "mantra-project",
+ "mantra-types",
  "schemars",
  "serde",
  "serde_json",

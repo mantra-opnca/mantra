@@ -171,6 +171,18 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
     ("causal-er-request", &[("causal-er", "request")]),
     ("mie-bioequivalence-request", &[("mie-be", "request")]),
     ("model-averaging-request", &[("average-models", "request")]),
+    (
+        "mmf-request",
+        &[("mmf check", "request"), ("mmf build", "request")],
+    ),
+    (
+        "mmf-evidence-plan",
+        &[("mmf check", "plan"), ("mmf build", "plan")],
+    ),
+    (
+        "mmf-assessment",
+        &[("mmf check", "assessment"), ("mmf build", "assessment")],
+    ),
     ("fit-benchmark-request", &[("benchmark-fit", "request")]),
     (
         "parameter-uncertainty-request",
@@ -588,6 +600,9 @@ pub(crate) fn attach(entry: &mut Entry) {
         "plotset" => plotset(entry),
         "mie-bioequivalence-request" => mie_bioequivalence(entry),
         "model-averaging-request" => model_averaging(entry),
+        "mmf-request" => validated(entry, mantra_api::mmf::MmfRequest::validate),
+        "mmf-evidence-plan" => validated(entry, mantra_api::mmf::MmfEvidencePlan::validate),
+        "mmf-assessment" => validated(entry, mantra_api::mmf::MmfAssessment::validate),
         "population-prior" => population_prior(entry),
         "transform-operations" => transform_operations(entry),
         _ => {}
@@ -1236,6 +1251,25 @@ fn mie_bioequivalence(entry: &mut Entry) {
                 )],
             },
             Err(_) => Vec::new(),
+        }
+    }));
+}
+
+/// A contract whose own `validate` is its whole standalone layer. The pins between a request, its
+/// plan and an assessment need the other files' bytes, which `mantra mmf check` reads.
+fn validated<T: serde::de::DeserializeOwned + 'static>(
+    entry: &mut Entry,
+    validate: fn(&T) -> Result<(), String>,
+) {
+    entry.owner.standalone = Some(Box::new(move |value| {
+        // A value that is not the contract is the schema layer's finding.
+        match serde_json::from_value::<T>(value.clone()).map(|document| validate(&document)) {
+            Ok(Err(message)) => vec![owner_message(
+                "request_invalid",
+                Layer::Standalone,
+                &message,
+            )],
+            Ok(Ok(())) | Err(_) => Vec::new(),
         }
     }));
 }

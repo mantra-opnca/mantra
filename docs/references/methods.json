@@ -5933,6 +5933,18 @@
       "reason": "draws covariates from declared textbook laws, redrawn within their bounds; no published method"
     },
     {
+      "command": "mmf check",
+      "reason": "assembles run artifacts against declared criteria; computes no estimate and uses no published method"
+    },
+    {
+      "command": "mmf build",
+      "reason": "freezes assessed files into a checked directory"
+    },
+    {
+      "command": "mmf verify",
+      "reason": "checks a packet's bytes and computes its assessment again"
+    },
+    {
       "command": "validate-data",
       "reason": "checks an event document against its contract"
     },
