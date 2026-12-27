@@ -547,3 +547,70 @@ fn an_equilibration_that_does_not_settle_is_said_on_stderr_with_its_reason() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// `mantra qsp posterior` (issue #450): the draws go to their own artifact, `mantra plot
+/// posterior-trace` draws them under the digest the result records and refuses altered ones, and
+/// the reader of a population posterior refuses the sample by its objective's name.
+#[test]
+fn a_calibration_posterior_is_drawn_under_its_digest_and_refused_as_a_population_one() {
+    let dir = scratch("posterior");
+    let path = |name: &str| dir.join(name).to_str().unwrap().to_owned();
+    let (result, draws, trace) = (
+        path("result.json"),
+        path("draws.ndjson"),
+        path("trace.json"),
+    );
+    let fixture = |name: &str| format!("validation/r_cli_parity/fixtures/qsp/{name}");
+    let output = mantra(&[
+        "qsp",
+        "posterior",
+        &fixture("binding_wash.model.json"),
+        &fixture("two.protocol.json"),
+        &fixture("two.measurements.json"),
+        &fixture("posterior.request.json"),
+        "--draws",
+        &draws,
+        "--output",
+        &result,
+    ]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    // 160 draws of a four-chain smoke are not a qualified sample, and the command says so.
+    assert!(stderr.contains("the sample is not qualified"), "{stderr}");
+    let written: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&result).unwrap()).unwrap();
+    assert_eq!(
+        written["header"]["objective_name"],
+        "DeterministicMechanisticPosterior"
+    );
+    assert_eq!(written["sample"]["draws_artifact"]["rows"], 160);
+    let plot = [
+        "plot",
+        "posterior-trace",
+        &result,
+        "--coordinate",
+        "log_KON",
+        "--output",
+        &trace,
+    ];
+    assert!(mantra(&plot).status.success());
+    let figure: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&trace).unwrap()).unwrap();
+    assert_eq!(figure["schema_version"], "mantra.plot-spec/v1alpha2");
+    assert!(figure.to_string().contains("log_KON"));
+
+    let refused = mantra(&["simulate", MODEL, EVENTS, "--posterior-sample", &result]);
+    assert!(!refused.status.success());
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        stderr.contains("is a sample of DeterministicMechanisticPosterior"),
+        "{stderr}"
+    );
+
+    let text = std::fs::read_to_string(&draws).unwrap();
+    std::fs::write(&draws, text.replacen("\"draw\":0", "\"draw\":1", 1)).unwrap();
+    let altered = mantra(&plot);
+    assert!(!altered.status.success());
+    let stderr = String::from_utf8_lossy(&altered.stderr);
+    assert!(stderr.contains("these are not its draws"), "{stderr}");
+}

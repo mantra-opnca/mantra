@@ -432,6 +432,24 @@ fn number_mathml(value: f64) -> Result<String, String> {
     }
 }
 
+/// The terms of `a op b op c ...` as the parser nests it, `((a op b) op c)`, in order. Written as
+/// one n-ary element they are folded from the left as before; nested, a sum over a few hundred
+/// species passes the JSON reader's depth (issue #479).
+fn chain<'a>(op: Binary, left: &'a Ast, right: &'a Ast) -> Vec<&'a Ast> {
+    let mut terms = vec![right];
+    let mut rest = left;
+    while let Ast::Binary(inner, a, b) = rest {
+        if *inner != op {
+            break;
+        }
+        terms.push(b);
+        rest = a;
+    }
+    terms.push(rest);
+    terms.reverse();
+    terms
+}
+
 /// SBML Level 3 MathML content for the expression (no `<math>` wrapper).
 pub fn mathml(ast: &Ast) -> Result<String, String> {
     Ok(match ast {
@@ -443,6 +461,11 @@ pub fn mathml(ast: &Ast) -> Result<String, String> {
         Ast::Symbol(s) => format!("<ci>{s}</ci>"),
         Ast::Unary(Unary::Negate, a) => format!("<apply><minus/>{}</apply>", mathml(a)?),
         Ast::Unary(Unary::Not, a) => format!("<apply><not/>{}</apply>", mathml(a)?),
+        Ast::Binary(op @ (Binary::Add | Binary::Multiply), a, b) => {
+            let terms: Result<Vec<String>, String> =
+                chain(*op, a, b).into_iter().map(mathml).collect();
+            format!("<apply><{}/>{}</apply>", op.mathml(), terms?.concat())
+        }
         Ast::Binary(op, a, b) => format!(
             "<apply><{}/>{}{}</apply>",
             op.mathml(),
@@ -546,6 +569,9 @@ pub fn expression(
     resolve: &dyn Fn(&str) -> Result<Value, String>,
 ) -> Result<Value, String> {
     let e = |a: &Ast| expression(a, resolve);
+    let terms = |op: Binary, a: &Ast, b: &Ast| -> Result<Vec<Value>, String> {
+        chain(op, a, b).into_iter().map(e).collect()
+    };
     Ok(match ast {
         Ast::Number(v) if v.is_finite() => json!({"op": "constant", "value": v}),
         Ast::Number(_) => return Err("an infinite number in a noise formula".into()),
@@ -554,9 +580,9 @@ pub fn expression(
         Ast::Unary(Unary::Negate, a) => json!({"op": "negate", "arg": e(a)?}),
         Ast::Unary(Unary::Not, _) => return Err("a logical operator in a noise formula".into()),
         Ast::Binary(op, a, b) => match op {
-            Binary::Add => json!({"op": "add", "args": [e(a)?, e(b)?]}),
+            Binary::Add => json!({"op": "add", "args": terms(*op, a, b)?}),
             Binary::Subtract => json!({"op": "subtract", "left": e(a)?, "right": e(b)?}),
-            Binary::Multiply => json!({"op": "multiply", "args": [e(a)?, e(b)?]}),
+            Binary::Multiply => json!({"op": "multiply", "args": terms(*op, a, b)?}),
             Binary::Divide => json!({"op": "divide", "numerator": e(a)?, "denominator": e(b)?}),
             Binary::Power => json!({"op": "pow", "base": e(a)?, "exponent": e(b)?}),
             _ => return Err(format!("the operator `{}` in a noise formula", op.mathml())),
@@ -759,6 +785,28 @@ mod tests {
             .unwrap_err()
             .contains("otherwise"));
         assert!(written("x * inf").unwrap_err().contains("infinite"));
+    }
+
+    /// A sum over a few hundred species stays one level deep, in the order it was written, and only
+    /// its own operator is gathered (issue #479).
+    #[test]
+    fn a_long_sum_is_one_n_ary_element_in_its_own_order() {
+        let written = |text: &str| mathml(&parse(text).unwrap()).unwrap();
+        assert_eq!(
+            written("a + b * c * d + (e + f) - g"),
+            "<apply><minus/><apply><plus/><ci>a</ci><apply><times/><ci>b</ci><ci>c</ci><ci>d</ci>\
+             </apply><apply><plus/><ci>e</ci><ci>f</ci></apply></apply><ci>g</ci></apply>"
+        );
+        let names: Vec<String> = (0..400).map(|i| format!("2 * s{i}")).collect();
+        let ast = parse(&names.join(" + ")).unwrap();
+        assert_eq!(mathml(&ast).unwrap().matches("<plus/>").count(), 1);
+        let leaf = |name: &str| -> Result<Value, String> { Ok(json!({"op": "fixed", "id": name})) };
+        let value = expression(&ast, &leaf).unwrap();
+        let args = value["args"].as_array().unwrap();
+        assert_eq!(args.len(), 400);
+        assert_eq!(args[399]["args"][1]["id"], "s399");
+        // The nested form of these 400 terms does not come back from the JSON reader.
+        serde_json::from_str::<Value>(&value.to_string()).unwrap();
     }
 
     #[test]

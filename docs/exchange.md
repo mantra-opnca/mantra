@@ -152,7 +152,7 @@ written.
 
 Refused by name: PEtab v1 and any other major version; a required extension; several models, or
 one in a language other than SBML; a file named by URL; a mapping-table alias; a target listed in
-the parameter table, set by an assignment rule, a compartment that is not constant, or neither a
+the parameter table, set by an assignment rule, a compartment a rate rule changes, or neither a
 species nor a constant; a target value reading a species or `time`; a selected value reading a
 target another condition sets; a later period changing a parameter; an estimated parameter nothing
 reads (no model expression, observable, noise formula or condition: only a prior could inform
