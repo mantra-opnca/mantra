@@ -1112,17 +1112,12 @@ pub fn probe_config(
     let coordinates = plan
         .free_fixed_coordinate_labels()
         .into_iter()
-        .zip(plan.free_fixed_parameter_ids())
-        .map(|(label, id)| CoordinateBox {
+        .zip(crate::chart_units::fixed_chart_units(plan))
+        .map(|(label, unit)| CoordinateBox {
             label,
             range: CoordinateRange::Offset([-0.05, 0.05]),
-            // A real-domain coordinate has no unit of its own, and a search asks for one.
-            scale: plan
-                .model
-                .parameters
-                .iter()
-                .any(|p| p.id == id && p.domain == mantra_model::ParameterDomain::Real)
-                .then_some(1.0),
+            // A search asks for the unit of a coordinate that has none of its own.
+            scale: (unit == crate::chart_units::ChartUnit::OwnEntry).then_some(1.0),
         })
         .collect();
     let algorithm = match optimizer {

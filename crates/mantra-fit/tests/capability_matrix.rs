@@ -38,16 +38,19 @@ mod trajectory_hazard;
 use std::collections::BTreeMap;
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_engine::sde_simulation::{self, SdeGrid};
+use mantra_engine::simulate::SimulationConfig;
 use mantra_engine::LatentStructure;
 use mantra_fit::any_fit::LatentStructureSettings;
 use mantra_fit::stage::fit_stage_with;
 use mantra_fit::{FitConfig, OptimizerKind, PopulationObjective};
+use mantra_information::construct_replicate_population;
 use mantra_model::held::HeldTarget;
 use mantra_model::{
     load_model_package, CovarianceStructure, ExecutableModelPlan, LikelihoodFamily,
     ParameterDomain, RandomEffectLevel, RuntimePolicy,
 };
-use mantra_types::MantraError;
+use mantra_types::{MantraError, SemanticId};
 use serde_json::{json, Value};
 
 type Fixture = (ExecutableModelPlan, SegmentedPopulation);
@@ -224,6 +227,26 @@ fn features() -> Vec<(&'static str, Fixture)> {
         "fixtures/frem/one_compartment_oral_frem.model.json",
         "fixtures/frem/one_compartment_oral_frem.events.json",
     );
+    // The file is a simulation template: every value in it is a placeholder.
+    let process_noise = {
+        let (plan, template) = files(
+            "validation/differential_classes/slices/sde/oral_process_noise.model.json",
+            "validation/differential_classes/slices/sde/oral_process_noise.events.json",
+        );
+        let config = SimulationConfig {
+            seed: 22,
+            ..SimulationConfig::default()
+        };
+        let policy = RuntimePolicy {
+            sde_grid: Some(SdeGrid::new(0.05, 0).unwrap()),
+            ..RuntimePolicy::default()
+        };
+        let report =
+            sde_simulation::simulate_population(&plan, &template, &config, &policy, "matrix")
+                .unwrap();
+        let population = construct_replicate_population(&plan, &template, &report.records).unwrap();
+        (plan, population)
+    };
     vec![
         ("closed-form kernel", oral(|_| {})),
         ("generic_ode", lmm),
@@ -260,13 +283,7 @@ fn features() -> Vec<(&'static str, Fixture)> {
             population.subjects.truncate(10);
             (mbma::start_plan(mbma::truncated_likelihood(), 0.5), population)
         }),
-        (
-            "process noise",
-            files(
-                "validation/differential_classes/slices/sde/oral_process_noise.model.json",
-                "validation/differential_classes/slices/sde/oral_process_noise.events.json",
-            ),
-        ),
+        ("process noise", process_noise),
         ("occasion effects", structured("occasion")),
         ("lumped occasion effects", lumped),
         ("group effects", structured("group")),
@@ -335,7 +352,13 @@ fn prior(plan: &ExecutableModelPlan) -> Value {
             Some(CovarianceStructure::BlockDiagonal { blocks }) => blocks.clone(),
             None => vec![block.effects.clone()],
         };
-        for unit in units {
+        // A `same` replica has its source's prior.
+        let replica = |effect: &SemanticId| {
+            let replicas = block.same.iter().flat_map(|group| &group.replicas);
+            replicas.flatten().any(|id| id == effect)
+        };
+        for mut unit in units {
+            unit.retain(|effect| !replica(effect));
             let index: Vec<usize> = unit
                 .iter()
                 .map(|e| block.effects.iter().position(|b| b == e).unwrap())
