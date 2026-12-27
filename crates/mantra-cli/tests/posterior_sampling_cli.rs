@@ -695,3 +695,55 @@ fn plot_posterior_trace_reads_a_bundles_draws_artifact() {
     assert!(String::from_utf8_lossy(&refused.stderr).contains("these are not its draws"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The chapter's example (issue #487): two samplers of one posterior, two chains of 100 retained
+/// draws each, clearance from its logarithm on one scale. Every plotted value is a recorded draw.
+#[test]
+fn two_samplers_of_one_posterior_are_drawn_on_one_scale() {
+    for name in ["nuts", "metropolis_gibbs"] {
+        let file = root().join(format!(
+            "validation/plotting/fixtures/posterior_{name}.json"
+        ));
+        let figure = trace_figure(
+            &file,
+            &[
+                "--coordinate",
+                "log_CL",
+                "--transform",
+                "exp",
+                "--label",
+                "Clearance (L/h)",
+                "--y-min",
+                "2.5",
+                "--y-max",
+                "7",
+            ],
+        );
+        let stage = read_json(&file);
+        let result = &stage["payload"]["result"];
+        let names = result["parameters"].as_array().unwrap();
+        let k = names.iter().position(|n| n == "log_CL").unwrap();
+        let drawn = plotted(&figure);
+        let draws = result["draws"].as_array().unwrap();
+        assert_eq!((drawn.len(), draws.len()), (200, 200));
+        for chain in 0..2 {
+            let steps: Vec<f64> = drawn.iter().filter(|d| d.0 == chain).map(|d| d.1).collect();
+            assert_eq!(
+                steps,
+                (1..=100).map(f64::from).collect::<Vec<_>>(),
+                "{name} {chain}"
+            );
+        }
+        for (point, draw) in drawn.iter().zip(draws) {
+            let value = mantra_types::math::exp(draw["population"][k].as_f64().unwrap());
+            assert_eq!(point.0, draw["chain"].as_u64().unwrap());
+            assert!(
+                (point.2 - value).abs() <= 4e-15 * value,
+                "{name}: {point:?} {value}"
+            );
+        }
+        assert_eq!(figure["layers"][0]["mapping"]["group"], "chain");
+        assert_eq!(figure["y"]["limits"], json!([2.5, 7.0]));
+        assert!(figure["notes"].to_string().contains("NOT QUALIFIED"));
+    }
+}
