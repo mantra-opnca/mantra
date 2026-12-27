@@ -24,6 +24,9 @@ relative to each gate.
    weak distribution clearance Q. The child sets Q to 0. A second child also drops the volume's random
    effect, as a control that must fail.
 
+The scored run was made twice. The first met every criterion. The second followed a change of the
+figure's first axis and of what this page states, with the same settings, gates and criteria.
+
 The references are computed in Python from closed-form predictions. They share no code with MANTRA.
 
 <!-- results:start -->

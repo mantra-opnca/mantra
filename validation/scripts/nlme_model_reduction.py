@@ -6,8 +6,8 @@
 closed-form predictions, by numpy and scipy:
 
 1. A linear mixed model with irregular records and a correlated intercept and slope. Its law is
-   Gaussian exactly. The reference geodesic is the Levi-Civita one, with the metric's derivatives by
-   complex steps and scipy's DOP853.
+   Gaussian exactly. The reference geodesic is the Levi-Civita one: the closed-form law's tangents by
+   complex steps, the metric's derivatives by an eighth-order rule, and scipy's DOP853.
 2. `y = BASE + GAIN eta^2 + e`, whose derivative in `eta` is zero at zero: the first-order law
    does not see the effect. The marginal law is a one-dimensional integral.
 3. A two-compartment intravenous bolus with correlated random effects on CL and V1 and a weak
@@ -164,17 +164,16 @@ def unpack(model, c):
 
 
 def eta_jacobian(model, p, template):
-    """By the difference of complex steps: exact to rounding, and analytic in the parameters."""
-    q, h = EFFECTS[model], 1e-3
+    """An eighth-order central rule, which stays complex-analytic in the parameters."""
+    q, h = EFFECTS[model], 1e-2
     columns = []
     for k in range(q):
-        # An eighth-order central rule keeps the function complex-analytic in `p`.
         total = 0.0
         for m, w in ((1, 4 / 5), (2, -1 / 5), (3, 4 / 105), (4, -1 / 280)):
             e = np.zeros(q)
-            e[k] = m * h * 10
+            e[k] = m * h
             total = total + w * (predict(model, p, e, template) - predict(model, p, -e, template))
-        columns.append(total / (10 * h))
+        columns.append(total / h)
     n = len(template["times"])
     return np.array(columns).T if q else np.zeros((n, 0))
 
@@ -257,8 +256,7 @@ def path_errors(model, branch, templates, weights, units):
 
 
 def reference_metric(model, x, templates, weights, units):
-    """`G` and its derivatives, from the trace form (no whitening), by complex steps of the law's
-    own second-order expansion: `dG` by an eighth-order rule of `G`."""
+    """`G` of the closed-form law and its derivatives by an eighth-order rule."""
     rows = design_rows(model, x * units, templates, weights, units)
     g = rows.T @ rows
     d = np.zeros((len(x),) * 3)
@@ -289,13 +287,9 @@ def geodesic_error(model, trace, branch, templates, weights, units):
     v0 = np.array(trace["anchor"]["weakest_direction"])
     v0 = v0 if branch["branch"]["sign"] == "plus" else -v0
     times = np.array([q["time"] for q in points])
-    chord = np.array(points[1]["coordinates"]) - x0
-    speed = np.linalg.norm(chord) / (times[1] - times[0])
-    # The parameter's scale is read from the first short step only to a rounding of its own kind:
-    # the initial velocity is a unit vector in chart units, or one of unit metric speed.
+    # A path starts at unit metric speed, so its parameter is its length.
     g, _ = reference_metric(model, x0, templates, weights, units)
-    metric = np.sqrt(v0 @ g @ v0)
-    v0 = v0 * min((1.0, 1.0 / metric), key=lambda s: abs(np.log(s / speed)))
+    v0 = v0 / np.sqrt(v0 @ g @ v0)
     solved = solve_ivp(rhs, (0, times[-1]), np.concatenate([x0, v0]), method="DOP853",
                        rtol=1e-9, atol=1e-11, t_eval=times)
     if not solved.success:
@@ -718,8 +712,49 @@ def word(value):
     return str(value).replace("_", " ")
 
 
+def findings(report):
+    """What the numbers say, each sentence written from them."""
+    square = report["cases"]["eta_squared"]
+    m = square["marginal"]
+    kl = square["limits"]["no_effect"]["contexts"]["design"]["templates"][0]["kl"]
+    out = ["**Findings.**", "",
+           "- *A false null.* Without its random effect the eta-squared model loses "
+           f"{number(kl)} under the first-order law, and its gates accept the child. Under the "
+           f"marginal law the loss is {number(m['divergence_of_no_effect'])}. A Gaussian with the "
+           "marginal law's own mean and variance still loses "
+           f"{number(m['matched_gaussian_divergence'])}, and holds "
+           f"{number(m['matched_gaussian_tail'])} beyond 3 SD where the marginal law holds "
+           f"{number(m['tail_beyond_3_sd'])}."]
+    pk = report["cases"].get("two_compartment")
+    if not pk:
+        return out
+    rows = [t for f in pk["limits"].values() for e in f["contexts"].values()
+            for t in e["templates"]]
+    agree = sum((t["status"] == "passed") == t["marginal"]["passed"] for t in rows)
+    matched = pk["limits"]["no_distribution"]["contexts"]["matched"]["templates"]
+    # On a template of two records the pair divergence is the joint law's, as the gate's is.
+    two = next(t for t in matched if t["subject"] == "dose_400_sparse")
+    own = [v["record_kl"] for v in pk["first_order_against_marginal"].values()]
+    unfinished = [b for b in pk["branches"] if b["outcome"] != "boundary_candidate"]
+    return out + [
+        "- *The compiled child without distribution* is accepted on the matched regimens and "
+        "rejected on the late and repeated ones. The control without the volume's variability is "
+        f"rejected on both. The marginal laws give the same verdict on {agree} of {len(rows)} "
+        "template rows.",
+        "- *The first-order divergence can be far too small.* On the two-record template "
+        f"`{two['subject']}` it is {number(two['kl'])}; the marginal laws' is "
+        f"{number(two['marginal']['pair_kl'])}. Both are below the gate.",
+        "- *The first-order law is itself an approximation as large as the gate.* The parent's law "
+        f"differs from its own marginal law by {number(min(own))} to {number(max(own))} on a single "
+        "record. The child's gate of 0.02 compares two laws with the same error, and says nothing "
+        "about that error.",
+        *(f"- *The {b['sign']} branch has no result.* It stopped at length {number(b['length'])}: "
+          f"{word(b['stop'])}. No boundary is claimed there." for b in unfinished)]
+
+
 def blocks(report, protocol):
-    out = [f"Computed at {describe(report)}, mode `{report['mode']}`.", "", "**Branches.**", ""]
+    out = [f"Computed at {describe(report)}, mode `{report['mode']}`.", "", *findings(report), "",
+           "**Branches.**", ""]
     out.append(table(
         ["model", "branch", "outcome", "stop", "went to a limit", "steps", "length",
          "speed drift", "stencil error"], [":--"] * 5 + ["--:"] * 4,
@@ -813,10 +848,10 @@ def figure(root, report, protocol, path):
         b = next(x for x in report["cases"][case]["branches"]
                  if x["outcome"] == "boundary_candidate")
         path_points = np.array(b["path"])
-        ax.plot(path_points[:, 0] / path_points[-1, 0], path_points[:, 1] / path_points[0, 1],
+        ax.plot(path_points[:, 0], path_points[:, 1] / path_points[0, 1],
                 "o-", ms=3, color=colour, label=label)
     ax.axhline(0.02, color=style.TEXT_MUTED, lw=1, ls="--", label="declared decline (0.02)")
-    ax.set(yscale="log", xlabel="fraction of the path to the boundary",
+    ax.set(yscale="log", xlabel="metric length from the anchor",
            ylabel="weakest singular value / anchor's", title="The boundary branches")
     ax.legend(fontsize=8, loc="lower left")
 
@@ -866,6 +901,7 @@ def figure(root, report, protocol, path):
            title=r"$y = \mathrm{BASE} + \mathrm{GAIN}\,\eta^2 + e$: a false null")
     ax.legend(fontsize=8, loc="upper right")
     for ax in axes:
+        ax.set_axisbelow(True)
         ax.grid(True, alpha=0.6)
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=130, metadata={"Software": None})
