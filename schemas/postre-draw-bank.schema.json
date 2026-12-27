@@ -46,6 +46,13 @@
         "kind": {
           "$ref": "#/$defs/AxisKind"
         },
+        "moves_with": {
+          "description": "On a population mixture (issue #367): the other classes' population parameters of the same\nindividual parameter, which this axis moves by the same step on the chart. A covariate map\nmoves the individual parameter whichever class the subject is in.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "population": {
           "description": "The parameter (a shared Omega entry: its coordinate label).",
           "type": "string"

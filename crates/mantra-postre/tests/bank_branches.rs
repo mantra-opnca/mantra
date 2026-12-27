@@ -127,10 +127,6 @@ fn a_fit_of_another_structure_is_refused_by_what_it_is() {
             "axis_not_population_location: `CL` is not proved the population location",
         ),
         (
-            "validation/population_mixture/fixtures/two_class_recovery.model.json",
-            "a bank does not read a population mixture",
-        ),
-        (
             "fixtures/frem/one_compartment_oral_frem.model.json",
             "a bank does not read a FREM plan",
         ),

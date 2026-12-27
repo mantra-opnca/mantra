@@ -340,13 +340,32 @@ fn frem_package(
     Ok((package, construction.held_request))
 }
 
+/// `package` with estimated mixing weights declared fixed where they are: nuisance the frozen fit
+/// holds, and no held-parameter target names them.
+fn frozen_package(package: &ModelPackage) -> ModelPackage {
+    use mantra_model::MixtureWeights;
+    let mut package = package.clone();
+    if let Some(mixture) = &mut package.scientific_model.population_mixture {
+        mixture.weights = MixtureWeights::Fixed {
+            values: mixture.weights.values().to_vec(),
+        };
+    }
+    package
+}
+
 /// Every random-effect block, residual parameter and non-axis fixed effect, held.
 fn frozen_request(
     fit: &FitResult,
     bank: &SurfaceBank,
     coefficients: &[String],
 ) -> HeldParameterRequest {
-    let axes: BTreeSet<&str> = bank.axes.iter().map(|a| a.population.as_str()).collect();
+    // A mixture axis locates one individual parameter through a parameter of every class.
+    let axes: BTreeSet<&str> = bank
+        .axes
+        .iter()
+        .flat_map(|a| std::iter::once(&a.population).chain(&a.moves_with))
+        .map(String::as_str)
+        .collect();
     let mut held: Vec<HeldTarget> = fit
         .held
         .as_ref()
@@ -594,7 +613,12 @@ pub fn refit(inputs: &RefitInputs<'_>) -> Result<RefitReport> {
             (
                 summarize(
                     crate::FROZEN_NUISANCE_OBJECTIVE,
-                    fit_one(&package, Some(&frozen_held), population, false),
+                    fit_one(
+                        &frozen_package(&package),
+                        Some(&frozen_held),
+                        population,
+                        false,
+                    ),
                     &coefficient_ids,
                     None,
                 ),

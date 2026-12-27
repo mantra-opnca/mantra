@@ -222,6 +222,7 @@ impl IndividualBank {
             maturity: MATURITY.into(),
             pins: self.pins.clone(),
             axes: self.axes.clone(),
+            mixture: None,
             held_fixed_coordinates: Vec::new(),
             limitations: self.limitations.clone(),
             subjects: self.subjects.iter().map(|s| s.subject.clone()).collect(),
@@ -321,6 +322,7 @@ fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Resul
     } else {
         crate::bank::fitted_plan_of(inputs)?
     };
+    crate::bank::refuse_mixture(&plan, "a draw bank")?;
     if !plan.free_omega_held_cells().is_empty() {
         return refuse("a draw bank reads Omega on its free log-Cholesky chart with no held cell");
     }
@@ -364,6 +366,7 @@ fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Resul
             population: axis.clone(),
             individual_parameter,
             effect: Some(effect),
+            moves_with: Vec::new(),
             coordinate: free_labels[position].clone(),
             chart,
             base: free_values[position],

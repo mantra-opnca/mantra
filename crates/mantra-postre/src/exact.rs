@@ -56,6 +56,7 @@ impl ExactBackend {
             structure_package(package, fit, dictionary, &full, &vec![0.0; columns.len()])?;
         let plan =
             mantra_fit::uncertainty::compile_with_held(&structure, fit.held.as_ref(), population)?;
+        crate::bank::refuse_mixture(&plan, "the exact backend (`--exact`)")?;
         let mut seeds = SubjectModeCache::new();
         for subject in &fit.population_evaluation.subjects {
             seeds.record(subject.subject.clone(), subject.eta.clone());
@@ -97,6 +98,7 @@ impl ExactBackend {
                     population: label.clone(),
                     individual_parameter: String::new(),
                     effect: None,
+                    moves_with: Vec::new(),
                     coordinate: label.clone(),
                     chart: chart.into(),
                     base: base[k],

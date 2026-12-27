@@ -252,10 +252,35 @@ This section describes the marginal bank (sections 5 and 6). An individual-likel
   no failed subject, and a coordinate covariance that factors with full rank without a ridge,
   which is the same rule the covariate score screen applies to its null);
 - a mismatched package or events;
-- a latent structure other than single level, a mixture or a FREM plan. These are refused only
-  for now: issue #367 tracks extending the bank to occasion, group, mixture and FREM plans;
+- a latent structure other than single level, or a FREM plan;
+- on a population mixture, shared axes, a draw bank and the exact backend (below);
 - a prior-informed fit;
 - an unsupported axis.
+
+**Population mixtures** (issue #367). A surface bank reads a base fit with a `population_mixture`.
+
+- **The term.** Each subject's term is the mixture's own: `-ln sum_k w_k exp(-nll_ik)` over its
+  classes, each class with its own mode search, seeded from that class's mode at the base fit. The
+  bank keeps every class's term (`class_nll`) beside it, and `mantra postre check` recombines them.
+- **The axis.** A covariate map moves an individual parameter whichever class the subject is in. So
+  where the classes have their own typical values (`CL_SLOW`, `CL_FAST`), the axis names one of them,
+  moves the others by the same step on the chart and lists them as `moves_with`. Each class's
+  location is proved with that class's choices made in the model. An individual parameter that some
+  class does not locate on the same effect and chart is refused (`axis_not_in_every_class`), and so
+  is a second axis that moves the same one (`axis_moves_another`).
+- **Held.** The mixing weights are held at the base fit like Omega and Sigma, by the bank and by the
+  frozen-nuisance fit. A covariate that explains part of the classes themselves is therefore not
+  represented until the refit, which estimates the weights again where the model does.
+- **Audit and searches.** A flag names its class. A subject counts as stopped short where any of its
+  classes' searches did, since its term reads them all.
+- **The mode box** spans each subject's mode in its most probable class.
+- **Refused by name:** shared axes; a draw bank, whose draws are of one conditional distribution a
+  subject; `--exact`; and a Gauss-Hermite cohort, whose classes are quadrature nodes of a random
+  effect, not subpopulations.
+
+`crates/mantra-postre/tests/mixture.rs` is the evidence: on 40 subjects with a clearance of 2 or
+8 L/h by class and a planted weight effect, selection keeps weight and leaves age out, and the
+exact refit recovers the effect.
 
 **Design.**
 

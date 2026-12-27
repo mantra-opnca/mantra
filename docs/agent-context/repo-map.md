@@ -132,6 +132,7 @@ crates/
                        step there, `run_chains_in_step`, and its population blocks' readings of
                        every subject, `mantra-fit`'s `gibbs.rs`, `read_populations`)
   mantra-reference     independent scientific oracles; shares contracts, not algorithms;
+                       `reported_information.rs` (#51) integrates it over every reported pattern under a limit;
                        `marginal_information.rs` (#53) is the exact marginal's value, score and observed
                        information over any stacked latent vector, by quadrature and by importance sampling
   mantra-manifolds     parameter charts, retractions, transports, manifold primitives; `second_order_path.rs`
@@ -141,7 +142,10 @@ crates/
                        gradient by one backward solve per subject, summed in the policy's order
                        (`--ode-gradient checkpointed_adjoint`, docs/execution-contract.md);
                        `contracted_adjoint.rs` (#455): the Laplace gradient's terms from one
-                       forward solve and one backward sweep (`--ode-gradient contracted_adjoint`)
+                       forward solve and one backward sweep (`--ode-gradient contracted_adjoint`);
+                       `declared_limits.rs` (#51, docs/observation-limits.md): the expected information of
+                       records reported under declared lower limits, by the Laplace closure's virtual
+                       subjects (designs) or a batched score outer product (every fit's report)
   mantra-geometry      spectra, rank, contribution, boundary and curvature reports; `laplace_adequacy.rs`
                        (#252) and its opt-in `laplace_information.rs` (#53)
   mantra-identifiability  pre-/post-fit identifiability (#61): null/weak/informed directions of a
@@ -160,6 +164,9 @@ crates/
                        design, trajectory or radial, and its summary, slice 4)
   mantra-design        decision analysis (#66): choose dose/interval/banded policy against criteria;
                        decisions bind into event scenarios, never into model parameters;
+                       `pareto_search.rs` (#350): `pareto_optimize`, a nondominated archive by
+                       `mantra-fit`'s `pareto.rs` inside each discrete branch, scored as ordinary candidates,
+                       with fresh-draw verification and a choice reported apart;
                        a VPop as the population layer (#452, `virtual_population.rs`, reads
                        `mantra-qsp`'s ledger and VPop by digest; weighted criteria and gradients)
                        and experimental design (#45, #49, `sampling`, docs/experimental-design.md): a
@@ -171,7 +178,8 @@ crates/
                        worlds, windows/spacing/fixed/optional samples and budgets as product charts on
                        `rtr_core`, groups and allocation (relaxed, rounded, exchanged), PopED/PFIM
                        certificates and simulation-estimation, a kept grid at declared doses
-                       (`comparators.dose_axis`, #429). Under an `analysis_prior` (#383): the criterion
+                       (`comparators.dose_axis`, #429), samples with a declared `lloq` under the one
+                       operator that reads it (#51, docs/observation-limits.md). Under an `analysis_prior` (#383): the criterion
                        of `Q = I_L + P_A` (`problem.rs`), MAP replicates with `posterior_local` SEs, a
                        keyed `generating_prior`, a declared `truth.structure`, posterior decisions
                        (`decision.rs`: local Gaussian, or a qualified sample by the declared `nuts` or
@@ -208,6 +216,9 @@ crates/
                        subject's search (`posterior_search.rs`), the declared schedules (`fit.rs`),
                        and the amortized stage (`amortized.rs`) with its attention encoder
                        (`encoder.rs`) and that encoder's own reverse tape (`encoder_tape.rs`);
+                       `pareto.rs` (#350): the epsilon-constraint traversal of several smooth objectives
+                       by an augmented Lagrangian around the unchanged `rtr_core`, and the dominance and
+                       duplicate rules of an archive;
                        `block_schedule.rs` (#177): alternating blocks of `bfgs`/`lbfgs` on the
                        unchanged objective; `expectation_maximization/`: the M-step that ITS, SAEM,
                        importance EM and the variational stage share
@@ -305,6 +316,10 @@ crates/
                        unless request, events, endpoint and strata agree), a log y axis on a VPC (#395,
                        `VpcFigure::y_transform`); `mantra plot covariate-effects|
                        frem-variability|covariate-search|covariate-correlation`, `plot vpc --against`;
+                       `placement.rs` (#486): a statistic among its replicates and a unit among its own
+                       simulations, drawn alike for the NCA and derived-metric checks; `decision.rs`
+                       (#350, `mantra plot decision`): a `pareto` report's candidates by the report's own
+                       status, by objective, by decision or in parallel;
                        colour and panels by named variables (#441, `grouping.rs`: a figure column,
                        else the record identity joined to the events' covariates, dose groups and
                        the model's occasions; `regroup` forms a statistic per group; the CLI's
@@ -332,8 +347,10 @@ crates/
                        (`derived.rs`: series and metrics in the derived-metric vocabulary, computed per subject on observed
                        and simulated visits by `sampled_profile::metrics_on_visits`, the planned design's own visits on the
                        simulated side, a terminal event ending follow-up) as a series VPC, cumulative incidence (Kaplan-Meier
-                       or Aalen-Johansen, `incidence.rs`), responder shares or quantiles over subjects; `statistic: at_least`
-                       for ordinal responders.
+                       or Aalen-Johansen, `incidence.rs`), responder shares, quantiles over subjects, or (#486) each
+                       subject among its own simulations and each statistic among the replicates'
+                       (`comparison.rs`, the one keyed comparison, which the NCA check shares);
+                       `statistic: at_least` for ordinal responders.
                        `validation/vpc`: NumPy/HiGHS and pure-Python oracles every commit (the decoder too,
                        `vpc_latent_evidence.py`), R `vpc` and
                        `quantreg::rqss`, and the logit against `mgcv::gam`, on demand. `mantra nca-check`
@@ -421,7 +438,8 @@ crates/
                        effect proved a fixed location), any number of axes (Sobol' to 20, Latin hypercube
                        beyond), Omega/Sigma held, seeded
                        from the fit's modes, every row a value or a named failure, append-only augmentation,
-                       `check_bank` from the file alone), the subject surfaces (`surface.rs`: shared radial with
+                       `check_bank` from the file alone; a population mixture's class terms and one axis moving
+                       every class, #367), the subject surfaces (`surface.rs`: shared radial with
                        full quadratic trend and a local-quadratic comparator, leave-one-scramble-out tuning,
                        analytic jets, the support certificate; `mantra-reference`'s `postre.rs` is the
                        saddle-point oracle), the dictionary in the score screen's vocabulary (`candidates.rs`; a missing value
@@ -540,6 +558,10 @@ crates/
                        of the rules' margins (`surrogate_screened`, never simulated or accepted);
                        `abc.rs` (`qsp abc`) is one patient's ABC-SMC, a sample of
                        `ApproximateBayesianComputationPosterior`;
+                       `posterior.rs` (#450, `qsp posterior`) samples a calibration's own posterior
+                       by `mantra-fit`'s NUTS at latent dimension zero, and `pareto.rs` (`qsp
+                       pareto`) an archive of residual costs held apart, by `mantra-fit`'s
+                       `pareto.rs`;
                        `reduction/` (#445, docs/model-reduction.md, `mantra reduce trace|limit`):
                        the MBAM trace of the design QoIs' weakest direction (`trace.rs`, the QoIs
                        as missing records in `qoi.rs`) and a declared limit's child, its checks,

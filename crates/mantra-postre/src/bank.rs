@@ -11,8 +11,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_data::{canonical_hash, scenario_fingerprint, SegmentedPopulation};
 use mantra_engine::prior_whitened_curvature::{single_level_block_curvatures, BlockAuditVerdict};
-use mantra_engine::{evaluate_population_with_cache, PopulationEvaluation, SubjectModeCache};
+use mantra_engine::{
+    evaluate_population_with_predicted_seed, PopulationEvaluation, SubjectEvaluation,
+};
 use mantra_exec::reduce::Accumulator;
+use mantra_fit::fitted_modes::FittedModes;
 use mantra_fit::FitResult;
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
@@ -78,6 +81,11 @@ pub struct BankAxis {
     /// `mantra_model::mu_reference::fixed_location`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effect: Option<String>,
+    /// On a population mixture (issue #367): the other classes' population parameters of the same
+    /// individual parameter, which this axis moves by the same step on the chart. A covariate map
+    /// moves the individual parameter whichever class the subject is in.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub moves_with: Vec<String>,
     /// The chart coordinate's label (`log_CL`, ...).
     pub coordinate: String,
     /// The chart the effect enters on, from the mu-reference (`identity`, `log`, `shifted_log`,
@@ -127,6 +135,20 @@ pub struct RowFlag {
     pub verdict: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub smallest_eigenvalue: Option<f64>,
+    /// The mixture class whose conditional Hessian it is; none on a plan with no mixture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<String>,
+}
+
+/// The population mixture a bank's subject terms are marginalized over (issue #367): each term is
+/// `-ln sum_k w_k exp(-nll_ik)`, the weights held at the base fit.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BankMixture {
+    pub mixture: String,
+    pub classes: Vec<String>,
+    /// Each class's mixing weight, in the classes' order.
+    pub weights: Vec<f64>,
 }
 
 /// One design point and every subject's term at it.
@@ -151,6 +173,10 @@ pub struct BankPoint {
     /// Each subject's Laplace negative log-likelihood, in bank subject order; `null` for a failed
     /// subject. The subject term is `D_i = 2 nll_i`.
     pub nll: Vec<Option<f64>>,
+    /// On a population mixture, each class's own Laplace term of each subject: a row per class in
+    /// the bank's `mixture` order, `null` for a failed subject or a class it cannot be in.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub class_nll: Vec<Vec<Option<f64>>>,
     /// The population evaluator's own objective here, when every subject was evaluated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_objective: Option<f64>,
@@ -223,6 +249,8 @@ pub struct SurfaceBank {
     pub maturity: String,
     pub pins: BankPins,
     pub axes: Vec<BankAxis>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mixture: Option<BankMixture>,
     /// Every free fixed-effect coordinate of the base fit, axes included, by label: what each
     /// point holds where it does not move an axis.
     pub held_fixed_coordinates: Vec<(String, f64)>,
@@ -297,13 +325,14 @@ struct Base {
     free_ids: Vec<String>,
     free_labels: Vec<String>,
     free_coordinates: Vec<f64>,
-    /// Each location axis's position among the free fixed coordinates.
-    axis_positions: Vec<usize>,
+    /// Each location axis's positions among the free fixed coordinates: its own, then those it
+    /// moves by the same step (`BankAxis::moves_with`).
+    axis_positions: Vec<Vec<usize>>,
     /// The plan's whole population chart (`mantra_fit::geometric_uncertainty::coordinates_of`)
     /// and each axis's position in it, where the bank has shared axes.
     chart: Option<(Vec<f64>, Vec<usize>)>,
     axes: Vec<BankAxis>,
-    seeds: SubjectModeCache,
+    seeds: FittedModes,
     fitted_hash: String,
 }
 
@@ -363,6 +392,19 @@ pub(crate) fn fitted_plan(inputs: &BankInputs<'_>) -> Result<(ExecutableModelPla
     fitted_plan_of(inputs)
 }
 
+/// Refuses a population mixture where a bank of draws or the exact backend is asked for: `what`
+/// reads one conditional distribution a subject, and a mixture has one a class (issue #367).
+pub(crate) fn refuse_mixture(plan: &ExecutableModelPlan, what: &str) -> Result<()> {
+    if plan.population_mixture.is_some() {
+        return refuse(format!(
+            "{what} does not read a population mixture, whose subjects have one conditional \
+             distribution a class; a subject-surface bank does (docs/postre.md section 5, issue \
+             #367)"
+        ));
+    }
+    Ok(())
+}
+
 /// The same plan of a fit that need not be qualified: what a structure read from the fit alone
 /// needs (its axes and subjects), where no subject term is banked.
 pub(crate) fn fitted_plan_of(inputs: &BankInputs<'_>) -> Result<(ExecutableModelPlan, String)> {
@@ -384,9 +426,6 @@ pub(crate) fn fitted_plan_of(inputs: &BankInputs<'_>) -> Result<(ExecutableModel
              section 5)"
         ));
     }
-    if plan.population_mixture.is_some() {
-        return refuse("a bank does not read a population mixture (docs/postre.md section 5)");
-    }
     if plan.frem().is_some() {
         return refuse("a bank does not read a FREM plan (docs/postre.md section 5)");
     }
@@ -405,9 +444,124 @@ pub(crate) fn locate_axis(
     Ok((located.individual_parameter, located.effect, chart))
 }
 
+fn json_error(error: serde_json::Error) -> MantraError {
+    MantraError::Validation(format!(
+        "the fitted model could not be read by class: {error}"
+    ))
+}
+
+/// `expression` (as written) with every choice between mixture classes made for `class`.
+fn in_class(expression: &mut serde_json::Value, class: &str) {
+    if let serde_json::Value::Object(node) = expression {
+        let names = |node: &serde_json::Map<String, serde_json::Value>, key: &str| {
+            node.get(key).and_then(|v| v.as_str()).map(|v| v == class)
+        };
+        let holds = match node.get("op").and_then(|op| op.as_str()) {
+            Some("mixture_select") => names(node, "class"),
+            Some("mixture_condition") => {
+                names(node, "equal_to").or_else(|| names(node, "not_equal_to").map(|is| !is))
+            }
+            _ => None,
+        };
+        if let Some(holds) = holds {
+            let mut taken = node
+                .remove(if holds { "then" } else { "otherwise" })
+                .unwrap_or_default();
+            in_class(&mut taken, class);
+            *expression = taken;
+            return;
+        }
+    }
+    match expression {
+        serde_json::Value::Object(node) => node.values_mut().for_each(|v| in_class(v, class)),
+        serde_json::Value::Array(items) => items.iter_mut().for_each(|v| in_class(v, class)),
+        _ => {}
+    }
+}
+
+/// Each class's own plan: the package with every choice between classes made for it. What a class
+/// proves about its individual parameters' locations is read from it, and nothing is evaluated.
+fn class_plans(
+    inputs: &BankInputs<'_>,
+    plan: &ExecutableModelPlan,
+) -> Result<Vec<ExecutableModelPlan>> {
+    let Some(mixture) = &plan.population_mixture else {
+        return Ok(Vec::new());
+    };
+    if inputs.fit.model.population_mixture.is_none() {
+        return refuse(
+            "a bank does not read a Gauss-Hermite cohort, whose classes are quadrature nodes of a \
+             random effect: bank the model with that effect continuous (docs/postre.md section 5)",
+        );
+    }
+    let written = serde_json::to_value(&inputs.fit.model).map_err(json_error)?;
+    mixture
+        .classes
+        .iter()
+        .map(|class| {
+            let mut model = written.clone();
+            in_class(&mut model, &class.id.0);
+            if let Some(model) = model.as_object_mut() {
+                model.remove("population_mixture");
+            }
+            let mut package = inputs.package.clone();
+            package.scientific_model = serde_json::from_value(model).map_err(json_error)?;
+            package.compile()
+        })
+        .collect()
+}
+
+/// What an axis is on a mixture: the individual parameter it locates in the classes that read
+/// it, and the population parameters that locate the same one in the other classes. Refused by
+/// name where some class has no such location on the same effect and chart.
+fn locate_in_classes(
+    classes: &[ExecutableModelPlan],
+    axis: &str,
+) -> Result<(String, Option<String>, String, Vec<String>)> {
+    let mut found = None;
+    let mut first_error = None;
+    for class in classes {
+        match locate_axis(class, axis) {
+            Ok(located) => {
+                found = Some(located);
+                break;
+            }
+            Err(error) => first_error = first_error.or(Some(error)),
+        }
+    }
+    let Some((parameter, effect, chart)) = found else {
+        return Err(first_error.expect("a mixture has classes"));
+    };
+    let mut moves_with: Vec<String> = Vec::new();
+    for class in classes {
+        let here = mantra_screening::covariate_search::axes::located_axes(class)
+            .into_iter()
+            .find(|l| l.individual_parameter == parameter)
+            .filter(|l| l.effect == effect && l.chart_name() == chart);
+        let Some(here) = here else {
+            return refuse(format!(
+                "axis_not_in_every_class: `{axis}` locates `{parameter}` in one class of the \
+                 mixture, and another class has no population location of it on the same effect \
+                 and chart, so a covariate map does not move every class alike"
+            ));
+        };
+        if here.population != axis && !moves_with.contains(&here.population) {
+            moves_with.push(here.population);
+        }
+    }
+    Ok((parameter, effect, chart, moves_with))
+}
+
 fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
     let fit = inputs.fit;
     let (plan, fitted_hash) = fitted_plan(inputs)?;
+    let classes = class_plans(inputs, &plan)?;
+    if !classes.is_empty() && request.bank.shared.is_some() {
+        return refuse(
+            "a bank of a population mixture has no shared axes: the mixing weights are nuisance \
+             coordinates too, and no method on a bank estimates them (docs/postre.md section 5)",
+        );
+    }
     let free_ids: Vec<String> = plan
         .free_fixed_parameter_ids()
         .into_iter()
@@ -418,18 +572,39 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
     let mut axis_positions = Vec::new();
     let mut axes = Vec::new();
     for axis in &request.bank.axes {
-        let (individual_parameter, effect, chart) = locate_axis(&plan, axis)?;
-        let Some(position) = free_ids.iter().position(|id| id == axis) else {
-            return refuse(format!(
-                "axis_held: `{axis}` is not a free fixed effect of the base fit"
-            ));
+        let (individual_parameter, effect, chart, moves_with) = if classes.is_empty() {
+            let (parameter, effect, chart) = locate_axis(&plan, axis)?;
+            (parameter, effect, chart, Vec::new())
+        } else {
+            locate_in_classes(&classes, axis)?
         };
-        axis_positions.push(position);
+        let positions = std::iter::once(axis)
+            .chain(&moves_with)
+            .map(|id| {
+                free_ids.iter().position(|free| free == id).ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "axis_held: `{id}` is not a free fixed effect of the base fit"
+                    ))
+                })
+            })
+            .collect::<Result<Vec<usize>>>()?;
+        if let Some(taken) = axis_positions
+            .iter()
+            .position(|other: &Vec<usize>| other.iter().any(|p| positions.contains(p)))
+        {
+            return refuse(format!(
+                "axis_moves_another: `{axis}` and `{}` move the same individual parameter",
+                request.bank.axes[taken]
+            ));
+        }
+        let position = positions[0];
+        axis_positions.push(positions);
         axes.push(BankAxis {
             kind: AxisKind::Location,
             population: axis.clone(),
             individual_parameter,
             effect,
+            moves_with,
             coordinate: free_labels[position].clone(),
             chart,
             base: free_coordinates[position],
@@ -439,11 +614,7 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
         None => None,
         Some(shared) => Some(shared_axes(&plan, shared, &mut axes)?),
     };
-    let seeds = mantra_fit::fitted_modes::FittedModes::of(
-        &fit.population_evaluation,
-        &inputs.population.subjects,
-    )
-    .subjects;
+    let seeds = FittedModes::of(&fit.population_evaluation, &inputs.population.subjects);
     Ok(Base {
         plan,
         free_ids,
@@ -543,6 +714,7 @@ fn shared_axes(
             population,
             individual_parameter: String::new(),
             effect: None,
+            moves_with: Vec::new(),
             coordinate: label.clone(),
             chart,
             base: values[k],
@@ -855,6 +1027,25 @@ struct PointContext<'a> {
     flag_below: f64,
 }
 
+/// The population's terms under `plan`, each search started from the base fit's mode of its
+/// subject, or of each of its classes under a mixture.
+pub(crate) fn evaluate_from_modes(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    seeds: Option<&FittedModes>,
+) -> Result<PopulationEvaluation> {
+    policy.generic_ode_solver.tolerances.validate()?;
+    evaluate_population_with_predicted_seed(
+        plan,
+        population,
+        policy,
+        seeds.map(|s| &s.subjects),
+        None,
+        seeds.map(|s| &s.classes),
+    )
+}
+
 /// The points planned, in order; the first takes `first_id`. Where a back end is installed their
 /// mode searches run together, over every point's subjects (issue #480).
 fn evaluate_points(
@@ -863,13 +1054,15 @@ fn evaluate_points(
     first_id: usize,
     seeded: bool,
 ) -> Result<Vec<BankPoint>> {
-    let cache = seeded.then_some(&context.base.seeds);
+    let seeds = seeded.then_some(&context.base.seeds);
     let (population, policy) = (context.population, context.policy);
     let axis = mantra_exec::Axis::Point;
-    if !mantra_engine::ode_batch::is_installed() {
+    // A mixture's classes are searched one by one, whatever is installed.
+    let mixture = context.base.plan.population_mixture.is_some();
+    if mixture || !mantra_engine::ode_batch::is_installed() {
         return mantra_exec::map_outer(axis, policy.num_threads, planned.len(), |k| {
             let evaluation = moved(context.base, &planned[k]).and_then(|plan| {
-                evaluate_population_with_cache(&plan, population, policy, cache)
+                evaluate_from_modes(&plan, population, policy, seeds)
                     .map(|evaluation| (plan, evaluation))
             });
             point_of(context, &planned[k], first_id + k, evaluation)
@@ -879,7 +1072,11 @@ fn evaluate_points(
     // A turn's plans are held at once.
     for turn in planned.chunks(1 << 8) {
         let plans: Vec<_> = turn.iter().map(|of| moved(context.base, of)).collect();
-        let placed: Vec<_> = plans.iter().flatten().map(|plan| (plan, cache)).collect();
+        let placed: Vec<_> = plans
+            .iter()
+            .flatten()
+            .map(|plan| (plan, seeds.map(|s| &s.subjects)))
+            .collect();
         let evaluations =
             mantra_engine::evaluate_populations_together(&placed, population, policy)?;
         let mut evaluations = evaluations.into_iter();
@@ -925,8 +1122,12 @@ fn moved(base: &Base, planned: &Planned) -> Result<ExecutableModelPlan> {
         }
         None => {
             let mut coordinates = base.free_coordinates.clone();
-            for (axis, position) in base.axis_positions.iter().enumerate() {
-                coordinates[*position] = planned.coordinates[axis];
+            for (axis, positions) in base.axis_positions.iter().enumerate() {
+                let step = planned.coordinates[axis] - base.axes[axis].base;
+                for &position in &positions[1..] {
+                    coordinates[position] += step;
+                }
+                coordinates[positions[0]] = planned.coordinates[axis];
             }
             base.plan.with_free_fixed_coordinates(&coordinates)
         }
@@ -955,6 +1156,7 @@ fn point_of(
         coordinates: planned.coordinates.clone(),
         failure: None,
         nll: vec![None; subjects.len()],
+        class_nll: Vec::new(),
         population_objective: None,
         failures: Vec::new(),
         stopped_short: Vec::new(),
@@ -996,18 +1198,33 @@ fn fill_point(
     flag_below: f64,
 ) {
     let index = subject_index(subjects);
+    let classes = plan.population_mixture.as_ref().map(|m| &m.classes);
+    point.class_nll = vec![vec![None; subjects.len()]; classes.map_or(0, Vec::len)];
     for subject in &evaluation.subjects {
         let i = index[&subject.subject];
         point.nll[i] = Some(subject.laplace_nll);
-        point.iterations += subject.iterations;
-        if !subject.converged || subject.stopped_at_noise_floor {
+        // A mixture's subject is as many searches as it has classes, and its term reads them all.
+        let searches: Vec<&SubjectEvaluation> = match &subject.mixture {
+            Some(mixture) => mixture.classes.iter().map(|c| &c.evaluation).collect(),
+            None => vec![subject],
+        };
+        for class in subject.mixture.iter().flat_map(|m| &m.classes) {
+            let k = classes.and_then(|all| all.iter().position(|c| c.id == class.class));
+            if let Some(k) = k {
+                point.class_nll[k][i] = Some(class.evaluation.laplace_nll);
+            }
+        }
+        let iterations: usize = searches.iter().map(|search| search.iterations).sum();
+        point.iterations += iterations;
+        let unconverged = searches.iter().any(|search| !search.converged);
+        if unconverged || searches.iter().any(|search| search.stopped_at_noise_floor) {
             point.stopped_short.push(RowSearch {
                 subject: i,
-                iterations: subject.iterations,
-                status: if subject.converged {
-                    "noise_floor".into()
-                } else {
+                iterations,
+                status: if unconverged {
                     "unconverged".into()
+                } else {
+                    "noise_floor".into()
                 },
             });
         }
@@ -1054,6 +1271,7 @@ fn fill_point(
             subject: i,
             verdict: verdict.into(),
             smallest_eigenvalue: smallest,
+            class: block.class.as_ref().map(|label| label.class.clone()),
         });
     }
     point.flags.sort_by_key(|flag| flag.subject);
@@ -1308,6 +1526,11 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
         maturity: MATURITY.into(),
         pins,
         axes: base.axes.clone(),
+        mixture: base.plan.population_mixture.as_ref().map(|m| BankMixture {
+            mixture: m.id.0.clone(),
+            classes: m.classes.iter().map(|c| c.id.0.clone()).collect(),
+            weights: m.weights.values().to_vec(),
+        }),
         held_fixed_coordinates: base
             .free_labels
             .iter()
@@ -1337,7 +1560,15 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
                 "Each subject term is {BANK_APPROXIMATION} at the point; a sum of them is the \
                  base model's Laplace objective with only the axes moved."
             ),
-        ],
+        ]
+        .into_iter()
+        .chain(base.plan.population_mixture.as_ref().map(|_| {
+            "Each subject term is marginalized over the mixture's classes at the base fit's mixing \
+             weights, held like Omega and Sigma, and an axis moves its individual parameter in \
+             every class (docs/postre.md section 5)."
+                .to_owned()
+        }))
+        .collect(),
         subjects: subjects.iter().map(|subject| subject.0.clone()).collect(),
         record_states,
         design: bank_request.design.clone(),
@@ -1379,7 +1610,9 @@ pub(crate) fn totals(bank: &SurfaceBank) -> BankTotals {
         totals.subject_evaluations += bank.subjects.len();
         totals.failed_rows += point.failures.len();
         totals.stopped_short_rows += point.stopped_short.len();
-        totals.flagged_rows += point.flags.len();
+        // A subject flagged in two classes is one row.
+        let flagged: BTreeSet<usize> = point.flags.iter().map(|flag| flag.subject).collect();
+        totals.flagged_rows += flagged.len();
         totals.iterations += point.iterations;
     }
     totals
@@ -1440,6 +1673,55 @@ fn checks(bank: &SurfaceBank, policy: &RuntimePolicy) -> BankChecks {
     }
     checks.passed = checks.problems.is_empty();
     checks
+}
+
+/// Where a point's subject terms are not its class terms marginalized at the bank's weights.
+fn mixture_problems(bank: &SurfaceBank, k: usize, point: &BankPoint) -> Vec<String> {
+    let Some(mixture) = &bank.mixture else {
+        return if point.class_nll.is_empty() {
+            Vec::new()
+        } else {
+            vec![format!("point {k} has class terms and the bank no mixture")]
+        };
+    };
+    if point.failure.is_some() && point.class_nll.is_empty() {
+        return Vec::new();
+    }
+    if point.class_nll.len() != mixture.classes.len()
+        || mixture.weights.len() != mixture.classes.len()
+        || point
+            .class_nll
+            .iter()
+            .any(|row| row.len() != point.nll.len())
+    {
+        return vec![format!(
+            "point {k} does not have one term per class and subject"
+        )];
+    }
+    let mut problems = Vec::new();
+    for (i, value) in point.nll.iter().enumerate() {
+        let terms: Vec<f64> = point
+            .class_nll
+            .iter()
+            .zip(&mixture.weights)
+            .filter_map(|(row, weight)| Some(mantra_types::math::ln(*weight) - row[i]?))
+            .collect();
+        let agrees = match value {
+            None => terms.is_empty(),
+            Some(value) => {
+                let marginal = -mantra_types::math::log_sum_exp(&terms);
+                (marginal - value).abs()
+                    <= bank.checks.reconciliation_tolerance * value.abs().max(1.0)
+            }
+        };
+        if !agrees {
+            problems.push(format!(
+                "point {k}, subject {i}: the term is not its class terms marginalized at the \
+                 mixing weights"
+            ));
+        }
+    }
+    problems
 }
 
 /// What `mantra postre check` finds in a bank file.
@@ -1508,6 +1790,7 @@ pub fn check_bank(
                 )),
             }
         }
+        problems.extend(mixture_problems(bank, k, point));
     }
     if let Some(parent) = parent {
         if bank.parent.as_deref() != parent.digest.as_deref() {

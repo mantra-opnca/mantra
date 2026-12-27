@@ -615,6 +615,7 @@ pub fn prepare_individual_over(
             population: label.clone(),
             individual_parameter: String::new(),
             effect: None,
+            moves_with: Vec::new(),
             coordinate: label.clone(),
             chart: if a == b {
                 "log_cholesky_diagonal".into()

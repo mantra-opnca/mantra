@@ -46,6 +46,13 @@
         "kind": {
           "$ref": "#/$defs/AxisKind"
         },
+        "moves_with": {
+          "description": "On a population mixture (issue #367): the other classes' population parameters of the same\nindividual parameter, which this axis moves by the same step on the chart. A covariate map\nmoves the individual parameter whichever class the subject is in.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "population": {
           "description": "The parameter (a shared Omega entry: its coordinate label).",
           "type": "string"
@@ -328,6 +335,35 @@
         }
       ]
     },
+    "BankMixture": {
+      "additionalProperties": false,
+      "description": "The population mixture a bank's subject terms are marginalized over (issue #367): each term is\n`-ln sum_k w_k exp(-nll_ik)`, the weights held at the base fit.",
+      "properties": {
+        "classes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "mixture": {
+          "type": "string"
+        },
+        "weights": {
+          "description": "Each class's mixing weight, in the classes' order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "mixture",
+        "classes",
+        "weights"
+      ],
+      "type": "object"
+    },
     "BankPins": {
       "additionalProperties": false,
       "description": "What a bank is a bank of.",
@@ -370,6 +406,20 @@
       "additionalProperties": false,
       "description": "One design point and every subject's term at it.",
       "properties": {
+        "class_nll": {
+          "description": "On a population mixture, each class's own Laplace term of each subject: a row per class in\nthe bank's `mixture` order, `null` for a failed subject or a class it cannot be in.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
         "coordinates": {
           "description": "Chart coordinates, one per axis.",
           "items": {
@@ -667,6 +717,13 @@
       "additionalProperties": false,
       "description": "A subject whose conditional Hessian the audit names at a point.",
       "properties": {
+        "class": {
+          "description": "The mixture class whose conditional Hessian it is; none on a plan with no mixture.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "smallest_eigenvalue": {
           "format": "double",
           "type": [
@@ -784,6 +841,16 @@
     },
     "maturity": {
       "type": "string"
+    },
+    "mixture": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BankMixture"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "parent": {
       "description": "The parent bank's digest, for an augmented bank: its points are this bank's first points,\nunchanged.",

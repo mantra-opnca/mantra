@@ -14,8 +14,8 @@
 //! at the base fit.
 
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{evaluate_population_with_cache, SubjectModeCache};
 use mantra_exec::reduce::Accumulator;
+use mantra_fit::fitted_modes::FittedModes;
 use mantra_fit::FitResult;
 use mantra_model::{ModelPackage, RuntimePolicy};
 use mantra_types::Result;
@@ -496,13 +496,10 @@ pub fn frozen_nuisance_at(
     if !shared.is_empty() {
         plan = crate::bank::with_chart_coordinates(&plan, shared)?;
     }
-    let mut seeds = SubjectModeCache::new();
-    for subject in &fit.population_evaluation.subjects {
-        seeds.record(subject.subject.clone(), subject.eta.clone());
-    }
+    let seeds = FittedModes::of(&fit.population_evaluation, &population.subjects);
     let mut policy = policy.clone();
     policy.capture_subject_failures = true;
-    let evaluation = evaluate_population_with_cache(&plan, population, &policy, Some(&seeds))?;
+    let evaluation = crate::bank::evaluate_from_modes(&plan, population, &policy, Some(&seeds))?;
     let mut subjects: Vec<_> = population
         .subjects
         .iter()
