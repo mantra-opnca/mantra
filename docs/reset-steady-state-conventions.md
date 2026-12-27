@@ -1,8 +1,8 @@
 # Resets, steady-state dosing and dataset conventions: decision record (issue #459)
 
-Status: **proposed, 2026-12-26**. Nothing here is implemented, and nothing it describes is accepted
-by a reader yet. The four rulings the owner still has to make are listed at the end, each with a
-recommendation. Until they are made, every refusal named here stays as it is.
+Status: **decided, 2026-12-27**. The owner's four rulings are at the end. Nothing here is implemented,
+and nothing it describes is accepted by a reader yet: every refusal named here stays as it is until
+the first implementation.
 
 ## What the sources say
 
@@ -137,12 +137,11 @@ the amount. Doses are 100 mg. An implementation is held to these.
 `k = ln 2 / 12` per hour. The last row is MANTRA's present meaning, in which the infusion continues.
 Under the other meaning the amount would be zero, which is why decision 3 refuses to choose.
 
-## Rulings needed
+## Rulings (owner, 2026-12-27)
 
-1. **A reset during an infusion** (decision 3). Recommended: refuse. The alternative is a declared
-   `running_doses: continue | stop` in the profile.
-2. **`SS = 2`** (decision 8). Recommended: support it on linear systems only.
-3. **The first implementation slice.** Recommended: `EVID` 3 and 4 with `SS = 1` on the linear
-   kernels and the matrix exponential, in one issue. The nonlinear periodic solve is a second.
-4. **Named convention sets** (decision 13). Recommended: only after the first slice, because
-   `missing_tokens` and declared codes already cover the common cases.
+1. **A reset during an infusion** (decision 3): refused by name, as is one before the last repeat of
+   an `ADDL` or inside a lag.
+2. **`SS = 2`** (decision 8): accepted on linear systems only, and refused by name elsewhere.
+3. **The first implementation:** `EVID` 3 and 4 with `SS = 1` on the linear kernels, the matrix
+   exponential and nonlinear `generic_ode`, the last by the certified Newton solve of decision 10.
+4. **Named convention sets** (decision 13): only after that implementation. None is ever a default.
