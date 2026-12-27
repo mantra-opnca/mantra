@@ -24,6 +24,8 @@
 pub mod compiled;
 pub mod higher_order_steps;
 pub mod higher_order_tapes;
+#[cfg(test)]
+mod model_event_gates;
 pub mod staging;
 pub mod step_program;
 pub mod tape_program;
@@ -340,16 +342,23 @@ enum Seeds<'s, V> {
 
 impl Kernel {
     fn of(model: &ExecutableModelPlan) -> std::result::Result<Self, ProgramRefusal> {
-        match &model.kernel {
-            CompiledComponent::OneCompartmentLinear(_) => Ok(Self::OneCompartment),
-            CompiledComponent::MammillaryLinear(_) => Ok(Self::Mammillary),
-            CompiledComponent::OneCompartmentMichaelisMenten(_) => Ok(Self::MichaelisMenten),
-            CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
-                Ok(Self::ZeroOrderElimination)
-            }
-            CompiledComponent::MatrixExponential(_) => Ok(Self::MatrixExponential),
-            other => Err(ProgramRefusal::Kernel(other.kind_name())),
+        let kernel = match &model.kernel {
+            CompiledComponent::OneCompartmentLinear(_) => Self::OneCompartment,
+            CompiledComponent::MammillaryLinear(_) => Self::Mammillary,
+            CompiledComponent::OneCompartmentMichaelisMenten(_) => Self::MichaelisMenten,
+            CompiledComponent::OneCompartmentZeroOrderElimination(_) => Self::ZeroOrderElimination,
+            CompiledComponent::MatrixExponential(_) => Self::MatrixExponential,
+            other => return Err(ProgramRefusal::Kernel(other.kind_name())),
+        };
+        // Every program, compiled step and device batch asks here first. A program runs the
+        // subject's recorded stream, which holds no generated event (issue #332).
+        if !model.model_events.is_empty() {
+            return Err(ProgramRefusal::Plan(
+                "the plan's model event rules generate events the recorded stream does not hold"
+                    .into(),
+            ));
         }
+        Ok(kernel)
     }
 
     /// Whether a pass seeds this kernel from the plan's leaves.

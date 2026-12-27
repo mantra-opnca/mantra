@@ -211,7 +211,7 @@ pub trait ValueBatchBackend: Send + Sync {
     ) -> std::result::Result<Vec<ValueEnd>, String>;
 }
 
-fn problem(
+pub(crate) fn problem(
     plan: &ExecutableModelPlan,
     solver: GenericOdeSolverPolicy,
 ) -> std::result::Result<ValueProblem, ValueRefusal> {

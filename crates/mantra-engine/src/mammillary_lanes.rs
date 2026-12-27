@@ -49,6 +49,8 @@ pub(crate) fn mammillary_lane_eligible(
         || !model.series_backed_categorical_covariates.is_empty()
         || !model.has_covariate_occurred_series.is_empty()
         || dose_events::resolves_doses_at_execution(model)
+        // A rule's events are in no lowered stream: a lane would drop them (issue #332).
+        || !model.model_events.is_empty()
     {
         return false;
     }

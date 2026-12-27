@@ -98,6 +98,8 @@ pub fn refusal(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> O
         "the initial amounts read the parameters"
     } else if dose_events::resolves_doses_at_execution(model) {
         "a dose reads the parameters"
+    } else if !model.model_events.is_empty() {
+        "a model event rule's times and doses read the parameters"
     } else if !ConditionalJoint::runs_on_the_model(model) {
         "the structural model reads a covariance cell or a residual parameter"
     } else if model
