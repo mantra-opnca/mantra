@@ -21,6 +21,7 @@ members = [
   "crates/mantra-causal-er",
   "crates/mantra-postre",
   "crates/mantra-evidence",
+  "crates/mantra-averaging",
   "crates/mantra-discrimination",
   "crates/mantra-effect-discovery",
   "crates/mantra-aggregation",

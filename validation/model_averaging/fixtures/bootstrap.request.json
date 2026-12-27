@@ -1,0 +1,80 @@
+{
+  "schema_version": "mantra.model-averaging-request/v1alpha1",
+  "candidates": [
+    {
+      "id": "variable-absorption",
+      "model": {
+        "path": "variable_absorption.model.json"
+      }
+    },
+    {
+      "id": "fixed-absorption",
+      "model": {
+        "path": "fixed_absorption.model.json"
+      }
+    }
+  ],
+  "weights": {
+    "method": "bootstrap_selection",
+    "replicates": 3,
+    "criterion": "aic"
+  },
+  "target": {
+    "kind": "derived_metric",
+    "endpoint": "DV",
+    "unit": "mg/L",
+    "trajectory": {
+      "kind": "continuous_prediction",
+      "window": {
+        "start": 0.0,
+        "end": 24.0
+      },
+      "event_side": "after"
+    },
+    "metric": {
+      "id": "cmax",
+      "kind": "maximum"
+    },
+    "template": {
+      "path": "../../basic/fixtures/simple_population.events.json"
+    },
+    "scenarios": [
+      {
+        "id": "50 mg",
+        "value": 50.0,
+        "dose": 50.0
+      },
+      {
+        "id": "100 mg",
+        "value": 100.0,
+        "dose": 100.0
+      },
+      {
+        "id": "200 mg",
+        "value": 200.0,
+        "dose": 200.0
+      }
+    ],
+    "population": {
+      "kind": "population",
+      "virtual_subjects": 8
+    },
+    "statistic": {
+      "kind": "fraction",
+      "threshold": 3.0,
+      "direction": "at_least"
+    }
+  },
+  "decision": {
+    "kind": "first_scenario",
+    "threshold": 0.8,
+    "direction": "at_least"
+  },
+  "failures": {
+    "max_failed_draw_fraction": 0.7
+  },
+  "seed": 3,
+  "prespecification": {
+    "declared": false
+  }
+}

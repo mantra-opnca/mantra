@@ -97,6 +97,23 @@ pub struct ReportingLimitsReport {
     /// The operator that gives every record a reported value's information, on the same draws; its
     /// criterion at the same designs is in `operator_comparisons`.
     pub every_value_reported_operator: String,
+    /// How far the operator's mean score moves an estimate at each of those designs, in each
+    /// world. The scores of the law the records are drawn from have mean zero, so a large shift
+    /// says the operator's approximation is not that law and its information is overstated or
+    /// understated there.
+    pub score_shifts: Vec<DesignScoreShift>,
+}
+
+/// The largest score shift of one design in one world.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DesignScoreShift {
+    pub design: String,
+    pub world: String,
+    /// Absent where the design's information has no inverse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub largest: Option<mantra_information::ScoreShift>,
+    /// Whether the shift is resolved from the draws' noise and above a quarter of a standard error.
+    pub material: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

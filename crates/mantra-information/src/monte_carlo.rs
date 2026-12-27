@@ -456,6 +456,12 @@ pub struct MonteCarloScoreInformation {
     /// every search converged and every factor was the Hessian's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<crate::BlockEvaluationReport>,
+    /// The mean over replicates of the population's gradient (of the negative log-likelihood), on
+    /// the scale of `values`. It is zero in expectation for the law the records are simulated
+    /// from, so what remains is the scored objective's departure from that law (issue #51).
+    /// Computed, not serialized: a report states what it means for the estimates.
+    #[serde(skip)]
+    pub mean_gradient: Vec<f64>,
 }
 
 /// The record of a Monte Carlo score information's replicates (issue #283).
@@ -500,6 +506,7 @@ pub fn monte_carlo_score_information(
     let parameters = crate::population_conditional_nll_closure::theta_parameter_names(model);
     let dimension = parameters.len();
     let mut values = zero_matrix(dimension);
+    let mut mean_gradient = vec![0.0; dimension];
     let mut subject_draws = 0usize;
     let mut failed_subject_draws = 0usize;
     let mut blocks = crate::BlockEvaluations::default();
@@ -539,6 +546,7 @@ pub fn monte_carlo_score_information(
                         )));
                     }
                     for i in 0..dimension {
+                        mean_gradient[i] += subject.values[i];
                         for j in 0..dimension {
                             values[i][j] += subject.values[i] * subject.values[j];
                         }
@@ -608,9 +616,13 @@ pub fn monte_carlo_score_information(
             *cell *= scale;
         }
     }
+    for cell in &mut mean_gradient {
+        *cell *= scale;
+    }
     Ok(MonteCarloScoreInformation {
         parameters,
         values,
+        mean_gradient,
         samples,
         seed,
         subject_draws,
@@ -662,6 +674,7 @@ pub fn monte_carlo_occasion_score_information(
     let parameters = crate::population_conditional_nll_closure::theta_parameter_names(model);
     let dimension = parameters.len();
     let mut values = zero_matrix(dimension);
+    let mut mean_gradient = vec![0.0; dimension];
     let (mut subject_draws, mut failed_subject_draws) = (0usize, 0usize);
     let mut blocks = crate::BlockEvaluations::default();
     let mut schedules = Vec::with_capacity(population.subjects.len());
@@ -714,6 +727,7 @@ pub fn monte_carlo_occasion_score_information(
                         )));
                     }
                     for i in 0..dimension {
+                        mean_gradient[i] += subject.values[i];
                         for j in 0..dimension {
                             values[i][j] += subject.values[i] * subject.values[j];
                         }
@@ -735,9 +749,13 @@ pub fn monte_carlo_occasion_score_information(
             *cell *= scale;
         }
     }
+    for cell in &mut mean_gradient {
+        *cell *= scale;
+    }
     Ok(MonteCarloScoreInformation {
         parameters,
         values,
+        mean_gradient,
         samples,
         seed,
         subject_draws,
@@ -804,6 +822,7 @@ pub fn monte_carlo_group_score_information(
     let parameters = crate::population_conditional_nll_closure::theta_parameter_names(model);
     let dimension = parameters.len();
     let mut values = zero_matrix(dimension);
+    let mut mean_gradient = vec![0.0; dimension];
     let mut group_draws = 0usize;
     let mut failed_group_draws = 0usize;
 
@@ -863,6 +882,7 @@ pub fn monte_carlo_group_score_information(
                     }
                     for i in 0..dimension {
                         let score_i = group.conditional_gradient[i] + group.logdet_gradient[i];
+                        mean_gradient[i] += score_i;
                         for j in 0..dimension {
                             let score_j = group.conditional_gradient[j] + group.logdet_gradient[j];
                             values[i][j] += score_i * score_j;
@@ -887,9 +907,13 @@ pub fn monte_carlo_group_score_information(
             *cell *= scale;
         }
     }
+    for cell in &mut mean_gradient {
+        *cell *= scale;
+    }
     Ok(MonteCarloScoreInformation {
         parameters,
         values,
+        mean_gradient,
         samples,
         seed,
         // Each "subject" draw here is a group's own draw, not a single subject's -- see this
@@ -949,6 +973,7 @@ pub fn monte_carlo_group_chain_score_information(
         crate::group_chain_population_closure::group_chain_theta_parameter_names(model);
     let dimension = parameters.len();
     let mut values = zero_matrix(dimension);
+    let mut mean_gradient = vec![0.0; dimension];
     let mut unit_draws = 0usize;
     let mut failed_unit_draws = 0usize;
 
@@ -1004,6 +1029,7 @@ pub fn monte_carlo_group_chain_score_information(
                     }
                     for i in 0..dimension {
                         let score_i = unit.conditional_gradient[i] + unit.logdet_gradient[i];
+                        mean_gradient[i] += score_i;
                         for j in 0..dimension {
                             let score_j = unit.conditional_gradient[j] + unit.logdet_gradient[j];
                             values[i][j] += score_i * score_j;
@@ -1028,9 +1054,13 @@ pub fn monte_carlo_group_chain_score_information(
             *cell *= scale;
         }
     }
+    for cell in &mut mean_gradient {
+        *cell *= scale;
+    }
     Ok(MonteCarloScoreInformation {
         parameters,
         values,
+        mean_gradient,
         samples,
         seed,
         // Each "subject" draw here is a top-level unit's own draw, not a single subject's -- see
@@ -1106,6 +1136,7 @@ pub fn monte_carlo_group_occasion_score_information(
     let parameters = crate::population_conditional_nll_closure::theta_parameter_names(model);
     let dimension = parameters.len();
     let mut values = zero_matrix(dimension);
+    let mut mean_gradient = vec![0.0; dimension];
     let mut group_draws = 0usize;
     let mut failed_group_draws = 0usize;
 
@@ -1166,6 +1197,7 @@ pub fn monte_carlo_group_occasion_score_information(
                     }
                     for i in 0..dimension {
                         let score_i = group.conditional_gradient[i] + group.logdet_gradient[i];
+                        mean_gradient[i] += score_i;
                         for j in 0..dimension {
                             let score_j = group.conditional_gradient[j] + group.logdet_gradient[j];
                             values[i][j] += score_i * score_j;
@@ -1190,9 +1222,13 @@ pub fn monte_carlo_group_occasion_score_information(
             *cell *= scale;
         }
     }
+    for cell in &mut mean_gradient {
+        *cell *= scale;
+    }
     Ok(MonteCarloScoreInformation {
         parameters,
         values,
+        mean_gradient,
         samples,
         seed,
         // Each "subject" draw here is a group's own draw, not a single subject's -- see this

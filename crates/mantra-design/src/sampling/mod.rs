@@ -664,8 +664,8 @@ fn run_inner(
     if space.declares_limits() && !operator.under_limits() {
         return Err(MantraError::Unsupported(format!(
             "the design declares limits of quantification, and {} gives every record a reported \
-             value's information; search with laplace_expected_under_declared_limits (this \
-             operator may be a comparator, where it is named)",
+             value's information; search with laplace_expected_under_declared_limits or \
+             adaptive_gauss_hermite_expected_under_declared_limits (this operator may be a comparator, where it is named)",
             operator.name()
         )));
     }
@@ -1290,27 +1290,20 @@ fn run_inner(
     let mut comparator_predictions: Vec<(String, simest::Prediction)> = Vec::new();
     let mut operator_comparisons = Vec::new();
     // Under declared limits the same operator with every value reported is always compared.
-    let mut comparators = request.information.comparators.clone();
+    let mut comparators: Vec<Operator> = request
+        .information
+        .comparators
+        .iter()
+        .map(Operator::from_spec)
+        .collect::<Result<_>>()?;
     let mut every_value_reported = None;
-    if let OperatorSpec::LaplaceExpectedUnderDeclaredLimits {
-        form,
-        draws,
-        conditional_hessian_flag_below,
-        ..
-    } = &request.information.operator
-    {
-        let reference = OperatorSpec::LaplaceExpected {
-            form: *form,
-            draws: draws.clone(),
-            fresh_draws: None,
-            conditional_hessian_flag_below: *conditional_hessian_flag_below,
-        };
-        every_value_reported = Some(Operator::from_spec(&reference)?.name());
+    if operator.under_limits() {
+        let reference = operator.with_every_value_reported();
+        every_value_reported = Some(reference.name());
         comparators.retain(|c| *c != reference);
         comparators.insert(0, reference);
     }
-    for spec in &comparators {
-        let op = Operator::from_spec(spec)?;
+    for op in comparators {
         reads_limits(&op)?;
         let comparator_source = InformationSource::new(
             &space,
@@ -1366,7 +1359,18 @@ fn run_inner(
                 .map(|c: &OperatorComparison| c.at.clone())
                 .unwrap_or_default();
             let mut designs = Vec::new();
+            let mut score_shifts = Vec::new();
+            let coordinates = operator.labels(&plans[0]);
             for (id, point) in &at_designs {
+                for (w, world) in world_ids.iter().enumerate() {
+                    let largest = design_score_shift(&source, w, point, draws, &coordinates);
+                    score_shifts.push(report::DesignScoreShift {
+                        design: id.clone(),
+                        world: world.clone(),
+                        material: largest.as_ref().is_some_and(|s| s.is_material()),
+                        largest,
+                    });
+                }
                 let reported = problem.evaluate(point, &[], false).value;
                 let criterion_loss = values
                     .iter()
@@ -1415,6 +1419,7 @@ fn run_inner(
                     .collect(),
                 designs,
                 every_value_reported_operator,
+                score_shifts,
             })
         }
         _ => None,
@@ -1432,6 +1437,12 @@ fn run_inner(
                 form,
                 conditional_hessian_flag_below,
                 ..
+            }
+            | OperatorSpec::AdaptiveGaussHermiteExpectedUnderDeclaredLimits {
+                fresh_draws: Some(fresh),
+                form,
+                conditional_hessian_flag_below,
+                ..
             },
             Some(point),
         ) => {
@@ -1440,6 +1451,7 @@ fn run_inner(
                 draws: fresh.clone(),
                 flag_below: *conditional_hessian_flag_below,
                 under_limits: operator.under_limits(),
+                nodes: operator.nodes(),
             };
             let fresh_source = InformationSource::new(
                 &space,
@@ -1778,6 +1790,41 @@ fn analysis_prior_report(
     })
 }
 
+/// The coordinate the operator's mean score moves furthest at `point`, over all its groups;
+/// `None` where a group has no information or the total has no inverse.
+fn design_score_shift(
+    source: &InformationSource,
+    w: usize,
+    point: &DesignPoint,
+    draws: &mantra_information::LaplaceDraws,
+    labels: &[String],
+) -> Option<mantra_information::ScoreShift> {
+    let d = labels.len();
+    let mut information = vec![vec![0.0; d]; d];
+    let mut covariance = vec![vec![0.0; d]; d];
+    let mut gradient = vec![0.0; d];
+    for (g, group) in point.groups.iter().enumerate() {
+        let value = source.group_matrix(w, g, &group.times).ok()?;
+        let information::GroupMatrix::Laplace {
+            score,
+            mean_gradient,
+            ..
+        } = &value.0
+        else {
+            return None;
+        };
+        let simulated = (source.space.groups[g].subjects.len() * draws.virtual_subjects) as f64;
+        for i in 0..d {
+            gradient[i] += group.size * mean_gradient[i];
+            for j in 0..d {
+                information[i][j] += group.size * score[i][j];
+                covariance[i][j] += group.size * group.size * score[i][j] / simulated;
+            }
+        }
+    }
+    mantra_information::largest_score_shift(labels, &information, &gradient, &covariance).ok()
+}
+
 fn notes(operator: &Operator, derivative: &TimeDerivativeSpec, _labels: &[String]) -> Vec<String> {
     let mut out = vec![
         "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.".to_string(),
@@ -1786,6 +1833,7 @@ fn notes(operator: &Operator, derivative: &TimeDerivativeSpec, _labels: &[String
     match operator {
         Operator::EtaZero { .. } => out.push("The eta-zero individual FIM does not marginalize the random effects: a conditional design approximation.".into()),
         Operator::FirstOrder(_) => out.push("The first-order Fisher-Rao information is the Fisher information of the FO-linearized Gaussian marginal law, a named approximation of the Laplace marginal a fit uses.".into()),
+        Operator::Laplace { nodes: Some(n), .. } => out.push(format!("The expected information is a sample-average over virtual subjects on draws common to every candidate, each one's marginal likelihood by adaptive Gauss-Hermite quadrature at {n} nodes for each random effect.")),
         Operator::Laplace { .. } => out.push("The Laplace expected information is a sample-average over virtual subjects on draws common to every candidate; its Monte Carlo standard errors are reported with every total, and a fresh-draw re-evaluation (when declared) estimates the search's optimism.".into()),
     }
     if operator.under_limits() {
@@ -1828,12 +1876,18 @@ fn information_identity(
             draws,
             flag_below,
             under_limits,
+            nodes,
         } => (
             format!(
-                "Monte Carlo over {} virtual subjects per template subject with record-keyed draws (seed {}): E[s s^T] and E[H] of the exact laplace_nll score and observed Hessian; a draw whose prior-whitened conditional Hessian has its smallest eigenvalue below {flag_below} is a failed draw (issue #271's audit)",
-                draws.virtual_subjects, draws.seed
+                "Monte Carlo over {} virtual subjects per template subject with record-keyed draws (seed {}): E[s s^T] and E[H] of the {} score and observed Hessian; a draw whose prior-whitened conditional Hessian has its smallest eigenvalue below {flag_below} is a failed draw (issue #271's audit)",
+                draws.virtual_subjects,
+                draws.seed,
+                nodes.map_or("exact laplace_nll".to_string(), |n| format!("adaptive Gauss-Hermite ({n} nodes for each random effect)"))
             ),
-            "marginalized via the Laplace approximation per virtual subject; conditional mode differentiated exactly (implicit function theorem)".to_string(),
+            match nodes {
+                None => "marginalized via the Laplace approximation per virtual subject; conditional mode differentiated exactly (implicit function theorem)".to_string(),
+                Some(n) => format!("marginalized by adaptive Gauss-Hermite quadrature per virtual subject at {n} nodes for each random effect"),
+            },
             if *under_limits {
                 "a record of a sample with a declared lloq is reported as its value at or above \
                  the limit and as the event below it otherwise, the branch drawn with the value at \

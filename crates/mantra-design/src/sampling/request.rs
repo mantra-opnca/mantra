@@ -123,6 +123,24 @@ pub enum OperatorSpec {
         #[serde(default = "default_conditional_hessian_flag_below")]
         conditional_hessian_flag_below: f64,
     },
+    /// `laplace_expected_under_declared_limits` with each virtual subject's marginal likelihood by
+    /// adaptive Gauss-Hermite quadrature. Where a design leaves subjects whose late records are all
+    /// below the limit the Laplace score has a mean, its outer product overstates the information,
+    /// and a search is drawn to such designs (`reporting_limits` says how far); this operator costs
+    /// `nodes_per_dimension` to the power of the random effects' count for each virtual subject.
+    AdaptiveGaussHermiteExpectedUnderDeclaredLimits {
+        /// Quadrature nodes for each random effect, at least 2.
+        nodes_per_dimension: usize,
+        #[serde(default)]
+        form: LaplaceFormSpec,
+        draws: LaplaceDraws,
+        /// As `laplace_expected`'s.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fresh_draws: Option<LaplaceDraws>,
+        /// As `laplace_expected`'s.
+        #[serde(default = "default_conditional_hessian_flag_below")]
+        conditional_hessian_flag_below: f64,
+    },
     /// The Fisher-Rao information of each subject's first-order Gaussian marginal law.
     FirstOrderFisherRao {
         variant: FirstOrderInformationVariant,
@@ -436,7 +454,7 @@ pub struct SampleSpec {
     #[serde(default)]
     pub cost: f64,
     /// The assay's lower limit of quantification at this sample (issue #51): fixed, never searched,
-    /// and read only by `laplace_expected_under_declared_limits`; any other search operator refuses
+    /// and read only by the two operators under declared limits; any other search operator refuses
     /// a design that declares one, because it would give every record a reported value's
     /// information.
     #[serde(default, skip_serializing_if = "Option::is_none")]

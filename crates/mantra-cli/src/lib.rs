@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 pub mod aggregate_cli;
 pub mod attribution;
+mod average_models_cli;
 mod benchmark_fit_cli;
 pub mod build_identity;
 mod causal_er_cli;
@@ -265,6 +266,7 @@ impl Command {
             Command::NcaCheck { output, .. } => ("nca-check", output.is_none()),
             Command::CausalEr { output, .. } => ("causal-er", output.is_none()),
             Command::MieBe { output, .. } => ("mie-be", output.is_none()),
+            Command::AverageModels { output, .. } => ("average-models", output.is_none()),
             Command::DesignMieBe { output, .. } => ("design-mie-be", output.is_none()),
             Command::Classify { output, .. } => ("classify", output.is_none()),
             Command::Geometry { output, .. } => ("geometry", output.is_none()),
@@ -2173,6 +2175,29 @@ enum Command {
         /// A `mantra sir` report of the fit.
         #[arg(long)]
         sir_report: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// One target answered by a frozen set of fitted models and averaged over them (issue #322,
+    /// `docs/model-averaging.md`): declared weights, AIC-relative weights, or bootstrap selection
+    /// with every candidate refitted to every sample. The models' distributions are mixed; no
+    /// parameter, interval or decision is averaged, and no weight is a posterior model
+    /// probability. A candidate with weight and no result leaves the average incomplete.
+    AverageModels {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        /// The observed events every candidate was fitted to.
+        events: PathBuf,
+        /// The `mantra.model-averaging-request/v1alpha1`; the paths it names are read beside it.
+        request: PathBuf,
+        /// Judge every candidate and report its eligibility, weight criterion and draws; combine
+        /// and refit nothing.
+        #[arg(long)]
+        dry_run: bool,
+        /// Keeps each finished bootstrap replicate in this NDJSON file and resumes from it;
+        /// refused for another request, another input or another numerical policy.
+        #[arg(long, conflicts_with = "dry_run")]
+        checkpoint: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -8399,6 +8424,28 @@ fn run(
                 &fit,
                 &scenario,
                 uncertainty,
+                output.as_deref(),
+            )?;
+        }
+        Command::AverageModels {
+            runtime,
+            events,
+            request,
+            dry_run,
+            checkpoint,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            average_models_cli::run(
+                ctx,
+                &policy,
+                &events,
+                &request,
+                dry_run,
+                checkpoint.as_deref(),
                 output.as_deref(),
             )?;
         }

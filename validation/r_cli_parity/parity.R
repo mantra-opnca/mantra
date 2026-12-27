@@ -1311,6 +1311,15 @@ parity_cases <- function() {
       function(out) c("benchmark-fit", simple_model, simple_events,
         "validation/benchmark_fit/fixtures/actual.request.json"),
       volatile = "(seconds$|^(min|q1|median|q3|max)$|^speedup_vs_one_thread$|^parallel_efficiency$)"),
+    # Issue #322: three bootstrap replicates of two models, every candidate refitted to each.
+    case("average-models", "average-models",
+      function(out) mantra::mantra_average_models(
+        "validation/basic/fixtures/simple_population.events.json",
+        "validation/model_averaging/fixtures/bootstrap.request.json",
+        output = file.path(out, "averaging.json")),
+      function(out) c("average-models", "validation/basic/fixtures/simple_population.events.json",
+        "validation/model_averaging/fixtures/bootstrap.request.json",
+        "--output", file.path(out, "averaging.json"))),
     # Issue #237: the MIE bioequivalence report of the committed crossover fit (typical target); the
     # report records the thread count it ran on.
     case("mie-be", "mie-be",

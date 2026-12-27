@@ -591,6 +591,18 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             mantra_api::evidence::mie_be::MIE_BE_REPORT_SCHEMA,
             "MANTRA MIE bioequivalence report",
         ),
+        reg::<mantra_api::averaging::ModelAveragingRequest>(
+            Role::Input,
+            "model-averaging-request",
+            mantra_api::averaging::MODEL_AVERAGING_REQUEST_SCHEMA,
+            "MANTRA model-averaging request",
+        ),
+        reg::<mantra_api::averaging::ModelAveragingReport>(
+            Role::Output,
+            "model-averaging-report",
+            mantra_api::averaging::MODEL_AVERAGING_REPORT_SCHEMA,
+            "MANTRA model-averaging report",
+        ),
         reg::<mantra_api::design::mie_be::MieBeDesignRequest>(
             Role::Input,
             "mie-bioequivalence-design-request",

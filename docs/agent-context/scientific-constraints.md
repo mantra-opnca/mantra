@@ -188,11 +188,14 @@ replaces the metric by the expected information of the reported records: each re
 endpoint is a slot simulated as a value or as the event below the limit, and each block's joint reported
 history is scored by the `LaplaceContinuous` closure, in eight batches whose spread is the Monte Carlo
 error. The finding is lifted only there, and the report is then unqualified for a failed block, a mode
-search that stopped short or an error above the declared tolerance. A Monte Carlo metric with no limits
+search that stopped short, an error above the declared tolerance, or a mean score that moves an estimate
+materially (`largest_score_shift`: under censoring the Laplace score can be biased, and its outer product is
+then not an information). A Monte Carlo metric with no limits
 declared simulates only the records that were censored against a limit, so it is unqualified too
 (`censoring_limits_undeclared`). A limit is never inferred from the rows, never converted, and refused
 where a record contradicts it. In a sampling design a sample's `lloq` is read by
-`laplace_expected_under_declared_limits` alone; every other search operator refuses it.
+`laplace_expected_under_declared_limits` and its quadrature form
+`adaptive_gauss_hermite_expected_under_declared_limits` alone; every other search operator refuses it.
 The occasion report covers a period-level block too (Rho one more covariance tier, where it
 refused one before). `validation/group_uncertainty`, `validation/iov_uncertainty` and
 `validation/model_events/structured` are the evidence.
@@ -354,6 +357,21 @@ same kernel per uncertainty arm (each study's provider and kernel seeds derived 
 replicate, `mie_be::replicate_seed`; reused seeds once gave every study the same SIR Monte Carlo error), type-I error and power with Clopper-Pearson intervals (unconditional, or with the unqualified studies declared out of the denominator, `gates.unqualified_studies`; SIR's own failed-evaluation allowance is its request's, default 1%, or `failed_evaluations: excluded`), a named
 pre-fit identifiability screen, declared gates and a selection, resumable from an NDJSON checkpoint. No NCA
 equivalence, posterior or regulatory claim. `validation/mie_bioequivalence/` is the evidence.
+
+**Model averaging** (issue #322, `docs/model-averaging.md`, `mantra-averaging`, `mantra
+average-models`) answers one target with every model of a frozen set.
+- `fixed`, `aic_relative` and `bootstrap_selection` weights are three procedures. No weight or
+  selection frequency is called a posterior model probability, and an interval at given weights is
+  said to be conditional on them. Bootstrap selection refuses recorded parameter uncertainty, which
+  its refits already carry.
+- AIC weights need one named objective, one likelihood treatment and the same records: each fit's
+  objective is evaluated again on the command's events, and one that does not come back is refused.
+- Each model runs its own plan with its own effects. The models' distributions are mixed; no
+  parameter, quantile, interval or decision is averaged.
+- A candidate with weight and no result leaves the average `incomplete`. Renormalizing the
+  survivors is a declared exploratory result, never qualified, its decision indeterminate.
+- Draws and replicates are keyed by candidate, draw and virtual subject; results are bitwise
+  thread-invariant.
 
 **Aggregate contributions derived from an individual model** (issue #207, research,
 `docs/aggregate-integration.md`, `mantra-aggregation`, `mantra aggregate`): an arm's reported means

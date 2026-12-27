@@ -1555,6 +1555,17 @@
             "null"
           ]
         },
+        "largest_score_shift": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScoreShift"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How far the mean of the simulated `LaplaceContinuous` scores moves the estimate it moves\nmost. The scores of the law the records are simulated from have mean zero; where these have\nnot, their outer product is not the information. Absent where it has no inverse."
+        },
         "scored_blocks": {
           "description": "Simulated and scored blocks (subjects, groups or group trees), and how many had no score.",
           "format": "uint",
@@ -2956,6 +2967,31 @@
       "required": [
         "estimate",
         "quantiles"
+      ],
+      "type": "object"
+    },
+    "ScoreShift": {
+      "additionalProperties": false,
+      "description": "How far the scored objective's mean score moves one coordinate's estimate from the parameters\nthe records are simulated at: `(M^-1 E[s])_i / sqrt((M^-1)_ii)`, zero where the objective is the\nsimulated law's own likelihood.",
+      "properties": {
+        "coordinate": {
+          "type": "string"
+        },
+        "monte_carlo_error": {
+          "description": "Its Monte Carlo standard error, on the same scale.",
+          "format": "double",
+          "type": "number"
+        },
+        "standard_errors": {
+          "description": "The shift, in standard errors of the estimate.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coordinate",
+        "standard_errors",
+        "monte_carlo_error"
       ],
       "type": "object"
     },

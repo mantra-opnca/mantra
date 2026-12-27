@@ -487,6 +487,45 @@ fn a_design_under_declared_limits_reports_what_they_take() {
     }
 }
 
+/// The quadrature operator carries its own name, is compared with itself with every value reported,
+/// and says at each design how far its scores' mean moves an estimate.
+#[test]
+fn a_design_under_limits_by_quadrature_is_named_and_measured() {
+    let quadrature = |nodes: usize| {
+        let mut operator = under_limits(64);
+        operator["kind"] = json!("adaptive_gauss_hermite_expected_under_declared_limits");
+        operator["nodes_per_dimension"] = json!(nodes);
+        operator
+    };
+    let shift = |operator| {
+        let report = run(with_limits(request(operator), 2.5, &["s3", "s4"])).unwrap();
+        let limits = report.reporting_limits.unwrap();
+        assert_eq!(limits.score_shifts[0].design, "baseline");
+        (
+            report.information.operator,
+            limits.every_value_reported_operator,
+            limits.score_shifts[0].largest.clone().unwrap(),
+        )
+    };
+    let (name, every, by_nodes) = shift(quadrature(5));
+    assert_eq!(
+        name,
+        "adaptive_gauss_hermite_expected_information_under_declared_limits/score_outer_product"
+    );
+    assert_eq!(
+        every,
+        "adaptive_gauss_hermite_expected_information/score_outer_product"
+    );
+    let (_, _, laplace) = shift(under_limits(64));
+    assert_ne!(by_nodes, laplace);
+    assert!(by_nodes.monte_carlo_error > 0.0);
+    refused(
+        with_limits(request(quadrature(1)), 2.5, &["s4"]),
+        "at least 2",
+    );
+    refused(request(quadrature(3)), "needs a sample with a declared");
+}
+
 /// A simulated study reports each limited sample as it was drawn: its value at or above the limit,
 /// the event below it otherwise. A limit no value falls below gives the study without one, bit for
 /// bit, jittered times included; a study whose every limited record stayed the template's event

@@ -3276,6 +3276,52 @@
         },
         {
           "additionalProperties": false,
+          "description": "`laplace_expected_under_declared_limits` with each virtual subject's marginal likelihood by\nadaptive Gauss-Hermite quadrature. Where a design leaves subjects whose late records are all\nbelow the limit the Laplace score has a mean, its outer product overstates the information,\nand a search is drawn to such designs (`reporting_limits` says how far); this operator costs\n`nodes_per_dimension` to the power of the random effects' count for each virtual subject.",
+          "properties": {
+            "conditional_hessian_flag_below": {
+              "default": 0.3,
+              "description": "As `laplace_expected`'s.",
+              "format": "double",
+              "type": "number"
+            },
+            "draws": {
+              "$ref": "#/$defs/LaplaceDraws"
+            },
+            "form": {
+              "$ref": "#/$defs/LaplaceFormSpec",
+              "default": "score_outer_product"
+            },
+            "fresh_draws": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LaplaceDraws"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "As `laplace_expected`'s."
+            },
+            "kind": {
+              "const": "adaptive_gauss_hermite_expected_under_declared_limits",
+              "type": "string"
+            },
+            "nodes_per_dimension": {
+              "description": "Quadrature nodes for each random effect, at least 2.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "nodes_per_dimension",
+            "draws"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "The Fisher-Rao information of each subject's first-order Gaussian marginal law.",
           "properties": {
             "kind": {
@@ -5017,7 +5063,7 @@
               "type": "null"
             }
           ],
-          "description": "The assay's lower limit of quantification at this sample (issue #51): fixed, never searched,\nand read only by `laplace_expected_under_declared_limits`; any other search operator refuses\na design that declares one, because it would give every record a reported value's\ninformation."
+          "description": "The assay's lower limit of quantification at this sample (issue #51): fixed, never searched,\nand read only by the two operators under declared limits; any other search operator refuses\na design that declares one, because it would give every record a reported value's\ninformation."
         },
         "role": {
           "$ref": "#/$defs/SampleRole",

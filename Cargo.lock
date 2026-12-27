@@ -1947,6 +1947,7 @@ version = "0.1.0"
 dependencies = [
  "mantra-aggregation",
  "mantra-authoring",
+ "mantra-averaging",
  "mantra-benchmark",
  "mantra-causal-er",
  "mantra-data",
@@ -1986,6 +1987,26 @@ dependencies = [
  "mantra-exec",
  "mantra-manifolds",
  "mantra-model",
+ "mantra-types",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mantra-averaging"
+version = "0.1.0"
+dependencies = [
+ "mantra-data",
+ "mantra-discrimination",
+ "mantra-engine",
+ "mantra-evidence",
+ "mantra-exec",
+ "mantra-fit",
+ "mantra-interop",
+ "mantra-model",
+ "mantra-project",
+ "mantra-reference",
  "mantra-types",
  "schemars",
  "serde",

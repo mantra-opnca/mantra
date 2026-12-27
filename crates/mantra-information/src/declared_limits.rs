@@ -25,6 +25,12 @@
 //! * [`monte_carlo_information_under_limits`]: the score outer product of any latent structure's
 //!   `LaplaceContinuous` closure, in independent batches, which is what a fit's uncertainty
 //!   report reads.
+//!
+//! Both score simulated records by an approximation of their law, and censoring is where the
+//! Laplace one can fail: a subject whose late records are all below the limit has a one-sided
+//! conditional law. The scores then have a mean, which the true law's have not, and their outer
+//! product is no longer the information. [`largest_score_shift`] says how far that mean moves the
+//! estimates, in their own standard errors.
 
 use std::collections::BTreeMap;
 
@@ -37,7 +43,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::laplace_expected::{
-    laplace_expected_information_with_rule, FlaggedDraws, LaplaceDraws, LaplaceExpectedInformation,
+    expected_information_by_quadrature, FlaggedDraws, LaplaceDraws, LaplaceExpectedInformation,
     LaplaceInformationForm,
 };
 use crate::{BlockEvaluations, MonteCarloScoreInformation};
@@ -46,6 +52,62 @@ use crate::{BlockEvaluations, MonteCarloScoreInformation};
 /// limits; `laplace_expected_information` is the same operator where every value is reported.
 pub const LAPLACE_EXPECTED_UNDER_LIMITS: &str =
     "laplace_expected_information_under_declared_limits";
+
+/// The same expectation by adaptive Gauss-Hermite quadrature.
+pub const QUADRATURE_EXPECTED_UNDER_LIMITS: &str =
+    "adaptive_gauss_hermite_expected_information_under_declared_limits";
+
+/// The shift of an estimate, in its standard errors, above which an information built from a biased
+/// score is not qualified: at a quarter, a nominal 95% interval covers about 94%.
+pub const SCORE_SHIFT_LIMIT: f64 = 0.25;
+
+/// How far the scored objective's mean score moves one coordinate's estimate from the parameters
+/// the records are simulated at: `(M^-1 E[s])_i / sqrt((M^-1)_ii)`, zero where the objective is the
+/// simulated law's own likelihood.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ScoreShift {
+    pub coordinate: String,
+    /// The shift, in standard errors of the estimate.
+    pub standard_errors: f64,
+    /// Its Monte Carlo standard error, on the same scale.
+    pub monte_carlo_error: f64,
+}
+
+impl ScoreShift {
+    /// Whether the shift is above [`SCORE_SHIFT_LIMIT`] and resolved from the draws' own noise.
+    pub fn is_material(&self) -> bool {
+        self.standard_errors.abs() > SCORE_SHIFT_LIMIT
+            && self.standard_errors.abs() > 4.0 * self.monte_carlo_error
+    }
+}
+
+/// The coordinate whose estimate the mean score moves furthest. `mean_gradient` is the mean of the
+/// gradient of the *negative* log-likelihood, and `covariance` the covariance of that mean over
+/// the draws. An error where `information` has no Cholesky factor.
+pub fn largest_score_shift(
+    parameters: &[String],
+    information: &[Vec<f64>],
+    mean_gradient: &[f64],
+    covariance: &[Vec<f64>],
+) -> Result<ScoreShift> {
+    let inverse = mantra_engine::prior_whitening::inverse_from_cholesky(&mantra_model::cholesky(
+        information,
+    )?)?;
+    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
+    (0..parameters.len())
+        .map(|i| {
+            let row = &inverse[i];
+            let moved: Vec<f64> = covariance.iter().map(|c| dot(c, row)).collect();
+            ScoreShift {
+                coordinate: parameters[i].clone(),
+                standard_errors: -dot(row, mean_gradient) / row[i].sqrt(),
+                monte_carlo_error: (dot(row, &moved) / row[i]).sqrt(),
+            }
+        })
+        .max_by(|a, b| a.standard_errors.abs().total_cmp(&b.standard_errors.abs()))
+        .ok_or_else(|| MantraError::Validation("an information with no coordinate".into()))
+}
 
 /// Independent batches a fit report's Monte Carlo information is split into; their spread is its
 /// Monte Carlo error.
@@ -282,7 +344,8 @@ fn every_value_reported(template: &SegmentedPopulation) -> SegmentedPopulation {
 }
 
 /// The Laplace expected information of `template`, a template from [`with_declared_limits`], and
-/// its every-value-reported reference on the same record-keyed draws.
+/// its every-value-reported reference on the same record-keyed draws. With `nodes_per_dimension`
+/// both are the adaptive Gauss-Hermite likelihood's, under that operator's own name.
 #[allow(clippy::too_many_arguments)]
 pub fn laplace_expected_information_under_limits(
     model: &ExecutableModelPlan,
@@ -292,9 +355,10 @@ pub fn laplace_expected_information_under_limits(
     flagged_draws: FlaggedDraws,
     policy: &RuntimePolicy,
     form: LaplaceInformationForm,
+    nodes_per_dimension: Option<usize>,
 ) -> Result<LaplaceInformationUnderLimits> {
     let evaluate = |population: &SegmentedPopulation| {
-        laplace_expected_information_with_rule(
+        expected_information_by_quadrature(
             model,
             population,
             draws,
@@ -302,6 +366,7 @@ pub fn laplace_expected_information_under_limits(
             flagged_draws,
             policy,
             form,
+            nodes_per_dimension,
         )
     };
     let mut reported = evaluate(template)?;
@@ -311,7 +376,12 @@ pub fn laplace_expected_information_under_limits(
         reported.expectation
     );
     Ok(LaplaceInformationUnderLimits {
-        operator: LAPLACE_EXPECTED_UNDER_LIMITS.into(),
+        operator: if nodes_per_dimension.is_some() {
+            QUADRATURE_EXPECTED_UNDER_LIMITS
+        } else {
+            LAPLACE_EXPECTED_UNDER_LIMITS
+        }
+        .into(),
         reported,
         every_value_reported: evaluate(&every_value_reported(template))?,
         below_limit: expected_below_limit(model, template, draws, policy)?,
@@ -500,6 +570,9 @@ pub fn monte_carlo_information_under_limits(
             Some(total) => {
                 total.subject_draws += one.subject_draws;
                 total.failed_subject_draws += one.failed_subject_draws;
+                for (cell, value) in total.mean_gradient.iter_mut().zip(&one.mean_gradient) {
+                    *cell += value;
+                }
                 for (row, other) in total.values.iter_mut().zip(&one.values) {
                     for (cell, value) in row.iter_mut().zip(other) {
                         *cell += value;
@@ -509,7 +582,12 @@ pub fn monte_carlo_information_under_limits(
         }
     }
     let mut information = total.expect("at least one batch");
-    for cell in information.values.iter_mut().flatten() {
+    for cell in information
+        .values
+        .iter_mut()
+        .flatten()
+        .chain(&mut information.mean_gradient)
+    {
         *cell /= LIMIT_INFORMATION_BATCHES as f64;
     }
     information.samples = samples;
@@ -530,6 +608,24 @@ pub fn monte_carlo_information_under_limits(
 }
 
 impl BatchedScoreInformation {
+    /// [`largest_score_shift`] of the simulated scores: the population score's covariance over one
+    /// replicate is the information itself.
+    pub fn largest_score_shift(&self) -> Result<ScoreShift> {
+        let information = &self.information;
+        let replicates = information.samples as f64;
+        let covariance: Vec<Vec<f64>> = information
+            .values
+            .iter()
+            .map(|row| row.iter().map(|v| v / replicates).collect())
+            .collect();
+        largest_score_shift(
+            &information.parameters,
+            &information.values,
+            &information.mean_gradient,
+            &covariance,
+        )
+    }
+
     /// The Monte Carlo relative standard error of each coordinate's standard error
     /// `sqrt((M^-1)_ii)`, by the delta method over the batches: a batch's estimate `M_k` moves the
     /// variance by `-(M^-1 (M_k - M) M^-1)_ii`. An error where `M` has no Cholesky factor.

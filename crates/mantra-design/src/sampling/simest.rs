@@ -500,10 +500,11 @@ pub(crate) fn simulate_and_estimate(
                             } => *value = y,
                             // A slot under a declared limit (issue #51) is reported as its value,
                             // or stays the event below the limit it carries.
-                            event if state == PredictionRecordState::Observed => {
-                                *event = EventKind::Observation { value: y }
+                            event => {
+                                if state == PredictionRecordState::Observed {
+                                    *event = EventKind::Observation { value: y };
+                                }
                             }
-                            _ => {}
                         }
                     }
                 }

@@ -114,6 +114,9 @@ Analysis requests and research capabilities:
   over item endpoints; exact laws, never the plug-in `g(E[s])`; read by metrics, VPCs, decisions.
 - **Model-integrated-evidence bioequivalence** (#237, `docs/mie-bioequivalence.md`, `mantra mie-be`,
   `mantra design-mie-be`).
+- **Model averaging** (#322, `docs/model-averaging.md`, `mantra average-models`): one target from a
+  frozen set of fits, mixed under fixed, AIC-relative or bootstrap-selection weights; never averages
+  parameters, intervals or decisions.
 - **Aggregate contributions** (#207, research, `docs/aggregate-integration.md`, `mantra aggregate`):
   `AggregateMomentGaussianNestedQuadrature`, never a marginal likelihood.
 - **Sparse-library effect proposals** (#227, research, `docs/effect-discovery.md`,
@@ -267,6 +270,7 @@ crates/
   mantra-causal-er         causal exposure-response by the parametric g-formula (#281)
   mantra-postre            likelihood-surface covariate identification, draw bank (#318, docs/postre.md)
   mantra-evidence          model-integrated-evidence bioequivalence (#237)
+  mantra-averaging         model averaging over a frozen set of fitted models (#322)
   mantra-effect-discovery  sparse-library effect proposals (#227, research)
   mantra-aggregation       aggregate contributions from an individual model (#207, research)
   mantra-discrimination    calibrated discrimination of a model pair (#238, research)

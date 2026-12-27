@@ -52,6 +52,11 @@ information. A plan whose subjects are coupled (group-level random effects) is r
   reports only above a sample's declared `lloq`. The expected fraction below the limit and the loss
   against every value reported are in the report's `reporting_limits`
   ([`observation-limits.md`](observation-limits.md)).
+* **`adaptive_gauss_hermite_expected_under_declared_limits`** (issue #51): the same expectation with
+  each virtual subject's marginal likelihood by quadrature at a declared `nodes_per_dimension`.
+  Under a limit the Laplace scores can have a mean, and a search is drawn to the designs where their
+  outer product overstates the information; `reporting_limits.score_shifts` measures it
+  ([observation-limits.md](observation-limits.md), "What it approximates").
 * **`first_order_fisher_rao`** (`full` or `block_diagonal`, named separately): the Fisher information
   of the Gaussian law the first-order linearization gives the observations,
   `N(f(theta, 0), J Omega J^T + diag Var(y))`, over the fixed effects, residual scales and the

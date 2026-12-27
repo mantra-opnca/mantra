@@ -12,8 +12,9 @@ use std::collections::BTreeMap;
 
 use mantra_data::compile_event_document;
 use mantra_information::{
-    first_order_fisher_rao_information, information_totals, laplace_expected_information,
-    FirstOrderInformationVariant, InformationKind, LaplaceDraws,
+    first_order_fisher_rao_information, information_totals,
+    laplace_expected::expected_information_by_quadrature, FirstOrderInformationVariant,
+    FlaggedDraws, InformationKind, LaplaceDraws, LaplaceInformationForm,
 };
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -31,6 +32,8 @@ pub(crate) enum GroupMatrix {
         hessian: Vec<Vec<f64>>,
         score_se: Vec<Vec<f64>>,
         hessian_se: Vec<Vec<f64>>,
+        /// The mean gradient, zero in expectation for the simulated law's own likelihood.
+        mean_gradient: Vec<f64>,
     },
 }
 
@@ -56,6 +59,7 @@ impl GroupMatrix {
                     hessian,
                     score_se,
                     hessian_se,
+                    mean_gradient,
                 },
                 None,
             ) => {
@@ -65,6 +69,7 @@ impl GroupMatrix {
                     // Standard errors add in quadrature across independent groups.
                     score_se: scaled(&square(score_se), factor * factor),
                     hessian_se: scaled(&square(hessian_se), factor * factor),
+                    mean_gradient: mean_gradient.iter().map(|v| v * factor).collect(),
                 })
             }
             (GroupMatrix::Single(m), Some(GroupMatrix::Single(acc))) => add(acc, m, factor),
@@ -74,14 +79,19 @@ impl GroupMatrix {
                     hessian,
                     score_se,
                     hessian_se,
+                    mean_gradient,
                 },
                 Some(GroupMatrix::Laplace {
                     score: s,
                     hessian: h,
                     score_se: sse,
                     hessian_se: hse,
+                    mean_gradient: total,
                 }),
             ) => {
+                for (x, y) in total.iter_mut().zip(mean_gradient) {
+                    *x += factor * y;
+                }
                 add(s, score, factor);
                 add(h, hessian, factor);
                 add(sse, &square(score_se), factor * factor);
@@ -115,6 +125,8 @@ pub(crate) enum Operator {
         flag_below: f64,
         /// Records are reported under the samples' declared limits (issue #51).
         under_limits: bool,
+        /// Adaptive Gauss-Hermite nodes for each random effect; absent for the Laplace closure.
+        nodes: Option<usize>,
     },
     FirstOrder(FirstOrderInformationVariant),
     EtaZero {
@@ -142,7 +154,25 @@ impl Operator {
                 draws,
                 conditional_hessian_flag_below,
                 ..
+            }
+            | OperatorSpec::AdaptiveGaussHermiteExpectedUnderDeclaredLimits {
+                form,
+                draws,
+                conditional_hessian_flag_below,
+                ..
             } => {
+                let nodes = match spec {
+                    OperatorSpec::AdaptiveGaussHermiteExpectedUnderDeclaredLimits {
+                        nodes_per_dimension,
+                        ..
+                    } => Some(*nodes_per_dimension),
+                    _ => None,
+                };
+                if nodes.is_some_and(|n| n < 2) {
+                    return Err(MantraError::Validation(
+                        "nodes_per_dimension must be at least 2".into(),
+                    ));
+                }
                 if draws.virtual_subjects < 2 {
                     return Err(MantraError::Validation(
                         "laplace_expected needs at least two virtual subjects".into(),
@@ -152,10 +182,8 @@ impl Operator {
                     form: *form,
                     draws: draws.clone(),
                     flag_below: *conditional_hessian_flag_below,
-                    under_limits: matches!(
-                        spec,
-                        OperatorSpec::LaplaceExpectedUnderDeclaredLimits { .. }
-                    ),
+                    under_limits: !matches!(spec, OperatorSpec::LaplaceExpected { .. }),
+                    nodes,
                 }
             }
             OperatorSpec::FirstOrderFisherRao { variant } => Self::FirstOrder(*variant),
@@ -173,13 +201,17 @@ impl Operator {
     pub fn name(&self) -> String {
         match self {
             Self::Laplace {
-                form, under_limits, ..
+                form,
+                under_limits,
+                nodes,
+                ..
             } => format!(
                 "{}/{}",
-                if *under_limits {
-                    mantra_information::LAPLACE_EXPECTED_UNDER_LIMITS
-                } else {
-                    "laplace_expected_information"
+                match (under_limits, nodes) {
+                    (true, None) => mantra_information::LAPLACE_EXPECTED_UNDER_LIMITS,
+                    (true, Some(_)) => mantra_information::QUADRATURE_EXPECTED_UNDER_LIMITS,
+                    (false, None) => "laplace_expected_information",
+                    (false, Some(_)) => "adaptive_gauss_hermite_expected_information",
                 },
                 match form {
                     LaplaceFormSpec::ScoreOuterProduct => "score_outer_product",
@@ -205,6 +237,23 @@ impl Operator {
                 names
             }
         }
+    }
+
+    /// The quadrature nodes for each random effect, where the operator integrates by them.
+    pub fn nodes(&self) -> Option<usize> {
+        match self {
+            Self::Laplace { nodes, .. } => *nodes,
+            _ => None,
+        }
+    }
+
+    /// The same operator with every value reported.
+    pub fn with_every_value_reported(&self) -> Self {
+        let mut out = self.clone();
+        if let Self::Laplace { under_limits, .. } = &mut out {
+            *under_limits = false;
+        }
+        out
     }
 
     /// Whether this operator reads the samples' declared limits.
@@ -355,14 +404,20 @@ impl<'a> InformationSource<'a> {
                 )
             }
             Operator::Laplace {
-                draws, flag_below, ..
+                draws,
+                flag_below,
+                nodes,
+                ..
             } => {
-                let info = laplace_expected_information(
+                let info = expected_information_by_quadrature(
                     plan,
                     &population,
                     draws,
                     *flag_below,
+                    FlaggedDraws::Fail,
                     self.policy,
+                    LaplaceInformationForm::ExpectedObservedHessian,
+                    *nodes,
                 )?;
                 let failures: Vec<String> = info
                     .failures
@@ -377,20 +432,27 @@ impl<'a> InformationSource<'a> {
                     info.hessian,
                     info.score_standard_error,
                     info.hessian_standard_error,
+                    info.mean_score,
                 ) {
-                    (Some(s), Some(h), Some(sse), Some(hse)) => (
+                    (Some(s), Some(h), Some(sse), Some(hse), Some(gradient)) => (
                         GroupMatrix::Laplace {
                             score: mean(s),
                             hessian: mean(h),
                             score_se: mean(sse),
                             hessian_se: mean(hse),
+                            mean_gradient: gradient.into_iter().map(|v| v / count).collect(),
                         },
                         failures,
                     ),
                     _ => {
                         return Err(MantraError::Numerical(format!(
-                            "the Laplace expected information of group {} has {} draws without a \
+                            "the {} expected information of group {} has {} draws without a \
                              score: {}",
+                            if nodes.is_some() {
+                                "adaptive Gauss-Hermite"
+                            } else {
+                                "Laplace"
+                            },
                             self.space.groups[g].id,
                             failures.len(),
                             failures.join("; ")

@@ -170,6 +170,7 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
     ),
     ("causal-er-request", &[("causal-er", "request")]),
     ("mie-bioequivalence-request", &[("mie-be", "request")]),
+    ("model-averaging-request", &[("average-models", "request")]),
     ("fit-benchmark-request", &[("benchmark-fit", "request")]),
     (
         "parameter-uncertainty-request",
@@ -586,6 +587,7 @@ pub(crate) fn attach(entry: &mut Entry) {
         "plot-theme" => plot_theme(entry),
         "plotset" => plotset(entry),
         "mie-bioequivalence-request" => mie_bioequivalence(entry),
+        "model-averaging-request" => model_averaging(entry),
         "population-prior" => population_prior(entry),
         "transform-operations" => transform_operations(entry),
         _ => {}
@@ -1225,6 +1227,23 @@ fn plotset(entry: &mut Entry) {
 fn mie_bioequivalence(entry: &mut Entry) {
     entry.owner.standalone = Some(Box::new(|value| {
         match serde_json::from_value::<mantra_api::evidence::mie_be::MieBeRequest>(value.clone()) {
+            Ok(request) => match request.validate() {
+                Ok(()) => Vec::new(),
+                Err(e) => vec![owner_message(
+                    "request_invalid",
+                    Layer::Standalone,
+                    &e.to_string(),
+                )],
+            },
+            Err(_) => Vec::new(),
+        }
+    }));
+}
+
+fn model_averaging(entry: &mut Entry) {
+    entry.owner.standalone = Some(Box::new(|value| {
+        match serde_json::from_value::<mantra_api::averaging::ModelAveragingRequest>(value.clone())
+        {
             Ok(request) => match request.validate() {
                 Ok(()) => Vec::new(),
                 Err(e) => vec![owner_message(

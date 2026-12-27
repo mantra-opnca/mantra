@@ -184,10 +184,11 @@ pub mod louis;
 pub mod monte_carlo;
 pub mod prior_moment_gaussian;
 pub use declared_limits::{
-    expected_below_limit, laplace_expected_information_under_limits,
+    expected_below_limit, laplace_expected_information_under_limits, largest_score_shift,
     monte_carlo_information_under_limits, resolve_limits, with_declared_limits,
     BatchedScoreInformation, ExpectedBelowLimit, LaplaceInformationUnderLimits, ObservationLimit,
-    ResolvedLimits, LAPLACE_EXPECTED_UNDER_LIMITS, LIMIT_INFORMATION_BATCHES,
+    ResolvedLimits, ScoreShift, LAPLACE_EXPECTED_UNDER_LIMITS, LIMIT_INFORMATION_BATCHES,
+    QUADRATURE_EXPECTED_UNDER_LIMITS, SCORE_SHIFT_LIMIT,
 };
 pub use first_order_gaussian::{
     first_order_gaussian_declaration, first_order_gaussian_evaluation, first_order_gaussian_layout,

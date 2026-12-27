@@ -923,6 +923,94 @@
       }
     },
     {
+      "key": "nyberg2024",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Bjugård Nyberg",
+          "given": "Henrik"
+        },
+        {
+          "family": "Chen",
+          "given": "Xiaomei"
+        },
+        {
+          "family": "Donnelly",
+          "given": "Mark"
+        },
+        {
+          "family": "Fang",
+          "given": "Lanyan"
+        },
+        {
+          "family": "Zhao",
+          "given": "Liang"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        },
+        {
+          "family": "Hooker",
+          "given": "Andrew C."
+        }
+      ],
+      "title": "Evaluation of model‐integrated evidence approaches for pharmacokinetic bioequivalence studies using model averaging methods",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2024,
+      "volume": "13",
+      "issue": "10",
+      "pages": "1748-1761",
+      "doi": "10.1002/psp4.13217",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11494900/"
+        }
+      }
+    },
+    {
+      "key": "aoki2017",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Aoki",
+          "given": "Yasunori"
+        },
+        {
+          "family": "Röshammar",
+          "given": "Daniel"
+        },
+        {
+          "family": "Hamrén",
+          "given": "Bengt"
+        },
+        {
+          "family": "Hooker",
+          "given": "Andrew C."
+        }
+      ],
+      "title": "Model selection and averaging of nonlinear mixed-effect models for robust phase III dose selection",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2017,
+      "volume": "44",
+      "issue": "6",
+      "pages": "581-597",
+      "doi": "10.1007/s10928-017-9550-0",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5686275/"
+        }
+      }
+    },
+    {
       "key": "clopper1934",
       "type": "article",
       "authors": [

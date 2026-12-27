@@ -1511,6 +1511,38 @@
       ],
       "type": "object"
     },
+    "DesignScoreShift": {
+      "description": "The largest score shift of one design in one world.",
+      "properties": {
+        "design": {
+          "type": "string"
+        },
+        "largest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScoreShift"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Absent where the design's information has no inverse."
+        },
+        "material": {
+          "description": "Whether the shift is resolved from the draws' noise and above a quarter of a standard error.",
+          "type": "boolean"
+        },
+        "world": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "design",
+        "world",
+        "material"
+      ],
+      "type": "object"
+    },
     "DesignSimulation": {
       "properties": {
         "criterion": {
@@ -7102,13 +7134,21 @@
             "$ref": "#/$defs/LimitedSample"
           },
           "type": "array"
+        },
+        "score_shifts": {
+          "description": "How far the operator's mean score moves an estimate at each of those designs, in each\nworld. The scores of the law the records are drawn from have mean zero, so a large shift\nsays the operator's approximation is not that law and its information is overstated or\nunderstated there.",
+          "items": {
+            "$ref": "#/$defs/DesignScoreShift"
+          },
+          "type": "array"
         }
       },
       "required": [
         "rule",
         "samples",
         "designs",
-        "every_value_reported_operator"
+        "every_value_reported_operator",
+        "score_shifts"
       ],
       "type": "object"
     },
@@ -8170,6 +8210,31 @@
           "type": "object"
         }
       ]
+    },
+    "ScoreShift": {
+      "additionalProperties": false,
+      "description": "How far the scored objective's mean score moves one coordinate's estimate from the parameters\nthe records are simulated at: `(M^-1 E[s])_i / sqrt((M^-1)_ii)`, zero where the objective is the\nsimulated law's own likelihood.",
+      "properties": {
+        "coordinate": {
+          "type": "string"
+        },
+        "monte_carlo_error": {
+          "description": "Its Monte Carlo standard error, on the same scale.",
+          "format": "double",
+          "type": "number"
+        },
+        "standard_errors": {
+          "description": "The shift, in standard errors of the estimate.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coordinate",
+        "standard_errors",
+        "monte_carlo_error"
+      ],
+      "type": "object"
     },
     "SearchReport": {
       "properties": {

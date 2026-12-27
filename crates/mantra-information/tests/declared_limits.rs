@@ -3,9 +3,10 @@
 
 use mantra_data::{compile_events, load_event_document, EventKind, SegmentedPopulation};
 use mantra_information::{
-    expected_below_limit, laplace_expected_information_under_limits,
+    expected_below_limit, laplace_expected_information_under_limits, largest_score_shift,
     monte_carlo_information_under_limits, resolve_limits, with_declared_limits, FlaggedDraws,
     LaplaceDraws, LaplaceInformationForm, LaplaceInformationUnderLimits, ObservationLimit,
+    QUADRATURE_EXPECTED_UNDER_LIMITS,
 };
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 use mantra_reference::frem_geometry::Jet2;
@@ -130,6 +131,16 @@ impl Line {
     }
 
     fn production(&self, times: &[f64], lloq: f64, draws: usize) -> LaplaceInformationUnderLimits {
+        self.by_rule(times, lloq, draws, None)
+    }
+
+    fn by_rule(
+        &self,
+        times: &[f64],
+        lloq: f64,
+        draws: usize,
+        nodes: Option<usize>,
+    ) -> LaplaceInformationUnderLimits {
         let plan = self.plan();
         laplace_expected_information_under_limits(
             &plan,
@@ -143,6 +154,7 @@ impl Line {
             FlaggedDraws::Fail,
             &RuntimePolicy::default(),
             LaplaceInformationForm::ScoreOuterProduct,
+            nodes,
         )
         .unwrap()
     }
@@ -296,7 +308,7 @@ fn estimates_do_not_depend_on_the_thread_count() {
         seed: 3,
         run_id: None,
     };
-    let at = |threads| {
+    let at = |threads, nodes| {
         let policy = RuntimePolicy {
             num_threads: Some(threads),
             ..RuntimePolicy::default()
@@ -309,6 +321,7 @@ fn estimates_do_not_depend_on_the_thread_count() {
             FlaggedDraws::Fail,
             &policy,
             LaplaceInformationForm::ExpectedObservedHessian,
+            nodes,
         )
         .unwrap();
         (
@@ -319,9 +332,11 @@ fn estimates_do_not_depend_on_the_thread_count() {
                 .batches,
         )
     };
-    let one = at(1);
-    assert_eq!(one, at(2));
-    assert_eq!(one, at(8));
+    for nodes in [None, Some(5)] {
+        let one = at(1, nodes);
+        assert_eq!(one, at(2, nodes));
+        assert_eq!(one, at(8, nodes));
+    }
 }
 
 /// A limit is a declaration that the records are held to, never one read off them.
@@ -389,4 +404,105 @@ fn a_limit_that_is_not_the_records_rule_is_refused_by_name() {
     };
     let below = expected_below_limit(&plan, &template, &draws, &RuntimePolicy::default()).unwrap();
     assert!(below.iter().all(|row| row.records == 1), "{below:?}");
+}
+
+/// One precise record, half of them below the limit: what is known of a censored subject's effect is
+/// one-sided, and the Laplace scores have a mean. Their outer product overstates the information
+/// about the level by a quarter; quadrature gives it.
+#[test]
+fn quadrature_gives_the_information_a_one_sided_history_has() {
+    let line = Line { sigma: 0.2, ..LINE };
+    let (times, limit) = (&TIMES[..1], line.a + line.b);
+    let exact = line.exact(times, Some(limit)).information[0][0];
+    let at = |nodes| {
+        let found = line.by_rule(times, limit, 20_000, nodes);
+        let mean = &found.reported.mean_score.as_ref().unwrap()[0];
+        let error = &found.reported.mean_score_standard_error.as_ref().unwrap()[0];
+        let information = found.reported.score.as_ref().unwrap()[0][0];
+        (information / exact, mean / error, found.operator)
+    };
+    let (laplace, z, operator) = at(None);
+    assert!(laplace > 1.15 && z.abs() > 8.0, "{laplace}, {z}");
+    assert_eq!(
+        operator,
+        "laplace_expected_information_under_declared_limits"
+    );
+    let (quadrature, z, operator) = at(Some(15));
+    assert!(
+        (quadrature - 1.0).abs() < 0.03 && z.abs() < 4.0,
+        "{quadrature}, {z}"
+    );
+    assert_eq!(operator, QUADRATURE_EXPECTED_UNDER_LIMITS);
+    let error = laplace_expected_information_under_limits(
+        &line.plan(),
+        &slots(&line.plan(), &events(times), limit),
+        &LaplaceDraws {
+            virtual_subjects: 4,
+            seed: 1,
+            run_id: None,
+        },
+        0.3,
+        FlaggedDraws::Fail,
+        &RuntimePolicy::default(),
+        LaplaceInformationForm::ScoreOuterProduct,
+        Some(1),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("at least 2"), "{error}");
+}
+
+/// The shift is `M^-1 E[s]` in standard errors, with the sign of the estimate's own move.
+#[test]
+fn a_score_shift_is_in_the_estimates_own_standard_errors() {
+    let names = ["a".to_string(), "b".to_string()];
+    let information = [vec![4.0, 0.0], vec![0.0, 25.0]];
+    let covariance = [vec![0.04, 0.0], vec![0.0, 0.25]];
+    let shift = largest_score_shift(&names, &information, &[-1.0, 0.5], &covariance).unwrap();
+    assert_eq!(shift.coordinate, "a");
+    assert!((shift.standard_errors - 0.5).abs() < 1e-14, "{shift:?}");
+    assert!((shift.monte_carlo_error - 0.1).abs() < 1e-14, "{shift:?}");
+    assert!(shift.is_material());
+    let noisy = [vec![0.25, 0.0], vec![0.0, 0.25]];
+    let shift = largest_score_shift(&names, &information, &[-1.0, 0.5], &noisy).unwrap();
+    assert!(
+        !shift.is_material(),
+        "not resolved from its error: {shift:?}"
+    );
+    let singular = [vec![1.0, 1.0], vec![1.0, 1.0]];
+    assert!(largest_score_shift(&names, &singular, &[0.0, 0.0], &noisy).is_err());
+}
+
+/// A population of subjects the Laplace term fails on is named by what a fit's report reads, and one
+/// whose records are nearly all above the limit is not.
+#[test]
+fn a_biased_score_is_found_in_a_population() {
+    let line = Line { sigma: 0.2, ..LINE };
+    let plan = line.plan();
+    let shift = |limit: f64| {
+        let one = events(&TIMES).subjects.remove(0);
+        let subjects: Vec<_> = (0..60)
+            .map(|i| {
+                let mut subject = one.clone();
+                subject.subject = mantra_types::SubjectId(format!("s{i:02}"));
+                for event in &mut subject.events {
+                    event.subject = subject.subject.clone();
+                }
+                subject
+            })
+            .collect();
+        let population = SegmentedPopulation {
+            total_records: 120,
+            subjects,
+            declarations: Default::default(),
+        };
+        let template = slots(&plan, &population, limit);
+        monte_carlo_information_under_limits(&plan, &template, &RuntimePolicy::default(), 64, 11)
+            .unwrap()
+            .largest_score_shift()
+            .unwrap()
+    };
+    let (rare, common) = (shift(8.5), shift(13.0));
+    assert!(!rare.is_material(), "{rare:?}");
+    assert!(common.is_material(), "{common:?}");
 }

@@ -113,6 +113,11 @@
       "title": "Adaptive Gauss-Hermite quadrature",
       "surfaces": [
         {
+          "command": "design-sampling",
+          "request_field": "information.operator.kind",
+          "value": "adaptive_gauss_hermite_expected_under_declared_limits"
+        },
+        {
           "command": "fit",
           "flag": "--agq-nodes"
         },
@@ -4392,6 +4397,60 @@
           "claim": "Formulated average bioequivalence as interval hypotheses tested by two one-sided tests, operationally identical to requiring the 1 - 2 alpha confidence interval to lie within the equivalence limits; MANTRA states these log-scale hypotheses and decides by containment.",
           "locator": "p. 660, 'The Two One-Sided Tests Procedure'",
           "quote": "The Two One-Sided Tests Procedure, as its name implies, consists of decomposing the interval hypotheses Ho and Ha into two sets of one-sided hypotheses",
+          "status": "verified"
+        }
+      ]
+    },
+    {
+      "method": "aic-model-averaging",
+      "title": "AIC-relative model averaging",
+      "surfaces": [
+        {
+          "command": "average-models",
+          "request_field": "weights.method",
+          "value": "aic_relative"
+        }
+      ],
+      "doc": "docs/model-averaging.md",
+      "variant": "exp(-(AIC_m - AIC_min) / 2), normalized, over a frozen set of converged LaplaceContinuous fits whose objective is evaluated again on the same events. Every model gives all its parameter draws and each draw carries w_m / K_m, where the paper allocates simulations in proportion to the weight; no model under a 5% weight is dropped, no nested model is excluded by a likelihood-ratio test, and a model with no result leaves the average incomplete. The weights are never posterior model probabilities.",
+      "credits": [
+        {
+          "key": "nyberg2024",
+          "role": "variant_implemented",
+          "claim": "Described weight-based averaging of model-integrated bioequivalence metrics: every model in a pool fitted to the study, weighted by its AIC, with predictions from its own parameter uncertainty.",
+          "locator": "Methods, weight-based model averaging (Figure 2, Equation 1)",
+          "quote": "all models in the model pool were fitted to the BE study data. Each model was then assigned a weight based on its AIC according to Equation 1",
+          "status": "verified"
+        }
+      ]
+    },
+    {
+      "method": "bootstrap-model-selection",
+      "title": "Bootstrap model selection",
+      "surfaces": [
+        {
+          "command": "average-models",
+          "request_field": "weights.method",
+          "value": "bootstrap_selection"
+        }
+      ],
+      "doc": "docs/model-averaging.md",
+      "variant": "Every candidate refitted to each case-resampled data set (subjects, or clusters by a covariate, within declared strata), the lowest AIC or BIC over subjects selected, and the target computed from that fit. The papers' numerical identifiability and likelihood-ratio filters are not applied; a replicate with an unconverged candidate fails and stays in the denominator unless the request declares otherwise.",
+      "credits": [
+        {
+          "key": "aoki2017",
+          "role": "variant_implemented",
+          "claim": "Described the bootstrapped model selection procedure for dose selection: refit every candidate structure to each bootstrap data set, select one by a likelihood-based criterion, and simulate the quantity of interest from that fit.",
+          "locator": "Introduction, the second method",
+          "quote": "for each bootstrap dataset, the best-fit of the candidate models is chosen according to a statistical criterion",
+          "status": "verified"
+        },
+        {
+          "key": "nyberg2024",
+          "role": "variant_implemented",
+          "claim": "Applied the procedure to model-integrated bioequivalence, selecting the lowest-AIC model on each bootstrapped study.",
+          "locator": "Methods, bootstrap model selection (Figure 1)",
+          "quote": "For each bootstrapped dataset, the model with the lowest AIC was selected",
           "status": "verified"
         }
       ]

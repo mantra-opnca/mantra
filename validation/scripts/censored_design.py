@@ -6,8 +6,8 @@ a rich schedule, and limits that put about 0, 10, 30 and 60% of the conventional
 below them:
 
 1. the search is run on `laplace_expected`, which knows no limit (`ignoring`);
-2. the search is run on `laplace_expected_under_declared_limits` (`aware`), with the conventional
-   design as its baseline and the first search's design as a reference;
+2. the search is run on `adaptive_gauss_hermite_expected_under_declared_limits` (`aware`), with the
+   conventional design as its baseline and the first search's design as a reference;
 3. the three designs are simulated on common keys, each study's records reported under the limit, and
    refitted; every failure stays in its denominator.
 
@@ -32,6 +32,7 @@ import dashboard_style as style  # noqa: E402
 import evidence_provenance  # noqa: E402
 import evidence_tier  # noqa: E402
 
+NODES = 9
 CL, V, SIGMA, DOSE = 4.0, 20.0, 0.15, 100.0
 OMEGA = [0.09, 0.04]
 RECIPE = "on-demand censored-design"
@@ -42,7 +43,7 @@ NAMES = {"baseline": "conventional", "ignoring": "limit ignored", "selected": "l
 
 def write(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=1) + "\n")
+    path.write_bytes((json.dumps(value, indent=1) + "\n").encode())
 
 
 def model():
@@ -99,15 +100,16 @@ def request(schedule, lloq, settings, reference=None):
         for sample in samples:
             sample["lloq"] = {"value": lloq, "unit": "mg/L"}
     draws = {"virtual_subjects": settings["draws"], "seed": 51, "run_id": "censored-design"}
-    kind = "laplace_expected" if lloq is None else "laplace_expected_under_declared_limits"
+    operator = ({"kind": "laplace_expected"} if lloq is None else
+                {"kind": "adaptive_gauss_hermite_expected_under_declared_limits", "nodes_per_dimension": NODES})
     point = [("log_CL", CL), ("log_V", V), ("log_SIGMA_PROP", SIGMA),
              ("omega_log_cholesky_0_0", OMEGA[0]), ("omega_log_cholesky_1_0", 0.0),
              ("omega_log_cholesky_1_1", OMEGA[1])]
     out = {
         "schema_version": "mantra.experimental-design-request/v1alpha2",
         "information": {
-            "operator": {"kind": kind, "form": "score_outer_product", "draws": draws,
-                         "fresh_draws": dict(draws, seed=52)},
+            "operator": dict(operator, form="score_outer_product", draws=draws,
+                             fresh_draws=dict(draws, seed=52)),
             "local_point": {"coordinates": [{"label": k, "natural_value": x} for k, x in point]}},
         "design": {"horizon": {"start": 0.1, "end": 24.1}, "min_spacing": 0.5,
                    "groups": [{"id": "g", "subjects": ["g"], "size": size, "samples": samples}]},
@@ -143,6 +145,7 @@ def times(design):
 def score(report):
     """What a run says of each design: its criterion, denominators and recovery."""
     fractions = {d["design"]: d for d in (report.get("reporting_limits") or {}).get("designs", [])}
+    shifts = {d["design"]: d for d in (report.get("reporting_limits") or {}).get("score_shifts", [])}
     out = {}
     for d in report["simulation_estimation"]["designs"]:
         label = d["label"].removeprefix("reference:")
@@ -158,6 +161,7 @@ def score(report):
         out[label] = {
             "times": times(d["design"]), "criterion": d["criterion"], "denominators": d["denominators"],
             "expected_below_limit": None if below is None else below["below_limit"][-1]["expected_fraction"],
+            "score_shift": shifts.get(d["label"], shifts.get(label)),
             "criterion_loss": None if below is None else below["criterion_loss"], "parameters": rows}
     return out
 
@@ -189,6 +193,14 @@ def number(x, digits=2):
     return "–" if x is None else f"{x:.{digits}f}"
 
 
+def shift(found):
+    largest = (found or {}).get("largest")
+    if largest is None:
+        return "–"
+    text = f"{abs(largest['standard_errors']):.2f} ± {largest['monte_carlo_error']:.2f}"
+    return text + (" (material)" if found["material"] else "")
+
+
 def order(cell):
     return [k for k in ("baseline", "ignoring", "selected") if k in cell["designs"]]
 
@@ -205,7 +217,8 @@ def render(report):
         "sparse schedule has three samples in 40 subjects, the rich one six in 24. Three designs are "
         "compared at each limit: the conventional one, the one a search picks when it does not know the "
         "limit (`laplace_expected`), and the one it picks when the limit is declared "
-        "(`laplace_expected_under_declared_limits`). Each limit was fixed before any search, as the "
+        "(`adaptive_gauss_hermite_expected_under_declared_limits`, "
+        f"{NODES} nodes for each random effect). Each limit was fixed before any search, as the "
         f"quantile of the conventional design's records. Every design is simulated {n} times on common "
         "keys, reported under the limit and refitted.", ""]
     if smoke:
@@ -213,9 +226,13 @@ def render(report):
     lines += [f"![Predicted and realized precision of each design]({figure})", "",
               "## Criterion and denominators", "",
               "The criterion is the log-determinant of the reported records' expected information, so "
-              "larger is better. Fits that did not converge stay in the count.", "",
+              "larger is better. The score shift is how far the mean of the operator's scores moves the "
+              "estimate it moves most; it is zero where the operator scores the records' own law "
+              "([docs/observation-limits.md](../../docs/observation-limits.md)). It is printed with its Monte "
+              "Carlo error and marked material above a quarter of a standard error and four of those "
+              "errors. Fits that did not converge stay in the count.", "",
               *head(["schedule", "aimed below", "limit (mg/L)", "design", "times (h)", "expected below",
-                     "criterion", "converged", "covariance", "ran away"])]
+                     "criterion", "score shift (SE)", "converged", "covariance", "ran away"])]
     for cell in report["cells"]:
         for key in order(cell):
             d = cell["designs"][key]
@@ -226,7 +243,7 @@ def render(report):
                 NAMES[key] if cell["lloq"] is not None or key == "baseline" else "searched",
                 ", ".join(f"{t:.1f}" for t in d["times"]),
                 "–" if d["expected_below_limit"] is None else f"{d['expected_below_limit']:.0%}",
-                number(d["criterion"]), f"{c['converged']}/{c['requested']}",
+                number(d["criterion"]), shift(d["score_shift"]), f"{c['converged']}/{c['requested']}",
                 f"{c['covariance_succeeded']}/{c['requested']}", str(c["boundary_or_runaway"])]) + " |")
     lines += ["", "## Precision and coverage", "",
               "SD is the converged estimates' spread on the log scale, beside the standard error the "

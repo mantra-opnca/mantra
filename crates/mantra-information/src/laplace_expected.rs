@@ -315,6 +315,7 @@ pub fn laplace_expected_information(
         FlaggedDraws::Fail,
         policy,
         true,
+        None,
     )
     .map(|(information, _)| information)
 }
@@ -338,6 +339,7 @@ pub fn laplace_expected_score_information(
         FlaggedDraws::Fail,
         policy,
         false,
+        None,
     )
     .map(|(information, _)| information)
 }
@@ -362,6 +364,43 @@ pub fn laplace_expected_information_with_rule(
         flagged_draws,
         policy,
         matches!(form, LaplaceInformationForm::ExpectedObservedHessian),
+        None,
+    )
+    .map(|(information, _)| information)
+}
+
+/// The same expectation with each virtual subject's marginal likelihood, score and observed Hessian
+/// taken by adaptive Gauss-Hermite quadrature (`nodes_per_dimension` nodes an effect, issue #51),
+/// where `None` is the Laplace closure. Records below a limit leave a subject's random effects with
+/// a one-sided law, whose Laplace score can have a mean far from zero; its outer product then
+/// overstates the information, by any amount a design search can find.
+#[allow(clippy::too_many_arguments)]
+pub fn expected_information_by_quadrature(
+    model: &ExecutableModelPlan,
+    template: &SegmentedPopulation,
+    draws: &LaplaceDraws,
+    conditional_hessian_flag_below: f64,
+    flagged_draws: FlaggedDraws,
+    policy: &RuntimePolicy,
+    form: LaplaceInformationForm,
+    nodes_per_dimension: Option<usize>,
+) -> Result<LaplaceExpectedInformation> {
+    if nodes_per_dimension.is_some_and(|nodes| nodes < 2) {
+        return Err(MantraError::Validation(
+            "quadrature_nodes must be at least 2; without it the scores are the Laplace \
+             approximation's"
+                .into(),
+        ));
+    }
+    expected_information(
+        model,
+        template,
+        draws,
+        conditional_hessian_flag_below,
+        flagged_draws,
+        policy,
+        matches!(form, LaplaceInformationForm::ExpectedObservedHessian),
+        nodes_per_dimension,
     )
     .map(|(information, _)| information)
 }
@@ -386,6 +425,7 @@ pub fn laplace_expected_score_information_with_scores(
         FlaggedDraws::Fail,
         policy,
         false,
+        None,
     )
 }
 
@@ -433,6 +473,7 @@ fn expected_information(
     flagged_draws: FlaggedDraws,
     policy: &RuntimePolicy,
     with_hessian: bool,
+    quadrature: Option<usize>,
 ) -> Result<(LaplaceExpectedInformation, Vec<Vec<Vec<f64>>>)> {
     flagged_draws.validate()?;
     crate::population_conditional_nll_closure::require_single_level_laplace_closure(
@@ -560,7 +601,32 @@ fn expected_information(
             .enumerate()
             .map(|(i, s)| (s.subject.clone(), i))
             .collect();
-        if with_hessian {
+        if let Some(nodes) = quadrature {
+            let closure = if with_hessian {
+                crate::agq_closure::population_agq_nll_observed_hessian_cached
+            } else {
+                crate::agq_closure::population_agq_nll_gradient_cached
+            };
+            match closure(
+                model,
+                &population,
+                &capturing,
+                mantra_model::AgqSpec::from(nodes),
+                Some(&cache),
+            ) {
+                Ok(closure) => {
+                    for contribution in closure.gradient.subjects {
+                        scores[position[&contribution.subject]] = Some(contribution.values);
+                    }
+                    for contribution in closure.hessian.into_iter().flat_map(|h| h.subjects) {
+                        hessians[position[&contribution.subject]] = Some(contribution.values);
+                    }
+                    unconverged.extend(closure.unconverged_subjects);
+                }
+                Err(MantraError::Numerical(_)) => {}
+                Err(other) => return Err(other),
+            }
+        } else if with_hessian {
             match population_laplace_nll_implicit_function_theorem_closure_subject_level_cached(
                 model,
                 &population,
@@ -796,7 +862,16 @@ fn expected_information(
             flagged,
             flagged_information_share,
             unqualified_because,
-            expectation: if with_hessian {
+            expectation: if let Some(nodes) = quadrature {
+                format!(
+                    "Monte Carlo expectation over {} virtual subjects per template subject \
+                     simulated from the model with record-keyed draws (seed {}): E[s s^T]{} of the \
+                     adaptive Gauss-Hermite marginal likelihood at {nodes} nodes an effect",
+                    draws.virtual_subjects,
+                    draws.seed,
+                    if with_hessian { " and E[H]" } else { "" }
+                )
+            } else if with_hessian {
                 format!(
                 "Monte Carlo expectation over {} virtual subjects per template subject simulated \
                  from the model with record-keyed draws (seed {}): E[s s^T] and E[H] of the exact \
@@ -811,10 +886,15 @@ fn expected_information(
                 draws.virtual_subjects, draws.seed
             )
             },
-            random_effect_treatment:
+            random_effect_treatment: if quadrature.is_some() {
+                "marginalized by adaptive Gauss-Hermite quadrature per virtual subject, its nodes \
+                 differentiated through the conditional mode and the Hessian scale"
+                    .into()
+            } else {
                 "marginalized via the Laplace approximation per virtual subject; \
              conditional mode differentiated exactly through the implicit function theorem"
-                    .into(),
+                    .into()
+            },
         },
         grouped_scores,
     ))

@@ -34,7 +34,6 @@ use mantra_data::SegmentedPopulation;
 use mantra_fit::any_fit::{
     fit_any, record_uncertainty_for, AnyFitResult, AnyUncertaintyRequest, LatentStructureSettings,
 };
-use mantra_fit::uncertainty::ParameterUncertaintyRequest;
 use mantra_fit::{FitConfig, OptimizerKind};
 use mantra_model::held::{HeldParameterRequest, HeldTarget};
 use mantra_model::{ModelPackage, RuntimePolicy, SemanticId};
@@ -601,12 +600,10 @@ pub fn refit(inputs: &RefitInputs<'_>) -> Result<RefitReport> {
             )
             .map_err(|e| e.to_string())?;
             if with_uncertainty {
-                let request = match &fit {
-                    AnyFitResult::Occasion(_) => {
-                        AnyUncertaintyRequest::Occasion(Default::default())
-                    }
-                    _ => AnyUncertaintyRequest::SingleLevel(ParameterUncertaintyRequest::default()),
-                };
+                // Every default of the structure's own request.
+                let request =
+                    AnyUncertaintyRequest::parse(fit.latent_structure(), None, None, false)
+                        .map_err(|e| e.to_string())?;
                 let _ =
                     record_uncertainty_for(package, &mut fit, population, inputs.policy, &request);
             }

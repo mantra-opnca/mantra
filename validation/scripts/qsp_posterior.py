@@ -100,7 +100,7 @@ def mantra(binary, model, folder, command, data, request, *flags, threads=1):
     folder.mkdir(parents=True, exist_ok=True)
     paths = [folder / f"{n}.json" for n in ("protocol", "measurements", "request", "result")]
     for path, body in zip(paths, (protocol(data), measurements(data), request)):
-        path.write_text(json.dumps(body))
+        path.write_bytes(json.dumps(body).encode())
     done = subprocess.run([str(binary), "qsp", command, str(model), *map(str, paths[:3]), "--threads", str(threads),
                            "--output", str(paths[3]), *flags], capture_output=True, text=True, timeout=600)
     if done.returncode:
@@ -363,7 +363,7 @@ def main():
     report = evidence_provenance.stamp(report, root)
     path = evidence_tier.report_path(folder / "reports", "qsp_posterior", options.mode)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=1) + "\n")
+    path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     plot(report, evidence_tier.asset_path(folder / "assets", "posterior_and_front", "png", options.mode))
     evidence_tier.write_readme(folder, options.mode, render(report), RECIPE)
     failed = [k for k, v in report["checks"].items() if not v]

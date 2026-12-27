@@ -1295,6 +1295,7 @@ mod monte_carlo_block_tests {
         MonteCarloScoreInformation {
             parameters: Vec::new(),
             values: Vec::new(),
+            mean_gradient: Vec::new(),
             samples: 1,
             seed: 0,
             subject_draws: 2,

@@ -113,17 +113,17 @@ def evaluate(binary, folder, kind, t, method, atol):
     """The record's term, score and Hessian as `mantra` gives them, or the failure's text."""
     stem = folder / f"{kind}-{t!r}-{method}-{atol}"
     paths = {part: stem.with_name(f"{stem.name}.{part}.json") for part in ("model", "events", "point")}
-    paths["model"].write_text(json.dumps(model(kind)))
-    paths["events"].write_text(json.dumps({
+    paths["model"].write_bytes(json.dumps(model(kind)).encode())
+    paths["events"].write_bytes(json.dumps({
         "schema_version": "mantra.events/v1alpha5",
         "units": {"time": "h", "amount": "mg", "concentration": "mg"},
         "records": [
             {"subject": "s", "time": 0.0, "order": 0, "source_row": 0, "kind": "dose",
              "administration": "iv", "amount": DOSE},
             {"subject": "s", "time": t, "order": None, "source_row": 1, "kind": "observation",
-             "value": 1.0}]}))
-    paths["point"].write_text(json.dumps({
-        "schema_version": "mantra.evaluation-point/v1alpha1", "parameters": {}, "eta": "zero"}))
+             "value": 1.0}]}).encode())
+    paths["point"].write_bytes(json.dumps({
+        "schema_version": "mantra.evaluation-point/v1alpha1", "parameters": {}, "eta": "zero"}).encode())
     command = [binary, "evaluate-point", paths["model"], paths["events"], "--point", paths["point"],
                "--chart", "fit", "--generic-ode-atol", atol]
     if method != "default":
@@ -277,8 +277,8 @@ def main():
         return
     report = study((options.binary or options.root / "target/release/mantra").resolve())
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=2) + "\n")
-    (folder / "README.md").write_text(render(report))
+    path.write_bytes((json.dumps(report, indent=2) + "\n").encode())
+    (folder / "README.md").write_bytes(render(report).encode())
     verify(report)
 
 

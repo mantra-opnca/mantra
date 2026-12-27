@@ -1,0 +1,451 @@
+//! Issue #322: the whole analysis on two fits of the simple oral population, with and without a
+//! random effect on absorption. Exposure over the dosing interval has a closed form at each fit's
+//! estimates (`mantra_reference::mie_be::OralDose`). The wrong implementations it separates:
+//! parameters averaged across models, a failed model dropped and the rest renormalized, verdicts
+//! averaged, a fit of other records accepted, a result that depends on the thread count.
+
+use std::sync::OnceLock;
+
+use mantra_averaging::report::{DecisionVerdict, ReportStatus};
+use mantra_averaging::{
+    average_models, inspect, Candidate, Inputs, ModelAveragingReport, ModelAveragingRequest,
+    Resolved,
+};
+use mantra_data::{load_event_document, CanonicalEventDocument, EventKind};
+use mantra_discrimination::dataset::fit_model;
+use mantra_discrimination::request::FitSpec;
+use mantra_fit::AnyFitResult;
+use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
+use mantra_project::information_criteria::{aic, estimated_coordinates};
+use mantra_reference::mie_be::OralDose;
+use mantra_reference::model_averaging as oracle;
+use serde_json::{json, Value};
+
+const FIXTURES: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../validation/basic/fixtures"
+);
+
+struct Setup {
+    packages: [ModelPackage; 2],
+    fits: [AnyFitResult; 2],
+    events: CanonicalEventDocument,
+}
+
+fn package(document: &Value) -> ModelPackage {
+    load_model_package(&serde_json::to_vec(document).unwrap())
+        .unwrap()
+        .package
+}
+
+fn setup() -> &'static Setup {
+    static SETUP: OnceLock<Setup> = OnceLock::new();
+    SETUP.get_or_init(|| {
+        let full: Value = serde_json::from_slice(
+            &std::fs::read(format!("{FIXTURES}/simple_initial.model.json")).unwrap(),
+        )
+        .unwrap();
+        // The second candidate: no random effect on absorption.
+        let mut fixed = full.clone();
+        let model = &mut fixed["scientific_model"];
+        model["id"] = json!("fixed-absorption");
+        model["random_effects"][0]["effects"] = json!(["ETA_CL", "ETA_V"]);
+        model["random_effects"][0]["covariance"] = json!([[0.055, 0.0], [0.0, 0.028]]);
+        model["individual_parameters"][2]["expression"] = json!({"op": "fixed", "id": "Ka"});
+        let events = load_event_document(
+            &std::fs::read(format!("{FIXTURES}/simple_population.events.json")).unwrap(),
+        )
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&events).unwrap();
+        let packages = [package(&full), package(&fixed)];
+        let fits = [0, 1].map(|i| {
+            let fitted = fit_model(
+                &packages[i],
+                &FitSpec::default(),
+                &population,
+                &RuntimePolicy::default(),
+                None,
+            )
+            .unwrap();
+            assert!(fitted.result.converged());
+            fitted.result
+        });
+        Setup {
+            packages,
+            fits,
+            events,
+        }
+    })
+}
+
+fn request() -> Value {
+    json!({
+        "schema_version": "mantra.model-averaging-request/v1alpha1",
+        "candidates": [
+            {"id": "iiv-ka", "model": {"path": "a"}, "fit": {"path": "a.fit"}},
+            {"id": "fixed-ka", "model": {"path": "b"}, "fit": {"path": "b.fit"}}
+        ],
+        "weights": {"method": "aic_relative"},
+        "target": {
+            "kind": "derived_metric",
+            "endpoint": "DV",
+            "unit": "mg/L",
+            "trajectory": {"kind": "continuous_prediction", "window": {"start": 0.0, "end": 24.0},
+                           "event_side": "after"},
+            "metric": {"id": "auc", "kind": "integral"},
+            "template": {"path": "events"},
+            "scenarios": [
+                {"id": "placebo", "value": 0.0, "dose": 0.0},
+                {"id": "low", "value": 50.0, "dose": 50.0},
+                {"id": "high", "value": 200.0, "dose": 200.0}
+            ],
+            "population": {"kind": "typical"},
+            "statistic": {"kind": "mean"}
+        },
+        "decision": {"kind": "first_scenario", "threshold": 20.0, "direction": "at_least"},
+        "seed": 11,
+        "prespecification": {"declared": false}
+    })
+}
+
+fn candidates(fits: [Option<AnyFitResult>; 2]) -> Vec<Candidate> {
+    let setup = setup();
+    let [a, b] = fits;
+    vec![(0, a), (1, b)]
+        .into_iter()
+        .map(|(i, fit)| Candidate {
+            package: setup.packages[i].clone(),
+            fit,
+            events: None,
+        })
+        .collect()
+}
+
+fn run_with(
+    request: &Value,
+    candidates: &[Candidate],
+    events: &CanonicalEventDocument,
+    threads: Option<usize>,
+) -> mantra_types::Result<ModelAveragingReport> {
+    let request: ModelAveragingRequest = serde_json::from_value(request.clone()).unwrap();
+    average_models(&Inputs {
+        request: &request,
+        candidates,
+        events,
+        target: &Resolved::DerivedMetric {
+            template: setup().events.clone(),
+        },
+        policy: &RuntimePolicy {
+            num_threads: threads,
+            ..RuntimePolicy::default()
+        },
+        checkpoint: None,
+    })
+}
+
+fn run(request: &Value) -> ModelAveragingReport {
+    let fits = setup().fits.clone().map(Some);
+    run_with(request, &candidates(fits), &setup().events, None).unwrap()
+}
+
+/// Exposure over 24 h at a fit's estimates.
+fn exposure(fit: &AnyFitResult, dose: f64) -> f64 {
+    let value = |id: &str| {
+        fit.model()
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == id)
+            .unwrap()
+            .value
+    };
+    OralDose {
+        clearance: value("CL"),
+        volume: value("V"),
+        absorption_rate: value("Ka"),
+        bioavailability: 1.0,
+        dose,
+    }
+    .auc(24.0)
+}
+
+#[test]
+fn the_average_is_the_weighted_answer_of_each_models_own_plan() {
+    let setup = setup();
+    let report = run(&request());
+    assert_eq!(report.status, ReportStatus::Complete, "{report:#?}");
+    let aics: Vec<f64> = (0..2)
+        .map(|i| {
+            let k = estimated_coordinates(&setup.packages[i], None)
+                .unwrap()
+                .len();
+            aic(setup.fits[i].objective(), k)
+        })
+        .collect();
+    // The data prefer one model all but wholly, so declared weights carry the comparison too.
+    let mut declared = request();
+    declared["weights"] = json!({
+        "method": "fixed", "source": "test", "rationale": "both models matter",
+        "weights": {"iiv-ka": 0.4, "fixed-ka": 0.6}
+    });
+    for (report, weights) in [
+        (&report, oracle::akaike_weights(&aics)),
+        (&run(&declared), vec![0.4, 0.6]),
+    ] {
+        let combined = report.combined.as_ref().unwrap();
+        for ((candidate, weight), expected) in report
+            .candidates
+            .iter()
+            .zip(&combined.weights)
+            .zip(&weights)
+        {
+            assert!((weight - expected).abs() < 1e-12);
+            assert_eq!(candidate.weight, Some(*weight));
+        }
+        for (s, dose) in [0.0, 50.0, 200.0].into_iter().enumerate() {
+            let own = [0, 1].map(|i| exposure(&setup.fits[i], dose));
+            let expected = weights[0] * own[0] + weights[1] * own[1];
+            let found = &combined.outputs[s];
+            assert!(
+                (found.mean - expected).abs() < 1e-5 * expected.max(1.0),
+                "{found:?} {expected}"
+            );
+            let spread = weights[0] * weights[1] * (own[0] - own[1]).powi(2);
+            assert!((found.between_model_variance - spread).abs() < 1e-4 * spread.max(1.0));
+            assert_eq!(found.within_model_variance, 0.0);
+        }
+    }
+    let decision = report.decision.unwrap();
+    assert_eq!(decision.scenario.as_deref(), Some("high"));
+    // Winner only, equal, and each model left out.
+    let rules: Vec<&str> = report.sensitivity.iter().map(|s| s.rule.as_str()).collect();
+    assert_eq!(
+        rules,
+        ["winner_only", "equal", "without:iiv-ka", "without:fixed-ka"]
+    );
+    assert_eq!(report.sensitivity[1].weights, [0.5, 0.5]);
+    assert!(report.qualified);
+}
+
+#[test]
+fn a_decision_reads_the_mixture_and_never_the_models_votes() {
+    // The threshold between the two models' answers at the high dose: they disagree, and the
+    // declared weights decide by the averaged mean, with each model's own choice beside it.
+    let setup = setup();
+    let own = [0, 1].map(|i| exposure(&setup.fits[i], 200.0));
+    let threshold = 0.5 * (own[0] + own[1]);
+    let mut request = request();
+    request["decision"]["threshold"] = json!(threshold);
+    for heavy in [0usize, 1] {
+        let weight = |i: usize| if i == heavy { 0.9 } else { 0.1 };
+        request["weights"] = json!({
+            "method": "fixed", "source": "test", "rationale": "disagreement",
+            "weights": {"iiv-ka": weight(0), "fixed-ka": weight(1)}
+        });
+        let report = run(&request);
+        let meets = |value: f64| value >= threshold;
+        for (candidate, value) in report.candidates.iter().zip(own) {
+            let word = if meets(value) { "high" } else { "not_met" };
+            assert_eq!(candidate.decision.as_deref(), Some(word));
+        }
+        let averaged = 0.9 * own[heavy] + 0.1 * own[1 - heavy];
+        let decision = report.decision.unwrap();
+        let expected = if meets(averaged) {
+            DecisionVerdict::Met
+        } else {
+            DecisionVerdict::NotMet
+        };
+        assert_eq!(decision.verdict, expected, "{decision:?}");
+    }
+}
+
+#[test]
+fn a_failed_candidate_leaves_no_average_unless_declared_exploratory() {
+    let setup = setup();
+    let population = mantra_data::compile_event_document(&setup.events).unwrap();
+    let stopped = FitSpec {
+        max_iterations: 1,
+        ..FitSpec::default()
+    };
+    let short = fit_model(
+        &setup.packages[1],
+        &stopped,
+        &population,
+        &RuntimePolicy::default(),
+        None,
+    )
+    .unwrap()
+    .result;
+    assert!(!short.converged());
+    let candidates = candidates([Some(setup.fits[0].clone()), Some(short)]);
+    let mut request = request();
+    request["weights"] = json!({
+        "method": "fixed", "source": "test", "rationale": "a failure",
+        "weights": {"iiv-ka": 0.3, "fixed-ka": 0.7}
+    });
+    let report = run_with(&request, &candidates, &setup.events, None).unwrap();
+    assert_eq!(report.status, ReportStatus::Incomplete);
+    assert!(report.combined.is_none() && report.decision.is_none() && !report.qualified);
+    assert!(report.candidates[1].ineligible_because[0].contains("did not converge"));
+    assert_eq!(report.candidates[1].weight, Some(0.7));
+
+    request["failures"] = json!({"failed_candidate": "exploratory_survivors"});
+    let report = run_with(&request, &candidates, &setup.events, None).unwrap();
+    assert_eq!(report.status, ReportStatus::ExploratorySurvivors);
+    let combined = report.combined.unwrap();
+    assert_eq!(combined.weights, [1.0, 0.0]);
+    assert!((combined.removed_weight - 0.7).abs() < 1e-12);
+    assert!(!report.qualified);
+    assert_eq!(
+        report.decision.unwrap().verdict,
+        DecisionVerdict::Indeterminate
+    );
+}
+
+#[test]
+fn a_fit_of_other_records_and_a_duplicate_are_refused_by_name() {
+    let setup = setup();
+    let mut other = setup.events.clone();
+    for record in &mut other.records {
+        if let EventKind::Observation { value, .. } = &mut record.event {
+            *value *= 1.1;
+        }
+    }
+    let fits = setup.fits.clone().map(Some);
+    let report = run_with(&request(), &candidates(fits), &other, None).unwrap();
+    assert_eq!(report.status, ReportStatus::Incomplete);
+    assert!(report.candidates[0].ineligible_because[0].contains("other records"));
+
+    let mut same = candidates(setup.fits.clone().map(Some));
+    same[1].package = setup.packages[0].clone();
+    same[1].fit = Some(setup.fits[0].clone());
+    let error = run_with(&request(), &same, &setup.events, None).unwrap_err();
+    assert!(error.to_string().contains("double its weight"), "{error}");
+
+    let mut wrong_unit = request();
+    wrong_unit["target"]["endpoint"] = json!("CONC");
+    let report = run(&wrong_unit);
+    assert!(report.candidates[0].ineligible_because[0].contains("no endpoint `CONC`"));
+
+    // A dry run judges and combines nothing.
+    let parsed: ModelAveragingRequest = serde_json::from_value(request()).unwrap();
+    let report = inspect(&Inputs {
+        request: &parsed,
+        candidates: &candidates(setup.fits.clone().map(Some)),
+        events: &setup.events,
+        target: &Resolved::DerivedMetric {
+            template: setup.events.clone(),
+        },
+        policy: &RuntimePolicy::default(),
+        checkpoint: None,
+    })
+    .unwrap();
+    assert!(report.combined.is_none() && report.candidates[0].aic.is_some());
+}
+
+#[test]
+fn a_bootstrap_selects_by_its_criterion_at_any_thread_count() {
+    let setup = setup();
+    let mut request = request();
+    request["weights"] =
+        json!({"method": "bootstrap_selection", "replicates": 6, "criterion": "aic"});
+    request["target"]["population"] = json!({"kind": "population", "virtual_subjects": 4});
+    request["combination"] = json!("subject_distribution");
+    request["failures"] = json!({"max_failed_draw_fraction": 0.9});
+    let candidates = candidates(setup.fits.clone().map(Some));
+    let run = |threads| run_with(&request, &candidates, &setup.events, Some(threads)).unwrap();
+    let report = run(1);
+    let coordinates: Vec<usize> = report
+        .candidates
+        .iter()
+        .map(|c| c.estimated_coordinates.len())
+        .collect();
+    // Five fixed and residual coordinates, and a full 3 x 3 or 2 x 2 covariance.
+    assert_eq!(coordinates, [11, 8]);
+    let bootstrap = report.bootstrap.as_ref().unwrap();
+    assert_eq!((bootstrap.replicates.len(), bootstrap.units), (6, 8));
+    let mut chosen = [0usize; 2];
+    for one in &bootstrap.replicates {
+        let criterion: Vec<Option<f64>> = one.fits.iter().map(|f| f.criterion).collect();
+        for (fit, k) in one.fits.iter().zip(&coordinates) {
+            if let (Some(value), Some(objective)) = (fit.criterion, fit.objective) {
+                assert_eq!(value, aic(objective, *k));
+            }
+        }
+        if one.failure.is_some() {
+            assert!(criterion.contains(&None));
+            continue;
+        }
+        let expected = oracle::selected(&criterion, &coordinates).unwrap();
+        assert_eq!(one.selected.as_ref(), Some(&report.candidates[expected].id));
+        assert!(one.subjects.iter().all(|s| s.len() == 4));
+        chosen[expected] += 1;
+    }
+    let usable = bootstrap.replicates_with_values;
+    assert!(usable > 0, "{bootstrap:#?}");
+    let combined = report.combined.as_ref().unwrap();
+    let frequencies = chosen.map(|count| count as f64 / usable as f64);
+    assert_eq!(combined.weights, frequencies);
+    let bytes = serde_json::to_vec(&report).unwrap();
+    for threads in [2, 8] {
+        assert_eq!(
+            serde_json::to_vec(&run(threads)).unwrap(),
+            bytes,
+            "{threads} threads"
+        );
+    }
+}
+
+#[test]
+fn a_request_that_mixes_the_procedures_is_refused_by_name() {
+    let cases: Vec<(&str, Value, &str)> = vec![
+        (
+            "/candidates/1/events",
+            json!({"path": "own"}),
+            "same records only",
+        ),
+        ("/candidates/1/id", json!("iiv-ka"), "given twice"),
+        ("/interval_level", json!(1.0), "interval_level"),
+        ("/prespecification/declared", json!(true), "no sha256"),
+        (
+            "/weights",
+            json!({"method": "fixed", "source": "s", "rationale": "r",
+                   "weights": {"iiv-ka": 0.5, "fixed-ka": 0.6}}),
+            "sum to one",
+        ),
+        (
+            "/weights",
+            json!({"method": "fixed", "source": "s", "rationale": "r", "weights": {"iiv-ka": 1.0}}),
+            "every candidate",
+        ),
+        ("/target/scenarios/2/value", json!(10.0), "increasing order"),
+        (
+            "/target/contrast",
+            json!({"reference": "none", "kind": "ratio"}),
+            "no scenario",
+        ),
+    ];
+    for (pointer, value, expected) in cases {
+        let mut document = request();
+        let (parent, key) = pointer.rsplit_once('/').unwrap();
+        document
+            .pointer_mut(parent)
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .insert(key.into(), value);
+        let parsed: ModelAveragingRequest = serde_json::from_value(document).unwrap();
+        let error = parsed.validate().unwrap_err().to_string();
+        assert!(error.contains(expected), "{pointer}: {error}");
+    }
+    let mut twice = request();
+    twice["weights"] =
+        json!({"method": "bootstrap_selection", "replicates": 5, "criterion": "aic"});
+    twice["parameter_uncertainty"] = json!({"kind": "recorded"});
+    let parsed: ModelAveragingRequest = serde_json::from_value(twice).unwrap();
+    assert!(parsed
+        .validate()
+        .unwrap_err()
+        .to_string()
+        .contains("counted twice"));
+}

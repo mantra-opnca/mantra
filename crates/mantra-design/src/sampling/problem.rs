@@ -194,6 +194,7 @@ impl Problem<'_> {
             hessian,
             score_se,
             hessian_se,
+            ..
         } = total
         else {
             return None;

@@ -21,6 +21,7 @@ mantra-postre = { path = "../mantra-postre" }
 mantra-qsp = { path = "../mantra-qsp" }
 mantra-exchange = { path = "../mantra-exchange" }
 mantra-discrimination = { path = "../mantra-discrimination" }
+mantra-averaging = { path = "../mantra-averaging" }
 mantra-evidence = { path = "../mantra-evidence" }
 mantra-effect-discovery = { path = "../mantra-effect-discovery" }
 mantra-fit = { path = "../mantra-fit" }

@@ -1,0 +1,26 @@
+[package]
+name = "mantra-averaging"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+mantra-data = { path = "../mantra-data" }
+mantra-engine = { path = "../mantra-engine" }
+mantra-discrimination = { path = "../mantra-discrimination" }
+mantra-evidence = { path = "../mantra-evidence" }
+mantra-exec = { path = "../mantra-exec" }
+mantra-fit = { path = "../mantra-fit" }
+mantra-interop = { path = "../mantra-interop" }
+mantra-model = { path = "../mantra-model" }
+mantra-project = { path = "../mantra-project" }
+mantra-types = { path = "../mantra-types" }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+mantra-reference = { path = "../mantra-reference" }

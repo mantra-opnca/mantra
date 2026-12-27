@@ -365,7 +365,7 @@ def main():
         source.parent.mkdir(parents=True, exist_ok=True)
         write_json(source, study(args.mode))
     report = json.loads(source.read_text())
-    page.write_text(render(report))
+    page.write_bytes(render(report).encode())
     plot(report, folder / "assets" / f"design-rule{'' if report['mode'] == 'full' else '-smoke'}.png")
 
 

@@ -145,7 +145,8 @@ crates/
                        forward solve and one backward sweep (`--ode-gradient contracted_adjoint`);
                        `declared_limits.rs` (#51, docs/observation-limits.md): the expected information of
                        records reported under declared lower limits, by the Laplace closure's virtual
-                       subjects (designs) or a batched score outer product (every fit's report)
+                       subjects or adaptive Gauss-Hermite quadrature (designs) or a batched score outer
+                       product (every fit's report), with the shift its scores' mean gives an estimate
   mantra-geometry      spectra, rank, contribution, boundary and curvature reports; `laplace_adequacy.rs`
                        (#252) and its opt-in `laplace_information.rs` (#53)
   mantra-identifiability  pre-/post-fit identifiability (#61): null/weak/informed directions of a
@@ -481,6 +482,12 @@ crates/
                        per draw, paired residual-free metrics per virtual subject on keyed streams, the GMR) and the
                        decision (`decision.rs`: empirical interval, order-statistic Monte Carlo intervals, the
                        all-primary rule); `mantra-reference`'s `mie_be.rs` is the closed-form oracle
+  mantra-averaging     model averaging over a frozen set of fitted models (#322, docs/model-averaging.md,
+                       `mantra average-models`): the request (`request.rs`: fixed, AIC-relative or
+                       bootstrap-selection weights), one target per virtual subject through each model's own
+                       plan (`target.rs`), the weighted mixture (`combine.rs`), eligibility and the three
+                       procedures (`run.rs`), dose and bioequivalence decisions read from the mixture
+                       (`decision.rs`); `mantra-reference`'s `model_averaging.rs` is the oracle
   mantra-effect-discovery  sparse-library proposals for empirical effect functions (#227, research,
                        docs/effect-discovery.md): typed samples of a fitted teacher (`samples.rs`,
                        `sample.rs`: a continuous slot at subjects and design points, an event-scoped

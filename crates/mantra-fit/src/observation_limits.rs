@@ -13,7 +13,8 @@ use std::sync::Mutex;
 use mantra_data::SegmentedPopulation;
 use mantra_information::declared_limits::{
     monte_carlo_information_under_limits, resolve_limits, with_declared_limits,
-    BatchedScoreInformation, ObservationLimit, LIMIT_INFORMATION_BATCHES,
+    BatchedScoreInformation, ObservationLimit, ScoreShift, LIMIT_INFORMATION_BATCHES,
+    SCORE_SHIFT_LIMIT,
 };
 use mantra_information::MonteCarloScoreInformation;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
@@ -101,6 +102,11 @@ pub struct ObservationLimitsReport {
     pub largest_relative_monte_carlo_error: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub largest_error_coordinate: Option<String>,
+    /// How far the mean of the simulated `LaplaceContinuous` scores moves the estimate it moves
+    /// most. The scores of the law the records are simulated from have mean zero; where these have
+    /// not, their outer product is not the information. Absent where it has no inverse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub largest_score_shift: Option<ScoreShift>,
 }
 
 /// The population's records as slots under the declared limits, and the last information read.
@@ -194,7 +200,17 @@ impl LimitMetric {
                     .enumerate()
                     .max_by(|a, b| a.1.total_cmp(&b.1))
             });
+        let shift = batched.largest_score_shift().ok();
         let mut why = Vec::new();
+        if let Some(shift) = shift.as_ref().filter(|shift| shift.is_material()) {
+            why.push(format!(
+                "under this censoring the LaplaceContinuous score has a mean that moves {} by \
+                 {:.2} of its standard error (Monte Carlo error {:.2}), above {SCORE_SHIFT_LIMIT}: \
+                 the approximation is not the records' law there, and its score outer product is \
+                 not their information",
+                shift.coordinate, shift.standard_errors, shift.monte_carlo_error
+            ));
+        }
         if information.failed_subject_draws > 0 {
             why.push(format!(
                 "{} of {} simulated blocks had no score",
@@ -224,6 +240,7 @@ impl LimitMetric {
                     .as_ref()
                     .map(|(i, _)| information.parameters[*i].clone()),
                 largest_relative_monte_carlo_error: largest.map(|(_, error)| error),
+                largest_score_shift: shift,
             },
             why,
         ))
