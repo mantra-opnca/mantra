@@ -63,6 +63,14 @@ class Ratchet(unittest.TestCase):
         new = ratchet.updated(report(a=80.0), {"crates": {}})
         self.assertEqual(new["crates"]["a"], ratchet.MINIMUM)
 
+    def test_a_crate_that_needs_a_device_is_held_to_its_floor_and_not_to_the_minimum(self):
+        floors = {"crates": {"a": 92.0, "card": 60.0}, ratchet.DEVICE: {"card": "runs on a card"}}
+        self.assertEqual(ratchet.under_minimum(report(a=89.0, card=61.0), floors), ["a"])
+        self.assertEqual(ratchet.check(report(a=92.0, card=59.0), floors)[0], [("card", 59.0, 60.0)])
+        new = ratchet.updated(report(a=93.0, card=61.0), floors)
+        self.assertEqual((new["crates"], new[ratchet.DEVICE]), ({"a": 93.0, "card": 61.0}, floors[ratchet.DEVICE]))
+        self.assertEqual(ratchet.unfloored(["a"], floors), ([], ["card"]))
+
 
 if __name__ == "__main__":
     unittest.main()

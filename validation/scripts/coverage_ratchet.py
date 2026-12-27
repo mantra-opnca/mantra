@@ -13,6 +13,10 @@ refactor moves a few lines). `--update` only raises floors, so a gain is kept; a
 editing the file, which a reviewer sees. A crate in the report with no floor fails until `--update`
 gives it one, so a new crate cannot start below the minimum.
 
+A crate named under `needs_a_device`, with the reason, has code that runs only on hardware the measuring
+machine may lack (issue #480): it is not held to the minimum, and its floor, what the tests reach without
+the device, is still held and raised.
+
 `--check-crates` reads no report and builds nothing, so `just check` runs it (issue #324): every crate
 directory with a `Cargo.toml` has a floor, or is listed under `no_executable_lines` with the reason it
 has no line to measure. Three crates once landed with no floor because `just coverage` is not part of
@@ -29,6 +33,7 @@ REPORT = "validation/coverage/reports/coverage.json"
 MINIMUM = 90.0
 SLACK = 0.1
 NO_LINES = "no_executable_lines"
+DEVICE = "needs_a_device"
 
 
 def workspace_crates(root):
@@ -41,7 +46,7 @@ def unfloored(crates, floors):
     name no crate (a crate renamed or removed)."""
     exempt = floors.get(NO_LINES, {})
     missing = [crate for crate in crates if crate not in floors["crates"] and crate not in exempt]
-    stale = sorted(crate for crate in exempt if crate not in crates)
+    stale = sorted(crate for crate in {**exempt, **floors.get(DEVICE, {})} if crate not in crates)
     return missing, stale
 
 
@@ -64,15 +69,25 @@ def check(report, floors):
     return below, missing
 
 
+def under_minimum(report, floors):
+    """The crates under the minimum, less those whose uncovered code needs a device."""
+    minimum, exempt = floors.get("minimum", MINIMUM), floors.get(DEVICE, {})
+    return [crate for crate, block in report["crates"].items()
+            if block["lines"]["percent"] < minimum and crate not in exempt]
+
+
 def updated(report, floors):
-    """Floors raised to the measurement (rounded down to a hundredth); never lowered, never under MINIMUM."""
+    """Floors raised to the measurement (rounded down to a hundredth); never lowered, and never under
+    MINIMUM but for a crate whose uncovered code needs a device."""
     out = {crate: floors["crates"][crate] for crate in unmeasured(report, floors)}
     for crate, block in report["crates"].items():
         measured = int(block["lines"]["percent"] * 100) / 100
-        out[crate] = max(MINIMUM, floors["crates"].get(crate, 0.0), measured)
+        least = 0.0 if crate in floors.get(DEVICE, {}) else MINIMUM
+        out[crate] = max(least, floors["crates"].get(crate, 0.0), measured)
     new = {"minimum": MINIMUM, "crates": dict(sorted(out.items()))}
-    if NO_LINES in floors:
-        new[NO_LINES] = floors[NO_LINES]
+    for reasons in (NO_LINES, DEVICE):
+        if reasons in floors:
+            new[reasons] = floors[reasons]
     return new
 
 
@@ -91,21 +106,21 @@ def main():
             print(f"coverage: crate {crate} has no floor in {FLOORS}; run `just coverage` and "
                   f"`coverage_ratchet.py . --update`, or list it under `{NO_LINES}` with the reason")
         for crate in stale:
-            print(f"coverage: `{NO_LINES}` names {crate}, which is not a crate under crates/")
+            print(f"coverage: `{NO_LINES}` or `{DEVICE}` names {crate}, which is not a crate under crates/")
         if missing or stale:
             sys.exit(1)
         return
     report = json.loads((root / REPORT).read_text())
     if arguments.update:
         new = updated(report, floors)
-        under = [crate for crate, block in report["crates"].items() if block["lines"]["percent"] < MINIMUM]
+        under = under_minimum(report, floors)
         if under:
             sys.exit(f"coverage: below the {MINIMUM:g}% minimum, so no floor is raised to it: {', '.join(under)}")
         path.write_bytes((json.dumps(new, indent=1) + "\n").encode())
         print(f"coverage: floors written for {len(new['crates'])} crates")
         return
     below, missing = check(report, floors)
-    minimum = [crate for crate, block in report["crates"].items() if block["lines"]["percent"] < floors.get("minimum", MINIMUM)]
+    minimum = under_minimum(report, floors)
     for crate, measured, floor in below:
         print(f"coverage: {crate} is at {measured:.2f}% lines, below its floor {floor:.2f}%")
     for crate in missing:

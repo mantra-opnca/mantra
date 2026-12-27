@@ -383,8 +383,8 @@ evidence for a scientific kernel. Evidence lives under `validation/`, layered by
   hand as `uv run python3 ...` under the justfile's settings (`SOURCE_DATE_EPOCH`, one BLAS thread,
   `validation/matplotlibrc`).
 - **Coverage (#174, #324)**: every crate holds at least 90% of its lines (`just coverage`,
-  `coverage_ratchet.py`); raise a floor with `--update`, never lower one silently. Run it before
-  closing work that adds a crate or a large module.
+  `coverage_ratchet.py`), or is listed under `needs_a_device` with the reason; raise a floor with
+  `--update`, never lower one silently. Run it before closing work that adds a crate or a large module.
 - **Optimizer benchmarks**: when an optimizer or preconditioner is added or made faster, update
   `validation/parallel/` and `validation/large_scale/`, confirm bitwise invariance between one and
   many threads, and rerun `verify_parallel_scaling.py` and `plot_parallel_scaling.py`.
