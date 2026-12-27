@@ -1,0 +1,88 @@
+{
+  "schema_version": "mantra.run-bundle/v1alpha1",
+  "bundle_id": "run-20261227083306-a091",
+  "created_at": "2026-12-27T08:33:06Z",
+  "engine_version": "0.1.0",
+  "command": "fit",
+  "status": "success",
+  "environment": {
+    "os": "macos",
+    "arch": "aarch64",
+    "rustc_version": "rustc 1.98.0",
+    "cli_args": [
+      "mantra",
+      "fit",
+      "final.model.json",
+      "redrawn.events.json",
+      "--threads",
+      "1",
+      "--bundle",
+      "runs/recovery"
+    ]
+  },
+  "model": {
+    "path": "model/package.json",
+    "model_id": "oral-one-compartment",
+    "semantic_hash": "c914e3a72a49fff1f5b0a43c4eb3c2ba700df2fc2cce2df24c0b32ccb32bf99a",
+    "sha256": "ce71bf34d065de05b5559cabf8b6a04d7282bff891a5aa191b1a467cadd65625",
+    "size_bytes": 3474
+  },
+  "events": {
+    "path": "events.json",
+    "sha256": "5da8c77aba5959df24a479302005f08f93398c24e0f0ecb06e72ac34836a8932",
+    "size_bytes": 30585,
+    "record_count": 192,
+    "subject_count": 24
+  },
+  "runtime_policy": {
+    "path": "runtime-policy.json",
+    "sha256": "dbe486e7166c5bc360f6a0040d4618607e85f67d64367cd62c3cbf383c11a806",
+    "size_bytes": 611
+  },
+  "artifacts": [
+    {
+      "name": "estimates",
+      "path": "estimates.json",
+      "kind": "fit_estimates",
+      "sha256": "3cce5e8345ee2e5aafd9aeee72daf6756b0c9e9ae9827327f5f5fea838512594",
+      "size_bytes": 429901
+    },
+    {
+      "name": "configuration",
+      "path": "configuration.json",
+      "kind": "fit_configuration",
+      "sha256": "f5eff1f0d56802b66a02071bc7a76c4c0bab8a0f53cd0010876902b14fc479d9",
+      "size_bytes": 215
+    },
+    {
+      "name": "subject-results",
+      "path": "subject-results.json",
+      "kind": "population_evaluation",
+      "sha256": "231333e5a6664cc3d5fd8ef80c6d05fc98bf43e70b799f66637dd9f9686859f8",
+      "size_bytes": 92793
+    },
+    {
+      "name": "diagnostics",
+      "path": "diagnostics.json",
+      "kind": "population_diagnostics",
+      "sha256": "11d1bcf123026980c55678ebb2aa9583f14cbdb8eed235d9ccb0de4dde390975",
+      "size_bytes": 123128
+    },
+    {
+      "name": "uncertainty-request",
+      "path": "uncertainty-request.json",
+      "kind": "parameter_uncertainty_request",
+      "sha256": "ec741ebf9e2e926f859f36c1a67c58995fdaf7f92a2feb484bac5b4ff39efbfa",
+      "size_bytes": 372
+    },
+    {
+      "name": "parameter-uncertainty",
+      "path": "parameter-uncertainty.json",
+      "kind": "parameter_uncertainty_report",
+      "sha256": "bbed0a2128d0de5aeb4d4d8a5df3ffa7669c7c613126c068aff03c8b4ff05f95",
+      "size_bytes": 57965
+    }
+  ],
+  "warnings_count": 0,
+  "failures_count": 0
+}

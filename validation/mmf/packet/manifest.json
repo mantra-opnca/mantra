@@ -1,0 +1,500 @@
+{
+  "schema_version": "mantra.mmf-export-manifest/v1alpha1",
+  "request_id": "synthetic-oral-exposure",
+  "title": "Exposure of a synthetic oral drug after one dose",
+  "notice": "A draft evidence packet assembled by software for people to review. It is not a submission or an eCTD sequence, and it records no regulatory decision.",
+  "built_with": "0.1.0",
+  "request_sha256": "129c6782cd95307a17cb5f0f107d9c663fa5c12d34bc3ee4858ed8884c126b1f",
+  "plan_sha256": "343edb2a613393b2c51866997daaea46068997a79ef132c7c62b42c07f029c22",
+  "claims_sha256": "763c823d281415fa97a7491392e8de38621bb81737ddc30922354d36d14b5bcc",
+  "counts": {
+    "criteria": 13,
+    "met": 9,
+    "not_met": 1,
+    "indeterminate": 2,
+    "not_run": 1
+  },
+  "disclosure": "restricted",
+  "files": [
+    {
+      "path": "request.json",
+      "role": "request",
+      "sha256": "129c6782cd95307a17cb5f0f107d9c663fa5c12d34bc3ee4858ed8884c126b1f",
+      "size_bytes": 2929,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence-plan.json",
+      "role": "evidence_plan",
+      "sha256": "343edb2a613393b2c51866997daaea46068997a79ef132c7c62b42c07f029c22",
+      "size_bytes": 8861,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "assessment.json",
+      "role": "assessment",
+      "sha256": "ee79c2a9850fcdc6e7e1c276104adfd8cf4aa74219d050c5a3efc5087afb0ac5",
+      "size_bytes": 3340,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "assessment-result.json",
+      "role": "assessment_result",
+      "sha256": "b2cedb136224557996b9cee66d3d1cd98734681013364fb3b8ce47d1070601af",
+      "size_bytes": 35996,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/engine/engine.json",
+      "role": "evidence",
+      "item": "engine",
+      "sha256": "7e83cb7b484461e04cf67f134d2955b9e969a6b867e4f3b6fd9ca3281bc33518",
+      "size_bytes": 305,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/fit/configuration.json",
+      "role": "evidence",
+      "item": "fit",
+      "sha256": "f5eff1f0d56802b66a02071bc7a76c4c0bab8a0f53cd0010876902b14fc479d9",
+      "size_bytes": 215,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/fit/diagnostics.json",
+      "role": "evidence",
+      "item": "fit",
+      "sha256": "1a112993b3ed63c72acc776ea03ca823985815bf0a1fb10ea30d000a746d08bb",
+      "size_bytes": 124133,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/fit/estimates.json",
+      "role": "evidence",
+      "item": "fit",
+      "sha256": "ec0bda29ab232b950b8f8f4b92f9a64eb45907a69543407700921b76528c27c5",
+      "size_bytes": 431243,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/fit/events.json",
+      "role": "evidence",
+      "item": "fit",
+      "sha256": "ec0ce35bf26b535f2192a7157bfa1f9b57ddd81fcdcbeb394d4fc56ead73a0f7",
+      "size_bytes": 30463,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/fit/manifest.json",
+      "role": "evidence",
+      "item": "fit",
+      "sha256": "d462ca5a6178f15f619357489c174a59efae5d91f20160edde5013397d701ee7",
+      "size_bytes": 2597,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/fit/model/package.json",
+      "role": "evidence",
+      "item": "fit",
+      "sha256": "ce71bf34d065de05b5559cabf8b6a04d7282bff891a5aa191b1a467cadd65625",
+      "size_bytes": 3474,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/fit/parameter-uncertainty.json",
+      "role": "evidence",
+      "item": "fit",
+      "sha256": "6dbc2f373f24dff42ddeafd418da67ab53e5adc9cf6ccac50080425c79263617",
+      "size_bytes": 58099,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/fit/runtime-policy.json",
+      "role": "evidence",
+      "item": "fit",
+      "sha256": "dbe486e7166c5bc360f6a0040d4618607e85f67d64367cd62c3cbf383c11a806",
+      "size_bytes": 611,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/fit/subject-results.json",
+      "role": "evidence",
+      "item": "fit",
+      "sha256": "ecc14a668d5d47e66a582ee928aa90a99b80db5486b6bb9d7682c60f7867e083",
+      "size_bytes": 92802,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/fit/uncertainty-request.json",
+      "role": "evidence",
+      "item": "fit",
+      "sha256": "ec741ebf9e2e926f859f36c1a67c58995fdaf7f92a2feb484bac5b4ff39efbfa",
+      "size_bytes": 372,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/recovery/configuration.json",
+      "role": "evidence",
+      "item": "recovery",
+      "sha256": "f5eff1f0d56802b66a02071bc7a76c4c0bab8a0f53cd0010876902b14fc479d9",
+      "size_bytes": 215,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/recovery/diagnostics.json",
+      "role": "evidence",
+      "item": "recovery",
+      "sha256": "11d1bcf123026980c55678ebb2aa9583f14cbdb8eed235d9ccb0de4dde390975",
+      "size_bytes": 123128,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/recovery/estimates.json",
+      "role": "evidence",
+      "item": "recovery",
+      "sha256": "3cce5e8345ee2e5aafd9aeee72daf6756b0c9e9ae9827327f5f5fea838512594",
+      "size_bytes": 429901,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/recovery/events.json",
+      "role": "evidence",
+      "item": "recovery",
+      "sha256": "5da8c77aba5959df24a479302005f08f93398c24e0f0ecb06e72ac34836a8932",
+      "size_bytes": 30585,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/recovery/manifest.json",
+      "role": "evidence",
+      "item": "recovery",
+      "sha256": "7cf78767c50a58cb581610b0c1cdc079c03e66517a9fc3506a028ad12721320b",
+      "size_bytes": 2604,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/recovery/model/package.json",
+      "role": "evidence",
+      "item": "recovery",
+      "sha256": "ce71bf34d065de05b5559cabf8b6a04d7282bff891a5aa191b1a467cadd65625",
+      "size_bytes": 3474,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/recovery/parameter-uncertainty.json",
+      "role": "evidence",
+      "item": "recovery",
+      "sha256": "bbed0a2128d0de5aeb4d4d8a5df3ffa7669c7c613126c068aff03c8b4ff05f95",
+      "size_bytes": 57965,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/recovery/runtime-policy.json",
+      "role": "evidence",
+      "item": "recovery",
+      "sha256": "dbe486e7166c5bc360f6a0040d4618607e85f67d64367cd62c3cbf383c11a806",
+      "size_bytes": 611,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/recovery/subject-results.json",
+      "role": "evidence",
+      "item": "recovery",
+      "sha256": "231333e5a6664cc3d5fd8ef80c6d05fc98bf43e70b799f66637dd9f9686859f8",
+      "size_bytes": 92793,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/recovery/uncertainty-request.json",
+      "role": "evidence",
+      "item": "recovery",
+      "sha256": "ec741ebf9e2e926f859f36c1a67c58995fdaf7f92a2feb484bac5b4ff39efbfa",
+      "size_bytes": 372,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/sensitivity/configuration.json",
+      "role": "evidence",
+      "item": "sensitivity",
+      "sha256": "20224e8fa9eb18fb9fe519ec6da8418116e57f9c8f724f14e78a16e08398a8fd",
+      "size_bytes": 214,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/sensitivity/diagnostics.json",
+      "role": "evidence",
+      "item": "sensitivity",
+      "sha256": "fbcb45856d85500ce9c6ab526c18f93f62aefdb9286189a282adac153569f9ac",
+      "size_bytes": 120030,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/sensitivity/estimates.json",
+      "role": "evidence",
+      "item": "sensitivity",
+      "sha256": "b9bea76c1fc9314453b32cc7316d87754267a2b5686ced2c4b64eb3ac10a9558",
+      "size_bytes": 365513,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/sensitivity/events.json",
+      "role": "evidence",
+      "item": "sensitivity",
+      "sha256": "ec0ce35bf26b535f2192a7157bfa1f9b57ddd81fcdcbeb394d4fc56ead73a0f7",
+      "size_bytes": 30463,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/sensitivity/manifest.json",
+      "role": "evidence",
+      "item": "sensitivity",
+      "sha256": "b36d35342ddd0bc12f694460f1eb523a7ac1f06a1441b3d8076673b334b2d8d8",
+      "size_bytes": 2670,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/sensitivity/model/package.json",
+      "role": "evidence",
+      "item": "sensitivity",
+      "sha256": "887c39b737a82b001f9f466dcdf6a643b2e267e1846eb0e030e37a778f309ab2",
+      "size_bytes": 3100,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/sensitivity/parameter-uncertainty.json",
+      "role": "evidence",
+      "item": "sensitivity",
+      "sha256": "145fbf7b992b88ee0373661a554fdf395cb85fbdab56e2db4ca4765fe451fba6",
+      "size_bytes": 37921,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/sensitivity/runtime-policy.json",
+      "role": "evidence",
+      "item": "sensitivity",
+      "sha256": "dbe486e7166c5bc360f6a0040d4618607e85f67d64367cd62c3cbf383c11a806",
+      "size_bytes": 611,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/sensitivity/subject-results.json",
+      "role": "evidence",
+      "item": "sensitivity",
+      "sha256": "afc54b1c5ec3bb74de4b2e4d468d306140d3b6508d1678c123a25c84092c57a3",
+      "size_bytes": 91932,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/sensitivity/uncertainty-request.json",
+      "role": "evidence",
+      "item": "sensitivity",
+      "sha256": "ec741ebf9e2e926f859f36c1a67c58995fdaf7f92a2feb484bac5b4ff39efbfa",
+      "size_bytes": 372,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "evidence/simulation/configuration.json",
+      "role": "evidence",
+      "item": "simulation",
+      "sha256": "8a3cbb55e0875196a7a818b675970f96c27e9124736b96361918c80f21912527",
+      "size_bytes": 366,
+      "disposition": {
+        "status": "withheld",
+        "reason": "11 MB of simulated records, left out of the repository. The planned command makes them again."
+      }
+    },
+    {
+      "path": "evidence/simulation/events.json",
+      "role": "evidence",
+      "item": "simulation",
+      "sha256": "ec0ce35bf26b535f2192a7157bfa1f9b57ddd81fcdcbeb394d4fc56ead73a0f7",
+      "size_bytes": 30463,
+      "disposition": {
+        "status": "withheld",
+        "reason": "11 MB of simulated records, left out of the repository. The planned command makes them again."
+      }
+    },
+    {
+      "path": "evidence/simulation/manifest.json",
+      "role": "evidence",
+      "item": "simulation",
+      "sha256": "5e872e3163483f39bb0da6e5e23912d78846f4c5edc5e1b2f1425b90166f4a48",
+      "size_bytes": 1767,
+      "disposition": {
+        "status": "withheld",
+        "reason": "11 MB of simulated records, left out of the repository. The planned command makes them again."
+      }
+    },
+    {
+      "path": "evidence/simulation/model/package.json",
+      "role": "evidence",
+      "item": "simulation",
+      "sha256": "ce71bf34d065de05b5559cabf8b6a04d7282bff891a5aa191b1a467cadd65625",
+      "size_bytes": 3474,
+      "disposition": {
+        "status": "withheld",
+        "reason": "11 MB of simulated records, left out of the repository. The planned command makes them again."
+      }
+    },
+    {
+      "path": "evidence/simulation/runtime-policy.json",
+      "role": "evidence",
+      "item": "simulation",
+      "sha256": "dbe486e7166c5bc360f6a0040d4618607e85f67d64367cd62c3cbf383c11a806",
+      "size_bytes": 611,
+      "disposition": {
+        "status": "withheld",
+        "reason": "11 MB of simulated records, left out of the repository. The planned command makes them again."
+      }
+    },
+    {
+      "path": "evidence/simulation/simulation.json",
+      "role": "evidence",
+      "item": "simulation",
+      "sha256": "2062f3c79a8840c69ef790fb94c6a064035a4ab5796b10a9b7406ddd5946d86d",
+      "size_bytes": 11429719,
+      "disposition": {
+        "status": "withheld",
+        "reason": "11 MB of simulated records, left out of the repository. The planned command makes them again."
+      }
+    },
+    {
+      "path": "evidence/vpc/vpc.json",
+      "role": "evidence",
+      "item": "vpc",
+      "sha256": "b6589887c3a104ca1046c35c304bdad4b5f0aa38b39763e1cc147bb48f41c892",
+      "size_bytes": 36887,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "files/data-dictionary/data-dictionary.json",
+      "role": "supporting_file",
+      "item": "data-dictionary",
+      "sha256": "43855efc7f6d4622420349bc56ed84152cdf0236809fe58e6ee00a5ba5f1e4ee",
+      "size_bytes": 410,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "files/truth-model/truth.model.json",
+      "role": "supporting_file",
+      "item": "truth-model",
+      "sha256": "8ae8bc267c4a1aa48a108fa6d74dd1c20fecc09fc92be174f91c3fce7ca8fb1b",
+      "size_bytes": 3474,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "files/vpc-request/vpc-request.json",
+      "role": "supporting_file",
+      "item": "vpc-request",
+      "sha256": "f5f55428a93aafb88c8436a383caf16907f584223b627c0ea1c5f587e0e01c69",
+      "size_bytes": 473,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "report/model-analysis-report.md",
+      "role": "model_analysis_report",
+      "sha256": "bfa504454caf0f1fbe8997903e116ea73ef6fd8217232ef1a2e0953f89470e23",
+      "size_bytes": 19976,
+      "disposition": {
+        "status": "included"
+      }
+    },
+    {
+      "path": "report/orientation.md",
+      "role": "orientation",
+      "sha256": "c81930395ff0077f184bc98294e708fb8e11b1d9499d7bb5f599d685a0f8b55f",
+      "size_bytes": 11064,
+      "disposition": {
+        "status": "included"
+      }
+    }
+  ],
+  "not_reproducible": [
+    {
+      "item": "evidence simulation",
+      "reason": "6 of its files are withheld"
+    },
+    {
+      "item": "evidence literature",
+      "reason": "an external reference; its payload was never supplied"
+    }
+  ]
+}

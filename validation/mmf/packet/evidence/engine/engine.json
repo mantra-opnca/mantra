@@ -1,0 +1,8 @@
+{
+  "schema_version": "mantra.validation.mmf-closed-form/v1",
+  "engine_version": "0.1.0",
+  "created_at": "2026-12-27T08:33:05Z",
+  "statement": "Predictions of the one-compartment oral model against its closed form, evaluated in Python.",
+  "records": 7,
+  "max_relative_error": 2.220446049250313e-16
+}

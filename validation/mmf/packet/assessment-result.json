@@ -1,0 +1,1077 @@
+{
+  "schema_version": "mantra.mmf-assessment/v1alpha1",
+  "assessment_id": "synthetic-oral-exposure-1",
+  "assessed_on": "2026-12-27",
+  "plan_sha256": "343edb2a613393b2c51866997daaea46068997a79ef132c7c62b42c07f029c22",
+  "evidence": [
+    {
+      "evidence": "engine",
+      "source": {
+        "kind": "document",
+        "path": "runs/engine.json"
+      }
+    },
+    {
+      "evidence": "fit",
+      "source": {
+        "kind": "run_bundle",
+        "path": "runs/fit"
+      }
+    },
+    {
+      "evidence": "recovery",
+      "source": {
+        "kind": "run_bundle",
+        "path": "runs/recovery"
+      }
+    },
+    {
+      "evidence": "simulation",
+      "source": {
+        "kind": "run_bundle",
+        "path": "runs/simulation"
+      }
+    },
+    {
+      "evidence": "vpc",
+      "source": {
+        "kind": "document",
+        "path": "runs/vpc.json"
+      }
+    },
+    {
+      "evidence": "sensitivity",
+      "source": {
+        "kind": "run_bundle",
+        "path": "runs/sensitivity"
+      }
+    },
+    {
+      "evidence": "literature",
+      "source": {
+        "kind": "reference",
+        "citation": "A published clearance the holder has not supplied (fictional)",
+        "supplied_by": {
+          "name": "Example Holder",
+          "role": "fictional"
+        }
+      }
+    }
+  ],
+  "supporting_files": [
+    {
+      "id": "truth-model",
+      "path": "truth.model.json",
+      "role": "source_data",
+      "description": "The model the data were drawn from."
+    },
+    {
+      "id": "data-dictionary",
+      "path": "data-dictionary.json",
+      "role": "data_dictionary",
+      "description": "The fields of the event documents."
+    },
+    {
+      "id": "vpc-request",
+      "path": "vpc-request.json",
+      "role": "script",
+      "description": "The predictive check's own request."
+    }
+  ],
+  "assertions": [
+    {
+      "id": "estimates-read",
+      "by": {
+        "name": "Example Reviewer",
+        "role": "fictional"
+      },
+      "date": "2026-12-27",
+      "text": "The estimates are close to the values the data were drawn from.",
+      "criterion": "plausible-estimates",
+      "verdict": "met"
+    }
+  ],
+  "candidate_uses": [
+    {
+      "id": "adult-75-mg",
+      "statement": "The same tablet at 75 mg.",
+      "scope": {
+        "population": "adults",
+        "product": "synthetic drug, tablet A",
+        "formulations": [
+          "immediate-release tablet"
+        ],
+        "routes": [
+          "extravascular"
+        ],
+        "dose_amount": {
+          "lower": 75.0,
+          "upper": 75.0,
+          "unit": "mg"
+        },
+        "endpoints": [
+          "DV"
+        ]
+      }
+    },
+    {
+      "id": "child-infusion",
+      "statement": "An infusion in children.",
+      "scope": {
+        "population": "children",
+        "product": "synthetic drug, solution B",
+        "formulations": [
+          "solution"
+        ],
+        "routes": [
+          "iv"
+        ],
+        "dose_amount": {
+          "lower": 5.0,
+          "upper": 20.0,
+          "unit": "mg"
+        },
+        "endpoints": [
+          "DV"
+        ]
+      }
+    }
+  ],
+  "withheld": [
+    {
+      "item": {
+        "kind": "evidence",
+        "id": "simulation"
+      },
+      "reason": "11 MB of simulated records, left out of the repository. The planned command makes them again."
+    }
+  ],
+  "result": {
+    "assessed_with": "0.1.0",
+    "request_sha256": "129c6782cd95307a17cb5f0f107d9c663fa5c12d34bc3ee4858ed8884c126b1f",
+    "plan_sha256": "343edb2a613393b2c51866997daaea46068997a79ef132c7c62b42c07f029c22",
+    "claims_sha256": "763c823d281415fa97a7491392e8de38621bb81737ddc30922354d36d14b5bcc",
+    "counts": {
+      "criteria": 13,
+      "met": 9,
+      "not_met": 1,
+      "indeterminate": 2,
+      "not_run": 1
+    },
+    "criteria": [
+      {
+        "criterion": "closed-form",
+        "class": "software_verification",
+        "evidence": "engine",
+        "outcome": "met",
+        "rule": "the reported value at `/max_relative_error` is at most 1e-9, over at least 7 units",
+        "observed": {
+          "description": "the reported value at `/max_relative_error`",
+          "value": 2.220446049250313e-16,
+          "denominator": 7
+        },
+        "reason": "the rule is satisfied",
+        "basis": {
+          "criterion": "107d38a0c31757bc0020d411341f427e57787236b036eb58673bafc028924edd",
+          "engine_version": "0.1.0",
+          "evidence": "7e83cb7b484461e04cf67f134d2955b9e969a6b867e4f3b6fd9ca3281bc33518"
+        }
+      },
+      {
+        "criterion": "fit-converged",
+        "class": "model_estimation",
+        "evidence": "fit",
+        "outcome": "met",
+        "rule": "the fit converged",
+        "observed": {
+          "description": "the fit converged (1 yes, 0 no)",
+          "value": 1.0
+        },
+        "reason": "the rule is satisfied",
+        "basis": {
+          "criterion": "1ce5172167a129faaab60ed220b3561116784777505123a6a1e865af609f53d3",
+          "engine_version": "0.1.0",
+          "evidence": "d462ca5a6178f15f619357489c174a59efae5d91f20160edde5013397d701ee7",
+          "product": {
+            "models": "def2bf614765585ec5521f3714c7be84e176826e939e24cf641cf53178e2f486",
+            "data": "e946e0f06d601c9688667fdf6c0bff3041d50a98ca881970a1601ce76749312a",
+            "objective": "LaplaceContinuous",
+            "context_of_use": "b40540516c2239630573eb5ae5fb080da799f200f9f99d9f3963ff5d07d672f1"
+          }
+        }
+      },
+      {
+        "criterion": "fit-modes",
+        "class": "model_estimation",
+        "evidence": "fit",
+        "outcome": "met",
+        "rule": "every conditional-mode search converged",
+        "observed": {
+          "description": "every conditional-mode search converged (1 yes, 0 no)",
+          "value": 1.0
+        },
+        "reason": "the rule is satisfied",
+        "basis": {
+          "criterion": "d6b89960dfaf244e71cd9bec199e0548f3a49f1870c2ad2a86720ab61c633205",
+          "engine_version": "0.1.0",
+          "evidence": "d462ca5a6178f15f619357489c174a59efae5d91f20160edde5013397d701ee7",
+          "product": {
+            "models": "def2bf614765585ec5521f3714c7be84e176826e939e24cf641cf53178e2f486",
+            "data": "e946e0f06d601c9688667fdf6c0bff3041d50a98ca881970a1601ce76749312a",
+            "objective": "LaplaceContinuous",
+            "context_of_use": "b40540516c2239630573eb5ae5fb080da799f200f9f99d9f3963ff5d07d672f1"
+          }
+        }
+      },
+      {
+        "criterion": "fit-curvature",
+        "class": "model_estimation",
+        "evidence": "fit",
+        "outcome": "met",
+        "rule": "the conditional-Hessian audit names no block",
+        "observed": {
+          "description": "the conditional-Hessian audit names no block (1 yes, 0 no)",
+          "value": 1.0
+        },
+        "reason": "the rule is satisfied",
+        "basis": {
+          "criterion": "63c4b8998d928e6ae4b3a4c121d758e419a2372e595dc8f2dfe12d79381dc3e1",
+          "engine_version": "0.1.0",
+          "evidence": "d462ca5a6178f15f619357489c174a59efae5d91f20160edde5013397d701ee7",
+          "product": {
+            "models": "def2bf614765585ec5521f3714c7be84e176826e939e24cf641cf53178e2f486",
+            "data": "e946e0f06d601c9688667fdf6c0bff3041d50a98ca881970a1601ce76749312a",
+            "objective": "LaplaceContinuous",
+            "context_of_use": "b40540516c2239630573eb5ae5fb080da799f200f9f99d9f3963ff5d07d672f1"
+          }
+        }
+      },
+      {
+        "criterion": "clearance-precision",
+        "class": "model_estimation",
+        "evidence": "fit",
+        "outcome": "met",
+        "rule": "the relative standard error of CL (%) is at most 15",
+        "observed": {
+          "description": "the relative standard error of CL (%)",
+          "value": 5.140488567170102,
+          "unit": "%"
+        },
+        "reason": "the rule is satisfied",
+        "basis": {
+          "criterion": "07c7adf589a859dff74483aa6db38a08870dfdd4a02b4405714b3573aac8259e",
+          "engine_version": "0.1.0",
+          "evidence": "d462ca5a6178f15f619357489c174a59efae5d91f20160edde5013397d701ee7",
+          "product": {
+            "models": "def2bf614765585ec5521f3714c7be84e176826e939e24cf641cf53178e2f486",
+            "data": "e946e0f06d601c9688667fdf6c0bff3041d50a98ca881970a1601ce76749312a",
+            "objective": "LaplaceContinuous",
+            "context_of_use": "b40540516c2239630573eb5ae5fb080da799f200f9f99d9f3963ff5d07d672f1"
+          }
+        }
+      },
+      {
+        "criterion": "absorption-shrinkage",
+        "class": "model_estimation",
+        "evidence": "fit",
+        "outcome": "not_met",
+        "rule": "the SD shrinkage of ETA_KA (%) is at most 5",
+        "observed": {
+          "description": "the SD shrinkage of ETA_KA (%)",
+          "value": 11.893978763830404,
+          "unit": "%"
+        },
+        "reason": "the rule is not satisfied",
+        "basis": {
+          "criterion": "8c79c00407f4a65e230ad132223118ddefc5fd1f665ec08752876122237eae90",
+          "engine_version": "0.1.0",
+          "evidence": "d462ca5a6178f15f619357489c174a59efae5d91f20160edde5013397d701ee7",
+          "product": {
+            "models": "def2bf614765585ec5521f3714c7be84e176826e939e24cf641cf53178e2f486",
+            "data": "e946e0f06d601c9688667fdf6c0bff3041d50a98ca881970a1601ce76749312a",
+            "objective": "LaplaceContinuous",
+            "context_of_use": "b40540516c2239630573eb5ae5fb080da799f200f9f99d9f3963ff5d07d672f1"
+          }
+        }
+      },
+      {
+        "criterion": "plausible-estimates",
+        "class": "model_estimation",
+        "evidence": "fit",
+        "outcome": "met",
+        "rule": "a named person decides: Clearance, volume and absorption lie where the drug's class puts them.",
+        "reason": "the rule is satisfied (human assertion `estimates-read`)",
+        "decided_by_assertion": "estimates-read",
+        "basis": {
+          "criterion": "4e79c2b1ce3ff445bfb458662e3bb933a64d7a88745a5398449b7bdbc0745b7d",
+          "engine_version": "0.1.0",
+          "evidence": "d462ca5a6178f15f619357489c174a59efae5d91f20160edde5013397d701ee7",
+          "product": {
+            "models": "def2bf614765585ec5521f3714c7be84e176826e939e24cf641cf53178e2f486",
+            "data": "e946e0f06d601c9688667fdf6c0bff3041d50a98ca881970a1601ce76749312a",
+            "objective": "LaplaceContinuous",
+            "context_of_use": "b40540516c2239630573eb5ae5fb080da799f200f9f99d9f3963ff5d07d672f1"
+          }
+        }
+      },
+      {
+        "criterion": "clearance-recovery",
+        "class": "parameter_recovery",
+        "evidence": "recovery",
+        "outcome": "met",
+        "rule": "the estimate of CL is between 3.2 and 4.8",
+        "observed": {
+          "description": "the estimate of CL",
+          "value": 3.994627510684731,
+          "unit": "L/h"
+        },
+        "reason": "the rule is satisfied",
+        "basis": {
+          "criterion": "568d759f877fb0836293fd38914657f34f114e42a09bb0555d87b2a1416985e5",
+          "engine_version": "0.1.0",
+          "evidence": "7cf78767c50a58cb581610b0c1cdc079c03e66517a9fc3506a028ad12721320b",
+          "product": {
+            "models": "7924e57d191dbc11306bd97afa5bfb9a31632b334f7480d7e7b4d2772aafc45f",
+            "data": "9148d799bd75b582ba8ddd47808b30c6cbac76c2fc86289ed71e37e00fad5e29",
+            "objective": "LaplaceContinuous",
+            "context_of_use": "b40540516c2239630573eb5ae5fb080da799f200f9f99d9f3963ff5d07d672f1"
+          }
+        }
+      },
+      {
+        "criterion": "simulation-complete",
+        "class": "predictive_validation",
+        "evidence": "simulation",
+        "outcome": "met",
+        "rule": "the fraction of simulation tasks that failed is at most 0, over at least 4800 units",
+        "observed": {
+          "description": "the fraction of simulation tasks that failed",
+          "value": 0.0,
+          "denominator": 4800
+        },
+        "reason": "the rule is satisfied",
+        "basis": {
+          "criterion": "de05104faa6b04e1bb1aef77bdae581f5e211a499d752234f0fa0ee4a333208d",
+          "engine_version": "0.1.0",
+          "evidence": "5e872e3163483f39bb0da6e5e23912d78846f4c5edc5e1b2f1425b90166f4a48",
+          "product": {
+            "models": "def2bf614765585ec5521f3714c7be84e176826e939e24cf641cf53178e2f486",
+            "data": "e946e0f06d601c9688667fdf6c0bff3041d50a98ca881970a1601ce76749312a",
+            "objective": "LaplaceContinuous",
+            "context_of_use": "b40540516c2239630573eb5ae5fb080da799f200f9f99d9f3963ff5d07d672f1"
+          }
+        }
+      },
+      {
+        "criterion": "vpc-coverage",
+        "class": "predictive_validation",
+        "evidence": "vpc",
+        "outcome": "met",
+        "rule": "the fraction of observed VPC quantiles outside their simulated interval is at most 0.2, over at least 15 units",
+        "observed": {
+          "description": "the fraction of observed VPC quantiles outside their simulated interval",
+          "value": 0.0,
+          "denominator": 21
+        },
+        "reason": "the rule is satisfied, with findings the plan accepted in advance: undefined_check_cells, provenance_not_recorded",
+        "findings": [
+          {
+            "code": "undefined_check_cells",
+            "message": "4 of 21 bin and quantile cells have no value from every replicate",
+            "accepted_because": "At the late times the lowest percentile can fall below the limit of quantification, in the data or in a replicate."
+          },
+          {
+            "code": "provenance_not_recorded",
+            "message": "the document does not record both the engine version and the time that made it",
+            "accepted_because": "A VPC summary records no engine version or time; the fit and the simulation it names do."
+          }
+        ],
+        "basis": {
+          "criterion": "a559d5c86c1d90fb70f29ea31e3547ebb307d420f66dbf19ba8b67108fcd32b8",
+          "engine_version": "0.1.0",
+          "evidence": "b6589887c3a104ca1046c35c304bdad4b5f0aa38b39763e1cc147bb48f41c892",
+          "product": {
+            "models": "def2bf614765585ec5521f3714c7be84e176826e939e24cf641cf53178e2f486",
+            "data": "e946e0f06d601c9688667fdf6c0bff3041d50a98ca881970a1601ce76749312a",
+            "objective": "LaplaceContinuous",
+            "context_of_use": "b40540516c2239630573eb5ae5fb080da799f200f9f99d9f3963ff5d07d672f1"
+          }
+        }
+      },
+      {
+        "criterion": "clearance-sensitivity",
+        "class": "sensitivity_uncertainty",
+        "evidence": "sensitivity",
+        "outcome": "indeterminate",
+        "rule": "the estimate of CL is between 3 and 5",
+        "observed": {
+          "description": "the estimate of CL",
+          "value": 3.006856157946061,
+          "unit": "L/h"
+        },
+        "reason": "the rule is satisfied, but the plan did not accept in advance: fit_not_converged",
+        "findings": [
+          {
+            "code": "fit_not_converged",
+            "message": "the fit did not converge in 2 iterations"
+          }
+        ],
+        "basis": {
+          "criterion": "13598da521a668eb553422c2ef782feb773e812226a8c554901fef975c378ec8",
+          "engine_version": "0.1.0",
+          "evidence": "b36d35342ddd0bc12f694460f1eb523a7ac1f06a1441b3d8076673b334b2d8d8",
+          "product": {
+            "models": "7924e57d191dbc11306bd97afa5bfb9a31632b334f7480d7e7b4d2772aafc45f",
+            "data": "e946e0f06d601c9688667fdf6c0bff3041d50a98ca881970a1601ce76749312a",
+            "objective": "LaplaceContinuous",
+            "context_of_use": "b40540516c2239630573eb5ae5fb080da799f200f9f99d9f3963ff5d07d672f1"
+          }
+        }
+      },
+      {
+        "criterion": "external-prediction",
+        "class": "external_validation",
+        "evidence": "external",
+        "outcome": "not_run",
+        "rule": "a named person decides: The predictive check of the second study shows no trend.",
+        "reason": "the planned evidence was not supplied",
+        "findings": [
+          {
+            "code": "evidence_not_supplied",
+            "message": "the planned evidence was not supplied"
+          }
+        ],
+        "basis": {
+          "criterion": "e521e1ce62ecd6c17e9c14f883585626e6ac17e2119475449b0672695d6db64a",
+          "engine_version": "0.1.0",
+          "product": {
+            "models": "def2bf614765585ec5521f3714c7be84e176826e939e24cf641cf53178e2f486",
+            "data": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "objective": "LaplaceContinuous",
+            "context_of_use": "b40540516c2239630573eb5ae5fb080da799f200f9f99d9f3963ff5d07d672f1"
+          }
+        }
+      },
+      {
+        "criterion": "literature-clearance",
+        "class": "applicability",
+        "evidence": "literature",
+        "outcome": "indeterminate",
+        "rule": "a named person decides: The published value lies within the fit's uncertainty.",
+        "reason": "the evidence cannot decide this criterion: reference_without_payload",
+        "findings": [
+          {
+            "code": "reference_without_payload",
+            "message": "a citation with no payload in the packet; it is listed and decides nothing"
+          }
+        ],
+        "basis": {
+          "criterion": "4a393a626d532f4ae1b1ea7b3979c39033055cbbc3a7a4eaa98530445f250759",
+          "engine_version": "0.1.0",
+          "product": {
+            "models": "def2bf614765585ec5521f3714c7be84e176826e939e24cf641cf53178e2f486",
+            "data": "ca56d126e3ea37a5c732eed1881d84698b1b3e34c4d7500c930b30c062861211",
+            "objective": "LaplaceContinuous",
+            "context_of_use": "b40540516c2239630573eb5ae5fb080da799f200f9f99d9f3963ff5d07d672f1"
+          }
+        }
+      }
+    ],
+    "ledger": [
+      {
+        "evidence": "engine",
+        "planned_class": "software_verification",
+        "source": {
+          "kind": "document",
+          "path": "runs/engine.json"
+        },
+        "sha256": "7e83cb7b484461e04cf67f134d2955b9e969a6b867e4f3b6fd9ca3281bc33518",
+        "artifact": "a JSON report, `mantra.validation.mmf-closed-form/v1`",
+        "created_at": "2026-12-27T08:33:05Z",
+        "engine_version": "0.1.0"
+      },
+      {
+        "evidence": "fit",
+        "planned_class": "model_estimation",
+        "source": {
+          "kind": "run_bundle",
+          "path": "runs/fit"
+        },
+        "sha256": "d462ca5a6178f15f619357489c174a59efae5d91f20160edde5013397d701ee7",
+        "artifact": "run of `fit`",
+        "run_id": "run-20261227083305-cdd0",
+        "status": "success",
+        "command": [
+          "mantra",
+          "fit",
+          "final.model.json",
+          "study.events.json",
+          "--threads",
+          "1",
+          "--bundle",
+          "runs/fit"
+        ],
+        "created_at": "2026-12-27T08:33:05Z",
+        "engine_version": "0.1.0",
+        "platform": "macos aarch64, rustc 1.98.0",
+        "model": {
+          "recorded": "c914e3a72a49fff1f5b0a43c4eb3c2ba700df2fc2cce2df24c0b32ccb32bf99a",
+          "pinned_as": "final"
+        },
+        "data": {
+          "recorded": "ec0ce35bf26b535f2192a7157bfa1f9b57ddd81fcdcbeb394d4fc56ead73a0f7",
+          "pinned_as": "study"
+        },
+        "objective": "LaplaceContinuous",
+        "optimizer": "riemannian_trust_region_product_manifold",
+        "numerical_mode": "strict",
+        "counts": [
+          {
+            "name": "failed subjects",
+            "count": 0,
+            "of": 24
+          },
+          {
+            "name": "conditional-mode searches stopped short",
+            "count": 0,
+            "of": 24
+          }
+        ],
+        "estimates": [
+          {
+            "parameter": "CL",
+            "value": 3.949573792512309,
+            "unit": "L/h",
+            "rse_percent": 5.140488567170102
+          },
+          {
+            "parameter": "V",
+            "value": 20.061885540336224,
+            "unit": "L",
+            "rse_percent": 6.604202198324663
+          },
+          {
+            "parameter": "Ka",
+            "value": 1.1371985118094448,
+            "unit": "1/h",
+            "rse_percent": 7.712297521078067
+          },
+          {
+            "parameter": "SIGMA_ADD",
+            "value": 0.06141735941730157,
+            "unit": "mg/L",
+            "rse_percent": 15.975100451418578
+          },
+          {
+            "parameter": "SIGMA_PROP",
+            "value": 0.09301135253341808,
+            "unit": "1",
+            "rse_percent": 9.24925038971705
+          }
+        ]
+      },
+      {
+        "evidence": "recovery",
+        "planned_class": "parameter_recovery",
+        "source": {
+          "kind": "run_bundle",
+          "path": "runs/recovery"
+        },
+        "sha256": "7cf78767c50a58cb581610b0c1cdc079c03e66517a9fc3506a028ad12721320b",
+        "artifact": "run of `fit`",
+        "run_id": "run-20261227083306-a091",
+        "status": "success",
+        "command": [
+          "mantra",
+          "fit",
+          "final.model.json",
+          "redrawn.events.json",
+          "--threads",
+          "1",
+          "--bundle",
+          "runs/recovery"
+        ],
+        "created_at": "2026-12-27T08:33:06Z",
+        "engine_version": "0.1.0",
+        "platform": "macos aarch64, rustc 1.98.0",
+        "model": {
+          "recorded": "c914e3a72a49fff1f5b0a43c4eb3c2ba700df2fc2cce2df24c0b32ccb32bf99a",
+          "pinned_as": "final"
+        },
+        "data": {
+          "recorded": "5da8c77aba5959df24a479302005f08f93398c24e0f0ecb06e72ac34836a8932",
+          "pinned_as": "redrawn"
+        },
+        "objective": "LaplaceContinuous",
+        "optimizer": "riemannian_trust_region_product_manifold",
+        "numerical_mode": "strict",
+        "counts": [
+          {
+            "name": "failed subjects",
+            "count": 0,
+            "of": 24
+          },
+          {
+            "name": "conditional-mode searches stopped short",
+            "count": 0,
+            "of": 24
+          }
+        ],
+        "estimates": [
+          {
+            "parameter": "CL",
+            "value": 3.994627510684731,
+            "unit": "L/h",
+            "rse_percent": 6.115346352637708
+          },
+          {
+            "parameter": "V",
+            "value": 19.68918651565067,
+            "unit": "L",
+            "rse_percent": 5.935251029541677
+          },
+          {
+            "parameter": "Ka",
+            "value": 1.2248317843614283,
+            "unit": "1/h",
+            "rse_percent": 9.318385836984552
+          },
+          {
+            "parameter": "SIGMA_ADD",
+            "value": 0.04935815787139476,
+            "unit": "mg/L",
+            "rse_percent": 35.7540263315976
+          },
+          {
+            "parameter": "SIGMA_PROP",
+            "value": 0.0940160881208626,
+            "unit": "1",
+            "rse_percent": 10.722268368638108
+          }
+        ]
+      },
+      {
+        "evidence": "simulation",
+        "planned_class": "predictive_validation",
+        "source": {
+          "kind": "run_bundle",
+          "path": "runs/simulation"
+        },
+        "sha256": "5e872e3163483f39bb0da6e5e23912d78846f4c5edc5e1b2f1425b90166f4a48",
+        "artifact": "run of `simulate`",
+        "run_id": "run-20261227083306-fba1",
+        "status": "success",
+        "command": [
+          "mantra",
+          "simulate",
+          "final.model.json",
+          "study.events.json",
+          "--fit",
+          "runs/fit",
+          "--replicates",
+          "200",
+          "--seed",
+          "328",
+          "--threads",
+          "1",
+          "--bundle",
+          "runs/simulation"
+        ],
+        "created_at": "2026-12-27T08:33:06Z",
+        "engine_version": "0.1.0",
+        "platform": "macos aarch64, rustc 1.98.0",
+        "model": {
+          "recorded": "c914e3a72a49fff1f5b0a43c4eb3c2ba700df2fc2cce2df24c0b32ccb32bf99a",
+          "pinned_as": "final"
+        },
+        "data": {
+          "recorded": "ec0ce35bf26b535f2192a7157bfa1f9b57ddd81fcdcbeb394d4fc56ead73a0f7",
+          "pinned_as": "study"
+        },
+        "objective": "LaplaceContinuous",
+        "made_from": [
+          "fit"
+        ],
+        "counts": [
+          {
+            "name": "failed simulation tasks",
+            "count": 0,
+            "of": 4800
+          }
+        ]
+      },
+      {
+        "evidence": "vpc",
+        "planned_class": "predictive_validation",
+        "source": {
+          "kind": "document",
+          "path": "runs/vpc.json"
+        },
+        "sha256": "b6589887c3a104ca1046c35c304bdad4b5f0aa38b39763e1cc147bb48f41c892",
+        "artifact": "a JSON report, `mantra.vpc-summary/v1alpha1`",
+        "model": {
+          "recorded": "c914e3a72a49fff1f5b0a43c4eb3c2ba700df2fc2cce2df24c0b32ccb32bf99a",
+          "pinned_as": "final"
+        },
+        "data": {
+          "recorded": "80cd97051e33719114f925dc8f848eadb165d3df540186df13026ec736f3bfb6",
+          "pinned_as": "study"
+        },
+        "objective": "LaplaceContinuous",
+        "made_from": [
+          "fit",
+          "simulation"
+        ],
+        "counts": [
+          {
+            "name": "check cells without a value from every replicate",
+            "count": 4,
+            "of": 21
+          }
+        ],
+        "findings": [
+          {
+            "code": "undefined_check_cells",
+            "message": "4 of 21 bin and quantile cells have no value from every replicate"
+          },
+          {
+            "code": "provenance_not_recorded",
+            "message": "the document does not record both the engine version and the time that made it"
+          }
+        ]
+      },
+      {
+        "evidence": "sensitivity",
+        "planned_class": "sensitivity_uncertainty",
+        "source": {
+          "kind": "run_bundle",
+          "path": "runs/sensitivity"
+        },
+        "sha256": "b36d35342ddd0bc12f694460f1eb523a7ac1f06a1441b3d8076673b334b2d8d8",
+        "artifact": "run of `fit`",
+        "run_id": "run-20261227083306-a658",
+        "status": "partial",
+        "command": [
+          "mantra",
+          "fit",
+          "fixed_absorption.model.json",
+          "study.events.json",
+          "--max-iterations",
+          "2",
+          "--threads",
+          "1",
+          "--bundle",
+          "runs/sensitivity"
+        ],
+        "created_at": "2026-12-27T08:33:06Z",
+        "engine_version": "0.1.0",
+        "platform": "macos aarch64, rustc 1.98.0",
+        "model": {
+          "recorded": "6bd795d0cd6a72d8cf9863779eac58c808dd2d7fbf217f167fa6f35f67dee576",
+          "pinned_as": "fixed-absorption"
+        },
+        "data": {
+          "recorded": "ec0ce35bf26b535f2192a7157bfa1f9b57ddd81fcdcbeb394d4fc56ead73a0f7",
+          "pinned_as": "study"
+        },
+        "objective": "LaplaceContinuous",
+        "optimizer": "riemannian_trust_region_product_manifold",
+        "numerical_mode": "strict",
+        "counts": [
+          {
+            "name": "failed subjects",
+            "count": 0,
+            "of": 24
+          },
+          {
+            "name": "conditional-mode searches stopped short",
+            "count": 0,
+            "of": 24
+          }
+        ],
+        "estimates": [
+          {
+            "parameter": "CL",
+            "value": 3.006856157946061,
+            "unit": "L/h",
+            "rse_percent": 5.5656156114053195
+          },
+          {
+            "parameter": "V",
+            "value": 25.517888591201675,
+            "unit": "L",
+            "rse_percent": 6.542549612754864
+          },
+          {
+            "parameter": "Ka",
+            "value": 0.8390706577511864,
+            "unit": "1/h",
+            "rse_percent": 3.645064268824502
+          },
+          {
+            "parameter": "SIGMA_ADD",
+            "value": 0.05433067503371254,
+            "unit": "mg/L",
+            "rse_percent": 10.327341889776442
+          },
+          {
+            "parameter": "SIGMA_PROP",
+            "value": 0.11226554448723325,
+            "unit": "1",
+            "rse_percent": 4.852672609920545
+          }
+        ],
+        "findings": [
+          {
+            "code": "fit_not_converged",
+            "message": "the fit did not converge in 2 iterations"
+          },
+          {
+            "code": "uncertainty_unqualified",
+            "message": "the parameter uncertainty report is not qualified"
+          }
+        ]
+      },
+      {
+        "evidence": "external",
+        "planned_class": "external_validation",
+        "artifact": "nothing supplied",
+        "findings": [
+          {
+            "code": "evidence_not_supplied",
+            "message": "the planned evidence was not supplied"
+          }
+        ]
+      },
+      {
+        "evidence": "literature",
+        "planned_class": "applicability",
+        "source": {
+          "kind": "reference",
+          "citation": "A published clearance the holder has not supplied (fictional)",
+          "supplied_by": {
+            "name": "Example Holder",
+            "role": "fictional"
+          }
+        },
+        "artifact": "external reference",
+        "findings": [
+          {
+            "code": "reference_without_payload",
+            "message": "a citation with no payload in the packet; it is listed and decides nothing"
+          }
+        ]
+      }
+    ],
+    "data": [
+      {
+        "data": "study",
+        "role": "development",
+        "sha256": "ec0ce35bf26b535f2192a7157bfa1f9b57ddd81fcdcbeb394d4fc56ead73a0f7",
+        "read": true,
+        "scenario_fingerprint": "80cd97051e33719114f925dc8f848eadb165d3df540186df13026ec736f3bfb6",
+        "subjects": 24,
+        "records": {
+          "censored": 14,
+          "dose": 24,
+          "observed": 154
+        },
+        "support": {
+          "routes": [
+            "extravascular"
+          ],
+          "dose_amount": {
+            "lower": 100.0,
+            "upper": 100.0,
+            "unit": "mg"
+          },
+          "endpoints": [
+            "DV"
+          ]
+        }
+      },
+      {
+        "data": "redrawn",
+        "role": "simulated",
+        "sha256": "5da8c77aba5959df24a479302005f08f93398c24e0f0ecb06e72ac34836a8932",
+        "read": true,
+        "scenario_fingerprint": "9bd2f3251829bf5030a8a983b24a69b0c61e78cbecd324fafea339d691f9c8ce",
+        "subjects": 24,
+        "records": {
+          "censored": 20,
+          "dose": 24,
+          "observed": 148
+        },
+        "support": {
+          "routes": [
+            "extravascular"
+          ],
+          "dose_amount": {
+            "lower": 100.0,
+            "upper": 100.0,
+            "unit": "mg"
+          },
+          "endpoints": [
+            "DV"
+          ]
+        }
+      }
+    ],
+    "context_support": [
+      {
+        "dimension": "route",
+        "fit": "within",
+        "message": "the data covers extravascular"
+      },
+      {
+        "dimension": "dose amount",
+        "fit": "outside",
+        "message": "the declared context asks for 50 to 150 mg, and the data covers 100 to 100 mg"
+      },
+      {
+        "dimension": "endpoint",
+        "fit": "within",
+        "message": "the data covers DV"
+      }
+    ],
+    "applicability": [
+      {
+        "candidate_use": "adult-75-mg",
+        "standing": "within_declared_context",
+        "dimensions": [
+          {
+            "dimension": "population",
+            "fit": "within",
+            "message": "both state `adults`"
+          },
+          {
+            "dimension": "product",
+            "fit": "within",
+            "message": "both state `synthetic drug, tablet A`"
+          },
+          {
+            "dimension": "formulation",
+            "fit": "within",
+            "message": "the declared context covers immediate-release tablet"
+          },
+          {
+            "dimension": "route",
+            "fit": "within",
+            "message": "the declared context covers extravascular"
+          },
+          {
+            "dimension": "dose amount",
+            "fit": "within",
+            "message": "the candidate use asks for 75 to 75 mg, and the declared context covers 50 to 150 mg"
+          },
+          {
+            "dimension": "endpoint",
+            "fit": "within",
+            "message": "the declared context covers DV"
+          }
+        ],
+        "message": "the declared context covers this use; what the packet offers it is the criteria's outcomes, and the context's assumptions still have to hold"
+      },
+      {
+        "candidate_use": "child-infusion",
+        "standing": "unsupported_outside_context",
+        "dimensions": [
+          {
+            "dimension": "population",
+            "fit": "outside",
+            "message": "the candidate use states `children` and the declared context `adults`"
+          },
+          {
+            "dimension": "product",
+            "fit": "outside",
+            "message": "the candidate use states `synthetic drug, solution B` and the declared context `synthetic drug, tablet A`"
+          },
+          {
+            "dimension": "formulation",
+            "fit": "outside",
+            "message": "solution is not in the declared context, which covers immediate-release tablet"
+          },
+          {
+            "dimension": "route",
+            "fit": "outside",
+            "message": "iv is not in the declared context, which covers extravascular"
+          },
+          {
+            "dimension": "dose amount",
+            "fit": "outside",
+            "message": "the candidate use asks for 5 to 20 mg, and the declared context covers 50 to 150 mg"
+          },
+          {
+            "dimension": "endpoint",
+            "fit": "within",
+            "message": "the declared context covers DV"
+          }
+        ],
+        "message": "no criterion of this packet speaks to this use; it needs its own context, plan and evidence"
+      }
+    ],
+    "sign_offs": [],
+    "gaps": [
+      {
+        "about": "criterion absorption-shrinkage",
+        "message": "not_met: the rule is not satisfied"
+      },
+      {
+        "about": "criterion clearance-sensitivity",
+        "message": "indeterminate: the rule is satisfied, but the plan did not accept in advance: fit_not_converged"
+      },
+      {
+        "about": "criterion external-prediction",
+        "message": "not_run: the planned evidence was not supplied"
+      },
+      {
+        "about": "criterion literature-clearance",
+        "message": "indeterminate: the evidence cannot decide this criterion: reference_without_payload"
+      },
+      {
+        "about": "context support, dose amount",
+        "message": "outside: the declared context asks for 50 to 150 mg, and the data covers 100 to 100 mg"
+      },
+      {
+        "about": "withheld evidence simulation",
+        "message": "11 MB of simulated records, left out of the repository. The planned command makes them again."
+      },
+      {
+        "about": "letter of intent",
+        "message": "not supplied; an operation of the holder and the regulatory team"
+      },
+      {
+        "about": "DMF number",
+        "message": "not supplied; an operation of the holder and the regulatory team"
+      },
+      {
+        "about": "letter of authorization",
+        "message": "not supplied; an operation of the holder and the regulatory team"
+      },
+      {
+        "about": "confidentiality choices",
+        "message": "not supplied; an operation of the holder and the regulatory team"
+      },
+      {
+        "about": "eCTD module placement",
+        "message": "not supplied; an operation of the holder and the regulatory team"
+      },
+      {
+        "about": "submission file formats",
+        "message": "not supplied; an operation of the holder and the regulatory team"
+      },
+      {
+        "about": "eCTD assembly and validation",
+        "message": "not supplied; an operation of the holder and the regulatory team"
+      },
+      {
+        "about": "submission",
+        "message": "not supplied; an operation of the holder and the regulatory team"
+      },
+      {
+        "about": "sign-off",
+        "message": "no person has signed these claims"
+      }
+    ]
+  }
+}

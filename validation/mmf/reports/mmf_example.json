@@ -1,0 +1,703 @@
+{
+  "schema_version": "mantra.validation.mmf-example/v1",
+  "before_any_evidence": {
+    "counts": {
+      "criteria": 13,
+      "met": 0,
+      "not_met": 0,
+      "indeterminate": 0,
+      "not_run": 13
+    },
+    "outcomes": {
+      "closed-form": "not_run",
+      "fit-converged": "not_run",
+      "fit-modes": "not_run",
+      "fit-curvature": "not_run",
+      "clearance-precision": "not_run",
+      "absorption-shrinkage": "not_run",
+      "plausible-estimates": "not_run",
+      "clearance-recovery": "not_run",
+      "simulation-complete": "not_run",
+      "vpc-coverage": "not_run",
+      "clearance-sensitivity": "not_run",
+      "external-prediction": "not_run",
+      "literature-clearance": "not_run"
+    }
+  },
+  "assessment": {
+    "counts": {
+      "criteria": 13,
+      "met": 9,
+      "not_met": 1,
+      "indeterminate": 2,
+      "not_run": 1
+    },
+    "criteria": [
+      {
+        "criterion": "closed-form",
+        "class": "software_verification",
+        "outcome": "met",
+        "rule": "the reported value at `/max_relative_error` is at most 1e-9, over at least 7 units",
+        "observed": {
+          "description": "the reported value at `/max_relative_error`",
+          "value": 2.220446049250313e-16,
+          "denominator": 7
+        },
+        "reason": "the rule is satisfied",
+        "findings": []
+      },
+      {
+        "criterion": "fit-converged",
+        "class": "model_estimation",
+        "outcome": "met",
+        "rule": "the fit converged",
+        "observed": {
+          "description": "the fit converged (1 yes, 0 no)",
+          "value": 1.0
+        },
+        "reason": "the rule is satisfied",
+        "findings": []
+      },
+      {
+        "criterion": "fit-modes",
+        "class": "model_estimation",
+        "outcome": "met",
+        "rule": "every conditional-mode search converged",
+        "observed": {
+          "description": "every conditional-mode search converged (1 yes, 0 no)",
+          "value": 1.0
+        },
+        "reason": "the rule is satisfied",
+        "findings": []
+      },
+      {
+        "criterion": "fit-curvature",
+        "class": "model_estimation",
+        "outcome": "met",
+        "rule": "the conditional-Hessian audit names no block",
+        "observed": {
+          "description": "the conditional-Hessian audit names no block (1 yes, 0 no)",
+          "value": 1.0
+        },
+        "reason": "the rule is satisfied",
+        "findings": []
+      },
+      {
+        "criterion": "clearance-precision",
+        "class": "model_estimation",
+        "outcome": "met",
+        "rule": "the relative standard error of CL (%) is at most 15",
+        "observed": {
+          "description": "the relative standard error of CL (%)",
+          "value": 5.140488567170102,
+          "unit": "%"
+        },
+        "reason": "the rule is satisfied",
+        "findings": []
+      },
+      {
+        "criterion": "absorption-shrinkage",
+        "class": "model_estimation",
+        "outcome": "not_met",
+        "rule": "the SD shrinkage of ETA_KA (%) is at most 5",
+        "observed": {
+          "description": "the SD shrinkage of ETA_KA (%)",
+          "value": 11.893978763830404,
+          "unit": "%"
+        },
+        "reason": "the rule is not satisfied",
+        "findings": []
+      },
+      {
+        "criterion": "plausible-estimates",
+        "class": "model_estimation",
+        "outcome": "met",
+        "rule": "a named person decides: Clearance, volume and absorption lie where the drug's class puts them.",
+        "observed": null,
+        "reason": "the rule is satisfied (human assertion `estimates-read`)",
+        "findings": []
+      },
+      {
+        "criterion": "clearance-recovery",
+        "class": "parameter_recovery",
+        "outcome": "met",
+        "rule": "the estimate of CL is between 3.2 and 4.8",
+        "observed": {
+          "description": "the estimate of CL",
+          "value": 3.994627510684731,
+          "unit": "L/h"
+        },
+        "reason": "the rule is satisfied",
+        "findings": []
+      },
+      {
+        "criterion": "simulation-complete",
+        "class": "predictive_validation",
+        "outcome": "met",
+        "rule": "the fraction of simulation tasks that failed is at most 0, over at least 4800 units",
+        "observed": {
+          "description": "the fraction of simulation tasks that failed",
+          "value": 0.0,
+          "denominator": 4800
+        },
+        "reason": "the rule is satisfied",
+        "findings": []
+      },
+      {
+        "criterion": "vpc-coverage",
+        "class": "predictive_validation",
+        "outcome": "met",
+        "rule": "the fraction of observed VPC quantiles outside their simulated interval is at most 0.2, over at least 15 units",
+        "observed": {
+          "description": "the fraction of observed VPC quantiles outside their simulated interval",
+          "value": 0.0,
+          "denominator": 21
+        },
+        "reason": "the rule is satisfied, with findings the plan accepted in advance: undefined_check_cells, provenance_not_recorded",
+        "findings": [
+          "undefined_check_cells",
+          "provenance_not_recorded"
+        ]
+      },
+      {
+        "criterion": "clearance-sensitivity",
+        "class": "sensitivity_uncertainty",
+        "outcome": "indeterminate",
+        "rule": "the estimate of CL is between 3 and 5",
+        "observed": {
+          "description": "the estimate of CL",
+          "value": 3.006856157946061,
+          "unit": "L/h"
+        },
+        "reason": "the rule is satisfied, but the plan did not accept in advance: fit_not_converged",
+        "findings": [
+          "fit_not_converged"
+        ]
+      },
+      {
+        "criterion": "external-prediction",
+        "class": "external_validation",
+        "outcome": "not_run",
+        "rule": "a named person decides: The predictive check of the second study shows no trend.",
+        "observed": null,
+        "reason": "the planned evidence was not supplied",
+        "findings": [
+          "evidence_not_supplied"
+        ]
+      },
+      {
+        "criterion": "literature-clearance",
+        "class": "applicability",
+        "outcome": "indeterminate",
+        "rule": "a named person decides: The published value lies within the fit's uncertainty.",
+        "observed": null,
+        "reason": "the evidence cannot decide this criterion: reference_without_payload",
+        "findings": [
+          "reference_without_payload"
+        ]
+      }
+    ]
+  },
+  "estimates": {
+    "fit": {
+      "CL": 3.949573792512309,
+      "V": 20.061885540336224,
+      "Ka": 1.1371985118094448,
+      "SIGMA_ADD": 0.06141735941730157,
+      "SIGMA_PROP": 0.09301135253341808
+    },
+    "recovery": {
+      "CL": 3.994627510684731,
+      "V": 19.68918651565067,
+      "Ka": 1.2248317843614283,
+      "SIGMA_ADD": 0.04935815787139476,
+      "SIGMA_PROP": 0.0940160881208626
+    },
+    "sensitivity": {
+      "CL": 3.006856157946061,
+      "V": 25.517888591201675,
+      "Ka": 0.8390706577511864,
+      "SIGMA_ADD": 0.05433067503371254,
+      "SIGMA_PROP": 0.11226554448723325
+    }
+  },
+  "applicability": [
+    {
+      "use": "adult-75-mg",
+      "standing": "within_declared_context",
+      "outside": []
+    },
+    {
+      "use": "child-infusion",
+      "standing": "unsupported_outside_context",
+      "outside": [
+        "population",
+        "product",
+        "formulation",
+        "route",
+        "dose amount"
+      ]
+    }
+  ],
+  "context_support": [
+    {
+      "dimension": "route",
+      "fit": "within",
+      "message": "the data covers extravascular"
+    },
+    {
+      "dimension": "dose amount",
+      "fit": "outside",
+      "message": "the declared context asks for 50 to 150 mg, and the data covers 100 to 100 mg"
+    },
+    {
+      "dimension": "endpoint",
+      "fit": "within",
+      "message": "the data covers DV"
+    }
+  ],
+  "gaps": 15,
+  "disclosures": [
+    {
+      "packet": "the committed packet: the simulation withheld",
+      "disclosure": "restricted",
+      "claims_sha256": "763c823d281415fa97a7491392e8de38621bb81737ddc30922354d36d14b5bcc",
+      "files_included": 41,
+      "files_withheld": 6,
+      "taken_as_recorded": [
+        "evidence simulation"
+      ],
+      "not_reproducible": [
+        "evidence simulation",
+        "evidence literature"
+      ],
+      "derived_from_withheld_data": 0
+    },
+    {
+      "packet": "nothing withheld",
+      "disclosure": "restricted",
+      "claims_sha256": "763c823d281415fa97a7491392e8de38621bb81737ddc30922354d36d14b5bcc",
+      "files_included": 47,
+      "files_withheld": 0,
+      "taken_as_recorded": [],
+      "not_reproducible": [
+        "evidence literature"
+      ],
+      "derived_from_withheld_data": 0
+    },
+    {
+      "packet": "the study's data withheld",
+      "disclosure": "restricted",
+      "claims_sha256": "763c823d281415fa97a7491392e8de38621bb81737ddc30922354d36d14b5bcc",
+      "files_included": 44,
+      "files_withheld": 3,
+      "taken_as_recorded": [
+        "data study"
+      ],
+      "not_reproducible": [
+        "evidence fit",
+        "evidence simulation",
+        "evidence sensitivity",
+        "evidence literature"
+      ],
+      "derived_from_withheld_data": 14
+    }
+  ],
+  "later_assessments": [
+    {
+      "change": "another id for the same model",
+      "counts": {
+        "criteria": 13,
+        "met": 0,
+        "not_met": 1,
+        "indeterminate": 11,
+        "not_run": 1
+      },
+      "unchanged": 13,
+      "invalidated": []
+    },
+    {
+      "change": "criterion threshold",
+      "counts": {
+        "criteria": 13,
+        "met": 0,
+        "not_met": 0,
+        "indeterminate": 12,
+        "not_run": 1
+      },
+      "unchanged": 12,
+      "invalidated": [
+        {
+          "criterion": "absorption-shrinkage",
+          "changed": [
+            "criterion"
+          ]
+        }
+      ]
+    },
+    {
+      "change": "model revision",
+      "counts": {
+        "criteria": 13,
+        "met": 0,
+        "not_met": 0,
+        "indeterminate": 12,
+        "not_run": 1
+      },
+      "unchanged": 1,
+      "invalidated": [
+        {
+          "criterion": "fit-converged",
+          "changed": [
+            "model_revision"
+          ]
+        },
+        {
+          "criterion": "fit-modes",
+          "changed": [
+            "model_revision"
+          ]
+        },
+        {
+          "criterion": "fit-curvature",
+          "changed": [
+            "model_revision"
+          ]
+        },
+        {
+          "criterion": "clearance-precision",
+          "changed": [
+            "model_revision"
+          ]
+        },
+        {
+          "criterion": "absorption-shrinkage",
+          "changed": [
+            "model_revision"
+          ]
+        },
+        {
+          "criterion": "plausible-estimates",
+          "changed": [
+            "model_revision"
+          ]
+        },
+        {
+          "criterion": "clearance-recovery",
+          "changed": [
+            "model_revision"
+          ]
+        },
+        {
+          "criterion": "simulation-complete",
+          "changed": [
+            "model_revision"
+          ]
+        },
+        {
+          "criterion": "vpc-coverage",
+          "changed": [
+            "model_revision"
+          ]
+        },
+        {
+          "criterion": "clearance-sensitivity",
+          "changed": [
+            "model_revision"
+          ]
+        },
+        {
+          "criterion": "external-prediction",
+          "changed": [
+            "model_revision"
+          ]
+        },
+        {
+          "criterion": "literature-clearance",
+          "changed": [
+            "model_revision"
+          ]
+        }
+      ]
+    },
+    {
+      "change": "data cut",
+      "counts": {
+        "criteria": 13,
+        "met": 0,
+        "not_met": 0,
+        "indeterminate": 12,
+        "not_run": 1
+      },
+      "unchanged": 3,
+      "invalidated": [
+        {
+          "criterion": "fit-converged",
+          "changed": [
+            "data_cut"
+          ]
+        },
+        {
+          "criterion": "fit-modes",
+          "changed": [
+            "data_cut"
+          ]
+        },
+        {
+          "criterion": "fit-curvature",
+          "changed": [
+            "data_cut"
+          ]
+        },
+        {
+          "criterion": "clearance-precision",
+          "changed": [
+            "data_cut"
+          ]
+        },
+        {
+          "criterion": "absorption-shrinkage",
+          "changed": [
+            "data_cut"
+          ]
+        },
+        {
+          "criterion": "plausible-estimates",
+          "changed": [
+            "data_cut"
+          ]
+        },
+        {
+          "criterion": "simulation-complete",
+          "changed": [
+            "data_cut"
+          ]
+        },
+        {
+          "criterion": "vpc-coverage",
+          "changed": [
+            "data_cut"
+          ]
+        },
+        {
+          "criterion": "clearance-sensitivity",
+          "changed": [
+            "data_cut"
+          ]
+        },
+        {
+          "criterion": "literature-clearance",
+          "changed": [
+            "data_cut"
+          ]
+        }
+      ]
+    },
+    {
+      "change": "objective",
+      "counts": {
+        "criteria": 13,
+        "met": 0,
+        "not_met": 0,
+        "indeterminate": 12,
+        "not_run": 1
+      },
+      "unchanged": 1,
+      "invalidated": [
+        {
+          "criterion": "fit-converged",
+          "changed": [
+            "objective"
+          ]
+        },
+        {
+          "criterion": "fit-modes",
+          "changed": [
+            "objective"
+          ]
+        },
+        {
+          "criterion": "fit-curvature",
+          "changed": [
+            "objective"
+          ]
+        },
+        {
+          "criterion": "clearance-precision",
+          "changed": [
+            "objective"
+          ]
+        },
+        {
+          "criterion": "absorption-shrinkage",
+          "changed": [
+            "objective"
+          ]
+        },
+        {
+          "criterion": "plausible-estimates",
+          "changed": [
+            "objective"
+          ]
+        },
+        {
+          "criterion": "clearance-recovery",
+          "changed": [
+            "objective"
+          ]
+        },
+        {
+          "criterion": "simulation-complete",
+          "changed": [
+            "objective"
+          ]
+        },
+        {
+          "criterion": "vpc-coverage",
+          "changed": [
+            "objective"
+          ]
+        },
+        {
+          "criterion": "clearance-sensitivity",
+          "changed": [
+            "objective"
+          ]
+        },
+        {
+          "criterion": "external-prediction",
+          "changed": [
+            "objective"
+          ]
+        },
+        {
+          "criterion": "literature-clearance",
+          "changed": [
+            "objective"
+          ]
+        }
+      ]
+    },
+    {
+      "change": "engine version",
+      "counts": {
+        "criteria": 13,
+        "met": 0,
+        "not_met": 0,
+        "indeterminate": 12,
+        "not_run": 1
+      },
+      "unchanged": 0,
+      "invalidated": [
+        {
+          "criterion": "closed-form",
+          "changed": [
+            "engine_version"
+          ]
+        },
+        {
+          "criterion": "fit-converged",
+          "changed": [
+            "engine_version"
+          ]
+        },
+        {
+          "criterion": "fit-modes",
+          "changed": [
+            "engine_version"
+          ]
+        },
+        {
+          "criterion": "fit-curvature",
+          "changed": [
+            "engine_version"
+          ]
+        },
+        {
+          "criterion": "clearance-precision",
+          "changed": [
+            "engine_version"
+          ]
+        },
+        {
+          "criterion": "absorption-shrinkage",
+          "changed": [
+            "engine_version"
+          ]
+        },
+        {
+          "criterion": "plausible-estimates",
+          "changed": [
+            "engine_version"
+          ]
+        },
+        {
+          "criterion": "clearance-recovery",
+          "changed": [
+            "engine_version"
+          ]
+        },
+        {
+          "criterion": "simulation-complete",
+          "changed": [
+            "engine_version"
+          ]
+        },
+        {
+          "criterion": "vpc-coverage",
+          "changed": [
+            "engine_version"
+          ]
+        },
+        {
+          "criterion": "clearance-sensitivity",
+          "changed": [
+            "engine_version"
+          ]
+        },
+        {
+          "criterion": "external-prediction",
+          "changed": [
+            "engine_version"
+          ]
+        },
+        {
+          "criterion": "literature-clearance",
+          "changed": [
+            "engine_version"
+          ]
+        }
+      ]
+    }
+  ],
+  "damaged": [
+    {
+      "damage": "one byte changed",
+      "valid": false,
+      "error": "`evidence/fit/estimates.json` has sha256 96f1d8b0a8d22bb12a6088655a5371444a77cfa5307d78a500101893c17d8cf5 and 431243 bytes, not the ec0bda29ab232b950b8f8f4b92f9a64eb45907a69543407700921b76528c27c5 and 431243 listed"
+    },
+    {
+      "damage": "a file missing",
+      "valid": false,
+      "error": "missing file `evidence/fit/estimates.json`: No such file or directory (os error 2)"
+    },
+    {
+      "damage": "a file added",
+      "valid": false,
+      "error": "`note.txt` is in the packet and not in its manifest"
+    },
+    {
+      "damage": "an unsafe path in the manifest",
+      "valid": false,
+      "error": "unsafe path `../request.json`: it leaves the bundle (`..`)"
+    },
+    {
+      "damage": "a report value and its checksum changed",
+      "valid": false,
+      "error": "report/model-analysis-report.md is not what the packet's evidence gives"
+    }
+  ],
+  "manifest_sha256": "6e103bdfe5299a55e38aecd8e2e350f904f9c02a3db248fa89e68db8cce86db1",
+  "head": "8a30a9c94be1a961348c38611693f9d758225e47",
+  "working_tree_dirty": false
+}
