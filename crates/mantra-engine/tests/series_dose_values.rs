@@ -21,7 +21,7 @@
 use mantra_types::math;
 
 use mantra_data::{compile_event_document, load_event_document, SubjectEvents};
-use mantra_engine::covariates::bind_series_backed_covariates;
+use mantra_engine::covariates::{bind_series_backed_covariates, bind_subject_covariates};
 use mantra_engine::occasion_execution::{
     simulate_subject_occasion_aware,
     simulate_subject_occasion_aware_with_second_order_sensitivities,
@@ -70,8 +70,9 @@ fn trt_at(t: f64, strictly_before: bool) -> f64 {
         .map_or(0.0, |(_, value)| *value)
 }
 
-/// Concentrations at `OBS`. `f_effect(dose_index)` is the random part of `ln F` at that dose.
-fn oracle(eta_ka: f64, f_effect: &dyn Fn(usize) -> f64, wrong: Wrong) -> Vec<f64> {
+/// Concentrations at `OBS`. `f_effect(dose_index)` is the part of `ln F` at that dose apart from
+/// the formulation's, `lf_trt * TRT`.
+fn oracle(eta_ka: f64, f_effect: &dyn Fn(usize) -> f64, wrong: Wrong, lf_trt: f64) -> Vec<f64> {
     let k = CL / V;
     let mut times: Vec<f64> = DOSES.iter().chain(OBS.iter()).copied().collect();
     times.sort_by(|a, b| a.partial_cmp(b).unwrap());
@@ -92,7 +93,7 @@ fn oracle(eta_ka: f64, f_effect: &dyn Fn(usize) -> f64, wrong: Wrong) -> Vec<f64
                 Wrong::FrozenAtStart => trt_at(0.0, false),
                 Wrong::BeforeSameTimeRecord => trt_at(t, true),
             };
-            depot += DOSE * math::exp(LF_TRT * trt + f_effect(index));
+            depot += DOSE * math::exp(lf_trt * trt + f_effect(index));
         }
         if OBS.contains(&t) {
             out.push(central / V);
@@ -231,12 +232,12 @@ fn max_rel(a: &[f64], b: &[f64]) -> f64 {
 
 fn single_level_oracle(eta: &[f64], wrong: Wrong) -> Vec<f64> {
     let b = eta[1];
-    oracle(eta[0], &|_| b, wrong)
+    oracle(eta[0], &|_| b, wrong, LF_TRT)
 }
 
 fn occasion_oracle(latent: &[f64], wrong: Wrong) -> Vec<f64> {
     let kappa = [latent[1], latent[2]];
-    oracle(latent[0], &|dose| kappa[dose], wrong)
+    oracle(latent[0], &|dose| kappa[dose], wrong, LF_TRT)
 }
 
 #[test]
@@ -263,6 +264,61 @@ fn a_dose_reads_the_series_covariate_in_force_at_its_time() {
             assert!(max_rel(&values, &control) > 0.05);
         }
     }
+}
+
+#[test]
+fn a_dose_reads_a_constant_covariate_beside_a_series_one() {
+    // `F` reads the subject's sequence, `Ka` the period's formulation. The value-only dose context
+    // once held the parameters alone, and this model was refused for an unresolved covariate.
+    const LF_SEQ: f64 = 0.4;
+    let mut package = model(false);
+    let scientific = &mut package["scientific_model"];
+    scientific["parameters"][3] = parameter("LF_SEQ", LF_SEQ, "1", "real");
+    scientific["individual_parameters"][3]["expression"] = json!({"op": "exp", "arg":
+        {"op": "add", "args": [
+            {"op": "multiply", "args": [{"op": "fixed", "id": "LF_SEQ"},
+                {"op": "covariate", "id": "SEQ"}]},
+            {"op": "random_effect", "id": "ETA_F"}]}});
+    let mut data = events(false);
+    data["covariates"] = json!([{"id": "SEQ", "value": {"type": "numeric", "unit": "1",
+        "lower": 0.0, "upper": 1.0}, "missingness": {"policy": "forbidden"}}]);
+    let records = data["records"].as_array_mut().unwrap();
+    let row = records.len();
+    records.push(
+        json!({"subject": "s", "time": 0.0, "order": -1, "source_row": row,
+        "kind": "covariate_value", "covariate": "SEQ", "value": 1.0}),
+    );
+    let plan = load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let document = load_event_document(&serde_json::to_vec(&data).unwrap())
+        .unwrap()
+        .document;
+    let population = compile_event_document(&document).unwrap();
+    let plan = bind_series_backed_covariates(plan, &population.declarations).unwrap();
+    let subject = &population.subjects[0];
+    let plan = bind_subject_covariates(&plan, subject)
+        .unwrap()
+        .expect("the plan reads covariates");
+    let truth = |eta: &[f64]| oracle(eta[0], &|_| LF_SEQ + eta[1], Wrong::None, 0.0);
+    let policy = GenericOdeSolverPolicy::default();
+    let values: Vec<f64> = simulate_subject(&plan, subject, &ETA, policy)
+        .unwrap()
+        .into_iter()
+        .map(|p| p.prediction)
+        .collect();
+    assert!(max_rel(&values, &truth(&ETA)) < 1e-10, "{values:?}");
+    let ignored = oracle(ETA[0], &|_| ETA[1], Wrong::None, 0.0);
+    assert!(max_rel(&values, &ignored) > 0.3);
+    let carried: Vec<f64> =
+        simulate_subject_with_second_order_sensitivities(&plan, subject, &ETA, policy)
+            .unwrap()
+            .into_iter()
+            .map(|p| p.prediction.prediction)
+            .collect();
+    assert!(max_rel(&carried, &truth(&ETA)) < 1e-10, "{carried:?}");
 }
 
 #[test]

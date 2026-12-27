@@ -245,7 +245,7 @@ pub(crate) fn value_style(
         .decision_seeds
         .as_ref()
         .map_or(0, |layout| layout.dimension);
-    let fixed = model
+    let mut fixed = model
         .model
         .parameters
         .iter()
@@ -256,6 +256,8 @@ pub(crate) fn value_style(
             )
         })
         .collect();
+    // The subject's constant covariates, as every other style's seeds carry them.
+    model.extend_fixed_with_covariates(&mut fixed);
     let random = model
         .eta_ids
         .iter()
