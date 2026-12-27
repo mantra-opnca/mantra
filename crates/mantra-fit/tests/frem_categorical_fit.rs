@@ -413,3 +413,47 @@ fn held_shifts_and_cell_logits_stay_where_they_are_declared() {
     }
     assert!(value("D_A_E1") != 0.0 && value("D_B_WT") != 0.0);
 }
+
+/// The importance evaluation samples one integral per cell a subject can be in and sums them
+/// under the cell probabilities (issue #308): an estimate that sampled one cell, or left a missing
+/// category's cells out, would miss the exact finite sum by far more than its error.
+#[test]
+fn the_importance_evaluation_is_the_exact_sum_over_cells() {
+    let subjects = subjects(60);
+    let (plan, population) = setup(&subjects);
+    let request = FitConfig {
+        population_objective: mantra_fit::PopulationObjective::ImportanceSamplingContinuous,
+        importance_sampling: Some(mantra_fit::ImportanceSamplingPolicy {
+            draws: 400,
+            ..Default::default()
+        }),
+        ..config()
+    };
+    let run = |threads| {
+        let policy = RuntimePolicy {
+            num_threads: Some(threads),
+            ..policy()
+        };
+        mantra_fit::evaluate_importance_sampling(&plan, &population, &policy, &request).unwrap()
+    };
+    let found = run(1);
+    let exact = oracle_objective(&plan.model, &subjects);
+    let (value, error) = (found.objective, found.standard_error);
+    assert!(
+        (value - exact).abs() < 4.0 * error + 1e-9 * exact.abs(),
+        "{value} (se {error}) against {exact}"
+    );
+    for (subject, estimate) in subjects.iter().zip(&found.subjects) {
+        let cells = if subject.level.is_some() { 1 } else { 3 };
+        assert_eq!(estimate.classes.len(), cells);
+        let total: f64 = estimate
+            .classes
+            .iter()
+            .map(|c| c.posterior_probability)
+            .sum();
+        assert!((total - 1.0).abs() < 1e-12);
+    }
+    for threads in [2, 8] {
+        assert_eq!(run(threads).subjects, found.subjects);
+    }
+}

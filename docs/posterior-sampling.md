@@ -261,11 +261,22 @@ By name:
 - a run without a population prior;
 - a prior that leaves a coordinate without a density, or that a sampler cannot write on its chart
   (a chart-measure `flat` on an Omega diagonal);
-- every plan the shared M-step is not derived for: occasion- and group-level plans, mixtures, FREM,
-  censored and discrete records (#308);
-- model-triggered events, Omega relations, fixed effects on the two-to-one square chart;
+- occasion- and group-level plans, mixtures, FREM and held-zero effects: the target's state is each
+  subject's effects under one Omega. Occasion effects declared as `iov_lumped` are such effects and
+  are sampled (`tests/occasion_em_stages.rs` holds the target to an RK4 solution);
+- a free `omega` cell read by an expression (issue #97): the target's Omega steps take the records to
+  depend on Omega through the effects alone;
+- process noise, and a censored record whose likelihood defines no probability for it;
+- Omega relations, fixed effects on the two-to-one square chart;
 - the other sampler's settings;
 - uncertainty requests, and a population objective other than `bayesian-joint-continuous`.
+
+Every other record family is taken, and so are model-triggered events (issue #308): the target reads
+a subject's whole observation term and its first-order pass. Where an event decision changes the
+potential jumps. Both samplers accept on the potential itself, so the target is unchanged; a jump
+that `nuts`'s gradient does not see costs it rejected trajectories.
+`crates/mantra-fit/tests/record_family_consumers.rs`, `time_to_event_stages.rs` and
+`model_event_stages.rs` hold the target to written-out densities, across the jumps included.
 
 Every command that reads a marginal fit refuses a posterior sample by name: `mantra uncertainty`
 (with its dOFV, SIR and parameter draws), a fit read by `--fit` (simulation, predictive checks,

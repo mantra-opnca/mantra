@@ -434,8 +434,9 @@ pub(crate) fn occasion_fixed_information_at_conditional_modes_decomposition(
     // group-level work, which will need the same extension anyway.
     if !model.residual_effect_bindings.is_empty() {
         return Err(MantraError::Unsupported(
-            "occasion_fixed_information_at_conditional_modes does not yet support a \
-residual-effect binding (issue #81 axis 3 phase 8d); use the default Auto/EtaZeroExpected \
+            "occasion_fixed_information_at_conditional_modes does not take a \
+residual-effect binding (issue #81 axis 3): at a nonzero mode the effect scales the record's \
+variance, and this block weights each record at its prediction alone; use the default Auto/EtaZeroExpected \
 fixed-effect metric instead"
                 .into(),
         ));

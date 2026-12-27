@@ -427,7 +427,7 @@ fn the_iterative_two_stage_fixed_point_on_censored_records_lies_near_the_exact_e
 }
 
 /// A fixture's plan with one record of `population` turned into a censored record: the
-/// draw-based M-step's refusal of a censored record on a likelihood it has no evidence for.
+/// draw-based M-step's refusal of a censored record on a likelihood without a tail probability.
 fn with_a_censored_count() -> (ExecutableModelPlan, mantra_data::SegmentedPopulation) {
     let family = Family::Poisson;
     let (mut population, _) = simulate(family, 4, 355);
@@ -470,25 +470,12 @@ fn the_draw_m_step_takes_censored_and_count_records_and_refuses_the_rest_by_name
         // EM's refusal of the counts).
         fit_saem(&plan, &population, &policy, &saem_config(short.clone())).unwrap();
         fit_importance_em(&plan, &population, &policy, &importance).unwrap();
-        // The iterative two-stage stage takes the left-censored records (issue #440: its spread
-        // term reads their `-ln Phi` curvature) and keeps its refusal of the counts.
-        match family {
-            Family::Censored => {
-                fit_iterative_two_stage(&plan, &population, &policy, &two_stage).unwrap();
-            }
-            Family::Poisson => {
-                let error = fit_iterative_two_stage(&plan, &population, &policy, &two_stage)
-                    .unwrap_err()
-                    .to_string();
-                assert!(
-                    error.contains("the first release covers continuous likelihoods only"),
-                    "{error}"
-                );
-            }
-        }
+        // So does the iterative two-stage stage: the censored records since issue #440, the
+        // counts since issue #308 (`tests/record_family_consumers.rs` holds a step to its
+        // written-out moments).
+        fit_iterative_two_stage(&plan, &population, &policy, &two_stage).unwrap();
     }
-    // A censored record is refused on a likelihood whose censored slot has no evidence. The
-    // families themselves are taken (issue #308, `tests/draw_m_step_families.rs`).
+    // A count's likelihood defines no tail probability, and each stage says so before it starts.
     let (plan, population) = with_a_censored_count();
     let saem = fit_saem(&plan, &population, &policy, &saem_config(short))
         .unwrap_err()
@@ -496,7 +483,10 @@ fn the_draw_m_step_takes_censored_and_count_records_and_refuses_the_rest_by_name
     let importance_em = fit_importance_em(&plan, &population, &policy, &importance)
         .unwrap_err()
         .to_string();
-    for needle in ["censored record on a poisson likelihood", "censored slot"] {
+    for needle in [
+        "left-censored record",
+        "poisson likelihood defines no probability",
+    ] {
         assert!(saem.contains(needle), "{needle}: {saem}");
         assert!(importance_em.contains(needle), "{needle}: {importance_em}");
     }

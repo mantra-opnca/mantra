@@ -160,8 +160,78 @@ fn observation(
     solver: GenericOdeSolverPolicy,
 ) -> Result<f64> {
     observation_through(model, whitening, z, |eta| {
-        crate::observation_nll_at_eta(model, subject, eta, solver)
+        subject_observation_nll(model, subject, eta, solver)
     })
+}
+
+/// `model` bound to each class of its population mixture beside the log of the class's weight, in
+/// the classes' order (issue #308); empty for a plan with no mixture or already of one class. A
+/// class with a covariance of its own is refused: a chain's state is whitened by one Omega.
+pub fn class_plans(model: &ExecutableModelPlan) -> Result<Vec<(f64, ExecutableModelPlan)>> {
+    let Some(mixture) = &model.population_mixture else {
+        return Ok(Vec::new());
+    };
+    if !model.binding.resolved_mixture_class.is_empty() {
+        return Ok(Vec::new());
+    }
+    mixture
+        .classes
+        .iter()
+        .zip(mixture.weights.values())
+        .map(|(class, weight)| {
+            if !class.random_effect_covariance_overrides.is_empty() {
+                return Err(MantraError::Unsupported(format!(
+                    "conditional sampler: mixture class {} has a covariance of its own, and a \
+                     chain's state is whitened by one",
+                    class.id.0
+                )));
+            }
+            Ok((math::ln(*weight), crate::bind_mixture_class(model, class)?))
+        })
+        .collect()
+}
+
+/// `ln w_k + ln p(y | eta, k)` of every class of [`class_plans`], each class's observation term
+/// taken from `term` by its position. Their exponentials' shares are the class's posterior
+/// probabilities given the records and `eta`, and minus their log-sum is the target's
+/// observation term.
+fn class_log_terms_through(
+    classes: &[(f64, ExecutableModelPlan)],
+    mut term: impl FnMut(usize) -> Result<f64>,
+) -> Result<Vec<f64>> {
+    classes
+        .iter()
+        .enumerate()
+        .map(|(k, (log_weight, _))| Ok(log_weight - term(k)?))
+        .collect()
+}
+
+/// [`class_log_terms_through`] with each class's term by the per-subject function.
+pub fn class_log_terms(
+    classes: &[(f64, ExecutableModelPlan)],
+    subject: &SubjectEvents,
+    eta: &[f64],
+    solver: GenericOdeSolverPolicy,
+) -> Result<Vec<f64>> {
+    class_log_terms_through(classes, |k| {
+        crate::observation_nll_at_eta(&classes[k].1, subject, eta, solver)
+    })
+}
+
+/// The records' negative log density given the effects: on a population mixture the classes' sum,
+/// `-ln sum_k w_k p(y | eta, k)`, so that a chain samples `p(eta | y)` with no class drawn.
+fn subject_observation_nll(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    solver: GenericOdeSolverPolicy,
+) -> Result<f64> {
+    let classes = class_plans(model)?;
+    if classes.is_empty() {
+        return crate::observation_nll_at_eta(model, subject, eta, solver);
+    }
+    let terms = class_log_terms(&classes, subject, eta, solver)?;
+    Ok(-math::log_sum_exp(&terms))
 }
 
 /// The target's observation term at `z`, its `observation_nll_at_eta` taken from `term`.
@@ -366,16 +436,35 @@ impl ConditionalChain {
         // A sweep evaluates one subject at several latent vectors: through its value program
         // where it has one (issue #425), which is `observation_nll_at_eta` bit for bit and
         // error for error with the subject's rows and columns made once.
-        let program = std::cell::RefCell::new(crate::kernel_program::SubjectValue::of_bound_plan(
-            model, subject, solver,
-        ));
+        // A population mixture has one per class (issue #308).
+        let classes = class_plans(model);
+        let plans: Vec<&ExecutableModelPlan> = match &classes {
+            Ok(classes) if !classes.is_empty() => classes.iter().map(|(_, plan)| plan).collect(),
+            _ => vec![model],
+        };
+        let programs: Vec<_> = plans
+            .iter()
+            .map(|plan| {
+                std::cell::RefCell::new(crate::kernel_program::SubjectValue::of_bound_plan(
+                    plan, subject, solver,
+                ))
+            })
+            .collect();
+        let of_plan = |k: usize, eta: &[f64]| {
+            if in_program {
+                programs[k].borrow_mut().observation_nll(eta)
+            } else {
+                crate::observation_nll_at_eta(plans[k], subject, eta, solver)
+            }
+        };
         let evaluate = |z: &[f64]| -> Result<f64> {
             target_term(model, subject, whitening, z, settings, solver, |eta| {
-                if in_program {
-                    program.borrow_mut().observation_nll(eta)
-                } else {
-                    crate::observation_nll_at_eta(model, subject, eta, solver)
+                let classes = classes.as_ref().map_err(Clone::clone)?;
+                if classes.is_empty() {
+                    return of_plan(0, eta);
                 }
+                let terms = class_log_terms_through(classes, |k| of_plan(k, eta))?;
+                Ok(-math::log_sum_exp(&terms))
             })
         };
         let mut proposals = Proposals::new(subject, key, settings, self.z.len());
@@ -607,7 +696,7 @@ pub fn sweep_together(
             let (model, subject) = subjects[items[item]];
             let (whitening, z) = (whitenings[items[item]], &ready[item].1.candidate);
             target_term(model, subject, whitening, z, settings, solver, |eta| {
-                crate::observation_nll_at_eta(model, subject, eta, solver)
+                subject_observation_nll(model, subject, eta, solver)
             })
         })?;
         for ((at, proposal), term) in ready.into_iter().zip(terms) {

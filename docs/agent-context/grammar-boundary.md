@@ -400,8 +400,10 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   solves, notice `lowered_for_model_events`; native execution is #332), `iov_lumped`, an event applied after its root occasion left a truncated
   derivative window (`switch_jumps::Frame` moves the rest), transit dosing,
   every command but `simulate`, `evaluate-population`,
-  `fit`, `fit-pipeline`, `uncertainty` and `model-events` (every optimizer, approximation and population objective on a
-  single-level plan, `rtr`, `bfgs` and `lbfgs` on every structure and `rbfgs` on group and group-chain plans
+  `fit`, `fit-pipeline`, `uncertainty` and `model-events` (every marginal optimizer, approximation and population objective on a
+  single-level plan; the stages that read values alone, importance evaluation, both posterior samplers and NPAG, too; the
+  EM stages over draws only where every free structural parameter is mu-referenced, and never the variational stage, issue #308,
+  because Fisher's identity leaves out a jump that moves with the parameter, `rtr`, `bfgs` and `lbfgs` on every structure and `rbfgs` on group and group-chain plans
   (issue #331; the occasion fitter's `natural-gradient` creeps with events and is refused), each verified in
   `validation/model_events/objectives` and `structured`: one table of exhaustive matches,
   `mantra_fit::model_events_support`, read by every fit entry point, issue #326; the conditional first-order result

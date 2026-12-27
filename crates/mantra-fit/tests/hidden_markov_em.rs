@@ -84,7 +84,7 @@ fn importance_sampling_estimates_a_hidden_chains_exact_marginal() {
 /// SAEM and importance-sampling EM take a hidden chain (issue #404); the iterative two-stage
 /// stage keeps its refusal, since its spread term is not derived for one.
 #[test]
-fn the_draw_m_step_takes_a_hidden_chain_and_the_two_stage_stage_refuses_it() {
+fn the_draw_m_step_takes_a_hidden_chain() {
     let truth = logit_chain::plan(true, true);
     let population = logit_chain::simulated(&truth, 8, 404);
     let policy = RuntimePolicy::default();
@@ -112,16 +112,70 @@ fn the_draw_m_step_takes_a_hidden_chain_and_the_two_stage_stage_refuses_it() {
     };
     let fit = fit_importance_em(&truth, &population, &policy, &importance).unwrap();
     assert!(fit.objective.is_finite());
-    let two_stage = FitConfig {
+}
+
+/// One two-stage iteration on a chain (issue #308): the rate's intercept and variance move to the
+/// moments of each subject's mode and curvature, found here by search and by differences of the
+/// chain's own marginal, which the test above holds to a quadrature.
+#[test]
+fn a_two_stage_iteration_on_a_chain_takes_its_marginals_modes_and_curvatures() {
+    let truth = logit_chain::plan(true, false);
+    let population = logit_chain::simulated(&truth, 12, 404);
+    let policy = RuntimePolicy {
+        eta_tolerance: 1e-8,
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
         population_objective: PopulationObjective::IterativeTwoStageGaussian,
         iterative_two_stage: Some(IterativeTwoStagePolicy::default()),
+        max_iterations: 1,
         ..FitConfig::default()
     };
-    let error = fit_iterative_two_stage(&truth, &population, &policy, &two_stage)
-        .unwrap_err()
-        .to_string();
+    let found = fit_iterative_two_stage(&truth, &population, &policy, &config).unwrap();
+    assert!(found.iterations[0].accepted, "{:?}", found.iterations[0]);
+    let gaussians: Vec<(f64, f64)> = population
+        .subjects
+        .iter()
+        .map(|subject| {
+            let joint = |eta: f64| {
+                mantra_engine::observation_nll_at_eta(
+                    &truth,
+                    subject,
+                    &[eta],
+                    policy.generic_ode_solver,
+                )
+                .unwrap()
+                    + 0.5 * eta * eta / logit_chain::OMEGA_R0
+            };
+            let slopes = |x: f64| {
+                let h = 2e-3;
+                let (low, mid, high) = (joint(x - h), joint(x), joint(x + h));
+                ((high - low) / (2.0 * h), (high - 2.0 * mid + low) / (h * h))
+            };
+            let mut mode = (-20..=20)
+                .map(|i| 0.05 * f64::from(i))
+                .min_by(|a, b| joint(*a).total_cmp(&joint(*b)))
+                .unwrap();
+            for _ in 0..8 {
+                let (slope, curvature) = slopes(mode);
+                mode -= slope / curvature;
+            }
+            (mode, 1.0 / slopes(mode).1)
+        })
+        .collect();
+    let n = gaussians.len() as f64;
+    let mean = gaussians.iter().map(|g| g.0).sum::<f64>() / n;
+    let variance = gaussians
+        .iter()
+        .map(|g| (g.0 - mean) * (g.0 - mean) + g.1)
+        .sum::<f64>()
+        / n;
+    let start = logit_chain::estimate(&truth.model, "R0");
+    let moved = mantra_types::math::ln(logit_chain::estimate(&found.model, "R0") / start);
+    let omega = found.model.random_effects[0].covariance[0][0];
+    assert!((moved - mean).abs() < 1e-3, "{moved} against {mean}");
     assert!(
-        error.contains("the first release covers continuous likelihoods only"),
-        "{error}"
+        (omega / variance - 1.0).abs() < 1e-3,
+        "{omega} against {variance}"
     );
 }

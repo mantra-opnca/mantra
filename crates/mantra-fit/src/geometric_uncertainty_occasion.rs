@@ -162,7 +162,8 @@ impl<'a> OccasionMetricField<'a> {
             // occasion-level block is unsupported until that is wired.
             return Err(MantraError::Unsupported(
                 "covariance replication ('same', issues #98/#186) on the subject-level Omega \
-                 block is not yet supported together with an occasion-level random-effect block"
+                 block has no uncertainty report beside an occasion-level random-effect block: its rows \
+                 map one coordinate to each Omega entry, and a replica shares its source's"
                     .into(),
             ));
         }

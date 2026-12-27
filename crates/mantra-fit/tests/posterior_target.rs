@@ -7,6 +7,8 @@
 mod linear_gaussian;
 #[path = "support/linear_gaussian_posterior.rs"]
 mod linear_gaussian_posterior;
+#[path = "support/omega_sigma.rs"]
+mod omega_sigma;
 #[path = "support/oral_posterior.rs"]
 mod oral_posterior;
 #[path = "support/tail_posterior.rs"]
@@ -231,17 +233,6 @@ fn every_refusal_is_by_name() {
     .unwrap();
     let error = refusal(&occasions, &full_prior());
     assert!(error.contains("nuts"), "{error}");
-    // A censored record, in a sampler's words.
-    let censored =
-        compile_event_document(&load_event_document(ORAL_EVENTS).unwrap().document).unwrap();
-    let policy = RuntimePolicy::default();
-    let error = PosteriorTarget::new(&plan, &censored, &policy, &full_prior(), "nuts")
-        .unwrap_err()
-        .to_string();
-    assert!(
-        error.contains("censored") && error.contains("posterior sampler's target"),
-        "{error}"
-    );
 }
 
 /// NUTS on the linear-Gaussian model's joint posterior against an independent random-walk sampler
@@ -340,4 +331,108 @@ fn a_subject_of_zero_density_gives_an_infinite_potential() {
     assert_eq!(tail.parts.likelihood, f64::INFINITY);
     assert!(tail.gradient.iter().all(|g| g.is_finite()));
     assert_eq!(target.potential(&state).unwrap().likelihood, f64::INFINITY);
+}
+
+/// A left-censored record is part of the target (issue #308): moving its record from a value to a
+/// limit changes the potential by the two terms' difference, the tail probability written out, and
+/// the gradient stays the potential's.
+#[test]
+fn a_censored_record_enters_the_target_as_its_tail_probability() {
+    let plan = plan_with(|_| {});
+    let censored =
+        compile_event_document(&load_event_document(ORAL_EVENTS).unwrap().document).unwrap();
+    let without = population();
+    let policy = RuntimePolicy::default();
+    let prior = full_prior();
+    let target = PosteriorTarget::new(&plan, &censored, &policy, &prior, "nuts").unwrap();
+    let bare = PosteriorTarget::new(&plan, &without, &policy, &prior, "nuts").unwrap();
+    let x = state(&target);
+    let found = target.potential_with_gradient(&x).unwrap();
+    let change = found.parts.likelihood - bare.potential(&x).unwrap().likelihood;
+    let at = target.plan_at(&x).unwrap();
+    let effects = target.effects_at(&x).unwrap();
+    let mut expected = 0.0;
+    for (subject, eta) in censored.subjects.iter().zip(&effects) {
+        for record in &subject.events {
+            let mantra_data::EventKind::CensoredObservation {
+                lloq: Some(limit), ..
+            } = &record.event
+            else {
+                continue;
+            };
+            let value = |id: &str| {
+                at.model
+                    .parameters
+                    .iter()
+                    .find(|p| p.id.0 == id)
+                    .unwrap()
+                    .value
+            };
+            // The first-order absorption's closed form, one dose at time zero.
+            let exp = mantra_types::math::exp;
+            let v = value("V") * exp(eta[1]);
+            let (k, ka) = (value("CL") * exp(eta[0]) / v, value("Ka") * exp(eta[2]));
+            let prediction =
+                100.0 * ka / (v * (ka - k)) * (exp(-k * record.time) - exp(-ka * record.time));
+            let sd =
+                (value("SIGMA_ADD").powi(2) + (value("SIGMA_PROP") * prediction).powi(2)).sqrt();
+            expected -= mantra_types::math::ln(mantra_reference::likelihood::reference_normal_cdf(
+                (limit - prediction) / sd,
+            ));
+        }
+    }
+    assert!(expected > 0.0);
+    assert!(
+        (change - expected).abs() < 1e-7 * expected.max(1.0),
+        "{change} against {expected}"
+    );
+    for (i, gradient) in found.gradient.iter().enumerate() {
+        let at = |delta: f64| {
+            let mut moved = x.clone();
+            moved[i] += delta;
+            target.potential(&moved).unwrap().total()
+        };
+        let difference = (at(1e-5) - at(-1e-5)) / 2e-5;
+        assert!(
+            (gradient - difference).abs() <= 1e-5 * (1.0 + gradient.abs()),
+            "{i}"
+        );
+    }
+}
+
+/// A structural parameter that reads the residual SD (issue #97) moves with it: the slope of the
+/// potential in `SIGMA_LN` holds the predictions' part, which a gradient over the residual error
+/// alone would miss.
+#[test]
+fn a_sigma_read_is_in_the_gradient_of_the_potential() {
+    let plan = omega_sigma::SigmaModel::VarianceForm.start_plan();
+    let population = omega_sigma::sigma_cohort(1, 5);
+    let scalar = |id: &str| {
+        json!({"kind": "scalar", "parameter": id, "measure": "chart", "chart": "log_positive",
+            "family": {"kind": "normal", "mean": 0.0, "dispersion": {"sd": 3.0}}})
+    };
+    let document = prior(json!([
+        scalar("CL"), scalar("V"), scalar("SIGMA_LN"),
+        {"kind": "inverse_wishart", "block": "IIV", "effects": ["ETA_CL", "ETA_V"],
+         "input": {"convention": "mode", "matrix": [[0.1, 0.0], [0.0, 0.1]], "df": 6.0}}
+    ]));
+    let policy = RuntimePolicy::default();
+    let target = PosteriorTarget::new(&plan, &population, &policy, &document, "nuts").unwrap();
+    let mut x = target.start().unwrap();
+    for (i, z) in x[target.population_dimension()..].iter_mut().enumerate() {
+        *z = 0.8 - 0.3 * (i % 6) as f64;
+    }
+    let slope = target.potential_with_gradient(&x).unwrap().gradient;
+    for (i, exact) in slope.iter().enumerate() {
+        let at = |h: f64| {
+            let mut y = x.clone();
+            y[i] += h;
+            target.potential(&y).unwrap().total()
+        };
+        let fd = (at(1e-5) - at(-1e-5)) / 2e-5;
+        assert!(
+            (fd - exact).abs() <= 1e-5 * (1.0 + exact.abs()),
+            "coordinate {i}: finite difference {fd} against the gradient {exact}"
+        );
+    }
 }

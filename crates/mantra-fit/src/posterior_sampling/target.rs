@@ -142,12 +142,6 @@ impl<'a> PosteriorTarget<'a> {
         what: &str,
     ) -> Result<Self> {
         refuse_unsupported_for(plan, population, what, Consumer::PosteriorSampling)?;
-        if !plan.model_events.is_empty() {
-            return Err(MantraError::Unsupported(format!(
-                "{what}: a plan with model-triggered events is not part of the posterior \
-                 sampler's target: every state would decide the model's events again"
-            )));
-        }
         if let Some(relation) = plan
             .parameter_relations
             .iter()

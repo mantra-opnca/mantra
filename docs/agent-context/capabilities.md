@@ -86,7 +86,12 @@ structures, never a projection), mu-referenced population parameters by GLS in t
 structurally; a time-invariant covariate's coefficient read by no other parameter is part of the
 mu, fixed adjustments are offsets, a time-varying or shared one goes to the surrogate, named), and
 the declared `ConditionalGaussianMomentSurrogate` (`Q = sum w [nll_obs + 1/2 tr(C A)]`, exact
-derivatives from the joint fourth-order pass) for everything else, by `rtr_core`. Its stops are
+derivatives from the joint fourth-order pass) for everything else, by `rtr_core`. A population
+mixture (issue #308, all three EM stages; `expectation_maximization/classes.rs`) gives points of
+every class weighted by `P(k | y_i)`, one regression unit per subject and class
+(`MuDesign::of_plan`, `mu_reference::by_mixture_class`: a typical value one class alone reads is
+mu-referenced within it) and class weights at the mean posterior probability; a class with its own
+covariance and FREM's categorical cells are refused. Its stops are
 named (`fixed_point`, `laplace_resolved`, `laplace_increase`, `budget`, `failed_subject_update`,
 ...); a failed subject refuses the iteration by default, never leaves `N`. Its result carries a
 latent seed that a following stage uses by default (`StageRequest::latent_seed`,
@@ -130,18 +135,24 @@ complete-data score in the averaged information within `stationarity_tolerance`)
 declared evaluator once, at its last iterate, and is never authoritative in a pipeline. The default
 `step_exponent` is 0.7, not the textbook 1: the burn-in's iterates are unbiased but wander with a
 lag-one autocorrelation near 0.9 where EM is slow, and a `1/k` step removes the offset it ends at
-only polynomially (`validation/saem/README.md`, "Schedules"). Which records it takes is decided for
-the M-step over draws, never for the two-stage stage's spread term (issue #355,
-`expectation_maximization::Consumer::DrawMStep`): left-censored records on a built-in normal error
-(scored by their tail, `-ln Phi`) and `poisson` likelihoods, each recovered against an independent
-quadrature of the exact marginal (`validation/saem/README.md` section 7), by SAEM and by
-importance-sampling EM alike (issue #356 lifted the latter's `poisson` refusal: a custom likelihood's
-record derivatives are taken in `prediction / s` for `s` a power of two, and every jet's logarithm in
-its value's binary units, `mantra_model::binary_scale`, so `y / lambda^2` no longer overflows at a
-far-tail draw); hidden chains are taken by both (issue #404: every reader takes a subject's whole
-forward marginal, and the importance evaluation is held to an independent quadrature in
-`tests/hidden_markov_em.rs`; recovery on a chain is part of issue #308); every other censored or
-discrete family is refused naming what is not shown. The
+only polynomially (`validation/saem/README.md`, "Schedules"). It takes every
+record family but process noise (issues #355, #308): each stage reads a subject's whole observation
+term, so a censored record is its tail probability (`-ln Phi`), refused only where the likelihood
+defines none, and a hidden chain its forward marginal. `tests/draw_m_step_families.rs` recovers
+thirteen families against quadrature by SAEM and importance-sampling EM, and
+`tests/record_family_consumers.rs` holds the two-stage, variational, posterior and NPAG stages to
+each family's written-out density. A custom likelihood's record derivatives are taken in
+`prediction / s` for `s` a power of two, and every jet's logarithm in its value's binary units
+(`mantra_model::binary_scale`, #356). Model-triggered events are taken where every free structural
+parameter is mu-referenced: any other moves a jump of the likelihood, whose boundary term an average
+over draws leaves out; value-only stages take events on any plan and `variational` refuses them. A
+free `omega` read is refused (`refuse_free_omega_reads`: the shared Laplace guard passes one, and
+these stages drop its term). Issue #308 gave the EM stages and the
+importance evaluation two structures: a FREM block of continuous covariates
+(`expectation_maximization/frem.rs`, moments over the effects and covariates together) and occasion
+effects (`occasion_replicas.rs`: the plan's single-level form, one `same` copy of the occasion block
+per occasion, refused unless it scores every subject as the occasion evaluator does; `model` is
+returned in the package's form, and `single_level_form` names the form the trace is in). The
 **Louis information**
 (`InformationKind::CompleteDataLouis`, `mantra-information`'s `louis.rs`; `mantra information
 --kind complete_data_louis --louis-request`) is the exact marginal likelihood's observed

@@ -752,6 +752,7 @@ fn the_surrogate_of_draws_is_the_weighted_observation_term() {
                     eta: eta.to_vec(),
                     weight,
                     covariance: None,
+                    class: None,
                     predictions: None,
                 })
                 .collect()
@@ -936,6 +937,7 @@ fn moving_residuals_alone_is_the_residual_block_of_the_joint_pass() {
                     eta: eta.to_vec(),
                     weight,
                     covariance: None,
+                    class: None,
                     predictions: None,
                 })
                 .collect()

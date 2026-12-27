@@ -1079,7 +1079,10 @@ by an **event-triggered rule**, never by a running dataset occasion column:
   S), `{"kind": "series_change", "series": S}` (every value change of S), or
   `{"kind": "dose"}` with at most one of `every_nth` (≥ 2), `administration_change`, or
   `tag_change` (a declared dose tag). The trigger record and every record ordered after it belong
-  to the new occasion.
+  to the new occasion. A kernel switches effects at the first record of the new occasion that it
+  executes (a dose, an observation or a reset). A series record executes nothing, so where one
+  declares an occasion before that record, the interval up to it runs under the previous
+  occasion's effects. Put a dose, or a missing observation, at the boundary where the switch must be there.
 - `sharing` — `{"mode": "independent"}` (a fresh draw per occasion) or
   `{"mode": "pooled_by_key", "key": ...}` (occasions with an equal key share one draw within a
   subject). The key must be read from the trigger's own source (`series_value` of the trigger

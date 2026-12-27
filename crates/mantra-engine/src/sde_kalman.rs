@@ -49,8 +49,8 @@ pub fn applies(model: &ExecutableModelPlan) -> bool {
 pub fn refuse(model: &ExecutableModelPlan, who: &str) -> Result<()> {
     if applies(model) {
         return Err(MantraError::Unsupported(format!(
-            "{who} is not taught the Kalman innovation law of a plan with process noise (issue \
-#22, slice 1), a subject-level law whose records are not independent; the plan is scored by \
+            "{who} does not take a plan with process noise (issue #22, slice 1): its Kalman innovation \
+law is a subject-level one whose records are not independent given the effects; the plan is scored by \
 the conditional objective's value, gradient and Hessian passes and `LaplaceContinuous` over them"
         )));
     }

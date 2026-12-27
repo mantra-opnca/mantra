@@ -463,8 +463,7 @@ fn a_structured_stage_is_an_ordinary_structured_fit_from_the_transferred_package
 }
 
 /// A stage not defined for the plan's structure is refused by name before any stage runs
-/// (issue #315): the iterative two-stage stage and the conditional and prior-moment laws are
-/// single-level, every recovery stage is refused on a group-level plan, and the structured
+/// (issue #315): the conditional and prior-moment laws are single-level, every recovery stage is refused on a group-level plan, and the structured
 /// settings are refused where nothing reads them.
 #[test]
 fn a_stage_not_defined_for_the_structure_is_refused_before_any_stage_runs() {
@@ -486,13 +485,13 @@ fn a_stage_not_defined_for_the_structure_is_refused_before_any_stage_runs() {
             assert!(error.contains(needle), "{needle}: {error}");
         };
     refuse(
-        &occasion,
-        &occasion_population,
+        &group,
+        &group_population,
         vec![
             iterative_two_stage_stage(5),
             laplace_stage("laplace", Some("its")),
         ],
-        "iterative-two-stage is not defined for occasion-level plans",
+        "iterative-two-stage is not defined for group-level plans",
     );
     refuse(
         &group,

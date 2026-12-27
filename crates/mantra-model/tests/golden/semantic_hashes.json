@@ -251,6 +251,8 @@
   "validation/mie_bioequivalence/fixtures/truth_low_125.model.json": "3dedb368a940b6b8771b26f2e9a8c23a9fcdf1ddeedd8d91469f21f67e1d0d51",
   "validation/mixed_likelihoods/fixtures/cub.model.json": "e19cb96b218e6cfe34e5e5d5905430a0b46e8e9b82f06f2941d7c963a11ef2b3",
   "validation/mixed_likelihoods/fixtures/zero_inflated_poisson.model.json": "60ed952add14603ca2fcf26e27169f84883b8b415b1c7e8f379201b314b2e5ae",
+  "validation/model_averaging/fixtures/fixed_absorption.model.json": "d5d76e184bcb7e37e3a7547f19da2c653cce1a18899bf8fd10de2d224169f2f1",
+  "validation/model_averaging/fixtures/variable_absorption.model.json": "a802515f66f546f84b52544a871fccebf96f7604877e136edb7a797e1413f465",
   "validation/model_composition/fixtures/auc_driven_monolith.model.json": "2a8224bf925be0ef85abdf2ec8d664777e29af653f3071250efb4bd6d6b828c0",
   "validation/model_composition/fixtures/auc_window_driven_clock_monolith.model.json": "8c172849f937e0d43b335cd822f0736aebedaf99f84bca31a987438729e43eab",
   "validation/model_composition/fixtures/auc_window_driven_monolith.model.json": "ed7cbadc1adddff5347eece9b3eece5033b0aca42cb5c35fab8b68b15b342040",

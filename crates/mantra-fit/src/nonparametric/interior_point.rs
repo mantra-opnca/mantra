@@ -20,7 +20,8 @@
 //!
 //! an `N x N` symmetric positive definite system (the paper prints its matrix with a minus sign;
 //! the elimination gives a plus). Each row of `Psi` is scaled by its largest entry, which leaves the
-//! weights unchanged and shifts the objective by a known constant, added back.
+//! weights unchanged and shifts the objective by a known constant, added back. Where the formed
+//! matrix is singular to rounding, near the solution, its factor comes from [`triangular_factor`].
 //!
 //! **The schedule.** The initial point is `lambda = 1` scaled so that `y >= 1/2`; the primal and the
 //! dual steps are taken apart, each `min(1, 0.99995 x` the step to the boundary); `mu` is
@@ -173,6 +174,58 @@ fn to_boundary(x: &[f64], dx: &[f64]) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
+/// The lower factor `R'` of `diag(d) + Psi diag(c) Psi'`, from the orthogonal reduction of the
+/// rows `sqrt(c_k) Psi_.k'` and `sqrt(d_i) e_i'` stacked, without forming the product. Near the
+/// solution an active point's `c_k = lambda_k / y_k` can pass `1/eps` of the diagonal, and the formed
+/// matrix, positive definite as written, is singular to rounding: its condition is the square of the
+/// stacked rows'. The rows are taken largest first, which keeps the small ones' digits.
+fn triangular_factor(psi: &[Vec<f64>], c: &[f64], d: &[f64]) -> Option<Vec<Vec<f64>>> {
+    let n = psi.len();
+    let mut rows: Vec<Vec<f64>> = (0..c.len())
+        .map(|k| psi.iter().map(|row| row[k] * c[k].sqrt()).collect())
+        .collect();
+    rows.extend((0..n).map(|i| {
+        let mut row = vec![0.0; n];
+        row[i] = d[i].sqrt();
+        row
+    }));
+    let size = |row: &[f64]| row.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+    rows.sort_by(|a, b| size(b).total_cmp(&size(a)));
+    for j in 0..n {
+        // The remaining row with the largest entry leads, for the same reason.
+        let lead =
+            (j..rows.len()).max_by(|&a, &b| rows[a][j].abs().total_cmp(&rows[b][j].abs()))?;
+        rows.swap(j, lead);
+        let norm = rows[j..].iter().map(|r| r[j] * r[j]).sum::<f64>().sqrt();
+        if !(norm.is_finite() && norm > 0.0) {
+            return None;
+        }
+        let alpha = if rows[j][j] > 0.0 { -norm } else { norm };
+        let mut v: Vec<f64> = rows[j..].iter().map(|r| r[j]).collect();
+        v[0] -= alpha;
+        let square = dot(&v, &v);
+        for column in j..n {
+            let along: f64 = rows[j..].iter().zip(&v).map(|(r, v)| r[column] * v).sum();
+            for (row, v) in rows[j..].iter_mut().zip(&v) {
+                row[column] -= 2.0 * along / square * v;
+            }
+        }
+    }
+    // A Cholesky factor has a positive diagonal.
+    Some(
+        (0..n)
+            .map(|i| {
+                (0..n)
+                    .map(|j| match j <= i {
+                        true => rows[j][i] * rows[j][j].signum(),
+                        false => 0.0,
+                    })
+                    .collect()
+            })
+            .collect(),
+    )
+}
+
 /// The weights on the points of `psi` (rows scaled by [`scale_rows`], `maxima` their shifts) that
 /// maximize the log-likelihood.
 pub fn solve_fixed_grid(
@@ -266,12 +319,18 @@ pub fn solve_fixed_grid(
         let inner_rhs: Vec<f64> = (0..k).map(|j| (r2[j] - lambda[j] * r1[j]) / y[j]).collect();
         let pushed = times(psi, &inner_rhs);
         let rhs: Vec<f64> = (0..n).map(|i| r3[i] / w[i] - pushed[i]).collect();
-        let factor = mantra_model::cholesky(&h).map_err(|error| {
-            MantraError::Numerical(format!(
-                "npag: the interior point's Newton matrix has no factor at iteration \
-                 {iterations} ({error})"
-            ))
-        })?;
+        let factor = match mantra_model::cholesky(&h) {
+            Ok(factor) => factor,
+            Err(_) => {
+                let diagonal: Vec<f64> = z.iter().zip(&w).map(|(z, w)| z / w).collect();
+                triangular_factor(psi, &inner, &diagonal).ok_or_else(|| {
+                    MantraError::Numerical(format!(
+                        "npag: the interior point's Newton matrix has no factor at iteration \
+                         {iterations}"
+                    ))
+                })?
+            }
+        };
         let dw = mantra_engine::solve_cholesky(&factor, &rhs)?;
         let ptdw = transpose_times(psi, &dw, order);
         let dy: Vec<f64> = r1.iter().zip(&ptdw).map(|(a, b)| a - b).collect();
@@ -375,4 +434,61 @@ pub fn directional_derivative_at(
         sum.add(&math::exp(l - d));
     }
     sum.finish() - log_likelihoods.len() as f64
+}
+
+#[cfg(test)]
+mod factor_tests {
+    use super::*;
+
+    /// The factor is Cholesky's where the formed matrix has one, and where rounding takes the
+    /// matrix's definiteness it still solves the system: `c` spans 24 decades here, and the
+    /// solution was chosen before the right-hand side.
+    #[test]
+    fn the_orthogonal_factor_is_choleskys_and_outlives_it() {
+        let psi = vec![
+            vec![1.0, 0.4, 0.1, 0.9],
+            vec![0.7, 1.0, 0.2, 0.3],
+            vec![0.2, 0.5, 1.0, 0.6],
+        ];
+        let d = [0.5, 1.5, 0.8];
+        let formed = |c: &[f64]| -> Vec<Vec<f64>> {
+            (0..3)
+                .map(|i| {
+                    (0..3)
+                        .map(|j| {
+                            (0..4).map(|k| psi[i][k] * c[k] * psi[j][k]).sum::<f64>()
+                                + if i == j { d[i] } else { 0.0 }
+                        })
+                        .collect()
+                })
+                .collect()
+        };
+        let mild = [2.0, 0.1, 3.0, 0.7];
+        let expected = mantra_model::cholesky(&formed(&mild)).unwrap();
+        let found = triangular_factor(&psi, &mild, &d).unwrap();
+        for (a, b) in expected.iter().flatten().zip(found.iter().flatten()) {
+            assert!((a - b).abs() < 1e-14, "{expected:?} {found:?}");
+        }
+        let steep = [1e20, 1e-4, 1e-3, 1e-2];
+        assert!(mantra_model::cholesky(&formed(&steep)).is_err());
+        let factor = triangular_factor(&psi, &steep, &d).unwrap();
+        // Orthogonal to the steep point, so that the right-hand side holds no cancelled digits.
+        let x = [0.0, 0.2, -0.7];
+        let along: f64 = (0..3).map(|i| psi[i][0] * x[i]).sum();
+        assert!(along.abs() < 1e-16);
+        let rhs: Vec<f64> = (0..3)
+            .map(|i| {
+                d[i] * x[i]
+                    + (1..4)
+                        .map(|k| {
+                            psi[i][k] * steep[k] * (0..3).map(|j| psi[j][k] * x[j]).sum::<f64>()
+                        })
+                        .sum::<f64>()
+            })
+            .collect();
+        let solved = mantra_engine::solve_cholesky(&factor, &rhs).unwrap();
+        for (a, b) in solved.iter().zip(&x) {
+            assert!((a - b).abs() < 1e-12, "{solved:?}");
+        }
+    }
 }

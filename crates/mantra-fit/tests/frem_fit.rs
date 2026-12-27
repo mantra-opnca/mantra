@@ -391,3 +391,203 @@ fn a_held_response_cell_keeps_the_exact_joint_likelihood_and_the_free_optimum() 
         free.objective
     );
 }
+
+/// Issue #308: the EM stages on a FREM plan. The complete data are the records, the effects and
+/// every covariate coordinate, so the shared M-step runs over the joint block with each missing
+/// covariate at its conditional mean and variance. The fixture's Laplace value is the exact joint
+/// likelihood, so every stage's fixed point is the marginal fit's optimum.
+mod em_stages {
+    use super::*;
+    use mantra_fit::{
+        evaluate_importance_sampling, fit_importance_em, fit_iterative_two_stage, fit_saem,
+        ImportanceEmPolicy, ImportanceSamplingPolicy, IterativeTwoStagePolicy, PopulationObjective,
+        SaemPolicy,
+    };
+
+    fn with(objective: PopulationObjective) -> FitConfig {
+        FitConfig {
+            population_objective: objective,
+            ..config()
+        }
+    }
+
+    fn two_stage() -> FitConfig {
+        FitConfig {
+            iterative_two_stage: Some(IterativeTwoStagePolicy::default()),
+            ..with(PopulationObjective::IterativeTwoStageGaussian)
+        }
+    }
+
+    fn at(
+        plan: &ExecutableModelPlan,
+        model: &mantra_model::ScientificModel,
+    ) -> ExecutableModelPlan {
+        plan.with_model_values(model.clone()).unwrap()
+    }
+
+    /// The fixture's plan with its joint covariance in two uncorrelated groups.
+    fn grouped(subjects: &[Subject]) -> (ExecutableModelPlan, SegmentedPopulation) {
+        let (_, population) = setup("a", 1.0, subjects);
+        let mut document = model("a", 1.0);
+        let block = &mut document["scientific_model"]["random_effects"][0];
+        for (i, j) in [(0, 1), (0, 3), (1, 2), (2, 3)] {
+            block["covariance"][i][j] = json!(0.0);
+            block["covariance"][j][i] = json!(0.0);
+        }
+        block["structure"] = json!({"kind": "block_diagonal",
+            "blocks": [["ETA1", "Z_WT"], ["ETA2", "Z_AGE"]]});
+        let plan = load_model_package(&serde_json::to_vec(&document).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let plan = bind_series_backed_covariates(plan, &population.declarations).unwrap();
+        (plan, population)
+    }
+
+    /// The moment M-step is exact on this fixture, so its map leaves the likelihood's optimum
+    /// where it is: a missing covariate filled in by its mean alone (no variance), or left out of
+    /// the moments, moves the covariate rows from there. And from the start it only descends.
+    #[test]
+    fn the_exact_optimum_is_the_moment_steps_fixed_point() {
+        let subjects = subjects(120);
+        for (plan, population) in [setup("a", 1.0, &subjects), grouped(&subjects)] {
+            let tight = FitConfig {
+                gradient_tolerance: 1e-9,
+                ..config()
+            };
+            let optimum =
+                fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(), &tight)
+                    .unwrap();
+            let one = FitConfig {
+                max_iterations: 1,
+                ..two_stage()
+            };
+            let start = at(&plan, &optimum.model);
+            let moved = fit_iterative_two_stage(&start, &population, &policy(), &one).unwrap();
+            let change = moved.iterations[0]
+                .chart_change
+                .expect("a completed iteration");
+            assert!(change < 1e-5, "the optimum moved by {change}");
+
+            let fit = fit_iterative_two_stage(&plan, &population, &policy(), &two_stage()).unwrap();
+            let values: Vec<f64> = fit.iterations.iter().map(|i| i.laplace_objective).collect();
+            assert!(
+                values.windows(2).all(|w| w[1] <= w[0] + 1e-8),
+                "an EM step rose: {values:?}"
+            );
+            let last = *values.last().unwrap();
+            assert!(
+                last - optimum.objective < 1e-2,
+                "{last} against the optimum {} after {} iterations",
+                optimum.objective,
+                values.len()
+            );
+        }
+    }
+
+    /// The weights hold the observed covariates' density: with the exact conditional Gaussian as
+    /// proposal every weight is the subject's exact joint likelihood.
+    #[test]
+    fn the_importance_evaluation_is_the_exact_joint_likelihood() {
+        let subjects = subjects(40);
+        let (plan, population) = setup("a", 1.0, &subjects);
+        let request = FitConfig {
+            importance_sampling: Some(ImportanceSamplingPolicy {
+                draws: 400,
+                ..ImportanceSamplingPolicy::default()
+            }),
+            ..with(PopulationObjective::ImportanceSamplingContinuous)
+        };
+        let found = evaluate_importance_sampling(&plan, &population, &policy(), &request).unwrap();
+        let exact = oracle_objective(&plan.model, &subjects);
+        let (value, error) = (found.objective, found.standard_error);
+        assert!(
+            (value - exact).abs() < 4.0 * error + 1e-9 * exact.abs(),
+            "{value} (se {error}) against {exact}"
+        );
+    }
+
+    #[test]
+    #[ignore = "heavy: run with just check-heavy"]
+    fn the_draw_stages_reach_the_exact_optimum() {
+        let subjects = subjects(120);
+        let (plan, population) = setup("a", 1.0, &subjects);
+        let optimum =
+            fit_with_optimizer(OptimizerKind::Rtr, &plan, &population, &policy(), &config())
+                .unwrap()
+                .objective;
+        let saem = FitConfig {
+            saem: Some(SaemPolicy {
+                chains: 2,
+                adaptation_iterations: 50,
+                burn_in_iterations: 150,
+                accumulation_iterations: 300,
+                ..SaemPolicy::default()
+            }),
+            ..with(PopulationObjective::StochasticApproximationEm)
+        };
+        let fit = fit_saem(&plan, &population, &policy(), &saem).unwrap();
+        let excess = oracle_objective(&fit.model, &subjects) - optimum;
+        let test = fit.stationarity.as_ref().expect("the stage's own test");
+        eprintln!("SAEM {excess} {:?}", test.newton_decrement);
+        assert!((-1e-6..0.1).contains(&excess), "SAEM ends {excess} above");
+        assert!(
+            test.information_positive_definite && test.passed,
+            "{test:?}"
+        );
+
+        let importance = FitConfig {
+            importance_em: Some(ImportanceEmPolicy::default()),
+            ..with(PopulationObjective::ImportanceSamplingEm)
+        };
+        let fit = fit_importance_em(&plan, &population, &policy(), &importance).unwrap();
+        let excess = oracle_objective(&fit.model, &subjects) - optimum;
+        eprintln!("importance EM {excess} {:?}", fit.stop);
+        assert!(
+            (-1e-6..0.1).contains(&excess),
+            "importance EM ends {excess} above"
+        );
+    }
+
+    #[test]
+    fn the_stages_are_thread_invariant() {
+        let subjects = subjects(12);
+        let (plan, population) = setup("a", 1.0, &subjects);
+        let saem = FitConfig {
+            saem: Some(SaemPolicy {
+                adaptation_iterations: 2,
+                burn_in_iterations: 4,
+                accumulation_iterations: 4,
+                ..SaemPolicy::default()
+            }),
+            ..with(PopulationObjective::StochasticApproximationEm)
+        };
+        let importance = FitConfig {
+            importance_em: Some(ImportanceEmPolicy {
+                iterations: 2,
+                draws: 100,
+                ..ImportanceEmPolicy::default()
+            }),
+            ..with(PopulationObjective::ImportanceSamplingEm)
+        };
+        let run = |threads: usize| {
+            let policy = RuntimePolicy {
+                num_threads: Some(threads),
+                ..policy()
+            };
+            let text = |model| serde_json::to_string(model).unwrap();
+            (
+                text(&fit_saem(&plan, &population, &policy, &saem).unwrap().model),
+                text(
+                    &fit_importance_em(&plan, &population, &policy, &importance)
+                        .unwrap()
+                        .model,
+                ),
+            )
+        };
+        let one = run(1);
+        assert_eq!(one, run(2));
+        assert_eq!(one, run(8));
+    }
+}

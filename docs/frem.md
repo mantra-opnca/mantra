@@ -263,6 +263,11 @@ predictive.
   information of the joint observed-data likelihood with no Laplace approximation, estimated
   stochastically. A categorical cell table, an ordinal covariate and a `same` replica are refused
   by name;
+- the `iterative-two-stage`, `saem`, `importance-em` and `importance-sampling` stages (issue #308,
+  `docs/saem.md` "Scope"), for continuous baseline covariates: the complete data are the effects and
+  the covariates together, so a missing covariate enters by its conditional mean and covariance. The
+  EM stages refuse an ordinal covariate, a `same` replica and a held covariance, and a
+  categorical cell table; the importance evaluation takes both;
 - `frem construct`, `report`, `simulate` and `predict`;
 - `vpc` (issue #405, `docs/vpc.md` "FREM models"), against a `frem simulate` report only: uncorrected,
   under either experiment; under `joint` the drawn covariates are checked as their own variables, and a
@@ -273,8 +278,8 @@ predictive.
 - `simulate`, `diagnostics` (PRED, CWRES, NPDE and shrinkage are defined against the marginal
   prior), `metrics` and `outputs`;
 - every expected-information kind and the expected block-product uncertainty metric;
-- the `saem`, `importance-sampling`, `importance-em`, `nuts`, `metropolis-gibbs` and `npag`
-  stages, and adaptive Gauss-Hermite quadrature;
+- the `nuts`, `metropolis-gibbs`, `npag` and `variational` stages, and adaptive Gauss-Hermite
+  quadrature;
 - `geometry`, `identifiability`, `laplace-adequacy`, `design` and `design-sampling`;
 - `screen-models` and `screen-covariates`;
 - the occasion, group and mixture commands;

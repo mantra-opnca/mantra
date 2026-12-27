@@ -167,9 +167,16 @@ L-BFGS took 903 and `alternating` by gradient alone 1380. All reach the same poi
 
 ## Refused
 
-Occasion, group and period effects, covariance blocks shared by `same`, FREM,
-model-triggered events, likelihoods that are not continuous, a plan with no random effect, and
-uncertainty options. Each is refused by name.
+Population mixtures, occasion, group and period effects, covariance blocks shared by `same` (an
+`iov_lumped` plan without them is taken), FREM, process noise, a plan
+with no random effect, and uncertainty options. Each is refused by name. So are model-triggered
+events: the step follows the derivative of the likelihood at the draws, which leaves out what the
+bound gains or loses where an event decision changes between draws.
+
+Discrete, mixed, lagged, hidden-Markov, time-to-event and censored records are taken since issue
+#308. `tests/record_family_consumers.rs` holds the bound just above each family's exact marginal by
+quadrature: it is never below it by more than its Monte Carlo error, and within 0.05 nats a subject
+of it on fixtures whose posteriors are close to Gaussian.
 
 ## Evidence
 

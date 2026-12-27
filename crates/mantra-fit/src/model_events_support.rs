@@ -5,15 +5,16 @@
 //! can skip it. Since issue #326 every optimizer, marginal approximation and population objective
 //! is verified with generated events on a single-level plan (`validation/model_events/objectives`),
 //! and on every structure `rtr`, `bfgs` and `lbfgs`, with `rbfgs` where the structure's fitter lists
-//! it (`validation/model_events/structured`, issue #331); the table's matches are exhaustive, so
-//! what is added
-//! later is placed here with its evidence before it compiles.
+//! it (`validation/model_events/structured`, issue #331). Issue #308 added the stages that read
+//! the likelihood's values and gave the others the reason they cannot. The table's matches are
+//! exhaustive, so what is added later is placed here with its evidence before it compiles.
 
 use mantra_engine::LatentStructure;
 use mantra_model::quadrature::ApproximationKind;
 use mantra_model::ExecutableModelPlan;
 use mantra_types::{MantraError, Result};
 
+use crate::expectation_maximization::m_step::moved_effects;
 use crate::{FitConfig, OptimizerKind, PopulationObjective};
 
 /// Refuses, by name, a fit request on a plan with `model_events` rules that is not verified with
@@ -43,40 +44,17 @@ pub fn check_model_events_fit(
     // that study's start), a halved trial 31 units out was solved rather than refused and did not
     // return in 7 minutes. `natural-gradient`, which the occasion fitter lists, creeps there with
     // events: about 0.3 nats per 60 iterations, 4.1 nats above `rtr`'s objective after 600 on the
-    // study's occasion plan (and 12.5 after 300 on its period plan). The population searches are
-    // not measured with events on a structured plan.
-    let structured_verified = match structure {
-        LatentStructure::SingleLevel => true,
-        // Compilation refuses model events beside an inferred occasion process (issue #293).
-        LatentStructure::SegmentedOccasion => false,
-        LatentStructure::Occasion => matches!(
-            optimizer,
-            OptimizerKind::Rtr | OptimizerKind::Bfgs | OptimizerKind::Lbfgs
-        ),
-        LatentStructure::Group | LatentStructure::GroupChain => matches!(
-            optimizer,
-            OptimizerKind::Rtr | OptimizerKind::Bfgs | OptimizerKind::Lbfgs | OptimizerKind::Rbfgs
-        ),
-        LatentStructure::GroupOccasion => matches!(
-            optimizer,
-            OptimizerKind::Rtr | OptimizerKind::Bfgs | OptimizerKind::Lbfgs
-        ),
-    };
-    if !structured_verified {
-        return Err(MantraError::Unsupported(format!(
-            "the `{}` optimizer on a {} plan is not verified with model-triggered events (issue \
-             #326): such a plan is fitted with events by {} (docs/model-events.md)",
-            optimizer.name(),
-            structure.name(),
-            match structure {
-                LatentStructure::Group | LatentStructure::GroupChain =>
-                    "`rtr`, `bfgs`, `lbfgs` or `rbfgs`",
-                LatentStructure::Occasion
-                | LatentStructure::GroupOccasion
-                | LatentStructure::SingleLevel => "`rtr`, `bfgs` or `lbfgs`",
-                LatentStructure::SegmentedOccasion => "no optimizer (issue #293)",
-            }
-        )));
+    // study's occasion plan (and 12.5 after 300 on its period plan). A population search scores
+    // candidates by that same objective and reads no derivative, and the stages that run an
+    // occasion plan in its single-level form check the form, events included, subject by subject.
+    if structure == LatentStructure::Occasion && optimizer == OptimizerKind::NaturalGradient {
+        return Err(MantraError::Unsupported(
+            "the `natural-gradient` optimizer on an occasion-level plan makes no useful progress \
+             with model-triggered events: about 0.3 nats per 60 iterations, 4.1 nats above `rtr`'s \
+             objective after 600 (validation/model_events/structured); fit such a plan with `rtr`, \
+             `bfgs` or `lbfgs` (docs/model-events.md)"
+                .into(),
+        ));
     }
     match optimizer {
         OptimizerKind::Rtr
@@ -92,64 +70,26 @@ pub fn check_model_events_fit(
         | OptimizerKind::Multistart
         | OptimizerKind::Ess
         | OptimizerKind::FullFisherRaoTrustRegion
-        | OptimizerKind::IterativeTwoStage => {}
-        // Not verified with events (issue #54): every proposal of every chain would decide the
-        // model's events again, and no study has held the stage to another fitter's objective.
-        // Nor is the importance-sampling evaluation: every draw would decide the events again.
-        // Not verified with events (issue #368): no study has held a penalized fit of such a
-        // plan to the objective another fitter reaches.
-        OptimizerKind::GroupLasso => {
-            return Err(MantraError::Unsupported(
-                "the `group-lasso` optimizer is not verified with model-triggered events \
-                 (issue #368): fit such a plan with `rtr`, `bfgs` or `lbfgs` \
-                 (docs/model-events.md)"
-                    .into(),
-            ))
-        }
-        OptimizerKind::ImportanceSampling => {
-            return Err(MantraError::Unsupported(
-                "the `importance-sampling` evaluation is not verified with model-triggered \
-                 events (issue #54): evaluate such a plan with `evaluate-population` \
-                 (docs/model-events.md)"
-                    .into(),
-            ))
-        }
-        OptimizerKind::ImportanceEm => {
-            return Err(MantraError::Unsupported(
-                "the `importance-em` stage is not verified with model-triggered events (issue \
-                 #304): every draw would decide the model's events again; fit such a plan with a \
-                 marginal optimizer or the iterative two-stage stage (docs/model-events.md)"
-                    .into(),
-            ))
-        }
+        | OptimizerKind::IterativeTwoStage
+        // The group LASSO's likelihood part is `rtr`'s objective.
+        | OptimizerKind::GroupLasso
+        // Values alone, at draws, states or a fixed support: a likelihood that jumps where an
+        // event decision changes is integrated and sampled as any other, and `npag`'s EM step is
+        // exact at a support that does not move. `nuts` accepts on the target itself; a jump its
+        // gradient does not see costs it rejected trajectories, not its target
+        // (`tests/model_event_stages.rs`).
+        | OptimizerKind::ImportanceSampling
+        | OptimizerKind::Nuts
+        | OptimizerKind::MetropolisGibbs
+        | OptimizerKind::Npag => {}
+        OptimizerKind::Saem | OptimizerKind::ImportanceEm => refuse_unreferenced(optimizer, plan)?,
         OptimizerKind::Variational => {
             return Err(MantraError::Unsupported(
-                "the `variational` stage is not verified with model-triggered events (issue \
-                 #55): every draw would decide the model's events again, and the bound jumps \
-                 where a decision changes (docs/model-events.md)"
-                    .into(),
-            ))
-        }
-        OptimizerKind::Nuts | OptimizerKind::MetropolisGibbs => {
-            return Err(MantraError::Unsupported(format!(
-                "the `{}` posterior sampler is not defined with model-triggered events (issue \
-                 #304): every state would decide the model's events again, and the posterior \
-                 jumps where a decision changes (docs/model-events.md)",
-                optimizer.name()
-            )))
-        }
-        OptimizerKind::Npag => {
-            return Err(MantraError::Unsupported(
-                "the `npag` stage is not defined with model-triggered events (issue #304): every \
-                 support point would decide the model's events again (docs/model-events.md)"
-                    .into(),
-            ))
-        }
-        OptimizerKind::Saem => {
-            return Err(MantraError::Unsupported(
-                "the `saem` reference stage is not verified with model-triggered events (issue \
-                 #54): fit such a plan with a marginal optimizer or the iterative two-stage stage \
-                 (docs/model-events.md)"
+                "the `variational` stage moves each posterior along the derivative of the \
+                 likelihood at its draws, and with model-triggered events that derivative is not \
+                 the bound's: it leaves out what the bound gains or loses where an event decision \
+                 changes between draws (docs/model-events.md); evaluate or sample such a plan with \
+                 `importance-sampling`, `nuts` or `metropolis-gibbs`"
                     .into(),
             ))
         }
@@ -175,6 +115,46 @@ pub fn check_model_events_fit(
     // A population search, a population prior and the saddle audit read the objective and its
     // derivatives as any fit does.
     Ok(())
+}
+
+/// An EM stage over draws follows the average, over a subject's conditional distribution, of the
+/// derivative of its likelihood given the latent variable. That is the marginal likelihood's score
+/// (Fisher's identity) only where the likelihood has no jump that moves with the parameter: where
+/// an event decision changes, the average leaves the jump's own term out, and the stage would
+/// settle away from the maximum. A mu-referenced parameter moves no jump, because the latent
+/// variable is the individual parameter and its likelihood does not read the population value; the
+/// closed form moves it. Any other structural parameter is refused by name.
+fn refuse_unreferenced(optimizer: OptimizerKind, plan: &ExecutableModelPlan) -> Result<()> {
+    // Under a population mixture, what each class references (every other class that reads it
+    // references it too).
+    let by_class = mantra_model::mu_reference::by_mixture_class(&plan.model)?;
+    let analyses = if by_class.is_empty() {
+        std::slice::from_ref(&plan.mu_reference)
+    } else {
+        &by_class[..]
+    };
+    let referenced: Vec<_> = analyses
+        .iter()
+        .flat_map(|analysis| moved_effects(plan, analysis))
+        .collect();
+    let left: Vec<String> = plan
+        .free_fixed_parameter_ids()
+        .into_iter()
+        .filter(|id| !referenced.iter().any(|(_, r)| r.population == *id))
+        .map(|id| id.0)
+        .collect();
+    if left.is_empty() {
+        return Ok(());
+    }
+    Err(MantraError::Unsupported(format!(
+        "the `{}` stage has no exact step for {} on a plan with model-triggered events: the \
+         likelihood given the random effects jumps where an event decision changes, and the \
+         stage's average over draws leaves out the jumps that move with a parameter that is not \
+         mu-referenced (docs/model-events.md). Hold it, give it a random effect, or fit with a \
+         marginal optimizer",
+        optimizer.name(),
+        left.join(", ")
+    )))
 }
 
 /// [`check_model_events_fit`] for a caller that has the structure at hand only through the plan.

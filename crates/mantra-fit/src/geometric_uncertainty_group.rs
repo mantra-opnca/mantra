@@ -182,7 +182,8 @@ impl<'a> GroupMetricField<'a> {
             // `OccasionMetricField::new`'s identical check.
             return Err(MantraError::Unsupported(
                 "covariance replication ('same', issues #98/#186) on the subject-level Omega \
-                 block is not yet supported together with a group-level random-effect block"
+                 block has no uncertainty report beside a group-level random-effect block: its rows \
+                 map one coordinate to each Omega entry, and a replica shares its source's"
                     .into(),
             ));
         }

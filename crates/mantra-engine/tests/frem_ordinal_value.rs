@@ -709,3 +709,68 @@ fn an_unreachable_recorded_level_fails_the_subject_by_name() {
         Some("all 1 simulation tasks failed")
     );
 }
+
+/// Weighted draws of the response effects carry the rectangle probability exactly where the
+/// Laplace term approximates it (issue #308): the importance estimate is the exact density.
+#[test]
+fn an_importance_estimate_is_the_exact_joint_density() {
+    use mantra_engine::conditional_sampler::subject_whitening;
+    use mantra_engine::importance_sampling::{
+        ImportanceKey, ImportanceProposal, ImportanceSettings, ProposalSampler,
+        SubjectImportanceDraws,
+    };
+    let subjects = subjects();
+    let (plan, population) = setup(&subjects, true);
+    let policy = RuntimePolicy {
+        retain_conditional_covariance: true,
+        ..policy()
+    };
+    let evaluation = evaluate_population(&plan, &population, &policy).unwrap();
+    let whitening = subject_whitening(&plan).unwrap();
+    let settings = ImportanceSettings {
+        draws: 20_000,
+        proposal: ImportanceProposal::StudentT {
+            degrees_of_freedom: 5.0,
+        },
+        proposal_scale: 1.0,
+    };
+    let key = ImportanceKey {
+        seed: 308,
+        run: "ordinal",
+        iteration: 0,
+    };
+    for ((subject, events), found) in subjects
+        .iter()
+        .zip(&population.subjects)
+        .zip(&evaluation.subjects)
+    {
+        let bound = bind_subject_covariates(&plan, events).unwrap().unwrap();
+        let mut sampler = ProposalSampler::new(
+            2,
+            found.eta_whitened.as_ref().unwrap(),
+            found.conditional_covariance_whitened.as_ref().unwrap(),
+            key,
+            &settings,
+            subject.name,
+        )
+        .unwrap();
+        let mut draws = SubjectImportanceDraws::default();
+        let solver = policy.generic_ode_solver;
+        sampler.draw(
+            &bound,
+            events,
+            &whitening,
+            solver,
+            settings.draws,
+            &mut draws,
+        );
+        let estimate = draws.estimate(subject.name).unwrap();
+        let (value, exact) = (-estimate.log_likelihood, exact_nll(subject, true));
+        assert!(
+            (value - exact).abs() < 4.0 * estimate.standard_error,
+            "{}: {value} (se {}) against {exact}",
+            subject.name,
+            estimate.standard_error
+        );
+    }
+}

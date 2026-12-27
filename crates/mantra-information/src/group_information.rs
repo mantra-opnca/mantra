@@ -370,8 +370,9 @@ fn group_fixed_information_at_conditional_modes_decomposition_in_region(
     // identical phase 8d guard.
     if !model.residual_effect_bindings.is_empty() {
         return Err(MantraError::Unsupported(
-            "group_fixed_information_at_conditional_modes does not yet support a residual-effect \
-binding (issue #81 axis 3 phase 9c); use the default Auto/EtaZeroExpected fixed-effect metric \
+            "group_fixed_information_at_conditional_modes does not take a \
+residual-effect binding (issue #81 axis 3): at a nonzero mode the effect scales the record's \
+variance, and this block weights each record at its prediction alone; use the default Auto/EtaZeroExpected fixed-effect metric \
 instead"
                 .into(),
         ));

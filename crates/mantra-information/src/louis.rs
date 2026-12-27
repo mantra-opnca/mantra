@@ -421,6 +421,43 @@ impl HeldEffects {
     }
 }
 
+/// The complete-data derivatives of a FREM plan's subjects with the individual parameters held
+/// fixed, for a reader that has its own draws (SAEM's stationarity score, issue #308).
+pub struct FremCompleteData {
+    held: HeldEffects,
+}
+
+impl FremCompleteData {
+    /// `None` on a plan without FREM; a FREM plan the identity does not cover is refused by name.
+    pub fn new(
+        model: &ExecutableModelPlan,
+        precomputed: &OmegaPrecomputedDerivatives,
+    ) -> Result<Option<Self>> {
+        if !frem_scope(model, precomputed)? {
+            return Ok(None);
+        }
+        let held = HeldEffects::new(precomputed, theta_parameter_names(model).len())?;
+        Ok(Some(Self { held }))
+    }
+
+    /// The gradient and Hessian over theta of subject `index` at its whitened effects `z`, `plan`
+    /// bound to its covariates.
+    #[allow(clippy::too_many_arguments)]
+    pub fn derivatives(
+        &self,
+        index: usize,
+        plan: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        z: &[f64],
+        centering: &LatentCentering,
+        precomputed: &OmegaPrecomputedDerivatives,
+        solver: GenericOdeSolverPolicy,
+    ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
+        let blocks = subject_moving_joint_blocks_at(plan, subject, z, precomputed, solver)?;
+        self.held.apply(index, centering, z, &blocks)
+    }
+}
+
 const WHAT: &str = "the Louis information (issue #54)";
 
 /// A draw's complete-data gradient and Hessian over the closures' theta.

@@ -449,3 +449,69 @@ fn a_request_that_mixes_the_procedures_is_refused_by_name() {
         .to_string()
         .contains("counted twice"));
 }
+
+/// A population target over each fit's recorded parameter draws: the same bits at every thread
+/// count, each model's own spread in the result, and a mean that is the closed form averaged over
+/// that model's own effects.
+#[test]
+fn a_population_target_over_recorded_draws_is_the_same_at_any_thread_count() {
+    use mantra_fit::{
+        record_parameter_uncertainty, ParameterUncertaintyRequest, UncertaintyDrawRequest,
+    };
+    let setup = setup();
+    let population = mantra_data::compile_event_document(&setup.events).unwrap();
+    let fits = [0, 1].map(|i| {
+        let AnyFitResult::SingleLevel(mut fit) = setup.fits[i].clone() else {
+            panic!("a single-level fit");
+        };
+        let request = ParameterUncertaintyRequest {
+            draws: Some(UncertaintyDrawRequest {
+                count: 12,
+                ..UncertaintyDrawRequest::default()
+            }),
+            ..ParameterUncertaintyRequest::default()
+        };
+        let unavailable = record_parameter_uncertainty(
+            &setup.packages[i],
+            &mut fit,
+            &population,
+            &RuntimePolicy::default(),
+            &request,
+        );
+        assert_eq!(unavailable, None);
+        Some(AnyFitResult::SingleLevel(fit))
+    });
+    let mut document = request();
+    document["target"]["population"] = json!({"kind": "population", "virtual_subjects": 40});
+    document["parameter_uncertainty"] = json!({"kind": "recorded", "allow_unqualified": true});
+    document["weights"] = json!({
+        "method": "fixed", "source": "test", "rationale": "both models matter",
+        "weights": {"iiv-ka": 0.4, "fixed-ka": 0.6}
+    });
+    let at = |threads: usize| {
+        let candidates = candidates(fits.clone());
+        run_with(&document, &candidates, &setup.events, Some(threads)).unwrap()
+    };
+    let one = at(1);
+    let bits = |report: &ModelAveragingReport| serde_json::to_vec(report).unwrap();
+    assert_eq!(bits(&one), bits(&at(2)));
+    assert_eq!(bits(&one), bits(&at(8)));
+    let combined = one.combined.as_ref().unwrap();
+    let high = &combined.outputs[2];
+    assert!(high.within_model_variance > 0.0 && high.mean_monte_carlo_error.is_some());
+    // 200 mg over CL: the mean of 1 / CL_i over its lognormal effect, to a few percent of the
+    // population's and the draws' own spread.
+    let expected: f64 = [0.4, 0.6]
+        .iter()
+        .zip(&setup.fits)
+        .map(|(weight, fit)| {
+            let variance = fit.model().random_effects[0].covariance[0][0];
+            weight * exposure(fit, 200.0) * mantra_types::math::exp(0.5 * variance)
+        })
+        .sum();
+    assert!(
+        (high.mean / expected - 1.0).abs() < 0.08,
+        "{} against {expected}",
+        high.mean
+    );
+}

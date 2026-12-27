@@ -123,10 +123,19 @@ pub(crate) fn fit(
         .as_deref()
         .expect("validate_for requires the request");
     request.check()?;
-    if initial.population_mixture.is_some() || initial.frem().is_some() {
+    if initial.frem().is_some() {
         return Err(MantraError::Unsupported(
-            "the group-lasso optimizer fits a plain single-level plan (issue #368): a \
-             population mixture or a FREM section has no penalized fit in this release"
+            "the group-lasso optimizer (issue #368) shrinks covariate coefficients to zero, and a \
+             FREM section has none: its covariate effects are covariances of the joint block, \
+             read off by conditioning, so removing one is not a coordinate at zero"
+                .into(),
+        ));
+    }
+    if initial.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(
+            "the group-lasso optimizer (issue #368) follows one class's Laplace term, and a \
+             population mixture's objective is a weighted sum over its classes; `rtr` fits the \
+             sum without the penalty"
                 .into(),
         ));
     }

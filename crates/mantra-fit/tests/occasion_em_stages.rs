@@ -1,0 +1,520 @@
+//! Issue #308: the EM stages and the importance evaluation on a plan with occasion effects.
+//!
+//! The first fixture is linear and Gaussian: `y = A_i + integral (B_i + kappa(t)) dt + e`, one
+//! slope deviation per occasion, so its marginal likelihood is a normal density written out here,
+//! `N(X theta, Z D Z' + sigma^2 I)`, apart from every production path. Its last subject has fewer
+//! occasions than the rest.
+
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_engine::occasion_population::{
+    evaluate_population_occasion_aware, OccasionPopulationSettings, OccasionPopulationTreatment,
+};
+use mantra_fit::{
+    evaluate_importance_sampling, fit_importance_em, fit_iterative_two_stage, fit_saem,
+    fit_with_optimizer, FitConfig, ImportanceEmPolicy, ImportanceSamplingPolicy,
+    IterativeTwoStagePolicy, OptimizerKind, PopulationObjective, SaemPolicy,
+};
+use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy, ScientificModel};
+use mantra_types::math;
+use serde_json::{json, Value};
+
+#[path = "support/occasion_kernel_recovery.rs"]
+mod kernels;
+#[path = "support/linear_gaussian.rs"]
+mod linear_gaussian;
+use linear_gaussian::{root, Normals, LMM_MODEL};
+
+const TIMES: [f64; 7] = [0.5, 1.5, 2.5, 4.0, 5.5, 7.0, 8.5];
+/// The records that declare each occasion.
+const OCCASIONS: [f64; 3] = [0.0, 3.0, 6.0];
+/// Where the engine switches to its effects: the first observation of the occasion, since a series
+/// record executes nothing (`occasions::lower_for_execution`).
+const SWITCHES: [f64; 3] = [0.0, 4.0, 7.0];
+
+struct Subject {
+    occasions: usize,
+    y: Vec<f64>,
+}
+
+/// The time a subject has spent in `occasion` by `t`.
+fn spent(occasions: usize, occasion: usize, t: f64) -> f64 {
+    if occasion >= occasions {
+        return 0.0;
+    }
+    let end = if occasion + 1 < occasions {
+        SWITCHES[occasion + 1]
+    } else {
+        f64::INFINITY
+    };
+    (t.min(end) - SWITCHES[occasion]).max(0.0)
+}
+
+fn data(n: usize) -> (Vec<Subject>, SegmentedPopulation) {
+    let mut z = Normals(308);
+    let (mut records, mut subjects, mut row) = (Vec::new(), Vec::new(), 0);
+    for i in 0..n {
+        let occasions = if i + 1 == n { 2 } else { 3 };
+        let (a, b) = (10.0 + z.next(), 0.5 + 0.2 * z.next());
+        let kappa: Vec<f64> = (0..3).map(|_| 0.4 * z.next()).collect();
+        let id = format!("s{i:03}");
+        for (k, start) in OCCASIONS.iter().enumerate().take(occasions) {
+            records.push(
+                json!({"subject": id, "time": start, "order": 1, "source_row": row,
+                "kind": "series_event", "series": "period", "value": format!("{}", k + 1)}),
+            );
+            row += 1;
+        }
+        let mut y = Vec::new();
+        for &t in &TIMES {
+            let slope: f64 = (0..3).map(|k| kappa[k] * spent(occasions, k, t)).sum();
+            let value = a + b * t + slope + 0.3 * z.next();
+            y.push(value);
+            records.push(
+                json!({"subject": id, "time": t, "order": null, "source_row": row,
+                "kind": "observation", "value": value}),
+            );
+            row += 1;
+        }
+        subjects.push(Subject { occasions, y });
+    }
+    let document = json!({"schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "series": [{"id": "period", "value": {"type": "categorical", "levels": ["1", "2", "3"]},
+                    "missingness": {"policy": "forbidden"}}],
+        "records": records});
+    let events = load_event_document(&serde_json::to_vec(&document).unwrap()).unwrap();
+    (subjects, compile_event_document(&events.document).unwrap())
+}
+
+fn compile(document: &Value) -> ExecutableModelPlan {
+    load_model_package(&serde_json::to_vec(document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn plan() -> ExecutableModelPlan {
+    let mut document: Value =
+        serde_json::from_slice(&std::fs::read(root().join(LMM_MODEL)).unwrap()).unwrap();
+    let model = &mut document["scientific_model"];
+    model["random_effects"].as_array_mut().unwrap().push(json!({
+        "id": "IOV", "effects": ["KAPPA_B"], "covariance": [[0.09]],
+        "level": {"occasion": {"trigger": {"kind": "series_change", "series": "period"},
+                  "sharing": {"mode": "independent"}, "before_first_boundary": "reject"}}}));
+    model["individual_parameters"][1]["expression"]["args"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"op": "random_effect", "id": "KAPPA_B"}));
+    compile(&document)
+}
+
+/// `-ln p(y)` of the fixture at `model`, written out as a normal density.
+fn exact(model: &ScientificModel, subjects: &[Subject]) -> f64 {
+    let value = |id: &str| {
+        model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == id)
+            .unwrap()
+            .value
+    };
+    let block = |id: &str| {
+        let found = model.random_effects.iter().find(|b| b.id.0 == id).unwrap();
+        found.covariance.clone()
+    };
+    let (a, b, s2) = (value("A"), value("B"), value("SIGMA_ADD").powi(2));
+    let (omega, pi) = (block("IIV"), block("IOV")[0][0]);
+    let n = TIMES.len();
+    let mut total = 0.0;
+    for subject in subjects {
+        let mut v = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            for j in 0..n {
+                let (s, t) = (TIMES[i], TIMES[j]);
+                v[i][j] = omega[0][0] + omega[0][1] * (s + t) + omega[1][1] * s * t;
+                for k in 0..3 {
+                    v[i][j] += pi * spent(subject.occasions, k, s) * spent(subject.occasions, k, t);
+                }
+            }
+            v[i][i] += s2;
+        }
+        // Gaussian elimination: the pivots give the determinant, the reduced residual the form.
+        let mut r: Vec<f64> = (0..n).map(|i| subject.y[i] - a - b * TIMES[i]).collect();
+        for i in 0..n {
+            let pivot = v[i][i];
+            total += 0.5 * (math::ln(2.0 * std::f64::consts::PI * pivot) + r[i] * r[i] / pivot);
+            for j in i + 1..n {
+                let factor = v[j][i] / pivot;
+                let above = v[i].clone();
+                for (entry, above) in v[j].iter_mut().zip(&above).skip(i) {
+                    *entry -= factor * above;
+                }
+                r[j] -= factor * r[i];
+            }
+        }
+    }
+    total
+}
+
+fn policy(threads: usize) -> RuntimePolicy {
+    RuntimePolicy {
+        num_threads: Some(threads),
+        ..RuntimePolicy::default()
+    }
+}
+
+fn config(objective: PopulationObjective) -> FitConfig {
+    FitConfig {
+        population_objective: objective,
+        max_iterations: 60,
+        ..FitConfig::default()
+    }
+}
+
+fn two_stage(iterations: usize) -> FitConfig {
+    FitConfig {
+        iterative_two_stage: Some(IterativeTwoStagePolicy::default()),
+        max_iterations: iterations,
+        ..config(PopulationObjective::IterativeTwoStageGaussian)
+    }
+}
+
+fn optimum(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+) -> mantra_model::ScientificModel {
+    match mantra_fit::fit_any(
+        OptimizerKind::Rtr,
+        plan,
+        population,
+        &policy(4),
+        &FitConfig {
+            max_iterations: 100,
+            gradient_tolerance: 1e-7,
+            ..FitConfig::default()
+        },
+        &Default::default(),
+    )
+    .unwrap()
+    {
+        mantra_fit::AnyFitResult::Occasion(fit) => fit.model.clone(),
+        _ => panic!("an occasion fit"),
+    }
+}
+
+/// The marginal optimum is a fixed point of the stage's exact M-step only where the copies of one
+/// occasion block share their covariance and a subject's absent occasion adds its prior alone.
+#[test]
+fn the_exact_optimum_is_the_moment_steps_fixed_point() {
+    let (subjects, population) = data(80);
+    let plan = plan();
+    let best = optimum(&plan, &population);
+    let start = plan.with_model_values(best.clone()).unwrap();
+    let moved = fit_iterative_two_stage(&start, &population, &policy(4), &two_stage(1)).unwrap();
+    let change = moved.iterations[0].chart_change.expect("an iteration");
+    assert!(change < 1e-4, "the optimum moved by {change}");
+    // The stage's own Laplace value is exact here, and is the occasion plan's.
+    let value = moved.iterations[0].laplace_objective;
+    let direct = exact(&best, &subjects);
+    assert!((value - direct).abs() < 1e-4 * direct, "{value} {direct}");
+    // The result is in the package's own form.
+    assert_eq!(moved.model.random_effects.len(), 2);
+    assert!(moved.single_level_form.is_some());
+    plan.with_model_values(moved.model).unwrap();
+
+    let fit = fit_iterative_two_stage(&plan, &population, &policy(4), &two_stage(60)).unwrap();
+    let excess = exact(&fit.model, &subjects) - direct;
+    assert!((-1e-3..0.1).contains(&excess), "it ends {excess} above");
+}
+
+#[test]
+fn the_importance_evaluation_is_the_exact_likelihood() {
+    let (subjects, population) = data(30);
+    let plan = plan();
+    let request = FitConfig {
+        importance_sampling: Some(ImportanceSamplingPolicy {
+            draws: 400,
+            ..ImportanceSamplingPolicy::default()
+        }),
+        ..config(PopulationObjective::ImportanceSamplingContinuous)
+    };
+    let found = evaluate_importance_sampling(&plan, &population, &policy(4), &request).unwrap();
+    let direct = exact(&plan.model, &subjects);
+    let (value, error) = (found.objective, found.standard_error);
+    assert!(
+        (value - direct).abs() < 4.0 * error + 1e-5 * direct.abs(),
+        "{value} (se {error}) against {direct}"
+    );
+    assert_eq!(found.model, plan.model);
+}
+
+#[test]
+#[ignore = "heavy: run with just check-heavy"]
+fn the_draw_stages_reach_the_exact_optimum() {
+    let (subjects, population) = data(80);
+    let plan = plan();
+    let direct = exact(&optimum(&plan, &population), &subjects);
+    let saem = FitConfig {
+        saem: Some(SaemPolicy {
+            chains: 2,
+            adaptation_iterations: 50,
+            burn_in_iterations: 150,
+            accumulation_iterations: 300,
+            ..SaemPolicy::default()
+        }),
+        ..config(PopulationObjective::StochasticApproximationEm)
+    };
+    let fit = fit_saem(&plan, &population, &policy(8), &saem).unwrap();
+    let excess = exact(&fit.model, &subjects) - direct;
+    eprintln!("SAEM {excess} {:?}", fit.stop);
+    assert!((-1e-3..0.15).contains(&excess), "SAEM ends {excess} above");
+
+    let importance = FitConfig {
+        importance_em: Some(ImportanceEmPolicy::default()),
+        ..config(PopulationObjective::ImportanceSamplingEm)
+    };
+    let fit = fit_importance_em(&plan, &population, &policy(8), &importance).unwrap();
+    let excess = exact(&fit.model, &subjects) - direct;
+    eprintln!("importance EM {excess} {:?}", fit.stop);
+    assert!((-1e-3..0.15).contains(&excess), "it ends {excess} above");
+}
+
+/// A closed-form kernel, a dose carried across occasions and an occasion key that comes back
+/// (tablet, solution, tablet): the lowered plan is the occasion plan's Laplace value.
+#[test]
+fn a_pooled_occasion_plan_keeps_its_laplace_value() {
+    let read = |path: &str| std::fs::read(root().join("fixtures").join(path)).unwrap();
+    let plan = load_model_package(&read("one_compartment_oral_iov_formulation.model.json"))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let events = load_event_document(&read("one_compartment_oral_iov.events.json")).unwrap();
+    let mut population = compile_event_document(&events.document).unwrap();
+    // The lowered block's variances need more subjects than the fixture's.
+    let own = population.subjects.clone();
+    for copy in 1..4 {
+        for subject in &own {
+            let mut subject = subject.clone();
+            subject.subject.0 = format!("{}-{copy}", subject.subject.0);
+            for record in &mut subject.events {
+                record.subject = subject.subject.clone();
+            }
+            population.total_records += subject.events.len();
+            population.subjects.push(subject);
+        }
+    }
+    let tight = RuntimePolicy {
+        eta_tolerance: 1e-9,
+        eta_max_iterations: 100,
+        ..policy(1)
+    };
+    let found = fit_iterative_two_stage(&plan, &population, &tight, &two_stage(1)).unwrap();
+    let direct = evaluate_population_occasion_aware(
+        &plan,
+        &population,
+        &OccasionPopulationSettings {
+            treatment: OccasionPopulationTreatment::JointLaplace,
+            tolerance: 1e-9,
+            max_iterations: 100,
+            generic_ode_solver: Default::default(),
+            population_carry_over_budget: None,
+        },
+    )
+    .unwrap()
+    .objective
+    .unwrap();
+    let value = found.iterations[0].laplace_objective;
+    assert!((value - direct).abs() < 1e-7, "{value} against {direct}");
+}
+
+/// Lumped occasion effects (#183) are the same law declared by hand, evaluated by the engine's own
+/// occasion schedule: on every closed-form kernel the two plans take the same EM steps.
+#[test]
+fn a_lumped_plan_and_an_occasion_plan_take_the_same_steps() {
+    use kernels::{Kernel, Mode};
+    for kernel in Kernel::ALL {
+        let population = kernels::population(kernel, kernels::SEED, 6);
+        let fit = |mode| {
+            let start = kernels::start_of(kernel);
+            let mut model = kernel.model(&start, 0.2, 2.0 * kernel.sigma(), mode);
+            if matches!(mode, Mode::Lumped) {
+                // An occasion effect is independent of the subject's, which the lumped fixture's
+                // one full block would fit a covariance to.
+                let block = &mut model["scientific_model"]["random_effects"][0];
+                let effects = block["effects"].as_array().unwrap().clone();
+                block["structure"] = json!({"kind": "block_diagonal",
+                    "blocks": effects.iter().map(|e| json!([e])).collect::<Vec<_>>()});
+            }
+            let plan = kernels::plan(&model);
+            fit_iterative_two_stage(&plan, &population, &policy(4), &two_stage(4)).unwrap()
+        };
+        let (occasion, lumped) = (fit(Mode::Occasion), fit(Mode::Lumped));
+        assert!(occasion.single_level_form.is_some() && lumped.single_level_form.is_none());
+        let steps = |r: &mantra_fit::IterativeTwoStageFitResult| -> Vec<f64> {
+            r.iterations.iter().map(|i| i.laplace_objective).collect()
+        };
+        for (a, b) in steps(&occasion).iter().zip(&steps(&lumped)) {
+            assert!(
+                (a - b).abs() < 1e-6 * a.abs().max(1.0),
+                "{}: {a} {b}",
+                kernel.label()
+            );
+        }
+        let pi = kernels::variance(&occasion.model, "IOV");
+        let tied = lumped.model.random_effects[0].covariance[1][1];
+        assert!(
+            (pi - tied).abs() < 1e-6 * tied,
+            "{}: {pi} {tied}",
+            kernel.label()
+        );
+    }
+}
+
+/// A sampler's target on lumped occasion effects is the model written out: two compartments solved
+/// by RK4 with each occasion's own clearance. The gradient is the target's own derivative, so an
+/// effect read in another occasion shows in both.
+#[test]
+fn a_samplers_target_reads_each_lumped_effect_in_its_own_occasion() {
+    use kernels::{Kernel, Mode};
+    let kernel = Kernel::Mammillary;
+    let population = kernels::population(kernel, kernels::SEED, 4);
+    let start = kernels::start_of(kernel);
+    let mut model = kernel.model(&start, 0.2, 2.0 * kernel.sigma(), Mode::Lumped);
+    let block = &mut model["scientific_model"]["random_effects"][0];
+    let id = block["id"].as_str().unwrap().to_string();
+    let effects = block["effects"].as_array().unwrap().clone();
+    block["structure"] = json!({"kind": "block_diagonal",
+        "blocks": effects.iter().map(|e| json!([e])).collect::<Vec<_>>()});
+    let plan = kernels::plan(&model);
+    let mut factors: Vec<Value> = plan
+        .model
+        .parameters
+        .iter()
+        .map(|p| {
+            json!({"kind": "scalar", "parameter": p.id.0, "measure": "chart",
+                "chart": "log_positive",
+                "family": {"kind": "normal", "mean": 0.0, "dispersion": {"sd": 3.0}}})
+        })
+        .collect();
+    // The occasions' copies share the first one's variance and take no factor of their own.
+    for effect in &effects[..2] {
+        factors.push(
+            json!({"kind": "inverse_wishart", "block": id, "effects": [effect],
+            "input": {"convention": "mode", "matrix": [[0.06]], "df": 6.0}}),
+        );
+    }
+    let prior = serde_json::from_value(json!({
+        "schema_version": "mantra.population-prior/v1alpha1", "factors": factors}))
+    .unwrap();
+    let policy = RuntimePolicy::default();
+    let target = mantra_fit::posterior_sampling::PosteriorTarget::new(
+        &plan,
+        &population,
+        &policy,
+        &prior,
+        "nuts",
+    )
+    .unwrap();
+    let (first, width) = (target.population_dimension(), target.latent_dimension());
+    // The two free effects have a column each. Each of the two copies has the source's row in two
+    // columns of its own, whose first is zero because the source does not vary with the subject's
+    // effect.
+    let column = [0, 1, 3, 5];
+    assert_eq!((width, effects.len()), (6, column.len()));
+    let mut state = target.start().unwrap();
+    for (i, z) in state[first..].iter_mut().enumerate() {
+        *z = 0.9 - 0.37 * ((i * 5) % 7) as f64;
+    }
+    let sd: Vec<f64> = (0..column.len()).map(|j| plan.omega[j][j].sqrt()).collect();
+    let sigma = kernels::parameter(&plan.model, "SIGMA");
+    let mut exact = 0.0;
+    for (i, subject) in population.subjects.iter().enumerate() {
+        let eta: Vec<f64> = (0..column.len())
+            .map(|j| sd[j] * state[first + i * width + column[j]])
+            .collect();
+        let (mut amounts, mut last, mut occasion) = (vec![0.0; kernel.state_width()], 0.0, 0);
+        for record in &subject.events {
+            let multiplier = |k: usize| math::exp(eta[0] + eta[k]);
+            let read = if record.time > last {
+                kernel.concentration(
+                    &start,
+                    multiplier(occasion),
+                    &mut amounts,
+                    record.time - last,
+                )
+            } else {
+                0.0
+            };
+            last = record.time;
+            match &record.event {
+                mantra_data::EventKind::Dose { .. } => {
+                    occasion += 1;
+                    amounts[0] += kernels::DOSE;
+                }
+                mantra_data::EventKind::Observation { value } => {
+                    let r = (value - read) / sigma;
+                    exact +=
+                        0.5 * r * r + math::ln(sigma) + 0.5 * math::ln(2.0 * std::f64::consts::PI);
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+    }
+    let found = target.potential_with_gradient(&state).unwrap();
+    assert!(
+        (found.parts.likelihood - exact).abs() < 1e-7 * exact.abs(),
+        "{} against {exact}",
+        found.parts.likelihood
+    );
+    for (i, slope) in found.gradient.iter().enumerate() {
+        let at = |h: f64| {
+            let mut y = state.clone();
+            y[i] += h;
+            target.potential(&y).unwrap().total()
+        };
+        let difference = (at(1e-5) - at(-1e-5)) / 2e-5;
+        assert!(
+            (difference - slope).abs() < 1e-5 * (1.0 + slope.abs()),
+            "coordinate {i}: {difference} against {slope}"
+        );
+    }
+}
+
+#[test]
+fn the_stages_are_thread_invariant() {
+    let (_, population) = data(9);
+    let plan = plan();
+    let saem = FitConfig {
+        saem: Some(SaemPolicy {
+            adaptation_iterations: 2,
+            burn_in_iterations: 4,
+            accumulation_iterations: 4,
+            ..SaemPolicy::default()
+        }),
+        ..config(PopulationObjective::StochasticApproximationEm)
+    };
+    let run = |threads: usize| {
+        let fit = fit_saem(&plan, &population, &policy(threads), &saem).unwrap();
+        serde_json::to_string(&fit.model).unwrap()
+    };
+    let one = run(1);
+    assert_eq!(one, run(2));
+    assert_eq!(one, run(8));
+}
+
+#[test]
+fn a_marginal_single_level_entry_still_refuses_an_occasion_plan() {
+    let (_, population) = data(4);
+    let error = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &plan(),
+        &population,
+        &policy(1),
+        &FitConfig::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("fits single-level plans"), "{error}");
+}

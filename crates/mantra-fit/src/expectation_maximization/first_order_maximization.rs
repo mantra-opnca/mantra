@@ -25,6 +25,8 @@ const HALVINGS: usize = 25;
 pub(crate) struct WeightedDraw {
     pub w: Vec<f64>,
     pub weight: f64,
+    /// The mixture class the draw is of, as [`super::surrogate::SurrogatePoint::class`].
+    pub class: Option<usize>,
 }
 
 /// `Q` and its gradient over the surrogate's coordinates at `plan`.
@@ -35,7 +37,16 @@ fn evaluate(
     policy: &RuntimePolicy,
     draws: &[Vec<WeightedDraw>],
 ) -> Result<(f64, Vec<f64>)> {
-    let point = PopulationPoint::new(plan, None, policy.generic_ode_solver)?;
+    let class_plans = super::classes::class_plans(plan)?;
+    let plans = if class_plans.is_empty() {
+        std::slice::from_ref(plan)
+    } else {
+        &class_plans[..]
+    };
+    let points = plans
+        .iter()
+        .map(|plan| PopulationPoint::new(plan, None, policy.generic_ode_solver))
+        .collect::<Result<Vec<_>>>()?;
     let fixed = plan.free_fixed_parameter_ids().len();
     let slots: Vec<usize> = surrogate
         .coordinates()
@@ -44,12 +55,19 @@ fn evaluate(
         .collect();
     let indices: Vec<usize> = (0..population.subjects.len()).collect();
     let terms = mantra_exec::try_map(Axis::Subject, &indices, |&i| -> Result<(f64, Vec<f64>)> {
-        let subject = point.subject(&population.subjects[i])?;
-        let mut program = SubjectGradientProgram::default();
+        let subjects = points
+            .iter()
+            .map(|point| point.subject(&population.subjects[i]))
+            .collect::<Result<Vec<_>>>()?;
+        let mut programs: Vec<_> = points
+            .iter()
+            .map(|_| SubjectGradientProgram::default())
+            .collect();
         let mut value = 0.0;
         let mut gradient = vec![0.0; slots.len()];
         for draw in &draws[i] {
-            let at = subject.joint_gradient(&draw.w, &mut program)?;
+            let class = draw.class.unwrap_or(0);
+            let at = subjects[class].joint_gradient(&draw.w, &mut programs[class])?;
             // The gradient's own pass adds the prior `0.5 w'w`, which `Q` holds fixed.
             let prior = 0.5 * dot(&draw.w, &draw.w);
             value += draw.weight * (at.conditional_nll - prior);

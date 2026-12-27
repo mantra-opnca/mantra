@@ -66,8 +66,36 @@ pub struct BlockStatistics {
     /// `sum_i sum_s w_is (z_is z_is^T + C_is)`.
     pub second: Vec<Vec<f64>>,
     /// Each subject's weighted mean `sum_s w_is z_is`, in the order accumulated: what a
-    /// regression with subject-specific regressors (mu-referenced covariate terms) reads.
+    /// regression with subject-specific regressors (mu-referenced covariate terms) reads. Under a
+    /// population mixture a subject has one entry per class, together and in the classes' order,
+    /// each summed over its points of that class (issue #308).
     pub subject_first: Vec<Vec<f64>>,
+    /// The total weight of the points behind each entry of `subject_first`: a subject's posterior
+    /// probability of the class. Empty without a mixture, where every entry's is one.
+    pub unit_weights: Vec<f64>,
+}
+
+/// The mixture class of every latent point, by subject and point, among `count` classes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PointClasses {
+    pub count: usize,
+    pub of_subject: Vec<Vec<usize>>,
+}
+
+/// What moving a unit's points by `d` takes from their second moments: `m d' + d m' - p d d'`, with
+/// `m` their weighted sum and `p` their total weight (one where none is given).
+pub(super) fn shift_correction(m: &[f64], d: &[f64], weight: Option<f64>) -> Vec<Vec<f64>> {
+    let q = m.len();
+    (0..q)
+        .map(|r| {
+            (0..q)
+                .map(|c| {
+                    let square = d[r] * d[c];
+                    m[r] * d[c] + d[r] * m[c] - weight.map_or(square, |p| p * square)
+                })
+                .collect()
+        })
+        .collect()
 }
 
 /// The statistics of one iterate: one entry per prior block (the subject-level block only, for a
@@ -92,11 +120,24 @@ impl SufficientStatistics {
         basis: &[Vec<f64>],
         order: ReductionOrder,
     ) -> Result<Self> {
+        Self::accumulate_by_class(sets, None, basis, order)
+    }
+
+    /// [`Self::accumulate`] with each point's mixture class: the first moments are kept by subject
+    /// and class (issue #308).
+    pub fn accumulate_by_class(
+        sets: &[SubjectLatentSet],
+        classes: Option<&PointClasses>,
+        basis: &[Vec<f64>],
+        order: ReductionOrder,
+    ) -> Result<Self> {
         let q = basis.len();
+        let count = classes.map_or(1, |classes| classes.count);
+        let mut unit_weights = Vec::new();
         let mut first = Accumulator::vector(order, q);
         let mut second = Accumulator::matrix(order, q, q);
         let mut subject_first = Vec::with_capacity(sets.len());
-        for set in sets {
+        for (at, set) in sets.iter().enumerate() {
             let (subject, points) = match set {
                 SubjectLatentSet::Points { subject, points } => (subject, points),
                 SubjectLatentSet::Failed(failure) => {
@@ -114,15 +155,37 @@ impl SufficientStatistics {
                     subject.0
                 )));
             }
+            let of_point = match classes.map(|classes| classes.of_subject.get(at)) {
+                None => None,
+                Some(Some(found))
+                    if found.len() == points.len() && found.iter().all(|k| *k < count) =>
+                {
+                    Some(found)
+                }
+                Some(_) => {
+                    return Err(MantraError::Validation(format!(
+                        "subject {}'s latent points do not each have a mixture class",
+                        subject.0
+                    )))
+                }
+            };
+            let mut of_class = vec![vec![0.0; q]; count];
+            let mut class_weights = vec![0.0; count];
             let mut subject_first_point = vec![0.0; q];
             let mut subject_second = vec![vec![0.0; q]; q];
-            for point in points {
+            for (p, point) in points.iter().enumerate() {
                 if point.z.len() != q {
                     return Err(MantraError::Validation(format!(
                         "subject {}: a latent point of dimension {} where {q} was expected",
                         subject.0,
                         point.z.len()
                     )));
+                }
+                if let Some(of_point) = of_point {
+                    class_weights[of_point[p]] += point.weight;
+                    for (sum, z) in of_class[of_point[p]].iter_mut().zip(&point.z) {
+                        *sum += point.weight * z;
+                    }
                 }
                 for i in 0..q {
                     subject_first_point[i] += point.weight * point.z[i];
@@ -134,7 +197,12 @@ impl SufficientStatistics {
             }
             first.add(&subject_first_point);
             second.add(&subject_second);
-            subject_first.push(subject_first_point);
+            if of_point.is_some() {
+                subject_first.extend(of_class);
+                unit_weights.extend(class_weights);
+            } else {
+                subject_first.push(subject_first_point);
+            }
         }
         Ok(Self {
             blocks: vec![BlockStatistics {
@@ -142,6 +210,7 @@ impl SufficientStatistics {
                 first: first.finish(),
                 second: second.finish(),
                 subject_first,
+                unit_weights,
             }],
             subjects: sets.len(),
         })
@@ -190,6 +259,7 @@ impl SufficientStatistics {
                 first,
                 second,
                 subject_first,
+                unit_weights: block.unit_weights.clone(),
             }],
             subjects: self.subjects,
         })
@@ -211,17 +281,12 @@ impl SufficientStatistics {
         let mut total = Accumulator::vector(order, q);
         let mut correction = Accumulator::matrix(order, q, q);
         let mut subject_first = Vec::with_capacity(shift.len());
-        for (m, d) in block.subject_first.iter().zip(shift) {
-            total.add(d);
-            let term: Vec<Vec<f64>> = (0..q)
-                .map(|r| {
-                    (0..q)
-                        .map(|c| m[r] * d[c] + d[r] * m[c] - d[r] * d[c])
-                        .collect()
-                })
-                .collect();
-            correction.add(&term);
-            subject_first.push(m.iter().zip(d).map(|(a, b)| a - b).collect());
+        for (i, (m, d)) in block.subject_first.iter().zip(shift).enumerate() {
+            let weight = block.unit_weights.get(i).copied();
+            let moved: Vec<f64> = d.iter().map(|d| weight.map_or(*d, |p| p * d)).collect();
+            total.add(&moved);
+            correction.add(&shift_correction(m, d, weight));
+            subject_first.push(m.iter().zip(&moved).map(|(a, b)| a - b).collect());
         }
         let (total, correction) = (total.finish(), correction.finish());
         Ok(Self {
@@ -236,6 +301,7 @@ impl SufficientStatistics {
                     })
                     .collect(),
                 subject_first,
+                unit_weights: block.unit_weights.clone(),
             }],
             subjects: self.subjects,
         })
@@ -250,14 +316,17 @@ impl SufficientStatistics {
                 "a stochastic-approximation step of {gamma} is outside [0, 1]"
             )));
         }
-        if self.subjects != new.subjects {
+        if self.subjects != new.subjects
+            || self.blocks[0].unit_weights.len() != new.blocks[0].unit_weights.len()
+        {
             return Err(MantraError::Validation(
                 "statistics over different subject counts cannot be blended".into(),
             ));
         }
         let mut rebased = self.rebased(&new.blocks[0].basis)?;
         let (old, fresh) = (&mut rebased.blocks[0], &new.blocks[0]);
-        for (a, b) in old.first.iter_mut().zip(&fresh.first) {
+        let old_values = old.first.iter_mut().chain(old.unit_weights.iter_mut());
+        for (a, b) in old_values.zip(fresh.first.iter().chain(&fresh.unit_weights)) {
             *a = (1.0 - gamma) * *a + gamma * b;
         }
         for (row, fresh_row) in old

@@ -201,7 +201,7 @@ log-likelihood separates:
   factor of the free block in its own order.
 - **A fully fixed block** is unchanged.
 
-*Decision (taken):* every structure in scope has a closed form, so the first release has **no
+*Decision (taken):* every structure in scope has a closed form, so the stage has **no
 ECM step on Omega**. A future structure without one (an occasion `same` across levels, #81) takes one
 conditional-maximization step on `CovarianceChart` in the ECM sense (Meng & Rubin 1993), and is
 refused until it is derived.
@@ -343,16 +343,49 @@ traced, and a subject with no previous set refuses). A subject is never dropped 
 
 ## Capability and refusals
 
-The first release covers single-level, Gaussian-effect plans with continuous likelihoods that the
-production single-level `LaplaceContinuous` evaluation supports. Refused by feature name: population
-mixtures; occasion, period and group effects (Pi, Rho, group sigma, `iov_lumped`); FREM terms;
-hidden-Markov, mixed and observed-lag likelihoods; right- and interval-censored records, a
-censored record on a `custom` or library likelihood, and an aggregate record with limits; the discrete and time-to-event families (`poisson`, `negative_binomial`,
-`bernoulli_logit`, `exponential_tte`, a discrete library distribution); free `omega` cell reads;
+The stage takes plans whose subjects are independent, with Gaussian effects, that the
+`LaplaceContinuous` evaluation supports: single-level ones, and since issue #308 occasion effects,
+`iov_lumped`, a FREM block of continuous covariates and population mixtures. It takes every record family that evaluation
+scores but process noise, whose law is a recursion over the subject's records.
+
+Refused by name: a population mixture in which a class has a covariance of its own; period and group effects; a FREM block with categorical or
+ordinal covariates, `same` replicas or held covariances; a right- or interval-censored record on a
+likelihood that defines no probability for one (the built-in normal errors); free `omega` cell reads;
 held-zero effects; a scaled chart; the AGQ marginal approximation; the saddle audit, global search,
 latent-coordinate and fixed-effect-metric requests; and the per-iteration
 `conditional_hessian_stop_below` (the audit runs at the reported point). A user-written `custom`
-likelihood is taken as written. Missing, excluded, dose and aggregate records keep their states and counts.
+likelihood is taken as written. Missing, excluded, dose and aggregate records keep their states and
+counts.
+
+**Population mixtures (issue #308).** A subject's class is a second latent variable. No label is
+drawn or assigned: every latent point is of one class and carries `P(k | y_i)` times its weight
+within the class, so a subject's weights still sum to one.
+
+- *Class weights.* `w_k` moves to the mean over subjects of `P(k | y_i)`. Declared (`fixed`) weights
+  stay.
+- *Typical values.* The regression has one unit per subject **and class**, weighted by `P(k | y_i)`.
+  Within a class each read of the class is a constant, so `CL = select(class, CL_1, CL_2) exp(eta)`
+  is mu-referenced to `CL_1` in one class and to `CL_2` in the other, and both have their closed form
+  (`mantra_model::mu_reference::by_mixture_class`). A parameter joins only where every class
+  references it by the same effect or reads it nowhere; otherwise the surrogate moves it.
+- *Omega.* One update over every point, because the classes share the covariance. A class with its
+  own is refused, and so are FREM's categorical covariates, whose cells shift the joint mean.
+- *The surrogate* evaluates each point under its own class.
+
+The class-wise regression is what makes the stage usable here. On ten subjects with rich records
+(`validation/population_mixture`'s fixture), leaving the two clearances to the surrogate put the
+stage 4.3 above `rtr`'s objective after 400 iterations, with twice the clearance variance; with the
+regression it is within 0.2 after 30. `tests/mixture_em_stages.rs` holds the stages to a mixture
+whose marginal likelihood is a sum of normal densities written out in the test.
+
+**Other record families (issue #308).** The E-step reads a mode and a curvature, and the spread term
+`1/2 tr(C A)` the observation term's own fourth-order joint pass, so a family with that pass needs
+no derivation of its own. `tests/record_family_consumers.rs` writes one iteration out for thirteen
+families, limits in all three directions among them: each subject's mode and curvature from its
+density, the clearance and its variance from their moments, and the other parameters where the
+spread-corrected surrogate is stationary. `tests/hidden_markov_em.rs` does the same for a chain.
+Where a conditional law is far from Gaussian the fixed point is not the maximum-likelihood estimate:
+the stage is a start for another fit.
 
 **Left-censored records (issue #440).** A record below its limit on a built-in normal residual
 error (additive, proportional, combined, power, combined-SD or log-normal) is taken where the M-step
@@ -377,17 +410,18 @@ It stays a recovery stage, a start for a `LaplaceContinuous` stage. Evidence:
 - On the censored concentrations of issue #355 (`tests/saem_records.rs`, heavy), the fixed point lies
   within half a standard error, root mean square, of the exact estimate by quadrature (measured on
   2026-12-19: 0.006 standard errors, root mean square over the four parameters).
-- A right- or interval-censored record is refused by the stage by name (issue #440): the moment
-  M-step is shown on left-censored records only. Statistics are
-per prior block, so occasion and group blocks are a later provider and M-step extension, not a
-rewrite.
+- A right- or interval-censored record is taken where the likelihood defines its probability
+  (above).
 
-Issue #315 decided that the stage stays single-level: its E-step reads each subject's conditional
-covariance from the single-level Laplace term's own factor, which the occasion and group evaluators
-do not expose (they report modes, and a diagonal posterior variance at most), and its M-step has
-no Pi or group-covariance update. A fit pipeline on an occasion- or group-level plan refuses an
-`iterative-two-stage` stage by name before any stage runs; on an occasion-level plan the
-first-order law at zero is the recovery stage (`docs/fit-pipeline.md`).
+**Occasion effects and FREM (issue #308).** Issue #315 kept the stage single-level because the
+occasion evaluators do not expose a conditional covariance and the M-step had no Pi update. An
+occasion plan now runs in its single-level form, where the single-level Laplace term gives that
+covariance and the `same`-replica update is the Pi update; `docs/saem.md` "Scope" states the form
+and the check it must pass. A FREM plan's moments are over the effects and the covariates together.
+On linear-Gaussian models, where the stage is exact EM, the exact maximum-likelihood estimate is a
+fixed point of its map (`tests/occasion_em_stages.rs`, `tests/frem_fit.rs`). A fit pipeline on a
+group-level plan refuses the stage by name before any stage runs: a group's subjects are
+independent only given its effects, and the statistics are sums over independent subjects.
 
 ## Hand-off
 

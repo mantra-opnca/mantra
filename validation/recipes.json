@@ -238,6 +238,13 @@
    ],
    "seconds": 94.4
   },
+  "censored-design": {
+   "head": "e4ff593c9052fe00f76f43c62e21a4e42899f968",
+   "reports": [
+    "validation/censored_design/reports/censored_design.json"
+   ],
+   "seconds": 2095.1
+  },
   "checkpointed-adjoint-spike": {
    "head": "8dc5b4c0b1327bd92386e9938c7fb105f8331540",
    "reports": [

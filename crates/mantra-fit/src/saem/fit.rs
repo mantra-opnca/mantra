@@ -6,8 +6,8 @@
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::conditional_sampler::{
-    refresh_together, subject_whitening, sweep_together, ChainOfSubject, ConditionalChain,
-    KernelCounts, SweepKey,
+    class_log_terms, class_plans, refresh_together, subject_whitening, sweep_together,
+    ChainOfSubject, ConditionalChain, KernelCounts, SweepKey,
 };
 use mantra_engine::ode_batch::{self, OdeBatchOrder};
 use mantra_engine::prior_whitening::PriorWhitening;
@@ -19,13 +19,15 @@ use mantra_information::{
     subject_whitened_joint_blocks_at, theta_parameter_names, OmegaPrecomputedDerivatives,
 };
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
-use mantra_types::{MantraError, Result, SubjectId};
+use mantra_types::{math, MantraError, Result, SubjectId};
 use std::sync::Arc;
 
 use super::result::{
     SaemChainSummary, SaemFitResult, SaemIteration, SaemPhase, SaemStationarity, SaemStop,
 };
 use super::{SaemPolicy, SAEM_OBJECTIVE};
+use crate::expectation_maximization::classes;
+use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
 use crate::expectation_maximization::surrogate;
 use crate::expectation_maximization::{
     LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SufficientStatistics,
@@ -74,6 +76,36 @@ struct Retained {
     /// moved residual parameters alone in the state's own iteration (issue #448). The closed form
     /// keeps each individual parameter where its chain found it, so the predictions stay.
     predictions: Vec<Vec<Option<Arc<[f64]>>>>,
+    /// Per subject, per chain: each mixture class's posterior probability given the records and
+    /// the state, at the iterate it was drawn at; empty without a mixture (issue #308).
+    classes: Vec<Vec<Vec<f64>>>,
+    /// Per subject, per class: how far the closed forms since have moved the state as a point of
+    /// that class, in latent units; empty without a mixture, whose `eta` moves itself.
+    class_shift: Vec<Vec<Vec<f64>>>,
+}
+
+/// The points a chain state gives, each class it may be of with its probability; one of no class
+/// without a mixture.
+fn state_points(of_class: &[f64]) -> Vec<(Option<usize>, f64)> {
+    if of_class.is_empty() {
+        return vec![(None, 1.0)];
+    }
+    let weighted = of_class.iter().copied().enumerate();
+    weighted
+        .filter(|(_, p)| *p > 0.0)
+        .map(|(k, p)| (Some(k), p))
+        .collect()
+}
+
+/// The class with the largest probability, the first of equals.
+fn most_probable(of_class: &[f64]) -> usize {
+    let mut best = 0;
+    for (k, p) in of_class.iter().enumerate() {
+        if *p > of_class[best] {
+            best = k;
+        }
+    }
+    best
 }
 
 struct Driver<'a> {
@@ -90,6 +122,9 @@ struct Driver<'a> {
     /// Per subject, per chain, in the whitened basis of `model`'s Omega.
     chains: Vec<Vec<ConditionalChain>>,
     statistics: Option<SufficientStatistics>,
+    /// The running stochastic-approximation average of each mixture class's mean posterior
+    /// probability, which is the class weights' update.
+    class_probabilities: Option<Vec<f64>>,
     retained: Vec<Retained>,
     score: Option<ScoreAverage>,
     trace: Vec<SaemIteration>,
@@ -148,6 +183,21 @@ impl SubjectScore {
     }
 }
 
+/// What a score pass reads of the iterate's plan, once.
+struct ScorePass {
+    precomputed: OmegaPrecomputedDerivatives,
+    /// A FREM plan's complete data hold the observed covariates too (issue #308).
+    frem: Option<mantra_information::louis::FremCompleteData>,
+}
+
+impl ScorePass {
+    fn new(model: &ExecutableModelPlan) -> Result<Self> {
+        let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
+        let frem = mantra_information::louis::FremCompleteData::new(model, &precomputed)?;
+        Ok(Self { precomputed, frem })
+    }
+}
+
 /// A subject's plan at an iterate, where it has one of its own.
 type BoundPlans = Vec<std::result::Result<Option<ExecutableModelPlan>, SubjectUpdateFailure>>;
 
@@ -168,10 +218,24 @@ impl Driver<'_> {
         chain: &ConditionalChain,
         whitening: &PriorWhitening,
         lower: &[Vec<f64>],
-        precomputed: &OmegaPrecomputedDerivatives,
+        pass: &ScorePass,
     ) -> std::result::Result<(Vec<f64>, Vec<Vec<f64>>), SubjectUpdateFailure> {
         let subject = &self.population.subjects[i];
         let solver = self.policy.generic_ode_solver;
+        let precomputed = &pass.precomputed;
+        if let Some(frem) = &pass.frem {
+            return frem
+                .derivatives(
+                    i,
+                    plan,
+                    subject,
+                    &chain.z,
+                    &self.centering,
+                    precomputed,
+                    solver,
+                )
+                .map_err(|e| failure(&subject.subject, "complete_data_score", &e));
+        }
         let eta = chain.eta(whitening);
         subject_whitened_joint_blocks_at(plan, subject, &eta, precomputed, solver)
             .and_then(|blocks| self.centering.apply(i, lower, &blocks))
@@ -205,7 +269,7 @@ impl Driver<'_> {
         adapt: bool,
         whitening: &PriorWhitening,
         lower: &[Vec<f64>],
-        precomputed: Option<&OmegaPrecomputedDerivatives>,
+        precomputed: Option<&ScorePass>,
     ) -> Result<Vec<std::result::Result<SubjectSweep, SubjectUpdateFailure>>> {
         let model = &self.model;
         let settings = self.rules.sweep(adapt);
@@ -283,11 +347,11 @@ impl Driver<'_> {
 
     /// Every subject's chains at `candidate`: moved by `shift` and re-expressed in its factor, the
     /// individual parameters where they were.
-    fn moved(
+    fn moved<'s>(
         &self,
         candidate: &ExecutableModelPlan,
         sweeps: &[SubjectSweep],
-        shift: &[Vec<f64>],
+        shift: &(dyn Fn(usize, usize) -> &'s [f64] + Sync),
         (old, new): (&PriorWhitening, &PriorWhitening),
     ) -> Result<Vec<std::result::Result<Vec<ConditionalChain>, SubjectUpdateFailure>>> {
         let solver = self.policy.generic_ode_solver;
@@ -297,9 +361,9 @@ impl Driver<'_> {
             Ok(Some(plan)) => plan,
             _ => candidate,
         };
-        let rebased = |i: usize, chain: &ConditionalChain| -> Result<ConditionalChain> {
+        let rebased = |i: usize, at: usize, chain: &ConditionalChain| -> Result<ConditionalChain> {
             let mut chain = chain.clone();
-            for (z, d) in chain.z.iter_mut().zip(&shift[i]) {
+            for (z, d) in chain.z.iter_mut().zip(shift(i, at)) {
                 *z -= d;
             }
             chain.rebase(old, new)?;
@@ -312,8 +376,8 @@ impl Driver<'_> {
                 if let Err(failure) = &bound[i] {
                     return Err(failure.clone());
                 }
-                let moved = sweeps[i].chains.iter().map(|chain| {
-                    let mut chain = rebased(i, chain)?;
+                let moved = sweeps[i].chains.iter().enumerate().map(|(at, chain)| {
+                    let mut chain = rebased(i, at, chain)?;
                     chain.refresh(plan_of(i), &subjects[i], new, solver)?;
                     Ok(chain)
                 });
@@ -322,7 +386,8 @@ impl Driver<'_> {
         }
         let mut all: Vec<(usize, Result<ConditionalChain>)> = Vec::new();
         for &i in indices.iter().filter(|&&i| bound[i].is_ok()) {
-            all.extend(sweeps[i].chains.iter().map(|chain| (i, rebased(i, chain))));
+            let chains = sweeps[i].chains.iter().enumerate();
+            all.extend(chains.map(|(at, chain)| (i, rebased(i, at, chain))));
         }
         let mut lanes: Vec<ChainOfSubject<'_>> = all
             .iter_mut()
@@ -371,7 +436,7 @@ impl Driver<'_> {
         let settings = self.rules.sweep(adapt);
         let solver = self.policy.generic_ode_solver;
         let precomputed = if score {
-            Some(OmegaPrecomputedDerivatives::for_omega(model)?)
+            Some(ScorePass::new(model)?)
         } else {
             None
         };
@@ -486,7 +551,10 @@ impl Driver<'_> {
         };
 
         // The E-step: the chains' states after this iteration's sweeps.
-        let score_pass = !burn_in && self.rules.stationarity_test && self.prior.is_none();
+        let score_pass = !burn_in
+            && self.rules.stationarity_test
+            && self.prior.is_none()
+            && model.population_mixture.is_none();
         let swept = self.sweep(iteration, adapting, score_pass)?;
         let mut sweeps = Vec::with_capacity(swept.len());
         for outcome in swept {
@@ -510,27 +578,50 @@ impl Driver<'_> {
             }
         }
         let share = 1.0 / self.rules.chains as f64;
-        let sets: Vec<SubjectLatentSet> = self
-            .population
-            .subjects
+        let states: Vec<Vec<Vec<f64>>> = sweeps
             .iter()
-            .zip(&sweeps)
-            .map(|(subject, sweep)| SubjectLatentSet::Points {
-                subject: subject.subject.clone(),
-                points: sweep
+            .map(|sweep| {
+                sweep
                     .chains
                     .iter()
-                    .map(|chain| LatentPoint {
-                        z: chain.z.clone(),
-                        weight: share,
-                        covariance: None,
-                    })
-                    .collect(),
+                    .map(|chain| latent(&lower, &chain.z))
+                    .collect()
             })
             .collect();
+        let of_class = self.class_probabilities(&model, &states)?;
+        // Each chain state is a point, or under a mixture a point of every class it may be of.
+        let mut sets = Vec::with_capacity(sweeps.len());
+        let mut classes_of_points = Vec::with_capacity(sweeps.len());
+        for (i, sweep) in sweeps.iter().enumerate() {
+            let mut points = Vec::new();
+            let mut of_points = Vec::new();
+            for (at, chain) in sweep.chains.iter().enumerate() {
+                let of_state = of_class.get(i).map_or(&[][..], |chains| &chains[at]);
+                for (class, probability) in state_points(of_state) {
+                    points.push(LatentPoint {
+                        z: chain.z.clone(),
+                        weight: share * probability,
+                        covariance: None,
+                    });
+                    of_points.push(class);
+                }
+            }
+            sets.push(SubjectLatentSet::Points {
+                subject: self.population.subjects[i].subject.clone(),
+                points,
+            });
+            classes_of_points.push(of_points);
+        }
 
         // The stochastic-approximation step on the statistics the closed form reads.
-        let fresh = SufficientStatistics::accumulate(&sets, &lower, order)?;
+        let fresh = crate::expectation_maximization::frem::statistics(
+            &model,
+            self.population,
+            &sets,
+            classes::point_classes(&model, &classes_of_points).as_ref(),
+            &lower,
+            order,
+        )?;
         let statistics = match self.statistics.take() {
             Some(mut running) if gamma < 1.0 => {
                 running.blend(&fresh, gamma)?;
@@ -580,23 +671,36 @@ impl Driver<'_> {
                     weight: (1.0 - gamma) * kept.weight,
                     eta: kept.eta.clone(),
                     predictions: kept.predictions.clone(),
+                    classes: kept.classes.clone(),
+                    class_shift: kept.class_shift.clone(),
                 });
             }
         }
-        let states: Vec<Vec<Vec<f64>>> = sweeps
-            .iter()
-            .map(|sweep| {
-                sweep
-                    .chains
+        let mut class_probabilities = self.class_probabilities.clone();
+        if model.population_mixture.is_some() {
+            let subjects: Vec<Vec<f64>> = of_class
+                .iter()
+                .map(|chains| classes::mean_probabilities(chains, order))
+                .collect();
+            let fresh = classes::mean_probabilities(&subjects, order);
+            class_probabilities = Some(match class_probabilities {
+                Some(running) if gamma < 1.0 => running
                     .iter()
-                    .map(|chain| latent(&lower, &chain.z))
-                    .collect()
-            })
-            .collect();
+                    .zip(&fresh)
+                    .map(|(old, new)| (1.0 - gamma) * old + gamma * new)
+                    .collect(),
+                _ => fresh,
+            });
+        }
         retained.push(Retained {
             weight: gamma,
             predictions: self.predictions(&model, &closed.values, &states)?,
             eta: states,
+            class_shift: of_class
+                .iter()
+                .map(|_| vec![vec![0.0; lower.len()]; closed.classes])
+                .collect(),
+            classes: of_class.clone(),
         });
         while retained.len() > self.rules.retained_iterations {
             record.dropped_weight += retained.remove(0).weight;
@@ -606,14 +710,21 @@ impl Driver<'_> {
             kept.weight /= total;
         }
         // Every retained state moves with the closed form's means, so that each individual
-        // parameter stays where its chain found it.
+        // parameter stays where its chain found it: under a mixture, in each class by its own.
         let latent_shift: Vec<Vec<f64>> = closed.shift.iter().map(|d| latent(&lower, d)).collect();
         for kept in &mut retained {
-            for (subject, shift) in kept.eta.iter_mut().zip(&latent_shift) {
-                for eta in subject {
-                    for (value, d) in eta.iter_mut().zip(shift) {
-                        *value -= d;
+            if kept.class_shift.is_empty() {
+                for (subject, shift) in kept.eta.iter_mut().zip(&latent_shift) {
+                    for eta in subject {
+                        for (value, d) in eta.iter_mut().zip(shift) {
+                            *value -= d;
+                        }
                     }
+                }
+            }
+            for (total, shift) in kept.class_shift.iter_mut().flatten().zip(&latent_shift) {
+                for (value, d) in total.iter_mut().zip(shift) {
+                    *value += d;
                 }
             }
         }
@@ -623,14 +734,28 @@ impl Driver<'_> {
                 retained
                     .iter()
                     .flat_map(|kept| {
-                        kept.eta[i]
-                            .iter()
-                            .zip(&kept.predictions[i])
-                            .map(|(eta, predictions)| SurrogatePoint {
-                                eta: eta.clone(),
-                                weight: kept.weight * share,
-                                covariance: None,
-                                predictions: predictions.clone(),
+                        let states = kept.eta[i].iter().zip(&kept.predictions[i]);
+                        states
+                            .enumerate()
+                            .flat_map(move |(at, (eta, predictions))| {
+                                let of_state = kept.classes.get(i).map_or(&[][..], |c| &c[at]);
+                                state_points(of_state).into_iter().map(move |(class, p)| {
+                                    let mut eta = eta.clone();
+                                    if let Some(class) = class {
+                                        for (value, d) in
+                                            eta.iter_mut().zip(&kept.class_shift[i][class])
+                                        {
+                                            *value -= d;
+                                        }
+                                    }
+                                    SurrogatePoint {
+                                        eta,
+                                        weight: kept.weight * share * p,
+                                        covariance: None,
+                                        class,
+                                        predictions: predictions.clone(),
+                                    }
+                                })
                             })
                     })
                     .collect()
@@ -665,7 +790,9 @@ impl Driver<'_> {
                 return Ok(Some(SaemStop::MStepFailed));
             }
         };
-        let candidate = match maximized.with_free_omega_factor(&closed.free_factor) {
+        let candidate = match closed.with_covariance(&maximized).and_then(|candidate| {
+            classes::with_weights(candidate, class_probabilities.as_deref().unwrap_or(&[]))
+        }) {
             Ok(candidate) => candidate,
             Err(error) => {
                 refused(&mut record, crate::result::rejection_detail(&error));
@@ -684,7 +811,13 @@ impl Driver<'_> {
         // The chains at the candidate: the same individual parameters, in its factor's basis.
         let old = PriorWhitening::single(lower.clone())?;
         let new = subject_whitening(&candidate)?;
-        let moved = self.moved(&candidate, &sweeps, &closed.shift, (&old, &new))?;
+        // A chain's state is of no one class: it keeps the individual parameters of its most
+        // probable one. Where a chain starts its next sweep is no draw, so nothing is lost.
+        let shift = |i: usize, at: usize| {
+            let class = of_class.get(i).map(|chains| most_probable(&chains[at]));
+            closed.shift_of(i, class)
+        };
+        let moved = self.moved(&candidate, &sweeps, &shift, (&old, &new))?;
         let mut chains = Vec::with_capacity(moved.len());
         for outcome in moved {
             match outcome {
@@ -725,11 +858,39 @@ impl Driver<'_> {
         record.chart_change = Some(crate::chart::chart_change(&model, &candidate)?);
         record.accepted = true;
         self.statistics = Some(statistics.shifted(&closed.shift, order)?);
+        self.class_probabilities = class_probabilities;
         self.retained = retained;
         self.chains = chains;
         self.model = candidate;
         self.trace.push(record);
         Ok(None)
+    }
+
+    /// Each class's posterior probability given the records and each of `states`, per subject and
+    /// chain, under `model`; empty without a mixture.
+    fn class_probabilities(
+        &self,
+        model: &ExecutableModelPlan,
+        states: &[Vec<Vec<f64>>],
+    ) -> Result<Vec<Vec<Vec<f64>>>> {
+        if model.population_mixture.is_none() {
+            return Ok(Vec::new());
+        }
+        let solver = self.policy.generic_ode_solver;
+        let indices: Vec<usize> = (0..states.len()).collect();
+        mantra_exec::try_map(Axis::Subject, &indices, |&i| {
+            let subject = &self.population.subjects[i];
+            let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)?;
+            let plans = class_plans(bound.as_ref().unwrap_or(model))?;
+            states[i]
+                .iter()
+                .map(|eta| {
+                    let terms = class_log_terms(&plans, subject, eta, solver)?;
+                    let total = math::log_sum_exp(&terms);
+                    Ok(terms.iter().map(|term| math::exp(term - total)).collect())
+                })
+                .collect()
+        })
     }
 
     /// Every record's prediction at `states`, per subject and chain, where the surrogate has
@@ -743,7 +904,7 @@ impl Driver<'_> {
         states: &[Vec<Vec<f64>>],
     ) -> Result<Vec<Vec<Option<Arc<[f64]>>>>> {
         let coordinates = surrogate::coordinates_after(model, moved);
-        if !surrogate::moves_residuals_alone(&coordinates) {
+        if model.population_mixture.is_some() || !surrogate::moves_residuals_alone(&coordinates) {
             return Ok(states.iter().map(|s| vec![None; s.len()]).collect());
         }
         let solver = self.policy.generic_ode_solver;
@@ -782,6 +943,12 @@ impl Driver<'_> {
             return Ok(Some(undecided(
                 "the stage maximized a posterior under a population prior; the test is defined \
                  for the likelihood's score alone",
+            )));
+        }
+        if self.model.population_mixture.is_some() {
+            return Ok(Some(undecided(
+                "a mixture's score is over the subject's class as well as its effects, and the \
+                 test's complete data are the effects alone",
             )));
         }
         let Some(average) = &self.score else {
@@ -871,13 +1038,9 @@ fn close_with_evaluation(
     let evaluation = run.evaluation.clone();
     let mut failures = Vec::new();
     let mut seed_subjects = Vec::new();
-    for subject in &driver.population.subjects {
-        match evaluation
-            .subjects
-            .iter()
-            .find(|s| s.subject == subject.subject)
-            .and_then(|s| s.eta_whitened.clone())
-        {
+    let modes = classes::whitened_modes(&evaluation, driver.population);
+    for (subject, mode) in driver.population.subjects.iter().zip(modes) {
+        match mode {
             Some(z) => seed_subjects.push((subject.subject.clone(), z)),
             None => failures.push(
                 match evaluation
@@ -935,7 +1098,8 @@ fn close_with_evaluation(
         &mut boundary_diagnostics,
     );
     let latent_seed =
-        finite_accepted_point.then(|| crate::iterative_two_stage::IterativeTwoStageLatentSeed {
+        // A mixture has one mode per class, and a seed holds one per subject.
+        (finite_accepted_point && model.population_mixture.is_none()).then(|| crate::iterative_two_stage::IterativeTwoStageLatentSeed {
             effects: model.eta_ids.iter().map(|id| id.0.clone()).collect(),
             covariance_factor: model
                 .omega_lower()
@@ -975,6 +1139,14 @@ pub fn fit_saem(
         config,
         ENTRY_POINT,
     )?;
+    // Issue #308: a plan with occasion effects runs in its single-level form.
+    let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
+        let mut result = fit_saem(&form.plan, &form.population, policy, config)?;
+        result.model = form.restored(&result.model)?;
+        result.single_level_form = Some(form.note());
+        return Ok(result);
+    }
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         fit_in_region(initial, population, policy, config)
     })?
@@ -1006,6 +1178,12 @@ fn fit_in_region(
              move the cell"
         )));
     }
+    if ode_batch::is_installed() && initial.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "{WHAT}: a population mixture has a plan for each class, and a device batch holds \
+             one plan; run it on the CPU"
+        )));
+    }
     if ode_batch::is_installed() {
         // The sweeps' values and the M-step's second-order passes, refused before any work.
         let solver = &policy.generic_ode_solver;
@@ -1018,14 +1196,14 @@ fn fit_in_region(
     let mut stage_policy = policy.clone();
     stage_policy.capture_subject_failures = true;
     stage_policy.retry_captured_subjects = true;
-    let design = MuDesign::new(
+    let design = MuDesign::of_plan(
         initial,
         population
             .subjects
             .iter()
             .map(mantra_engine::covariates::resolve_subject_covariates)
             .collect(),
-    );
+    )?;
     let mut blocks = BlockEvaluations::default();
     let run = if rules.marginal_evaluation {
         let run = FitRunContext::start(initial, population, &stage_policy, config)?;
@@ -1060,7 +1238,7 @@ fn fit_in_region(
                     .iter()
                     .find(|s| s.subject == subject.subject)
             })
-            .and_then(|s| s.eta_whitened.clone())
+            .and_then(classes::whitened_mode)
             .unwrap_or_else(|| vec![0.0; q]);
         let bound = mantra_engine::covariates::bind_subject_covariates(initial, subject)
             .map_err(|e| failure(&subject.subject, "covariate_binding", &e))?;
@@ -1091,6 +1269,7 @@ fn fit_in_region(
         model: initial.clone(),
         chains,
         statistics: None,
+        class_probabilities: None,
         retained: Vec::new(),
         score: None,
         trace: Vec::new(),
@@ -1209,6 +1388,7 @@ fn fit_in_region(
         .collect();
     let model = close.model;
     Ok(SaemFitResult {
+        single_level_form: None,
         objective_decomposition: close.objective_decomposition,
         objective_name: SAEM_OBJECTIVE.into(),
         evaluator: close.evaluator,

@@ -168,5 +168,6 @@ recoveries!(
     shifted_binomial,
     ordered_logistic,
     zero_inflated_poisson,
+    censored_normal,
     binary_markov,
 );

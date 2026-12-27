@@ -38,7 +38,7 @@ fn the_default_laplace_rtr_fit_is_accepted() {
 /// Issue #326: every latent structure's fitter runs the full derivative scope, which carries the
 /// generated events, so an occasion- or group-level plan is fitted through `rtr` and the line
 /// searches its fitter lists (on a group plan since issue #331 scaled the quasi-Newton first step;
-/// `validation/model_events/structured`); a population search is refused by name.
+/// `validation/model_events/structured`), and a population search ranks by the same objective.
 #[test]
 fn a_structured_plan_is_fitted_with_events() {
     for level in [
@@ -86,26 +86,30 @@ fn a_structured_plan_is_fitted_with_events() {
                 optimizer.name()
             );
         }
-        // `natural-gradient` creeps on an occasion plan with events, and a population search is
-        // not measured with them.
-        let refused = if level.get("occasion").is_some() {
-            assert!(
-                resolve(OptimizerKind::Rbfgs).is_err(),
-                "{level}: the catalog's refusal"
+        // A population search scores candidates by the same objective. `natural-gradient` creeps
+        // on an occasion plan with events, and a group plan's fitter does not list it.
+        for optimizer in [
+            OptimizerKind::Gage,
+            OptimizerKind::CmaEs,
+            OptimizerKind::Multistart,
+        ] {
+            let search = AnyFitConfig::resolve(
+                optimizer,
+                &plan,
+                &RuntimePolicy::default(),
+                &mantra_fit::global_search::probe_config(optimizer, &plan, &FitConfig::default()),
+                &LatentStructureSettings::default(),
             );
-            vec![OptimizerKind::NaturalGradient, OptimizerKind::Multistart]
-        } else {
-            assert!(resolve(OptimizerKind::Rbfgs).is_ok(), "{level}");
-            vec![OptimizerKind::Multistart]
-        };
-        for optimizer in refused {
-            let error = resolve(optimizer).unwrap_err();
-            assert!(
-                error.contains(&format!("`{}` optimizer on a", optimizer.name()))
-                    && error.contains("not verified with model-triggered events"),
-                "{error}"
-            );
+            assert!(search.is_ok(), "{level} {}: {search:?}", optimizer.name());
         }
+        let occasion = level.get("occasion").is_some();
+        assert_eq!(resolve(OptimizerKind::Rbfgs).is_err(), occasion, "{level}");
+        let error = resolve(OptimizerKind::NaturalGradient).unwrap_err();
+        assert_eq!(
+            error.contains("makes no useful progress with model-triggered events"),
+            occasion,
+            "{error}"
+        );
     }
 }
 
@@ -229,18 +233,19 @@ fn the_stages_and_the_pipeline_pass_a_plan_with_rules_to_their_own_checks() {
             "{error}"
         );
     }
-    // The SAEM reference stage is not verified with events (issue #54) and says so.
+    // Every structural parameter of this plan is mu-referenced, so SAEM has an exact step for each
+    // (`tests/model_event_stages.rs` holds the refusal of one that is not).
     let saem = FitConfig {
         population_objective: PopulationObjective::StochasticApproximationEm,
         ..FitConfig::default()
     };
-    let error = mantra_fit::fit_saem(&plan(), &population, &RuntimePolicy::default(), &saem)
-        .unwrap_err()
-        .to_string();
-    assert!(
-        error.contains("`saem` reference stage is not verified with model-triggered events"),
-        "{error}"
-    );
+    if let Err(error) = mantra_fit::fit_saem(&plan(), &population, &RuntimePolicy::default(), &saem)
+    {
+        assert!(
+            !error.to_string().contains("model-triggered events"),
+            "{error}"
+        );
+    }
     let package = load_model_package(include_bytes!(
         "../../../validation/model_events/fixtures/rescue.model.json"
     ))

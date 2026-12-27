@@ -174,4 +174,8 @@ pub struct ImportanceEmFitResult {
     /// The declared population prior the stage maximized the posterior under (issue #202).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
+    /// The single-level form the stage ran on, where the plan has occasion effects (issue #308):
+    /// `model` is in the package's own form, the stage's trace and effects are in this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub single_level_form: Option<String>,
 }

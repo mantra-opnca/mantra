@@ -62,12 +62,6 @@ pub fn fit_support_distribution(
 /// Refuses every plan the stage is not defined for, by name.
 fn refuse(plan: &ExecutableModelPlan, population: &SegmentedPopulation) -> Result<()> {
     refuse_unsupported_for(plan, population, NAME, Consumer::Nonparametric)?;
-    if !plan.model_events.is_empty() {
-        return Err(MantraError::Unsupported(format!(
-            "{NAME}: a plan with model-triggered events is not defined for a discrete mixing \
-             distribution: every support point would decide the model's events again"
-        )));
-    }
     if let Some(relation) = plan
         .parameter_relations
         .iter()
@@ -246,6 +240,7 @@ fn fit_in_region(
                         eta: point.eta.clone(),
                         weight: *w,
                         covariance: None,
+                        class: None,
                         predictions: None,
                     })
                     .collect()

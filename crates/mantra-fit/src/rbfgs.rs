@@ -49,9 +49,9 @@ pub fn fit_rbfgs(
         && policy.laplace_gradient_backend == mantra_model::LaplaceGradientBackend::ImplicitAdjoint
     {
         return Err(MantraError::Unsupported(
-            "fit_rbfgs does not yet support fitting a population_mixture model (issue #175) with \
-a non-default laplace_gradient_backend — only the default FullImplicitClosure backend is \
-supported"
+            "fit_rbfgs does not fit a population_mixture model (issue #175) with the \
+ImplicitAdjoint laplace_gradient_backend: the adjoint sweeps one class's Laplace term, and a \
+mixture's gradient weights every class's; use the default FullImplicitClosure backend"
                 .into(),
         ));
     }

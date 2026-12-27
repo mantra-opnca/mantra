@@ -4770,7 +4770,7 @@ pub(crate) fn reject_omega_cell_reads(
         return Ok(());
     }
     Err(mantra_types::MantraError::Unsupported(format!(
-        "{entry_point} does not yet differentiate through an omega leaf (issue #97): the Laplace \
+        "{entry_point} does not differentiate through an omega leaf (issue #97): the Laplace \
 gradient/Hessian closures fold it; this entry point does not"
     )))
 }

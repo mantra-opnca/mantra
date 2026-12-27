@@ -1059,7 +1059,7 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         let plan = self.target.plan_at_population(&self.state.population)?;
         let basis = plan.omega_lower()?.to_vec();
         let zs: Vec<Vec<f64>> = self.state.chains.iter().map(|c| c.z.clone()).collect();
-        let regression = MeanRegression::new(&plan, &block.design, &basis, &zs, self.order())?;
+        let regression = MeanRegression::new(&plan, &block.design, &basis, &zs, &[], self.order())?;
         let k = block.columns.len();
         let g: Vec<Vec<f64>> = block
             .columns

@@ -867,6 +867,167 @@ pub(crate) fn analyze(
     analysis
 }
 
+/// `value` with every read of a mixture's class taken at `class`: a `select` on the class is its
+/// chosen branch, and any other `mixture_class_equals` leaf its value. `value` holds a model whose
+/// class sugar is desugared.
+fn at_class(value: Value, class: &str) -> Value {
+    let indicator = |leaf: &Value| -> Option<bool> {
+        (leaf["op"].as_str() == Some("mixture_class_equals"))
+            .then(|| leaf["class"].as_str() == Some(class))
+    };
+    if let Some(is_class) = indicator(&value) {
+        return serde_json::json!({"op": "constant", "value": if is_class { 1.0 } else { 0.0 }});
+    }
+    match value {
+        Value::Object(mut object) => {
+            // What `mixture_select` and `mixture_condition` desugar to: `class_equals == 1`.
+            let chosen = (object.get("op").and_then(Value::as_str) == Some("select")
+                && object.get("cmp").and_then(Value::as_str) == Some("eq")
+                && object.get("rhs").is_some_and(|rhs| {
+                    rhs["op"].as_str() == Some("constant") && rhs["value"].as_f64() == Some(1.0)
+                }))
+            .then(|| object.get("lhs").and_then(indicator))
+            .flatten();
+            if let Some(is_class) = chosen {
+                let branch = if is_class { "then" } else { "otherwise" };
+                if let Some(branch) = object.remove(branch) {
+                    return at_class(branch, class);
+                }
+            }
+            let mut object: serde_json::Map<String, Value> = object
+                .into_iter()
+                .map(|(key, field)| (key, at_class(field, class)))
+                .collect();
+            // A chosen sum inside a sum is part of it, and a product inside a product.
+            let op = object.get("op").and_then(Value::as_str).map(str::to_owned);
+            if let (Some(op @ ("add" | "multiply")), Some(Value::Array(args))) =
+                (op.as_deref(), object.get_mut("args"))
+            {
+                *args = std::mem::take(args)
+                    .into_iter()
+                    .flat_map(|arg| match arg {
+                        Value::Object(mut inner)
+                            if inner.get("op").and_then(Value::as_str) == Some(op) =>
+                        {
+                            match inner.remove("args") {
+                                Some(Value::Array(args)) => args,
+                                _ => Vec::new(),
+                            }
+                        }
+                        other => vec![other],
+                    })
+                    .collect();
+            }
+            Value::Object(object)
+        }
+        Value::Array(items) => {
+            Value::Array(items.into_iter().map(|v| at_class(v, class)).collect())
+        }
+        other => other,
+    }
+}
+
+/// Whether `model` names `id` anywhere but in its parameters' declarations.
+fn is_read(model: &Value, id: &str) -> bool {
+    model.as_object().is_some_and(|object| {
+        object
+            .iter()
+            .filter(|(key, _)| !matches!(key.as_str(), "parameters" | "id"))
+            .any(|(_, value)| occurrences(value, id) > 0)
+    })
+}
+
+/// The mu-references of each class of `model`'s population mixture, in the classes' order; empty
+/// without one (issue #308).
+///
+/// Within a class every read of the class is a constant, so `CL = select(class, CL_1, CL_2) *
+/// exp(eta)` is `CL_1 * exp(eta)` in one class and `CL_2 * exp(eta)` in the other, each a
+/// mu-reference. A complete-data maximization sums over the classes, so a population parameter is
+/// kept only where **every** class either references it, by the same effect, or reads it nowhere;
+/// one that some class reads any other way is in no class's list. So is a covariate term's
+/// coefficient. A parameter kept in one class and absent from another has no part in the other's
+/// likelihood.
+pub fn by_mixture_class(model: &ScientificModel) -> mantra_types::Result<Vec<MuReferenceAnalysis>> {
+    let desugared = model
+        .desugar_gauss_hermite_cohort()?
+        .desugar_condition_sugar()?;
+    let Some(mixture) = &desugared.population_mixture else {
+        return Ok(Vec::new());
+    };
+    let relations = crate::parameter_relations::resolve_parameter_relations(model)?;
+    let dependents = crate::parameter_relations::relation_dependents(model);
+    let serialization =
+        |e: serde_json::Error| mantra_types::MantraError::Serialization(e.to_string());
+    let written = serde_json::to_value(&desugared).map_err(serialization)?;
+    let mut classes = Vec::with_capacity(mixture.classes.len());
+    for class in &mixture.classes {
+        let resolved: ScientificModel =
+            serde_json::from_value(at_class(written.clone(), &class.id.0))
+                .map_err(serialization)?;
+        let (bounded, declared) = resolved.desugar_bounded_variability()?;
+        let lowered = bounded.desugar_random_effect_transforms()?;
+        let lowered = crate::parameter_relations::lower_structural_relations(&lowered, &relations)?;
+        let lowered = crate::parameter_relations::lower_effect_relations(&lowered, &relations)?;
+        let analysis = analyze(&lowered, &declared, &dependents);
+        classes.push((
+            serde_json::to_value(&lowered).map_err(serialization)?,
+            analysis,
+        ));
+    }
+    let term_effect = |analysis: &MuReferenceAnalysis, id: &SemanticId| {
+        analysis
+            .referenced
+            .iter()
+            .find(|r| r.covariate_terms.iter().any(|t| t.coefficient == *id))
+            .map(|r| r.effect.clone())
+    };
+    // One effect in every class that reads `id`, by `effect_of`.
+    let same_everywhere =
+        |id: &SemanticId, effect_of: &dyn Fn(&MuReferenceAnalysis) -> Option<SemanticId>| {
+            let mut effect: Option<SemanticId> = None;
+            classes.iter().all(
+                |(resolved, analysis)| match (effect_of(analysis), &effect) {
+                    (Some(found), Some(known)) => found == *known,
+                    (Some(found), None) => {
+                        effect = Some(found);
+                        true
+                    }
+                    (None, _) => !is_read(resolved, &id.0),
+                },
+            )
+        };
+    let kept: Vec<MuReferenceAnalysis> = classes
+        .iter()
+        .map(|(_, analysis)| {
+            let mut kept = MuReferenceAnalysis {
+                referenced: Vec::new(),
+                not_referenced: analysis.not_referenced.clone(),
+            };
+            for reference in &analysis.referenced {
+                let population = &reference.population;
+                if !same_everywhere(population, &|a| {
+                    a.of_population(population).map(|r| r.effect.clone())
+                }) {
+                    kept.not_referenced.push(NotMuReferenced {
+                        parameter: reference.parameter.clone(),
+                        reason: NotMuReferencedReason::PopulationReadElsewhere {
+                            population: population.clone(),
+                        },
+                    });
+                    continue;
+                }
+                let mut reference = reference.clone();
+                reference.covariate_terms.retain(|t| {
+                    same_everywhere(&t.coefficient, &|a| term_effect(a, &t.coefficient))
+                });
+                kept.referenced.push(reference);
+            }
+            kept
+        })
+        .collect();
+    Ok(kept)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -648,7 +648,17 @@ pub(crate) fn structure_refusal(
              on the structure's acceptance cohort, where rtr converges in at most 15 \
              (validation/structured_optimizers)"
         }
-        _ => "it has not been shown to reach rtr's optimum on such a plan",
+        (OptimizerKind::GroupLasso, _) => {
+            "its penalized step follows the single-level Laplace objective's gradient over \
+             independent subjects under one covariance block (issue #368)"
+        }
+        (OptimizerKind::Ess, _) => {
+            "the local fits inside its search run on the single-level route only (issue #418)"
+        }
+        _ => {
+            "its objective takes subjects as independent, each with one vector of effects under \
+             one covariance block"
+        }
     };
     let others: Vec<&str> = OptimizerKind::ALL
         .iter()

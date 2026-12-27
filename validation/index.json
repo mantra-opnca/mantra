@@ -1014,6 +1014,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-exchange --test omex_export`); `just on-demand omex-exchange` (needs network access)"
   },
   {
+    "dir": "optimizer_capabilities",
+    "evidence": "Which optimizer or stage takes which model feature (issue #308): every catalog entry run on one plan per latent structure, likelihood family and grammar feature, with the text of each refusal; generated, and failing on a refusal that gives no reason.",
+    "tier": "tests",
+    "runs": "`crates/mantra-fit/tests/capability_matrix.rs` (`just check-heavy`)"
+  },
+  {
     "dir": "optimizer_consolidation",
     "evidence": "Optimizer-plumbing consolidation (issue #231): every fit path at a baseline revision against the working tree, byte for byte (the invariance gate), and the plateau-rule decision study (relative rule shipped).",
     "tier": "on demand",

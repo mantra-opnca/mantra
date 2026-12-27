@@ -18,6 +18,9 @@
 //! difference with its standard error. A population prior is read as an added term, as every
 //! fitter reads one: the objective is then `map(ImportanceSamplingContinuous)`.
 
+mod arms;
+
+pub use arms::ImportanceClassEstimate;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::conditional_sampler::subject_whitening;
 use mantra_engine::importance_sampling::{
@@ -31,6 +34,7 @@ use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
 use crate::expectation_maximization::SubjectUpdateFailure;
 use crate::run_context::FitRunContext;
 use crate::{FitConfig, OptimizerKind};
@@ -232,6 +236,9 @@ pub struct ImportanceSubject {
     pub laplace_negative_log_likelihood: f64,
     #[serde(flatten)]
     pub estimate: SubjectImportanceEstimate,
+    /// On a population mixture (issue #308), each class's own integral behind the estimate.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub classes: Vec<ImportanceClassEstimate>,
     /// What the requested diagnostics found for this subject (issue #304).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagnostics: Option<ImportanceSubjectDiagnostics>,
@@ -293,6 +300,10 @@ pub struct ImportanceEvaluationResult {
     pub held: Option<mantra_model::held::HeldParameterRequest>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution: Option<mantra_types::ExecutionProvenance>,
+    /// The single-level form the stage ran on, where the plan has occasion effects (issue #308):
+    /// `model` is in the package's own form, the stage's trace and effects are in this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub single_level_form: Option<String>,
 }
 
 /// Evaluates `ImportanceSamplingContinuous` at `initial` (see the module doc). `config` must
@@ -310,6 +321,16 @@ pub fn evaluate_importance_sampling(
         config,
         ENTRY_POINT,
     )?;
+    // Issue #308: a plan with occasion effects runs in its single-level form.
+    let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
+        let mut result =
+            evaluate_importance_sampling(&form.plan, &form.population, policy, config)?;
+        // An evaluation moves no parameter.
+        result.model = bound.model.clone();
+        result.single_level_form = Some(form.note());
+        return Ok(result);
+    }
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         evaluate_in_region(initial, population, policy, config)
     })?
@@ -330,12 +351,12 @@ fn evaluate_in_region(
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
     let initial = bound.as_ref();
     crate::catalog::validate_plan_structure(initial, ENTRY_POINT)?;
-    // What the observation term and a single subject-level prior block do not cover.
-    mantra_engine::reject_population_mixture_for_fitting(initial, WHAT)?;
+    // What the integrals over a subject's own effects do not cover. A FREM subject's observed
+    // covariates are part of the integrand, and a mixture's classes (a FREM cell table's among
+    // them) an integral each (issue #308).
+    mantra_engine::reject_free_omega_sigma_reads(initial, WHAT)?;
     mantra_engine::reject_occasion_level_random_effects(initial, WHAT)?;
     mantra_engine::reject_group_level_random_effects(initial, WHAT)?;
-    mantra_engine::reject_iov_lumped(initial, WHAT)?;
-    mantra_engine::reject_frem_covariate_density(initial, WHAT)?;
     mantra_engine::reject_non_subject_residual_effect_bindings(initial, WHAT)?;
     if initial.omega_held.iter().any(|group| group.zero) {
         return Err(MantraError::Unsupported(format!(
@@ -373,14 +394,8 @@ fn evaluate_in_region(
             .subjects
             .iter()
             .find(|s| s.subject == subject.subject);
-        let placed = found.and_then(|s| {
-            Some((
-                s.eta_whitened.as_ref()?,
-                s.conditional_covariance_whitened.as_ref()?,
-                s.laplace_nll,
-            ))
-        });
-        let Some((centre, covariance, laplace)) = placed else {
+        let placed = found.and_then(|s| Some((arms::placements(s)?, s.laplace_nll)));
+        let Some((placed, laplace)) = placed else {
             return Err(
                 match evaluation
                     .failures
@@ -404,46 +419,47 @@ fn evaluate_in_region(
             .map_err(|e| failed("covariate_binding", e.to_string()))?;
         let plan = plan.as_ref().unwrap_or(initial);
         let id = subject.subject.0.as_str();
-        let draw_with = |run: &str, centre: &[f64], settings: &ImportanceSettings| {
-            let key = ImportanceKey { run, ..key };
-            let mut sampler =
-                ProposalSampler::new(whitening.dimension(), centre, covariance, key, settings, id)?;
-            let mut draws = SubjectImportanceDraws::default();
-            sampler.draw(
-                plan,
+        let arms = arms::arms(plan, &whitening, &placed)
+            .map_err(|e| failed("covariate_binding", e.to_string()))?;
+        let centres: Vec<&[f64]> = placed.iter().map(|p| p.centre).collect();
+        let draw_with = |run: &str, centres: &[&[f64]], settings: &ImportanceSettings| {
+            arms::draw(
+                &arms,
+                centres,
                 subject,
-                &whitening,
+                ImportanceKey { run, ..key },
                 solver,
-                settings.draws,
-                &mut draws,
-            );
-            Ok::<_, MantraError>(draws)
+                settings,
+            )
         };
         let draws = drawn
-            .map_or_else(|| draw_with(STREAM_RUN, centre, &settings), Ok)
+            .map_or_else(
+                || draw_with(STREAM_RUN, &centres, &settings),
+                |drawn| Ok(vec![drawn]),
+            )
             .map_err(|e| failed("importance_weights", e.to_string()))?;
-        let estimate = draws
-            .estimate(id)
+        let (estimate, classes) = arms::estimate(&arms, &draws, id)
             .map_err(|e| failed("importance_weights", e.to_string()))?;
         let request = rules.diagnostics;
         let diagnostics = (!request.is_off()).then(|| {
-            let probe = |run: &str, centre: &[f64], settings: &ImportanceSettings| match draw_with(
-                run, centre, settings,
-            )
-            .and_then(|probe| probe.estimate(id))
-            {
-                Ok(probe) => ProbeOutcome::Estimated {
-                    negative_log_likelihood: -probe.log_likelihood,
-                    difference: estimate.log_likelihood - probe.log_likelihood,
-                    standard_error: (probe.standard_error * probe.standard_error
-                        + estimate.standard_error * estimate.standard_error)
-                        .sqrt(),
-                },
-                Err(error) => ProbeOutcome::Failed {
-                    message: error.to_string(),
-                },
-            };
-            let log_weights: Vec<f64> = draws.draws.iter().map(|d| d.log_weight).collect();
+            let probe =
+                |run: &str, centres: &[&[f64]], settings: &ImportanceSettings| match draw_with(
+                    run, centres, settings,
+                )
+                .and_then(|probe| arms::estimate(&arms, &probe, id))
+                {
+                    Ok((probe, _)) => ProbeOutcome::Estimated {
+                        negative_log_likelihood: -probe.log_likelihood,
+                        difference: estimate.log_likelihood - probe.log_likelihood,
+                        standard_error: (probe.standard_error * probe.standard_error
+                            + estimate.standard_error * estimate.standard_error)
+                            .sqrt(),
+                    },
+                    Err(error) => ProbeOutcome::Failed {
+                        message: error.to_string(),
+                    },
+                };
+            let log_weights = arms::log_weights(&arms, &draws);
             ImportanceSubjectDiagnostics {
                 pareto_k: if request.pareto_k {
                     pareto_k_hat(&log_weights)
@@ -457,26 +473,14 @@ fn evaluate_in_region(
                         },
                         ..settings
                     };
-                    probe(TAIL_PROBE_RUN, centre, &heavier)
+                    probe(TAIL_PROBE_RUN, &centres, &heavier)
                 }),
                 mode_probe: request.mode_probe.then(|| {
-                    // The weights' own mean: a proposal centred where the integrand's mass is
-                    // rather than at its mode.
-                    let weights = draws
-                        .normalized_weights()
-                        .expect("an estimate has a draw with a weight");
-                    let mean: Vec<f64> = (0..centre.len())
-                        .map(|j| {
-                            draws
-                                .draws
-                                .iter()
-                                .zip(&weights)
-                                .filter(|(_, w)| **w > 0.0)
-                                .map(|(d, w)| w * d.z[j])
-                                .sum()
-                        })
-                        .collect();
-                    probe(MODE_PROBE_RUN, &mean, &settings)
+                    // Each integral's weights' own mean: a proposal centred where the integrand's
+                    // mass is rather than at its mode.
+                    let means = arms::weighted_means(&centres, &draws);
+                    let means: Vec<&[f64]> = means.iter().map(Vec::as_slice).collect();
+                    probe(MODE_PROBE_RUN, &means, &settings)
                 }),
             }
         });
@@ -484,6 +488,7 @@ fn evaluate_in_region(
             subject: subject.subject.clone(),
             negative_log_likelihood: -estimate.log_likelihood,
             laplace_negative_log_likelihood: laplace,
+            classes,
             estimate,
             diagnostics,
         })
@@ -621,6 +626,7 @@ fn evaluate_in_region(
             .map(|why| format!("{IMPORTANCE_SAMPLING_OBJECTIVE} is not qualified: {why}")),
     );
     Ok(ImportanceEvaluationResult {
+        single_level_form: None,
         objective_name: IMPORTANCE_SAMPLING_OBJECTIVE.into(),
         proposal_evaluator: evaluation.objective_name.clone(),
         population_prior,

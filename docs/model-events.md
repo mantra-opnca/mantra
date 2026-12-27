@@ -277,10 +277,15 @@ with two) emits nothing for that subject.
   decisions are made at eta = 0. `natural-gradient`, `fisher` and `euclidean` end on their budgets
   as they do without events. On an occasion- or group-level plan, `rtr`, `bfgs` and `lbfgs`, and
   on a group or group-chain plan also `rbfgs`, each fitted to `rtr`'s objective within `1e-4` nats
-  in `validation/model_events/structured`; every other optimizer is refused there by name. The
-  occasion fitter's `natural-gradient` creeps with events (4.1 nats above `rtr`'s objective after
-  600 iterations on the study's occasion plan), and the population searches are not measured on a
-  structured plan with events. Line searches on group plans were refused until issue #331: a
+  in `validation/model_events/structured`, and the population searches, which rank candidates by
+  that objective. The occasion fitter's `natural-gradient` is refused by name: it creeps with events
+  (4.1 nats above `rtr`'s objective after 600 iterations on the study's occasion plan).
+  Of the stages that draw, sample or support the effects (issue #308), `importance-sampling`,
+  `nuts`, `metropolis-gibbs` and `npag` read the likelihood's values and take events; `saem` and
+  `importance-em` take them where every free structural parameter is mu-referenced; `variational` is
+  refused, because it follows a derivative that leaves the jumps out (`docs/saem.md`, "Scope").
+  `crates/mantra-fit/tests/model_event_stages.rs` holds them to a rescue dose written out.
+  Line searches on group plans were refused until issue #331: a
   quasi-Newton first trial was the unscaled negative gradient, 245 chart units long at the group
   study's start, and a halved trial 31 units out was solved rather than refused and did not return
   in 7 minutes. That first step is now the gradient scaled to at most one chart unit, as
@@ -294,10 +299,7 @@ with two) emits nothing for that subject.
   Which fits are verified is one table, `mantra_fit::model_events_support` (issue #326), read by
   every fit entry point: the library's direct fit (`fit_with_optimizer`), the first-order and
   iterative two-stage stages, the fit pipeline (every stage before any runs), `AnyFitConfig::resolve`
-  and the CLI. It refuses every other optimizer, AGQ, the expected-curvature approximation, both
-  first-order laws, the prior-moment law, the iterative two-stage stage, a population search, a
-  population prior and the saddle audit by name; `mantra fit-pipeline`, screening and predictive
-  checks are refused with every command outside the list below.
+  and the CLI.
 
 - Group-, occasion- and period-level random effects. The generated schedule is resolved with the
   effects in force at the record that triggers each chain (an event of a rule triggered by an earlier

@@ -536,6 +536,11 @@
   "write": true
  },
  {
+  "script": "render_optimizer_capabilities.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_optimizer_consolidation.py",
   "args": [],
   "write": true
@@ -1655,7 +1660,8 @@
   ],
   "write": false,
   "needs": [
-   "validation/censored_design/reports/censored_design.json"
+   "validation/censored_design/reports/censored_design.json",
+   "validation/censored_design/reports/estimators.json"
   ]
  },
  {

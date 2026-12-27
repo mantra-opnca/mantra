@@ -154,4 +154,8 @@ pub struct IterativeTwoStageFitResult {
     /// its last (issue #225). Absent on a result written before it existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub objective_decomposition: Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
+    /// The single-level form the stage ran on, where the plan has occasion effects (issue #308):
+    /// `model` is in the package's own form, the stage's trace and effects are in this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub single_level_form: Option<String>,
 }

@@ -341,8 +341,8 @@ pub(crate) fn validate_structured_request(
     };
     if matches!(request.algorithm, SearchAlgorithm::Ess(_)) {
         return Err(MantraError::Unsupported(format!(
-            "global search: ess (experimental, issue #418) runs on a single-level plan only; its \
-             local fits have no {} route",
+            "global search: ess (experimental, issue #418) runs its local fits inside the search \
+             on the single-level route, and this plan is {}; gage, cma-es and multistart search it",
             structure.name()
         )));
     }

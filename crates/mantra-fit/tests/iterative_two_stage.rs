@@ -460,62 +460,23 @@ fn a_failed_subject_update_is_named_and_stays_in_the_denominator() {
 #[test]
 fn every_unsupported_feature_and_request_is_refused_by_name() {
     let simple = population("validation/basic/fixtures/simple_population.events.json");
-    for (model, events, needle) in [
-        (
-            "validation/population_mixture/fixtures/two_class_recovery.model.json",
-            None,
-            "mixture",
-        ),
-        (
-            "fixtures/one_compartment_oral_iov_lumped.model.json",
-            Some("fixtures/one_compartment_oral_iov_lumped.events.json"),
-            "",
-        ),
+    // Every record family but process noise is taken (`tests/record_family_consumers.rs`).
+    // Mixtures are taken but for a class covariance (`tests/mixture_em_stages.rs`).
+    for (model, needle) in [
         (
             "fixtures/one_compartment_iv_bolus_group_only.model.json",
-            None,
             "group",
         ),
         (
             "fixtures/one_compartment_oral_bounded_iov.model.json",
-            None,
             "occasion",
         ),
-        (
-            "fixtures/frem/one_compartment_oral_frem.model.json",
-            Some("fixtures/frem/one_compartment_oral_frem.events.json"),
-            "FREM",
-        ),
-        (
-            "validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json",
-            Some("validation/hidden_markov_likelihoods/fixtures/seizure_chain.events.json"),
-            "",
-        ),
-        (
-            "validation/observed_lag_likelihoods/fixtures/binary_markov.model.json",
-            None,
-            "",
-        ),
-        (
-            "validation/custom_likelihood/fixtures/one_compartment_poisson.model.json",
-            Some("validation/custom_likelihood/fixtures/one_compartment_poisson.events.json"),
-            "poisson",
-        ),
     ] {
-        let population = events.map(population).unwrap_or_else(|| simple.clone());
-        let error = fit_iterative_two_stage(
-            &plan(model),
-            &population,
-            &RuntimePolicy::default(),
-            &config(5),
-        )
-        .unwrap_err()
-        .to_string();
+        let error =
+            fit_iterative_two_stage(&plan(model), &simple, &RuntimePolicy::default(), &config(5))
+                .unwrap_err()
+                .to_string();
         assert!(error.contains(needle), "{model}: {error}");
-        assert!(
-            error.contains("iterative two-stage") || error.contains("#307") || !needle.is_empty(),
-            "{model}: {error}"
-        );
     }
     let plan = plan("validation/basic/fixtures/simple_initial.model.json");
     let refused = |config: FitConfig, needle: &str| {
@@ -1084,4 +1045,71 @@ fn a_right_censored_record_is_refused_by_name() {
     .unwrap_err()
     .to_string();
     assert!(error.contains("right"), "{error}");
+}
+
+#[path = "support/omega_sigma.rs"]
+mod omega_sigma;
+
+/// A free Omega cell in an expression makes the records depend on Omega once the effects are
+/// given. The Laplace chain folds that read onto the covariance chart; no EM, sampling or support
+/// step does, so each refuses the plan rather than return an estimate without the term.
+#[test]
+fn a_free_omega_read_is_refused_by_every_stage_that_would_drop_it() {
+    use mantra_fit::{fit_with_optimizer, OptimizerKind, PopulationObjective};
+    let plan = omega_sigma::OmegaModel::VarianceForm.start_plan();
+    let population = omega_sigma::omega_cohort(1, 6);
+    for (optimizer, objective) in [
+        (
+            OptimizerKind::IterativeTwoStage,
+            PopulationObjective::IterativeTwoStageGaussian,
+        ),
+        (
+            OptimizerKind::Saem,
+            PopulationObjective::StochasticApproximationEm,
+        ),
+        (
+            OptimizerKind::ImportanceEm,
+            PopulationObjective::ImportanceSamplingEm,
+        ),
+    ] {
+        let config = FitConfig {
+            population_objective: objective,
+            ..FitConfig::default()
+        };
+        let error = match optimizer {
+            OptimizerKind::IterativeTwoStage => {
+                fit_iterative_two_stage(&plan, &population, &RuntimePolicy::default(), &config)
+                    .err()
+            }
+            OptimizerKind::Saem => {
+                mantra_fit::fit_saem(&plan, &population, &RuntimePolicy::default(), &config).err()
+            }
+            _ => mantra_fit::fit_importance_em(
+                &plan,
+                &population,
+                &RuntimePolicy::default(),
+                &config,
+            )
+            .err(),
+        }
+        .expect("refused")
+        .to_string();
+        assert!(
+            error.contains("reads omega[ETA_CL, ETA_CL]") && error.contains("second moment"),
+            "{}: {error}",
+            optimizer.name()
+        );
+    }
+    // The marginal fit takes it.
+    fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &RuntimePolicy::default(),
+        &FitConfig {
+            max_iterations: 1,
+            ..FitConfig::default()
+        },
+    )
+    .unwrap();
 }

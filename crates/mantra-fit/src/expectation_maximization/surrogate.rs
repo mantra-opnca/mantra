@@ -43,6 +43,9 @@ pub struct SurrogatePoint {
     pub weight: f64,
     /// `C` in latent units, or none for a draw.
     pub covariance: Option<Vec<Vec<f64>>>,
+    /// The mixture class the point is of, by its position among the classes; none without a
+    /// population mixture (issue #308).
+    pub class: Option<usize>,
     /// Every record's prediction at the individual parameters of a draw, where its maker has
     /// them already. The surrogate reads them only where no coordinate it moves changes them.
     pub predictions: Option<Arc<[f64]>>,
@@ -151,6 +154,10 @@ impl<'a> ConditionalSurrogate<'a> {
         index: usize,
         points: &[SurrogatePoint],
     ) -> Result<Option<(ResidualTerm, Vec<Option<Arc<[f64]>>>)>> {
+        // A mixture's points are of several plans, one per class.
+        if base.population_mixture.is_some() {
+            return Ok(None);
+        }
         let Some(first) = points.iter().find(|point| point.covariance.is_none()) else {
             return Ok(None);
         };
@@ -325,7 +332,7 @@ impl<'a> ConditionalSurrogate<'a> {
         let solver = self.policy.generic_ode_solver;
         let joint: Vec<usize> = self.coordinates.iter().map(|c| c.joint).collect();
         let order = OdeBatchOrder::over(plan, &solver, &joint);
-        if !ode_batch::takes(plan, &solver, order) {
+        if plan.population_mixture.is_some() || !ode_batch::takes(plan, &solver, order) {
             return Ok(JointPasses::new());
         }
         let subjects = &self.population.subjects;
@@ -375,6 +382,7 @@ impl<'a> ConditionalSurrogate<'a> {
         let solver = self.policy.generic_ode_solver;
         let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
         let batched = self.batched_joint_passes(&plan)?;
+        let class_plans = super::classes::class_plans(&plan)?;
         let terms =
             mantra_exec::try_map(Axis::Subject, &indices, |&i| -> Result<SurrogateValue> {
                 let subject = &self.population.subjects[i];
@@ -382,11 +390,20 @@ impl<'a> ConditionalSurrogate<'a> {
                 // is.
                 let bound = mantra_engine::covariates::bind_subject_covariates(&plan, subject)?;
                 let plan = bound.as_ref().unwrap_or(&plan);
+                let of_class = class_plans
+                    .iter()
+                    .map(|plan| {
+                        let bound =
+                            mantra_engine::covariates::bind_subject_covariates(plan, subject)?;
+                        Ok(bound.unwrap_or_else(|| plan.clone()))
+                    })
+                    .collect::<Result<Vec<_>>>()?;
                 let mut value = 0.0;
                 let mut gradient = vec![0.0; k];
                 let mut hessian = vec![vec![0.0; k]; k];
                 let mut residual_term = self.residual_terms[i].clone();
                 for (at, point) in self.points[i].iter().enumerate() {
+                    let plan = point.class.map_or(plan, |class| &of_class[class]);
                     if let (Some(term), Some(predictions)) =
                         (&mut residual_term, &point.predictions)
                     {

@@ -205,41 +205,68 @@ The stage is never authoritative in a pipeline; a marginal-integral stage after 
 
 ### Scope
 
-Single-level plans. The structural refusals are the iterative two-stage stage's, in the same words
-(`expectation_maximization::refuse_unsupported_for`): mixtures, occasion and group effects,
-`iov_lumped`, FREM, residual-effect bindings, free omega/sigma reads, observed-lag likelihoods,
-scaled charts and held-zero effects. A plan with model-triggered events is refused too: the stage
-is not verified with them (`mantra_fit::model_events_support`).
+Plans whose subjects are independent: single-level ones, and since issue #308 ones with occasion
+effects, with `iov_lumped` and with a FREM block of continuous covariates.
 
-Which records it takes is decided for the M-step over draws, not for the two-stage stage
-(issue #355, consumer `DrawMStep`). That stage refuses censored records and every discrete
-family because its surrogate's spread term `1/2 tr(C A)` reads the fourth-order pass at a Gaussian's
-covariance. The M-step over draws reads each record's likelihood value (the chains' target, the
-production observation term) and its exact second-order pass (the surrogate), and nothing else
-about the records. Those terms score a censored record by its tail probability, `-ln Phi`, never
-its density. So the stage takes:
+- **Occasion effects.** The stage runs on the plan's single-level form
+  (`expectation_maximization/occasion_replicas.rs`): with $G$ the most occasions any subject has,
+  $G$ copies of the occasion block beside the subject's effects, tied as `same` replicas, each
+  read while its own occasion is in force. A subject's absent occasions are complete data with no
+  record: they are drawn from their prior and leave the likelihood unchanged. Before any work,
+  every subject's records are scored by the occasion evaluator and by this form at latent vectors
+  that tell the occasions apart, and a plan the two score differently is refused by name. The
+  result's `model` is in the package's own form (Omega and Pi); `single_level_form` says that its
+  trace and effects are not. Period effects and a held Pi are refused.
+- **FREM.** The complete data are the effects and the covariates' coordinates together
+  (`expectation_maximization/frem.rs`). A draw of the effects, whose target holds the observed
+  covariates' density, is completed by the missing covariates' exact conditional normal law, mean
+  and covariance both, and the shared M-step updates the joint covariance and the covariate means.
+  Refused: a categorical cell table (the cells are a mixture), an ordinal covariate (its latent
+  coordinate is observed as an interval, whose conditional moments have no closed form), `same`
+  replicas and held covariances beside covariates.
 
-- **left-censored records on a built-in normal residual error**: recovered against an independent
-  quadrature of the exact marginal likelihood with 31% of the records below the limit;
-- **`poisson` likelihoods**: recovered the same way, where the Laplace value is more than half a
-  nat from the exact marginal at the exact estimate.
+Group effects are refused because the subjects of a group are independent only given the group's
+effects: the chains, the statistics and the standard errors are per subject. The other structural
+refusals are the iterative two-stage stage's, in the same words
+(`expectation_maximization::refuse_unsupported_for`): a mixture class with a covariance of its own, residual-effect bindings above the subject
+level, scaled charts and held-zero effects. A free `omega` cell read by an expression (issue #97) is refused with its reason: the records
+then depend on Omega once the effects are given, and the closed-form Omega step would leave that out.
+Before issue #308 the stage's guard let such a plan through and dropped the term without saying so.
 
-`validation/saem/README.md` section 7 is the evidence. Every other record family is refused, and
-the refusal says what is missing. A censored record on any other likelihood (its own censored slot)
-and a censored aggregate record are refused. So are negative binomial, Bernoulli, exponential TTE,
-the discrete library families, mixed and observed-lag likelihoods: the surrogate can score their
-records, but the stage's recovery on them is not shown. Continuous library families and
-user-defined likelihoods are taken, as they were.
+**Population mixtures** (issue #308). The chains sample the effects' distribution with the class
+summed out, so no label switches and no chain is stuck in one. Each state is then a point of every
+class, weighted by the class's probability at that state, and the shared M-step takes it from there
+(`docs/iterative-two-stage.md`, "Population mixtures"); the class weights are averaged by the same
+stochastic approximation as the statistics. The stationarity test is `undecided` on a mixture,
+because its complete data are the effects alone, and the stage hands on no latent seed. A device
+batch refuses one.
 
-Hidden-Markov likelihoods are taken too (issue #404). A chain's forward-algorithm marginal is a
-subject-level term, not a sum of record terms, and every reader here takes a subject's whole
-observation term: the sampler's target, the importance weights and the surrogate's joint pass.
-`crates/mantra-fit/tests/hidden_markov_em.rs` holds the importance-sampling evaluation to an
-independent quadrature of a chain's exact marginal. The stages' recovery on a chain is not yet
-shown; it is part of issue #308. Probed on the hidden-chain studies' stalled data sets, SAEM
-completed its schedule without passing its stationarity test
-(`validation/multimodal_conditionals`, "Other methods at the stalls"). The iterative two-stage
-stage keeps its refusal: its spread term is not derived for a chain.
+**Model-triggered events** are taken where every free structural parameter is mu-referenced. Given
+the random effects, a record's likelihood jumps where an event decision changes, and an average of
+its derivative over draws leaves out what a moving jump adds (Fisher's identity needs a likelihood
+without one). A mu-referenced parameter moves no jump, because the latent variable is the individual
+parameter. Any other structural parameter is refused by name. `tests/model_event_stages.rs` shows
+both sides by quadrature.
+
+**Records.** Every reader here takes a subject's whole observation term: the chains' target and the
+importance weights its value, the surrogate its second-order joint pass. So a likelihood that has
+that term needs nothing of its own, and the stage takes every family but process noise, whose law is
+a recursion over the subject's records that only the marginal fit reads:
+
+- built-in and user-defined continuous likelihoods, with left-censored records, and right- and
+  interval-censored ones where the likelihood defines their probability (the built-in normal errors
+  define the left tail only; the library's `normal` defines all three);
+- counts, categories, waiting times, mixed, observed-lag and hidden-Markov likelihoods, and
+  `time_to_event` along the solve;
+- aggregate records, their own censored values included.
+
+A censored record is scored by its tail probability, never a density. The evidence is recovery of an
+exact estimate found by quadrature: `validation/saem/README.md` section 7 (issue #355),
+`tests/draw_m_step_families.rs` (issue #308, thirteen families, by SAEM and importance-sampling EM)
+and `tests/time_to_event_stages.rs`. A hidden chain has the evaluation's agreement with a quadrature
+of its exact marginal and one two-stage iteration (`tests/hidden_markov_em.rs`), not a recovery.
+Probed on the hidden-chain studies' stalled data sets, SAEM completed its schedule without passing
+its stationarity test (`validation/multimodal_conditionals`, "Other methods at the stalls").
 
 On counts, a walk can reach a clearance where the rate underflows to zero in `f64`, though the true
 rate (about `1e-400`) is positive and the record's negative log-likelihood finite. That evaluation
@@ -313,9 +340,10 @@ coordinates is scored, where a fit of one is refused.
 In a pipeline the stage starts from its source's model, as any stage does, so `saem` then
 `importance-sampling` is the standard pair: an estimate, then the marginal likelihood at it. The
 stage is an evaluation, not a fit: it is never converged and never authoritative, and a pipeline
-of the two names no authoritative fit. Its scope is the single subject-level integral: mixtures,
-occasion and group effects, `iov_lumped`, FREM, residual-effect bindings, held-zero effects and
-model-triggered events are refused by name. Its records are whatever the observation term scores,
+of the two names no authoritative fit. Its scope is wider than the EM stages': it also takes mixture
+classes with their own covariances and FREM's categorical and ordinal covariates (one integral per class), a free `omega` read
+and model-triggered events on any plan, because it reads values alone. Group and period effects,
+residual-effect bindings above the subject level and held-zero effects are refused by name. Its records are whatever the observation term scores,
 censored and discrete ones included. On left-censored concentrations and on `poisson` counts it
 agrees with an independent quadrature of the exact marginal likelihood within its standard error
 (issue #355, `validation/saem/README.md` section 7). On the counts a far-tail draw whose rate

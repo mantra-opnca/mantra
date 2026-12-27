@@ -471,7 +471,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::IterativeTwoStageGaussian,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: SINGLE_LEVEL_AND_OCCASION,
     },
     OptimizerSpec {
         kind: OptimizerKind::Saem,
@@ -487,7 +487,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::StochasticApproximationEm,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: SINGLE_LEVEL_AND_OCCASION,
     },
     OptimizerSpec {
         kind: OptimizerKind::ImportanceSampling,
@@ -503,7 +503,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::ImportanceSamplingContinuous,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: SINGLE_LEVEL_AND_OCCASION,
     },
     OptimizerSpec {
         kind: OptimizerKind::ImportanceEm,
@@ -519,7 +519,7 @@ static CATALOG: [OptimizerSpec; 22] = [
         adaptive_curvature: false,
         marginal_approximation: false,
         objective: ObjectiveSupport::ImportanceSamplingEm,
-        latent_structures: SINGLE_LEVEL,
+        latent_structures: SINGLE_LEVEL_AND_OCCASION,
     },
     OptimizerSpec {
         kind: OptimizerKind::Variational,
@@ -765,7 +765,8 @@ pub(crate) fn validate_plan_structure(
     let structure = mantra_engine::latent_structure(plan, entry_point)?;
     if structure != mantra_engine::LatentStructure::SingleLevel {
         return Err(MantraError::Unsupported(format!(
-            "{entry_point} fits single-level plans; this plan is {}, which \
+            "{entry_point} fits single-level plans: its latent state is one vector of effects per \
+             subject under one covariance block, with subjects independent; this plan is {}, which \
              mantra_fit::fit_any (`mantra fit`) fits with rtr, its trust-region fitter (issues \
              #52, #81, #185)",
             structure.name()

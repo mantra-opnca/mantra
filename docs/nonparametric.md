@@ -44,7 +44,10 @@ not to be reported as one.
 - **The fixed grid.** On given points, the weights that maximize `sum_i ln (Psi p)_i` over the
   simplex, by Burke's primal-dual interior point (`nonparametric::interior_point`). Each row of
   `Psi` is scaled by its largest entry, which shifts the log-likelihood by a known constant and
-  leaves the weights unchanged. Each iteration factors an `N x N` matrix.
+  leaves the weights unchanged. Each iteration factors an `N x N` matrix. Near the
+  solution that matrix can be singular to rounding although it is positive definite as written;
+  where its Cholesky factorization fails, the same factor is taken from an orthogonal reduction of
+  the matrix's square root, without forming the product (issue #308).
 - **The adaptive grid** (`nonparametric::grid`, the paper's Algorithms 1 to 3). Each cycle solves
   the fixed grid and keeps the points whose weight exceeds `condensation` times the largest. It
   solves again, and records the change in the log-likelihood from that pruning. It then adds
@@ -155,15 +158,20 @@ points (`tests/stochastic_parallel_invariance.rs`, `just stochastic-invariance-s
 ## What it refuses
 
 By name:
-- every plan the shared M-step refuses (`expectation_maximization::refuse_unsupported`, in NPAG's
-  words): occasion, group, mixture and FREM plans, censored and discrete records (issue #308),
-  held-zero effects, `omega`/`sigma` leaves reading Omega;
-- model-triggered events;
+- occasion, group, mixture and FREM plans (a mixture's classes would be a second mixing
+  distribution over the same support), held-zero effects, and a free `omega` cell read by an
+  expression (occasion effects declared as `iov_lumped` are coordinates of the support);
+- process noise, and a censored record whose likelihood defines no probability for it;
 - Omega relations;
 - a plan with no random effect;
 - a population prior: the support distribution has no parameters for it to describe;
 - a box of the wrong dimension or an empty interval;
 - more subjects than `max_subjects`.
+
+Every other record family is taken, and so are model-triggered events (issue #308): the stage reads
+the likelihood's value at each support point, and a support that does not move keeps the shared
+parameters' EM step exact where the likelihood jumps. `tests/record_family_consumers.rs` and
+`tests/model_event_stages.rs` hold each subject's reported density to the family's own.
 
 Readers of a marginal fit refuse a support distribution: diagnostics, dOFV, SIR, parameter draws,
 the score screen, derived metrics and a project transfer.

@@ -148,7 +148,7 @@ fn a_residual_effect_binding_is_refused_at_the_conditional_modes() {
             &policy,
             None,
         ),
-        "occasion_fixed_information_at_conditional_modes does not yet support a residual-effect binding",
+        "occasion_fixed_information_at_conditional_modes does not take a residual-effect binding",
     );
 
     let group_population = population_of(include_bytes!(
@@ -166,7 +166,7 @@ fn a_residual_effect_binding_is_refused_at_the_conditional_modes() {
             &policy,
             None,
         ),
-        "group_fixed_information_at_conditional_modes does not yet support a residual-effect binding",
+        "group_fixed_information_at_conditional_modes does not take a residual-effect binding",
     );
     let group_occasion = with_binding(
         include_bytes!("../../../fixtures/one_compartment_iv_bolus_group_iov.model.json"),
@@ -180,7 +180,7 @@ fn a_residual_effect_binding_is_refused_at_the_conditional_modes() {
             &policy,
             None,
         ),
-        "group_occasion_fixed_information_at_conditional_modes does not yet support a residual-effect binding",
+        "group_occasion_fixed_information_at_conditional_modes does not take a residual-effect binding",
     );
     let chain = with_binding(
         include_bytes!("../../../validation/r_cli_parity/fixtures/group_chain.model.json"),
@@ -197,7 +197,7 @@ fn a_residual_effect_binding_is_refused_at_the_conditional_modes() {
             &policy,
             None,
         ),
-        "group_chain_fixed_information_at_conditional_modes does not yet support a residual-effect binding",
+        "group_chain_fixed_information_at_conditional_modes does not take a residual-effect binding",
     );
     // Without the binding the occasion information at the modes is formed.
     let plain = plan_of(include_bytes!(

@@ -303,12 +303,6 @@ fn in_region(
     mantra_engine::reject_iov_lumped(plan, WHAT)?;
     mantra_engine::reject_frem_covariate_density(plan, WHAT)?;
     mantra_engine::reject_non_subject_residual_effect_bindings(plan, WHAT)?;
-    if !plan.model_events.is_empty() {
-        return Err(MantraError::Unsupported(format!(
-            "{WHAT}: a plan with model-triggered events is not scored here: every draw would \
-             decide the model's events again"
-        )));
-    }
     if plan.omega_held.iter().any(|group| group.zero) {
         return Err(MantraError::Unsupported(format!(
             "{WHAT}: a held-zero random effect has no density to weight a draw by"

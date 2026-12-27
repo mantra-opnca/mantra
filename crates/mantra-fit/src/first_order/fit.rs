@@ -457,6 +457,11 @@ pub fn fit_first_order_gaussian(
     validate_population_objective(OptimizerKind::FullFisherRaoTrustRegion, config)?;
     // Issue #22: the first-order laws linearize records that are independent given eta.
     mantra_engine::sde_kalman::refuse(initial, &config.population_objective.name(config))?;
+    // Before the coordinates are labelled: a joint block's covariate rows are no part of the law.
+    mantra_engine::reject_frem_covariate_density(
+        initial,
+        &config.population_objective.name(config),
+    )?;
     crate::population_prior::require_read_by(config, ENTRY_POINT)?;
     crate::model_events_support::check_model_events_fit_on(
         OptimizerKind::FullFisherRaoTrustRegion,

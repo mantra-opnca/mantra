@@ -1274,8 +1274,9 @@ pub fn reject_occasion_level_random_effects(
 ) -> Result<()> {
     if model.occasion_block.is_some() {
         return Err(MantraError::Unsupported(format!(
-            "{entry_point} does not support occasion-level random effects; use the occasion-aware \
-             evaluators in mantra_engine::occasion_execution (issue #52)"
+            "{entry_point} does not support occasion-level random effects: it holds one vector of \
+             effects over a subject's whole record, and an occasion effect changes within it; use \
+             the occasion-aware evaluators in mantra_engine::occasion_execution (issue #52)"
         )));
     }
     Ok(())
@@ -1305,7 +1306,8 @@ pub fn reject_group_level_random_effects(
 ) -> Result<()> {
     if !model.group_chain.is_empty() {
         return Err(MantraError::Unsupported(format!(
-            "{entry_point} does not support group-level random effects (issue #81 axis 1)"
+            "{entry_point} does not support group-level random effects (issue #81 axis 1): the \
+             subjects of a group share them, and it takes subjects as independent"
         )));
     }
     Ok(())
@@ -1327,7 +1329,9 @@ pub fn reject_residual_effect_bindings(
 ) -> Result<()> {
     if !model.residual_effect_bindings.is_empty() {
         return Err(MantraError::Unsupported(format!(
-            "{entry_point} does not support residual-effect random-effect bindings (issue #81 axis 3)"
+            "{entry_point} does not support residual-effect random-effect bindings (issue #81 axis \
+             3): it takes a record's variance from the prediction alone, and here a random effect \
+             scales it"
         )));
     }
     Ok(())
@@ -1421,9 +1425,8 @@ yet (issue #81 axis 3 phase 8d covers Subject/Occasion/Period only)"
 pub fn reject_iov_lumped(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
     if !model.iov_lumped.is_empty() {
         return Err(MantraError::Unsupported(format!(
-            "{entry_point} does not support iov_lumped declarations, which require per-occasion-\
-segment masked evaluation; use mantra_engine::iov_lumped::simulate_subject_with_iov_lumped \
-(issue #183 research spike)"
+            "{entry_point} does not support iov_lumped declarations (issue #183): it applies every \
+effect at every record, and a lumped occasion effect acts in its own occasion only"
         )));
     }
     Ok(())
@@ -1444,17 +1447,10 @@ pub fn reject_fixed_effects_model(model: &ExecutableModelPlan, entry_point: &str
     Ok(())
 }
 
-/// Rejects a `population_mixture`-bearing plan at a *fitting* entry point (issue #175). Point
-/// evaluation/simulation of a mixture model IS supported (`evaluate_subject_seeded`/
-/// `evaluate_population_with_predicted_seed`/`simulate_population_stochastic` marginalize over
-/// classes correctly), but no optimizer's gradient/Hessian machinery
-/// (`mantra-information`'s implicit-function-theorem closures) has been extended to differentiate
-/// the K-way `logsumexp` marginalization yet — an optimizer that silently used a single-class
-/// gradient/Hessian while `evaluate_population_with_predicted_seed`'s trust-region acceptance
-/// check compared the true mixture-marginalized objective value would not fail loudly; it would
-/// converge to a point that is not actually stationary for the real objective, which is exactly
-/// the kind of silently-wrong scientific kernel this project's invariants prohibit. Every fitting
-/// entry point must call this explicitly (issue #175 tracks the follow-up gradient/Hessian work).
+/// Rejects a `population_mixture`-bearing plan at an entry point that reads one class's
+/// conditional distribution (issue #175). The marginal optimizers differentiate the sum over the
+/// classes and the EM stages carry each class's points (issue #308); a reader that does neither
+/// would use one class's derivatives beside the whole mixture's value, and must call this.
 pub fn reject_population_mixture_for_fitting(
     model: &ExecutableModelPlan,
     entry_point: &str,
@@ -1462,10 +1458,10 @@ pub fn reject_population_mixture_for_fitting(
     reject_free_omega_sigma_reads(model, entry_point)?;
     if model.population_mixture.is_some() {
         return Err(MantraError::Unsupported(format!(
-            "{entry_point} does not yet support fitting a population_mixture model (issue #175): \
-class-marginalized gradients/Hessians are not implemented, so no optimizer can safely use this \
-plan yet — evaluate_subject_seeded/evaluate_population_with_predicted_seed/simulation already \
-support it for point evaluation, diagnostics, and simulation"
+            "{entry_point} does not fit a population_mixture model (issue #175): a subject's class \
+is a second latent variable, so its likelihood is a weighted sum over the classes, and this entry \
+point works on one class's conditional distribution and has no step for the class weights; `rtr` \
+and the other marginal optimizers fit the sum"
         )));
     }
     Ok(())
@@ -1519,13 +1515,13 @@ fn reject_unsupported_omega_sigma_reads(
             return Ok(());
         };
         return Err(MantraError::Unsupported(format!(
-            "{entry_point} does not yet differentiate {} together with {structure} (issue #97): \
+            "{entry_point} does not differentiate {} together with {structure} (issue #97): \
 only the plain single-level Laplace derivative chain carries the omega/sigma coordinates",
             reads.join(", ")
         )));
     }
     Err(MantraError::Unsupported(format!(
-        "{entry_point} does not yet differentiate through omega/sigma leaves (issue #97): {} \
+        "{entry_point} does not differentiate through omega/sigma leaves (issue #97): {} \
 is read by an expression but seeded as a constant here, so its gradient/information would omit \
 d(prediction)/d(omega, sigma). Hold the referenced parameter(s) or evaluate/simulate only",
         reads.join(", ")
@@ -1591,9 +1587,9 @@ fn reject_population_mixture_for_information_core(
 ) -> Result<()> {
     if model.population_mixture.is_some() {
         return Err(MantraError::Unsupported(format!(
-            "{entry_point} does not yet support information/Fisher computation for a \
-population_mixture model (issue #175): the class-marginalized gradient this closure needs is not \
-implemented yet"
+            "{entry_point} does not define an information for a population_mixture model (issue \
+#175): a mixture's marginal law is a weighted sum over the classes, and this information is one \
+class's; the observed Laplace Hessian covers the sum"
         )));
     }
     Ok(())
@@ -19070,7 +19066,9 @@ quality: got {:?}, expected {:?}",
         let model = mixture_fixture();
         let error =
             reject_population_mixture_for_fitting(&model, "some_fit_entry_point").unwrap_err();
-        assert!(error.to_string().contains("does not yet support fitting"));
+        assert!(error
+            .to_string()
+            .contains("does not fit a population_mixture model"));
     }
 
     #[test]

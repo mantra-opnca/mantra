@@ -142,24 +142,77 @@ fn one_occasion_per_subject_is_the_single_level_law_with_omega_plus_pi() {
 
 #[test]
 fn the_score_is_the_gradient_of_the_value_on_every_block_with_pi() {
-    let plan = compile(&serde_json::from_str(MODEL).unwrap());
-    let population = population(&serde_json::from_str(EVENTS).unwrap());
+    score_is_the_gradient(
+        &compile(&serde_json::from_str(MODEL).unwrap()),
+        &population(&serde_json::from_str(EVENTS).unwrap()),
+        1e-6,
+    );
+}
+
+/// The same with a model-triggered dose whose time an occasion effect moves (issue #308): the
+/// score carries the dose's timing derivative into every occasion's columns.
+#[test]
+fn the_score_is_the_gradient_with_model_triggered_events() {
+    let mut model: Value = serde_json::from_str(include_str!(
+        "../../../validation/model_events/fixtures/rescue.model.json"
+    ))
+    .unwrap();
+    let science = &mut model["scientific_model"];
+    science["random_effects"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+        "id": "IOV", "effects": ["KAPPA_K", "KAPPA_T"], "covariance": [[0.04, 0.0], [0.0, 0.03]],
+        "level": {"occasion": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+            "before_first_boundary": "own_occasion"}}}));
+    for (i, (eta, kappa)) in [("ETA_K", "KAPPA_K"), ("ETA_T", "KAPPA_T")]
+        .iter()
+        .enumerate()
+    {
+        let parameter = ["K", "TRES"][i];
+        science["individual_parameters"][i]["expression"] = json!({"op": "multiply", "args": [
+            {"op": "fixed", "id": parameter}, {"op": "exp", "arg": {"op": "add", "args": [
+                {"op": "random_effect", "id": eta}, {"op": "random_effect", "id": kappa}]}}]});
+    }
+    let mut events: Value = serde_json::from_str(include_str!(
+        "../../../validation/model_events/fixtures/rescue.events.json"
+    ))
+    .unwrap();
+    let records = events["records"].as_array_mut().unwrap();
+    let mut second = records[0].clone();
+    second["time"] = json!(24.0);
+    second["source_row"] = json!(8);
+    records.push(second);
+    for (i, time) in [25.0, 28.0, 33.0].iter().enumerate() {
+        let mut record = records[1].clone();
+        record["time"] = json!(time);
+        record["source_row"] = json!(9 + i);
+        records.push(record);
+    }
+    score_is_the_gradient(&compile(&model), &population(&events), 1e-4);
+}
+
+fn score_is_the_gradient(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    tolerance: f64,
+) {
     let evaluation = evaluate(
-        &plan,
-        &population,
+        plan,
+        population,
         LinearizationPoint::Zero,
         FirstOrderWant::ValueScoreFisher,
     )
     .unwrap();
     assert!(evaluation.failures.is_empty(), "{:?}", evaluation.failures);
     let pi = evaluation.layout.span(FirstOrderBlock::Pi);
-    assert_eq!(pi.len(), 1);
+    assert!(!pi.is_empty());
     assert_eq!(
         evaluation.layout.parameters[pi.start],
         "pi_log_cholesky_0_0"
     );
     let score = evaluation.score.clone().unwrap();
-    let x = coordinates(&plan);
+    let x = coordinates(plan);
     assert_eq!(score.len(), x.len());
     let h = 1e-5;
     for a in 0..x.len() {
@@ -167,10 +220,10 @@ fn the_score_is_the_gradient_of_the_value_on_every_block_with_pi() {
         up[a] += h;
         let mut down = x.clone();
         down[a] -= h;
-        let fd = (value(&at(&plan, &up), &population) - value(&at(&plan, &down), &population))
-            / (2.0 * h);
+        let fd =
+            (value(&at(plan, &up), population) - value(&at(plan, &down), population)) / (2.0 * h);
         assert!(
-            (score[a] - fd).abs() <= 1e-6 * fd.abs().max(1.0),
+            (score[a] - fd).abs() <= tolerance * fd.abs().max(1.0),
             "d/d{}: {} vs {fd}",
             evaluation.layout.parameters[a],
             score[a]

@@ -12,7 +12,7 @@
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_model::{load_model_package, ExecutableModelPlan};
 use mantra_reference::agq::fd_gradient_hessian;
-use mantra_reference::likelihood::reference_ln_gamma;
+use mantra_reference::likelihood::{reference_ln_gamma, reference_normal_cdf};
 use mantra_types::math::{exp, ln};
 use serde_json::{json, Value};
 
@@ -39,6 +39,9 @@ pub struct Case {
     pub draw: fn(&mut Stream, f64, Option<f64>, f64) -> f64,
     pub nll: fn(f64, f64, Option<f64>, f64) -> f64,
 }
+
+/// The case whose records are censored in all three directions.
+pub const CENSORED: &str = "censored_normal";
 
 const V: f64 = 10.0;
 const CL: f64 = 2.0;
@@ -304,6 +307,35 @@ pub fn cases() -> Vec<Case> {
                 -ln(count + if y == 0.0 { expit(weight) } else { 0.0 })
             },
         ),
+        // A normal record reported as below, above or between limits where it falls there.
+        library(
+            CENSORED,
+            || {
+                json!({"kind": "distribution", "family": "normal", "parameters": {
+                "mu": {"prediction": {}}, "sigma": {"residual": {"id": "EXTRA"}}}})
+            },
+            100.0,
+            80,
+            positive(0.6, 1.0),
+            |s, c, _, sigma| c + sigma * s.normal(),
+            |y, c, _, sigma| {
+                let below = |limit: f64| reference_normal_cdf((limit - c) / sigma);
+                match limits(y) {
+                    None => {
+                        let z = (y - c) / sigma;
+                        0.5 * z * z + ln(sigma) + 0.5 * ln(2.0 * std::f64::consts::PI)
+                    }
+                    Some((Some(lower), None)) => -ln(below(lower)),
+                    Some((None, Some(upper))) => -ln(reference_normal_cdf((c - upper) / sigma)),
+                    Some((Some(lower), Some(upper))) if lower > c => {
+                        -ln(reference_normal_cdf((c - lower) / sigma)
+                            - reference_normal_cdf((c - upper) / sigma))
+                    }
+                    Some((Some(lower), Some(upper))) => -ln(below(upper) - below(lower)),
+                    Some((None, None)) => unreachable!(),
+                }
+            },
+        ),
         // A binary Markov record: 1 with logit the concentration, plus `EXTRA` after a 1 (a
         // `lagged` binding adds its terms to the prediction).
         Case {
@@ -336,6 +368,17 @@ pub fn cases() -> Vec<Case> {
             )
         },
     ]
+}
+
+/// What the censored case records of a value: the value itself, or the limits it fell outside or
+/// between.
+fn limits(y: f64) -> Option<(Option<f64>, Option<f64>)> {
+    match y {
+        y if y < 2.0 => Some((Some(2.0), None)),
+        y if y > 7.5 => Some((None, Some(7.5))),
+        y if (3.0..4.5).contains(&y) => Some((Some(3.0), Some(4.5))),
+        _ => None,
+    }
 }
 
 /// `CL`, `V`, the residual parameter and the variance of `ETA_CL`.
@@ -451,8 +494,28 @@ impl Case {
             for &time in self.times {
                 let c = self.concentration(&truth, eta, time);
                 let value = (self.draw)(&mut stream, c, own.last().copied(), truth.extra);
-                records.push(json!({"subject": subject, "time": time, "order": null,
-                    "source_row": records.len(), "kind": "observation", "value": value}));
+                let mut record = json!({"subject": subject, "time": time, "order": null,
+                    "source_row": records.len()});
+                match limits(value).filter(|_| self.key == CENSORED) {
+                    None => {
+                        record["kind"] = json!("observation");
+                        record["value"] = json!(value);
+                    }
+                    Some((lower, upper)) => {
+                        record["kind"] = json!("censored_observation");
+                        record["direction"] = json!(match (lower, upper) {
+                            (Some(_), None) => "left",
+                            (None, _) => "right",
+                            (Some(_), Some(_)) => "interval",
+                        });
+                        for (key, limit) in [("lloq", lower), ("uloq", upper)] {
+                            if let Some(limit) = limit {
+                                record[key] = json!(limit);
+                            }
+                        }
+                    }
+                }
+                records.push(record);
                 own.push(value);
             }
             reference.push(own);

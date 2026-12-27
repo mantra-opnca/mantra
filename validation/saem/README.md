@@ -431,19 +431,11 @@ observation term's fourth-order pass at a Gaussian's covariance. The M-step over
 spread term: it reads each record's likelihood value (the chains' target) and its exact
 second-order pass at each draw (the surrogate), and its closed form reads the draws' moments
 alone. Those are the production record terms every Laplace evaluation reads, and a censored record
-is scored by its tail probability `-ln Phi((LLOQ - c) / sigma)` in all of them. So the refusal is
-split by consumer (`expectation_maximization::Consumer`): the M-step over draws takes what is shown
-here, and the two-stage stage takes the left-censored records too since issue #440:
-
-| records | SAEM (`saem`) | importance-sampling EM (`importance-em`) | the two-stage stage |
-|---|---|---|---|
-| left-censored, on a built-in normal residual error | taken | taken | taken (issue #440: its spread term reads the record's `-ln Phi` curvature; `docs/iterative-two-stage.md`) |
-| `poisson` | taken | taken (issue #356; refused before it, see below) | refused |
-| censored, on any other likelihood; censored aggregate records | refused: not shown | refused: not shown | refused |
-| negative binomial, Bernoulli, exponential TTE, discrete library families, mixed, observed-lag, hidden-Markov | refused: not shown, each by name | refused: not shown, each by name | refused |
-
-Each refusal names what is missing. A family whose records the draws' surrogate can score but whose
-recovery is not shown says so; it is not called unsupported.
+is scored by its tail probability `-ln Phi((LLOQ - c) / sigma)` in all of them. This section shows
+the first two record kinds the M-step over draws took, left-censored normal records and `poisson`
+counts, in SAEM and in importance-sampling EM (issue #356). Issue #440 gave the two-stage stage the
+censored records, and issue #308 gave every stage the remaining families
+(`docs/saem.md`, "Scope", names each family's evidence).
 
 Two fixtures, each simulated by hand from its truth (an LCG, Box-Muller normals and Knuth's Poisson
 sampler; `crates/mantra-fit/tests/support/record_families.rs`): a one-compartment IV bolus with an

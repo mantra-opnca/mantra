@@ -16,17 +16,19 @@ use mantra_exec::Axis;
 use mantra_information::block_evaluations::{of_population_evaluation, BlockEvaluations};
 use mantra_information::theta_parameter_names;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
-use mantra_types::{MantraError, Result, SubjectId};
+use mantra_types::{math, MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
 use super::result::{
     ImportanceEmAscent, ImportanceEmFitResult, ImportanceEmIteration, ImportanceEmStop,
 };
 use super::{ConditionalMaximizationMethod, ImportanceEmPolicy, IMPORTANCE_EM_OBJECTIVE};
+use crate::expectation_maximization::classes;
 use crate::expectation_maximization::first_order_maximization::WeightedDraw;
+use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
 use crate::expectation_maximization::{
-    LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SufficientStatistics,
-    SurrogatePoint, CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
+    LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SurrogatePoint,
+    CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
 };
 use crate::iterative_two_stage::FailedSubjectPolicy;
 use crate::run_context::FitRunContext;
@@ -51,12 +53,16 @@ struct SubjectSample {
     draws: SubjectImportanceDraws,
 }
 
+/// The proposal of an integral, before and after it is placed.
+type Placed = std::result::Result<Proposal, SubjectUpdateFailure>;
+
 /// A subject's points as the M-step reads them: whitened `z` in the iterate's basis, normalized
-/// weight, and the observation term at the iterate where it is known (a draw's), none for a
+/// weight, the mixture class the point is of, and the observation term at the iterate where it is known (a draw's), none for a
 /// carried point.
 struct WeightedPoint {
     z: Vec<f64>,
     weight: f64,
+    class: Option<usize>,
     observation: Option<f64>,
 }
 
@@ -65,14 +71,23 @@ struct WeightedPoint {
 #[derive(Clone, Serialize, Deserialize)]
 struct Carried {
     iteration: usize,
-    points: Vec<(Vec<f64>, f64)>,
+    points: Vec<(Vec<f64>, f64, Option<usize>)>,
 }
 
 /// What one M-step produced from the iterate's points.
 struct Candidate {
     plan: ExecutableModelPlan,
+    /// The closed form's shifts, by subject and then by class ([`ClosedFormUpdate::shift`]).
     shift: Vec<Vec<f64>>,
+    classes: usize,
     points: Vec<Vec<WeightedPoint>>,
+}
+
+impl Candidate {
+    /// The shift of a subject's points of `class`.
+    fn shift_of(&self, subject: usize, class: Option<usize>) -> &[f64] {
+        &self.shift[subject * self.classes + class.unwrap_or(0)]
+    }
 }
 
 struct Driver<'a> {
@@ -85,7 +100,11 @@ struct Driver<'a> {
     run: FitRunContext<'a>,
     blocks: BlockEvaluations,
     model: ExecutableModelPlan,
-    proposals: Vec<std::result::Result<Proposal, SubjectUpdateFailure>>,
+    /// The classes a subject can be of, `[None]` without a population mixture (issue #308).
+    classes: Vec<Option<usize>>,
+    /// Per subject, one after another for each of `classes`: a subject's integrals. Every list of
+    /// proposals or samples below is in this order.
+    proposals: Vec<Placed>,
     carried: Vec<Option<Carried>>,
     draws_start: usize,
     /// The placement of the next iterate's proposals: subjects placed by their mode, and those
@@ -110,7 +129,7 @@ struct DriverState {
     next_iteration: usize,
     stop: Option<ImportanceEmStop>,
     model: mantra_model::ScientificModel,
-    proposals: Vec<std::result::Result<Proposal, SubjectUpdateFailure>>,
+    proposals: Vec<Placed>,
     carried: Option<Vec<Option<Carried>>>,
     draws_start: usize,
     mode_placed: usize,
@@ -164,8 +183,8 @@ impl Driver<'_> {
         if state.proposals.len() != self.proposals.len() {
             return Err(MantraError::Validation(format!(
                 "an importance-EM checkpoint of {} subjects cannot resume a run of {}",
-                state.proposals.len(),
-                self.proposals.len()
+                state.proposals.len() / self.classes.len(),
+                self.population.subjects.len()
             )));
         }
         self.model = initial.with_model_values(state.model)?;
@@ -196,24 +215,55 @@ impl Driver<'_> {
         }
     }
 
-    /// Places the proposals of the subjects `which` selects by their conditional mode and
+    /// The population's subject behind an integral.
+    fn subject_of(&self, integral: usize) -> usize {
+        integral / self.classes.len()
+    }
+
+    /// The subjects with an integral `which` selects.
+    fn subjects_of(&self, which: &[bool]) -> Vec<SubjectId> {
+        self.population
+            .subjects
+            .iter()
+            .zip(which.chunks(self.classes.len()))
+            .filter(|(_, which)| which.iter().any(|w| *w))
+            .map(|(subject, _)| subject.subject.clone())
+            .collect()
+    }
+
+    /// Each class's plan at `model`, or `model` alone without a mixture.
+    fn plans_of(&self, model: &ExecutableModelPlan) -> Result<Vec<ExecutableModelPlan>> {
+        let plans = classes::class_plans(model)?;
+        Ok(if plans.is_empty() {
+            vec![model.clone()]
+        } else {
+            plans
+        })
+    }
+
+    /// Places the proposals of the integrals `which` selects by their conditional mode and
     /// covariance in `evaluation`, which must be at the current model.
     fn place_by_mode(&mut self, evaluation: &PopulationEvaluation, which: &[bool]) {
-        for (i, subject) in self.population.subjects.iter().enumerate() {
-            if !which[i] {
+        for u in 0..which.len() {
+            if !which[u] {
                 continue;
             }
+            let subject = &self.population.subjects[self.subject_of(u)];
             let found = evaluation
                 .subjects
                 .iter()
                 .find(|s| s.subject == subject.subject)
                 .and_then(|s| {
+                    let s = match self.classes[u % self.classes.len()] {
+                        None => s,
+                        Some(class) => &s.mixture.as_ref()?.classes.get(class)?.evaluation,
+                    };
                     Some(Proposal {
                         centre: s.eta_whitened.clone()?,
                         covariance: s.conditional_covariance_whitened.clone()?,
                     })
                 });
-            self.proposals[i] = found.ok_or_else(|| {
+            self.proposals[u] = found.ok_or_else(|| {
                 match evaluation
                     .failures
                     .iter()
@@ -234,7 +284,7 @@ impl Driver<'_> {
                 }
             });
         }
-        self.mode_placed = which.iter().filter(|w| **w).count();
+        self.mode_placed = self.subjects_of(which).len();
     }
 
     /// A production Laplace evaluation at the current model, for the proposals it places.
@@ -250,7 +300,7 @@ impl Driver<'_> {
         }
     }
 
-    /// Every subject's sample of `draws` at iterate `iteration`, from its proposal.
+    /// Every integral's sample of `draws` at iterate `iteration`, from its proposal.
     fn sample(
         &self,
         iteration: usize,
@@ -259,15 +309,25 @@ impl Driver<'_> {
         let model = &self.model;
         let whitening = subject_whitening(model)?;
         let settings = self.rules.settings(draws);
-        let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
-        let placed = mantra_exec::map(Axis::Subject, &indices, |&i| {
-            let subject = &self.population.subjects[i];
-            let proposal = self.proposals[i].as_ref().map_err(Clone::clone)?;
-            let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)
+        let plans = self.plans_of(model)?;
+        let runs: Vec<String> = match &model.population_mixture {
+            None => vec![STREAM_RUN.into()],
+            Some(mixture) => mixture
+                .classes
+                .iter()
+                .map(|class| format!("{STREAM_RUN}/class:{}", class.id.0))
+                .collect(),
+        };
+        let indices: Vec<usize> = (0..self.proposals.len()).collect();
+        let placed = mantra_exec::map(Axis::Subject, &indices, |&u| {
+            let subject = &self.population.subjects[self.subject_of(u)];
+            let proposal = self.proposals[u].as_ref().map_err(Clone::clone)?;
+            let class = u % plans.len();
+            let bound = mantra_engine::covariates::bind_subject_covariates(&plans[class], subject)
                 .map_err(|e| failure(&subject.subject, "covariate_binding", e.to_string()))?;
             let key = ImportanceKey {
                 seed: self.rules.seed,
-                run: STREAM_RUN,
+                run: &runs[class],
                 iteration,
             };
             let sampler = ProposalSampler::new(
@@ -282,10 +342,10 @@ impl Driver<'_> {
             Ok((bound, sampler))
         });
         let (mut subjects, mut samples) = (Vec::new(), Vec::new());
-        for (i, placed) in placed.iter().enumerate() {
+        for (u, placed) in placed.iter().enumerate() {
             if let Ok((bound, sampler)) = placed {
-                let plan = bound.as_ref().unwrap_or(model);
-                subjects.push((plan, &self.population.subjects[i]));
+                let plan = bound.as_ref().unwrap_or(&plans[u % plans.len()]);
+                subjects.push((plan, &self.population.subjects[self.subject_of(u)]));
                 samples.push((sampler.clone(), SubjectImportanceDraws::default()));
             }
         }
@@ -307,14 +367,19 @@ impl Driver<'_> {
     fn append(&self, samples: &[SubjectSample], extra: usize) -> Result<Vec<SubjectSample>> {
         let model = &self.model;
         let whitening = subject_whitening(model)?;
-        let population = &self.population.subjects[..samples.len()];
-        let bound = mantra_exec::try_map(Axis::Subject, population, |subject| {
-            mantra_engine::covariates::bind_subject_covariates(model, subject)
+        let plans = self.plans_of(model)?;
+        let indices: Vec<usize> = (0..samples.len()).collect();
+        let bound = mantra_exec::try_map(Axis::Subject, &indices, |&u| {
+            let subject = &self.population.subjects[self.subject_of(u)];
+            mantra_engine::covariates::bind_subject_covariates(&plans[u % plans.len()], subject)
         })?;
         let subjects: Vec<_> = bound
             .iter()
-            .zip(population)
-            .map(|(bound, subject)| (bound.as_ref().unwrap_or(model), subject))
+            .enumerate()
+            .map(|(u, bound)| {
+                let plan = bound.as_ref().unwrap_or(&plans[u % plans.len()]);
+                (plan, &self.population.subjects[self.subject_of(u)])
+            })
             .collect();
         let mut grown: Vec<_> = samples
             .iter()
@@ -328,6 +393,49 @@ impl Driver<'_> {
             .collect())
     }
 
+    /// The normalized weight of every draw of one subject's integrals, one integral after another,
+    /// or none where no draw has a weight. On a mixture an integral's draws share `P(k | y_i)`,
+    /// `w_k L_k / sum_j w_j L_j` at the estimates `L`; a class whose every draw has weight zero has
+    /// an estimate of zero.
+    fn weights_of(&self, samples: &[SubjectSample]) -> Option<Vec<Vec<f64>>> {
+        let within: Vec<Option<Vec<f64>>> = samples
+            .iter()
+            .map(|sample| sample.draws.normalized_weights())
+            .collect();
+        let log_weights = classes::log_weights(&self.model);
+        if log_weights.is_empty() {
+            return within.into_iter().collect();
+        }
+        let terms: Vec<f64> = samples
+            .iter()
+            .zip(&log_weights)
+            .map(|(sample, log_weight)| {
+                sample
+                    .draws
+                    .estimate("")
+                    .map_or(f64::NEG_INFINITY, |found| log_weight + found.log_likelihood)
+            })
+            .collect();
+        let total = math::log_sum_exp(&terms);
+        if !total.is_finite() {
+            return None;
+        }
+        Some(
+            within
+                .into_iter()
+                .zip(samples)
+                .zip(terms)
+                .map(|((within, sample), term)| {
+                    let share = math::exp(term - total);
+                    within.map_or_else(
+                        || vec![0.0; sample.draws.draws.len()],
+                        |within| within.into_iter().map(|w| share * w).collect(),
+                    )
+                })
+                .collect(),
+        )
+    }
+
     /// Each subject's weighted points at the iterate: its draws with a positive weight, or, under
     /// `carry_previous`, its last accepted points. A subject with neither is a failure.
     fn points(
@@ -336,40 +444,40 @@ impl Driver<'_> {
         whitening: &PriorWhitening,
         record: &mut ImportanceEmIteration,
     ) -> Result<Vec<Vec<WeightedPoint>>> {
-        let mut all = Vec::with_capacity(samples.len());
-        for (i, sample) in samples.iter().enumerate() {
+        let mut all = Vec::with_capacity(self.population.subjects.len());
+        for (i, samples) in samples.chunks(self.classes.len()).enumerate() {
             let subject = &self.population.subjects[i].subject;
-            if let Some(weights) = sample.draws.normalized_weights() {
-                all.push(
-                    sample
-                        .draws
-                        .draws
-                        .iter()
-                        .zip(weights)
-                        .filter(|(_, w)| *w > 0.0)
-                        .map(|(draw, weight)| WeightedPoint {
+            if let Some(weights) = self.weights_of(samples) {
+                let mut points = Vec::new();
+                for ((sample, weights), class) in samples.iter().zip(weights).zip(&self.classes) {
+                    let weighted = sample.draws.draws.iter().zip(weights);
+                    points.extend(weighted.filter(|(_, w)| *w > 0.0).map(|(draw, weight)| {
+                        WeightedPoint {
                             z: draw.z.clone(),
                             weight,
+                            class: *class,
                             observation: Some(draw.observation),
-                        })
-                        .collect(),
-                );
+                        }
+                    }));
+                }
+                all.push(points);
                 continue;
             }
-            let message = match sample.draws.estimate(subject.0.as_str()) {
-                Err(error) => error.to_string(),
-                Ok(_) => "no draw has a weight".into(),
-            };
+            let message = samples
+                .iter()
+                .find_map(|sample| sample.draws.estimate(subject.0.as_str()).err())
+                .map_or_else(|| "no draw has a weight".into(), |error| error.to_string());
             match (self.rules.failed_subject, &self.carried[i]) {
                 (FailedSubjectPolicy::CarryPrevious, Some(carried)) => {
                     record
                         .carried_subjects
                         .push((subject.clone(), carried.iteration));
                     let mut points = Vec::with_capacity(carried.points.len());
-                    for (eta, weight) in &carried.points {
+                    for (eta, weight, class) in &carried.points {
                         points.push(WeightedPoint {
                             z: whitening.coordinates(eta)?,
                             weight: *weight,
+                            class: *class,
                             observation: None,
                         });
                     }
@@ -414,41 +522,54 @@ impl Driver<'_> {
                     .collect(),
             })
             .collect();
+        let of_class: Vec<Vec<Option<usize>>> = points
+            .iter()
+            .map(|points| points.iter().map(|point| point.class).collect())
+            .collect();
         let refuse = |record: &mut ImportanceEmIteration, detail: String| {
             record.refusal = Some(detail);
             Ok(Err(ImportanceEmStop::MStepFailed))
         };
-        let closed =
-            match SufficientStatistics::accumulate(&sets, &lower, order).and_then(|stats| {
-                crate::expectation_maximization::m_step::closed_form_m_step_with_prior(
-                    &model,
-                    &stats,
-                    &self.design,
-                    order,
-                    self.run.prior.as_ref().map(|prior| &prior.bound),
-                    None,
-                )
-            }) {
-                Ok(closed) => closed,
-                Err(error) => return refuse(record, crate::result::rejection_detail(&error)),
-            };
+        let closed = match crate::expectation_maximization::frem::statistics(
+            &model,
+            self.population,
+            &sets,
+            classes::point_classes(&model, &of_class).as_ref(),
+            &lower,
+            order,
+        )
+        .and_then(|stats| {
+            crate::expectation_maximization::m_step::closed_form_m_step_with_prior(
+                &model,
+                &stats,
+                &self.design,
+                order,
+                self.run.prior.as_ref().map(|prior| &prior.bound),
+                None,
+            )
+        }) {
+            Ok(closed) => closed,
+            Err(error) => return refuse(record, crate::result::rejection_detail(&error)),
+        };
         record.population_moves = closed.moves.clone();
         // The surrogate's points: every weighted point in latent units, moved with the closed
         // form's means so that each individual parameter stays where the E-step drew it.
         let surrogate_points = || -> Vec<Vec<SurrogatePoint>> {
             points
                 .iter()
-                .zip(&closed.shift)
-                .map(|(points, shift)| {
+                .enumerate()
+                .map(|(i, points)| {
                     points
                         .iter()
                         .map(|point| {
+                            let shift = closed.shift_of(i, point.class);
                             let shifted: Vec<f64> =
                                 point.z.iter().zip(shift).map(|(z, d)| z - d).collect();
                             SurrogatePoint {
                                 eta: whitening.latent(&shifted),
                                 weight: point.weight,
                                 covariance: None,
+                                class: point.class,
                                 predictions: None,
                             }
                         })
@@ -475,13 +596,17 @@ impl Driver<'_> {
             ConditionalMaximizationMethod::FirstOrder => {
                 let draws: Vec<Vec<WeightedDraw>> = points
                     .iter()
-                    .zip(&closed.shift)
-                    .map(|(points, shift)| {
+                    .enumerate()
+                    .map(|(i, points)| {
                         points
                             .iter()
-                            .map(|point| WeightedDraw {
-                                w: point.z.iter().zip(shift).map(|(z, d)| z - d).collect(),
-                                weight: point.weight,
+                            .map(|point| {
+                                let shift = closed.shift_of(i, point.class);
+                                WeightedDraw {
+                                    w: point.z.iter().zip(shift).map(|(z, d)| z - d).collect(),
+                                    weight: point.weight,
+                                    class: point.class,
+                                }
                             })
                             .collect()
                     })
@@ -509,7 +634,25 @@ impl Driver<'_> {
             }
             Err(detail) => return refuse(record, detail),
         };
-        let candidate = match maximized.with_free_omega_factor(&closed.free_factor) {
+        // Each subject's posterior probability of each class, the total weight of its points.
+        let probabilities: Vec<Vec<f64>> = points
+            .iter()
+            .map(|points| {
+                let mut of_class = vec![0.0; classes::log_weights(&model).len()];
+                for point in points {
+                    if let Some(class) = point.class {
+                        of_class[class] += point.weight;
+                    }
+                }
+                of_class
+            })
+            .collect();
+        let candidate = match closed.with_covariance(&maximized).and_then(|candidate| {
+            classes::with_weights(
+                candidate,
+                &classes::mean_probabilities(&probabilities, order),
+            )
+        }) {
             Ok(candidate) => candidate,
             Err(error) => return refuse(record, crate::result::rejection_detail(&error)),
         };
@@ -520,6 +663,7 @@ impl Driver<'_> {
         Ok(Ok(Candidate {
             plan: candidate,
             shift: closed.shift,
+            classes: closed.classes,
             points,
         }))
     }
@@ -531,28 +675,54 @@ impl Driver<'_> {
         let old = subject_whitening(&self.model)?;
         let new = subject_whitening(&candidate.plan)?;
         let log_determinants = half_log_determinant(&old) - half_log_determinant(&new);
+        // A mixture's points read their class's plan, and each class's weight moves with the step.
+        let (plans_old, plans_new) = (self.plans_of(&self.model)?, self.plans_of(&candidate.plan)?);
+        let log_weight_changes: Vec<f64> = classes::log_weights(&candidate.plan)
+            .iter()
+            .zip(classes::log_weights(&self.model))
+            .map(|(new, old)| new - old)
+            .collect();
         let solver = self.policy.generic_ode_solver;
         let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
         let terms = mantra_exec::map(Axis::Subject, &indices, |&i| {
             let subject = &self.population.subjects[i];
             let id = subject.subject.0.as_str();
-            let bind = |plan: &ExecutableModelPlan| {
-                mantra_engine::covariates::bind_subject_covariates(plan, subject)
+            let bind = |plans: &[ExecutableModelPlan]| {
+                plans
+                    .iter()
+                    .map(|plan| {
+                        mantra_engine::covariates::bind_subject_covariates(plan, subject)
+                            .map(|bound| bound.unwrap_or_else(|| plan.clone()))
+                            .map_err(|e| format!("subject {id}: {e}"))
+                    })
+                    .collect::<std::result::Result<Vec<_>, String>>()
+            };
+            let (bound_old, bound_new) = (bind(&plans_old)?, bind(&plans_new)?);
+            // Each plan and the subject are the same at every point (issue #425).
+            let values = |plans| {
+                std::iter::Iterator::map(<[ExecutableModelPlan]>::iter(plans), |plan| {
+                    mantra_engine::kernel_program::SubjectValue::of_bound_plan(
+                        plan, subject, solver,
+                    )
+                })
+                .collect::<Vec<_>>()
+            };
+            // A FREM subject's observed covariates are data beside its records (issue #308).
+            let covariates = |plan: &ExecutableModelPlan| {
+                plan.frem_subject_term()
                     .map_err(|e| format!("subject {id}: {e}"))
             };
-            let bound_old = bind(&self.model)?;
-            let at_old = bound_old.as_ref().unwrap_or(&self.model);
-            let bound_new = bind(&candidate.plan)?;
-            let at_new = bound_new.as_ref().unwrap_or(&candidate.plan);
-            // Each plan and the subject are the same at every point (issue #425).
-            let value = |plan| {
-                mantra_engine::kernel_program::SubjectValue::of_bound_plan(plan, subject, solver)
-            };
-            let (mut at_old, mut at_new) = (value(at_old), value(at_new));
+            let (frem_old, frem_new) = (covariates(&bound_old[0])?, covariates(&bound_new[0])?);
+            let (mut at_old, mut at_new) = (values(&bound_old), values(&bound_new));
             let observation = |plan: &mut mantra_engine::kernel_program::SubjectValue<'_>,
+                               frem: &Option<mantra_model::frem::FremSubjectTerm>,
                                eta: &[f64],
+                               z: &[f64],
                                which: &str| {
-                match plan.observation_nll(eta) {
+                let value = plan
+                    .observation_nll(eta)
+                    .map(|value| value + frem.as_ref().map_or(0.0, |term| term.value(z)));
+                match value {
                     Ok(value) if value.is_finite() => Ok(value),
                     Ok(value) => Err(format!(
                         "subject {id}'s point has the observation term {value} at the {which}"
@@ -560,21 +730,30 @@ impl Driver<'_> {
                     Err(error) => Err(format!("subject {id}'s point at the {which}: {error}")),
                 }
             };
-            let shift = &candidate.shift[i];
             let mut changes = Vec::with_capacity(candidate.points[i].len());
             for point in &candidate.points[i] {
+                let class = point.class.unwrap_or(0);
                 let observation_old = match point.observation {
                     Some(value) => value,
-                    None => observation(&mut at_old, &old.latent(&point.z), "iterate")?,
+                    None => observation(
+                        &mut at_old[class],
+                        &frem_old,
+                        &old.latent(&point.z),
+                        &point.z,
+                        "iterate",
+                    )?,
                 };
+                let shift = candidate.shift_of(i, point.class);
                 let shifted: Vec<f64> = point.z.iter().zip(shift).map(|(z, d)| z - d).collect();
                 let eta_new = old.latent(&shifted);
                 let z_new = new.coordinates(&eta_new).map_err(|e| e.to_string())?;
-                let observation_new = observation(&mut at_new, &eta_new, "candidate")?;
+                let observation_new =
+                    observation(&mut at_new[class], &frem_new, &eta_new, &z_new, "candidate")?;
                 changes.push(
                     (observation_old - observation_new)
                         + 0.5 * (squared_norm(&point.z) - squared_norm(&z_new))
-                        + log_determinants,
+                        + log_determinants
+                        + point.class.map_or(0.0, |class| log_weight_changes[class]),
                 );
             }
             let mean: f64 = candidate.points[i]
@@ -606,9 +785,9 @@ impl Driver<'_> {
         Ok(Ok((change.finish() + prior, variance.finish().sqrt())))
     }
 
-    /// The moment-adapted proposals at the candidate: each subject's weighted mean and covariance
+    /// The moment-adapted proposals at the candidate: each integral's weighted mean and covariance
     /// of its draws, moved with the M-step's means and re-expressed in the candidate's basis.
-    /// `None` for a subject below the refresh floor or whose covariance has no factor.
+    /// `None` for one below the refresh floor or whose covariance has no factor.
     fn moment_proposals(
         &self,
         samples: &[SubjectSample],
@@ -641,6 +820,7 @@ impl Driver<'_> {
                 proposals.push(None);
                 continue;
             }
+            // The integrals are in the shifts' own order: by subject, then by class.
             let shift = &candidate.shift[i];
             let moved: Vec<(Vec<f64>, f64)> = sample
                 .draws
@@ -704,11 +884,20 @@ impl Driver<'_> {
             refusal: None,
         };
         let mut draws = self.draws_start;
-        let mut samples = Vec::with_capacity(self.population.subjects.len());
+        let mut samples = Vec::with_capacity(self.proposals.len());
         for outcome in self.sample(iteration, draws)? {
             match outcome {
                 Ok(sample) => samples.push(sample),
-                Err(failure) => record.failed_subjects.push(failure),
+                // A subject is named once, whichever of its integrals has no proposal.
+                Err(failure) => {
+                    let named = &record.failed_subjects;
+                    if named
+                        .last()
+                        .is_none_or(|last| last.subject != failure.subject)
+                    {
+                        record.failed_subjects.push(failure);
+                    }
+                }
             }
         }
         if !record.failed_subjects.is_empty() {
@@ -731,11 +920,11 @@ impl Driver<'_> {
             record.zero_weight_draws = samples.iter().map(|s| s.draws.zero_weight_draws).sum();
             record.failed_draws = samples.iter().map(|s| s.draws.failed_draws).sum();
             record.smallest_effective_sample_size = samples
-                .iter()
-                .map(|s| {
-                    s.draws
-                        .normalized_weights()
-                        .map_or(0.0, |w| 1.0 / w.iter().map(|w| w * w).sum::<f64>())
+                .chunks(self.classes.len())
+                .map(|samples| {
+                    self.weights_of(samples).map_or(0.0, |w| {
+                        1.0 / w.iter().flatten().map(|w| w * w).sum::<f64>()
+                    })
                 })
                 .fold(f64::INFINITY, f64::min);
             record.failed_subjects.clear();
@@ -840,15 +1029,15 @@ impl Driver<'_> {
             {
                 continue;
             }
-            let shift = &candidate.shift[i];
             self.carried[i] = Some(Carried {
                 iteration,
                 points: points
                     .iter()
                     .map(|point| {
+                        let shift = candidate.shift_of(i, point.class);
                         let shifted: Vec<f64> =
                             point.z.iter().zip(shift).map(|(z, d)| z - d).collect();
-                        (whitening.latent(&shifted), point.weight)
+                        (whitening.latent(&shifted), point.weight, point.class)
                     })
                     .collect(),
             });
@@ -870,7 +1059,7 @@ impl Driver<'_> {
         self.trace.push(record);
 
         // The next iterate's proposals.
-        let n = self.population.subjects.len();
+        let n = self.proposals.len();
         let which: Vec<bool> = match &moments {
             None => vec![true; n],
             Some(moments) => moments.iter().map(Option::is_none).collect(),
@@ -901,14 +1090,7 @@ impl Driver<'_> {
                 .proposal_policy
                 .refreshes_every_subject(iteration + 1)
             {
-                self.refreshed = self
-                    .population
-                    .subjects
-                    .iter()
-                    .zip(&which)
-                    .filter(|(_, w)| **w)
-                    .map(|(s, _)| s.subject.clone())
-                    .collect();
+                self.refreshed = self.subjects_of(&which);
             }
         }
         Ok(stationary.then_some(ImportanceEmStop::Stationary))
@@ -931,6 +1113,16 @@ pub fn fit_importance_em(
         config,
         ENTRY_POINT,
     )?;
+    // Issue #308: a plan with occasion effects runs in its single-level form.
+    let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
+        let mut result = fit_importance_em(&form.plan, &form.population, policy, config)?;
+        result.model = form.restored(&result.model)?;
+        result.final_evaluation.model = form.restored(&result.final_evaluation.model)?;
+        result.final_evaluation.single_level_form = Some(form.note());
+        result.single_level_form = Some(form.note());
+        return Ok(result);
+    }
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         fit_in_region(initial, population, policy, config)
     })?
@@ -963,19 +1155,21 @@ fn fit_in_region(
     stage_policy.retain_conditional_covariance = true;
     stage_policy.capture_subject_failures = true;
     stage_policy.retry_captured_subjects = true;
-    let design = MuDesign::new(
+    let design = MuDesign::of_plan(
         initial,
         population
             .subjects
             .iter()
             .map(mantra_engine::covariates::resolve_subject_covariates)
             .collect(),
-    );
+    )?;
     let run = FitRunContext::start(initial, population, &stage_policy, config)?;
     let mut blocks = BlockEvaluations::default();
     blocks.record(of_population_evaluation(&run.evaluation));
     let start = run.evaluation.clone();
     let n = population.subjects.len();
+    let classes = classes::class_indices(initial);
+    let integrals = n * classes.len();
     let mut driver = Driver {
         population,
         policy: &stage_policy,
@@ -986,15 +1180,16 @@ fn fit_in_region(
         run,
         blocks,
         model: initial.clone(),
-        proposals: (0..n)
-            .map(|i| {
+        proposals: (0..integrals)
+            .map(|u| {
                 Err(failure(
-                    &population.subjects[i].subject,
+                    &population.subjects[u / classes.len()].subject,
                     "proposal",
                     "not placed".into(),
                 ))
             })
             .collect(),
+        classes,
         carried: vec![None; n],
         draws_start: rules.draws,
         mode_placed: 0,
@@ -1018,7 +1213,7 @@ fn fit_in_region(
             stop = state.stop;
             driver.restore(initial, state)?;
         }
-        None => driver.place_by_mode(&start, &vec![true; n]),
+        None => driver.place_by_mode(&start, &vec![true; integrals]),
     }
     if stop.is_none() {
         // A resumed run counts what is left of its budget.
@@ -1062,13 +1257,9 @@ fn fit_in_region(
     let evaluation = run.evaluation.clone();
     let mut failures = Vec::new();
     let mut seed_subjects = Vec::new();
-    for subject in &population.subjects {
-        match evaluation
-            .subjects
-            .iter()
-            .find(|s| s.subject == subject.subject)
-            .and_then(|s| s.eta_whitened.clone())
-        {
+    let modes = classes::whitened_modes(&evaluation, population);
+    for (subject, mode) in population.subjects.iter().zip(modes) {
+        match mode {
             Some(z) => seed_subjects.push((subject.subject.clone(), z)),
             None => failures.push(
                 match evaluation
@@ -1139,7 +1330,8 @@ fn fit_in_region(
         &mut boundary_diagnostics,
     );
     let latent_seed =
-        finite_accepted_point.then(|| crate::iterative_two_stage::IterativeTwoStageLatentSeed {
+        // A mixture has one mode per class, and a seed holds one per subject.
+        (finite_accepted_point && model.population_mixture.is_none()).then(|| crate::iterative_two_stage::IterativeTwoStageLatentSeed {
             effects: model.eta_ids.iter().map(|id| id.0.clone()).collect(),
             covariance_factor: model
                 .omega_lower()
@@ -1148,6 +1340,7 @@ fn fit_in_region(
             subjects: seed_subjects,
         });
     Ok(ImportanceEmFitResult {
+        single_level_form: None,
         objective_name: IMPORTANCE_EM_OBJECTIVE.into(),
         evaluator: final_evaluation.objective_name.clone(),
         surrogate: CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE.into(),

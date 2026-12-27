@@ -220,3 +220,91 @@ fn an_additive_effect_on_a_positive_parameter_is_not_on_its_chart() {
         }
     );
 }
+
+/// Two classes with their own typical clearance, on the fixture `document` after `edit`.
+fn two_classes(edit: impl Fn(&mut Value)) -> Vec<mantra_model::mu_reference::MuReferenceAnalysis> {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../validation/population_mixture/fixtures/two_class_recovery.model.json"
+    );
+    let mut document: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    edit(&mut document["scientific_model"]);
+    let plan = compile(&document);
+    mantra_model::mu_reference::by_mixture_class(&plan.model).unwrap()
+}
+
+/// Issue #308: `CL = select(class, CL_SLOW, CL_FAST) * exp(eta)` is mu-referenced within each
+/// class, to that class's own typical value; the whole-model analysis has neither.
+#[test]
+fn a_typical_value_of_one_mixture_class_is_referenced_in_that_class() {
+    let classes = two_classes(|_| {});
+    let populations = |k: usize| -> Vec<String> {
+        let referenced = classes[k].referenced.iter();
+        referenced.map(|r| r.population.0.clone()).collect()
+    };
+    assert_eq!(classes.len(), 2);
+    assert_eq!(populations(0), ["CL_SLOW", "V", "Ka"]);
+    assert_eq!(populations(1), ["CL_FAST", "V", "Ka"]);
+    for class in &classes {
+        assert!(class.not_referenced.is_empty(), "{class:?}");
+        assert_eq!(class.referenced[0].effect, id("ETA_CL"));
+        assert_eq!(class.referenced[0].chart, MuChart::Log);
+    }
+    // No mixture, no classes.
+    let plain = compile(&fixture("one_compartment_oral.model.json"));
+    let none = mantra_model::mu_reference::by_mixture_class(&plain.model).unwrap();
+    assert!(none.is_empty());
+}
+
+/// A value the other class reads outside its own mu-reference is moved by no closed form in either:
+/// `CL = select(class, CL_SLOW * exp(eta), CL_SLOW + CL_FAST * exp(eta))`.
+#[test]
+fn a_typical_value_another_class_reads_otherwise_is_referenced_in_neither() {
+    let classes = two_classes(|model| {
+        let exp = json!({"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}});
+        let fixed = |id: &str| json!({"op": "fixed", "id": id});
+        model["individual_parameters"][0]["expression"] = json!({
+            "op": "mixture_condition", "mixture": "COHORT", "equal_to": "SLOW",
+            "then": {"op": "multiply", "args": [fixed("CL_SLOW"), exp.clone()]},
+            "otherwise": {"op": "add", "args": [fixed("CL_SLOW"),
+                {"op": "multiply", "args": [fixed("CL_FAST"), exp]}]}});
+    });
+    for class in &classes {
+        assert!(class.of_population(&id("CL_SLOW")).is_none(), "{class:?}");
+        assert!(class.of_population(&id("V")).is_some());
+    }
+    let reasons: Vec<_> = classes[0]
+        .not_referenced
+        .iter()
+        .map(|n| &n.reason)
+        .collect();
+    assert!(
+        matches!(reasons[..], [NotMuReferencedReason::PopulationReadElsewhere { population }]
+            if *population == id("CL_SLOW")),
+        "{reasons:?}"
+    );
+}
+
+/// A sum chosen inside a sum is part of it, and a covariate term of one class alone is that
+/// class's.
+#[test]
+fn a_covariate_term_of_one_class_is_that_classs() {
+    let classes = two_classes(|model| {
+        let fixed = |id: &str| json!({"op": "fixed", "id": id});
+        let parameters = model["parameters"].as_array_mut().unwrap();
+        parameters.push(json!({"id": "BETA", "value": 0.1, "unit": {"symbol": "1"},
+            "domain": "real", "role": "structural"}));
+        model["individual_parameters"][0]["expression"] = json!({"op": "multiply", "args": [
+            {"op": "mixture_condition", "mixture": "COHORT", "equal_to": "SLOW",
+             "then": fixed("CL_SLOW"), "otherwise": fixed("CL_FAST")},
+            {"op": "exp", "arg": {"op": "add", "args": [
+                {"op": "random_effect", "id": "ETA_CL"},
+                {"op": "mixture_condition", "mixture": "COHORT", "equal_to": "FAST",
+                 "then": {"op": "multiply", "args": [fixed("BETA"), {"op": "covariate", "id": "X"}]},
+                 "otherwise": {"op": "constant", "value": 0.0}}]}}]});
+    });
+    assert!(classes[0].referenced[0].covariate_terms.is_empty());
+    let terms = &classes[1].referenced[0].covariate_terms;
+    assert_eq!(terms.len(), 1, "{classes:?}");
+    assert_eq!(terms[0].coefficient, id("BETA"));
+}

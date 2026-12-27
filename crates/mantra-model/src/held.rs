@@ -1588,8 +1588,8 @@ impl ExecutableModelPlan {
             return Ok(());
         }
         Err(MantraError::Unsupported(format!(
-            "{context} does not yet support a held-zero (deterministic) Omega group; only the \
-             per-subject conditional-mode search does (issue #199)"
+            "{context} does not take a held-zero (deterministic) Omega group (issue #199): its variance is zero, so it has no \
+             prior density to factor or whiten here; a model without the effect is the same law"
         )))
     }
 
@@ -1600,7 +1600,8 @@ impl ExecutableModelPlan {
             return Ok(());
         }
         Err(MantraError::Unsupported(format!(
-            "{context} does not yet support a held-zero (deterministic) Pi group (issue #325)"
+            "{context} does not take a held-zero (deterministic) Pi group (issue #325): its variance is zero, so it has no \
+             prior density to factor or whiten here; a model without the effect is the same law"
         )))
     }
 
@@ -1610,7 +1611,8 @@ impl ExecutableModelPlan {
             return Ok(());
         }
         Err(MantraError::Unsupported(format!(
-            "{context} does not yet support a held-zero (deterministic) Rho group (issue #325)"
+            "{context} does not take a held-zero (deterministic) Rho group (issue #325): its variance is zero, so it has no \
+             prior density to factor or whiten here; a model without the effect is the same law"
         )))
     }
 
@@ -1624,7 +1626,8 @@ impl ExecutableModelPlan {
             return Ok(());
         }
         Err(MantraError::Unsupported(format!(
-            "{context} does not yet support a held-zero (deterministic) group-level group (issue #325)"
+            "{context} does not take a held-zero (deterministic) group-level group (issue #325): its variance is zero, so it has no \
+             prior density to factor or whiten here; a model without the effect is the same law"
         )))
     }
 

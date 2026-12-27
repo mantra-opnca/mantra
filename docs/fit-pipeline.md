@@ -22,10 +22,10 @@ before any stage runs (`PipelineRequest::validate_for`):
 | marginal (any other optimizer) | yes | refused | refused |
 | `FirstOrderGaussianContinuous` / `full-fisher-rao-trust-region` | yes | yes: every kappa linearized at zero (`docs/first-order-recovery.md`) | refused: the law couples a group's subjects |
 | `FirstOrderConditionalGaussianContinuous`, `PriorMomentGaussianContinuous` | yes | refused | refused |
-| `IterativeTwoStageGaussian` / `iterative-two-stage` | yes | refused | refused |
-| `StochasticApproximationEm` / `saem` (issue #54, `docs/saem.md`) | yes | refused | refused |
-| `ImportanceSamplingContinuous` / `importance-sampling` (issue #54: an evaluation at its source's estimates, never authoritative) | yes | refused | refused |
-| `ImportanceSamplingEm` / `importance-em` (issue #304, `docs/importance-em.md`: Monte Carlo EM scored by an importance estimate, never authoritative) | yes | refused | refused |
+| `IterativeTwoStageGaussian` / `iterative-two-stage` | yes | yes, in the single-level form (issue #308, `docs/saem.md` "Scope") | refused: a group's subjects are not independent |
+| `StochasticApproximationEm` / `saem` (issue #54, `docs/saem.md`) | yes | yes, in the single-level form (issue #308, `docs/saem.md` "Scope") | refused: a group's subjects are not independent |
+| `ImportanceSamplingContinuous` / `importance-sampling` (issue #54: an evaluation at its source's estimates, never authoritative) | yes | yes, in the single-level form (issue #308, `docs/saem.md` "Scope") | refused: a group's subjects are not independent |
+| `ImportanceSamplingEm` / `importance-em` (issue #304, `docs/importance-em.md`: Monte Carlo EM scored by an importance estimate, never authoritative) | yes | yes, in the single-level form (issue #308, `docs/saem.md` "Scope") | refused: a group's subjects are not independent |
 | `BayesianJointContinuous` / `nuts`, `metropolis-gibbs` (issue #304, `docs/posterior-sampling.md`: a posterior sample, never converged or authoritative; hands on its start or a declared posterior summary) | yes | refused | refused |
 | `DiscreteMixingContinuous` / `npag` (issue #304, `docs/nonparametric.md`: a support distribution, never converged or authoritative; hands on the package at its shared parameters, Omega untouched) | yes | refused | refused |
 
@@ -35,9 +35,9 @@ The decisions, taken under issue #315:
   covariance is block-diagonal in the subject (`V = J blockdiag(Omega, Pi x K, Rho x M) J^T + R`).
   A group level would make the group the unit of the law, with a covariance over every record of
   the group; that is not built.
-- The iterative two-stage stage stays single-level (`docs/iterative-two-stage.md`): its E-step reads
-  the single-level Laplace term's conditional covariance, which the structured evaluators do not
-  expose, and its M-step has no Pi or group-covariance update.
+- Issue #315 kept the iterative two-stage stage single-level. Since issue #308 it and the three
+  sampling stages take an occasion-level plan by running on its single-level form, an effect per
+  occasion with one shared covariance (`docs/saem.md` "Scope").
 - The conditional and prior-moment laws are single-level research objectives (issue #222).
 
 A marginal stage on a structured plan is that structure's trust-region fitter (`mantra_fit::fit_any`);

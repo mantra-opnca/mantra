@@ -180,16 +180,17 @@ numbers. `dQ` is maximized on the sample it is evaluated on, so it is biased up.
 
 ## Scope
 
-Single-level plans, refused in the shared M-step's words
-(`expectation_maximization::refuse_unsupported_for`, consumer `DrawMStep(Importance)`): mixtures,
-occasion and group effects, `iov_lumped`, FREM, residual-effect bindings, free omega/sigma reads,
-observed-lag likelihoods, scaled charts and held-zero effects. A plan with model-triggered events is
-refused too: the stage is not verified with them.
-
-Its records are decided for the M-step over draws (issue #355, `docs/saem.md` "Scope"). It takes
-left-censored records on a built-in normal residual error and `poisson` likelihoods, each recovered
-against an independent quadrature of the exact marginal likelihood (`validation/saem/README.md`
-section 7). Every other censored or discrete record family is refused as SAEM refuses it.
+Plans whose subjects are independent: single-level ones, and since issue #308 ones with occasion
+effects, `iov_lumped`, FREM blocks of continuous covariates and population mixtures, each as SAEM
+takes it (`docs/saem.md` "Scope"). On a mixture both importance stages sample one integral per class
+a subject can be in, each at that class's own mode, and sum them under the class weights,
+$L_i = \sum_k w_k L_{ik}$. The EM stage's points carry each class's share, and its ascent test
+includes the class weights' own change. The evaluation-only stage reports each class's share, and
+also takes ordinal and categorical FREM covariates and classes with their own covariances. Refused in the
+shared M-step's words (`expectation_maximization::refuse_unsupported_for`, consumer `DrawMStep`):
+a mixture class with a covariance of its own, group effects, residual-effect bindings above the subject level, free `omega` cell reads,
+scaled charts and held-zero effects. Its records and model-triggered events are SAEM's too (`docs/saem.md`, "Scope");
+the evaluation takes events on any plan, because it reads values alone.
 
 It refused `poisson` until issue #356. A draw far in the Student's t tail keeps a positive weight,
 and there a count's rate can be below `1e-154`. The record's curvature in its rate, `y / lambda^2`,
@@ -205,7 +206,6 @@ count fixture all three seeds now recover the exact estimate and end `stationary
 underflows to zero in the kinetics, a failure of the value that no change of unit reaches, is
 scored in log space since issue #357 (`docs/log-space-predictions.md`). Before that, two seeds
 ended at `draw_budget`, because their late iterates kept failing such draws.
-Structured plans and the other model types are issue #308's.
 
 ## Resuming
 

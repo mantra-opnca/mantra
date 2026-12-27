@@ -134,9 +134,9 @@ pub use group_uncertainty::{
     GROUP_PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
 };
 pub use importance::{
-    evaluate_importance_sampling, ImportanceDiagnosticsRequest, ImportanceDiagnosticsSummary,
-    ImportanceEvaluationResult, ImportanceSamplingPolicy, ImportanceSubject,
-    ImportanceSubjectDiagnostics, ProbeOutcome, ProbeSummary, TailProbe,
+    evaluate_importance_sampling, ImportanceClassEstimate, ImportanceDiagnosticsRequest,
+    ImportanceDiagnosticsSummary, ImportanceEvaluationResult, ImportanceSamplingPolicy,
+    ImportanceSubject, ImportanceSubjectDiagnostics, ProbeOutcome, ProbeSummary, TailProbe,
     IMPORTANCE_SAMPLING_OBJECTIVE,
 };
 pub use importance_em::{

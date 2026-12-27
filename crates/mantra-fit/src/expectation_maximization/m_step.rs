@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_engine::solve_cholesky_forward_substitution;
 use mantra_exec::reduce::Accumulator;
+use mantra_model::mu_reference::{MuChart, MuReferenceAnalysis};
 use mantra_model::{cholesky, ExecutableModelPlan, SemanticId};
 use mantra_types::{MantraError, ReductionOrder, Result};
 use schemars::JsonSchema;
@@ -40,8 +41,11 @@ pub struct ClosedFormUpdate {
     pub base: ExecutableModelPlan,
     /// Each subject's whitened shift of its points (in the statistics' basis), in the statistics'
     /// subject order: the effects move as `z -> z - shift_i` so that every individual parameter
-    /// stays where the E-step found it.
+    /// stays where the E-step found it. Under a population mixture each subject has one shift per
+    /// class, together and in the classes' order (issue #308; [`Self::shift_of`]).
     pub shift: Vec<Vec<f64>>,
+    /// How many shifts each subject has: the mixture's classes, or one.
+    pub classes: usize,
     pub moves: Vec<PopulationMove>,
     /// The positions, among Omega's free effects, of the whitened coordinates no draw had moved
     /// and that took the caller's declared share of their variance (`unmoved_share`).
@@ -51,6 +55,27 @@ pub struct ClosedFormUpdate {
     pub values: Vec<(SemanticId, f64)>,
     /// The new free factor of Omega.
     pub free_factor: Vec<Vec<f64>>,
+    /// A FREM plan's new covariate means and covariate rows of the joint factor (issue #308).
+    pub frem: Option<super::frem::FremUpdate>,
+}
+
+impl ClosedFormUpdate {
+    /// The shift of a subject's points of `class` (none without a population mixture).
+    pub(crate) fn shift_of(&self, subject: usize, class: Option<usize>) -> &[f64] {
+        &self.shift[subject * self.classes + class.unwrap_or(0)]
+    }
+
+    /// `plan` with the new covariance: Omega's free factor, and a FREM plan's covariate block.
+    pub(crate) fn with_covariance(
+        &self,
+        plan: &ExecutableModelPlan,
+    ) -> Result<ExecutableModelPlan> {
+        let moved = plan.with_free_omega_factor(&self.free_factor)?;
+        match &self.frem {
+            Some(frem) => frem.apply_to(&moved),
+            None => Ok(moved),
+        }
+    }
 }
 
 fn product_lower(left: &[Vec<f64>], right: &[Vec<f64>]) -> Vec<Vec<f64>> {
@@ -92,11 +117,19 @@ definite"
 }
 
 /// The mu-referenced effects the closed form moves: free, not a replica, population not held.
-fn mu_referenced_effects(
+pub(crate) fn mu_referenced_effects(
     plan: &ExecutableModelPlan,
 ) -> Vec<(usize, &mantra_model::mu_reference::MuReference)> {
+    moved_effects(plan, &plan.mu_reference)
+}
+
+/// Those of `analysis`, the plan's own or one mixture class's.
+pub(crate) fn moved_effects<'a>(
+    plan: &ExecutableModelPlan,
+    analysis: &'a MuReferenceAnalysis,
+) -> Vec<(usize, &'a mantra_model::mu_reference::MuReference)> {
     let free = plan.omega_free_indices();
-    plan.mu_reference
+    analysis
         .referenced
         .iter()
         .filter(|r| !plan.held_fixed_parameter_ids.contains(&r.population))
@@ -119,10 +152,45 @@ pub struct MuDesign {
     pub regressed: BTreeSet<SemanticId>,
     /// The coefficients left to the surrogate, each with why.
     pub not_regressed: Vec<(SemanticId, String)>,
+    /// Each mixture class's mu-references, in the classes' order; empty without a population
+    /// mixture (issue #308, [`mantra_model::mu_reference::by_mixture_class`]).
+    pub by_class: Vec<MuReferenceAnalysis>,
 }
 
 impl MuDesign {
     pub fn new(plan: &ExecutableModelPlan, covariates: Vec<BTreeMap<SemanticId, f64>>) -> Self {
+        Self::with_classes(plan, covariates, Vec::new())
+    }
+
+    /// The design of a plan that may have a population mixture: each class's own mu-references
+    /// join one regression, whose units are then the subjects in each class (issue #308).
+    pub fn of_plan(
+        plan: &ExecutableModelPlan,
+        covariates: Vec<BTreeMap<SemanticId, f64>>,
+    ) -> Result<Self> {
+        let by_class = mantra_model::mu_reference::by_mixture_class(&plan.model)?;
+        Ok(Self::with_classes(plan, covariates, by_class))
+    }
+
+    /// The regression's units per subject: the mixture's classes, or one.
+    pub(crate) fn classes(&self) -> usize {
+        self.by_class.len().max(1)
+    }
+
+    /// The mu-reference analyses the closed form reads, one per class.
+    fn analyses<'a>(&'a self, plan: &'a ExecutableModelPlan) -> Vec<&'a MuReferenceAnalysis> {
+        if self.by_class.is_empty() {
+            vec![&plan.mu_reference]
+        } else {
+            self.by_class.iter().collect()
+        }
+    }
+
+    fn with_classes(
+        plan: &ExecutableModelPlan,
+        covariates: Vec<BTreeMap<SemanticId, f64>>,
+        by_class: Vec<MuReferenceAnalysis>,
+    ) -> Self {
         let series: BTreeSet<&SemanticId> = plan
             .series_backed_covariates
             .keys()
@@ -130,7 +198,12 @@ impl MuDesign {
             .collect();
         let mut regressed = BTreeSet::new();
         let mut not_regressed = Vec::new();
-        for (_, reference) in mu_referenced_effects(plan) {
+        let analyses = if by_class.is_empty() {
+            std::slice::from_ref(&plan.mu_reference)
+        } else {
+            &by_class[..]
+        };
+        for (_, reference) in analyses.iter().flat_map(|a| moved_effects(plan, a)) {
             for term in &reference.covariate_terms {
                 let coefficient = &term.coefficient;
                 let domain = plan
@@ -169,10 +242,15 @@ impl MuDesign {
                 }
             }
         }
+        // A coefficient one class's term leaves to the surrogate is left there by every class.
+        for (coefficient, _) in &not_regressed {
+            regressed.remove(coefficient);
+        }
         Self {
             covariates,
             regressed,
             not_regressed,
+            by_class,
         }
     }
 }
@@ -182,7 +260,13 @@ pub(crate) struct Column {
     pub(crate) effect: usize,
     pub(crate) coefficient: SemanticId,
     pub(crate) intercept: bool,
-    /// The regressor per subject (one for an intercept).
+    /// The FREM covariate whose mean this is, where it is one: `effect` is then the covariate's
+    /// position in the joint block.
+    pub(crate) covariate_mean: Option<usize>,
+    /// An intercept's mu-reference chart.
+    chart: Option<MuChart>,
+    /// The regressor per subject (one for an intercept); under a population mixture per subject
+    /// and class, zero in a class that does not read the coefficient.
     pub(crate) values: Vec<f64>,
 }
 
@@ -207,23 +291,44 @@ impl MeanRegression {
     }
 
     /// The regression at `plan` under `design`, with `basis` the factor `L` the first moments
-    /// `subject_first` are whitened by, summed over subjects under `order`.
+    /// `subject_first` are whitened by, summed over subjects under `order`. Under a population
+    /// mixture a unit is a subject in one class: `weights` holds its posterior probability, which
+    /// `subject_first` already carries; it is empty where every unit is a whole subject.
     pub(crate) fn new(
         plan: &ExecutableModelPlan,
         design: &MuDesign,
         basis: &[Vec<f64>],
         subject_first: &[Vec<f64>],
+        weights: &[f64],
         order: ReductionOrder,
     ) -> Result<Self> {
         let q = basis.len();
-        let moved = mu_referenced_effects(plan);
-        let columns = mean_columns(plan, design)?;
-        let directions: BTreeMap<usize, Vec<f64>> = moved
+        let mut columns = mean_columns(plan, design)?;
+        // Over a FREM plan's joint block, each free covariate mean is one more intercept.
+        if let Some(block) = plan
+            .frem()
+            .filter(|block| q == block.response_dimension + block.dimension())
+        {
+            columns.extend(block.free_means().into_iter().map(|k| Column {
+                effect: block.response_dimension + k,
+                coefficient: block.covariates[k].mean.clone(),
+                intercept: true,
+                covariate_mean: Some(k),
+                chart: None,
+                values: vec![1.0; subject_first.len()],
+            }));
+        }
+        let moved: BTreeSet<usize> = mu_referenced_effects(plan)
             .iter()
-            .map(|(index, _)| {
+            .map(|(index, _)| *index)
+            .chain(columns.iter().map(|column| column.effect))
+            .collect();
+        let directions: BTreeMap<usize, Vec<f64>> = moved
+            .into_iter()
+            .map(|index| {
                 let mut unit = vec![0.0; q];
-                unit[*index] = 1.0;
-                Ok((*index, solve_cholesky_forward_substitution(basis, &unit)?))
+                unit[index] = 1.0;
+                Ok((index, solve_cholesky_forward_substitution(basis, &unit)?))
             })
             .collect::<Result<_>>()?;
         let dot = |a: &[f64], b: &[f64]| -> f64 { a.iter().zip(b).map(|(x, y)| x * y).sum() };
@@ -254,7 +359,14 @@ impl MeanRegression {
         for (i, first) in subject_first.iter().enumerate() {
             let a: Vec<f64> = columns.iter().map(|c| c.values[i]).collect();
             let term: Vec<Vec<f64>> = (0..k)
-                .map(|c| (0..k).map(|d| a[c] * a[d] * inner[c][d]).collect())
+                .map(|c| {
+                    (0..k)
+                        .map(|d| {
+                            let cell = a[c] * a[d] * inner[c][d];
+                            weights.get(i).map_or(cell, |weight| weight * cell)
+                        })
+                        .collect()
+                })
                 .collect();
             gram.add(&term);
             let projected: Vec<f64> = (0..k)
@@ -291,33 +403,47 @@ impl MeanRegression {
     }
 }
 
-/// The mean regression's columns: each moved effect's intercept, then its regressed terms.
+/// The mean regression's columns: each moved effect's intercept, then its regressed terms. A
+/// coefficient several mixture classes read is one column over all of them.
 fn mean_columns(plan: &ExecutableModelPlan, design: &MuDesign) -> Result<Vec<Column>> {
     let subjects = design.covariates.len();
-    let moved = mu_referenced_effects(plan);
-    let mut columns = Vec::new();
-    for (index, reference) in &moved {
-        columns.push(Column {
-            effect: *index,
-            coefficient: reference.population.clone(),
-            intercept: true,
-            values: vec![1.0; subjects],
-        });
-        for term in &reference.covariate_terms {
-            if design.regressed.contains(&term.coefficient) {
-                let values = design
-                    .covariates
-                    .iter()
-                    .map(|c| {
-                        mantra_model::mu_reference::evaluate_data_expression(&term.regressor, c)
-                    })
-                    .collect::<Result<Vec<f64>>>()?;
-                columns.push(Column {
-                    effect: *index,
-                    coefficient: term.coefficient.clone(),
-                    intercept: false,
-                    values,
-                });
+    let classes = design.classes();
+    let mut columns: Vec<Column> = Vec::new();
+    let mut set = |column: Column, class: usize, values: &[f64]| {
+        let at = columns
+            .iter()
+            .position(|c| c.coefficient == column.coefficient)
+            .unwrap_or_else(|| {
+                columns.push(column);
+                columns.len() - 1
+            });
+        for (subject, value) in values.iter().enumerate() {
+            columns[at].values[subject * classes + class] = *value;
+        }
+    };
+    for (class, analysis) in design.analyses(plan).into_iter().enumerate() {
+        for (effect, reference) in moved_effects(plan, analysis) {
+            let column = |coefficient: &SemanticId, chart: Option<MuChart>| Column {
+                effect,
+                coefficient: coefficient.clone(),
+                intercept: chart.is_some(),
+                covariate_mean: None,
+                chart,
+                values: vec![0.0; subjects * classes],
+            };
+            let intercept = column(&reference.population, Some(reference.chart));
+            set(intercept, class, &vec![1.0; subjects]);
+            for term in &reference.covariate_terms {
+                if design.regressed.contains(&term.coefficient) {
+                    let values = design
+                        .covariates
+                        .iter()
+                        .map(|c| {
+                            mantra_model::mu_reference::evaluate_data_expression(&term.regressor, c)
+                        })
+                        .collect::<Result<Vec<f64>>>()?;
+                    set(column(&term.coefficient, None), class, &values);
+                }
             }
         }
     }
@@ -333,6 +459,13 @@ pub fn latent_centering(
     plan: &ExecutableModelPlan,
     design: &MuDesign,
 ) -> Result<mantra_information::louis::LatentCentering> {
+    // Under a population mixture the individual parameter differs between classes, so no
+    // coordinate has the one regressor per subject a centering takes.
+    if !design.by_class.is_empty() {
+        return Ok(mantra_information::louis::LatentCentering {
+            coordinates: Vec::new(),
+        });
+    }
     let free = plan.free_fixed_parameter_ids();
     let coordinates = plan.free_fixed_coordinates();
     let labels = plan.free_fixed_coordinate_labels();
@@ -401,14 +534,21 @@ pub(crate) fn closed_form_m_step_with_prior(
     let q = basis.len();
     let subjects = stats.subjects;
     let n = subjects as f64;
-    if design.covariates.len() != subjects || block.subject_first.len() != subjects {
+    // A unit is a subject, or a subject in one mixture class, weighted by its probability of it.
+    let units = subjects * design.classes();
+    let weights = &block.unit_weights;
+    if design.covariates.len() != subjects
+        || block.subject_first.len() != units
+        || (design.classes() > 1 && weights.len() != units)
+    {
         return Err(MantraError::Validation(
             "an M-step design over another population than its statistics".into(),
         ));
     }
 
     // The GLS in the whitened basis (`MeanRegression`).
-    let regression = MeanRegression::new(plan, design, basis, &block.subject_first, order)?;
+    let regression =
+        MeanRegression::new(plan, design, basis, &block.subject_first, weights, order)?;
     let columns = &regression.columns;
     let k = columns.len();
     let delta: Vec<f64> = if k == 0 {
@@ -425,23 +565,19 @@ pub(crate) fn closed_form_m_step_with_prior(
             }
         }
     };
-    // Each subject's whitened shift d_i = X_i delta.
+    // Each unit's whitened shift d_i = X_i delta.
     let all: Vec<usize> = (0..k).collect();
-    let shift = regression.shift(&all, &delta, subjects);
+    let shift = regression.shift(&all, &delta, units);
 
     // The second moments centered at the new means:
     // (1/N) [sum w z z' + C - sum_i (zbar_i d_i' + d_i zbar_i' - d_i d_i')].
     let mut correction = Accumulator::matrix(order, q, q);
-    for i in 0..subjects {
-        let (m, d) = (&block.subject_first[i], &shift[i]);
-        let term: Vec<Vec<f64>> = (0..q)
-            .map(|r| {
-                (0..q)
-                    .map(|c| m[r] * d[c] + d[r] * m[c] - d[r] * d[c])
-                    .collect()
-            })
-            .collect();
-        correction.add(&term);
+    for i in 0..units {
+        correction.add(&super::statistics::shift_correction(
+            &block.subject_first[i],
+            &shift[i],
+            weights.get(i).copied(),
+        ));
     }
     let correction = correction.finish();
     let mut centered = vec![vec![0.0; q]; q];
@@ -451,7 +587,26 @@ pub(crate) fn closed_form_m_step_with_prior(
         }
     }
 
-    let free = plan.omega_free_indices();
+    // Over a FREM plan's joint block every coordinate is free: a held one is refused by name.
+    let joint = plan.frem().filter(|_| q > plan.eta_ids.len());
+    if let (Some(_), Some(prior)) = (joint, prior) {
+        use crate::population_prior::resolve::ResolvedFactor;
+        if prior
+            .resolved_factors()
+            .iter()
+            .any(|factor| matches!(factor, ResolvedFactor::InverseWishart { .. }))
+        {
+            return Err(MantraError::Unsupported(
+                "an inverse-Wishart prior on the response effects' covariance has no conjugate \
+                 M-step on a FREM plan: they share the joint block with the covariates"
+                    .into(),
+            ));
+        }
+    }
+    let free = match joint {
+        Some(_) => (0..q).collect(),
+        None => plan.omega_free_indices(),
+    };
     let free_basis = sub(basis, &free, &free);
     let mut free_moments = sub(&centered, &free, &free);
     if let Some(prior) = prior {
@@ -467,7 +622,19 @@ pub(crate) fn closed_form_m_step_with_prior(
             }
         }
     }
-    let free_factor = if !plan.omega_held_cells.is_empty() {
+    let free_factor = if joint.is_some() {
+        // Each uncorrelated group of the joint block has its own average.
+        let group = super::frem::joint_groups(plan);
+        for (i, row) in free_moments.iter_mut().enumerate() {
+            for (j, cell) in row.iter_mut().enumerate() {
+                if group[i] != group[j] {
+                    *cell = 0.0;
+                }
+            }
+        }
+        let root = cholesky(&free_moments).map_err(|e| no_factor("second-moment matrix", e))?;
+        product_lower(&free_basis, &root)
+    } else if !plan.omega_held_cells.is_empty() {
         if !plan.omega_replicas.is_empty() {
             return Err(MantraError::Unsupported(
                 "a held covariance cell beside a `same` replica has no derived joint M-step \
@@ -528,16 +695,26 @@ pub(crate) fn closed_form_m_step_with_prior(
     // coefficient on its own (real) value.
     let mut moves = Vec::new();
     let mut values: Vec<(SemanticId, f64)> = Vec::new();
+    let mut frem = joint.map(|block| super::frem::FremUpdate {
+        means: block.means.clone(),
+        rows: free_factor[block.response_dimension..].to_vec(),
+    });
     for (column, d) in columns.iter().zip(&delta) {
+        if let (Some(k), Some(frem), Some(block)) = (column.covariate_mean, &mut frem, joint) {
+            let from = block.means[k];
+            frem.means[k] = from + d;
+            moves.push(PopulationMove {
+                population: column.coefficient.clone(),
+                effect: block.covariates[k].effect.clone(),
+                from,
+                to: from + d,
+            });
+            continue;
+        }
         let from = parameter_value(plan, &column.coefficient)?;
-        let to = if column.intercept {
-            let reference = plan
-                .mu_reference
-                .of_population(&column.coefficient)
-                .ok_or_else(|| MantraError::Numerical("a mu-reference disappeared".into()))?;
-            reference.chart.inverse(reference.chart.forward(from) + d)
-        } else {
-            from + d
+        let to = match column.chart {
+            Some(chart) => chart.inverse(chart.forward(from) + d),
+            None => from + d,
         };
         if !to.is_finite() {
             return Err(MantraError::Numerical(format!(
@@ -554,16 +731,29 @@ pub(crate) fn closed_form_m_step_with_prior(
         values.push((column.coefficient.clone(), to));
     }
     let with_values = with_fixed_values(plan, &values)?;
-    let updated = with_values.with_free_omega_factor(&free_factor)?;
-    Ok(ClosedFormUpdate {
-        plan: updated,
+    let free_factor = match joint {
+        Some(block) => {
+            let q = block.response_dimension;
+            free_factor[..q]
+                .iter()
+                .map(|row| row[..q].to_vec())
+                .collect()
+        }
+        None => free_factor,
+    };
+    let mut update = ClosedFormUpdate {
+        plan: with_values.clone(),
         base: with_values,
         shift,
+        classes: design.classes(),
         moves,
         unmoved,
         values,
         free_factor,
-    })
+        frem,
+    };
+    update.plan = update.with_covariance(&update.base)?;
+    Ok(update)
 }
 
 /// Omega's free factor where `same` replicas tie a principal sub-block of the free effects to
@@ -747,6 +937,17 @@ fn penalized_regression(
     let index: Vec<usize> = columns
         .iter()
         .map(|column| {
+            if let (Some(k), Some(block)) = (column.covariate_mean, plan.frem()) {
+                // The FREM chart's first coordinates are the free covariate means.
+                let start = point.layout().range(crate::ParameterBlockKind::Frem).start;
+                let position = block.free_means().iter().position(|&free| free == k);
+                return position.map(|offset| start + offset).ok_or_else(|| {
+                    MantraError::Numerical(format!(
+                        "the covariate mean {} has no free coordinate",
+                        column.coefficient.0
+                    ))
+                });
+            }
             free_ids
                 .iter()
                 .position(|id| *id == column.coefficient)

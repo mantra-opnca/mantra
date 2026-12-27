@@ -316,11 +316,33 @@ impl ProposalSampler {
     ) {
         // The plan and the subject are the same at every draw (issue #425).
         let mut value = crate::kernel_program::SubjectValue::new(model, subject, solver);
+        let covariates = CovariateTerm::of(model);
         into.draws.reserve(count);
         for _ in 0..count {
             let (z, log_proposal) = self.next_point();
-            let observation = value.observation_nll(&whitening.latent(&z));
+            let observation = value
+                .observation_nll(&whitening.latent(&z))
+                .and_then(|value| covariates.added_to(value, &z));
             into.record(z, log_proposal, observation);
+        }
+    }
+}
+
+/// A bound subject's FREM covariate term (issue #212): its observed covariates are data beside its
+/// records, so their density given the effects is part of the integrand. Nothing on a plan
+/// without FREM; a FREM plan not bound to its subject fails every draw by name.
+struct CovariateTerm(std::result::Result<Option<mantra_model::frem::FremSubjectTerm>, String>);
+
+impl CovariateTerm {
+    fn of(model: &ExecutableModelPlan) -> Self {
+        Self(model.frem_subject_term().map_err(|e| e.to_string()))
+    }
+
+    fn added_to(&self, observation: f64, z: &[f64]) -> Result<f64> {
+        match &self.0 {
+            Ok(None) => Ok(observation),
+            Ok(Some(term)) => Ok(observation + term.value(z)),
+            Err(message) => Err(MantraError::Validation(message.clone())),
         }
     }
 }
@@ -351,6 +373,10 @@ pub fn draw_subjects(
         .map(|(sampler, draws)| (sampler, draws))
         .unzip();
     let sampler_of: Vec<usize> = (0..subjects.len()).collect();
+    let covariates: Vec<CovariateTerm> = subjects
+        .iter()
+        .map(|(model, _)| CovariateTerm::of(model))
+        .collect();
     draws_together(
         subjects,
         &sampler_of,
@@ -360,6 +386,7 @@ pub fn draw_subjects(
         |lane, z| {
             let (model, subject) = subjects[lane];
             crate::observation_nll_at_eta(model, subject, &whitening.latent(z), solver)
+                .and_then(|value| covariates[lane].added_to(value, z))
         },
         |lane, z, log_proposal, observation| drawn[lane].record(z, log_proposal, observation),
     )

@@ -18,9 +18,11 @@ use super::result::{
 };
 use super::{FailedSubjectPolicy, IterativeTwoStagePolicy, ITERATIVE_TWO_STAGE_OBJECTIVE};
 use crate::episode::{EpisodeDriver, EpisodeEnd, EpisodeStop};
+use crate::expectation_maximization::classes;
+use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
 use crate::expectation_maximization::{
-    LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SufficientStatistics,
-    SurrogatePoint, CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
+    LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SurrogatePoint,
+    CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
 };
 use crate::run_context::FitRunContext;
 use crate::{FitConfig, OptimizerKind};
@@ -28,17 +30,20 @@ use crate::{FitConfig, OptimizerKind};
 const ENTRY_POINT: &str = "fit_iterative_two_stage";
 const WHAT: &str = "the iterative two-stage stage (issue #307)";
 
-/// A subject's last good Gaussian, basis-free, for `carry_previous`.
+/// A subject's last good Gaussian, basis-free, for `carry_previous`: one per class on a mixture.
 #[derive(Debug, Clone)]
 struct CarriedGaussian {
     iteration: usize,
+    weight: f64,
+    class: Option<usize>,
     eta: Vec<f64>,
     covariance: Vec<Vec<f64>>,
 }
 
-/// The subjects' sets, the failed subjects and the carried ones.
+/// The subjects' sets, the mixture class of each of their points, the failed subjects and the carried ones.
 type LatentSets = (
     Vec<SubjectLatentSet>,
+    Vec<Vec<Option<usize>>>,
     Vec<SubjectUpdateFailure>,
     Vec<(SubjectId, usize)>,
 );
@@ -52,7 +57,7 @@ struct Driver<'a> {
     floor: f64,
     design: MuDesign,
     trace: Vec<IterativeTwoStageIteration>,
-    carried: BTreeMap<SubjectId, CarriedGaussian>,
+    carried: BTreeMap<SubjectId, Vec<CarriedGaussian>>,
     blocks: BlockEvaluations,
     /// Whether `blocks` holds the run's current evaluation.
     current_recorded: bool,
@@ -94,6 +99,32 @@ fn whitened(lower: &[Vec<f64>], covariance: &[Vec<f64>]) -> Result<Vec<Vec<f64>>
         .collect()
 }
 
+/// A subject's Gaussians in `found`: at its mode, or on a mixture one at each class's mode with
+/// the class's Laplace posterior probability as its weight. Each comes with its class and its
+/// latent vector; none where a mode or covariance was not kept.
+#[allow(clippy::type_complexity)]
+fn gaussians(
+    found: &mantra_engine::SubjectEvaluation,
+) -> Option<Vec<(Option<usize>, LatentPoint, Vec<f64>)>> {
+    let gaussian = |s: &mantra_engine::SubjectEvaluation, class, weight| {
+        let point = LatentPoint {
+            z: s.eta_whitened.clone()?,
+            weight,
+            covariance: Some(s.conditional_covariance_whitened.clone()?),
+        };
+        Some((class, point, s.eta.clone()))
+    };
+    match &found.mixture {
+        None => Some(vec![gaussian(found, None, 1.0)?]),
+        Some(mixture) => mixture
+            .classes
+            .iter()
+            .enumerate()
+            .map(|(k, class)| gaussian(&class.evaluation, Some(k), class.posterior_probability))
+            .collect(),
+    }
+}
+
 fn failure_of(subject: &SubjectId, evaluation: &PopulationEvaluation) -> SubjectUpdateFailure {
     match evaluation.failures.iter().find(|f| f.subject == *subject) {
         Some(failure) => SubjectUpdateFailure {
@@ -128,59 +159,66 @@ impl Driver<'_> {
             .map(|s| (&s.subject, s))
             .collect();
         let mut sets = Vec::with_capacity(self.population.subjects.len());
+        let mut of_class = Vec::with_capacity(self.population.subjects.len());
         let mut failed = Vec::new();
         let mut carried = Vec::new();
         for subject in &self.population.subjects {
             let id = &subject.subject;
-            let found = by_subject.get(id).and_then(|s| {
-                Some((
-                    s.eta_whitened.clone()?,
-                    s.conditional_covariance_whitened.clone()?,
-                    s.eta.clone(),
-                ))
-            });
+            let found = by_subject.get(id).and_then(|s| gaussians(s));
             match found {
-                Some((z, covariance, eta)) => {
+                Some(gaussians) => {
                     self.carried.insert(
                         id.clone(),
-                        CarriedGaussian {
-                            iteration,
-                            eta,
-                            covariance: congruence(lower, &covariance),
-                        },
+                        gaussians
+                            .iter()
+                            .map(|(class, point, eta)| CarriedGaussian {
+                                iteration,
+                                weight: point.weight,
+                                class: *class,
+                                eta: eta.clone(),
+                                covariance: congruence(
+                                    lower,
+                                    point.covariance.as_ref().expect("a Gaussian has one"),
+                                ),
+                            })
+                            .collect(),
                     );
+                    of_class.push(gaussians.iter().map(|(class, _, _)| *class).collect());
                     sets.push(SubjectLatentSet::Points {
                         subject: id.clone(),
-                        points: vec![LatentPoint {
-                            z,
-                            weight: 1.0,
-                            covariance: Some(covariance),
-                        }],
+                        points: gaussians.into_iter().map(|(_, point, _)| point).collect(),
                     });
                 }
                 None => {
                     let failure = failure_of(id, evaluation);
                     match (self.rules.failed_subject, self.carried.get(id)) {
                         (FailedSubjectPolicy::CarryPrevious, Some(previous)) => {
-                            carried.push((id.clone(), previous.iteration));
+                            carried.push((id.clone(), previous[0].iteration));
+                            of_class.push(previous.iter().map(|g| g.class).collect());
                             sets.push(SubjectLatentSet::Points {
                                 subject: id.clone(),
-                                points: vec![LatentPoint {
-                                    z: solve_cholesky_forward_substitution(lower, &previous.eta)?,
-                                    weight: 1.0,
-                                    covariance: Some(whitened(lower, &previous.covariance)?),
-                                }],
+                                points: previous
+                                    .iter()
+                                    .map(|g| {
+                                        Ok(LatentPoint {
+                                            z: solve_cholesky_forward_substitution(lower, &g.eta)?,
+                                            weight: g.weight,
+                                            covariance: Some(whitened(lower, &g.covariance)?),
+                                        })
+                                    })
+                                    .collect::<Result<_>>()?,
                             });
                         }
                         _ => {
                             failed.push(failure.clone());
+                            of_class.push(Vec::new());
                             sets.push(SubjectLatentSet::Failed(failure));
                         }
                     }
                 }
             }
         }
-        Ok((sets, failed, carried))
+        Ok((sets, of_class, failed, carried))
     }
 
     /// One iteration from the run's current point. `Some(stop)` ends the episode.
@@ -205,7 +243,7 @@ impl Driver<'_> {
             accepted: false,
             refusal: None,
         };
-        let (sets, failed, carried) = self.latent_sets(iteration, &lower)?;
+        let (sets, of_class, failed, carried) = self.latent_sets(iteration, &lower)?;
         record.carried_subjects = carried;
         if !failed.is_empty() {
             record.refusal = Some(format!(
@@ -219,34 +257,44 @@ impl Driver<'_> {
             return Ok(Some(IterativeTwoStageStop::FailedSubjectUpdate));
         }
         let order = self.policy.execution.reduction();
-        let closed =
-            match SufficientStatistics::accumulate(&sets, &lower, order).and_then(|stats| {
-                crate::expectation_maximization::m_step::closed_form_m_step_with_prior(
-                    &model,
-                    &stats,
-                    &self.design,
-                    order,
-                    self.run.prior.as_ref().map(|prior| &prior.bound),
-                    None,
-                )
-            }) {
-                Ok(closed) => closed,
-                Err(error) => {
-                    record.refusal = Some(crate::result::rejection_detail(&error));
-                    self.trace.push(record);
-                    return Ok(Some(IterativeTwoStageStop::MStepFailed));
-                }
-            };
+        let closed = match crate::expectation_maximization::frem::statistics(
+            &model,
+            self.population,
+            &sets,
+            classes::point_classes(&model, &of_class).as_ref(),
+            &lower,
+            order,
+        )
+        .and_then(|stats| {
+            crate::expectation_maximization::m_step::closed_form_m_step_with_prior(
+                &model,
+                &stats,
+                &self.design,
+                order,
+                self.run.prior.as_ref().map(|prior| &prior.bound),
+                None,
+            )
+        }) {
+            Ok(closed) => closed,
+            Err(error) => {
+                record.refusal = Some(crate::result::rejection_detail(&error));
+                self.trace.push(record);
+                return Ok(Some(IterativeTwoStageStop::MStepFailed));
+            }
+        };
         record.population_moves = closed.moves.clone();
 
         // The surrogate's points: the E-step's Gaussians, shifted with the closed form's means.
         let points: Vec<Vec<SurrogatePoint>> = sets
             .iter()
-            .zip(&closed.shift)
-            .map(|(set, shift)| match set {
+            .zip(&of_class)
+            .enumerate()
+            .map(|(i, (set, of_class))| match set {
                 SubjectLatentSet::Points { points, .. } => points
                     .iter()
-                    .map(|point| {
+                    .zip(of_class)
+                    .map(|(point, class)| {
+                        let shift = closed.shift_of(i, *class);
                         let shifted: Vec<f64> =
                             point.z.iter().zip(shift).map(|(z, d)| z - d).collect();
                         let q = lower.len();
@@ -257,6 +305,7 @@ impl Driver<'_> {
                             eta,
                             weight: point.weight,
                             covariance: point.covariance.as_ref().map(|c| congruence(&lower, c)),
+                            class: *class,
                             predictions: None,
                         }
                     })
@@ -290,7 +339,25 @@ impl Driver<'_> {
                 return Ok(Some(IterativeTwoStageStop::MStepFailed));
             }
         };
-        let candidate = match maximized.with_free_omega_factor(&closed.free_factor) {
+        // Each subject's Laplace posterior probability of each class, its points' weights.
+        let mut probabilities = Vec::with_capacity(sets.len());
+        for (set, of_class) in sets.iter().zip(&of_class) {
+            let mut subject = vec![0.0; classes::log_weights(&model).len()];
+            if let SubjectLatentSet::Points { points, .. } = set {
+                for (point, class) in points.iter().zip(of_class) {
+                    if let Some(class) = class {
+                        subject[*class] += point.weight;
+                    }
+                }
+            }
+            probabilities.push(subject);
+        }
+        let candidate = match closed.with_covariance(&maximized).and_then(|candidate| {
+            classes::with_weights(
+                candidate,
+                &classes::mean_probabilities(&probabilities, order),
+            )
+        }) {
             Ok(candidate) => candidate,
             Err(error) => {
                 record.refusal = Some(crate::result::rejection_detail(&error));
@@ -386,7 +453,7 @@ fn episode_stop(stop: IterativeTwoStageStop) -> EpisodeStop {
 
 /// Runs the iterative two-stage stage from `initial` (see the module doc). `config` must declare
 /// the `IterativeTwoStageGaussian` objective; the iteration budget is `config.max_iterations`. A
-/// plan or population the first release has no M-step for is refused by name.
+/// plan or population the shared M-step is not derived for is refused by name.
 pub fn fit_iterative_two_stage(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -400,6 +467,14 @@ pub fn fit_iterative_two_stage(
         config,
         "fit_iterative_two_stage",
     )?;
+    // Issue #308: a plan with occasion effects runs in its single-level form.
+    let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
+        let mut result = fit_iterative_two_stage(&form.plan, &form.population, policy, config)?;
+        result.model = form.restored(&result.model)?;
+        result.single_level_form = Some(form.note());
+        return Ok(result);
+    }
     // The policy's thread count and the population's prepared streams, as every fitter runs in.
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         fit_in_region(initial, population, policy, config)
@@ -429,14 +504,14 @@ fn fit_in_region(
     stage_policy.retry_captured_subjects = true;
     // Which covariate terms join the regression is decided once, on the plan bound to the
     // population's declarations.
-    let design = MuDesign::new(
+    let design = MuDesign::of_plan(
         initial,
         population
             .subjects
             .iter()
             .map(mantra_engine::covariates::resolve_subject_covariates)
             .collect(),
-    );
+    )?;
     let run = FitRunContext::start(initial, population, &stage_policy, config)?;
     let mut driver = Driver {
         run,
@@ -468,13 +543,9 @@ fn finish(mut driver: Driver<'_>, end: EpisodeEnd) -> Result<IterativeTwoStageFi
     let population = driver.population;
     let mut failures = Vec::new();
     let mut seed_subjects = Vec::new();
-    for subject in &population.subjects {
-        match evaluation
-            .subjects
-            .iter()
-            .find(|s| s.subject == subject.subject)
-            .and_then(|s| s.eta_whitened.clone())
-        {
+    let modes = classes::whitened_modes(&evaluation, population);
+    for (subject, mode) in population.subjects.iter().zip(modes) {
+        match mode {
             Some(z) => seed_subjects.push((subject.subject.clone(), z)),
             None => failures.push(failure_of(&subject.subject, &evaluation)),
         }
@@ -518,7 +589,9 @@ fn finish(mut driver: Driver<'_>, end: EpisodeEnd) -> Result<IterativeTwoStageFi
         &of_population_evaluation(&evaluation),
         &mut boundary_diagnostics,
     );
-    let latent_seed = finite_accepted_point.then(|| IterativeTwoStageLatentSeed {
+    // A mixture has one mode per class, and a seed holds one per subject.
+    let seeded = finite_accepted_point && model.population_mixture.is_none();
+    let latent_seed = seeded.then(|| IterativeTwoStageLatentSeed {
         effects: model.eta_ids.iter().map(|id| id.0.clone()).collect(),
         covariance_factor: model
             .omega_lower()
@@ -528,6 +601,7 @@ fn finish(mut driver: Driver<'_>, end: EpisodeEnd) -> Result<IterativeTwoStageFi
     });
     let _ = end;
     Ok(IterativeTwoStageFitResult {
+        single_level_form: None,
         objective_decomposition,
         objective_name: ITERATIVE_TWO_STAGE_OBJECTIVE.into(),
         evaluator: evaluation.objective_name.clone(),

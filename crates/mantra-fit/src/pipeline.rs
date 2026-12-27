@@ -220,23 +220,24 @@ pub fn validate_stage_for(
                 defined.join(" and ")
             ),
             crate::ObjectiveSupport::IterativeTwoStageGaussian => {
-                "the iterative two-stage stage reads each subject's single-level conditional \
-                 covariance and updates Omega alone"
+                "the iterative two-stage stage's moments are sums over independent subjects, and \
+                 the subjects of a group are independent only given the group's effects"
                     .to_string()
             }
             crate::ObjectiveSupport::ImportanceSamplingContinuous => {
-                "the importance-sampling evaluation samples one subject-level integral per \
-                 subject"
+                "the importance-sampling evaluation estimates one integral per subject, and a \
+                 group's likelihood is one integral over all of its subjects"
                     .to_string()
             }
             crate::ObjectiveSupport::StochasticApproximationEm => {
-                "the SAEM reference stage samples each subject's single-level conditional \
-                 distribution and updates Omega alone"
+                "the SAEM reference stage samples each subject's conditional distribution on its \
+                 own, and the subjects of a group are independent only given the group's effects"
                     .to_string()
             }
             crate::ObjectiveSupport::ImportanceSamplingEm => {
-                "the importance-sampling EM stage samples each subject's single-level \
-                 conditional distribution and updates Omega alone"
+                "the importance-sampling EM stage samples each subject's conditional \
+                 distribution on its own, and the subjects of a group are independent only given \
+                 the group's effects"
                     .to_string()
             }
             crate::ObjectiveSupport::GaussianVariationalBound => {

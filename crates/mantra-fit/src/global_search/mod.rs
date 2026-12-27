@@ -1112,10 +1112,17 @@ pub fn probe_config(
     let coordinates = plan
         .free_fixed_coordinate_labels()
         .into_iter()
-        .map(|label| CoordinateBox {
+        .zip(plan.free_fixed_parameter_ids())
+        .map(|(label, id)| CoordinateBox {
             label,
             range: CoordinateRange::Offset([-0.05, 0.05]),
-            scale: None,
+            // A real-domain coordinate has no unit of its own, and a search asks for one.
+            scale: plan
+                .model
+                .parameters
+                .iter()
+                .any(|p| p.id == id && p.domain == mantra_model::ParameterDomain::Real)
+                .then_some(1.0),
         })
         .collect();
     let algorithm = match optimizer {
