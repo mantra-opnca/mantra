@@ -1315,11 +1315,9 @@ parity_cases <- function() {
     case("average-models", "average-models",
       function(out) mantra::mantra_average_models(
         "validation/basic/fixtures/simple_population.events.json",
-        "validation/model_averaging/fixtures/bootstrap.request.json",
-        output = file.path(out, "averaging.json")),
+        "validation/model_averaging/fixtures/bootstrap.request.json"),
       function(out) c("average-models", "validation/basic/fixtures/simple_population.events.json",
-        "validation/model_averaging/fixtures/bootstrap.request.json",
-        "--output", file.path(out, "averaging.json"))),
+        "validation/model_averaging/fixtures/bootstrap.request.json")),
     # Issue #328: the committed example's documents and packet. Its runs are not beside the documents, so
     # the packet built here holds every one as unavailable.
     case("mmf-check", "mmf check",
