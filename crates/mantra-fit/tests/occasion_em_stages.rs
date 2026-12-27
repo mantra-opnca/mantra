@@ -255,9 +255,12 @@ fn the_draw_stages_reach_the_exact_optimum() {
     let (subjects, population) = data(80);
     let plan = plan();
     let direct = exact(&optimum(&plan, &population), &subjects);
+    // Sixteen chains, because two are too noisy for the limit below: with two, eight seeds ended
+    // 0.18 to 0.49 above the optimum, 0.33 on average, and the average of their estimates 0.05
+    // above it, where noise alone leaves 0.33 / 8 = 0.04.
     let saem = FitConfig {
         saem: Some(SaemPolicy {
-            chains: 2,
+            chains: 16,
             adaptation_iterations: 50,
             burn_in_iterations: 150,
             accumulation_iterations: 300,
