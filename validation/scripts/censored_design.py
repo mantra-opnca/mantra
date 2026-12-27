@@ -9,11 +9,14 @@ below them:
 2. the search is run on `adaptive_gauss_hermite_expected_under_declared_limits` (`aware`), with the
    conventional design as its baseline and the first search's design as a reference;
 3. the three designs are simulated on common keys, each study's records reported under the limit, and
-   refitted; every failure stays in its denominator.
+   refitted; every failure stays in its denominator;
+4. one large data set from each sparse design at the 10 and 30% limits is fitted by
+   `LaplaceContinuous` and by adaptive Gauss-Hermite quadrature, which tells the bias of the
+   objective from the design's own error (`--estimators` runs this part alone).
 
 The limits are fixed before any search: the quantile of the conventional design's simulated records.
 
-Usage: censored_design.py ROOT --mode smoke|full [--binary PATH] [--output DIR] [--check]
+Usage: censored_design.py ROOT --mode smoke|full [--binary PATH] [--output DIR] [--check] [--estimators]
 """
 
 import argparse
@@ -189,6 +192,55 @@ def study(binary, folder, settings, only=None):
 LABELS = {"log_CL": "CL", "log_V": "V", "log_SIGMA_PROP": "sigma"}
 
 
+def reported(times, lloq, subjects, seed):
+    """One data set of `subjects`, from this script's own simulation, reported under the limit."""
+    rng = np.random.default_rng(seed)
+    records, below = [], 0
+    for i in range(subjects):
+        cl, v = (x * math.exp(math.sqrt(w) * rng.standard_normal()) for x, w in zip((CL, V), OMEGA))
+        common = {"subject": f"s{i:05d}"}
+        records.append(dict(common, time=0.0, order=0, source_row=len(records), kind="dose",
+                            administration="iv", amount=DOSE))
+        for t in times:
+            y = DOSE / v * math.exp(-cl / v * t) * (1 + SIGMA * rng.standard_normal())
+            record = dict(common, time=t, order=None, source_row=len(records))
+            below += y < lloq
+            records.append(dict(record, kind="censored_observation", lloq=lloq) if y < lloq
+                           else dict(record, kind="observation", value=y))
+    return dict(events([]), records=records), below / (subjects * len(times))
+
+
+def estimators(binary, folder, cells, subjects):
+    """The same large data sets fitted by the Laplace objective and by quadrature."""
+    write(folder / "model.json", model())
+    found = []
+    for cell in cells:
+        if cell["schedule"] != "sparse" or cell["target_fraction"] not in (0.1, 0.3):
+            continue
+        for key in order(cell):
+            at = cell["designs"][key]["times"]
+            data, below = reported(at, cell["lloq"], subjects, 7)
+            write(folder / "reported.json", data)
+            for nodes in (1, 15, 25):
+                command = [binary, "fit", folder / "model.json", folder / "reported.json",
+                           "--no-uncertainty", "--max-iterations", "200"]
+                done = subprocess.run(command + (["--agq-nodes", str(nodes)] if nodes > 1 else []),
+                                      capture_output=True, text=True)
+                row = {"target_fraction": cell["target_fraction"], "design": key, "times": at,
+                       "below_limit": below, "subjects": subjects, "nodes": nodes}
+                if done.returncode:
+                    row["error"] = done.stderr.strip()[-300:]
+                else:
+                    fit = json.loads(done.stdout)
+                    values = {x["id"]: x["value"] for x in fit["model"]["parameters"]}
+                    omega = fit["model"]["random_effects"][0]["covariance"]
+                    row.update(converged=fit["converged"], CL=values["CL"], V=values["V"],
+                               sigma=values["SIGMA_PROP"], omega_cl=omega[0][0], omega_v=omega[1][1])
+                found.append(row)
+            print(f"estimators {cell['target_fraction']:.0%} {key}", flush=True)
+    return found
+
+
 def number(x, digits=2):
     return "–" if x is None else f"{x:.{digits}f}"
 
@@ -205,7 +257,27 @@ def order(cell):
     return [k for k in ("baseline", "ignoring", "selected") if k in cell["designs"]]
 
 
-def render(report):
+def estimator_table(rows, head):
+    truth = f"{CL:g} | {V:g} | {SIGMA:g} | {OMEGA[0]:g} | {OMEGA[1]:g}"
+    lines = ["", "## The objective's own bias", "",
+             f"One data set of {rows[0]['subjects']} subjects from each sparse design, fitted by "
+             "`LaplaceContinuous` and by `AdaptiveGaussHermiteContinuous`. With this many subjects the "
+             "design's error is small, so what is left is the objective's. A subject whose late record is "
+             "below the limit has a one-sided conditional law, which a Gaussian at its mode fits badly.", "",
+             *head(["aimed below", "design", "found below", "objective", "converged", "CL", "V", "sigma",
+                    "Var(ETA_CL)", "Var(ETA_V)"]),
+             f"| – | *truth* | – | – | – | {truth} |"]
+    for row in rows:
+        objective = "Laplace" if row["nodes"] == 1 else f"quadrature, {row['nodes']} nodes"
+        cells = [f"{row['target_fraction']:.0%}", NAMES[row["design"]], f"{row['below_limit']:.0%}", objective]
+        cells += ["failed"] + ["–"] * 5 if "error" in row else [
+            "yes" if row["converged"] else "no",
+            *(f"{row[k]:.3g}" for k in ("CL", "V", "sigma", "omega_cl", "omega_v"))]
+        lines.append("| " + " | ".join(cells) + " |")
+    return lines
+
+
+def render(report, rows=None):
     head = lambda names: ["| " + " | ".join(names) + " |", "|" + "---|" * len(names)]  # noqa: E731
     n = report["settings"]["replicates"]
     smoke = report["mode"] == "smoke"
@@ -246,12 +318,13 @@ def render(report):
                 number(d["criterion"]), shift(d["score_shift"]), f"{c['converged']}/{c['requested']}",
                 f"{c['covariance_succeeded']}/{c['requested']}", str(c["boundary_or_runaway"])]) + " |")
     lines += ["", "## Precision and coverage", "",
-              "SD is the converged estimates' spread on the log scale, beside the standard error the "
-              "design's own information predicted. Coverage is of the fits' 95% Wald intervals (observed "
+              "Bias is the mean error of the converged estimates on the log scale and SD their spread, "
+              "beside the standard error the design's own information predicted. The refits are by "
+              "`LaplaceContinuous`. Coverage is of the fits' 95% Wald intervals (observed "
               "Hessian), over the fits that have one. A binomial standard error at 95% is "
               f"{100 * math.sqrt(0.05 * 0.95 / n):.1f} points.", "",
               *head(["schedule", "aimed below", "design"] + [f"{p}: {x}" for p in LABELS.values()
-                                                              for x in ("SD", "predicted", "coverage")])]
+                                                              for x in ("bias", "SD", "predicted", "coverage")])]
     for cell in report["cells"]:
         for key in order(cell):
             row = [cell["schedule"], f"{cell['target_fraction']:.0%}",
@@ -259,8 +332,11 @@ def render(report):
             for p in LABELS:
                 s = cell["designs"][key]["parameters"][p]
                 cover = s["coverage_given_covariance"]
-                row += [number(s["sd"], 3), number(s["predicted_se"], 3), "–" if cover is None else f"{cover:.1%}"]
+                bias = s["bias"] if s["sd"] is not None else None
+                row += ["–" if bias is None else f"{bias:+.3f}", number(s["sd"], 3), number(s["predicted_se"], 3), "–" if cover is None else f"{cover:.1%}"]
             lines.append("| " + " | ".join(row) + " |")
+    if rows:
+        lines += estimator_table(rows, head)
     lines += ["", "Run it with `just on-demand censored-design`.", ""]
     return "\n".join(lines)
 
@@ -314,23 +390,34 @@ def main():
     parser.add_argument("--binary", type=pathlib.Path)
     parser.add_argument("--output", type=pathlib.Path)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--estimators", action="store_true",
+                        help="refit the large data sets alone, at the designs of the full report")
     options = parser.parse_args()
     root = options.root.resolve()
     folder = options.output or root / "validation/censored_design"
     if options.check:
         report = json.loads((folder / "reports/censored_design.json").read_text())
-        if (folder / "README.md").read_text() != evidence_tier._stamped(render(report), "full"):
+        rows = json.loads((folder / "reports/estimators.json").read_text())["rows"]
+        if (folder / "README.md").read_text() != evidence_tier._stamped(render(report, rows), "full"):
             sys.exit("validation/censored_design/README.md is not what its report renders")
         return
     smoke = options.mode == "smoke"
     settings = {"draws": 48, "starts": 2, "replicates": 4} if smoke else {"draws": 256, "starts": 4, "replicates": 200}
     binary = (options.binary or root / "target/release/mantra").resolve()
+    path = evidence_tier.report_path(folder / "reports", "censored_design", options.mode)
     with tempfile.TemporaryDirectory() as scratch:
-        cells = study(binary, pathlib.Path(scratch), settings)
-    report = evidence_provenance.stamp({"mode": options.mode, "settings": settings, "cells": cells}, root)
-    write(evidence_tier.report_path(folder / "reports", "censored_design", options.mode), report)
+        scratch = pathlib.Path(scratch)
+        if options.estimators:
+            report = json.loads(path.read_text())
+        else:
+            report = evidence_provenance.stamp(
+                {"mode": options.mode, "settings": settings, "cells": study(binary, scratch, settings)}, root)
+            write(path, report)
+        rows = estimators(binary, scratch, report["cells"], 60 if smoke else 1000)
+    write(evidence_tier.report_path(folder / "reports", "estimators", options.mode),
+          evidence_provenance.stamp({"mode": options.mode, "rows": rows}, root))
     plot(report, evidence_tier.asset_path(folder / "assets", "efficiency", "png", options.mode))
-    evidence_tier.write_readme(folder, options.mode, render(report), RECIPE)
+    evidence_tier.write_readme(folder, options.mode, render(report, rows), RECIPE)
 
 
 if __name__ == "__main__":

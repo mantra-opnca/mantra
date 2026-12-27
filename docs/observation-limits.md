@@ -110,9 +110,19 @@ a declared limit therefore gives the **score shift**: the coordinate whose estim
 moves furthest, $(M^{-1} E[s])_i / \sqrt{(M^{-1})_{ii}}$, in standard errors, with its Monte Carlo
 error. It is material above a quarter of a standard error (where a nominal 95% interval covers about
 94%) and four Monte Carlo errors. A material shift unqualifies a fit's report and is marked in a
-design's. It grows with the square root of the number of subjects, as the bias of an estimate does
+design's. Its error at the study's 256 virtual subjects (about 0.4 of a standard error) was too large
+to call any of its designs material, the badly biased ones included, so read an unresolved shift as
+unresolved. It grows with the square root of the number of subjects, as the bias of an estimate does
 beside its standard error. A small shift is a necessary check, not a proof that the information is
 right.
+
+**The same defect biases a fit, not only its standard errors.** `validation/censored_design/` fits
+1000 simulated subjects sampled twice in the first hour and once at 24 h. With 17% of the records below
+the limit, `LaplaceContinuous` puts clearance at 4.6 where the truth is 4.0. With 31%, it puts the
+variance of the clearance effect at 0.43 where the truth is 0.09. Quadrature with 25 nodes on the same
+data gives 3.98 and 0.094. A fit whose subjects carry their information about a parameter in one late
+record that is often censored should be repeated with `--agq-nodes`. Designs with that information in
+several records, or in records that are rarely censored, showed no such bias.
 
 By quadrature the first case is within 3% at 15 nodes. The precision of the assay sets how many nodes
 are needed: the shift is reported there too, and falls as nodes are added.
