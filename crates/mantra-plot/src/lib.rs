@@ -18,6 +18,7 @@ pub mod forest;
 pub mod grouping;
 pub mod model_map;
 pub mod nca;
+pub mod posterior;
 pub mod profiles;
 pub mod project_comparison;
 pub mod qsp;

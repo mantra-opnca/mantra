@@ -480,3 +480,218 @@ fn what_a_sampler_does_not_read_is_refused_by_name() {
     assert!(!elsewhere.status.success());
     assert!(String::from_utf8_lossy(&elsewhere.stderr).contains("posterior_sampling rules"));
 }
+
+/// The figure `plot posterior-trace` writes for `source`, and its one table's columns.
+fn trace_figure(source: &Path, extra: &[&str]) -> Value {
+    let mut args = vec!["plot", "posterior-trace", source.to_str().unwrap()];
+    args.extend_from_slice(extra);
+    json_of(&mantra(&args))
+}
+
+/// `(chain level, draw number, value)` of every row the figure draws.
+fn plotted(figure: &Value) -> Vec<(u64, f64, f64)> {
+    let table = &figure["tables"][0];
+    let column = |name: &str| {
+        table["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == name)
+            .unwrap_or_else(|| panic!("no column {name}: {table}"))
+            .clone()
+    };
+    let numbers = |name: &str| -> Vec<f64> {
+        find_array(&column(name), "data")
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect()
+    };
+    let codes: Vec<u64> = find_array(&column("chain"), "codes")
+        .iter()
+        .map(|v| v.as_u64().unwrap())
+        .collect();
+    codes
+        .into_iter()
+        .zip(numbers("draw"))
+        .zip(numbers("value"))
+        .map(|((c, d), v)| (c, d, v))
+        .collect()
+}
+
+fn find_array(value: &Value, key: &str) -> Vec<Value> {
+    match value {
+        Value::Object(map) => match map.get(key) {
+            Some(Value::Array(items)) => items.clone(),
+            _ => map
+                .values()
+                .map(|v| find_array(v, key))
+                .find(|v| !v.is_empty())
+                .unwrap_or_default(),
+        },
+        _ => Vec::new(),
+    }
+}
+
+/// Issue #487: every retained draw of either sampler at its own value, a line per chain, the
+/// run's qualification and the coordinate's own diagnostics on the figure under any transform.
+#[test]
+fn plot_posterior_trace_draws_each_chain_of_either_sampler() {
+    let dir = temp("trace");
+    std::fs::create_dir_all(&dir).unwrap();
+    for optimizer in SAMPLERS {
+        let stage = json_of(&sample(optimizer, &[]));
+        let file = dir.join(format!("{optimizer}.json"));
+        std::fs::write(&file, serde_json::to_vec(&stage).unwrap()).unwrap();
+        let result = &stage["payload"]["result"];
+        for (k, name) in result["parameters"].as_array().unwrap().iter().enumerate() {
+            let name = name.as_str().unwrap();
+            for transform in ["identity", "exp"] {
+                let figure = trace_figure(&file, &["--coordinate", name, "--transform", transform]);
+                let expected: Vec<(u64, f64, f64)> = result["draws"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|d| {
+                        let x = d["population"][k].as_f64().unwrap();
+                        (
+                            d["chain"].as_u64().unwrap(),
+                            d["draw"].as_u64().unwrap() as f64 + 1.0,
+                            if transform == "exp" {
+                                mantra_types::math::exp(x)
+                            } else {
+                                x
+                            },
+                        )
+                    })
+                    .collect();
+                let drawn = plotted(&figure);
+                assert_eq!(drawn.len(), expected.len());
+                for (a, b) in drawn.iter().zip(&expected) {
+                    // This test's JSON reader rounds a draw's last digit; the command's does not.
+                    assert!(
+                        (a.0, a.1) == (b.0, b.1)
+                            && (a.2 - b.2).abs() <= 1e-15 * b.2.abs().max(1.0) * 4.0,
+                        "{optimizer} {name} {transform}: {a:?} against {b:?}"
+                    );
+                }
+                let layer = &figure["layers"][0];
+                assert_eq!(figure["layers"].as_array().unwrap().len(), 1);
+                assert_eq!(
+                    layer["mapping"]["group"], "chain",
+                    "a line is never joined across chains"
+                );
+                let notes = figure["notes"].to_string();
+                assert!(notes.contains(&format!("diagnostics of {name}")), "{notes}");
+                assert_eq!(
+                    notes.contains("not its exponential"),
+                    transform == "exp",
+                    "{notes}"
+                );
+                assert_eq!(
+                    notes.contains("NOT QUALIFIED"),
+                    result["qualification"]["qualified"] == false,
+                    "{notes}"
+                );
+            }
+        }
+    }
+    let nuts = dir.join("nuts.json");
+    let first = read_json(&nuts)["payload"]["result"]["parameters"][0]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let figure = trace_figure(
+        &nuts,
+        &[
+            "--coordinate",
+            &first,
+            "--label",
+            "Clearance (L/h)",
+            "--y-min",
+            "-1000",
+            "--y-max",
+            "-999",
+            "--layout",
+            "panels",
+        ],
+    );
+    assert_eq!(figure["y"]["label"], "Clearance (L/h)");
+    assert_eq!(figure["y"]["limits"], json!([-1000.0, -999.0]));
+    assert!(figure["facet"].is_object());
+    assert!(figure["notes"]
+        .to_string()
+        .contains("16 of 16 draws outside"));
+
+    let refused = mantra(&[
+        "plot",
+        "posterior-trace",
+        nuts.to_str().unwrap(),
+        "--coordinate",
+        "nope",
+    ]);
+    assert!(!refused.status.success());
+    let message = String::from_utf8_lossy(&refused.stderr).to_string();
+    assert!(
+        message.contains("no coordinate `nope`") && message.contains(&first),
+        "{message}"
+    );
+
+    // A draw changed after the run is not the run's.
+    let mut changed = read_json(&nuts);
+    changed["payload"]["result"]["draws"][3]["population"][0] = json!(0.125);
+    let bad = dir.join("changed.json");
+    std::fs::write(&bad, serde_json::to_vec(&changed).unwrap()).unwrap();
+    let refused = mantra(&[
+        "plot",
+        "posterior-trace",
+        bad.to_str().unwrap(),
+        "--coordinate",
+        &first,
+    ]);
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr).contains("digest"),
+        "{}",
+        String::from_utf8_lossy(&refused.stderr)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A bundle's draws come from its artifact, under the digest the result records.
+#[test]
+fn plot_posterior_trace_reads_a_bundles_draws_artifact() {
+    let (dir, bundle) = retained_bundle("trace-bundle");
+    let stage = read_json(&bundle.join("stage-result.json"));
+    let name = stage["payload"]["result"]["parameters"][0]
+        .as_str()
+        .unwrap();
+    let figure = trace_figure(&bundle, &["--coordinate", name]);
+    assert_eq!(plotted(&figure).len(), 16);
+    assert!(figure["provenance"]["bundle_id"].is_string());
+
+    // Outside a bundle the result finds its artifact beside it, and refuses another's.
+    let loose = dir.join("loose");
+    std::fs::create_dir_all(&loose).unwrap();
+    for file in ["stage-result.json", "posterior-draws.ndjson"] {
+        std::fs::copy(bundle.join(file), loose.join(file)).unwrap();
+    }
+    let file = loose.join("stage-result.json");
+    assert_eq!(
+        plotted(&trace_figure(&file, &["--coordinate", name])).len(),
+        16
+    );
+    let artifact = loose.join("posterior-draws.ndjson");
+    let mut text = std::fs::read_to_string(&artifact).unwrap();
+    text.push('\n');
+    std::fs::write(&artifact, text).unwrap();
+    let refused = mantra(&[
+        "plot",
+        "posterior-trace",
+        file.to_str().unwrap(),
+        "--coordinate",
+        name,
+    ]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("these are not its draws"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

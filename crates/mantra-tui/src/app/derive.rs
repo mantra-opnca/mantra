@@ -453,6 +453,7 @@ impl App {
                 entry.simulation()?,
                 self.subject.as_deref(),
                 self.replicate,
+                plot::simulation::SampledValue::Observations,
                 plot::GroupLayout::Panels,
             )
             .ok(),

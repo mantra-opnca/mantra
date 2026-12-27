@@ -195,7 +195,7 @@ pub fn catalog() -> Vec<(&'static str, Figure)> {
         ("residual_histogram", residual_histogram(&diagnostics, ResidualKind::Cwres, None).unwrap()),
         ("residual_qq", residual_qq(&diagnostics, ResidualKind::Cwres, None).unwrap()),
         ("trajectories", mantra_plot::simulation::trajectories(&simulation, None, 50, GroupLayout::Panels).unwrap()),
-        ("envelope", mantra_plot::simulation::envelope(&simulation, 0.05, 0.95, 5, GroupLayout::Panels).unwrap()),
+        ("envelope", mantra_plot::simulation::envelope(&simulation, 0.05, 0.95, 5, mantra_plot::simulation::SampledValue::Observations, GroupLayout::Panels).unwrap()),
         ("forest", uncertainty::forest("Estimates with 95% intervals", &runs, &uncertainty::ModelForest { level: 0.95, scale: uncertainty::IntervalScale::Natural, relative_to: None, half_eye: false, layout: mantra_plot::GroupLayout::Overlay }).unwrap()),
         ("forest_relative", relative),
         ("forest_exposure", exposure),

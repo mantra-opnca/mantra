@@ -6394,6 +6394,10 @@
       "reason": "draws a figure from a report another command computed; the credit is on that command"
     },
     {
+      "command": "plot posterior-trace",
+      "reason": "draws a figure from a report another command computed; the credit is on that command"
+    },
+    {
       "command": "plot forest",
       "reason": "draws a figure from a report another command computed; the credit is on that command"
     },

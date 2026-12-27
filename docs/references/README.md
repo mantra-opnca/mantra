@@ -610,6 +610,7 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `plot observations` |  | draws a figure from a report another command computed; the credit is on that command |
 | `plot simulation` |  | draws a figure from a report another command computed; the credit is on that command |
 | `plot trace` |  | draws a figure from a report another command computed; the credit is on that command |
+| `plot posterior-trace` |  | draws a figure from a report another command computed; the credit is on that command |
 | `plot forest` |  | draws a figure from a report another command computed; the credit is on that command |
 | `plot correlation` |  | draws a figure from a report another command computed; the credit is on that command |
 | `plot spectrum` |  | draws a figure from a report another command computed; the credit is on that command |

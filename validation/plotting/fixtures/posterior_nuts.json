@@ -1,0 +1,5857 @@
+{
+  "schema_version": "mantra.stage-result/v1alpha1",
+  "header": {
+    "stage_id": "fit",
+    "objective_name": "BayesianJointContinuous",
+    "population_objective": {
+      "kind": "bayesian_joint_continuous"
+    },
+    "optimizer": "nuts",
+    "metric": "none: Markov chains on the joint posterior",
+    "model": {
+      "id": "simple-population-initial",
+      "parameters": [
+        {
+          "id": "CL",
+          "value": 4.2,
+          "unit": {
+            "symbol": "L/h"
+          },
+          "domain": "positive",
+          "role": "structural"
+        },
+        {
+          "id": "V",
+          "value": 19.0,
+          "unit": {
+            "symbol": "L"
+          },
+          "domain": "positive",
+          "role": "structural"
+        },
+        {
+          "id": "Ka",
+          "value": 1.1,
+          "unit": {
+            "symbol": "1/h"
+          },
+          "domain": "positive",
+          "role": "structural"
+        },
+        {
+          "id": "SIGMA_ADD",
+          "value": 0.04,
+          "unit": {
+            "symbol": "mg/L"
+          },
+          "domain": "nonnegative",
+          "role": "residual"
+        },
+        {
+          "id": "SIGMA_PROP",
+          "value": 0.045,
+          "unit": {
+            "symbol": "1"
+          },
+          "domain": "nonnegative",
+          "role": "residual"
+        }
+      ],
+      "random_effects": [
+        {
+          "id": "IIV",
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ],
+          "covariance": [
+            [
+              0.055,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.028,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.075
+            ]
+          ]
+        }
+      ],
+      "individual_parameters": [
+        {
+          "id": "CL_i",
+          "unit": {
+            "symbol": "L/h"
+          },
+          "expression": {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "CL"
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "random_effect",
+                  "id": "ETA_CL"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "V_i",
+          "unit": {
+            "symbol": "L"
+          },
+          "expression": {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "V"
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "random_effect",
+                  "id": "ETA_V"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "Ka_i",
+          "unit": {
+            "symbol": "1/h"
+          },
+          "expression": {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "Ka"
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "random_effect",
+                  "id": "ETA_KA"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "components": [
+        {
+          "kind": "one_compartment_linear",
+          "id": "PK",
+          "administration": "extravascular_first_order",
+          "clearance": "CL_i",
+          "volume": "V_i",
+          "absorption_rate": "Ka_i"
+        }
+      ],
+      "endpoints": [
+        {
+          "id": "DV",
+          "component": "PK",
+          "prediction": "central_concentration",
+          "likelihood": {
+            "kind": "combined_normal",
+            "sigma_add": "SIGMA_ADD",
+            "sigma_prop": "SIGMA_PROP"
+          }
+        }
+      ]
+    },
+    "active": [
+      "CL",
+      "V",
+      "Ka",
+      "SIGMA_ADD",
+      "SIGMA_PROP",
+      "omega(IIV)"
+    ],
+    "held": [],
+    "source_chart": "the marginal fitters' joint chart (log/identity fixed effects, log residual scales, log-Cholesky covariances), with each subject's random effects",
+    "converged": false,
+    "terminal_reason": "schedule_completed_unqualified",
+    "finite_accepted_point": true,
+    "standing": {
+      "objective": -66.29048973513419,
+      "total_subjects": 8,
+      "failed_subjects": 0
+    },
+    "boundary_diagnostics": [
+      "chain 0: the step-size heuristic could not evaluate the posterior 4 times (validation error: parameter V violates its declared domain: validation error: parameter value 0 violates positive domain); warm-up only, so the sample is not unqualified by it",
+      "chain 1: the step-size heuristic could not evaluate the posterior 3 times (numerical failure: posterior potential: subject simple-01 could not be evaluated: numerical failure: individual clearance and volume must be positive and finite); warm-up only, so the sample is not unqualified by it",
+      "3 warm-up transitions were ended by a numerically failed gradient; warm-up only, so the sample is not unqualified by them"
+    ],
+    "cost": {
+      "iterations": 400,
+      "objective_evaluations": 91580,
+      "gradient_evaluations": 91580,
+      "wall_seconds": 4.122243917
+    }
+  },
+  "payload": {
+    "kind": "posterior_sample",
+    "result": {
+      "objective_name": "BayesianJointContinuous",
+      "optimizer": "nuts",
+      "state": "non-centred: population chart coordinates c and each subject's w_i ~ N(0, I), eta_i = B(c) w_i",
+      "rules": {
+        "seed": 487,
+        "chains": 2,
+        "warmup": 100,
+        "draws": 100,
+        "start": {
+          "kind": "package",
+          "jitter": 0.2
+        },
+        "retain_latent": false,
+        "output_model": "start",
+        "qualification": {
+          "maximum_r_hat": 1.01,
+          "minimum_ess_per_chain": 100.0,
+          "maximum_divergences": 0
+        },
+        "nuts": {
+          "target_acceptance": 0.8,
+          "max_depth": 10,
+          "initial_step_size": 1.0,
+          "gamma": 0.05,
+          "t0": 10.0,
+          "kappa": 0.75,
+          "init_buffer": 75,
+          "base_window": 25,
+          "term_buffer": 50,
+          "max_energy_error": 1000.0
+        }
+      },
+      "model": {
+        "id": "simple-population-initial",
+        "parameters": [
+          {
+            "id": "CL",
+            "value": 4.2,
+            "unit": {
+              "symbol": "L/h"
+            },
+            "domain": "positive",
+            "role": "structural"
+          },
+          {
+            "id": "V",
+            "value": 19.0,
+            "unit": {
+              "symbol": "L"
+            },
+            "domain": "positive",
+            "role": "structural"
+          },
+          {
+            "id": "Ka",
+            "value": 1.1,
+            "unit": {
+              "symbol": "1/h"
+            },
+            "domain": "positive",
+            "role": "structural"
+          },
+          {
+            "id": "SIGMA_ADD",
+            "value": 0.04,
+            "unit": {
+              "symbol": "mg/L"
+            },
+            "domain": "nonnegative",
+            "role": "residual"
+          },
+          {
+            "id": "SIGMA_PROP",
+            "value": 0.045,
+            "unit": {
+              "symbol": "1"
+            },
+            "domain": "nonnegative",
+            "role": "residual"
+          }
+        ],
+        "random_effects": [
+          {
+            "id": "IIV",
+            "effects": [
+              "ETA_CL",
+              "ETA_V",
+              "ETA_KA"
+            ],
+            "covariance": [
+              [
+                0.055,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.028,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.075
+              ]
+            ]
+          }
+        ],
+        "individual_parameters": [
+          {
+            "id": "CL_i",
+            "unit": {
+              "symbol": "L/h"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "CL"
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "V_i",
+            "unit": {
+              "symbol": "L"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "V"
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_V"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "Ka_i",
+            "unit": {
+              "symbol": "1/h"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "Ka"
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_KA"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "components": [
+          {
+            "kind": "one_compartment_linear",
+            "id": "PK",
+            "administration": "extravascular_first_order",
+            "clearance": "CL_i",
+            "volume": "V_i",
+            "absorption_rate": "Ka_i"
+          }
+        ],
+        "endpoints": [
+          {
+            "id": "DV",
+            "component": "PK",
+            "prediction": "central_concentration",
+            "likelihood": {
+              "kind": "combined_normal",
+              "sigma_add": "SIGMA_ADD",
+              "sigma_prop": "SIGMA_PROP"
+            }
+          }
+        ]
+      },
+      "output_model": "start",
+      "parameters": [
+        "log_CL",
+        "log_V",
+        "log_Ka",
+        "log_SIGMA_ADD",
+        "log_SIGMA_PROP",
+        "omega_log_cholesky_0_0",
+        "omega_log_cholesky_1_0",
+        "omega_log_cholesky_1_1",
+        "omega_log_cholesky_2_0",
+        "omega_log_cholesky_2_1",
+        "omega_log_cholesky_2_2"
+      ],
+      "coordinates": [
+        {
+          "name": "log_CL",
+          "mean": 1.3829391615435043,
+          "sd": 0.11464145769686748,
+          "mcse_mean": 0.013622233356991894,
+          "mcse_sd": 0.01190544149511205,
+          "q05": 1.1752523433948612,
+          "q50": 1.3833507956917281,
+          "q95": 1.5575526075081447,
+          "mcse_q05": 0.038542761512671886,
+          "mcse_q50": 0.013708578718827247,
+          "mcse_q95": 0.0330904176860739,
+          "r_hat": 1.0282940645165675,
+          "ess_bulk": 71.88162080016284,
+          "ess_tail": 48.812492700454044,
+          "draws": 200
+        },
+        {
+          "name": "log_V",
+          "mean": 2.8833909593627993,
+          "sd": 0.10987225518080673,
+          "mcse_mean": 0.016185310978588593,
+          "mcse_sd": 0.007113200614916457,
+          "q05": 2.713102489386326,
+          "q50": 2.888314825244175,
+          "q95": 3.0601629082932367,
+          "mcse_q05": 0.02607064863164421,
+          "mcse_q50": 0.016650744889005642,
+          "mcse_q95": 0.024516307584958374,
+          "r_hat": 1.0457579247686706,
+          "ess_bulk": 46.20502881383418,
+          "ess_tail": 93.98640157011262,
+          "draws": 200
+        },
+        {
+          "name": "log_Ka",
+          "mean": 0.07712901529218481,
+          "sd": 0.16734894193801675,
+          "mcse_mean": 0.017749785027262398,
+          "mcse_sd": 0.012842393629888807,
+          "q05": -0.21867658720561525,
+          "q50": 0.08649501401461168,
+          "q95": 0.3561313881288658,
+          "mcse_q05": 0.022924728749581957,
+          "mcse_q50": 0.019760240163605405,
+          "mcse_q95": 0.022016545566181017,
+          "r_hat": 1.0087814456069317,
+          "ess_bulk": 84.77539182975919,
+          "ess_tail": 115.06569262403468,
+          "draws": 200
+        },
+        {
+          "name": "log_SIGMA_ADD",
+          "mean": -3.579607711896274,
+          "sd": 0.22695343563508028,
+          "mcse_mean": 0.015413897186652611,
+          "mcse_sd": 0.011849722348513315,
+          "q05": -3.956519912353037,
+          "q50": -3.565419711963014,
+          "q95": -3.2177387456471873,
+          "mcse_q05": 0.030387136431018424,
+          "mcse_q50": 0.020830961150903438,
+          "mcse_q95": 0.052125034220528166,
+          "r_hat": 0.9921957380626211,
+          "ess_bulk": 212.12941904888083,
+          "ess_tail": 121.19817900038751,
+          "draws": 200
+        },
+        {
+          "name": "log_SIGMA_PROP",
+          "mean": -2.9178188440207116,
+          "sd": 0.14925148185637607,
+          "mcse_mean": 0.014708963767689246,
+          "mcse_sd": 0.010038577284189993,
+          "q05": -3.1793566396392445,
+          "q50": -2.933834946977318,
+          "q95": -2.660946904566716,
+          "mcse_q05": 0.06158449991489556,
+          "mcse_q50": 0.01703205406905761,
+          "mcse_q95": 0.046626853356290354,
+          "r_hat": 1.0036594892588373,
+          "ess_bulk": 106.43595158704048,
+          "ess_tail": 93.83587949929341,
+          "draws": 200
+        },
+        {
+          "name": "omega_log_cholesky_0_0",
+          "mean": -1.1432160539775418,
+          "sd": 0.1845667024074501,
+          "mcse_mean": 0.014539865397361709,
+          "mcse_sd": 0.011957972489047916,
+          "q05": -1.4218937039584623,
+          "q50": -1.1478366211583046,
+          "q95": -0.8230461791937806,
+          "mcse_q05": 0.010595845004291227,
+          "mcse_q50": 0.015679717843863128,
+          "mcse_q95": 0.01850901200937166,
+          "r_hat": 1.008092902433276,
+          "ess_bulk": 163.07140481479888,
+          "ess_tail": 187.06883663313474,
+          "draws": 200
+        },
+        {
+          "name": "omega_log_cholesky_1_0",
+          "mean": 0.028754865770621522,
+          "sd": 0.09120722274130384,
+          "mcse_mean": 0.005817681119707127,
+          "mcse_sd": 0.005010202477273991,
+          "q05": -0.13582336442137322,
+          "q50": 0.029160441399710278,
+          "q95": 0.17826932290409267,
+          "mcse_q05": 0.014187123709903438,
+          "mcse_q50": 0.005548441660071228,
+          "mcse_q95": 0.023801090369154884,
+          "r_hat": 1.0050206670055777,
+          "ess_bulk": 254.76910156970177,
+          "ess_tail": 109.74264775075561,
+          "draws": 200
+        },
+        {
+          "name": "omega_log_cholesky_1_1",
+          "mean": -1.144580197277329,
+          "sd": 0.18708527427565286,
+          "mcse_mean": 0.01565116361392748,
+          "mcse_sd": 0.013885951850769495,
+          "q05": -1.4627647008741842,
+          "q50": -1.1471385737434792,
+          "q95": -0.8086022535407915,
+          "mcse_q05": 0.064665710057768,
+          "mcse_q50": 0.017532100937518003,
+          "mcse_q95": 0.08423298840387006,
+          "r_hat": 1.0009819384931742,
+          "ess_bulk": 124.11768563321816,
+          "ess_tail": 117.72272019723296,
+          "draws": 200
+        },
+        {
+          "name": "omega_log_cholesky_2_0",
+          "mean": 0.000770747489164636,
+          "sd": 0.1289968156656371,
+          "mcse_mean": 0.011248189842444281,
+          "mcse_sd": 0.009416888278588923,
+          "q05": -0.21446595503421523,
+          "q50": -0.01454706422193932,
+          "q95": 0.17904267208536406,
+          "mcse_q05": 0.028455853962428432,
+          "mcse_q50": 0.012961263077564433,
+          "mcse_q95": 0.02643062367012032,
+          "r_hat": 1.033483370444318,
+          "ess_bulk": 135.64700280132632,
+          "ess_tail": 154.36559049703473,
+          "draws": 200
+        },
+        {
+          "name": "omega_log_cholesky_2_1",
+          "mean": 0.01206303424985584,
+          "sd": 0.1428155593935339,
+          "mcse_mean": 0.02151541872119449,
+          "mcse_sd": 0.03814225989008639,
+          "q05": -0.16816765866641112,
+          "q50": -0.002512959800862302,
+          "q95": 0.2578901060001819,
+          "mcse_q05": 0.009990866637143658,
+          "mcse_q50": 0.011102376291291995,
+          "mcse_q95": 0.16157801660560822,
+          "r_hat": 1.0378349236236217,
+          "ess_bulk": 89.64649869435367,
+          "ess_tail": 16.252153715858963,
+          "draws": 200
+        },
+        {
+          "name": "omega_log_cholesky_2_2",
+          "mean": -0.8399697125273904,
+          "sd": 0.19015027427093428,
+          "mcse_mean": 0.01745420810955939,
+          "mcse_sd": 0.013046989621154128,
+          "q05": -1.1388964153855057,
+          "q50": -0.8585235917389475,
+          "q95": -0.49355373996786217,
+          "mcse_q05": 0.020578131150505108,
+          "mcse_q50": 0.02031266811864607,
+          "mcse_q95": 0.06494068509612996,
+          "r_hat": 0.995753984668473,
+          "ess_bulk": 148.15236400114605,
+          "ess_tail": 49.02068713454319,
+          "draws": 200
+        }
+      ],
+      "natural": [
+        {
+          "kind": "fixed_positive",
+          "chart": "log_positive",
+          "summary": {
+            "name": "CL",
+            "mean": 4.012703893672059,
+            "sd": 0.4608137009088135,
+            "mcse_mean": 0.052301438437456674,
+            "mcse_sd": 0.04115350625246329,
+            "q05": 3.2389607796321735,
+            "q50": 3.9882433157269226,
+            "q95": 4.747200465209303,
+            "mcse_q05": 0.12629021428163556,
+            "mcse_q50": 0.05454318202252839,
+            "mcse_q95": 0.15655038200989413,
+            "r_hat": 1.0238874316772963,
+            "ess_bulk": 71.88162080016284,
+            "ess_tail": 48.812492700454044,
+            "draws": 200
+          }
+        },
+        {
+          "kind": "fixed_positive",
+          "chart": "log_positive",
+          "summary": {
+            "name": "V",
+            "mean": 17.981600988246488,
+            "sd": 1.9571110067262474,
+            "mcse_mean": 0.2793692508140838,
+            "mcse_sd": 0.12513828637547006,
+            "q05": 15.075995528559663,
+            "q50": 17.963026466100494,
+            "q95": 21.331089194771934,
+            "mcse_q05": 0.3903082793429986,
+            "mcse_q50": 0.30011134189848043,
+            "mcse_q95": 0.5204093945351627,
+            "r_hat": 1.0457579247686706,
+            "ess_bulk": 46.20502881383418,
+            "ess_tail": 93.98640157011262,
+            "draws": 200
+          }
+        },
+        {
+          "kind": "fixed_positive",
+          "chart": "log_positive",
+          "summary": {
+            "name": "Ka",
+            "mean": 1.0950887546265968,
+            "sd": 0.1801186452044284,
+            "mcse_mean": 0.019781706966820353,
+            "mcse_sd": 0.013849902917535987,
+            "q05": 0.8035821969734095,
+            "q50": 1.0903460933527664,
+            "q95": 1.4277953288199792,
+            "mcse_q05": 0.01861493696471067,
+            "mcse_q50": 0.021500505362680444,
+            "mcse_q95": 0.030867331368630846,
+            "r_hat": 1.0065884815221533,
+            "ess_bulk": 84.77539182975919,
+            "ess_tail": 115.06569262403468,
+            "draws": 200
+          }
+        },
+        {
+          "kind": "residual_scale",
+          "chart": "log_positive",
+          "summary": {
+            "name": "SIGMA_ADD",
+            "mean": 0.028605173979699465,
+            "sd": 0.006488562641681698,
+            "mcse_mean": 0.0004671258647692539,
+            "mcse_sd": 0.0003969526149622127,
+            "q05": 0.01912958305345342,
+            "q50": 0.02828515166070778,
+            "q95": 0.040045546288395684,
+            "mcse_q05": 0.0005719118624108784,
+            "mcse_q50": 0.0005871370773775086,
+            "mcse_q95": 0.002099037280000826,
+            "r_hat": 0.9929296870846016,
+            "ess_bulk": 212.12941904888083,
+            "ess_tail": 121.19817900038751,
+            "draws": 200
+          }
+        },
+        {
+          "kind": "residual_scale",
+          "chart": "log_positive",
+          "summary": {
+            "name": "SIGMA_PROP",
+            "mean": 0.05466338177153996,
+            "sd": 0.00841821998493354,
+            "mcse_mean": 0.0008440086371632976,
+            "mcse_sd": 0.000667051512810851,
+            "q05": 0.041612720900809565,
+            "q50": 0.053192801665824824,
+            "q95": 0.06988341315810864,
+            "mcse_q05": 0.002615027100989504,
+            "mcse_q50": 0.0009031182847186146,
+            "mcse_q95": 0.0032678013709918838,
+            "r_hat": 1.0049831753766327,
+            "ess_bulk": 106.43595158704048,
+            "ess_tail": 93.83587949929341,
+            "draws": 200
+          }
+        },
+        {
+          "kind": "omega_variance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "summary": {
+            "name": "omega_variance[ETA_CL]",
+            "mean": 0.10906384261578453,
+            "sd": 0.04435282790874544,
+            "mcse_mean": 0.0034935958673707576,
+            "mcse_sd": 0.004669819320438226,
+            "q05": 0.0582048070816149,
+            "q50": 0.10069399168748441,
+            "q95": 0.19280194424935126,
+            "mcse_q05": 0.0012276671192449663,
+            "mcse_q50": 0.0031678330306878777,
+            "mcse_q95": 0.00711810401111547,
+            "r_hat": 1.0068710184651875,
+            "ess_bulk": 163.07140481479888,
+            "ess_tail": 187.06883663313474,
+            "draws": 200
+          }
+        },
+        {
+          "kind": "omega_covariance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "summary": {
+            "name": "omega_covariance[ETA_V,ETA_CL]",
+            "mean": 0.009981338032239355,
+            "sd": 0.03160884382438129,
+            "mcse_mean": 0.001983085898173691,
+            "mcse_sd": 0.0019239218605061194,
+            "q05": -0.0462572405043098,
+            "q50": 0.00868736565484022,
+            "q95": 0.06111458097780456,
+            "mcse_q05": 0.005409185755475374,
+            "mcse_q50": 0.0018758425289711793,
+            "mcse_q95": 0.008238219128710502,
+            "r_hat": 0.9997680431341175,
+            "ess_bulk": 253.7284620810282,
+            "ess_tail": 148.1501841570007,
+            "draws": 200
+          }
+        },
+        {
+          "kind": "omega_variance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "summary": {
+            "name": "omega_variance[ETA_V]",
+            "mean": 0.11796625614759508,
+            "sd": 0.04897608384194365,
+            "mcse_mean": 0.004054780152025603,
+            "mcse_sd": 0.00426001472976825,
+            "q05": 0.05644365955913399,
+            "q50": 0.10684256494010252,
+            "q95": 0.2226162672363987,
+            "mcse_q05": 0.00912082353282083,
+            "mcse_q50": 0.0056888412361972215,
+            "mcse_q95": 0.029712155238116433,
+            "r_hat": 1.0021730907876691,
+            "ess_bulk": 126.2682870434572,
+            "ess_tail": 85.18644617067287,
+            "draws": 200
+          }
+        },
+        {
+          "kind": "omega_covariance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "summary": {
+            "name": "omega_covariance[ETA_KA,ETA_CL]",
+            "mean": 0.00037406848077229787,
+            "sd": 0.04556525648068444,
+            "mcse_mean": 0.003847528049306008,
+            "mcse_sd": 0.0038930071143716822,
+            "q05": -0.07574645425463113,
+            "q50": -0.004027518185328256,
+            "q95": 0.06775924182155758,
+            "mcse_q05": 0.010006718308852476,
+            "mcse_q50": 0.004452434811388962,
+            "mcse_q95": 0.007430131347539497,
+            "r_hat": 1.029209192939948,
+            "ess_bulk": 143.64954016538724,
+            "ess_tail": 130.82460499034823,
+            "draws": 200
+          }
+        },
+        {
+          "kind": "omega_covariance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "summary": {
+            "name": "omega_covariance[ETA_KA,ETA_V]",
+            "mean": 0.0030525991417806896,
+            "sd": 0.05561606738124522,
+            "mcse_mean": 0.008224783351525832,
+            "mcse_sd": 0.01715852010894007,
+            "q05": -0.058501343025628635,
+            "q50": -0.0035561731335658243,
+            "q95": 0.105245817592374,
+            "mcse_q05": 0.008641132823422076,
+            "mcse_q50": 0.004891318639167163,
+            "mcse_q95": 0.0514402451586541,
+            "r_hat": 1.0495102270885914,
+            "ess_bulk": 83.97737820346087,
+            "ess_tail": 23.306576282995703,
+            "draws": 200
+          }
+        },
+        {
+          "kind": "omega_variance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "summary": {
+            "name": "omega_variance[ETA_KA]",
+            "mean": 0.23802023682490991,
+            "sd": 0.11986023221287838,
+            "mcse_mean": 0.01921463632094568,
+            "mcse_sd": 0.030962066933952027,
+            "q05": 0.12040083540981947,
+            "q50": 0.20760282588164397,
+            "q95": 0.4990479206492318,
+            "mcse_q05": 0.009201358193197125,
+            "mcse_q50": 0.00919386003811637,
+            "mcse_q95": 0.14351780350574275,
+            "r_hat": 1.0073131372155766,
+            "ess_bulk": 86.131230673694,
+            "ess_tail": 27.396748271351154,
+            "draws": 200
+          }
+        }
+      ],
+      "potential": [
+        {
+          "name": "likelihood",
+          "mean": -66.29048973513419,
+          "sd": 4.901724029125373,
+          "mcse_mean": 0.5787612162208527,
+          "mcse_sd": 0.30144942010733977,
+          "q05": -72.21986549860246,
+          "q50": -67.26663824177916,
+          "q95": -57.624984160527816,
+          "mcse_q05": 0.4948117349830099,
+          "mcse_q50": 0.9045287458813718,
+          "mcse_q95": 0.8063908515441298,
+          "r_hat": 1.0089027218136726,
+          "ess_bulk": 72.14497051644258,
+          "ess_tail": 136.989782951253,
+          "draws": 200
+        },
+        {
+          "name": "latent",
+          "mean": 5.109430490340201,
+          "sd": 1.6126573662710577,
+          "mcse_mean": 0.1841591119374149,
+          "mcse_sd": 0.10393705158773807,
+          "q05": 2.875647940048615,
+          "q50": 4.919482828200511,
+          "q95": 7.99798929532451,
+          "mcse_q05": 0.18038907498662637,
+          "mcse_q50": 0.22675623943901124,
+          "mcse_q95": 0.17483613538199672,
+          "r_hat": 1.0244791396326165,
+          "ess_bulk": 71.39986880705243,
+          "ess_tail": 92.05741836831734,
+          "draws": 200
+        },
+        {
+          "name": "prior",
+          "mean": -7.414627551172252,
+          "sd": 1.5119449138489731,
+          "mcse_mean": 0.2511238621607598,
+          "mcse_sd": 0.238304209317063,
+          "q05": -9.439946802157205,
+          "q50": -7.654760164323111,
+          "q95": -4.530940118504948,
+          "mcse_q05": 0.1390565119358902,
+          "mcse_q50": 0.19611833855675842,
+          "mcse_q95": 0.8844885427336067,
+          "r_hat": 1.0405918911869025,
+          "ess_bulk": 48.662345615554486,
+          "ess_tail": 14.09017713365541,
+          "draws": 200
+        },
+        {
+          "name": "jacobian",
+          "mean": 9.761070110835604,
+          "sd": 1.0717565325686431,
+          "mcse_mean": 0.08459120164971586,
+          "mcse_sd": 0.06802398750772914,
+          "q05": 7.848180318093501,
+          "q50": 9.77580903382066,
+          "q95": 11.376247054299018,
+          "mcse_q05": 0.23472804253942847,
+          "mcse_q50": 0.10899331180824223,
+          "mcse_q95": 0.1700225022677584,
+          "r_hat": 1.0056183697067442,
+          "ess_bulk": 158.5274591871276,
+          "ess_tail": 140.60730927484755,
+          "draws": 200
+        },
+        {
+          "name": "total",
+          "mean": -58.834616685130705,
+          "sd": 5.522457036378968,
+          "mcse_mean": 0.6461914614405572,
+          "mcse_sd": 0.37387436109249034,
+          "q05": -66.66085280881173,
+          "q50": -59.736130238292006,
+          "q95": -49.46458331751627,
+          "mcse_q05": 0.373351578359042,
+          "mcse_q50": 0.8117584771987616,
+          "mcse_q95": 0.9413312969529066,
+          "r_hat": 1.0228156530774208,
+          "ess_bulk": 74.92590115857436,
+          "ess_tail": 153.29858338547564,
+          "draws": 200
+        }
+      ],
+      "chains": [
+        {
+          "kernel": "nuts",
+          "chain": 0,
+          "warmup": {
+            "transitions": 100,
+            "divergences": 11,
+            "failures": [
+              {
+                "reason": "numerical failure: covariance factor is not positive definite: pivot 1 is 8.840999605107051e216 and the variance it gives is inf",
+                "transitions": 1
+              },
+              {
+                "reason": "validation error: covariance_cholesky must be finite and lower triangular",
+                "transitions": 1
+              }
+            ],
+            "saturations": 7,
+            "mean_accept_stat": 0.7549646824107481,
+            "mean_depth": 6.99,
+            "leapfrog_steps": 31483,
+            "e_bfmi": 0.5940697578957457
+          },
+          "sampling": {
+            "transitions": 100,
+            "divergences": 0,
+            "failures": [],
+            "saturations": 0,
+            "mean_accept_stat": 0.9407483690139716,
+            "mean_depth": 6.79,
+            "leapfrog_steps": 15100,
+            "e_bfmi": 0.6831567973311157
+          },
+          "step_size": 0.038723588429497406,
+          "inverse_metric": [
+            0.009509093534956083,
+            0.02098752419415905,
+            0.027630530192971448,
+            0.04297375861594787,
+            0.022194423244752355,
+            0.03302548139610201,
+            0.01260262214387435,
+            0.0372572390898402,
+            0.013925516518712884,
+            0.017096227125852216,
+            0.03469708506217189,
+            0.0939365030646037,
+            0.2424733340966531,
+            0.29121906800457037,
+            0.10319753586086887,
+            0.203527895448933,
+            0.21820615554384837,
+            0.09912912115591256,
+            0.15406954053713268,
+            0.1754705860079375,
+            0.09659867561200618,
+            0.16737004216130427,
+            0.13515602500271326,
+            0.10104036552090268,
+            0.1750637575718497,
+            0.18788684929166438,
+            0.090550029075793,
+            0.1913310820512019,
+            0.157397091064537,
+            0.10455105495540917,
+            0.22904239538505353,
+            0.20123283651239565,
+            0.10423972864434382,
+            0.16072735377152358,
+            0.15541851769275872
+          ],
+          "heuristic_failures": [
+            "validation error: parameter V violates its declared domain: validation error: parameter value 0 violates positive domain",
+            "validation error: parameter V violates its declared domain: validation error: parameter value 0 violates positive domain",
+            "numerical failure: posterior potential: subject simple-01 could not be evaluated: numerical failure: generic_ode tape produced a non-finite value",
+            "numerical failure: posterior potential: subject simple-01 could not be evaluated: numerical failure: generic_ode tape produced a non-finite value"
+          ]
+        },
+        {
+          "kernel": "nuts",
+          "chain": 1,
+          "warmup": {
+            "transitions": 100,
+            "divergences": 7,
+            "failures": [
+              {
+                "reason": "validation error: parameter V violates its declared domain: validation error: parameter value must be finite",
+                "transitions": 1
+              }
+            ],
+            "saturations": 7,
+            "mean_accept_stat": 0.7511967512708584,
+            "mean_depth": 7.23,
+            "leapfrog_steps": 34297,
+            "e_bfmi": 0.5174630557330631
+          },
+          "sampling": {
+            "transitions": 100,
+            "divergences": 0,
+            "failures": [],
+            "saturations": 0,
+            "mean_accept_stat": 0.9044226277798667,
+            "mean_depth": 6.39,
+            "leapfrog_steps": 10700,
+            "e_bfmi": 0.8858458671349532
+          },
+          "step_size": 0.055527429774440806,
+          "inverse_metric": [
+            0.012261108246165482,
+            0.012933108599146502,
+            0.029092644960944627,
+            0.07091220676270175,
+            0.019145278689361004,
+            0.040767425388074756,
+            0.007626684472165662,
+            0.030822943017711053,
+            0.011393961710643758,
+            0.009311897751505854,
+            0.03735331500845331,
+            0.12599828324685197,
+            0.1681480498988869,
+            0.2453251050894142,
+            0.12300813196632689,
+            0.1721559527047328,
+            0.26102502817309076,
+            0.12009255482606929,
+            0.12021666541517306,
+            0.2325634368610922,
+            0.11069377464445954,
+            0.14637298761871995,
+            0.17064764165453,
+            0.13361331411213684,
+            0.15640121018123526,
+            0.17034614539139512,
+            0.12705585552601356,
+            0.1326010306943927,
+            0.17026947938437725,
+            0.13650037565371093,
+            0.2502666874188858,
+            0.11490167377392009,
+            0.12184895416559248,
+            0.17152462673308302,
+            0.17425977381519867
+          ],
+          "heuristic_failures": [
+            "numerical failure: posterior potential: subject simple-01 could not be evaluated: numerical failure: individual clearance and volume must be positive and finite",
+            "numerical failure: posterior potential: subject simple-01 could not be evaluated: numerical failure: individual clearance and volume must be positive and finite",
+            "numerical failure: posterior potential: subject simple-01 could not be evaluated: numerical failure: individual clearance and volume must be positive and finite"
+          ]
+        }
+      ],
+      "counts": {
+        "chains": 2,
+        "warmup": 100,
+        "draws": 100,
+        "divergences": 0,
+        "warmup_divergences": 18,
+        "failed_transitions": 0,
+        "warmup_failed_transitions": 3,
+        "failed_proposals": 0,
+        "warmup_failed_proposals": 0,
+        "saturations": 0,
+        "cost_kind": "gradient",
+        "warmup_subject_passes": 526240,
+        "sampling_subject_passes": 206400
+      },
+      "qualification": {
+        "qualified": false,
+        "reasons": [
+          "R-hat of log_CL is 1.0283, above 1.01",
+          "bulk ESS of log_CL is 71.9, below 200 (100 per chain)",
+          "tail ESS of log_CL is 48.8, below 200 (100 per chain)",
+          "R-hat of log_V is 1.0458, above 1.01",
+          "bulk ESS of log_V is 46.2, below 200 (100 per chain)",
+          "tail ESS of log_V is 94.0, below 200 (100 per chain)",
+          "bulk ESS of log_Ka is 84.8, below 200 (100 per chain)",
+          "tail ESS of log_Ka is 115.1, below 200 (100 per chain)",
+          "tail ESS of log_SIGMA_ADD is 121.2, below 200 (100 per chain)",
+          "bulk ESS of log_SIGMA_PROP is 106.4, below 200 (100 per chain)",
+          "tail ESS of log_SIGMA_PROP is 93.8, below 200 (100 per chain)",
+          "bulk ESS of omega_log_cholesky_0_0 is 163.1, below 200 (100 per chain)",
+          "tail ESS of omega_log_cholesky_0_0 is 187.1, below 200 (100 per chain)",
+          "tail ESS of omega_log_cholesky_1_0 is 109.7, below 200 (100 per chain)",
+          "bulk ESS of omega_log_cholesky_1_1 is 124.1, below 200 (100 per chain)",
+          "tail ESS of omega_log_cholesky_1_1 is 117.7, below 200 (100 per chain)",
+          "R-hat of omega_log_cholesky_2_0 is 1.0335, above 1.01",
+          "bulk ESS of omega_log_cholesky_2_0 is 135.6, below 200 (100 per chain)",
+          "tail ESS of omega_log_cholesky_2_0 is 154.4, below 200 (100 per chain)",
+          "R-hat of omega_log_cholesky_2_1 is 1.0378, above 1.01",
+          "bulk ESS of omega_log_cholesky_2_1 is 89.6, below 200 (100 per chain)",
+          "tail ESS of omega_log_cholesky_2_1 is 16.3, below 200 (100 per chain)",
+          "bulk ESS of omega_log_cholesky_2_2 is 148.2, below 200 (100 per chain)",
+          "tail ESS of omega_log_cholesky_2_2 is 49.0, below 200 (100 per chain)"
+        ]
+      },
+      "start": {
+        "policy": {
+          "kind": "package",
+          "jitter": 0.2
+        }
+      },
+      "total_subjects": 8,
+      "posterior_mean_observation_term": -66.29048973513419,
+      "boundary_diagnostics": [
+        "chain 0: the step-size heuristic could not evaluate the posterior 4 times (validation error: parameter V violates its declared domain: validation error: parameter value 0 violates positive domain); warm-up only, so the sample is not unqualified by it",
+        "chain 1: the step-size heuristic could not evaluate the posterior 3 times (numerical failure: posterior potential: subject simple-01 could not be evaluated: numerical failure: individual clearance and volume must be positive and finite); warm-up only, so the sample is not unqualified by it",
+        "3 warm-up transitions were ended by a numerically failed gradient; warm-up only, so the sample is not unqualified by them"
+      ],
+      "draws_artifact": {
+        "filename": "posterior-draws.ndjson",
+        "header": {
+          "schema_version": "mantra.posterior-draws/v1alpha1",
+          "objective": "BayesianJointContinuous",
+          "optimizer": "nuts",
+          "parameters": [
+            "log_CL",
+            "log_V",
+            "log_Ka",
+            "log_SIGMA_ADD",
+            "log_SIGMA_PROP",
+            "omega_log_cholesky_0_0",
+            "omega_log_cholesky_1_0",
+            "omega_log_cholesky_1_1",
+            "omega_log_cholesky_2_0",
+            "omega_log_cholesky_2_1",
+            "omega_log_cholesky_2_2"
+          ]
+        },
+        "rows": 200,
+        "sha256": "bffaebf15ed28269118d3250bb776e0ba3d2d9e6cc1b4200fa1115410639a370"
+      },
+      "draws": [
+        {
+          "chain": 0,
+          "draw": 0,
+          "population": [
+            1.5196460964945577,
+            2.959537345137185,
+            0.20232042098295158,
+            -4.030545822305103,
+            -2.395208361567283,
+            -1.1619953828740837,
+            0.057036382270817254,
+            -1.5559409622625118,
+            -0.05209725296412791,
+            -0.1414383519956453,
+            -0.779459036394843
+          ],
+          "potential": {
+            "likelihood": -49.9241874765918,
+            "latent": 5.571729076600656,
+            "prior": -4.827957502851927,
+            "jacobian": 10.539531270651409
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 1,
+          "population": [
+            1.5008530449619955,
+            2.967670725872322,
+            0.1953009996909244,
+            -3.563732323512224,
+            -3.1359508268593426,
+            -1.434879971752344,
+            -0.05823213108493353,
+            -1.0689362523455102,
+            0.08517287007406048,
+            0.10569372909157994,
+            -1.0695744798841798
+          ],
+          "potential": {
+            "likelihood": -72.11473552333649,
+            "latent": 6.6057483964565105,
+            "prior": -6.660335972127745,
+            "jacobian": 11.041894441980755
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 2,
+          "population": [
+            1.2526007371155443,
+            2.8323605745933826,
+            -0.21838854670336905,
+            -3.437709273776552,
+            -2.894429795478256,
+            -1.1492676728062297,
+            -0.04753918843263718,
+            -0.9731814123439668,
+            -0.022494213774495442,
+            0.09698343726402686,
+            -0.4471902392285515
+          ],
+          "potential": {
+            "likelihood": -70.19949280314825,
+            "latent": 3.910694302536226,
+            "prior": -7.823227812825495,
+            "jacobian": 8.797120169283337
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 3,
+          "population": [
+            1.2829270444900773,
+            2.8761326197791037,
+            -0.2312641826840562,
+            -3.520228713220611,
+            -2.977313723685774,
+            -1.25047090686669,
+            -0.01633810663669513,
+            -1.1728369069694256,
+            0.0663730552995413,
+            0.010004534818680348,
+            -0.598807224281376
+          ],
+          "potential": {
+            "likelihood": -68.84360995310159,
+            "latent": 4.496674343224049,
+            "prior": -9.11310509390489,
+            "jacobian": 10.208314210579212
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 4,
+          "population": [
+            1.223773552825537,
+            2.912078929388229,
+            0.12077973384625848,
+            -3.635249444648139,
+            -2.995070440082537,
+            -0.5613479607333021,
+            0.038374164647837126,
+            -1.2429095218520243,
+            -0.18492813474189682,
+            0.07371859243672395,
+            -0.982375902291666
+          ],
+          "potential": {
+            "likelihood": -68.6024384290787,
+            "latent": 4.444253275316567,
+            "prior": -6.495596078222215,
+            "jacobian": 8.233118340063431
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 5,
+          "population": [
+            1.37987962519388,
+            2.8138318881476003,
+            -0.08048063533838916,
+            -4.003330789352184,
+            -2.8587667337722675,
+            -1.4063566419405455,
+            0.10114860437734424,
+            -1.0008659612448056,
+            0.03635893533681292,
+            -0.009927827367801054,
+            -0.8140899047403523
+          ],
+          "potential": {
+            "likelihood": -67.53066168953337,
+            "latent": 4.252725561750073,
+            "prior": -8.086389829208068,
+            "jacobian": 10.925629364418828
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 6,
+          "population": [
+            1.3399521973414916,
+            2.787430981007664,
+            -0.14308535619586488,
+            -3.9467034083844665,
+            -2.6671337900328873,
+            -1.3134107153658583,
+            0.05085764439707658,
+            -1.1034168125972796,
+            0.1366620863458897,
+            -0.08841480526371888,
+            -0.6963285621558505
+          ],
+          "potential": {
+            "likelihood": -59.97011179547183,
+            "latent": 4.741107206906938,
+            "prior": -8.218293114121558,
+            "jacobian": 10.506648258151202
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 7,
+          "population": [
+            1.1942188517364036,
+            3.1187433666481,
+            0.3166644278779768,
+            -3.369426266062311,
+            -2.920015139399044,
+            -0.8989544246978602,
+            0.11608846142238963,
+            -1.1391276018121141,
+            0.011738337991701518,
+            0.25231944293293246,
+            -1.0127356598854529
+          ],
+          "potential": {
+            "likelihood": -58.25897523326165,
+            "latent": 8.02314389187581,
+            "prior": -5.671148005225861,
+            "jacobian": 8.61904504151773
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 8,
+          "population": [
+            1.1725788728758704,
+            3.0810637397663028,
+            0.24488368598463875,
+            -3.3892225747123934,
+            -2.9967610529477935,
+            -0.9336311509288558,
+            0.11335402055395535,
+            -1.0913665309525158,
+            -0.0043744878166797445,
+            0.2284467165527805,
+            -1.086923585648602
+          ],
+          "potential": {
+            "likelihood": -61.166648138473036,
+            "latent": 8.690340555375489,
+            "prior": -6.1205978249458965,
+            "jacobian": 8.990487155223715
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 9,
+          "population": [
+            1.148023892825292,
+            3.0954857048963413,
+            0.056677677328789616,
+            -3.501381088199846,
+            -2.873671885851715,
+            -0.995648671987718,
+            0.06299597939656747,
+            -0.9361069876149505,
+            -0.04460091291581999,
+            0.04985953155188374,
+            -1.0125963326579335
+          ],
+          "potential": {
+            "likelihood": -65.7222359589685,
+            "latent": 8.01416989410127,
+            "prior": -9.175253550229083,
+            "jacobian": 8.811532473432893
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 10,
+          "population": [
+            1.6675036953416005,
+            2.6799428528555302,
+            0.008054467059899838,
+            -3.5766894922194457,
+            -3.0018999479158057,
+            -1.1687816830935296,
+            0.04547862841299276,
+            -0.9932316560359988,
+            -0.02783854268948842,
+            0.1676683242850912,
+            -0.9032243725724081
+          ],
+          "potential": {
+            "likelihood": -65.05969789167138,
+            "latent": 9.757065105764035,
+            "prior": -8.562751662425764,
+            "jacobian": 9.604917328825318
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 11,
+          "population": [
+            1.6134317059349566,
+            2.861212951781516,
+            -0.03017136604259673,
+            -3.7750546027015166,
+            -3.0640525797105074,
+            -1.1443860238100503,
+            0.11949068853127046,
+            -1.2506226928602142,
+            -0.09230975027389302,
+            0.0016124282967522603,
+            -0.8875860356804532
+          ],
+          "potential": {
+            "likelihood": -71.84772315763409,
+            "latent": 5.67824565470843,
+            "prior": -8.411518399093012,
+            "jacobian": 10.41977659424006
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 12,
+          "population": [
+            1.1940828568077166,
+            3.1201310957803456,
+            0.07316751592062955,
+            -3.8593780304351823,
+            -2.805003188345145,
+            -1.1592614142243565,
+            -0.15928050769983007,
+            -0.9641828392754076,
+            -0.04843868371962088,
+            -0.030097378697089477,
+            -0.8424829568696434
+          ],
+          "potential": {
+            "likelihood": -65.08748562186976,
+            "latent": 5.498085386900867,
+            "prior": -8.440659423961604,
+            "jacobian": 9.412118297054736
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 13,
+          "population": [
+            1.1753930523695448,
+            3.070251324161934,
+            -0.010947894678685545,
+            -3.5310572493398875,
+            -3.0387462733502826,
+            -1.0843091803502858,
+            0.09050054873552894,
+            -1.0404366137784857,
+            0.0552854074574512,
+            0.10613722585278772,
+            -1.0482645118819114
+          ],
+          "potential": {
+            "likelihood": -74.54529701910887,
+            "latent": 7.464624166680666,
+            "prior": -9.197196626495648,
+            "jacobian": 9.810741085657964
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 14,
+          "population": [
+            1.4406071779091725,
+            2.8347686855412806,
+            0.04655632004265617,
+            -3.710627544679931,
+            -2.807824017745375,
+            -1.0780105037246794,
+            0.04835230240372232,
+            -1.1066569677788078,
+            -0.029637285701422725,
+            -0.1498659071930826,
+            -0.6074551866614466
+          ],
+          "potential": {
+            "likelihood": -70.55620296304444,
+            "latent": 3.1759583159858673,
+            "prior": -8.46267790321781,
+            "jacobian": 8.964001128810395
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 15,
+          "population": [
+            1.4451296319183358,
+            2.802124689266675,
+            0.11122701741203203,
+            -3.5721033183908193,
+            -2.9556477993226316,
+            -1.0005876055848613,
+            -0.007502682528314362,
+            -0.946366624310176,
+            -0.10543697546018316,
+            -0.08312359287831521,
+            -0.7013361808056059
+          ],
+          "potential": {
+            "likelihood": -70.41668864332877,
+            "latent": 3.597855447071547,
+            "prior": -8.519262295932242,
+            "jacobian": 8.333950894317757
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 16,
+          "population": [
+            1.3722170775731237,
+            2.604736591611305,
+            0.020406133070466907,
+            -3.3283282012728073,
+            -3.2030036615055666,
+            -1.1598419054446814,
+            0.18497097270597904,
+            -1.1331280887830202,
+            -0.027513213825121986,
+            -0.027437489254194113,
+            -0.9546499887747053
+          ],
+          "potential": {
+            "likelihood": -70.94345507081488,
+            "latent": 5.4483020197405265,
+            "prior": -8.126550985431026,
+            "jacobian": 10.402582384520839
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 17,
+          "population": [
+            1.4020416781409333,
+            2.6849797902728665,
+            0.016787062865491625,
+            -3.846752482123116,
+            -2.9567977901547318,
+            -1.216869207731784,
+            -0.013213116976248161,
+            -1.1847437524138593,
+            -0.015543729655471935,
+            0.02355100911037316,
+            -0.9886291074217615
+          ],
+          "potential": {
+            "likelihood": -71.13159197579334,
+            "latent": 6.191740981597203,
+            "prior": -10.13713621634436,
+            "jacobian": 11.019266502330957
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 18,
+          "population": [
+            1.4335247295446443,
+            2.795661886775644,
+            0.16462677792295569,
+            -3.5260127593588106,
+            -2.888123076590457,
+            -1.135861601923108,
+            0.2172270800566049,
+            -1.1495280030473864,
+            -0.01538503196187704,
+            -0.03945566805152315,
+            -0.7862422261832733
+          ],
+          "potential": {
+            "likelihood": -67.44979491542085,
+            "latent": 3.9372332050751355,
+            "prior": -7.036155387504435,
+            "jacobian": 9.505395769227325
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 19,
+          "population": [
+            1.4075835465572337,
+            2.7448084907905312,
+            0.14193745067228017,
+            -3.587835397126936,
+            -3.02853624965223,
+            -1.158648166530434,
+            0.19427481354353807,
+            -1.1265681223758655,
+            -0.03247395250215754,
+            -0.0740048993543448,
+            -0.8545187364611323
+          ],
+          "potential": {
+            "likelihood": -70.45534565346364,
+            "latent": 3.745712638523073,
+            "prior": -7.707126677069761,
+            "jacobian": 9.965935123250881
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 20,
+          "population": [
+            1.6888279446895753,
+            2.8505235797367376,
+            0.3329588391384757,
+            -3.7314998110892064,
+            -2.9515828212912867,
+            -1.0538650839207284,
+            -0.12129103566742537,
+            -1.0608007960908683,
+            0.06505473087687058,
+            0.08405263660527362,
+            -0.9113814409324015
+          ],
+          "potential": {
+            "likelihood": -68.07983453369889,
+            "latent": 7.379117550851726,
+            "prior": -8.042261050390017,
+            "jacobian": 8.95195633295619
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 21,
+          "population": [
+            1.4218730567328384,
+            2.8691091898136127,
+            0.3598399043135275,
+            -3.4236112075759744,
+            -3.092429490742804,
+            -1.1276861890146783,
+            0.17309433032909746,
+            -1.1138832254028634,
+            -0.07275061397500411,
+            -0.04038226025030568,
+            -0.8059076112055936
+          ],
+          "potential": {
+            "likelihood": -72.2155435521401,
+            "latent": 5.242858706657465,
+            "prior": -7.840718158188407,
+            "jacobian": 9.249986660457456
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 22,
+          "population": [
+            1.3212332225622991,
+            2.7134713112343603,
+            0.11427833616391299,
+            -3.9854840472684887,
+            -3.030017236042068,
+            -1.1339273874745153,
+            0.009930688977786824,
+            -1.1731137974379613,
+            0.03795382977512312,
+            0.058099080541169815,
+            -0.857207549152598
+          ],
+          "potential": {
+            "likelihood": -70.1600869094244,
+            "latent": 5.638789031058623,
+            "prior": -9.954347483738303,
+            "jacobian": 10.55654291218729
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 23,
+          "population": [
+            1.3345483794174136,
+            2.7473119127906362,
+            0.15495324388109608,
+            -3.720919130298411,
+            -3.050267537572083,
+            -1.3028713180266234,
+            0.06025948990913031,
+            -1.4541840012077054,
+            0.03673942692309944,
+            -0.014547981326914101,
+            -0.9469862349605795
+          ],
+          "potential": {
+            "likelihood": -71.58080764059422,
+            "latent": 5.968339053907638,
+            "prior": -7.94072054621883,
+            "jacobian": 11.92294133575228
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 24,
+          "population": [
+            1.3408724413328164,
+            2.741215412103957,
+            0.1337146619945225,
+            -3.6313416071679243,
+            -2.950119464689679,
+            -1.249802394118677,
+            0.0006242813675741647,
+            -1.4365227734006725,
+            0.08225507332869178,
+            -0.054975588275286084,
+            -1.0053780111971262
+          ],
+          "potential": {
+            "likelihood": -73.0999726519587,
+            "latent": 5.544626600112513,
+            "prior": -8.316248161729359,
+            "jacobian": 11.60575093381745
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 25,
+          "population": [
+            1.359054962721188,
+            2.7716409259023127,
+            0.027443928594342058,
+            -3.593623697506775,
+            -2.954104357038947,
+            -1.1826225927188843,
+            0.049577551728037406,
+            -1.150022007208023,
+            0.11262313240648722,
+            0.004812372036386117,
+            -0.9753615576270187
+          ],
+          "potential": {
+            "likelihood": -70.2932635352091,
+            "latent": 5.762123983144348,
+            "prior": -9.619940263644935,
+            "jacobian": 10.441426203401686
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 26,
+          "population": [
+            1.3102551885676217,
+            2.8311537550948174,
+            0.10779913989369386,
+            -3.481661507677193,
+            -3.0819761197764457,
+            -0.9827795958588121,
+            0.13875342966515472,
+            -1.184522212294208,
+            0.08163926238069123,
+            -0.07288428664634472,
+            -1.1959042394976933
+          ],
+          "potential": {
+            "likelihood": -69.5815939873847,
+            "latent": 4.392831417248089,
+            "prior": -7.234764660504164,
+            "jacobian": 10.111481501530928
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 27,
+          "population": [
+            1.468482634462036,
+            2.9650972277773455,
+            0.289788919948693,
+            -3.848573244316348,
+            -2.999887352514399,
+            -0.9385666607011409,
+            0.046643014747834444,
+            -1.288654793258689,
+            -0.06633945579077218,
+            0.0039309333127817685,
+            -0.6131522012390981
+          ],
+          "potential": {
+            "likelihood": -71.17589323922952,
+            "latent": 4.169834300366226,
+            "prior": -7.793612263409592,
+            "jacobian": 8.892185698021663
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 28,
+          "population": [
+            1.3780156212896708,
+            2.9475738851419986,
+            0.21200733593963988,
+            -3.2382606552027235,
+            -2.974590735872712,
+            -1.220554168972586,
+            0.0291727700694097,
+            -1.1420913526024292,
+            -0.20280128540230474,
+            -0.20446818290195395,
+            -0.3393964096848327
+          ],
+          "potential": {
+            "likelihood": -68.87118362117181,
+            "latent": 2.890516158081,
+            "prior": -5.792910909864435,
+            "jacobian": 8.583096560091589
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 29,
+          "population": [
+            1.3493691795458476,
+            2.7976733238359577,
+            0.024959427859969206,
+            -3.666203939495259,
+            -2.851119230196473,
+            -1.4715456023161664,
+            -0.06190492940192449,
+            -1.0912208998221102,
+            -0.010159190629621648,
+            0.17388042152552158,
+            -0.8314095532701407
+          ],
+          "potential": {
+            "likelihood": -66.37203915336,
+            "latent": 4.225928849686149,
+            "prior": -7.366169627172659,
+            "jacobian": 11.088543912041398
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 30,
+          "population": [
+            1.3659109827572775,
+            2.803581880334009,
+            0.18554603963808555,
+            -3.690215103942624,
+            -2.8636013187997498,
+            -1.435353010163979,
+            -0.0030161410189529694,
+            -1.3683801064106453,
+            -0.11019705725631179,
+            0.028654715924074595,
+            -0.5984493224249091
+          ],
+          "potential": {
+            "likelihood": -69.78013272034177,
+            "latent": 4.65480025510245,
+            "prior": -6.714506702415972,
+            "jacobian": 11.162786983070838
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 31,
+          "population": [
+            1.3837155266728212,
+            2.833971334078947,
+            0.09428660867583545,
+            -3.4067970721162446,
+            -2.9803678217379606,
+            -1.3899204095175508,
+            -0.04103275566792643,
+            -1.2022878546669022,
+            -0.03748793297774942,
+            0.015377639355933595,
+            -0.785844675473904
+          ],
+          "potential": {
+            "likelihood": -72.03213426046597,
+            "latent": 3.4872550494439727,
+            "prior": -8.841690156482457,
+            "jacobian": 10.733984435765485
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 32,
+          "population": [
+            1.3946481559707051,
+            2.9289732760572402,
+            0.010308773188101293,
+            -3.567107100413804,
+            -3.0061657133565713,
+            -1.348196210467435,
+            0.059200113928849,
+            -1.3350442868410304,
+            -0.029590260420555767,
+            0.043527747325893595,
+            -0.9924706763031794
+          ],
+          "potential": {
+            "likelihood": -68.575337506629,
+            "latent": 5.567333483504337,
+            "prior": -8.57302183091764,
+            "jacobian": 11.542760121873684
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 33,
+          "population": [
+            1.3918018636364033,
+            2.92243758886744,
+            0.010432944929129863,
+            -3.599306176965281,
+            -2.976381958437736,
+            -1.3402525081046885,
+            0.044065843727471576,
+            -1.3548078073507828,
+            -0.021093886666382407,
+            0.06642703723662174,
+            -1.014488747046692
+          ],
+          "potential": {
+            "likelihood": -69.98842447314391,
+            "latent": 5.8522016530206455,
+            "prior": -8.53076245974245,
+            "jacobian": 11.625985144854694
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 34,
+          "population": [
+            1.4939511138504626,
+            2.6173471148417473,
+            0.0030457762450107582,
+            -3.497186535177717,
+            -2.7050484032928637,
+            -1.2715442497369607,
+            -0.0879335635398947,
+            -1.003828070434785,
+            0.0460987582162878,
+            -0.04395003917758643,
+            -0.6880176020599367
+          ],
+          "potential": {
+            "likelihood": -56.110304028590384,
+            "latent": 3.9679342794177836,
+            "prior": -8.459324933027409,
+            "jacobian": 9.482145806225596
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 35,
+          "population": [
+            1.5191988555722666,
+            2.5634456256967746,
+            0.2630178191980278,
+            -3.6382280226590344,
+            -2.727815560220999,
+            -1.4301943314676975,
+            0.008991347056779599,
+            -1.0376301182731882,
+            0.06239643686347415,
+            -0.006638347898476865,
+            -0.7138371950014822
+          ],
+          "potential": {
+            "likelihood": -56.89651330488459,
+            "latent": 7.7050608140406425,
+            "prior": -7.726548864950866,
+            "jacobian": 10.202281811426447
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 36,
+          "population": [
+            1.498146137669462,
+            2.7440756051913033,
+            -0.040730959644546906,
+            -3.9266383788990993,
+            -2.558637644297616,
+            -1.207697055402741,
+            0.043887602842539106,
+            -1.350082310738346,
+            0.04847189010957479,
+            0.19530053687385596,
+            -0.7375624517648341
+          ],
+          "potential": {
+            "likelihood": -53.87462159806264,
+            "latent": 5.01232448335253,
+            "prior": -7.28998268647651,
+            "jacobian": 10.560503755656331
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 37,
+          "population": [
+            1.4870713280142547,
+            2.7199168765005197,
+            -0.01966634114402941,
+            -3.9307170973742647,
+            -2.611794696580283,
+            -1.1883327469857876,
+            0.04034745914540364,
+            -1.2931246378973626,
+            0.09348773619262428,
+            0.19940328362816706,
+            -0.6942561987339889
+          ],
+          "potential": {
+            "likelihood": -57.63626152018823,
+            "latent": 5.447804049029763,
+            "prior": -7.599397259360731,
+            "jacobian": 10.296965688007184
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 38,
+          "population": [
+            1.4850860268541264,
+            2.7791075454096434,
+            0.11009999181504418,
+            -3.3896686190413416,
+            -2.8154038599783893,
+            -1.0243882836899962,
+            -0.025851714443256044,
+            -1.4801607317342265,
+            -0.027261092961523393,
+            0.027603534078906606,
+            -0.9173570794220196
+          ],
+          "potential": {
+            "likelihood": -58.082065086859615,
+            "latent": 6.004202049098509,
+            "prior": -8.077971222841349,
+            "jacobian": 10.124086862067784
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 39,
+          "population": [
+            1.4537337330858282,
+            2.7367132849002838,
+            0.0793758889892822,
+            -3.1604942964144636,
+            -2.8365092550376,
+            -1.0117428534062791,
+            0.03357826495216233,
+            -1.461849120302603,
+            -0.06954316359456411,
+            0.0594280444002269,
+            -0.980176148053336
+          ],
+          "potential": {
+            "likelihood": -61.21134128579282,
+            "latent": 7.882702488883445,
+            "prior": -7.7560040487959725,
+            "jacobian": 10.040610173436432
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 40,
+          "population": [
+            1.4530873702728746,
+            2.740499353068404,
+            0.08488468149318909,
+            -3.0964328289239846,
+            -2.78023163166136,
+            -1.0956997605684597,
+            0.010804868103156092,
+            -1.5594914516729586,
+            -0.021047162602097682,
+            0.024399134223000933,
+            -1.0373272727826797
+          ],
+          "potential": {
+            "likelihood": -62.411250757720936,
+            "latent": 7.997239756211029,
+            "prior": -7.014689258768154,
+            "jacobian": 10.654679456929117
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 41,
+          "population": [
+            1.4594829061495196,
+            2.7459722796859563,
+            0.12021044780810507,
+            -3.103431811080318,
+            -2.758731664356847,
+            -1.1373708757833925,
+            0.06548572732366113,
+            -1.6086432216136486,
+            0.008093514735511103,
+            -0.03069534050773264,
+            -0.8791685773334934
+          ],
+          "potential": {
+            "likelihood": -62.003143396826324,
+            "latent": 8.88083389690491,
+            "prior": -5.617581927462689,
+            "jacobian": 10.590806622755249
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 42,
+          "population": [
+            1.2974867760965993,
+            2.927356030398227,
+            0.31681682218704826,
+            -3.5841685356382125,
+            -2.8037371080128164,
+            -1.074187190041282,
+            0.1556495579270879,
+            -0.7406648447776168,
+            -0.1068628913668454,
+            0.05320851624277932,
+            -0.9290802799973182
+          ],
+          "potential": {
+            "likelihood": -65.35270114651597,
+            "latent": 4.968012572643511,
+            "prior": -7.276178370702708,
+            "jacobian": 8.143708327781933
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 43,
+          "population": [
+            1.2711416231844295,
+            2.9221461903449937,
+            0.3656952800202266,
+            -3.4103514035822604,
+            -2.767324312376859,
+            -1.0523897361292756,
+            0.1574797350563925,
+            -0.7508106803506185,
+            -0.19879569779415973,
+            0.052373581618303355,
+            -0.9121757348986884
+          ],
+          "potential": {
+            "likelihood": -61.08846972602957,
+            "latent": 4.419887781233201,
+            "prior": -6.282033627280932,
+            "jacobian": 7.825593536095969
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 44,
+          "population": [
+            1.1863528779573511,
+            2.9072731329007278,
+            -0.04531619842240471,
+            -3.6849101117351437,
+            -3.062940427782775,
+            -1.0359421163855054,
+            -0.12142254892784282,
+            -1.3796144964882602,
+            0.2481285210270315,
+            0.010720925137764445,
+            -0.8079415937869772
+          ],
+          "potential": {
+            "likelihood": -69.4800616587882,
+            "latent": 5.555865683158635,
+            "prior": -6.761194812032685,
+            "jacobian": 10.518594327983164
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 45,
+          "population": [
+            1.1560362559132695,
+            2.7060948742736697,
+            -0.12015824310334076,
+            -3.89610301338262,
+            -3.037020511672624,
+            -1.0678652897505534,
+            0.11580321122428092,
+            -1.2143719452610209,
+            0.19675377528723867,
+            -0.049034463235600706,
+            -0.9333989694549913
+          ],
+          "potential": {
+            "likelihood": -70.71868694752186,
+            "latent": 5.86115089456926,
+            "prior": -8.032486515720652,
+            "jacobian": 10.893084029987069
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 46,
+          "population": [
+            1.176254308756962,
+            2.9448893706659134,
+            0.07987937803262479,
+            -3.274398949266278,
+            -2.8315488260883592,
+            -1.2139855104255013,
+            -0.10920308256414872,
+            -1.1329917952046347,
+            -0.04831219690914928,
+            -0.047199091498555557,
+            -0.9595528423551593
+          ],
+          "potential": {
+            "likelihood": -62.688766848675414,
+            "latent": 7.2831178355907475,
+            "prior": -9.169398935517762,
+            "jacobian": 9.999506288245529
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 47,
+          "population": [
+            1.130857533329866,
+            2.9700739130208973,
+            0.2523683692204263,
+            -3.6081974561953976,
+            -3.024843167510724,
+            -1.0096741380484697,
+            0.04035789034809376,
+            -1.2090990927750016,
+            -0.06596666025573664,
+            -0.045547036817437936,
+            -1.0168600120458002
+          ],
+          "potential": {
+            "likelihood": -71.28107574685629,
+            "latent": 7.359278052541653,
+            "prior": -9.562098783162815,
+            "jacobian": 9.90001312106558
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 48,
+          "population": [
+            1.1115878933299999,
+            2.9179863530178634,
+            0.00018224768652069963,
+            -3.5068080511135125,
+            -3.0657970220388737,
+            -0.9353391903625276,
+            -0.017667917366295076,
+            -1.2753990814668885,
+            0.11974603446676106,
+            -0.16306582361781957,
+            -0.6939742487459155
+          ],
+          "potential": {
+            "likelihood": -70.227471528076,
+            "latent": 3.880722384842027,
+            "prior": -8.115698849255246,
+            "jacobian": 9.418909540780774
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 49,
+          "population": [
+            1.349015637554491,
+            2.9705151877663836,
+            0.19028093479581906,
+            -3.817038796109036,
+            -2.85495971731303,
+            -1.0998658332343283,
+            0.10791239570722885,
+            -1.1369353866211485,
+            -0.04296420284354636,
+            -0.057238163314600486,
+            -0.9451028609945009
+          ],
+          "potential": {
+            "likelihood": -71.82108777724403,
+            "latent": 5.22599212896713,
+            "prior": -9.290025492516637,
+            "jacobian": 9.783220426415296
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 50,
+          "population": [
+            1.2227726144880249,
+            2.9727676492562183,
+            0.22061682099494756,
+            -3.802500649271615,
+            -3.0931585549307177,
+            -0.804246085758749,
+            0.142100592022323,
+            -0.8892732618230192,
+            -0.15928754430123054,
+            0.0033790931014385326,
+            -0.8461697977825302
+          ],
+          "potential": {
+            "likelihood": -74.22468174514486,
+            "latent": 5.117693993371487,
+            "prior": -7.39982103848064,
+            "jacobian": 7.97720430185242
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 51,
+          "population": [
+            1.5080182603384618,
+            2.9083031293901644,
+            0.12657415088662047,
+            -3.715921472870984,
+            -3.269678236420844,
+            -1.5097972953509733,
+            0.029148112730010854,
+            -1.3412118938364035,
+            0.028298018850870472,
+            -0.08932777766571551,
+            -1.0102710588537918
+          ],
+          "potential": {
+            "likelihood": -72.30198248138734,
+            "latent": 5.365854597612486,
+            "prior": -6.555997085772802,
+            "jacobian": 12.446629607617432
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 52,
+          "population": [
+            1.6806923875273867,
+            3.0306608066956056,
+            0.15335557764218222,
+            -3.7691420256640344,
+            -2.6008563624782424,
+            -0.9834951417286139,
+            0.1153499708763749,
+            -0.9858014979183966,
+            0.11968514093052746,
+            0.10400081414551733,
+            -1.0794270980383012
+          ],
+          "potential": {
+            "likelihood": -60.73918663512313,
+            "latent": 6.849759752983683,
+            "prior": -7.453829487885019,
+            "jacobian": 8.476087331343512
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 53,
+          "population": [
+            1.5321096786286605,
+            2.794437137223649,
+            0.04597374601543504,
+            -3.7835408482743875,
+            -2.973639442604014,
+            -1.2438638956577304,
+            -0.1135349249964063,
+            -1.0492587741431023,
+            0.068243814652193,
+            -0.08057015029773343,
+            -0.9512366443202868
+          ],
+          "potential": {
+            "likelihood": -66.36150303844228,
+            "latent": 5.4360413630049775,
+            "prior": -8.768475750857931,
+            "jacobian": 10.33092338103162
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 54,
+          "population": [
+            1.4997224345457176,
+            2.647798383636139,
+            0.03528394209089865,
+            -3.218895555374065,
+            -3.0159680502492034,
+            -1.4187405474748014,
+            0.023817780018922464,
+            -1.2312655105267731,
+            -0.037918714081888794,
+            0.08335088579494654,
+            -0.8704109442211589
+          ],
+          "potential": {
+            "likelihood": -68.70872743571412,
+            "latent": 7.673471621111816,
+            "prior": -8.330508403754184,
+            "jacobian": 11.08219791359252
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 55,
+          "population": [
+            1.3263933958130258,
+            2.718381309498573,
+            -0.04185694647208939,
+            -3.309833700214727,
+            -2.8748964011338143,
+            -1.1464055695103794,
+            0.00787836155922006,
+            -1.136891632824418,
+            0.131481360119126,
+            0.013967266700931246,
+            -0.6353932085112884
+          ],
+          "potential": {
+            "likelihood": -60.76753645024475,
+            "latent": 3.1938606023792366,
+            "prior": -9.02553335888055,
+            "jacobian": 9.369454394366546
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 56,
+          "population": [
+            1.3941124049882054,
+            2.8814179378408733,
+            0.09591737008973786,
+            -3.721900630465642,
+            -2.849873433001806,
+            -1.2332098500027273,
+            -0.07306834905313914,
+            -1.3918686980806396,
+            -0.22965401276264572,
+            0.0032527795610615834,
+            -0.9063140912090893
+          ],
+          "potential": {
+            "likelihood": -69.29308276785233,
+            "latent": 4.663535417402468,
+            "prior": -6.405695422309888,
+            "jacobian": 11.041958485539803
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 57,
+          "population": [
+            1.3672309985330506,
+            2.889527185853309,
+            -0.018585315638152435,
+            -3.358901639270207,
+            -3.000439397004634,
+            -0.8059869424261017,
+            0.03524923237211198,
+            -1.1717982344294142,
+            0.4727462960140627,
+            -0.04723921142579489,
+            -0.9068332340855079
+          ],
+          "potential": {
+            "likelihood": -68.34634266518343,
+            "latent": 4.1557858224450435,
+            "prior": -4.768902864143351,
+            "jacobian": 8.594735567010463
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 58,
+          "population": [
+            1.3470036104503398,
+            2.8666195495064275,
+            0.05222369881545294,
+            -3.317628492478593,
+            -3.2328800204003607,
+            -1.1209550754636501,
+            0.022476624605341246,
+            -1.1904305666473063,
+            0.1329485525464438,
+            -0.16805486896012412,
+            -0.7558138445898097
+          ],
+          "potential": {
+            "likelihood": -70.6965497899629,
+            "latent": 3.3069580390062185,
+            "prior": -8.354769454981945,
+            "jacobian": 9.771959803403035
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 59,
+          "population": [
+            1.2964048622085507,
+            2.7946900193534767,
+            0.12622414619865938,
+            -3.1150869901574616,
+            -3.098183281618587,
+            -1.4052029147466012,
+            0.04468926931378038,
+            -1.1789805257492272,
+            0.051840468884149206,
+            0.028939445960827145,
+            -1.1501647344096453
+          ],
+          "potential": {
+            "likelihood": -65.99887644120162,
+            "latent": 6.562108223239003,
+            "prior": -8.118044169090174,
+            "jacobian": 11.374592407388903
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 60,
+          "population": [
+            1.3167207682678255,
+            2.9416612186702715,
+            0.11505168183406851,
+            -3.4874739216016652,
+            -2.9113455862866893,
+            -1.365078116418533,
+            -0.01759920923783097,
+            -1.2622969053297242,
+            -0.013516835010134814,
+            -0.1179772249453399,
+            -0.9577043233137674
+          ],
+          "potential": {
+            "likelihood": -66.30597753054292,
+            "latent": 5.3246916717879875,
+            "prior": -8.670518353621889,
+            "jacobian": 11.108556125727192
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 61,
+          "population": [
+            1.312616647964803,
+            2.9318227175742706,
+            0.09819060203278496,
+            -3.4718051852213554,
+            -2.9285394051827423,
+            -1.3769448313406067,
+            -0.027360897706982776,
+            -1.2529710584316212,
+            -0.0440502676153168,
+            -0.11482044647440702,
+            -0.9654688268434914
+          ],
+          "potential": {
+            "likelihood": -65.32818749763817,
+            "latent": 5.377324275654204,
+            "prior": -8.46027705198155,
+            "jacobian": 11.175903235496676
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 62,
+          "population": [
+            1.3341029231045987,
+            2.920918993755451,
+            0.0870402956761564,
+            -3.4787834057964577,
+            -2.902864888246983,
+            -1.4075404402684042,
+            -0.0471408081904474,
+            -1.2487732301761145,
+            -0.05972504255216219,
+            -0.11613161685766753,
+            -0.9848556691773857
+          ],
+          "potential": {
+            "likelihood": -64.97411192734052,
+            "latent": 5.589811241502641,
+            "prior": -7.7576313418554435,
+            "jacobian": 11.306337329784132
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 63,
+          "population": [
+            1.4227217036069955,
+            2.9465698029154255,
+            0.024136497870929207,
+            -3.4198044177150053,
+            -2.8578677719043464,
+            -0.9966653928649011,
+            0.11698351662075504,
+            -1.0210515569733372,
+            -0.09863877228800601,
+            0.010049415117141984,
+            -1.1106603190804119
+          ],
+          "potential": {
+            "likelihood": -64.08697006502456,
+            "latent": 3.721851553335829,
+            "prior": -8.469789507142831,
+            "jacobian": 9.075939524086607
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 64,
+          "population": [
+            1.365170205206238,
+            2.932167658400162,
+            -0.01810108569336131,
+            -3.6521799944042996,
+            -2.9361793689131,
+            -1.235711645361631,
+            -0.0025261631082315757,
+            -1.321533632433738,
+            0.1273852961306143,
+            0.11478475302836247,
+            -0.7066384305411629
+          ],
+          "potential": {
+            "likelihood": -69.67693276448894,
+            "latent": 3.8339362641367476,
+            "prior": -8.303991477831937,
+            "jacobian": 10.550405383554587
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 65,
+          "population": [
+            1.3537680764141806,
+            2.922702298850861,
+            -0.14356483574880619,
+            -3.7250746606837484,
+            -2.9651062585185164,
+            -1.1538775607385072,
+            0.014142591271129979,
+            -1.3105795171859471,
+            0.12979607426810297,
+            0.07097337600469587,
+            -0.6059595551027199
+          ],
+          "potential": {
+            "likelihood": -68.73459438625946,
+            "latent": 3.7904757284897252,
+            "prior": -8.466872745261002,
+            "jacobian": 10.237001742723503
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 66,
+          "population": [
+            1.3769510447076792,
+            2.9295659488681567,
+            -0.22580937519318792,
+            -3.4274189678854396,
+            -3.1359028718561097,
+            -1.0357141359575202,
+            0.10630862578514966,
+            -1.360557521337694,
+            0.17602222703783452,
+            0.09827816222164036,
+            -0.24380041508955455
+          ],
+          "potential": {
+            "likelihood": -65.24661323984446,
+            "latent": 2.7892332237221353,
+            "prior": -4.579543973566869,
+            "jacobian": 9.115302617701335
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 67,
+          "population": [
+            1.5208612363829392,
+            2.9103318830288414,
+            0.08917991706699961,
+            -3.5031837706692595,
+            -2.9496017619073758,
+            -0.843004966444845,
+            -0.06676552416842303,
+            -1.0845345347326847,
+            0.17733439726265543,
+            -0.11958328432587356,
+            -1.0632234227811863
+          ],
+          "potential": {
+            "likelihood": -68.42674308255748,
+            "latent": 4.142955839866826,
+            "prior": -7.430991135711978,
+            "jacobian": 8.605041269957827
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 68,
+          "population": [
+            1.3438803076927404,
+            2.8550844469345757,
+            0.09754481852082414,
+            -3.719365672771254,
+            -2.9697362430817464,
+            -1.4218489219427137,
+            0.028952388096216822,
+            -0.9034736382844147,
+            -0.09312180082387314,
+            -0.029495539604144527,
+            -1.1402215212546865
+          ],
+          "potential": {
+            "likelihood": -71.75708720588909,
+            "latent": 4.085679338922503,
+            "prior": -7.177713951800303,
+            "jacobian": 10.991410446158497
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 69,
+          "population": [
+            1.333965419776765,
+            2.948227117447159,
+            0.1432793416756225,
+            -3.5585513850128807,
+            -2.9843012048728172,
+            -1.3087121353286502,
+            0.018251307726155977,
+            -0.6868097424082049,
+            -0.06946492284857118,
+            -0.07981322683070606,
+            -1.0514885809083692
+          ],
+          "potential": {
+            "likelihood": -67.8765231747297,
+            "latent": 4.273327554121413,
+            "prior": -7.351602158316489,
+            "jacobian": 9.436194099662268
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 70,
+          "population": [
+            1.3342677514616823,
+            2.739220411439761,
+            0.09754444109042117,
+            -3.6418434612236386,
+            -2.920438979534266,
+            -1.2160328198119683,
+            0.23944630025525954,
+            -0.9322396518536659,
+            -0.13422078479402663,
+            0.007656771255669886,
+            -0.9240689432112499
+          ],
+          "potential": {
+            "likelihood": -68.16353200917627,
+            "latent": 4.477109004820565,
+            "prior": -6.403605129339642,
+            "jacobian": 9.820796416317574
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 71,
+          "population": [
+            1.4102858064089083,
+            2.8843499124333474,
+            0.26793151598849924,
+            -3.7148300315937552,
+            -2.814788152503354,
+            -1.0705564701290022,
+            -0.14524836874683128,
+            -1.3437510761096696,
+            0.08729743783588079,
+            0.03462756004030226,
+            -0.7375414057890506
+          ],
+          "potential": {
+            "likelihood": -70.61881095281942,
+            "latent": 5.600617688808578,
+            "prior": -7.0476581888556264,
+            "jacobian": 9.676171328009637
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 72,
+          "population": [
+            1.4131665690993351,
+            2.865367999264503,
+            0.15418936498637953,
+            -3.7899913614225573,
+            -3.0497369081545527,
+            -1.2471263913430513,
+            0.014638970982412604,
+            -0.9851931020400659,
+            -0.33632399625205134,
+            -0.10806230476439414,
+            -0.5939368616256635
+          ],
+          "potential": {
+            "likelihood": -69.56849761628867,
+            "latent": 3.0778843855677342,
+            "prior": -5.6853009025872225,
+            "jacobian": 9.459521389290787
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 73,
+          "population": [
+            1.5080653917888454,
+            2.875001639612153,
+            0.3990684683285944,
+            -3.422524088962705,
+            -2.8618258125811313,
+            -0.9888863484327297,
+            0.1368002614200755,
+            -1.1009244122761248,
+            0.13945314490283378,
+            -0.1195585238151634,
+            -1.0457553041512098
+          ],
+          "potential": {
+            "likelihood": -66.92729961987533,
+            "latent": 8.012230538480647,
+            "prior": -6.558079877125611,
+            "jacobian": 8.77260209899612
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 74,
+          "population": [
+            1.5045353836762345,
+            3.0249978760838485,
+            0.3968667481797546,
+            -3.7320611135897788,
+            -3.0658567238300116,
+            -1.1088671470528413,
+            0.14502734690510374,
+            -0.8116439152876417,
+            0.1343644940392536,
+            0.07468437138273554,
+            -0.8545458413627861
+          ],
+          "potential": {
+            "likelihood": -66.69483831620364,
+            "latent": 4.74543390270882,
+            "prior": -7.228977235463672,
+            "jacobian": 8.371568304599979
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 75,
+          "population": [
+            1.400124448792913,
+            2.9181004223499922,
+            0.3597878072415517,
+            -3.3504284723949125,
+            -2.884807962241932,
+            -1.126346842488677,
+            0.06914933071905313,
+            -1.225997172960118,
+            0.025667690575431328,
+            -0.034675798946031164,
+            -0.9031919590484364
+          ],
+          "potential": {
+            "likelihood": -70.26231729750388,
+            "latent": 6.828268607405558,
+            "prior": -9.279588552997096,
+            "jacobian": 9.467545021504485
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 76,
+          "population": [
+            1.290475237941283,
+            2.911686351741536,
+            0.29268927334338013,
+            -4.113806329800428,
+            -2.862435601808491,
+            -1.1574418361776364,
+            -0.0059853852582667875,
+            -1.3275585893629398,
+            0.16963477303654975,
+            -0.17245538089653403,
+            -1.05440654286567
+          ],
+          "potential": {
+            "likelihood": -68.76621023189135,
+            "latent": 7.229265987295339,
+            "prior": -5.873721122706435,
+            "jacobian": 11.12320572543359
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 77,
+          "population": [
+            1.4371537513405634,
+            2.813991613555809,
+            0.3049038183973334,
+            -3.339988072266896,
+            -2.971009620778393,
+            -0.9740386778382488,
+            0.019160268797908532,
+            -1.1232328927458022,
+            -0.028919156087407326,
+            0.00796110710975907,
+            -0.6129339584341134
+          ],
+          "potential": {
+            "likelihood": -62.639201408172084,
+            "latent": 3.799675423636047,
+            "prior": -8.392926878930556,
+            "jacobian": 8.167228274530377
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 78,
+          "population": [
+            1.4814011243160528,
+            2.7257892683427034,
+            0.4509206796278499,
+            -3.469928274340674,
+            -2.9162095156473984,
+            -1.4061661317432517,
+            0.027329347120137466,
+            -1.3656310868738921,
+            0.12481179071962246,
+            -0.08607565487687589,
+            -1.0187711909874428
+          ],
+          "potential": {
+            "likelihood": -64.84575837384902,
+            "latent": 11.343834932597709,
+            "prior": -5.967466764717891,
+            "jacobian": 11.407685345591199
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 79,
+          "population": [
+            1.3898129359689064,
+            2.8773799809776435,
+            0.19395708516402227,
+            -3.512653027570354,
+            -2.5966173468919074,
+            -0.6064459302150083,
+            -0.02146200483920802,
+            -1.2416412065405757,
+            0.001985886331009935,
+            0.03883309019613286,
+            -0.7137026434515034
+          ],
+          "potential": {
+            "likelihood": -56.10035456486493,
+            "latent": 2.8554467472806966,
+            "prior": -6.730036889302385,
+            "jacobian": 7.146791458056619
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 80,
+          "population": [
+            1.4791417813217147,
+            2.891240566539043,
+            0.03710315489464877,
+            -3.942556516490147,
+            -3.038271310741217,
+            -0.8296621098080852,
+            0.271159003290455,
+            -1.1947009849202492,
+            0.004284043663300364,
+            -0.139657873894598,
+            -0.9958852731193972
+          ],
+          "potential": {
+            "likelihood": -67.19837663136423,
+            "latent": 4.364761788738881,
+            "prior": -5.143795817572988,
+            "jacobian": 9.388422723028004
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 81,
+          "population": [
+            1.32968897944663,
+            2.81170225005847,
+            0.18711303349536854,
+            -3.2117989026164966,
+            -2.8770944418124302,
+            -1.094197645643949,
+            -0.16820657734341202,
+            -1.1114878260312206,
+            0.02043922746398444,
+            0.00603721342710968,
+            -0.8446950799367753
+          ],
+          "potential": {
+            "likelihood": -62.04024569046581,
+            "latent": 6.3014937584462505,
+            "prior": -8.489228180070317,
+            "jacobian": 9.081591760291632
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 82,
+          "population": [
+            1.4167435618617459,
+            2.9812681212868397,
+            0.034123426422946065,
+            -4.03158123837861,
+            -2.985592603946512,
+            -0.6470248255820736,
+            0.03978631508701182,
+            -1.1871385830779104,
+            0.12443887482157259,
+            -0.1703106630858642,
+            -0.7945761573002648
+          ],
+          "potential": {
+            "likelihood": -69.44890345834833,
+            "latent": 3.953730616982634,
+            "prior": -6.3544821218527225,
+            "jacobian": 8.24426455723631
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 83,
+          "population": [
+            1.2922686760776696,
+            3.0307037310804237,
+            -0.04749094484653853,
+            -3.8635391648155357,
+            -2.9241444991240892,
+            -0.8425361487509572,
+            0.037769166788049764,
+            -1.1849332478328418,
+            0.2551934395646572,
+            -0.07594152588707277,
+            -0.96636585515773
+          ],
+          "potential": {
+            "likelihood": -70.76984078551041,
+            "latent": 3.917683302983738,
+            "prior": -7.470063199535277,
+            "jacobian": 9.29043670876605
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 84,
+          "population": [
+            1.301047058730026,
+            3.0521289842878288,
+            0.11821390169952152,
+            -3.329145712980319,
+            -3.0578868046216408,
+            -1.1350706662384002,
+            -0.02072443923126109,
+            -1.1157173952707549,
+            -0.022403274318110157,
+            0.229199111287556,
+            -1.1874583951986895
+          ],
+          "potential": {
+            "likelihood": -71.82208800822391,
+            "latent": 7.896564690998241,
+            "prior": -6.06468606275867,
+            "jacobian": 10.098552672367992
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 85,
+          "population": [
+            1.3790242353744215,
+            3.0030011183305434,
+            0.14033315512423195,
+            -3.5939267980453726,
+            -2.948052973582239,
+            -1.349905722614436,
+            -0.012625954660617627,
+            -1.2072310783778706,
+            0.02366405194003191,
+            0.1317790591154696,
+            -0.6081047473830676
+          ],
+          "potential": {
+            "likelihood": -64.09983155194095,
+            "latent": 5.036415685979534,
+            "prior": -7.960005788882736,
+            "jacobian": 10.17770534147607
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 86,
+          "population": [
+            1.3980615349786547,
+            2.991036237073163,
+            0.08132283032453332,
+            -3.5958031835291098,
+            -2.670041056741114,
+            -1.3815827016003832,
+            0.017683813618409355,
+            -1.2003206607202703,
+            0.09411187484653552,
+            0.12890135402620234,
+            -0.5792202650549334
+          ],
+          "potential": {
+            "likelihood": -63.82876623972281,
+            "latent": 3.3790347989098954,
+            "prior": -7.403936941557479,
+            "jacobian": 10.001715414886249
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 87,
+          "population": [
+            1.3894661237376273,
+            2.9791398218620615,
+            0.019787387678014634,
+            -3.5059529261576903,
+            -2.70833687114704,
+            -1.3057478009161945,
+            -0.023775397884085617,
+            -1.2130784292981125,
+            0.10168626875997129,
+            0.15832969826941712,
+            -0.6224247307857069
+          ],
+          "potential": {
+            "likelihood": -62.245265310289916,
+            "latent": 3.462333799686581,
+            "prior": -7.750473847672334,
+            "jacobian": 9.85353087547772
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 88,
+          "population": [
+            1.4143600055721877,
+            2.9421154645349112,
+            0.006823560781219693,
+            -3.519143015967547,
+            -2.761116247006496,
+            -1.1813648785695625,
+            0.008042354694322662,
+            -1.1650720709638247,
+            0.10117308084355177,
+            0.06831635092906853,
+            -0.7900049890757941
+          ],
+          "potential": {
+            "likelihood": -57.40027192973078,
+            "latent": 3.01662939545567,
+            "prior": -9.460603035402421,
+            "jacobian": 9.638204395727202
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 89,
+          "population": [
+            1.401576071672594,
+            2.851106947753176,
+            0.011414387794295657,
+            -3.8055112911206503,
+            -2.8418448981104953,
+            -1.5050506445658467,
+            -0.046774663129196044,
+            -1.3092745781658108,
+            0.08011923587015853,
+            -0.18805768220299784,
+            -1.0728098423461987
+          ],
+          "potential": {
+            "likelihood": -69.93487601241299,
+            "latent": 4.845230598170633,
+            "prior": -4.719267260432989,
+            "jacobian": 12.39746323778446
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 90,
+          "population": [
+            1.4172163163028884,
+            2.878950567534378,
+            0.0017263561119210825,
+            -3.6504620859559016,
+            -2.786836251036896,
+            -1.2654951071366374,
+            -0.03331843275355841,
+            -1.1675430908312177,
+            0.16389722919433905,
+            -0.14959231669692802,
+            -0.8767048666952078
+          ],
+          "potential": {
+            "likelihood": -69.17251183685792,
+            "latent": 4.0624523086190525,
+            "prior": -8.183512894670802,
+            "jacobian": 10.377982989794393
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 91,
+          "population": [
+            1.491413366108952,
+            2.9067383083625837,
+            0.08261912028301166,
+            -3.5765906547241766,
+            -3.1483326992959886,
+            -0.922182022197725,
+            0.2219996346418995,
+            -0.8786222318330468,
+            -0.10644272630482361,
+            0.10062211574835114,
+            -0.6791946369914813
+          ],
+          "potential": {
+            "likelihood": -75.26816736678879,
+            "latent": 2.4401463452277716,
+            "prior": -6.401631467977811,
+            "jacobian": 7.847695075858784
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 92,
+          "population": [
+            1.4084357372953042,
+            2.7959934433482583,
+            0.20469158199423107,
+            -3.429382063045152,
+            -2.952135988871226,
+            -1.2830496814093615,
+            0.03162740358152795,
+            -1.2355133355933068,
+            -0.05273015603404647,
+            -0.11704258566390262,
+            -0.9112768317243576
+          ],
+          "potential": {
+            "likelihood": -72.01586303077455,
+            "latent": 4.02173935168308,
+            "prior": -8.969557710201968,
+            "jacobian": 10.55424814346483
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 93,
+          "population": [
+            1.3182693395056044,
+            2.9626996725526995,
+            -0.16642017347443097,
+            -3.4700172793177417,
+            -2.9314905250415357,
+            -1.2319733081563005,
+            0.006073328234742374,
+            -1.1815895671331096,
+            -0.026898902226203045,
+            -0.10801302187799208,
+            -0.6450357754661993
+          ],
+          "potential": {
+            "likelihood": -72.20991235923499,
+            "latent": 4.55151120031109,
+            "prior": -9.129792223322559,
+            "jacobian": 9.970250909052499
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 94,
+          "population": [
+            1.3294377718648058,
+            2.9626442283199985,
+            -0.24529721292373247,
+            -3.5210313337237156,
+            -2.8984311800356832,
+            -1.1946410372943082,
+            0.01884998042167314,
+            -1.136799578320828,
+            -0.04646055346395501,
+            -0.10025874341341529,
+            -0.5536919172346957
+          ],
+          "potential": {
+            "likelihood": -70.83161912611516,
+            "latent": 4.6851403711250175,
+            "prior": -8.731494501673025,
+            "jacobian": 9.5895829034276
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 95,
+          "population": [
+            1.3281735473998693,
+            2.9902422278360046,
+            -0.11538046203699605,
+            -3.68391619233008,
+            -2.9657478295884876,
+            -1.3808350135866723,
+            -0.03214597975312128,
+            -1.3152019550613734,
+            -0.019629616170703048,
+            -0.08386178500466558,
+            -0.7377094820496153
+          ],
+          "potential": {
+            "likelihood": -70.63155024683412,
+            "latent": 4.814701030318313,
+            "prior": -8.386512681867275,
+            "jacobian": 11.311552050669894
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 96,
+          "population": [
+            1.3164881548231506,
+            2.979936513421856,
+            -0.0033036165810806286,
+            -3.956264011201523,
+            -2.7344784245579787,
+            -1.161668198619557,
+            -0.07081337553019158,
+            -0.9101672603438358,
+            -0.03972173764201221,
+            0.12212014915498162,
+            -0.7730989064413217
+          ],
+          "potential": {
+            "likelihood": -65.94300634262682,
+            "latent": 3.8996693111243412,
+            "prior": -8.833353720100938,
+            "jacobian": 9.241552230808118
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 97,
+          "population": [
+            1.3652932316518205,
+            2.8794086727310364,
+            -0.21199875377918073,
+            -3.6443567745578536,
+            -2.852298576456336,
+            -1.163832959165224,
+            -0.015019112035260615,
+            -0.8679300679818652,
+            0.06535953901320077,
+            -0.05145676555644545,
+            -0.8286088337797751
+          ],
+          "potential": {
+            "likelihood": -62.20016928270819,
+            "latent": 3.8870380913533515,
+            "prior": -9.310100445925464,
+            "jacobian": 9.30085036689672
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 98,
+          "population": [
+            1.2977450305104348,
+            3.096013786998369,
+            -0.14356411845131492,
+            -3.294826315024333,
+            -2.84137289364263,
+            -1.1185625763795795,
+            0.0530627303383888,
+            -0.9574173105026024,
+            0.024210014373483316,
+            -0.011839897458452757,
+            -0.890278850041345
+          ],
+          "potential": {
+            "likelihood": -61.43967077720217,
+            "latent": 5.768733832485126,
+            "prior": -9.624595078686372,
+            "jacobian": 8.933622905038455
+          }
+        },
+        {
+          "chain": 0,
+          "draw": 99,
+          "population": [
+            1.2795753827000425,
+            3.107755026115595,
+            -0.11523941243895569,
+            -3.493898030556054,
+            -2.872639056082828,
+            -1.0868359351786774,
+            0.04209621364402971,
+            -1.0062887927552122,
+            -0.09512561426263912,
+            -0.08612619747737234,
+            -0.9367126598005774
+          ],
+          "potential": {
+            "likelihood": -68.69616689250755,
+            "latent": 5.301683018516438,
+            "prior": -9.458530414856611,
+            "jacobian": 9.254639987163864
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 0,
+          "population": [
+            1.4900576043028146,
+            2.8035253597481065,
+            -0.051975719684936944,
+            -3.534369192865656,
+            -2.9776767265670356,
+            -0.8562589324571218,
+            0.1657532641082269,
+            -1.0161652968653914,
+            -0.12332617603095661,
+            0.05283604536629863,
+            -1.1388945187205848
+          ],
+          "potential": {
+            "likelihood": -69.47430863833978,
+            "latent": 4.255719179150674,
+            "prior": -7.122418757862439,
+            "jacobian": 8.942317791252703
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 1,
+          "population": [
+            1.5018099798882842,
+            2.827935633341931,
+            0.004047803306272184,
+            -3.6917518615807374,
+            -2.9271221873823,
+            -0.8330770125178575,
+            0.07934611812348707,
+            -1.2522893844029506,
+            -0.16496465855474823,
+            0.029818469862415608,
+            -1.1378995843168958
+          ],
+          "potential": {
+            "likelihood": -67.17986944104845,
+            "latent": 4.979728550752468,
+            "prior": -7.300480891342639,
+            "jacobian": 9.570614462660787
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 2,
+          "population": [
+            1.350036436533539,
+            2.7775205829211096,
+            0.11957894380626079,
+            -3.4745890001601465,
+            -2.5769638277152236,
+            -1.2199803994801695,
+            -0.06130190224101837,
+            -1.0571591288845967,
+            0.2102286866454729,
+            -0.12557187328033217,
+            -0.8471096691493267
+          ],
+          "potential": {
+            "likelihood": -58.65031285953569,
+            "latent": 4.673261316626049,
+            "prior": -7.92063731984735,
+            "jacobian": 9.470593645807746
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 3,
+          "population": [
+            1.2319443370462373,
+            2.8090982345186934,
+            0.21693579067372334,
+            -3.5435080015405696,
+            -2.8785324781012265,
+            -1.2388555897122187,
+            0.11415578645083031,
+            -1.1741518133265987,
+            0.011505652573895294,
+            0.004619977945609295,
+            -1.0062813356284148
+          ],
+          "potential": {
+            "likelihood": -62.41593878975701,
+            "latent": 6.422142328917773,
+            "prior": -9.146160373260274,
+            "jacobian": 10.575061045808807
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 4,
+          "population": [
+            1.587042071755087,
+            3.076070991816193,
+            -0.26980466942315473,
+            -3.5479181751273474,
+            -2.6925770753111706,
+            -1.3123700056420737,
+            0.13660105863532143,
+            -1.1252305355575494,
+            -0.17136015176218283,
+            -0.1558629620291374,
+            -0.6933706601933932
+          ],
+          "potential": {
+            "likelihood": -55.93365793431967,
+            "latent": 6.631244109764946,
+            "prior": -6.463046105490605,
+            "jacobian": 9.779658264238286
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 5,
+          "population": [
+            1.5211473966142903,
+            3.012321803666084,
+            -0.22885270118481968,
+            -3.43728401557575,
+            -2.956016372998552,
+            -0.9433846426835016,
+            0.13687113303882598,
+            -0.9713157304794405,
+            -0.21416174883607378,
+            -0.02377546741780848,
+            -0.9420682722352725
+          ],
+          "potential": {
+            "likelihood": -57.73652200488503,
+            "latent": 4.800837356016116,
+            "prior": -7.65782101214098,
+            "jacobian": 8.580864654441784
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 6,
+          "population": [
+            1.4924752799818541,
+            2.9997154415220884,
+            0.011687589590114693,
+            -3.5016678694348164,
+            -2.8823312434802024,
+            -1.4227445622576866,
+            0.09138383821990757,
+            -1.3361459035641214,
+            -0.059782310686500875,
+            -0.14627945845337623,
+            -0.8118114350304886
+          ],
+          "potential": {
+            "likelihood": -65.53268411504668,
+            "latent": 5.227311612030766,
+            "prior": -6.09978564801957,
+            "jacobian": 11.123718089925214
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 7,
+          "population": [
+            1.5360537461548889,
+            2.9885277091941,
+            0.09283055929908385,
+            -3.341298970887544,
+            -2.925546347630374,
+            -0.9273969278053896,
+            0.13537901859595727,
+            -1.3354414691863314,
+            0.013141754135485937,
+            -0.09363489548130613,
+            -0.8282275300671732
+          ],
+          "potential": {
+            "likelihood": -64.67474234468568,
+            "latent": 5.689401891920097,
+            "prior": -7.205153117822306,
+            "jacobian": 8.94235894110491
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 8,
+          "population": [
+            1.3471998324769217,
+            3.022603828827145,
+            0.17838628887901836,
+            -3.600922256524541,
+            -2.7091399260654536,
+            -1.2465969147047946,
+            -0.046273045493596975,
+            -1.2175825317423146,
+            -0.008743828915346686,
+            0.05787484273855405,
+            -0.8190774708572579
+          ],
+          "potential": {
+            "likelihood": -59.84742264199694,
+            "latent": 3.4591395238843945,
+            "prior": -9.382655317740081,
+            "jacobian": 9.959720886487712
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 9,
+          "population": [
+            1.3524501571206449,
+            2.9543929267102724,
+            0.16346410147083404,
+            -3.3644545173905436,
+            -2.828932492440513,
+            -1.376738354564683,
+            0.11191710033790667,
+            -1.1367340325543782,
+            0.1068508823262107,
+            0.1302323358251464,
+            -0.8331877183146824
+          ],
+          "potential": {
+            "likelihood": -60.63127926879013,
+            "latent": 4.713249608574976,
+            "prior": -7.36360486550876,
+            "jacobian": 10.2271692354007
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 10,
+          "population": [
+            1.3634368589783274,
+            2.9363844257225065,
+            0.08446230163781274,
+            -3.782199149864109,
+            -3.03486182306137,
+            -0.9599634087788109,
+            -0.10810068580782642,
+            -1.088102223145247,
+            -0.01904787440253448,
+            -0.0812416454815422,
+            -1.0006408808731708
+          ],
+          "potential": {
+            "likelihood": -66.65502259796114,
+            "latent": 4.980784776659651,
+            "prior": -9.004605929391355,
+            "jacobian": 9.458777911204322
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 11,
+          "population": [
+            1.4089639723682303,
+            2.833642907617365,
+            -0.08929458832748276,
+            -3.5532234994699805,
+            -2.6623898747912764,
+            -0.8067598671966468,
+            0.053841061850271967,
+            -1.1527144140871255,
+            -0.09908907485080726,
+            0.009647857157438142,
+            -1.138932452019002
+          ],
+          "potential": {
+            "likelihood": -61.63252397759511,
+            "latent": 5.159744282692237,
+            "prior": -8.268519684938001,
+            "jacobian": 8.945907156009277
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 12,
+          "population": [
+            1.3756922143259855,
+            2.9733020757817386,
+            -0.1528170363842181,
+            -3.6211965090163254,
+            -3.0569724210422167,
+            -1.2935487342567498,
+            0.07150968348197657,
+            -1.3496141888682978,
+            0.38832800367905906,
+            0.043775966858162714,
+            -0.3562260625259635
+          ],
+          "potential": {
+            "likelihood": -66.72189921337255,
+            "latent": 3.734437517373913,
+            "prior": -3.6571021766900613,
+            "jacobian": 10.33803976333902
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 13,
+          "population": [
+            1.2997061314001501,
+            3.0333898098622885,
+            0.11950366265066731,
+            -3.483109639833566,
+            -2.8755707555009367,
+            -0.8231659407842004,
+            -0.1527346673609908,
+            -0.9530558277716815,
+            0.3757335283082221,
+            -0.14549495294882675,
+            -0.8203526264150189
+          ],
+          "potential": {
+            "likelihood": -63.82603514964048,
+            "latent": 3.519997340778153,
+            "prior": -5.958852703141353,
+            "jacobian": 7.619175749023445
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 14,
+          "population": [
+            1.3476114215266206,
+            2.887102464635041,
+            0.035358544677744366,
+            -3.8739035820035204,
+            -3.051301609085028,
+            -0.9290961733048216,
+            0.11079401433384219,
+            -1.2693823389602847,
+            0.0936169114614694,
+            0.0223289457678659,
+            -0.9845175945556971
+          ],
+          "potential": {
+            "likelihood": -68.95586616078829,
+            "latent": 3.8888385610815295,
+            "prior": -8.74616412940187,
+            "jacobian": 10.06925811778084
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 15,
+          "population": [
+            1.3191765485205604,
+            2.881963670193512,
+            -0.015001768049271664,
+            -3.8353953129419884,
+            -2.8667470089787925,
+            -0.9903047990376054,
+            0.014259845146967614,
+            -1.5432282024076993,
+            -0.026495354255978917,
+            -0.014450105340312887,
+            -1.0258424847659815
+          ],
+          "potential": {
+            "likelihood": -68.36206322384936,
+            "latent": 4.38171256072275,
+            "prior": -7.5202283565195,
+            "jacobian": 11.079151102481626
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 16,
+          "population": [
+            1.402045606515996,
+            2.9134481120127793,
+            0.07062439502475179,
+            -3.286953445540271,
+            -2.943480341933784,
+            -1.0321541100600362,
+            -0.05765353660380364,
+            -1.4977035179463798,
+            0.13391176396862858,
+            0.18726585986553948,
+            -0.8853204161740674
+          ],
+          "potential": {
+            "likelihood": -68.18012633908711,
+            "latent": 5.939259322011974,
+            "prior": -4.366854104846187,
+            "jacobian": 10.157241958668113
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 17,
+          "population": [
+            1.4499451303518016,
+            2.8852328341346807,
+            0.19445225882272515,
+            -3.9240464694843498,
+            -3.2566039534285935,
+            -1.0096331193723334,
+            0.06105882267581996,
+            -1.2495394454744253,
+            0.12246155794705832,
+            0.07089413239045608,
+            -0.8035593715221222
+          ],
+          "potential": {
+            "likelihood": -70.43222208798795,
+            "latent": 3.8722381933152397,
+            "prior": -8.664867970253075,
+            "jacobian": 9.965848214880754
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 18,
+          "population": [
+            1.5179796360961222,
+            2.9967338483271244,
+            0.033908925987793735,
+            -3.4513749292564775,
+            -2.778711719146909,
+            -1.1821083345406318,
+            0.05835183972516532,
+            -1.1650578421237618,
+            -0.11615063679276673,
+            -0.08508617162425464,
+            -1.0481341213105482
+          ],
+          "potential": {
+            "likelihood": -69.53803226360735,
+            "latent": 6.549459147406914,
+            "prior": -8.691608817417581,
+            "jacobian": 9.92189780346742
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 19,
+          "population": [
+            1.4788021796600284,
+            2.9935992281987507,
+            -0.09241476177356635,
+            -3.302406966097153,
+            -3.0077531776112734,
+            -1.1979975690288498,
+            -0.02723440703949778,
+            -1.2494161190604856,
+            0.2224960203767904,
+            -0.017349698285639113,
+            -0.6399266771580723
+          ],
+          "potential": {
+            "likelihood": -68.82525257393701,
+            "latent": 4.888155413154211,
+            "prior": -7.749503168015465,
+            "jacobian": 9.670823943556378
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 20,
+          "population": [
+            1.4555978183375595,
+            2.998025956422356,
+            -0.10081755312574785,
+            -3.961382034231803,
+            -2.7733256800571673,
+            -1.052224534711344,
+            0.08959457728802846,
+            -0.969030801991767,
+            0.026935982800293773,
+            -0.13899784831773782,
+            -0.8048460402081015
+          ],
+          "potential": {
+            "likelihood": -57.71260881854472,
+            "latent": 3.1768717951072394,
+            "prior": -8.637186944011713,
+            "jacobian": 9.028142576211847
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 21,
+          "population": [
+            1.4318093967442733,
+            3.1090619251701055,
+            -0.1854147251848923,
+            -3.348639637105253,
+            -2.692030666750402,
+            -0.984081456230583,
+            0.19914843287982845,
+            -1.0614487817951228,
+            -0.07025586502398487,
+            -0.3076723843404726,
+            -0.7305979575018924
+          ],
+          "potential": {
+            "likelihood": -61.534699496599146,
+            "latent": 4.213619106623766,
+            "prior": -5.457546570533651,
+            "jacobian": 8.187640250757818
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 22,
+          "population": [
+            1.5570444067237759,
+            2.8498853590124242,
+            0.015179209897165626,
+            -3.5043658578435997,
+            -2.7440359689709615,
+            -1.1065897158299367,
+            -0.08287636100335742,
+            -1.413604084201483,
+            0.09401764926658555,
+            -0.027876010988346724,
+            -1.1589996815008219
+          ],
+          "potential": {
+            "likelihood": -61.29877482280311,
+            "latent": 7.79945759537496,
+            "prior": -7.242346876310939,
+            "jacobian": 10.7320217884272
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 23,
+          "population": [
+            1.697457719825154,
+            2.8566539512342803,
+            0.11057359873101837,
+            -3.6294546977468802,
+            -2.9302898085188973,
+            -0.9576126370517859,
+            -0.006046687894833893,
+            -1.270790070259851,
+            0.09985062630228032,
+            0.016556796062419932,
+            -1.112728889911133
+          ],
+          "potential": {
+            "likelihood": -64.3255012248434,
+            "latent": 7.543643442061241,
+            "prior": -8.270388397316795,
+            "jacobian": 9.68389623360445
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 24,
+          "population": [
+            1.352726430849629,
+            2.900358229039559,
+            -0.5078174892375068,
+            -3.671441518315825,
+            -2.8156839183232845,
+            -1.4136882817437615,
+            0.05304902215034454,
+            -0.969779408462553,
+            -0.03409011045502403,
+            -0.07053631848041907,
+            -0.7473830383348291
+          ],
+          "potential": {
+            "likelihood": -70.52929324321495,
+            "latent": 7.217830263407662,
+            "prior": -8.389130376094897,
+            "jacobian": 10.721274153339955
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 25,
+          "population": [
+            1.4496844377485005,
+            2.879899142373506,
+            0.32964559946213945,
+            -3.8959104666480875,
+            -3.005508473675834,
+            -1.1285850021952615,
+            0.10094892165537057,
+            -0.9897651531310263,
+            0.09485123783455049,
+            0.2569648028938285,
+            -0.9836379718473077
+          ],
+          "potential": {
+            "likelihood": -68.9392503926023,
+            "latent": 6.597323643634284,
+            "prior": -6.993143828516551,
+            "jacobian": 9.61365963092868
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 26,
+          "population": [
+            1.4326454269246414,
+            2.834103505107248,
+            0.4069508281032652,
+            -3.5898406429080025,
+            -2.866876515630936,
+            -1.0735459368508011,
+            0.08634935830643806,
+            -1.057321896450264,
+            0.13261246150821004,
+            0.17014332705793334,
+            -0.8589621408613884
+          ],
+          "potential": {
+            "likelihood": -71.77696177022234,
+            "latent": 6.912986107168872,
+            "prior": -8.1587358284173,
+            "jacobian": 8.88764957520072
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 27,
+          "population": [
+            1.4661136911438142,
+            2.7727676721622556,
+            0.4461075109646333,
+            -3.906896785228897,
+            -3.196023837977352,
+            -1.2438691694178383,
+            -0.07863874396341744,
+            -1.282351061804824,
+            -0.021638482491828502,
+            0.16892505846587497,
+            -0.8580850426165065
+          ],
+          "potential": {
+            "likelihood": -74.36426180981266,
+            "latent": 9.749254922433757,
+            "prior": -7.291366495619872,
+            "jacobian": 10.87719015557455
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 28,
+          "population": [
+            1.5050094624109482,
+            2.928086855376412,
+            0.23952521949159128,
+            -3.2429382936936633,
+            -2.9127087365061755,
+            -1.3101683042502457,
+            0.0705109916283664,
+            -1.1129798678659144,
+            -0.12902927350881105,
+            -0.02739505542919627,
+            -0.887470672145035
+          ],
+          "potential": {
+            "likelihood": -70.21223324295298,
+            "latent": 5.165947175895123,
+            "prior": -8.186818712373878,
+            "jacobian": 9.758138116129848
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 29,
+          "population": [
+            1.4401467191369417,
+            3.0167093934308986,
+            0.06457927665868918,
+            -3.4805797108863024,
+            -2.9810853429734268,
+            -0.9315056963264353,
+            -0.13546568821822044,
+            -1.0815255346380188,
+            0.17811050875894996,
+            0.020688151113977933,
+            -0.9783386751353457
+          ],
+          "potential": {
+            "likelihood": -72.11034918199267,
+            "latent": 4.5785026414577255,
+            "prior": -7.90060306564564,
+            "jacobian": 8.788064862443854
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 30,
+          "population": [
+            1.4723346240219404,
+            3.0796934218655223,
+            0.18373672975213506,
+            -3.5178352117077254,
+            -3.076431341250297,
+            -1.0815293192636495,
+            -0.15397958417309937,
+            -0.7350076614766746,
+            0.17714571458779027,
+            -0.14527808214776236,
+            -0.809547178163919
+          ],
+          "potential": {
+            "likelihood": -72.17223019649511,
+            "latent": 5.124142445535484,
+            "prior": -6.658620358506157,
+            "jacobian": 7.929294853451049
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 31,
+          "population": [
+            1.3595643341950685,
+            2.7762620916749086,
+            0.12723478640183103,
+            -3.508555025113702,
+            -2.8368363339223395,
+            -1.5632705719986735,
+            0.04989064156476229,
+            -1.122238662059635,
+            -0.013709096482001597,
+            -0.09842907714758484,
+            -0.7676125268173352
+          ],
+          "potential": {
+            "likelihood": -69.18817781051877,
+            "latent": 4.1145958256514845,
+            "prior": -6.5757782474601,
+            "jacobian": 11.157911932892667
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 32,
+          "population": [
+            1.325471461868718,
+            2.7384767251826823,
+            0.0073269652092772,
+            -3.3867595378903466,
+            -2.9836046939451992,
+            -1.1653508233622072,
+            0.022996407586569623,
+            -0.987145650596713,
+            0.0789411181618498,
+            -0.12567079470548162,
+            -0.7601647937542687
+          ],
+          "potential": {
+            "likelihood": -70.7198058520672,
+            "latent": 3.4336176163151992,
+            "prior": -9.149639305732451,
+            "jacobian": 9.362817370642539
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 33,
+          "population": [
+            1.300313253681972,
+            2.8643548707844686,
+            -0.017513597512819917,
+            -3.3921393084445697,
+            -3.007466077004409,
+            -1.2071413500492711,
+            0.0404400133383207,
+            -1.5259500881645967,
+            0.08053940146528489,
+            0.06132672588506933,
+            -0.9884468549460514
+          ],
+          "potential": {
+            "likelihood": -67.44634872850104,
+            "latent": 4.950810243246812,
+            "prior": -7.323479800966908,
+            "jacobian": 11.5563186913985
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 34,
+          "population": [
+            1.3809001990189935,
+            2.868173011366213,
+            -0.12317085597830435,
+            -3.630325613049541,
+            -2.871112102499177,
+            -1.2212708789984557,
+            -0.15997349272428063,
+            -0.9121744469587503,
+            0.05003015075299813,
+            -0.11321015924912425,
+            -0.8883843761079087
+          ],
+          "potential": {
+            "likelihood": -68.41799846069794,
+            "latent": 3.9315627801838007,
+            "prior": -8.339348267048905,
+            "jacobian": 9.69446942854787
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 35,
+          "population": [
+            1.4492798298361236,
+            2.9169835514542104,
+            -0.2000845684650726,
+            -3.26474436485552,
+            -2.9665186278235605,
+            -1.260074057448263,
+            0.053874833228397666,
+            -1.5505033286245673,
+            -0.1099033534549561,
+            -0.09166435572123502,
+            -0.7390629753631638
+          ],
+          "potential": {
+            "likelihood": -59.8482628121927,
+            "latent": 4.622240783532156,
+            "prior": -5.837954833657408,
+            "jacobian": 11.155574804567063
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 36,
+          "population": [
+            1.2686721455542427,
+            2.8370803103616535,
+            0.24560115789148923,
+            -3.0964704194954065,
+            -3.178479418674081,
+            -1.3242472538021681,
+            0.08291985493352574,
+            -1.2003502141721345,
+            -0.11180315536519929,
+            0.08802611100434955,
+            -1.3120061593970227
+          ],
+          "potential": {
+            "likelihood": -67.10560806273298,
+            "latent": 8.940608929038973,
+            "prior": -3.9346635838614166,
+            "jacobian": 11.366206659201389
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 37,
+          "population": [
+            1.3235510908364736,
+            2.904413895574346,
+            0.1934815504156821,
+            -3.685151087683654,
+            -3.221352281448378,
+            -1.3801157929671144,
+            0.006252017935855763,
+            -1.3427707218255072,
+            -0.034603777367720495,
+            -0.19323896230103765,
+            -0.9587812938860164
+          ],
+          "potential": {
+            "likelihood": -71.81128441199728,
+            "latent": 6.077823530502935,
+            "prior": -6.585401769852424,
+            "jacobian": 11.871953215742705
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 38,
+          "population": [
+            1.3526136191284814,
+            2.7719373798474183,
+            -0.14149872241856812,
+            -4.032385481774968,
+            -2.925641411588492,
+            -0.9160459244190625,
+            -0.20289616578679875,
+            -0.692457614812714,
+            0.1400796204266588,
+            0.2141857441526446,
+            -0.5895341976137315
+          ],
+          "potential": {
+            "likelihood": -68.49385869849397,
+            "latent": 2.9125949333634154,
+            "prior": -5.054921356397006,
+            "jacobian": 7.816158012468148
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 39,
+          "population": [
+            1.3161626970874438,
+            2.9145347207366568,
+            -0.04517326490124375,
+            -3.3392040751093273,
+            -2.9596691392718193,
+            -0.7151380020986727,
+            -0.045536184902286225,
+            -1.0656976057216199,
+            -0.02447449847911173,
+            0.15235848072078007,
+            -0.489353771484558
+          ],
+          "potential": {
+            "likelihood": -69.88478403693671,
+            "latent": 2.1518608099361494,
+            "prior": -6.2576155836073,
+            "jacobian": 7.07025988830712
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 40,
+          "population": [
+            1.344165934731739,
+            2.9804104970097134,
+            0.05387103390878184,
+            -3.8215148513755355,
+            -2.871645068384119,
+            -1.4266510836553592,
+            0.07835655826805675,
+            -0.9474282435990258,
+            0.12008061783444289,
+            0.5557965597494071,
+            -0.6179080613999296
+          ],
+          "potential": {
+            "likelihood": -64.42628703646508,
+            "latent": 4.221748349174654,
+            "prior": -2.9480907852231315,
+            "jacobian": 10.019976100647957
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 41,
+          "population": [
+            1.33590911531492,
+            2.9709966833488823,
+            -0.14320968044855995,
+            -3.556164820707831,
+            -2.9957579600261433,
+            -1.173545122257386,
+            0.12784238100195972,
+            -0.5925273070759544,
+            0.2580822737062107,
+            0.44810061498258696,
+            -0.7572505123843465
+          ],
+          "potential": {
+            "likelihood": -61.337208944408914,
+            "latent": 4.078333122970514,
+            "prior": -4.531270970738593,
+            "jacobian": 8.295048555864996
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 42,
+          "population": [
+            1.3829860647106353,
+            2.9066178604743436,
+            0.12356824713057435,
+            -3.3792506739248513,
+            -2.633530470300054,
+            -0.9708720504694398,
+            0.12175956351744219,
+            -1.0149997008891558,
+            -0.21428298037394122,
+            0.48987043509354183,
+            -0.3984500867671714
+          ],
+          "potential": {
+            "likelihood": -55.40866759031969,
+            "latent": 2.8767111607206104,
+            "prior": -2.679718085903245,
+            "jacobian": 7.245554908309086
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 43,
+          "population": [
+            1.388827552210079,
+            2.8958908726819454,
+            0.05050528821537083,
+            -3.3154372081657755,
+            -2.5665765304366963,
+            -1.0669226874536897,
+            0.13542772823201604,
+            -1.03324733081255,
+            -0.25263920126348244,
+            0.4379407862395789,
+            -0.5067123155454185
+          ],
+          "potential": {
+            "likelihood": -58.50929500797285,
+            "latent": 2.743879461405027,
+            "prior": -2.360762414001764,
+            "jacobian": 7.8482058571584865
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 44,
+          "population": [
+            1.392433803764876,
+            2.998352307810391,
+            0.22140585143819777,
+            -3.5107259698549944,
+            -2.546865341013208,
+            -1.1306359471863574,
+            0.027287053497475296,
+            -0.944127803223371,
+            -0.32715807632848026,
+            0.49898719881558684,
+            -0.4884435924305373
+          ],
+          "potential": {
+            "likelihood": -57.41071432697992,
+            "latent": 2.613217517894098,
+            "prior": -2.835379829140436,
+            "jacobian": 7.69777218945152
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 45,
+          "population": [
+            1.339995681695214,
+            2.99476374933105,
+            0.22757896946200593,
+            -3.627912697820047,
+            -2.6163044565326574,
+            -1.3738645588087397,
+            -0.07119693425704196,
+            -0.7283774095614155,
+            -0.186598402473565,
+            0.459943517732476,
+            -0.4685679522326492
+          ],
+          "potential": {
+            "likelihood": -57.82131226567442,
+            "latent": 2.565415910270211,
+            "prior": -3.640709523151052,
+            "jacobian": 8.220163580569103
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 46,
+          "population": [
+            1.413197830136329,
+            2.9762386006769215,
+            0.20516613852085192,
+            -3.873114438605267,
+            -2.8292816932053393,
+            -1.3149113166571509,
+            -0.013506116706696119,
+            -1.099924482783418,
+            -0.054078459382022104,
+            0.3626168240044473,
+            -0.5049534778478407
+          ],
+          "potential": {
+            "likelihood": -64.20721238379551,
+            "latent": 3.6773200028780284,
+            "prior": -5.7649814822244085,
+            "jacobian": 9.597677691471207
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 47,
+          "population": [
+            1.3791278247894907,
+            2.955877392174433,
+            0.22226150283198773,
+            -4.201150248035901,
+            -2.8273115940932536,
+            -1.325564913322754,
+            0.012368574065165191,
+            -1.0408527466531663,
+            -0.11864419819377867,
+            0.44067905819373016,
+            -0.4441925038753095
+          ],
+          "potential": {
+            "likelihood": -62.518268604658886,
+            "latent": 2.594878249261797,
+            "prior": -4.351620739478683,
+            "jacobian": 9.704956481654541
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 48,
+          "population": [
+            1.3689608214831002,
+            2.949116760174674,
+            0.17075739928510927,
+            -3.6849419796717076,
+            -2.6802691312680413,
+            -1.101774050447503,
+            0.1113653976408233,
+            -1.2149849881116421,
+            -0.14483380174891,
+            0.31302711547490647,
+            -0.47428080401815603
+          ],
+          "potential": {
+            "likelihood": -60.403925935708,
+            "latent": 3.3115282034518865,
+            "prior": -4.524653926065705,
+            "jacobian": 8.79754736247828
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 49,
+          "population": [
+            1.3507083707313112,
+            2.986111014498048,
+            0.2587954031710434,
+            -3.4505902899093446,
+            -2.980399165462011,
+            -1.1533845535487341,
+            0.07444173368578451,
+            -1.1028891569290176,
+            -0.1220381660079141,
+            -0.049780671052052805,
+            -0.7905094694293928
+          ],
+          "potential": {
+            "likelihood": -61.009676686306705,
+            "latent": 4.037135236667646,
+            "prior": -8.954672813305239,
+            "jacobian": 9.259157749131893
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 50,
+          "population": [
+            1.4483107920953806,
+            2.6025954737769306,
+            0.013937039336444645,
+            -3.9994743835437903,
+            -3.001725570564674,
+            -1.2885962369398225,
+            -0.037156482797880835,
+            -1.2584912330240317,
+            0.08946915662383081,
+            0.024492967905302653,
+            -0.8379997579881329
+          ],
+          "potential": {
+            "likelihood": -70.014098467147,
+            "latent": 7.296993864928996,
+            "prior": -9.046589679330761,
+            "jacobian": 11.462773270027524
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 51,
+          "population": [
+            1.1532989585563642,
+            2.648002459491599,
+            0.2001732477093727,
+            -3.6263423434902657,
+            -3.0405021874540696,
+            -1.0497071777083806,
+            0.02549238312579164,
+            -0.8191214233387137,
+            -0.01854710387387685,
+            -0.1535442586960892,
+            -0.7650867697884204
+          ],
+          "potential": {
+            "likelihood": -70.3611685062614,
+            "latent": 5.399649970697236,
+            "prior": -8.423616591620522,
+            "jacobian": 8.772294843933668
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 52,
+          "population": [
+            1.142516246314985,
+            2.8964110352457744,
+            0.293697080937721,
+            -3.4094362859063656,
+            -2.9928853329616047,
+            -1.026358452339972,
+            -0.12896467068696152,
+            -1.0052546363318635,
+            -0.14686426203394318,
+            -0.1384523517511172,
+            -0.8741449070410068
+          ],
+          "potential": {
+            "likelihood": -68.34392376135116,
+            "latent": 5.767646171057128,
+            "prior": -7.581419554925856,
+            "jacobian": 8.859743247127145
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 53,
+          "population": [
+            1.0131423393727559,
+            2.7734031254301796,
+            0.4401910905745712,
+            -3.671558750061751,
+            -2.763930436198615,
+            -0.765717610899359,
+            0.055870992238227356,
+            -1.1892598774089178,
+            -0.25146908660693384,
+            -0.13490368238392011,
+            -0.6896568018288279
+          ],
+          "potential": {
+            "likelihood": -60.669520623725894,
+            "latent": 6.072949844854261,
+            "prior": -6.7709263364427414,
+            "jacobian": 8.139274768684869
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 54,
+          "population": [
+            1.2112652734120888,
+            2.7991495698723967,
+            0.3158068131811655,
+            -3.7199583453350256,
+            -2.989329170201859,
+            -1.0359251252388781,
+            0.05927861029185021,
+            -1.3700915941004153,
+            -0.2838003506097301,
+            0.02166068941621067,
+            -0.5682093864141841
+          ],
+          "potential": {
+            "likelihood": -66.83460141489111,
+            "latent": 3.8608493735161225,
+            "prior": -6.464340055140498,
+            "jacobian": 9.694018373476524
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 55,
+          "population": [
+            1.1709432133938227,
+            2.8499271520462175,
+            0.1789994347520841,
+            -3.529781897885181,
+            -2.8733086783855826,
+            -0.9702174710764376,
+            -0.14889882498270018,
+            -1.1275221769416817,
+            0.08450606998979227,
+            -0.1845971620399263,
+            -0.9976566504453536
+          ],
+          "potential": {
+            "likelihood": -65.2340206140649,
+            "latent": 7.763785170699639,
+            "prior": -7.636222113799228,
+            "jacobian": 9.382528950420307
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 56,
+          "population": [
+            1.2251094158506357,
+            2.878943288358678,
+            0.2788814991137725,
+            -3.864750897888209,
+            -2.8642691997159853,
+            -1.3651996254704273,
+            0.01263537439318246,
+            -1.2715004852758363,
+            -0.08926628716280892,
+            0.11650467771570786,
+            -0.8639387364907976
+          ],
+          "potential": {
+            "likelihood": -68.44103466463858,
+            "latent": 6.3377037108014145,
+            "prior": -8.166809863500317,
+            "jacobian": 11.269821783292086
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 57,
+          "population": [
+            1.1431157186356011,
+            2.8719708971469715,
+            0.3560107498234825,
+            -3.7374653149472894,
+            -3.0505411244027405,
+            -1.0133908058575172,
+            0.01770527287092306,
+            -1.22552301625253,
+            -0.15928175092635208,
+            0.18603338033774272,
+            -0.8470463568847315
+          ],
+          "potential": {
+            "likelihood": -68.82044040104653,
+            "latent": 6.713000930481437,
+            "prior": -7.658765127217578,
+            "jacobian": 9.76169251802126
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 58,
+          "population": [
+            1.5413740898061425,
+            2.829215615344893,
+            -0.3202162406187115,
+            -3.506573575580891,
+            -2.8764300129666727,
+            -1.4137851802187946,
+            0.03110253221617774,
+            -1.1594846915524544,
+            -0.03997938254108195,
+            -0.07948981813219005,
+            -0.7672837552035783
+          ],
+          "potential": {
+            "likelihood": -64.97301302806999,
+            "latent": 6.172321551841065,
+            "prior": -8.543593757982013,
+            "jacobian": 10.9213508882751
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 59,
+          "population": [
+            1.4504725297667889,
+            2.990728987211989,
+            0.15018201861147099,
+            -3.436728703260358,
+            -2.7430230910260014,
+            -1.2456965884950237,
+            -0.004638755020238148,
+            -1.2078447642201708,
+            0.0686651883295286,
+            0.14248322406899702,
+            -0.977530720438984
+          ],
+          "potential": {
+            "likelihood": -61.832942483457856,
+            "latent": 5.469819992213668,
+            "prior": -8.54867164598786,
+            "jacobian": 10.07030880453485
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 60,
+          "population": [
+            1.5166947674283047,
+            3.0430532909423547,
+            0.23744420270482366,
+            -3.5731986398389575,
+            -2.939939427558754,
+            -0.9271247209392591,
+            0.10433683253863374,
+            -1.2982959416865143,
+            0.0007261757075390286,
+            -0.028704407857075852,
+            -1.1549301437168167
+          ],
+          "potential": {
+            "likelihood": -60.56569324859866,
+            "latent": 6.111968652983646,
+            "prior": -7.689700826890224,
+            "jacobian": 9.549751260892606
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 61,
+          "population": [
+            1.4335220323892355,
+            2.8224793576944007,
+            -0.2182625055119044,
+            -3.2180513689645918,
+            -3.2942330848456987,
+            -1.1845726092512723,
+            0.20979292028656166,
+            -1.015802213594928,
+            -0.05879343872554985,
+            -0.10556669122216607,
+            -0.675922050050502
+          ],
+          "potential": {
+            "likelihood": -66.57006067165037,
+            "latent": 3.753745761548843,
+            "prior": -6.845604907202365,
+            "jacobian": 9.5326452054496
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 62,
+          "population": [
+            1.4116157006849237,
+            2.854183656175662,
+            -0.14555236808125388,
+            -3.2108611505302873,
+            -3.23032255439622,
+            -1.0606520188299562,
+            0.205864419179104,
+            -0.976425490448126,
+            -0.13674556686659545,
+            -0.04930819829456748,
+            -0.6147320803780867
+          ],
+          "potential": {
+            "likelihood": -68.82254789289127,
+            "latent": 3.4379077895226944,
+            "prior": -6.937730301672943,
+            "jacobian": 8.642843881887716
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 63,
+          "population": [
+            1.407096103452505,
+            2.8158387983575,
+            -0.22414935674829342,
+            -3.3689442892946,
+            -3.017725199157471,
+            -1.0679241899979581,
+            0.20867996027256117,
+            -1.018439855905824,
+            -0.2479792366123894,
+            -0.009223809851051132,
+            -0.49377479094066756
+          ],
+          "potential": {
+            "likelihood": -74.69074376511587,
+            "latent": 3.221836512833094,
+            "prior": -5.732268877412871,
+            "jacobian": 8.623008311301165
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 64,
+          "population": [
+            1.440355639720789,
+            2.9708252281110417,
+            -0.3221396193370629,
+            -3.811181486168037,
+            -2.9384093036767083,
+            -1.054195005846137,
+            -0.12436041994118394,
+            -1.141363036206197,
+            0.006786761693627449,
+            0.032725064145005325,
+            -0.564095677855569
+          ],
+          "potential": {
+            "likelihood": -73.05362617124379,
+            "latent": 5.47205386162619,
+            "prior": -8.02603761892044,
+            "jacobian": 9.350168487384419
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 65,
+          "population": [
+            1.5037133401834721,
+            3.0527341607690515,
+            -0.024443634660948264,
+            -3.1103952011482887,
+            -2.9961721853571976,
+            -1.2480129013658139,
+            0.1779166044934672,
+            -1.3400121236879792,
+            -0.02385232229388927,
+            0.09986765522313751,
+            -0.9503650762604035
+          ],
+          "potential": {
+            "likelihood": -69.89108678301686,
+            "latent": 5.524001058388431,
+            "prior": -4.8177517152885425,
+            "jacobian": 10.407940107582075
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 66,
+          "population": [
+            1.494246223517769,
+            3.0371730511856887,
+            -0.050991108576934355,
+            -3.1553629864188966,
+            -3.211149915694399,
+            -1.1243217229017848,
+            0.15154625214151868,
+            -1.1901494356875972,
+            -0.08702822755273085,
+            0.187075171484298,
+            -0.7885384045480807
+          ],
+          "potential": {
+            "likelihood": -59.32280853718695,
+            "latent": 5.1267737955040715,
+            "prior": -6.106603407843567,
+            "jacobian": 9.451455202073028
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 67,
+          "population": [
+            1.2049472590791432,
+            2.9093674627438726,
+            -0.07380469245330028,
+            -3.7090871697129377,
+            -2.8608881023145165,
+            -1.1047616871982953,
+            -0.05183364019137172,
+            -1.1754900400958863,
+            0.14119496860332154,
+            -0.24032078713795663,
+            -1.0618894295530645
+          ],
+          "potential": {
+            "likelihood": -64.95694006065455,
+            "latent": 5.8970461192399055,
+            "prior": -6.663438921320592,
+            "jacobian": 10.519319429164872
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 68,
+          "population": [
+            1.2456221551859004,
+            2.9514761436691166,
+            0.2499069552059954,
+            -3.482522397821866,
+            -2.8086013301504713,
+            -1.2615654821826199,
+            -0.09472141632775374,
+            -1.2401672535768502,
+            -0.24270823327680494,
+            0.03209333099574841,
+            -0.9176796963720291
+          ],
+          "potential": {
+            "likelihood": -59.01308392421589,
+            "latent": 6.832805989175721,
+            "prior": -6.478888492542726,
+            "jacobian": 10.366800014436578
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 69,
+          "population": [
+            1.2923697212755083,
+            2.824906767033428,
+            0.3584235159311484,
+            -3.2362211446096723,
+            -3.045887993079973,
+            -1.1172186414070264,
+            0.00469597556380205,
+            -1.5212001181961756,
+            -0.1577893128705751,
+            -0.01048935333559385,
+            -0.9085851577211304
+          ],
+          "potential": {
+            "likelihood": -59.969891493016654,
+            "latent": 7.2902215340272445,
+            "prior": -6.861717411036344,
+            "jacobian": 10.576612827428617
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 70,
+          "population": [
+            1.2933007553893225,
+            2.8042334387418832,
+            0.24415868251573664,
+            -3.653388849474959,
+            -2.973759419734643,
+            -0.9351419677393533,
+            0.1293943685701787,
+            -1.0599838543805724,
+            -0.02457159462268523,
+            -0.122602507912606,
+            -1.0411213545910896
+          ],
+          "potential": {
+            "likelihood": -69.60410401052397,
+            "latent": 5.106744779599929,
+            "prior": -8.345053844166003,
+            "jacobian": 9.208775994164132
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 71,
+          "population": [
+            1.177306975498582,
+            2.791042002772957,
+            0.1660416174249311,
+            -3.5481787206061957,
+            -2.889407527476274,
+            -0.8207707089758046,
+            -0.04638037630006811,
+            -1.335945417139933,
+            0.17030327583109656,
+            0.07877174709872385,
+            -0.6353197484312232
+          ],
+          "potential": {
+            "likelihood": -68.63237171895565,
+            "latent": 5.552512877861326,
+            "prior": -7.215197359126469,
+            "jacobian": 8.785312694891628
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 72,
+          "population": [
+            1.3704511335965222,
+            2.854623148741754,
+            0.22364503246591128,
+            -3.9537867575322063,
+            -2.999471679839107,
+            -1.1111476351677487,
+            0.020161850160282206,
+            -1.0808251697350424,
+            0.04439981852546977,
+            0.022247608386060665,
+            -0.88949816673336
+          ],
+          "potential": {
+            "likelihood": -72.4891747653074,
+            "latent": 4.193276965419779,
+            "prior": -9.82940686649165,
+            "jacobian": 9.891159964230132
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 73,
+          "population": [
+            1.359837801074691,
+            2.803952893422167,
+            -0.01883504740532024,
+            -3.492729266530857,
+            -2.843454153310434,
+            -1.4184622194070888,
+            0.019830825266344755,
+            -1.1451472291907263,
+            0.07484324762602602,
+            -0.013404480910428961,
+            -0.9908191605338572
+          ],
+          "potential": {
+            "likelihood": -61.996455061142754,
+            "latent": 3.8848354863069265,
+            "prior": -8.842402727437051,
+            "jacobian": 11.202715117338167
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 74,
+          "population": [
+            1.389287807390942,
+            2.8178140386593507,
+            0.021488059620502,
+            -3.5076104348094104,
+            -2.9053364088755407,
+            -1.3126339218565914,
+            0.03409329090671208,
+            -1.1445391007162942,
+            0.08495421652224505,
+            -0.010820694481459931,
+            -0.7607531035930207
+          ],
+          "potential": {
+            "likelihood": -63.1268368605243,
+            "latent": 3.043782353110756,
+            "prior": -9.20163531644886,
+            "jacobian": 10.31057459309561
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 75,
+          "population": [
+            1.420731416935618,
+            2.852824821185654,
+            -0.007619417546541551,
+            -3.81413284013949,
+            -2.995243616174111,
+            -1.3464278739967879,
+            0.006036532291053352,
+            -1.076171500566217,
+            -0.018571893558946184,
+            0.07130483541590688,
+            -0.9843801419837198
+          ],
+          "potential": {
+            "likelihood": -64.2680492942963,
+            "latent": 4.588029621388014,
+            "prior": -9.442343010293124,
+            "jacobian": 11.046984375712277
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 76,
+          "population": [
+            1.4378863884722564,
+            2.9537824714592626,
+            0.10784473247903843,
+            -3.0077377446906954,
+            -2.7052744790639256,
+            -1.0598830470540208,
+            0.015724407627492006,
+            -0.7157975489447386,
+            0.009292139771278704,
+            -0.06517252648986079,
+            -0.8158772923051197
+          ],
+          "potential": {
+            "likelihood": -52.182100178805605,
+            "latent": 2.1244100009720754,
+            "prior": -7.651699316505242,
+            "jacobian": 7.152736509324766
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 77,
+          "population": [
+            1.4410624616319834,
+            3.0596319390369895,
+            0.18950503676838196,
+            -3.8548840914155567,
+            -2.691008443060601,
+            -1.4390057060973136,
+            0.17388475002366413,
+            -0.9491772470099643,
+            0.02921626533142994,
+            -0.08418582884007797,
+            -1.1078189737795734
+          ],
+          "potential": {
+            "likelihood": -60.814995862817874,
+            "latent": 4.881584043621818,
+            "prior": -4.970411954575116,
+            "jacobian": 10.595444068337262
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 78,
+          "population": [
+            1.5706880196463366,
+            3.02887590198577,
+            -0.05976705855532425,
+            -3.3607542482088975,
+            -2.9549457677019966,
+            -0.9136353355299249,
+            0.08208152707261904,
+            -1.0141667182386407,
+            -0.15579295938326732,
+            -0.1363451517595133,
+            -1.151816581381422
+          ],
+          "potential": {
+            "likelihood": -61.23799928807189,
+            "latent": 6.053783287398012,
+            "prior": -6.880750456300481,
+            "jacobian": 8.697136270752742
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 79,
+          "population": [
+            1.5672084224111547,
+            2.951671646273467,
+            0.007412452863297385,
+            -3.750918639444776,
+            -2.814784328084399,
+            -1.2726682415773736,
+            0.032716437783365776,
+            -1.1199213030444197,
+            -0.05567420428518048,
+            -0.04713030443509554,
+            -0.9237047046383514
+          ],
+          "potential": {
+            "likelihood": -67.08146925336476,
+            "latent": 5.988574268403376,
+            "prior": -9.439820685939525,
+            "jacobian": 10.257815189020876
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 80,
+          "population": [
+            1.6026692981814998,
+            2.7532446514324223,
+            -0.07691915323451239,
+            -3.318508868994696,
+            -3.015381984950274,
+            -1.2571090226905386,
+            0.031932447383496945,
+            -1.0191724885756552,
+            -0.08550118479704906,
+            -0.03889553633388745,
+            -1.0676999636281954
+          ],
+          "potential": {
+            "likelihood": -65.88766263119959,
+            "latent": 7.2615085685377805,
+            "prior": -8.875518384628727,
+            "jacobian": 10.196807999631236
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 81,
+          "population": [
+            1.2929926554272215,
+            2.797613482555149,
+            0.2566946992146746,
+            -3.795476913928508,
+            -2.859279765688123,
+            -1.0626878486101892,
+            -0.09653892041578693,
+            -1.2699473168065623,
+            -0.06621202140854016,
+            0.048404571090092614,
+            -0.7728947278183478
+          ],
+          "potential": {
+            "likelihood": -66.6089409689352,
+            "latent": 5.868484322717495,
+            "prior": -8.821027997815992,
+            "jacobian": 9.834397101236888
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 82,
+          "population": [
+            1.242749402580341,
+            2.7756823629637277,
+            0.2736085238585655,
+            -3.550850604096025,
+            -3.011016124859027,
+            -1.1343766484745104,
+            0.09602121098952687,
+            -1.2104418283933067,
+            0.15959374881224903,
+            -0.15477347185731186,
+            -0.8993725508871723
+          ],
+          "potential": {
+            "likelihood": -69.06771915622448,
+            "latent": 6.186575336593731,
+            "prior": -7.005005012639188,
+            "jacobian": 10.157962078724887
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 83,
+          "population": [
+            1.5232956290551625,
+            2.917440275822622,
+            -0.3600002090018453,
+            -3.777258648784624,
+            -2.9802751343185325,
+            -0.988582408676205,
+            -0.16701384677651007,
+            -1.0399741486847331,
+            -0.2556677744793613,
+            0.18588105551679224,
+            -0.9577909522919077
+          ],
+          "potential": {
+            "likelihood": -69.66741651845608,
+            "latent": 8.891314218152976,
+            "prior": -6.862888779120474,
+            "jacobian": 9.587190530890217
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 84,
+          "population": [
+            1.4080709053880887,
+            2.916108839884352,
+            0.34360245198926814,
+            -3.7209207311667827,
+            -3.084913937657102,
+            -1.0823423029927854,
+            0.12022821705853498,
+            -1.2136417310460583,
+            0.1620869538935474,
+            -0.17584469530342473,
+            -0.888320735394484
+          ],
+          "potential": {
+            "likelihood": -67.17164653067829,
+            "latent": 4.745077213887718,
+            "prior": -5.926373289215433,
+            "jacobian": 9.805546805780626
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 85,
+          "population": [
+            1.365700025567189,
+            2.9906044747030203,
+            0.18339514751436278,
+            -3.5049117141801625,
+            -2.9806767249709694,
+            -1.267998175843648,
+            -0.14261921228127608,
+            -0.6891102380919036,
+            -0.12967049670740005,
+            0.27547086502090296,
+            -0.6565551296780007
+          ],
+          "potential": {
+            "likelihood": -70.61979542561943,
+            "latent": 3.1046576113782796,
+            "prior": -5.754654154707836,
+            "jacobian": 8.318880926693028
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 86,
+          "population": [
+            1.3941475442887654,
+            2.9456386078591494,
+            0.13844965682601965,
+            -3.3369224111838007,
+            -3.270551921529396,
+            -1.23889049348209,
+            -0.11775256508501553,
+            -1.0774281103675352,
+            -0.19106752868753255,
+            0.15116433507985838,
+            -0.7034461505531475
+          ],
+          "potential": {
+            "likelihood": -71.8483562027578,
+            "latent": 3.7613747604460053,
+            "prior": -7.300105274661111,
+            "jacobian": 9.644535588196687
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 87,
+          "population": [
+            1.4117677554315191,
+            2.9341432780812924,
+            0.11906581231909444,
+            -3.6251711035499254,
+            -2.9871154777694504,
+            -1.052988675793544,
+            0.13490974474687506,
+            -1.2435606880307735,
+            -0.07255997764742071,
+            0.057127137154842494,
+            -0.8601220747621435
+          ],
+          "potential": {
+            "likelihood": -69.93105515043982,
+            "latent": 3.777192785099304,
+            "prior": -8.348441010583866,
+            "jacobian": 9.730749110598419
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 88,
+          "population": [
+            1.3867749971618664,
+            2.9148834369261447,
+            0.16745806704409325,
+            -3.5555464230836535,
+            -3.0525427560123592,
+            -1.2837410116010755,
+            -0.09801119950581319,
+            -1.3365158749197075,
+            0.08603634514521581,
+            0.07131666437639737,
+            -0.7678347609305128
+          ],
+          "potential": {
+            "likelihood": -67.33489985219408,
+            "latent": 3.7718915206869825,
+            "prior": -7.317741060024211,
+            "jacobian": 10.739712329308523
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 89,
+          "population": [
+            1.3163131217354687,
+            2.860848099205075,
+            0.1035601237837955,
+            -3.791062392826255,
+            -2.766808919702121,
+            -1.250388925258002,
+            0.025270474258222264,
+            -1.0146004971609934,
+            -0.04267955956225465,
+            -0.07837190730888438,
+            -0.8992044298640581
+          ],
+          "potential": {
+            "likelihood": -65.12485677780734,
+            "latent": 3.90248409506282,
+            "prior": -9.650511402613407,
+            "jacobian": 10.041474478367306
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 90,
+          "population": [
+            1.308198991817844,
+            2.8126486129916266,
+            0.1284795067336127,
+            -4.047016960207582,
+            -2.7679763789810528,
+            -1.2208576023905848,
+            0.04035914188621558,
+            -0.9611978854388511,
+            -0.1350530161321551,
+            -0.02128238654578639,
+            -0.5182886931430292
+          ],
+          "potential": {
+            "likelihood": -59.215441159870345,
+            "latent": 2.7817108180954886,
+            "prior": -7.594050683177412,
+            "jacobian": 9.289826138130667
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 91,
+          "population": [
+            1.2965867587815716,
+            2.7735739309939675,
+            0.08594973235306697,
+            -3.482490152378442,
+            -2.900648956798422,
+            -1.060608309768499,
+            0.1379182083521449,
+            -1.1569372050792393,
+            -0.21794247357942126,
+            -0.17200365291994074,
+            -1.1552304727781018
+          ],
+          "potential": {
+            "likelihood": -65.44907182784489,
+            "latent": 5.704763664727677,
+            "prior": -5.87675902184383,
+            "jacobian": 10.171292945236338
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 92,
+          "population": [
+            1.471841908442408,
+            2.6909341164320395,
+            0.08005638209802825,
+            -3.7037592130026127,
+            -2.906936206340152,
+            -1.3665016865220558,
+            -0.03912368523007274,
+            -0.9946753657664001,
+            0.07639222911785473,
+            -0.07529379249395354,
+            -0.646224204248549
+          ],
+          "potential": {
+            "likelihood": -63.80068911182313,
+            "latent": 4.462985729060869,
+            "prior": -7.972428644142952,
+            "jacobian": 10.030902722574975
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 93,
+          "population": [
+            1.4110880712666518,
+            2.7772042201284743,
+            0.10409975698589999,
+            -3.8181920277568215,
+            -2.976128322206976,
+            -1.2641446765301483,
+            0.01842111810938995,
+            -0.9899882597130132,
+            0.11741897640987398,
+            -0.1627303692795891,
+            -0.951842352822051
+          ],
+          "potential": {
+            "likelihood": -68.6821965533467,
+            "latent": 3.522358306947287,
+            "prior": -8.163502372490726,
+            "jacobian": 10.35271495080667
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 94,
+          "population": [
+            1.3340145164331239,
+            2.7725101406417028,
+            -0.073815461948941,
+            -3.2290146383432266,
+            -2.83061620763922,
+            -1.2308023477217245,
+            -0.037592657908338746,
+            -1.3036483929989398,
+            0.24403422654271537,
+            -0.06637186968628951,
+            -0.5772470907333629
+          ],
+          "potential": {
+            "likelihood": -63.215283973305496,
+            "latent": 5.0117424720441734,
+            "prior": -7.147222151756303,
+            "jacobian": 9.936128860527168
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 95,
+          "population": [
+            1.4400021207431888,
+            2.752622438695862,
+            -0.07992747572364313,
+            -3.703246399335878,
+            -2.9540792475371593,
+            -1.05341753527417,
+            0.0506339731887178,
+            -1.4500921854447069,
+            0.008299143194327247,
+            0.07357614837849465,
+            -0.6241521907056644
+          ],
+          "potential": {
+            "likelihood": -69.56976287800343,
+            "latent": 4.552690136830355,
+            "prior": -7.4324645373896985,
+            "jacobian": 10.277438100319923
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 96,
+          "population": [
+            1.4331631944217225,
+            2.727577102951653,
+            -0.059968373798334945,
+            -3.7297594401630048,
+            -2.9717108546171596,
+            -1.0319337158619952,
+            -0.0013587727380990995,
+            -1.149129918296232,
+            0.11024576639510915,
+            -0.038892784112162335,
+            -0.7058534709186859
+          ],
+          "potential": {
+            "likelihood": -66.57731137841391,
+            "latent": 4.878499814098884,
+            "prior": -9.283985759291035,
+            "jacobian": 9.508088389699335
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 97,
+          "population": [
+            1.499956397176197,
+            2.809229423079626,
+            0.04826906271781448,
+            -3.435731153632706,
+            -2.821871225322464,
+            -0.9130507376593529,
+            0.11019349710479831,
+            -1.4879738922202004,
+            -0.06584728904421948,
+            0.066577806582944,
+            -0.8725979579246934
+          ],
+          "potential": {
+            "likelihood": -64.22627918045372,
+            "latent": 5.305594947647562,
+            "prior": -6.313482968874872,
+            "jacobian": 9.682026497449096
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 98,
+          "population": [
+            1.6780753357985416,
+            2.8909448740423365,
+            -0.11423172397225716,
+            -3.60088875846743,
+            -2.9769126102974797,
+            -0.7964019519029926,
+            0.08443300615149008,
+            -0.7152076781359915,
+            0.13325001298871894,
+            0.05455330273848394,
+            -0.9655798084662256
+          ],
+          "potential": {
+            "likelihood": -65.69258559570989,
+            "latent": 6.11446168567929,
+            "prior": -6.418248407073562,
+            "jacobian": 7.30596180016885
+          }
+        },
+        {
+          "chain": 1,
+          "draw": 99,
+          "population": [
+            1.3049407762868144,
+            2.7320841501188187,
+            0.16530942802823392,
+            -3.6299014875549283,
+            -2.994711577421441,
+            -1.2085382872792143,
+            -0.12515202072973336,
+            -1.0038091881347984,
+            0.036594724988564246,
+            -0.09178415939524524,
+            -0.7585493201259438
+          ],
+          "potential": {
+            "likelihood": -74.2889462135829,
+            "latent": 5.3330790136484625,
+            "prior": -8.6663354644996,
+            "jacobian": 9.705516522635808
+          }
+        }
+      ],
+      "population_prior": {
+        "schema_version": "mantra.population-prior/v1alpha1",
+        "digest": "0372ca5ee3ced1e2bb6c14b9bc575061ccdb66985930e1a503993704f65e426b",
+        "declaration": {
+          "schema_version": "mantra.population-prior/v1alpha1",
+          "factors": [
+            {
+              "kind": "scalar",
+              "parameter": "CL",
+              "measure": "natural",
+              "family": {
+                "kind": "lognormal",
+                "mu": 1.3,
+                "sigma": 0.5
+              }
+            },
+            {
+              "kind": "scalar",
+              "parameter": "V",
+              "measure": "natural",
+              "family": {
+                "kind": "lognormal",
+                "mu": 3.0,
+                "sigma": 0.5
+              }
+            },
+            {
+              "kind": "scalar",
+              "parameter": "Ka",
+              "measure": "natural",
+              "family": {
+                "kind": "lognormal",
+                "mu": 0.1,
+                "sigma": 0.7
+              }
+            },
+            {
+              "kind": "scalar",
+              "parameter": "SIGMA_ADD",
+              "measure": "natural",
+              "family": {
+                "kind": "lognormal",
+                "mu": -3.0,
+                "sigma": 0.8
+              }
+            },
+            {
+              "kind": "scalar",
+              "parameter": "SIGMA_PROP",
+              "measure": "natural",
+              "family": {
+                "kind": "lognormal",
+                "mu": -2.3,
+                "sigma": 0.8
+              }
+            },
+            {
+              "kind": "inverse_wishart",
+              "block": "IIV",
+              "effects": [
+                "ETA_CL",
+                "ETA_V",
+                "ETA_KA"
+              ],
+              "input": {
+                "convention": "mode",
+                "matrix": [
+                  [
+                    0.1,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.1,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.15
+                  ]
+                ],
+                "df": 8.0
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

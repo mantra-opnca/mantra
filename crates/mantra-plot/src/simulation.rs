@@ -24,23 +24,29 @@ fn endpoint_of(record: &mantra_engine::SimulatedRecord) -> Option<String> {
 /// Simulated observations against time for `subject` (or every subject) in `replicate` (or
 /// every replicate), by record state, with the template prediction of one subject and
 /// replicate as a line. A record without a simulated value (a missing template record, a
-/// censored draw reported at its limit) is counted. Several endpoints are split by `layout`.
+/// censored draw reported at its limit) is counted. Under `SampledValue::Predictions` each record
+/// is drawn at its prediction, in its own state's layer. Several endpoints are split by `layout`.
 pub fn simulated_observations(
     report: &SimulationReport,
     subject: Option<&str>,
     replicate: Option<usize>,
+    value: SampledValue,
     layout: crate::GroupLayout,
 ) -> Result<Figure, String> {
+    let what = match value {
+        SampledValue::Observations => "Simulated observations",
+        SampledValue::Predictions => "Simulated predictions",
+    };
     let title = match (subject, replicate) {
-        (Some(s), Some(r)) => format!("Simulated observations (subject {s}, replicate {r})"),
-        (Some(s), None) => format!("Simulated observations (subject {s}, every replicate)"),
-        (None, Some(r)) => format!("Simulated observations (replicate {r})"),
-        (None, None) => "Simulated observations".to_string(),
+        (Some(s), Some(r)) => format!("{what} (subject {s}, replicate {r})"),
+        (Some(s), None) => format!("{what} (subject {s}, every replicate)"),
+        (None, Some(r)) => format!("{what} (replicate {r})"),
+        (None, None) => what.to_string(),
     };
     let mut figure = Figure::new(
         title,
         Scale::continuous("Time"),
-        Scale::continuous("Simulated observation"),
+        Scale::continuous(value.axis()),
     );
     builder::stamp(&mut figure, "simulated_observations");
     figure.provenance.subject = subject.map(str::to_string);
@@ -59,7 +65,7 @@ pub fn simulated_observations(
     ] {
         let mut series = SeriesData::new(role.word(), role, Geom::Point);
         for record in chosen.clone().filter(|r| role_of(r.record_state) == role) {
-            match record.simulated_observation {
+            match value.of(record) {
                 Some(y) => series.push_record(
                     record.time,
                     y,
@@ -81,7 +87,9 @@ pub fn simulated_observations(
             figure.push_series(series);
         }
     }
-    if let (Some(_), Some(k)) = (subject, replicate) {
+    if value == SampledValue::Predictions {
+        // The points are the predictions: a line through them would draw them twice.
+    } else if let (Some(_), Some(k)) = (subject, replicate) {
         // One line per endpoint: a prediction is never joined across endpoints.
         let mut predicted = SeriesData::new("prediction", SeriesRole::Predicted, Geom::Line);
         let mut lines = Vec::new();
@@ -112,6 +120,9 @@ pub fn simulated_observations(
         figure
             .notes
             .push("select a subject and a replicate to draw the prediction".into());
+    }
+    if without_value > 0 && without_value == chosen.clone().count() {
+        figure.notes.push(NO_OBSERVATIONS.into());
     }
     if without_value > 0 {
         figure.notes.push(format!(
@@ -221,7 +232,8 @@ pub fn trajectories(
 }
 
 /// At each distinct time of each endpoint, the `lower`, median and `upper` quantiles (type 7) of
-/// the simulated observations of every subject and replicate, the outer pair a ribbon and the
+/// the simulated observations (or, by `value`, the predictions, which carry no residual noise) of
+/// every subject and replicate, the outer pair a ribbon and the
 /// middle a line: a pooled envelope by time point, not a VPC (no binning, no observed statistic).
 /// Endpoints are never pooled together (each keeps its own unit); several are split by `layout`.
 /// A time with fewer than `minimum` simulated values has no envelope point and is named.
@@ -230,13 +242,17 @@ pub fn envelope(
     lower: f64,
     upper: f64,
     minimum: usize,
+    value: SampledValue,
     layout: crate::GroupLayout,
 ) -> Result<Figure, String> {
     use mantra_types::quantile::{quantile, QuantileType};
     let mut figure = Figure::new(
-        "Simulated envelope by time",
+        match value {
+            SampledValue::Observations => "Simulated envelope by time",
+            SampledValue::Predictions => "Envelope of the predictions by time",
+        },
         Scale::continuous("Time"),
-        Scale::continuous("Simulated observation"),
+        Scale::continuous(value.axis()),
     );
     builder::stamp(&mut figure, "simulated_envelope");
     figure.provenance.model_semantic_hash = Some(report.model_hash.clone());
@@ -262,7 +278,7 @@ pub fn envelope(
         times.dedup();
         for time in &times {
             let at: Vec<_> = records.iter().filter(|r| r.time == *time).collect();
-            let values: Vec<f64> = at.iter().filter_map(|r| r.simulated_observation).collect();
+            let values: Vec<f64> = at.iter().filter_map(|r| value.of(r)).collect();
             without_value += at.len() - values.len();
             if values.len() < minimum {
                 sparse.push(match endpoint {
@@ -290,7 +306,7 @@ pub fn envelope(
         (endpoints.len() > 1).then(|| of.iter().map(|e| e.clone().unwrap_or_default()).collect());
     let stat = crate::StatRecord {
         transform: "quantiles_by_time".into(),
-        algorithm: Some("Hyndman-Fan type 7 quantiles of the simulated observations pooled over subjects, replicates and record states at each distinct time of each endpoint".into()),
+        algorithm: Some(format!("Hyndman-Fan type 7 quantiles of the {} pooled over subjects, replicates and record states at each distinct time of each endpoint", value.plural())),
         parameters: std::collections::BTreeMap::from([
             ("lower".to_string(), serde_json::json!(lower)),
             ("upper".to_string(), serde_json::json!(upper)),
@@ -315,9 +331,10 @@ pub fn envelope(
             level: Some(upper - lower),
             qualification: crate::Qualification::NotStated,
             ..crate::IntervalDefinition::described(format!(
-                "{:.0}th to {:.0}th percentile of the simulated observations at each time",
+                "{:.0}th to {:.0}th percentile of the {} at each time",
                 100.0 * lower,
-                100.0 * upper
+                100.0 * upper,
+                value.plural()
             ))
         },
         xmin: None,
@@ -343,6 +360,9 @@ pub fn envelope(
     median.identity = identity;
     median.group = lines;
     figure.push_series(median);
+    if without_value > 0 && without_value == report.records.len() {
+        figure.notes.push(NO_OBSERVATIONS.into());
+    }
     if !sparse.is_empty() {
         figure.notes.push(format!(
             "no envelope where fewer than {minimum} values: {}",
@@ -379,6 +399,36 @@ pub enum SampledValue {
     Predictions,
 }
 
+impl SampledValue {
+    fn of(self, record: &mantra_engine::SimulatedRecord) -> Option<f64> {
+        match self {
+            Self::Observations => record.simulated_observation,
+            Self::Predictions => Some(record.prediction),
+        }
+    }
+
+    /// The value axis, which says when what is drawn carries no residual noise (issue #478).
+    fn axis(self) -> &'static str {
+        match self {
+            Self::Observations => "Simulated observation",
+            Self::Predictions => "Prediction (without residual noise)",
+        }
+    }
+
+    fn plural(self) -> &'static str {
+        match self {
+            Self::Observations => "simulated observations",
+            Self::Predictions => "predictions",
+        }
+    }
+}
+
+/// What a figure with nothing to draw says of a simulation whose records are all scheduled
+/// samples without a value (issue #478).
+const NO_OBSERVATIONS: &str = "no record has a simulated observation: a sample scheduled without \
+     a value is a missing record, which is predicted and never given an observation; the \
+     predictions, which carry no residual noise, are drawn under `--values predictions`";
+
 /// A simulation's values grouped by time, for a time ridgeline: the records of its time grid
 /// (or every record, `grid_only` false), each record's simulated observation or prediction,
 /// within `window` (times re-based to the window's start, so a first-dose and a steady-state
@@ -400,11 +450,7 @@ pub fn time_samples(
             Some((start, _)) => r.time - start,
             None => r.time,
         };
-        let v = match value {
-            SampledValue::Observations => r.simulated_observation,
-            SampledValue::Predictions => Some(r.prediction),
-        };
-        match v {
+        match value.of(r) {
             Some(v) => by_time
                 .entry(time.to_bits())
                 .or_insert((time, Vec::new()))
@@ -464,7 +510,14 @@ mod tests {
         let names = subjects(&report);
         assert!(!names.is_empty());
         let all = crate::flat(
-            &simulated_observations(&report, None, None, crate::GroupLayout::Panels).unwrap(),
+            &simulated_observations(
+                &report,
+                None,
+                None,
+                SampledValue::Observations,
+                crate::GroupLayout::Panels,
+            )
+            .unwrap(),
         );
         let with_value = report
             .records
@@ -490,6 +543,7 @@ mod tests {
                 &report,
                 Some(&names[0]),
                 Some(0),
+                SampledValue::Observations,
                 crate::GroupLayout::Panels,
             )
             .unwrap(),
@@ -507,7 +561,14 @@ mod tests {
         assert!(one.series.iter().any(|s| s.role == SeriesRole::Predicted));
         assert!(!one.notes.iter().any(|n| n.contains("select a subject")));
         let replicate_only = crate::flat(
-            &simulated_observations(&report, None, Some(1), crate::GroupLayout::Panels).unwrap(),
+            &simulated_observations(
+                &report,
+                None,
+                Some(1),
+                SampledValue::Observations,
+                crate::GroupLayout::Panels,
+            )
+            .unwrap(),
         );
         assert_eq!(
             replicate_only.point_count(),
@@ -529,7 +590,14 @@ mod tests {
         let report: SimulationReport = serde_json::from_slice(&bytes).unwrap();
         assert!(!report.failures.is_empty());
         let spec = crate::flat(
-            &simulated_observations(&report, None, None, crate::GroupLayout::Panels).unwrap(),
+            &simulated_observations(
+                &report,
+                None,
+                None,
+                SampledValue::Observations,
+                crate::GroupLayout::Panels,
+            )
+            .unwrap(),
         );
         assert!(
             spec.notes
@@ -545,13 +613,26 @@ mod tests {
         let mut report = report();
         let names = subjects(&report);
         assert!(crate::flat(
-            &simulated_observations(&report, Some(&names[0]), None, crate::GroupLayout::Panels)
-                .unwrap()
+            &simulated_observations(
+                &report,
+                Some(&names[0]),
+                None,
+                SampledValue::Observations,
+                crate::GroupLayout::Panels
+            )
+            .unwrap()
         )
         .title
         .contains("every replicate"));
         assert!(crate::flat(
-            &simulated_observations(&report, None, Some(2), crate::GroupLayout::Panels).unwrap()
+            &simulated_observations(
+                &report,
+                None,
+                Some(2),
+                SampledValue::Observations,
+                crate::GroupLayout::Panels
+            )
+            .unwrap()
         )
         .title
         .ends_with("(replicate 2)"));
@@ -566,7 +647,14 @@ mod tests {
             report.records[i].record_state = *state;
         }
         let spec = crate::flat(
-            &simulated_observations(&report, None, None, crate::GroupLayout::Panels).unwrap(),
+            &simulated_observations(
+                &report,
+                None,
+                None,
+                SampledValue::Observations,
+                crate::GroupLayout::Panels,
+            )
+            .unwrap(),
         );
         let roles: Vec<SeriesRole> = spec.series.iter().map(|s| s.role).collect();
         for role in [
@@ -583,7 +671,14 @@ mod tests {
         .unwrap();
         let total: SimulationReport = serde_json::from_slice(&bytes).unwrap();
         let spec = crate::flat(
-            &simulated_observations(&total, None, None, crate::GroupLayout::Panels).unwrap(),
+            &simulated_observations(
+                &total,
+                None,
+                None,
+                SampledValue::Observations,
+                crate::GroupLayout::Panels,
+            )
+            .unwrap(),
         );
         assert!(
             spec.notes
@@ -620,7 +715,15 @@ mod endpoint_tests {
     fn an_envelope_is_formed_per_endpoint_and_never_pools_two() {
         use mantra_types::quantile::{quantile, QuantileType};
         let report = two_endpoints();
-        let figure = envelope(&report, 0.05, 0.95, 1, GroupLayout::Panels).unwrap();
+        let figure = envelope(
+            &report,
+            0.05,
+            0.95,
+            1,
+            SampledValue::Observations,
+            GroupLayout::Panels,
+        )
+        .unwrap();
         assert!(matches!(
             &figure.facet,
             Some(crate::Facet::Wrap { scales: FacetScales::FreeY, variables, .. })
@@ -655,7 +758,15 @@ mod endpoint_tests {
             );
         }
         // Overlaid, the endpoints share one panel in their own colours, each line its own.
-        let overlay = envelope(&report, 0.05, 0.95, 1, GroupLayout::Overlay).unwrap();
+        let overlay = envelope(
+            &report,
+            0.05,
+            0.95,
+            1,
+            SampledValue::Observations,
+            GroupLayout::Overlay,
+        )
+        .unwrap();
         assert!(overlay.facet.is_none() && overlay.fill.is_some());
         assert!(
             overlay.problems(&[]).is_empty(),
@@ -681,8 +792,14 @@ mod endpoint_tests {
             assert_eq!(seen.entry(g).or_insert(e.to_string()), e);
         }
         let subject = subjects(&report)[0].clone();
-        let one =
-            simulated_observations(&report, Some(&subject), Some(0), GroupLayout::Overlay).unwrap();
+        let one = simulated_observations(
+            &report,
+            Some(&subject),
+            Some(0),
+            SampledValue::Observations,
+            GroupLayout::Overlay,
+        )
+        .unwrap();
         let line = one
             .layers
             .iter()

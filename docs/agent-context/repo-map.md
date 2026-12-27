@@ -297,6 +297,8 @@ crates/
                        an interval never implies a distribution), `covariate_search.rs` (path and candidates
                        of a search, stepwise search or screen in fixed status order; LASSO and projection
                        paths), `covariate_correlation.rs` (observed covariates, a FREM joint block),
+                       `posterior.rs` (#487: a posterior sample's retained draws by chain, read under their
+                       digest, the diagnostics named by the sampler's own coordinate),
                        `qsp.rs` (#329: a QSP fitted view, a panel per experiment and endpoint, held-out
                        records and every record state their own layers; `mantra plot qsp-fit`),
                        `vpc::vpc_pair_figure` (two summaries of one check as a stratum by model grid, refused

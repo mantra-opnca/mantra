@@ -39,7 +39,11 @@ without one, whose unit could not be compared.
     `grid` with both ends. Each sample is a missing observation: a time to simulate at, never a
     value. `design-sampling` moves ordinary observations and reads no value of theirs: for it, give
     a `placeholder_value`, which each sample is then written with and the report counts. Never fit
-    such a document: nobody measured the value. A sample at the time of a dose has to say whether it is taken `before` or `after`
+    such a document: nobody measured the value. A simulation needs no placeholder: `simulate`
+    predicts at each sample and gives it no observation, so `plot trajectories` draws it as it is
+    and `plot envelope` and `plot simulation` draw it under `--values predictions`, which carry no
+    residual noise and are labelled so. A predictive check compares observed records, and a
+    generated population has none, with a placeholder or without. A sample at the time of a dose has to say whether it is taken `before` or `after`
     it (`at_dose_time`).
 - `covariates`: each is the declaration the events carry (id, type, unit, bounds or levels,
   missingness) and a `source`.

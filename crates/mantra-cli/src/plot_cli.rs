@@ -42,9 +42,25 @@ pub enum RidgeFillArg {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-pub enum RidgeValues {
+pub enum SimulatedValues {
     Observations,
     Predictions,
+}
+
+impl From<SimulatedValues> for plot::simulation::SampledValue {
+    fn from(values: SimulatedValues) -> Self {
+        match values {
+            SimulatedValues::Observations => Self::Observations,
+            SimulatedValues::Predictions => Self::Predictions,
+        }
+    }
+}
+
+/// What `plot posterior-trace` draws of each draw (issue #487).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum DrawTransformArg {
+    Identity,
+    Exp,
 }
 
 /// Where `plot observations` takes its prediction curves from (issue #327).
@@ -809,6 +825,10 @@ pub enum PlotCommand {
         subject: Option<String>,
         #[arg(long)]
         replicate: Option<usize>,
+        /// Draw the simulated observations, or the predictions, which carry no residual noise and
+        /// which a sample scheduled without a value (`generate-events`) has as well.
+        #[arg(long, value_enum, default_value_t = SimulatedValues::Observations)]
+        values: SimulatedValues,
         /// Several endpoints in a panel each, or overlaid in their own colours.
         #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
         layout: LayoutArg,
@@ -821,6 +841,38 @@ pub enum PlotCommand {
     Trace {
         /// A fit result (`estimates.json`), or a fit's run bundle.
         source: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// The retained draws of a posterior sample by chain (`fit --optimizer nuts` or
+    /// `metropolis-gibbs`): one coordinate against the draw's index, a line per chain, with the
+    /// run's qualification and the coordinate's split R-hat and effective sample sizes. An
+    /// unqualified run is drawn and says so.
+    PosteriorTrace {
+        /// A posterior stage result (its draws inline, or in the artifact beside it), or a fit's
+        /// run bundle. Draws that do not match their recorded digest are refused.
+        source: PathBuf,
+        /// The population coordinate, by the name the sampler reports it under, or a
+        /// hyperparameter of a hierarchical prior factor. A name the sample lacks lists its names.
+        #[arg(long)]
+        coordinate: String,
+        /// Draw each draw as it is, or its exponential (a clearance from its logarithm). The
+        /// diagnostics stay the coordinate's own.
+        #[arg(long, value_enum, default_value_t = DrawTransformArg::Identity)]
+        transform: DrawTransformArg,
+        /// The value axis's title, unit included; the coordinate's name without it.
+        #[arg(long)]
+        label: Option<String>,
+        /// The value axis's lower limit, with `--y-max`: two samplers' traces on one scale. Draws
+        /// outside the limits are counted.
+        #[arg(long, requires = "y_max", allow_negative_numbers = true)]
+        y_min: Option<f64>,
+        /// The value axis's upper limit, with `--y-min`.
+        #[arg(long, requires = "y_min", allow_negative_numbers = true)]
+        y_max: Option<f64>,
+        /// The chains overlaid in their own colours, or a panel each.
+        #[arg(long, value_enum, default_value_t = LayoutArg::Overlay)]
+        layout: LayoutArg,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1098,7 +1150,7 @@ pub enum PlotCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
-    /// Quantiles of the simulated observations pooled at each distinct time: a ribbon and the
+    /// Quantiles of the simulated observations (or predictions) pooled at each distinct time: a ribbon and the
     /// median (not a VPC: no binning and no observed statistic).
     Envelope {
         /// A simulation report, one with parameter uncertainty included (`simulate
@@ -1111,6 +1163,10 @@ pub enum PlotCommand {
         /// Times with fewer simulated values have no envelope point and are named.
         #[arg(long, default_value_t = 10)]
         minimum: usize,
+        /// Draw the simulated observations, or the predictions, which carry no residual noise and
+        /// which a sample scheduled without a value (`generate-events`) has as well.
+        #[arg(long, value_enum, default_value_t = SimulatedValues::Observations)]
+        values: SimulatedValues,
         /// Several endpoints in a panel each, or overlaid in their own colours.
         #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
         layout: LayoutArg,
@@ -1131,8 +1187,8 @@ pub enum PlotCommand {
         #[arg(long = "window")]
         windows: Vec<String>,
         /// Draw simulated observations (with residual noise) or predictions (without).
-        #[arg(long, value_enum, default_value_t = RidgeValues::Observations)]
-        values: RidgeValues,
+        #[arg(long, value_enum, default_value_t = SimulatedValues::Observations)]
+        values: SimulatedValues,
         /// The design's records as well as the time grid's.
         #[arg(long)]
         design_records: bool,
@@ -1303,6 +1359,7 @@ impl PlotCommand {
             Self::Shrinkage { .. } => "plot-shrinkage",
             Self::Simulation { .. } => "plot-simulation",
             Self::Trace { .. } => "plot-trace",
+            Self::PosteriorTrace { .. } => "plot-posterior-trace",
             Self::ResidualHistogram { .. } => "plot-residual-histogram",
             Self::ResidualQq { .. } => "plot-residual-qq",
             Self::Forest { .. } => "plot-forest",
@@ -2861,6 +2918,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             source,
             subject,
             replicate,
+            values,
             layout,
             grouping,
             output,
@@ -2870,6 +2928,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 &report,
                 subject.as_deref(),
                 replicate,
+                values.into(),
                 layout.into(),
             )
             .map_err(anyhow::Error::msg)?;
@@ -2878,6 +2937,45 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             group(&mut figure, &grouping_request, &context)?;
             figure.notes.extend(drawn);
             stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::PosteriorTrace {
+            source,
+            coordinate,
+            transform,
+            label,
+            y_min,
+            y_max,
+            layout,
+            output,
+        } => {
+            let read = crate::posterior_cli::read_posterior_draws(&source)?;
+            let options = plot::posterior::TraceOptions {
+                transform: match transform {
+                    DrawTransformArg::Identity => plot::posterior::DrawTransform::Identity,
+                    DrawTransformArg::Exp => plot::posterior::DrawTransform::Exp,
+                },
+                label,
+                limits: y_min.zip(y_max).map(|(low, high)| [low, high]),
+            };
+            let mut figure = plot::posterior::posterior_trace(
+                &read.sample,
+                &read.draws,
+                &coordinate,
+                &options,
+                layout.into(),
+            )
+            .map_err(anyhow::Error::msg)?;
+            figure.provenance.bundle_id = read.bundle_id.clone();
+            figure.provenance.run_id = read.bundle_id.clone();
+            figure.provenance.sources.push(SourceRef {
+                kind: match &read.bundle_id {
+                    Some(_) => format!("run_bundle:{}", bundle::FIT_STAGE_RESULT_KIND),
+                    None => bundle::FIT_STAGE_RESULT_KIND.to_string(),
+                },
+                id: read.bundle_id,
+                digest: Some(read.digest),
+            });
             write_figure(ctx, &figure, output.as_deref())?;
         }
         PlotCommand::Trace { source, output } => {
@@ -3424,6 +3522,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             lower,
             upper,
             minimum,
+            values,
             layout,
             grouping,
             output,
@@ -3454,7 +3553,14 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 |subset| {
                     let mut part = report.clone();
                     part.records = subset.to_vec();
-                    plot::simulation::envelope(&part, lower, upper, minimum, layout.into())
+                    plot::simulation::envelope(
+                        &part,
+                        lower,
+                        upper,
+                        minimum,
+                        values.into(),
+                        layout.into(),
+                    )
                 },
             )
             .map_err(anyhow::Error::msg)?;
@@ -3504,10 +3610,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 let (mut s, n) = plot::simulation::time_samples(
                     &report,
                     &label,
-                    match values {
-                        RidgeValues::Observations => plot::simulation::SampledValue::Observations,
-                        RidgeValues::Predictions => plot::simulation::SampledValue::Predictions,
-                    },
+                    values.into(),
                     window_of.remove(&label),
                     !design_records,
                 );

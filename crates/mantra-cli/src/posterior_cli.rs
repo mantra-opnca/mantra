@@ -32,8 +32,9 @@ struct ReadStage {
 }
 
 /// The stage result at `path`: a `mantra fit` run bundle, or a stage result file. A bundle
-/// recorded from another package than `source` is refused by name; `what` names what is read.
-fn read_stage(source: &ModelPackage, path: &Path, what: &str) -> Result<ReadStage> {
+/// recorded from another package than `source` is refused by name, where one is given; `what`
+/// names what is read.
+fn read_stage(source: Option<&ModelPackage>, path: &Path, what: &str) -> Result<ReadStage> {
     let (stage_path, draws_path, bundle_id) = if path.is_dir() {
         let report = bundle::verify_run_bundle(path).map_err(anyhow::Error::msg)?;
         if !report.valid {
@@ -53,19 +54,21 @@ fn read_stage(source: &ModelPackage, path: &Path, what: &str) -> Result<ReadStag
                 manifest.bundle_id
             );
         }
-        let package = mantra_api::model::load_model_package(
-            &fs::read(path.join(&manifest.model.path)).context("read the bundle's model")?,
-        )
-        .map_err(anyhow::Error::msg)?
-        .package;
-        let recorded = package.semantic_hash().map_err(anyhow::Error::msg)?;
-        let given = source.semantic_hash().map_err(anyhow::Error::msg)?;
-        if recorded != given {
-            bail!(
-                "the {what} in {} was made for a package with semantic hash {recorded}, not the \
-                 given package ({given}): it is of another model",
-                path.display()
-            );
+        if let Some(source) = source {
+            let package = mantra_api::model::load_model_package(
+                &fs::read(path.join(&manifest.model.path)).context("read the bundle's model")?,
+            )
+            .map_err(anyhow::Error::msg)?
+            .package;
+            let recorded = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            let given = source.semantic_hash().map_err(anyhow::Error::msg)?;
+            if recorded != given {
+                bail!(
+                    "the {what} in {} was made for a package with semantic hash {recorded}, not \
+                     the given package ({given}): it is of another model",
+                    path.display()
+                );
+            }
         }
         let find = |kind: &str| manifest.artifacts.iter().find(|a| a.kind == kind);
         let Some(stage) = find(bundle::FIT_STAGE_RESULT_KIND) else {
@@ -99,6 +102,16 @@ fn read_stage(source: &ModelPackage, path: &Path, what: &str) -> Result<ReadStag
 
 /// The posterior sample at `path`: a `mantra fit` run bundle, or a stage result file.
 pub(crate) fn read_posterior_sample(source: &ModelPackage, path: &Path) -> Result<ReadSample> {
+    sample_at(Some(source), path)
+}
+
+/// [`read_posterior_sample`] for a reader of the draws alone, which is given no model (`plot
+/// posterior-trace`): the bundle and the draws' digest are checked the same.
+pub(crate) fn read_posterior_draws(path: &Path) -> Result<ReadSample> {
+    sample_at(None, path)
+}
+
+fn sample_at(source: Option<&ModelPackage>, path: &Path) -> Result<ReadSample> {
     let ReadStage {
         stage,
         bytes,
@@ -150,7 +163,7 @@ pub(crate) struct ReadSupport {
 /// The support distribution at `path`: a `mantra fit --optimizer npag` run bundle, or a stage
 /// result file.
 pub(crate) fn read_support_distribution(source: &ModelPackage, path: &Path) -> Result<ReadSupport> {
-    let read = read_stage(source, path, "support distribution")?;
+    let read = read_stage(Some(source), path, "support distribution")?;
     let fit::stage::StagePayload::SupportDistribution(fit) = read.stage.payload else {
         bail!(
             "{} is a {} stage result, not a support distribution (`mantra fit --optimizer npag`, \

@@ -134,6 +134,35 @@ A declared summary is named in the boundary diagnostics as a summary, not an est
   keeps the target at any of them, so a failure there cannot reach a retained draw (decided at gate
   GB).
 
+### Looking at the chains
+
+`mantra plot posterior-trace` (issue #487) draws one coordinate's retained draws in draw order, a
+line per chain, from a stage result with its draws inline, a stage result beside its draws artifact,
+or a run bundle. The draws are read under their recorded digest, and changed draws are refused. Two
+samplers of one posterior, drawn on one scale by giving both the same limits:
+
+```sh
+mantra fit model.json events.json --optimizer nuts \
+  --population-objective bayesian-joint-continuous \
+  --population-prior prior.json --sampling-request sampling.json --output nuts.json
+mantra fit model.json events.json --optimizer metropolis-gibbs \
+  --population-objective bayesian-joint-continuous \
+  --population-prior prior.json --sampling-request sampling.json --output gibbs.json
+for sampler in nuts gibbs; do
+  mantra plot posterior-trace $sampler.json --coordinate log_CL --transform exp \
+    --label "Clearance (L/h)" --y-min 3.5 --y-max 7 --output $sampler.trace.json
+  mantra plot render $sampler.trace.json --format svg --output $sampler.trace.svg
+done
+```
+
+- `--coordinate` is a name the result lists (`parameters`, or a hierarchical prior's `auxiliary`).
+- `--transform exp` maps each draw. It is declared, never read from a name beginning with `log_`.
+- The split R-hat and the bulk and tail ESS on the figure are the result's own, of the coordinate
+  the sampler stepped in, and are named by it when the draws are drawn on another scale.
+- Warm-up is not retained, so it is not drawn. An unqualified run is drawn, marked NOT QUALIFIED
+  with the reasons that name the coordinate and the count of the others.
+- Draws outside `--y-min` and `--y-max` are counted on the figure.
+
   A point of zero density is not a failure (decided at gate GB). That includes a record refused for
   zero residual variance (issue #312) whose observation lies outside its model there, the point
   mass at a zero prediction or a Gaussian narrower than `1e-8` of the observation's distance from

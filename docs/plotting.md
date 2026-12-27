@@ -124,12 +124,13 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `diagnostics::goodness_of_fit`, `diagnostics::calibration` | a diagnostics report; for EPRED, a simulation of the fitted model (issue #439) | `goodness-of-fit D [--against pred\|ipred\|cpred\|epred] [--simulation S] [--view scatter\|calibration --bins N] [--endpoint E] [--log]` |
 | `diagnostics::eta_shrinkage` | a diagnostics report | `shrinkage D` |
 | `random_effects::*` | a diagnostics report (and its events) | `random-effects D [--view distribution\|qq\|covariate] [--level subject\|occasion]` |
-| `simulation::simulated_observations` | a simulation report | `simulation S [--subject] [--replicate]` |
+| `simulation::simulated_observations` | a simulation report | `simulation S [--subject] [--replicate] [--values predictions]` |
 | `fit::fit_trace`, `fit::trace_of_result` | a fit result's iterations | `trace FIT` |
+| `posterior::posterior_trace` | a posterior sample's retained draws, their digest checked (issue #487) | `posterior-trace STAGE\|BUNDLE --coordinate NAME [--transform exp] [--label TEXT] [--y-min A --y-max B] [--layout overlay\|panels]` |
 | `diagnostics::residual_histogram`, `residual_qq` | a diagnostics report | `residual-histogram D`, `residual-qq D` |
 | `uncertainty::forest`, `correlation`, `spectrum` | parameter uncertainty reports | `forest U...`, `correlation U`, `spectrum U` |
 | `forest::exposure_rows` + `forest::forest` | derived metric reports, one per scenario | `exposure-forest --source L=M... --reference L` |
-| `simulation::trajectories`, `envelope` | a simulation report | `trajectories S`, `envelope S` |
+| `simulation::trajectories`, `envelope` | a simulation report | `trajectories S`, `envelope S [--values predictions]` |
 | `project_comparison::comparison_figure` (over `comparison::*`) | a project comparison | `comparison --project P CMP [--view estimates\|spectrum\|subjects] [--candidate A]`, and the comparison workspace of `mantra ui` |
 | `slices::exploration_slice`, `exploration_surface` | a surface exploration (`mantra explore`) | `slice BUNDLE` or `slice REPORT --points POINTS`, `[--view tiles\|contours\|filled-contours\|tiles-contours\|gradient-contours]` |
 | `contour::grid_figure` | any declared complete rectilinear grid (issue #351) | through `slice --view` |

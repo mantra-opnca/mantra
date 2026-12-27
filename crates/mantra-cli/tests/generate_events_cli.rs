@@ -262,3 +262,71 @@ fn a_request_is_checked_against_a_model_without_a_draw() {
     assert!(!ok && text.contains("virtual_population_invalid"), "{text}");
     std::fs::remove_dir_all(&directory).unwrap();
 }
+
+/// Issue #478: a scheduled sample without a value is simulated as a missing record, which has a
+/// prediction and no observation. The plots draw nothing of it by default and say why, and draw
+/// the predictions on request, labelled as such; the simulation itself is not changed.
+#[test]
+fn a_generated_population_is_plotted_by_its_predictions_on_request() {
+    let directory = temporary("generate-events-envelope");
+    let text = |name: &str| directory.join(name).to_str().unwrap().to_owned();
+    let (events, simulation) = (text("events.json"), text("simulation.json"));
+    succeed(&[
+        "generate-events",
+        REQUEST,
+        "--model",
+        MODEL,
+        "--output",
+        &events,
+    ]);
+    succeed(&[
+        "simulate",
+        MODEL,
+        &events,
+        "--replicates",
+        "12",
+        "--seed",
+        "1",
+        "--output",
+        &simulation,
+    ]);
+    let report = read(Path::new(&simulation));
+    let records = report["records"].as_array().unwrap();
+    assert!(records
+        .iter()
+        .all(|r| r["record_state"] == "missing" && r["simulated_observation"].is_null()));
+    let plot = |kind: &str, extra: &[&str]| -> Value {
+        let mut args = vec!["plot", kind, &simulation];
+        args.extend_from_slice(extra);
+        serde_json::from_slice(&succeed(&args)).unwrap()
+    };
+    let rows = |figure: &Value| -> usize {
+        figure["tables"].as_array().map_or(0, |tables| {
+            tables
+                .iter()
+                .map(|t| {
+                    let first = &t["columns"][0];
+                    ["data", "codes"]
+                        .iter()
+                        .find_map(|k| first.get(k).or(first["values"].get(k)))
+                        .and_then(Value::as_array)
+                        .map_or(0, Vec::len)
+                })
+                .sum()
+        })
+    };
+    for kind in ["envelope", "simulation"] {
+        let plain = plot(kind, &[]);
+        assert_eq!(plain["y"]["label"], "Simulated observation");
+        assert_eq!(rows(&plain), 0, "{kind}");
+        assert!(plain["notes"].to_string().contains("--values predictions"));
+        let drawn = plot(kind, &["--values", "predictions"]);
+        assert_eq!(drawn["y"]["label"], "Prediction (without residual noise)");
+        assert!(rows(&drawn) > 0, "{kind}");
+        assert!(!drawn["notes"].to_string().contains("no simulated value"));
+        if kind == "simulation" {
+            assert_eq!(rows(&drawn), records.len());
+        }
+    }
+    let _ = std::fs::remove_dir_all(&directory);
+}

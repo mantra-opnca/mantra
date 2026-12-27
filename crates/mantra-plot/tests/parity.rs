@@ -18,7 +18,7 @@ use mantra_plot::comparison::{
 use mantra_plot::diagnostics::{eta_shrinkage, residuals, ResidualAxis, ResidualKind};
 use mantra_plot::distribution::{self, Group};
 use mantra_plot::nca::{percentiles_figure, statistics_figure};
-use mantra_plot::simulation::simulated_observations;
+use mantra_plot::simulation::{simulated_observations, SampledValue};
 use mantra_plot::stat::{
     Bins, BoxRequest, Closed, DensityRequest, HistogramRequest, Normalization,
 };
@@ -132,8 +132,22 @@ fn figures() -> Vec<Figure> {
             None,
         ),
         eta_shrinkage(&diagnostics),
-        simulated_observations(&simulation, None, None, GroupLayout::Panels).unwrap(),
-        simulated_observations(&partial, None, None, GroupLayout::Panels).unwrap(),
+        simulated_observations(
+            &simulation,
+            None,
+            None,
+            SampledValue::Observations,
+            GroupLayout::Panels,
+        )
+        .unwrap(),
+        simulated_observations(
+            &partial,
+            None,
+            None,
+            SampledValue::Observations,
+            GroupLayout::Panels,
+        )
+        .unwrap(),
         estimate_differences("a", &["b"], &rows, Some("90% draw interval"), None),
         information_spectrum(
             &[SpectrumRun {

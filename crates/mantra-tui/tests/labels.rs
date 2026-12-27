@@ -68,9 +68,14 @@ fn a_cursor_reads_its_record_from_the_figure_never_from_its_labels_words() {
     )
     .unwrap();
     let report: SimulationReport = serde_json::from_slice(&bytes).unwrap();
-    let figure =
-        plot::simulation::simulated_observations(&report, None, Some(1), plot::GroupLayout::Panels)
-            .unwrap();
+    let figure = plot::simulation::simulated_observations(
+        &report,
+        None,
+        Some(1),
+        plot::simulation::SampledValue::Observations,
+        plot::GroupLayout::Panels,
+    )
+    .unwrap();
     let spec = plot::flat(&figure);
     let point = mantra_tui::views::plot::cursor_point(&spec, None, 0).unwrap();
     // The label is `<subject> replicate 1 row N`; the subject is the record's own.
