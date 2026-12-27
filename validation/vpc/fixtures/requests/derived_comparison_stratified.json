@@ -1,0 +1,200 @@
+{
+  "schema_version": "mantra.derived-metric-vpc-request/v1alpha3",
+  "derived": [
+    {
+      "endpoint": "BIO",
+      "interpolation": "linear_trapezoid",
+      "series": [
+        {
+          "id": "cfb",
+          "transform": {
+            "kind": "absolute_change_from_reference",
+            "direction": "increase",
+            "reference": {
+              "kind": "observed_schedule_value",
+              "time": 0.0
+            }
+          }
+        },
+        {
+          "id": "pct",
+          "transform": {
+            "kind": "percent_change_from_reference",
+            "direction": "increase",
+            "reference": {
+              "kind": "observed_schedule_value",
+              "time": 0.0
+            }
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "id": "fall_25",
+          "kind": "first_sustained_attainment",
+          "sustained_for": 4.0,
+          "detection": "visit_time",
+          "condition": {
+            "series": "pct",
+            "comparison": "less_than_or_equal",
+            "threshold": -25.0
+          }
+        },
+        {
+          "id": "responder_8h",
+          "kind": "condition_at_time",
+          "time": 8.0,
+          "condition": {
+            "series": "cfb",
+            "comparison": "less_than_or_equal",
+            "threshold": -30.0
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "CP",
+      "interpolation": "linear_trapezoid",
+      "simulated_lloq": 0.2,
+      "metrics": [
+        {
+          "id": "cp_episode",
+          "kind": "episodes",
+          "detection": "visit_time",
+          "prevalent": "count_as_incident",
+          "condition": {
+            "comparison": "greater_than_or_equal",
+            "threshold": 3.0
+          },
+          "events": {
+            "exit_threshold": 2.4,
+            "minimum_dwell": 3.0
+          }
+        },
+        {
+          "id": "cmax",
+          "kind": "maximum"
+        },
+        {
+          "id": "time_above_2",
+          "kind": "duration_above",
+          "threshold": 2.0,
+          "boundary": "strict"
+        }
+      ]
+    },
+    {
+      "endpoint": "GRADE",
+      "interpolation": "linear_trapezoid",
+      "metrics": [
+        {
+          "id": "grade_3",
+          "kind": "first_attainment",
+          "detection": "visit_time",
+          "prevalent": "count_as_incident",
+          "condition": {
+            "comparison": "greater_than_or_equal",
+            "threshold": 3.0
+          }
+        },
+        {
+          "id": "grade_episodes",
+          "kind": "episode_count",
+          "detection": "visit_time",
+          "prevalent": "count_as_incident",
+          "condition": {
+            "comparison": "greater_than_or_equal",
+            "threshold": 3.0
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "kind": "comparison",
+      "name": "cmax_ranks",
+      "metric": "cmax",
+      "statistics": [
+        {
+          "kind": "quantile",
+          "probability": 0.1
+        },
+        {
+          "kind": "quantile",
+          "probability": 0.5
+        },
+        {
+          "kind": "quantile",
+          "probability": 0.9
+        },
+        {
+          "kind": "mean"
+        },
+        {
+          "kind": "geometric_mean"
+        }
+      ],
+      "minimum_subjects": 5
+    },
+    {
+      "kind": "comparison",
+      "name": "time_above_2_ranks",
+      "metric": "time_above_2",
+      "statistics": [
+        {
+          "kind": "quantile",
+          "probability": 0.1
+        },
+        {
+          "kind": "quantile",
+          "probability": 0.5
+        },
+        {
+          "kind": "quantile",
+          "probability": 0.9
+        },
+        {
+          "kind": "mean"
+        },
+        {
+          "kind": "geometric_mean"
+        }
+      ],
+      "minimum_subjects": 5
+    },
+    {
+      "kind": "comparison",
+      "name": "grade_episode_ranks",
+      "metric": "grade_episodes",
+      "statistics": [
+        {
+          "kind": "quantile",
+          "probability": 0.1
+        },
+        {
+          "kind": "quantile",
+          "probability": 0.5
+        },
+        {
+          "kind": "quantile",
+          "probability": 0.9
+        },
+        {
+          "kind": "mean"
+        }
+      ],
+      "minimum_subjects": 5
+    }
+  ],
+  "follow_up_ends_at": [
+    "DROP"
+  ],
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "design_assumptions": "visits as recorded to each subject's dropout; dropout drawn by the model",
+  "failure_policy": "keep_in_denominator",
+  "stratify": {
+    "covariate": "DOSEGRP"
+  }
+}

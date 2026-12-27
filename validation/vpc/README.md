@@ -321,10 +321,12 @@ summaries share must be equal bit for bit.
 |---|---|
 | Design | `validation/vpc/fixtures/derived_endpoints.model.json`: 60 subjects, 50, 100, 200 mg; CP and GRADE at 9 visits, BIO before the dose and at 5; 18 dropouts before 24 h; 11 CP values below 0.2 mg/L |
 | Simulations | 200 replicates (seed 287) per check |
-| Values compared with the oracle | 5,117 across 8 checks |
+| Values compared with the oracle | 24,265 across 11 checks |
 | Disagreements beyond a relative 1e-12 | 0 |
-| Requests refused by name | 12 of 12 |
-| MANTRA revision | `441236ed8d` |
+| Cmax by the comparison view and by `mantra nca-check` on the same records | 399 values over 60 subjects, 0 not equal bit for bit |
+| Cmax 90th percentile: median of the replicates' own, and of the replicates pooled | 9.061 and 9.318 mg/L |
+| Requests refused by name | 14 of 14 |
+| MANTRA revision | a working tree based at `b3a1dcf729` with uncommitted changes to the code |
 <!-- derived_summary:end -->
 
 <!-- derived_checks:start -->
@@ -335,6 +337,9 @@ summaries share must be equal bit for bit.
 | `derived_selected` | derived metrics | Declared selection: the 100 and 200 mg groups | fall_25 (incidence), cmax (distribution) | 346 | 0 | 1 of 5 |
 | `derived_control` | derived metrics | Every view on a model with twice the truth's volume | cfb (series), fall_25 (incidence), grade_3_or_dropout (incidence), cp_episode (incidence), responder_8h (proportion), cmax (distribution), time_above_2 (distribution), grade_episodes (distribution) | 887 | 0 | 18 of 31 |
 | `derived_observed_design` | derived metrics | Every view with the true model simulated on the observed design, whose visits end at each observed dropout | cfb (series), fall_25 (incidence), grade_3_or_dropout (incidence), cp_episode (incidence), responder_8h (proportion), cmax (distribution), time_above_2 (distribution), grade_episodes (distribution) | 887 | 0 | 4 of 31 |
+| `derived_comparison` | derived metrics | Each subject among its own simulations, and five statistics among the replicates' | cmax_ranks (comparison), time_above_2_ranks (comparison), grade_episode_ranks (comparison) | 4,414 | 0 | 4 of 13 |
+| `derived_comparison_stratified` | derived metrics | The same per dose group | cmax_ranks (comparison), time_above_2_ranks (comparison), grade_episode_ranks (comparison) | 10,320 | 0 | 6 of 41 |
+| `derived_comparison_control` | derived metrics | The same on a model with twice the truth's volume | cmax_ranks (comparison), time_above_2_ranks (comparison), grade_episode_ranks (comparison) | 4,414 | 0 | 10 of 13 |
 | `responders` | categorical, at or above | Grades at or above 1, 2, 3 and 4 at each visit time | grade by visit | 181 | 0 | 0 of 36 |
 | `responders_kernel` | categorical, at or above | Binless: kernel proportions at or above each grade, bandwidth 1.5 h | grade by visit | 501 | 0 | 5 of 100 |
 | `responders_control` | categorical, at or above | The responder check on the misspecified model | grade by visit | 181 | 0 | 27 of 36 |
@@ -358,6 +363,8 @@ there, so its responder metric fails by name and is undecided in the share.
 <!-- derived_refusals:start -->
 | Request | Refused by name | Message |
 |---|---|---|
+| a comparison of an indicator | yes | Error: the derived-metric VPC request is invalid: views[0].metric: `responder_8h` is not a scalar, time, fraction or count (an event time is an incidence, an indicator a proportion, a series a series view) |
+| a comparison in a v1alpha2 request | yes | Error: the derived-metric VPC request is invalid: views[0]: a comparison view is a mantra.derived-metric-vpc-request/v1alpha3 view |
 | an incidence of an interval-detected event | yes | Error: the derived-metric VPC request is invalid: views[0].event.source: `x` declares interval detection, which makes every event time interval-censored; its incidence needs a Turnbull estimator this check does not compute (declare visit_time or linear_interpolation) |
 | an event without a detection rule | yes | Error: the derived-metric VPC request is invalid: derived[0] (`GRADE`): validation error: metric x: an event on a sampled schedule needs an explicit `detection` (visit_time, interval or linear_interpolation): nothing is known between visits |
 | a change from the residual-free trajectory | yes | Error: the derived-metric VPC request is invalid: derived[0] (`BIO`): unsupported feature: series `cfb`: a trajectory_value reference reads the residual-free prediction, which a recorded visit does not have; use observed_schedule_value |
@@ -432,6 +439,46 @@ there, so its responder metric fails by name and is undecided in the share.
 **Every view with the true model simulated on the observed design, whose visits end at each observed dropout: `fall_25`** (`derived_observed_design`)
 
 ![Every view with the true model simulated on the observed design, whose visits end at each observed dropout: `fall_25`](assets/derived_observed_design_fall_25.png)
+
+**Each subject among its own simulations, and five statistics among the replicates': `cmax_ranks`** (`derived_comparison`)
+
+![Each subject among its own simulations, and five statistics among the replicates': `cmax_ranks`](assets/derived_comparison_cmax_ranks.png)
+
+**Each subject among its own simulations, and five statistics among the replicates': `cmax_ranks, percentiles`** (`derived_comparison`)
+
+![Each subject among its own simulations, and five statistics among the replicates': `cmax_ranks, percentiles`](assets/derived_comparison_cmax_ranks_percentiles.png)
+
+**Each subject among its own simulations, and five statistics among the replicates': `time_above_2_ranks`** (`derived_comparison`)
+
+![Each subject among its own simulations, and five statistics among the replicates': `time_above_2_ranks`](assets/derived_comparison_time_above_2_ranks.png)
+
+**Each subject among its own simulations, and five statistics among the replicates': `time_above_2_ranks, percentiles`** (`derived_comparison`)
+
+![Each subject among its own simulations, and five statistics among the replicates': `time_above_2_ranks, percentiles`](assets/derived_comparison_time_above_2_ranks_percentiles.png)
+
+**Each subject among its own simulations, and five statistics among the replicates': `grade_episode_ranks`** (`derived_comparison`)
+
+![Each subject among its own simulations, and five statistics among the replicates': `grade_episode_ranks`](assets/derived_comparison_grade_episode_ranks.png)
+
+**Each subject among its own simulations, and five statistics among the replicates': `grade_episode_ranks, percentiles`** (`derived_comparison`)
+
+![Each subject among its own simulations, and five statistics among the replicates': `grade_episode_ranks, percentiles`](assets/derived_comparison_grade_episode_ranks_percentiles.png)
+
+**The same per dose group: `cmax_ranks`** (`derived_comparison_stratified`)
+
+![The same per dose group: `cmax_ranks`](assets/derived_comparison_stratified_cmax_ranks.png)
+
+**The same per dose group: `cmax_ranks, percentiles`** (`derived_comparison_stratified`)
+
+![The same per dose group: `cmax_ranks, percentiles`](assets/derived_comparison_stratified_cmax_ranks_percentiles.png)
+
+**The same on a model with twice the truth's volume: `cmax_ranks`** (`derived_comparison_control`)
+
+![The same on a model with twice the truth's volume: `cmax_ranks`](assets/derived_comparison_control_cmax_ranks.png)
+
+**The same on a model with twice the truth's volume: `cmax_ranks, percentiles`** (`derived_comparison_control`)
+
+![The same on a model with twice the truth's volume: `cmax_ranks, percentiles`](assets/derived_comparison_control_cmax_ranks_percentiles.png)
 
 **Grades at or above 1, 2, 3 and 4 at each visit time** (`responders`)
 
