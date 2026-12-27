@@ -749,7 +749,10 @@ pub struct RuntimePolicyArgs {
     #[arg(long)]
     capture_failures: bool,
     /// With `--capture-failures`, whether a subject that failed at one point is evaluated again
-    /// at later points (the default, `true`) or left out of the rest of the run.
+    /// at later points (the default, `true`) or left out of the rest of the run. Under
+    /// `--optimizer joint-simultaneous` a subject that fails at the starting values is left out of
+    /// the whole fit either way: that optimizer carries every subject's random effects from the
+    /// start (issue #490).
     #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
     retry_captured_subjects: bool,
     /// The same as `--retry-captured-subjects false`.

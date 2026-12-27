@@ -204,7 +204,7 @@ EXTRA = {
     "failures/fit-mixed": [
         "fit", f"{ERRORS}/oral_1eta_lognormal.model.json", f"{ERRORS}/mixed_population.events.json",
         "--capture-failures", "--max-iterations", "6", "--no-uncertainty", "--output", "{out}"],
-    # The joint fitter ends in an error on the population above, so it is held on one it fits.
+    # And on a population with nothing to capture.
     "failures/fit-joint-captured": [
         "fit", *SIMPLE, "--optimizer", "joint-simultaneous", "--capture-failures",
         "--max-iterations", "6", "--no-uncertainty", "--output", "{out}"],
@@ -220,9 +220,6 @@ REFUSALS = [
     "predictor/joint-simultaneous/*",
     "mixture/joint-simultaneous/fit-weights-predictor",
     "rejected-occasion/*",
-    # The joint fitter does not capture this population's failing subject.
-    "failures/joint-simultaneous/retry",
-    "failures/joint-simultaneous/no-retry",
 ]
 
 

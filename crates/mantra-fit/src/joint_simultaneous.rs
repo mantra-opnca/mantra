@@ -387,7 +387,8 @@ pub struct JointSimultaneousCounters {
     /// `LogDetCurvature::Excluded`, or one Hessian-graded fourth-order pass with `Exact`).
     pub trial_evaluations: usize,
     /// Conditional-mode searches run by the method itself: `N` for `ConditionalModes`
-    /// initialization, otherwise 0. The post-hoc re-convergence for reporting is not counted.
+    /// initialization, otherwise 0 (under captured failures a `Zero` start searches too, to find
+    /// the subjects to leave out, issue #490). The post-hoc re-convergence for reporting is not counted.
     pub mode_searches: usize,
 }
 
@@ -1219,6 +1220,22 @@ fn latent_basis(
     Ok((class_models, precomputed, basis))
 }
 
+/// `result` with the subject named in its error (issue #490). An error that ends a fit, or that
+/// refuses a trial, says whose records it is out of; its kind is kept.
+fn naming_subject<T>(subject: &SubjectId, result: Result<T>) -> Result<T> {
+    let named = |message: String| format!("subject {}: {message}", subject.0);
+    result.map_err(|error| match error {
+        MantraError::Validation(message) => MantraError::Validation(named(message)),
+        MantraError::Unsupported(message) => MantraError::Unsupported(named(message)),
+        MantraError::Numerical(message) => MantraError::Numerical(named(message)),
+        MantraError::OdeSolverFailure { kind, message } => MantraError::OdeSolverFailure {
+            kind,
+            message: named(message),
+        },
+        other @ (MantraError::Serialization(_) | MantraError::Io(_)) => other,
+    })
+}
+
 /// Sums the subjects' contributions into an [`Evaluation`]. `model_theta_dim` is the number of
 /// `theta`'s coordinates before a fitted mixture's weights, which the stop test's correction is
 /// over.
@@ -1347,16 +1364,19 @@ fn evaluate_in_region(
         population.subjects.len().min(states.len()),
         |index| {
             let state = &states[index];
-            let (blocks, model_blocks, term) = class_evaluation(
-                model,
-                &population.subjects[index],
-                state,
-                &precomputed,
-                &basis,
-                0,
-                merit,
-                logdet_curvature,
-                policy.generic_ode_solver,
+            let (blocks, model_blocks, term) = naming_subject(
+                &population.subjects[index].subject,
+                class_evaluation(
+                    model,
+                    &population.subjects[index],
+                    state,
+                    &precomputed,
+                    &basis,
+                    0,
+                    merit,
+                    logdet_curvature,
+                    policy.generic_ode_solver,
+                ),
             )?;
             let theta_gradient: Vec<f64> = blocks
                 .theta_gradient
@@ -1704,16 +1724,19 @@ fn evaluate_mixture(
             let mut logdet_damping_max = 0.0_f64;
             for (k, (class_model, precomputed)) in class_models.iter().zip(&precomputed).enumerate()
             {
-                let (mut blocks, mut raw_blocks, mut term) = class_evaluation(
-                    class_model,
-                    subject,
-                    &state[state_ranges[k].clone()],
-                    precomputed,
-                    &basis,
-                    k,
-                    merit,
-                    logdet_curvature,
-                    policy.generic_ode_solver,
+                let (mut blocks, mut raw_blocks, mut term) = naming_subject(
+                    &subject.subject,
+                    class_evaluation(
+                        class_model,
+                        subject,
+                        &state[state_ranges[k].clone()],
+                        precomputed,
+                        &basis,
+                        k,
+                        merit,
+                        logdet_curvature,
+                        policy.generic_ode_solver,
+                    ),
                 )?;
                 theta_dim = blocks.theta_gradient.len();
                 // Issue #260: a class with its own covariance override never sees the plan's base
@@ -2227,6 +2250,36 @@ fn joint_gradient_norm(evaluation: &Evaluation) -> (f64, f64) {
     (evaluation.stop_gradient_norm, evaluation.eta_gradient_max)
 }
 
+/// Adds `failures` to `excluded`, a subject's first failure kept.
+fn exclude_failures(
+    failures: &[mantra_engine::SubjectFailure],
+    excluded: &mut BTreeMap<SubjectId, mantra_engine::SubjectFailure>,
+) {
+    for failure in failures {
+        excluded
+            .entry(failure.subject.clone())
+            .or_insert_with(|| failure.clone());
+    }
+}
+
+/// `population` without the `excluded` subjects, or `None` where there are none.
+fn without(
+    population: &SegmentedPopulation,
+    excluded: &BTreeMap<SubjectId, mantra_engine::SubjectFailure>,
+) -> Option<SegmentedPopulation> {
+    (!excluded.is_empty())
+        .then(|| population.filter_subjects(|s| !excluded.contains_key(&s.subject)))
+}
+
+/// `subject (reason)` of each excluded subject.
+fn failure_list(excluded: &BTreeMap<SubjectId, mantra_engine::SubjectFailure>) -> String {
+    excluded
+        .values()
+        .map(|failure| format!("{} ({})", failure.subject.0, failure.message))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Fits an eta-only model by the simultaneous joint step (see the module doc). Supports
 /// `population_mixture` fitting (issue #175) under both `MixtureWeights::Fixed` and `Fit` — the
 /// latter's weight-simplex hub block is `combine_mixture_classes_with_weight_block`'s own doc
@@ -2306,10 +2359,32 @@ pub fn fit_joint_simultaneous_experimental(
     // class. A conditional mode is taken as it is under the centered state, and under the
     // non-centered one in the coordinates its search left it in where its evaluation carries
     // them, never as `L^-1 eta` (issue #278).
+    //
+    // Under captured failures (issue #490) a subject whose evaluation fails here, in any class,
+    // has no state to carry, so it is left out of the whole fit. The joint step moves every
+    // subject's state with the parameters: one absent from the start cannot join at a later
+    // point, which is where this optimizer differs from the ones that retry a captured subject.
+    let mut excluded: BTreeMap<SubjectId, mantra_engine::SubjectFailure> = BTreeMap::new();
+    let all_subjects = population;
+    let fitted_subjects;
+    let mut population = population;
     let mut states: Vec<Vec<f64>> = {
         let (class_models, precomputed, basis) = latent_basis(&model, latent_coordinates)?;
         match config.eta_initialization {
             EtaInitialization::Zero => {
+                // No search is run for these states, so what fails is asked for by itself, and
+                // only where a failure is to be captured.
+                if policy.capture_subject_failures {
+                    for class_model in &class_models {
+                        let evaluation = evaluate_population(class_model, population, policy)?;
+                        counters.mode_searches += population.subjects.len();
+                        exclude_failures(&evaluation.failures, &mut excluded);
+                    }
+                }
+                fitted_subjects = without(population, &excluded);
+                if let Some(fitted) = &fitted_subjects {
+                    population = fitted;
+                }
                 vec![vec![0.0; basis.state_dimension()]; population.subjects.len()]
             }
             // Issue #175: each class's own slice starts at *that class's own* conditional mode
@@ -2322,6 +2397,7 @@ pub fn fit_joint_simultaneous_experimental(
                 for (class_model, precomputed) in class_models.iter().zip(&precomputed) {
                     let evaluation = evaluate_population(class_model, population, policy)?;
                     counters.mode_searches += population.subjects.len();
+                    exclude_failures(&evaluation.failures, &mut excluded);
                     per_class.push(
                         evaluation
                             .subjects
@@ -2336,6 +2412,10 @@ pub fn fit_joint_simultaneous_experimental(
                             })
                             .collect::<Result<_>>()?,
                     );
+                }
+                fitted_subjects = without(population, &excluded);
+                if let Some(fitted) = &fitted_subjects {
+                    population = fitted;
                 }
                 population
                     .subjects
@@ -2372,6 +2452,21 @@ pub fn fit_joint_simultaneous_experimental(
         }
         None => None,
     };
+    if !excluded.is_empty() {
+        // The rule every other fitter starts by (`FitRunContext::start`).
+        let omega_dimension = initial.omega_coordinate_dimension();
+        let held_by_prior = population_prior
+            .as_ref()
+            .is_some_and(|(resolved, _)| resolved.covers_omega_properly(omega_dimension));
+        let evaluated = population.subjects.len();
+        if evaluated == 0 || (evaluated < omega_dimension && !held_by_prior) {
+            return Err(MantraError::Numerical(format!(
+                "only {evaluated} subjects successfully evaluated, but Omega estimation requires \
+                 at least {omega_dimension} subjects; failed: {}",
+                failure_list(&excluded)
+            )));
+        }
+    }
     let mut current = evaluate(
         &model,
         population,
@@ -2827,20 +2922,25 @@ pub fn fit_joint_simultaneous_experimental(
 
     // Post hoc: where the marginal objective and the conditional modes are at the final theta,
     // as an ordinary `FitResult` (`finalize_result` re-converges every mode itself).
-    let empty_exclusions: BTreeMap<mantra_types::SubjectId, mantra_engine::SubjectFailure> =
-        BTreeMap::new();
-    let marginal_fit = finalize_result(
+    // Subjects left out at the start stay out here whatever the retry rule, so the objective
+    // reported is over the subjects the estimates were fitted to (issue #490); they are in the
+    // failure inventory and the denominator.
+    let closing_policy = RuntimePolicy {
+        retry_captured_subjects: policy.retry_captured_subjects && excluded.is_empty(),
+        ..policy.clone()
+    };
+    let mut marginal_fit = finalize_result(
         ("joint_simultaneous_marginal_reevaluation", "LaplaceContinuous at the joint method's final theta, every conditional mode re-converged (issue #21 round 2, step 4)"),
         model.clone(),
-        population,
-        policy,
+        all_subjects,
+        &closing_policy,
         fit,
         converged,
         // The joint method's own outer-iteration trace, so `fit.iterations.len()` reflects the
         // simultaneous step's iteration count (not RTR's, which never ran) -- this is what makes
         // the calibration-ladder harness's `"iterations"` field meaningful for this arm.
         trace.clone(),
-        &empty_exclusions,
+        &excluded,
         None,
         None,
         population_prior.as_ref().map(|(resolved, _)| resolved),
@@ -2868,6 +2968,14 @@ pub fn fit_joint_simultaneous_experimental(
                 .sqrt();
             final_eta_distance_to_modes = final_eta_distance_to_modes.max(distance);
         }
+    }
+    if !excluded.is_empty() {
+        marginal_fit.boundary_diagnostics.push(format!(
+            "{} subject(s) failed at the starting values and were left out of the whole fit, \
+             which joint-simultaneous cannot undo at a later point: {}",
+            excluded.len(),
+            failure_list(&excluded)
+        ));
     }
     let boundary_diagnostics = marginal_fit.boundary_diagnostics.clone();
     let logdet_note = match config.merit {
