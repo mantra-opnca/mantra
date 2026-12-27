@@ -2576,6 +2576,7 @@ dependencies = [
  "mantra-information",
  "mantra-manifolds",
  "mantra-model",
+ "mantra-reference",
  "mantra-types",
  "nalgebra 0.33.3",
  "schemars",

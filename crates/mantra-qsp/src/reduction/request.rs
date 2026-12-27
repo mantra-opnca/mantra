@@ -127,6 +127,38 @@ fn positive(value: f64) -> bool {
     value.is_finite() && value > 0.0
 }
 
+impl TraceSettings {
+    pub fn validate(&self) -> Result<()> {
+        let t = self;
+        let fraction = |value: f64| value.is_finite() && value > 0.0 && value < 1.0;
+        if !fraction(t.rank_tolerance)
+            || !fraction(t.eigengap)
+            || !fraction(t.boundary.singular_value_decline)
+            || !fraction(t.boundary.separation)
+            || !fraction(t.boundary.loading_stability)
+            || !fraction(t.loading_agreement)
+        {
+            return Err(MantraError::Validation(
+                "the rank tolerance, eigengap, singular-value decline, separation, loading \
+                 stability and loading agreement are each a fraction strictly between 0 and 1"
+                    .into(),
+            ));
+        }
+        if !positive(t.box_radius)
+            || !positive(t.boundary.plateau_tolerance)
+            || t.boundary.window == 0
+            || !(t.refinement_factor.is_finite() && t.refinement_factor > 1.0)
+        {
+            return Err(MantraError::Validation(
+                "the box radius and plateau tolerance are positive, the window at least one point \
+                 and the refinement factor above one"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 impl ReductionRequest {
     pub fn validate(&self) -> Result<()> {
         if self.schema_version != REDUCTION_REQUEST_SCHEMA {
@@ -158,32 +190,7 @@ impl ReductionRequest {
                 )));
             }
         }
-        let t = &self.trace;
-        let fraction = |value: f64| value.is_finite() && value > 0.0 && value < 1.0;
-        if !fraction(t.rank_tolerance)
-            || !fraction(t.eigengap)
-            || !fraction(t.boundary.singular_value_decline)
-            || !fraction(t.boundary.separation)
-            || !fraction(t.boundary.loading_stability)
-            || !fraction(t.loading_agreement)
-        {
-            return Err(MantraError::Validation(
-                "the rank tolerance, eigengap, singular-value decline, separation, loading \
-                 stability and loading agreement are each a fraction strictly between 0 and 1"
-                    .into(),
-            ));
-        }
-        if !positive(t.box_radius)
-            || !positive(t.boundary.plateau_tolerance)
-            || t.boundary.window == 0
-            || !(t.refinement_factor.is_finite() && t.refinement_factor > 1.0)
-        {
-            return Err(MantraError::Validation(
-                "the box radius and plateau tolerance are positive, the window at least one point \
-                 and the refinement factor above one"
-                    .into(),
-            ));
-        }
+        self.trace.validate()?;
         if !positive(self.gates.max_scaled_error) || !positive(self.gates.approach_tolerance) {
             return Err(MantraError::Validation(
                 "the gates' scaled error and approach tolerance are positive".into(),

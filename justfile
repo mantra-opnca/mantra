@@ -2979,6 +2979,14 @@ model-reduction:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/model_reduction.py .
 
+# The boundary reduction of a new subject's first-order Gaussian law (issue #446, research) against
+# closed forms, a Levi-Civita geodesic, scipy's minima and quadrature of the marginal laws, at 1, 2
+# and 8 threads (validation/nlme_model_reduction/README.md); about ten minutes, on demand. The driver
+# is an example of the dev profile, which is optimized: the capability has no command.
+nlme-model-reduction:
+    cargo build -q -p mantra-qsp --example population_reduction
+    python3 validation/scripts/nlme_model_reduction.py . --mode full
+
 # `mantra qsp cohort`, `qsp vpop`, `qsp simulate --vpop` and `qsp sensitivity` against the closed
 # binding's closed form and an independent primal solve of the weights (issue #329, slice 4,
 # validation/qsp_vpop/README.md): statuses, outputs, weights, weighted summaries, Morris and Sobol'

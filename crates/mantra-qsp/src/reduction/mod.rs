@@ -3,9 +3,11 @@
 //! pullback metric to a candidate boundary (`trace`), and a declared limit compiled into a smaller
 //! package, calibrated to the parent's anchor predictions and gated on held-out experiments
 //! (`limit`). Transtrum and Qiu's manifold boundary approximation method; the request, the trace
-//! and the report are this crate's contracts.
+//! and the report are this crate's contracts. `population` (issue #446, research) runs the same
+//! tracer on the first-order Gaussian law of a mixed-effects model's records.
 
 pub mod limit;
+pub mod population;
 mod qoi;
 pub mod request;
 pub mod trace;

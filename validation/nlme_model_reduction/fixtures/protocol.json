@@ -1,0 +1,366 @@
+{
+ "statement": "Committed before the scored run. A pilot on the same models set the numerical settings and the quadrature grid; the first-order gates are the first values written, unchanged. README.md lists what the pilot changed.",
+ "solver": [
+  1e-11,
+  1e-13
+ ],
+ "request": {
+  "trace": {
+   "rank_tolerance": 1e-06,
+   "eigengap": 0.9,
+   "max_time": 50.0,
+   "initial_step": 0.02,
+   "relative_tolerance": 1e-06,
+   "absolute_tolerance": 1e-08,
+   "max_steps": 2000,
+   "min_step": 1e-09,
+   "box_radius": 12.0,
+   "boundary": {
+    "singular_value_decline": 0.02,
+    "separation": 0.2,
+    "window": 5,
+    "plateau_tolerance": 0.05,
+    "loading_stability": 0.99
+   },
+   "refinement_factor": 10.0,
+   "loading_agreement": 0.99
+  },
+  "field": {
+   "stencil_step": 0.01,
+   "stencil_tolerance": 0.001,
+   "covariance_pivot_floor": 1e-08,
+   "max_speed_drift": 0.001,
+   "minimum_movement": 1.0
+  },
+  "comparator": {
+   "points_per_dimension": 5,
+   "false_null_above": 0.05
+  },
+  "projection": {
+   "max_iterations": 100,
+   "gradient_tolerance": 1e-06
+  },
+  "approach_tolerance": 0.01
+ },
+ "cases": {
+  "linear_mixed": {
+   "model": "linear_mixed.model.json",
+   "discovery": "linear_mixed.events.json",
+   "validation": "linear_mixed.events.json",
+   "templates": [
+    {
+     "subject": "irregular",
+     "weight": 1.0
+    },
+    {
+     "subject": "sparse",
+     "weight": 2.0
+    }
+   ],
+   "held": [],
+   "real_scales": {
+    "A": 1.0,
+    "B": 0.1
+   },
+   "vanishing": "log_L[ETA_B]",
+   "limits": {
+    "merged": {
+     "description": "The slope effect follows the intercept effect.",
+     "branch": "minus",
+     "merged_effects": [
+      {
+       "effect": "ETA_B",
+       "into": "ETA_A",
+       "loading": "SLOPE_LOADING",
+       "unit": "mg/h",
+       "scale": 0.1
+      }
+     ],
+     "approach": {
+      "parameters": [
+       {
+        "parameter": "ETA_B",
+        "direction": "vanishing"
+       }
+      ],
+      "factors": [
+       10.0,
+       100.0,
+       1000.0
+      ]
+     }
+    },
+    "dropped": {
+     "description": "The slope effect dropped, read wrongly from the same branch.",
+     "branch": "minus",
+     "dropped_effects": [
+      "ETA_B"
+     ],
+     "approach": {
+      "parameters": [
+       {
+        "parameter": "ETA_B",
+        "direction": "vanishing"
+       }
+      ],
+      "factors": [
+       10.0,
+       100.0,
+       1000.0
+      ]
+     }
+    }
+   },
+   "gates": {
+    "contexts": [
+     {
+      "name": "design",
+      "subjects": [
+       "irregular",
+       "sparse"
+      ]
+     },
+     {
+      "name": "late",
+      "subjects": [
+       "late"
+      ]
+     }
+    ],
+    "max_kl": 0.02,
+    "max_mean_error": 0.1,
+    "max_log_sd_ratio": 0.1,
+    "max_correlation_error": 0.1
+   },
+   "expected": {
+    "merged": {
+     "valid": true,
+     "design": "accepted",
+     "late": "accepted"
+    },
+    "dropped": {
+     "valid": false
+    }
+   }
+  },
+  "eta_squared": {
+   "model": "eta_squared.model.json",
+   "discovery": "eta_squared.events.json",
+   "validation": "eta_squared.events.json",
+   "templates": [
+    {
+     "subject": "replicates",
+     "weight": 1.0
+    }
+   ],
+   "held": [
+    "GAIN"
+   ],
+   "real_scales": {
+    "BASE": 1.0
+   },
+   "vanishing": null,
+   "limits": {
+    "no_effect": {
+     "description": "The effect the first-order law cannot see, removed as an undeclared control.",
+     "dropped_effects": [
+      "ETA"
+     ],
+     "substitutions": [
+      {
+       "parameter": "GAIN",
+       "value": 0.0
+      }
+     ],
+     "approach": {
+      "parameters": [
+       {
+        "parameter": "ETA",
+        "direction": "vanishing"
+       }
+      ],
+      "factors": [
+       10.0,
+       100.0
+      ]
+     }
+    }
+   },
+   "gates": {
+    "contexts": [
+     {
+      "name": "design",
+      "subjects": [
+       "replicates"
+      ]
+     }
+    ],
+    "max_kl": 0.02,
+    "max_mean_error": 0.1,
+    "max_log_sd_ratio": 0.1,
+    "max_correlation_error": 0.1
+   },
+   "expected": {
+    "no_effect": {
+     "valid": true,
+     "design": "accepted"
+    }
+   }
+  },
+  "two_compartment": {
+   "model": "two_compartment.model.json",
+   "discovery": "two_compartment.discovery.events.json",
+   "validation": "two_compartment.validation.events.json",
+   "templates": [
+    {
+     "subject": "dose_500",
+     "weight": 1.0
+    },
+    {
+     "subject": "dose_250",
+     "weight": 1.0
+    }
+   ],
+   "held": [
+    "V2"
+   ],
+   "real_scales": {},
+   "vanishing": "log_Q",
+   "limits": {
+    "no_distribution": {
+     "description": "Q -> 0: no exchange with the peripheral compartment.",
+     "branch": "minus",
+     "substitutions": [
+      {
+       "parameter": "Q",
+       "value": 0.0
+      }
+     ],
+     "approach": {
+      "parameters": [
+       {
+        "parameter": "Q",
+        "direction": "vanishing"
+       }
+      ],
+      "factors": [
+       10.0,
+       100.0,
+       1000.0
+      ]
+     }
+    },
+    "no_volume_variability": {
+     "description": "Control: the same limit with the volume's random effect dropped.",
+     "substitutions": [
+      {
+       "parameter": "Q",
+       "value": 0.0
+      }
+     ],
+     "dropped_effects": [
+      "ETA_V1"
+     ],
+     "approach": {
+      "parameters": [
+       {
+        "parameter": "Q",
+        "direction": "vanishing"
+       },
+       {
+        "parameter": "ETA_V1",
+        "direction": "vanishing"
+       }
+      ],
+      "factors": [
+       10.0,
+       100.0,
+       1000.0
+      ]
+     }
+    }
+   },
+   "gates": {
+    "contexts": [
+     {
+      "name": "matched",
+      "subjects": [
+       "dose_350_rich",
+       "dose_400_sparse"
+      ]
+     },
+     {
+      "name": "stress",
+      "subjects": [
+       "multiple_late",
+       "dose_2000_late"
+      ]
+     }
+    ],
+    "max_kl": 0.02,
+    "max_mean_error": 0.1,
+    "max_log_sd_ratio": 0.1,
+    "max_correlation_error": 0.1
+   },
+   "expected": {
+    "no_distribution": {
+     "valid": true,
+     "matched": "accepted",
+     "stress": "rejected"
+    },
+    "no_volume_variability": {
+     "valid": true,
+     "matched": "rejected",
+     "stress": "rejected"
+    }
+   }
+  }
+ },
+ "criteria": {
+  "law_relative": 1e-06,
+  "information_relative": 1e-05,
+  "path_singular_values": 1e-06,
+  "geodesic_coordinates": 0.001,
+  "boundary_decline_slack": 1.05,
+  "gate_divergence_absolute": 1e-06,
+  "projection_coordinates": 0.001,
+  "stability_cosine": 0.99,
+  "stability_length_relative": 0.01,
+  "threads": [
+   1,
+   2,
+   8
+  ],
+  "quadrature_mass": 1e-08,
+  "quadrature_refinement": 0.005
+ },
+ "marginal_gates": {
+  "max_kl": 0.02,
+  "max_pair_kl": 0.02,
+  "max_quantile_error_sd": 0.1,
+  "max_tail_error": 0.01,
+  "max_correlation_error": 0.1,
+  "quantiles": [
+   0.05,
+   0.5,
+   0.95
+  ],
+  "tail": 0.95
+ },
+ "quadrature": {
+  "full": {
+   "half_width": 7.0,
+   "nodes": 281,
+   "record_step": 0.25,
+   "pair_step": 1.0,
+   "pair_reach": 14.0
+  },
+  "smoke": {
+   "half_width": 7.0,
+   "nodes": 141,
+   "record_step": 0.5,
+   "pair_step": 1.0,
+   "pair_reach": 14.0
+  }
+ }
+}

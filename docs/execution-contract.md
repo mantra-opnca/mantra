@@ -120,6 +120,7 @@ report computed under the relaxed mode says `pairwise_tree` only of the sums in 
 | the joint simultaneous optimizer's own merit, gradient and arrow system | `mantra-fit::joint_simultaneous` | not extended; its objective evaluations do take the declared order |
 | statistics over replicates and draws | importance-sampling weights and resampling scans, Monte Carlo means and standard errors, simulation-estimation summaries, diagnostics | a prefix scan and a decision threshold are sequential by definition; the rest are not population objectives |
 | decision and design losses | `mantra-design` | not population objectives |
+| the weighted laws of a population reduction (issue #446) | the design-weighted information and divergence over templates, and the divergence's gradient, in `mantra-qsp`'s `reduction/population/` | a handful of declared design templates in the declaration's order, not a population's objective; each template's law is evaluated through the ordinary path |
 
 `validation/execution/README.md`, section 13, lists these by file and function, so that
 extending the mode is a matter of handing one more site the accumulator.

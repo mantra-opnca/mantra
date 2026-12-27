@@ -36,6 +36,7 @@ pub mod parameter_domains;
 pub mod pareto;
 pub mod pde;
 pub mod population_prior;
+pub mod population_reduction;
 pub mod postre;
 pub mod prior_moment;
 pub mod reported_information;

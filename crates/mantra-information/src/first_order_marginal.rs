@@ -1452,6 +1452,107 @@ pub fn first_order_fisher_rao_information(
     })
 }
 
+/// One subject's `FirstOrderGaussianContinuous` law with its tangents whitened by its own factor
+/// (issue #446): the rows whose Gram matrix is the subject's `Full` Fisher-Rao information, so a
+/// rank decision reads the singular values of the rows and never those of their product.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FirstOrderWhitenedTangents {
+    pub subject: SubjectId,
+    /// `(source row, endpoint)` of each observed record, in the law's order.
+    pub keys: Vec<(usize, usize)>,
+    pub mean: Vec<f64>,
+    /// The lower Cholesky factor `L` of the law's covariance.
+    pub lower: Vec<Vec<f64>>,
+    /// `n + n (n + 1) / 2` rows over the free chart coordinates (`[fixed; residual; omega]`):
+    /// `(L^-1 d_a m)_i`, then for `i <= j` in row order the entries of
+    /// `S_a = L^-1 d_a V L^-T`, the diagonal ones divided by `sqrt 2`, the others once. The Gram
+    /// matrix of the rows is `d_a m' V^-1 d_b m + 1/2 tr(V^-1 d_a V V^-1 d_b V)`.
+    pub rows: Vec<Vec<f64>>,
+}
+
+/// Each subject's [`FirstOrderWhitenedTangents`], from the one differentiated-law assembly
+/// [`first_order_fisher_rao_information`] reads, under the same refusals. The second list names
+/// the subjects that failed, under a policy that captures failures; otherwise the first failure
+/// is the error.
+pub fn first_order_whitened_tangents(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> Result<(Vec<FirstOrderWhitenedTangents>, Vec<SubjectId>)> {
+    require_first_order_information(model, "first_order_whitened_tangents")?;
+    let (results, failed) = subject_axis::map_subjects(
+        population,
+        policy,
+        "first-order whitened tangents",
+        |subject| {
+            let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)?;
+            let plan = bound.as_ref().unwrap_or(model);
+            let layout = Layout::of(plan)?;
+            let jets = subject_jets(
+                plan,
+                subject,
+                policy.generic_ode_solver,
+                "first-order whitened tangents",
+            )?;
+            let terms: Vec<RecordTerms<f64>> = jets
+                .iter()
+                .map(|j| record_terms(plan, &layout, j, &subject.subject))
+                .collect::<Result<_>>()?;
+            let law = subject_law(&layout, &terms, &subject.subject, true)?;
+            Ok(FirstOrderWhitenedTangents {
+                subject: subject.subject.clone(),
+                keys: jets.iter().map(|j| (j.source_row, j.endpoint)).collect(),
+                mean: terms.iter().map(|t| t.mean).collect(),
+                rows: whitened_rows(&law, layout.dimension),
+                lower: law.lower,
+            })
+        },
+    )?;
+    Ok((results.into_iter().map(|(_, t)| t).collect(), failed))
+}
+
+/// The rows of [`FirstOrderWhitenedTangents::rows`].
+fn whitened_rows(law: &SubjectLaw<f64>, dimension: usize) -> Vec<Vec<f64>> {
+    let n = law.n;
+    let mut rows = vec![vec![0.0; dimension]; n + n * (n + 1) / 2];
+    // `L^-1 b` by forward substitution.
+    let forward = |b: &[f64]| -> Vec<f64> {
+        let mut x = vec![0.0; n];
+        for i in 0..n {
+            let known: f64 = (0..i).map(|k| law.lower[i][k] * x[k]).sum();
+            x[i] = (b[i] - known) / law.lower[i][i];
+        }
+        x
+    };
+    if n == 0 {
+        return rows;
+    }
+    for (a, (dmu, dv)) in law.dmu_columns.iter().zip(&law.derivatives).enumerate() {
+        for (row, value) in rows.iter_mut().zip(forward(dmu)) {
+            row[a] = value;
+        }
+        // `L^-1 dV`, by columns, then `L^-1 (L^-1 dV)^T`, whose columns are the rows of the first.
+        let half: Vec<Vec<f64>> = (0..n)
+            .map(|c| forward(&dv.iter().map(|row| row[c]).collect::<Vec<_>>()))
+            .collect();
+        let whole: Vec<Vec<f64>> = (0..n)
+            .map(|i| forward(&half.iter().map(|column| column[i]).collect::<Vec<_>>()))
+            .collect();
+        let mut row = n;
+        for (i, column) in whole.iter().enumerate() {
+            for (j, value) in column.iter().enumerate().skip(i) {
+                rows[row][a] = if i == j {
+                    value * std::f64::consts::FRAC_1_SQRT_2
+                } else {
+                    *value
+                };
+                row += 1;
+            }
+        }
+    }
+    rows
+}
+
 /// [`first_order_fisher_rao_information`] with its per-record entries, for the dispatcher.
 pub(crate) fn first_order_fisher_rao_decomposition(
     model: &ExecutableModelPlan,

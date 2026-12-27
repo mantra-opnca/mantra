@@ -200,10 +200,10 @@ pub use first_order_gaussian::{
 };
 pub use first_order_marginal::{
     expected_fim_eta_zero_time_derivatives, first_order_fisher_rao_information,
-    first_order_fisher_rao_time_derivatives, first_order_marginal_law, observation_rate_package,
-    FirstOrderInformationVariant, FirstOrderLawError, FirstOrderMarginalLaw,
-    FirstOrderRecordCounts, FirstOrderSkippedRecords, FirstOrderUnsupportedRecordState,
-    RecordTimeDerivative,
+    first_order_fisher_rao_time_derivatives, first_order_marginal_law,
+    first_order_whitened_tangents, observation_rate_package, FirstOrderInformationVariant,
+    FirstOrderLawError, FirstOrderMarginalLaw, FirstOrderRecordCounts, FirstOrderSkippedRecords,
+    FirstOrderUnsupportedRecordState, FirstOrderWhitenedTangents, RecordTimeDerivative,
 };
 pub use laplace_expected::{
     laplace_expected_information, laplace_expected_information_with_rule,

@@ -838,6 +838,26 @@ experiments).
   an accepted child is written. Random effects and mixtures are refused by name. Evidence:
   `validation/model_reduction/`.
 
+**Model reduction of a population law, phase 1** (issue #446, research, `docs/nlme-model-reduction.md`,
+`mantra-qsp`'s `reduction/population/`, library calls only): #445's tracer over the law of a new
+subject's records under `FirstOrderGaussianContinuous` on declared, weighted design templates.
+- The metric is the `Full` expected information of that law, as the Gram matrix of whitened mean
+  and covariance tangents (`first_order_whitened_tangents`); rank is read from their singular values,
+  never from the matrix. It is not the information of the nonlinear marginal law.
+- The field is not a pullback of an embedding, so the acceleration comes from the lowered geodesic
+  equation by a central stencil in chart units at two steps (`mantra-manifolds`'s
+  `tangent_geodesic.rs`), refused where its error is above a declared tolerance. Every way a branch
+  stops has its own `BranchStop`; nothing is ridged and no operator is exchanged to finish one.
+- A limit substitutes parameters, drops an effect (marginalization) or merges one into the effect it
+  follows. The log-Cholesky pivot of a second effect is its SD given the first: a branch on which it
+  vanishes supports a merge, and a drop there is refused by name.
+- The child is compiled normally and calibrated by the forward divergence between the two laws;
+  gates on held-out templates come after it is frozen, and a missing template is a failed row.
+- `PriorMomentGaussianContinuous` at the anchor is a separately named comparator, which reports a
+  false null of the linearization. A first-order gate can accept a child the marginal law refuses:
+  the `eta^2` case in `validation/nlme_model_reduction/`. No geodesic of the marginal law exists
+  (phase 2), and no command, schema or R function.
+
 **The conventional trust region, a declared step for `rtr`** (issue #413,
 `docs/conventional-trust-region.md`): `FitConfig::trust_region_step` (`mantra fit
 --trust-region-step conventional --trust-region-bounds FILE`; a QSP request's `trust_region_step`)

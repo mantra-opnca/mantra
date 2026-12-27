@@ -1,0 +1,226 @@
+{
+ "schema_version": "mantra.events/v1alpha5",
+ "units": {
+  "time": "h",
+  "amount": "mg",
+  "concentration": "mg/L"
+ },
+ "records": [
+  {
+   "subject": "dose_350_rich",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 0,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 350.0
+  },
+  {
+   "subject": "dose_350_rich",
+   "time": 0.25,
+   "order": null,
+   "source_row": 1,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "dose_350_rich",
+   "time": 0.75,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "dose_350_rich",
+   "time": 1.5,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "dose_350_rich",
+   "time": 3.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "dose_350_rich",
+   "time": 5.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "dose_350_rich",
+   "time": 8.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "dose_400_sparse",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 7,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 400.0
+  },
+  {
+   "subject": "dose_400_sparse",
+   "time": 0.5,
+   "order": null,
+   "source_row": 8,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "dose_400_sparse",
+   "time": 6.0,
+   "order": null,
+   "source_row": 9,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "multiple_late",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 10,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 1500.0
+  },
+  {
+   "subject": "multiple_late",
+   "time": 24.0,
+   "order": 0,
+   "source_row": 11,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 1500.0
+  },
+  {
+   "subject": "multiple_late",
+   "time": 48.0,
+   "order": 0,
+   "source_row": 12,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 1500.0
+  },
+  {
+   "subject": "multiple_late",
+   "time": 72.0,
+   "order": 0,
+   "source_row": 13,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 1500.0
+  },
+  {
+   "subject": "multiple_late",
+   "time": 96.0,
+   "order": 0,
+   "source_row": 14,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 1500.0
+  },
+  {
+   "subject": "multiple_late",
+   "time": 96.5,
+   "order": null,
+   "source_row": 15,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "multiple_late",
+   "time": 104.0,
+   "order": null,
+   "source_row": 16,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "multiple_late",
+   "time": 120.0,
+   "order": null,
+   "source_row": 17,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "multiple_late",
+   "time": 132.0,
+   "order": null,
+   "source_row": 18,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "multiple_late",
+   "time": 144.0,
+   "order": null,
+   "source_row": 19,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "dose_2000_late",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 20,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 2000.0
+  },
+  {
+   "subject": "dose_2000_late",
+   "time": 0.5,
+   "order": null,
+   "source_row": 21,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "dose_2000_late",
+   "time": 12.0,
+   "order": null,
+   "source_row": 22,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "dose_2000_late",
+   "time": 24.0,
+   "order": null,
+   "source_row": 23,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "dose_2000_late",
+   "time": 36.0,
+   "order": null,
+   "source_row": 24,
+   "kind": "observation",
+   "value": 1.0
+  },
+  {
+   "subject": "dose_2000_late",
+   "time": 48.0,
+   "order": null,
+   "source_row": 25,
+   "kind": "observation",
+   "value": 1.0
+  }
+ ]
+}

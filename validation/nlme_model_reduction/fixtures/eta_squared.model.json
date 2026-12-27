@@ -1,0 +1,125 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "eta-squared",
+  "parameters": [
+   {
+    "id": "BASE",
+    "value": 2.0,
+    "unit": {
+     "symbol": "mg"
+    },
+    "domain": "real",
+    "role": "structural"
+   },
+   {
+    "id": "GAIN",
+    "value": 0.6,
+    "unit": {
+     "symbol": "mg"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_ADD",
+    "value": 0.3,
+    "unit": {
+     "symbol": "mg"
+    },
+    "domain": "positive",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA"
+    ],
+    "covariance": [
+     [
+      0.64
+     ]
+    ]
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "X0_i",
+    "unit": {
+     "symbol": "mg"
+    },
+    "expression": {
+     "op": "add",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "BASE"
+      },
+      {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "GAIN"
+        },
+        {
+         "op": "random_effect",
+         "id": "ETA"
+        },
+        {
+         "op": "random_effect",
+         "id": "ETA"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "generic_ode",
+    "id": "LINE",
+    "compartments": [
+     "X"
+    ],
+    "derivatives": [
+     {
+      "op": "constant",
+      "value": 0.0
+     }
+    ],
+    "dosing": {
+     "mode": "direct",
+     "dose_compartment": "X"
+    },
+    "initial_state": {
+     "X": {
+      "source": "individual",
+      "id": "X0_i"
+     }
+    }
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "DV",
+    "component": "LINE",
+    "prediction": {
+     "compartment": {
+      "id": "X"
+     }
+    },
+    "likelihood": {
+     "kind": "additive_normal",
+     "sigma_add": "SIGMA_ADD"
+    }
+   }
+  ]
+ },
+ "data_bindings": [],
+ "extensions": {},
+ "capability_requirements": []
+}

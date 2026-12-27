@@ -371,7 +371,7 @@ fn declared_ids(package: &ModelPackage) -> Result<BTreeSet<String>> {
     Ok(ids)
 }
 
-fn counts(package: &ModelPackage, free: usize) -> Result<Counts> {
+pub(super) fn counts(package: &ModelPackage, free: usize) -> Result<Counts> {
     let value = serde_json::to_value(&package.scientific_model)
         .map_err(|e| MantraError::Serialization(e.to_string()))?;
     let components = value["components"].as_array().cloned().unwrap_or_default();
@@ -388,11 +388,87 @@ fn counts(package: &ModelPackage, free: usize) -> Result<Counts> {
     })
 }
 
+/// `package`'s random-effect blocks with the `dropped` effects marginalized out.
+fn blocks_without(
+    package: &ModelPackage,
+    dropped: &[String],
+) -> Result<Vec<mantra_model::RandomEffectBlock>> {
+    let declared = &package.scientific_model.random_effects;
+    if let Some(unknown) = dropped.iter().find(|id| {
+        !declared
+            .iter()
+            .any(|b| b.effects.iter().any(|e| &e.0 == *id))
+    }) {
+        return Err(MantraError::Validation(format!(
+            "the limit removes random effect {unknown}, which the parent does not declare"
+        )));
+    }
+    let mut blocks = Vec::new();
+    for block in declared {
+        let kept: Vec<usize> = (0..block.effects.len())
+            .filter(|&i| !dropped.contains(&block.effects[i].0))
+            .collect();
+        if kept.len() == block.effects.len() {
+            blocks.push(block.clone());
+            continue;
+        }
+        if !block.same.is_empty() || block.structure.is_some() {
+            return Err(MantraError::Unsupported(format!(
+                "random-effect block {} declares `same` replicas or a covariance structure: an \
+                 effect is not dropped from it",
+                block.id.0
+            )));
+        }
+        if kept.is_empty() {
+            continue;
+        }
+        let mut reduced = block.clone();
+        reduced.effects = kept.iter().map(|&i| block.effects[i].clone()).collect();
+        if !block.covariance.is_empty() {
+            reduced.covariance = kept
+                .iter()
+                .map(|&i| kept.iter().map(|&j| block.covariance[i][j]).collect())
+                .collect();
+        }
+        if let Some(lower) = &block.covariance_cholesky {
+            let factor = mantra_model::principal_sub_block_factor(lower, &kept)?;
+            // The matrix is the factor's own product, which the declaration requires.
+            reduced.covariance = Vec::new();
+            reduced.covariance_cholesky = Some(factor);
+        }
+        blocks.push(reduced);
+    }
+    Ok(blocks)
+}
+
 /// The parent with each substituted parameter written as a constant wherever an expression reads
 /// it and removed, through the authoring operations under the compile gate. A zero is carried
 /// through what it annihilates (a product, a quotient's numerator, a negation, a sum's term), so a
 /// vanishing rate removes its term rather than leave a dimensionless literal where a rate was.
 fn rewrite(package: &ModelPackage, substitutions: &[Substitution]) -> Result<ModelPackage> {
+    rewrite_with_effects(package, substitutions, &[], &[])
+}
+
+/// A random effect written as a loading times another effect of its block (issue #446): the law
+/// it has where its variance given that effect is zero.
+pub(super) struct MergedEffect<'a> {
+    pub effect: &'a str,
+    pub into: &'a str,
+    /// The loading's parameter, added to the child.
+    pub loading: Value,
+}
+
+/// [`rewrite`], with each of the `dropped` random effects also written as zero wherever an
+/// expression reads it, each `merged` one as its loading times the effect it follows, and both
+/// removed from their block by marginalization (issue #446): the retained effects keep the
+/// principal sub-block of their covariance, never the law conditional on a removed one being
+/// zero, and a block left empty is removed.
+pub(super) fn rewrite_with_effects(
+    package: &ModelPackage,
+    substitutions: &[Substitution],
+    dropped: &[String],
+    merged: &[MergedEffect<'_>],
+) -> Result<ModelPackage> {
     fn is_zero(value: &Value) -> bool {
         value.get("op").and_then(Value::as_str) == Some("constant")
             && value.get("value").and_then(Value::as_f64) == Some(0.0)
@@ -400,16 +476,15 @@ fn rewrite(package: &ModelPackage, substitutions: &[Substitution]) -> Result<Mod
     fn zero() -> Value {
         json!({"op": "constant", "value": 0.0})
     }
-    fn substitute(value: &Value, targets: &BTreeMap<&str, f64>) -> Value {
+    fn substitute(value: &Value, targets: &BTreeMap<(&str, &str), Value>) -> Value {
         match value {
             Value::Object(map) => {
-                if map.get("op").and_then(Value::as_str) == Some("fixed") {
-                    if let Some(constant) = map
-                        .get("id")
-                        .and_then(Value::as_str)
-                        .and_then(|id| targets.get(id))
-                    {
-                        return json!({"op": "constant", "value": constant});
+                if let (Some(op), Some(id)) = (
+                    map.get("op").and_then(Value::as_str),
+                    map.get("id").and_then(Value::as_str),
+                ) {
+                    if let Some(replacement) = targets.get(&(op, id)) {
+                        return replacement.clone();
                     }
                 }
                 let mut out: serde_json::Map<String, Value> = map
@@ -472,11 +547,39 @@ fn rewrite(package: &ModelPackage, substitutions: &[Substitution]) -> Result<Mod
         serde_json::to_vec(package).map_err(|e| MantraError::Serialization(e.to_string()))?;
     let document: Value =
         serde_json::from_slice(&source).map_err(|e| MantraError::Serialization(e.to_string()))?;
-    let targets: BTreeMap<&str, f64> = substitutions
+    let targets: BTreeMap<(&str, &str), Value> = substitutions
         .iter()
-        .map(|s| (s.parameter.as_str(), s.value))
+        .map(|s| {
+            (
+                ("fixed", s.parameter.as_str()),
+                json!({"op": "constant", "value": s.value}),
+            )
+        })
+        .chain(
+            dropped
+                .iter()
+                .map(|id| (("random_effect", id.as_str()), zero())),
+        )
+        .chain(merged.iter().map(|m| {
+            (
+                ("random_effect", m.effect),
+                json!({"op": "multiply", "args": [
+                    {"op": "fixed", "id": m.loading["id"]},
+                    {"op": "random_effect", "id": m.into}]}),
+            )
+        }))
         .collect();
     let mut model = substitute(&document["scientific_model"], &targets);
+    let removed: Vec<String> = dropped
+        .iter()
+        .cloned()
+        .chain(merged.iter().map(|m| m.effect.to_string()))
+        .collect();
+    if !removed.is_empty() {
+        let blocks = blocks_without(package, &removed)?;
+        model["random_effects"] =
+            serde_json::to_value(blocks).map_err(|e| MantraError::Serialization(e.to_string()))?;
+    }
     let parameters = model["parameters"]
         .as_array_mut()
         .ok_or_else(|| MantraError::Validation("the parent declares no parameter list".into()))?;
@@ -492,6 +595,7 @@ fn rewrite(package: &ModelPackage, substitutions: &[Substitution]) -> Result<Mod
             })?;
         parameters.remove(index);
     }
+    parameters.extend(merged.iter().map(|m| m.loading.clone()));
     let patch = vec![json!({"op": "replace", "path": "/scientific_model", "value": model})];
     let transformed = apply_operations(
         &source,
@@ -502,7 +606,7 @@ fn rewrite(package: &ModelPackage, substitutions: &[Substitution]) -> Result<Mod
     Ok(load_model_package(&transformed.bytes)?.package)
 }
 
-fn set_values(package: &ModelPackage, values: &BTreeMap<String, f64>) -> ModelPackage {
+pub(super) fn set_values(package: &ModelPackage, values: &BTreeMap<String, f64>) -> ModelPackage {
     let mut out = package.clone();
     for parameter in &mut out.scientific_model.parameters {
         if let Some(value) = values.get(&parameter.id.0) {

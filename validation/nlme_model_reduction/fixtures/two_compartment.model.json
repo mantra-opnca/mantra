@@ -1,0 +1,310 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "two-compartment-iv",
+  "parameters": [
+   {
+    "id": "CL",
+    "value": 4.0,
+    "unit": {
+     "symbol": "L/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "V1",
+    "value": 20.0,
+    "unit": {
+     "symbol": "L"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "Q",
+    "value": 0.2,
+    "unit": {
+     "symbol": "L/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "V2",
+    "value": 30.0,
+    "unit": {
+     "symbol": "L"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_ADD",
+    "value": 0.5,
+    "unit": {
+     "symbol": "mg/L"
+    },
+    "domain": "positive",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA_CL",
+     "ETA_V1"
+    ],
+    "covariance": [
+     [
+      0.09,
+      0.024
+     ],
+     [
+      0.024,
+      0.0388
+     ]
+    ],
+    "covariance_cholesky": [
+     [
+      0.3,
+      0.0
+     ],
+     [
+      0.08,
+      0.18
+     ]
+    ]
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "CL_i",
+    "unit": {
+     "symbol": "L/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "CL"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_CL"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "V1_i",
+    "unit": {
+     "symbol": "L"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "V1"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_V1"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "generic_ode",
+    "id": "PK",
+    "compartments": [
+     "CENTRAL",
+     "PERIPHERAL"
+    ],
+    "state_units": {
+     "CENTRAL": {
+      "symbol": "mg"
+     },
+     "PERIPHERAL": {
+      "symbol": "mg"
+     }
+    },
+    "derivatives": [
+     {
+      "op": "add",
+      "args": [
+       {
+        "op": "negate",
+        "arg": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "divide",
+           "numerator": {
+            "op": "individual",
+            "id": "CL_i"
+           },
+           "denominator": {
+            "op": "individual",
+            "id": "V1_i"
+           }
+          },
+          {
+           "op": "state",
+           "id": "CENTRAL"
+          }
+         ]
+        }
+       },
+       {
+        "op": "negate",
+        "arg": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "divide",
+           "numerator": {
+            "op": "fixed",
+            "id": "Q"
+           },
+           "denominator": {
+            "op": "individual",
+            "id": "V1_i"
+           }
+          },
+          {
+           "op": "state",
+           "id": "CENTRAL"
+          }
+         ]
+        }
+       },
+       {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "divide",
+          "numerator": {
+           "op": "fixed",
+           "id": "Q"
+          },
+          "denominator": {
+           "op": "fixed",
+           "id": "V2"
+          }
+         },
+         {
+          "op": "state",
+          "id": "PERIPHERAL"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "add",
+      "args": [
+       {
+        "op": "multiply",
+        "args": [
+         {
+          "op": "divide",
+          "numerator": {
+           "op": "fixed",
+           "id": "Q"
+          },
+          "denominator": {
+           "op": "individual",
+           "id": "V1_i"
+          }
+         },
+         {
+          "op": "state",
+          "id": "CENTRAL"
+         }
+        ]
+       },
+       {
+        "op": "negate",
+        "arg": {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "divide",
+           "numerator": {
+            "op": "fixed",
+            "id": "Q"
+           },
+           "denominator": {
+            "op": "fixed",
+            "id": "V2"
+           }
+          },
+          {
+           "op": "state",
+           "id": "PERIPHERAL"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "dosing": {
+     "mode": "direct",
+     "dose_compartment": "CENTRAL"
+    }
+   }
+  ],
+  "interface": {
+   "outputs": [
+    {
+     "id": "CP",
+     "expression": {
+      "op": "divide",
+      "numerator": {
+       "op": "state",
+       "id": "CENTRAL"
+      },
+      "denominator": {
+       "op": "individual",
+       "id": "V1_i"
+      }
+     }
+    }
+   ]
+  },
+  "endpoints": [
+   {
+    "id": "CP",
+    "component": "PK",
+    "unit": {
+     "symbol": "mg/L"
+    },
+    "prediction": {
+     "output": {
+      "id": "CP"
+     }
+    },
+    "likelihood": {
+     "kind": "additive_normal",
+     "sigma_add": "SIGMA_ADD"
+    }
+   }
+  ]
+ },
+ "data_bindings": [],
+ "extensions": {},
+ "capability_requirements": []
+}

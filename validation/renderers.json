@@ -1700,6 +1700,17 @@
   ]
  },
  {
+  "script": "nlme_model_reduction.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": false,
+  "needs": [
+   "validation/nlme_model_reduction/reports/nlme_model_reduction.json"
+  ]
+ },
+ {
   "script": "model_reduction.py",
   "args": [],
   "write": false,

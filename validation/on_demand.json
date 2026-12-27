@@ -1367,6 +1367,9 @@
   "model-reduction": {
    "class": "core"
   },
+  "nlme-model-reduction": {
+   "class": "core"
+  },
   "differential-classes-spike": {
    "class": "record",
    "external": "network access to github.com for the pinned SBML Test Suite release archive (never committed)"

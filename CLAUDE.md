@@ -153,6 +153,8 @@ Analysis requests and research capabilities:
   (`DeterministicMechanisticPosterior`) and `qsp pareto` (costs held apart, never a posterior).
 - **Nondominated dosing archives** (#350, `docs/decision-analysis.md`, `mantra design`
   `pareto_optimize`, `mantra plot decision`): objectives held apart; never a certified front.
+- **Population model reduction** (#446, research, `docs/nlme-model-reduction.md`, library only): MBAM
+  over the first-order Gaussian law of a new subject's records; no marginal-law geodesic.
 - **Model reduction** (#445, `docs/model-reduction.md`, `mantra reduce trace|limit`): MBAM over a
   QSP protocol's QoIs; a declared limit's child is accepted only on held-out gates.
 

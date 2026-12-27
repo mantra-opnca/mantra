@@ -12,6 +12,9 @@ it reads that boundary as a limit of the model. It then compiles the limit into 
 package and qualifies the package on held-out experiments. One step removes one parameter combination. A further step is
 another trace from the accepted child.
 
+A population model, with random effects, has another law and another metric: see
+[`nlme-model-reduction.md`](nlme-model-reduction.md) (issue #446, research, library calls only).
+
 ## Scope and refusals
 
 - **Model.** A model package with no random effect and no population mixture. IIV, IOV, grouped effects
