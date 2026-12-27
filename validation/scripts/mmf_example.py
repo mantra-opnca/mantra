@@ -320,7 +320,7 @@ def render(report):
 
 Issue #328, [`docs/mmf.md`](../../docs/mmf.md). A synthetic oral drug: 24 subjects drawn from a known
 model, one 100 mg dose, seven samples. The [request](fixtures/request.json) states the question and the
-context of use, the [plan](fixtures/evidence-plan.json) declares {counts['criteria']} criteria before any run, and the
+context of use, the [plan](fixtures/evidence-plan.json) declares {counts['criteria']} criteria, and the
 [assessment](fixtures/assessment.json) says where the evidence is. The holder and the reviewer are
 fictional, and nothing here concerns a real drug or a submission.
 
@@ -337,6 +337,11 @@ mantra mmf verify {LAYER}/packet      # check the committed packet
 
 Before any evidence every criterion was `not_run`. With it: {counts['met']} met, {counts['not_met']} not met,
 {counts['indeterminate']} indeterminate, {counts['not_run']} not run.
+
+One clause of the plan was not declared before every result. `vpc-coverage` accepts
+`undefined_check_cells` because a trial run of this example showed such cells; the plan is still
+version 1 and does not record that. In real use it would be a second version of the plan, naming the
+result that had been seen, and the criterion would carry `seen_before_revision`.
 
 """
     text += table(["Criterion", "Class", "Outcome", "Observed", "Findings"], [
