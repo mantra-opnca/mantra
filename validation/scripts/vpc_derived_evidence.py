@@ -15,7 +15,9 @@ sustained fall of 25%, a responder at 8 h, the first grade of 3 or more, the fir
 concentration of at least 3 mg/L under hysteresis and a minimum dwell, the maximum concentration, the
 time above 2 mg/L and the number of grade episodes; the dropout ends follow-up and competes. The
 last three are also compared by `comparison` views (issue #486): each subject among its own
-simulations and each statistic among the replicates', and Cmax by `mantra nca-check` too. An
+simulations and each statistic among the replicates', and Cmax by `mantra nca-check` too. Whether their
+intervals hold what they claim is read from 100 further data sets of the same model (`calibration`), not
+from the one observed data set, whose statistics move together. An
 independent pure-Python oracle computes every metric of every observed subject and of the same
 subject in each replicate from the event documents and simulation reports alone, written from the
 documented rules, then every view: the change from baseline as a VPC of its quantiles, cumulative
@@ -33,9 +35,11 @@ import argparse
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -45,6 +49,13 @@ MODEL = "validation/vpc/fixtures/derived_endpoints.model.json"
 REPLICATES = int(os.environ.get("MANTRA_VPC_DERIVED_REPLICATES", "200"))
 SEED = 287
 OBSERVED_SEED = 7087
+# The data sets the comparison intervals are calibrated on, and the mean share of their statistics that
+# may leave the 90% interval: under the true model a nominal 0.10, less where counts tie (one data set's
+# share has a standard deviation near 0.09, so the mean of 100 has one near 0.01); under the control, most.
+CALIBRATION_SEED = 100001
+CALIBRATION_DATASETS = 100
+CALIBRATION_TRUE = (0.04, 0.13)
+CALIBRATION_CONTROL = 0.5
 TOLERANCE = 1e-12
 SUBJECTS = 60
 DOSES = [50.0, 100.0, 200.0]
@@ -1132,6 +1143,39 @@ def outside(summary, kind):
     return out, total
 
 
+def calibration(binary, scratch, planned, models, committed):
+    """How often the comparison views place a statistic of data drawn from the true model outside its
+    interval, over `CALIBRATION_DATASETS` data sets, against each of `models` (name -> model and
+    simulation). The statistics of one data set move together, so one data set says little."""
+    request = scratch / "calibration.request.json"
+    write_json(request, comparison_request())
+
+    def one(seed):
+        folder = scratch / f"calibration_{seed}"
+        folder.mkdir()
+        once, events, out = folder / "once.json", folder / "events.json", folder / "out.json"
+        run(binary, "simulate", MODEL, str(planned), "--replicates", "1", "--seed", str(seed), "--output", str(once))
+        write_json(events, design({(r["subject"], r["source_row"]): r["simulated_observation"]
+                                   for r in json.loads(once.read_text())["records"]}))
+        counts = {}
+        for name, (model, simulation) in models.items():
+            run(binary, "vpc", str(model), str(events), "--simulation", str(simulation),
+                "--request", str(request), "--output", str(out))
+            counts[name] = outside(json.loads(out.read_text()), "derived")
+        shutil.rmtree(folder)
+        return counts
+
+    seeds = range(CALIBRATION_SEED, CALIBRATION_SEED + CALIBRATION_DATASETS)
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(one, seeds))
+    shares = {name: [r[name][0] / r[name][1] for r in results] for name in models}
+    return {"first_seed": CALIBRATION_SEED, "datasets": len(results), "interval": 0.9,
+            "statistics": {name: sum(r[name][1] for r in results) for name in models},
+            "outside_interval": {name: sum(r[name][0] for r in results) for name in models},
+            "mean_share_outside": {name: sum(shares[name]) / len(results) for name in models},
+            "datasets_at_or_above_the_observed": sum(s >= committed for s in shares["truth"])}
+
+
 def nca_agreement(binary, scratch, events_path, sim):
     """Cmax of the same records by the two entry points, equal bit for bit, and the counterexample:
     the 90th percentile of the replicates' values pooled is not the median of the replicates' own."""
@@ -1295,6 +1339,11 @@ def main():
             })
 
         nca = nca_agreement(binary, scratch, events_path, sims["observed_design"])
+        single = next(c for c in checks if c["name"] == "derived_comparison")
+        calibrated = calibration(binary, scratch, planned,
+                                 {"truth": (MODEL, scratch / "truth.simulation.json"),
+                                  "control": (control, scratch / "control.simulation.json")},
+                                 single["outside_interval"] / single["statistics"])
 
         def refused(case, req, phrase):
             path = scratch / f"refusal_{len(refusals)}.json"
@@ -1381,6 +1430,7 @@ def main():
         "tolerance": TOLERANCE,
         "checks": checks,
         "nca_agreement": nca,
+        "calibration": calibrated,
         "refusals": refusals,
     }
     evidence_provenance.stamp(report, root)
@@ -1393,8 +1443,15 @@ def main():
         failures.append("the counterexample does not separate the per-replicate median from the pooled one")
     failures += [f"refusal `{r['case']}`: {r['message'] or 'not refused'}" for r in refusals
                  if not (r["refused"] and r["phrase_found"])]
+    low, high = CALIBRATION_TRUE
+    for name, held in (("truth", low <= calibrated["mean_share_outside"]["truth"] <= high),
+                       ("control", calibrated["mean_share_outside"]["control"] >= CALIBRATION_CONTROL)):
+        if not held:
+            failures.append(f"calibration: a mean {calibrated['mean_share_outside'][name]:.3f} of the statistics lie "
+                            f"outside the interval under the {name}")
     for c in checks:
-        if c["comparison"]:
+        # `derived_comparison` is held to `calibration`: its 13 statistics of one data set move together.
+        if c["comparison"] or c["name"] == "derived_comparison":
             continue
         share = c["outside_interval"] / max(c["statistics"], 1)
         if c["control"] and share < 0.25:

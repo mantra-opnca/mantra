@@ -301,7 +301,7 @@ def derived_blocks(root):
     if not path.exists():
         return {}
     r = json.loads(path.read_text())
-    d = r["design"]
+    d, k = r["design"], r["calibration"]
     rows = [
         ["Design", f"`{d['model']}`: {d['subjects']} subjects, {', '.join(f'{x:g}' for x in d['doses'])} mg; "
                    f"CP and GRADE at {len(d['visits'])} visits, BIO before the dose and at {len(d['bio_visits']) - 1}; "
@@ -316,6 +316,11 @@ def derived_blocks(root):
         ["Cmax 90th percentile: median of the replicates' own, and of the replicates pooled",
          f"{r['nca_agreement']['p90_of_each_replicate_then_median']:.4g} and "
          f"{r['nca_agreement']['p90_of_the_pooled_values']:.4g} mg/L"],
+        [f"Comparison statistics outside their 90% interval, over {k['datasets']} data sets of the true model",
+         f"{k['mean_share_outside']['truth']:.1%} against the true model, "
+         f"{k['mean_share_outside']['control']:.1%} against the misspecified one"],
+        ["Of those data sets, with a share outside at least the observed data set's",
+         f"{k['datasets_at_or_above_the_observed']} of {k['datasets']}"],
         ["Requests refused by name", f"{sum(x['refused'] and x['phrase_found'] for x in r['refusals'])} of {len(r['refusals'])}"],
         ["MANTRA revision", describe(r)],
     ]
