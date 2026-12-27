@@ -3,6 +3,7 @@
  "crates": {
   "mantra-aggregation": 96.12,
   "mantra-authoring": 98.08,
+  "mantra-averaging": 91.21,
   "mantra-benchmark": 94.09,
   "mantra-causal-er": 91.22,
   "mantra-cli": 93.09,
@@ -26,6 +27,7 @@
   "mantra-kernel-cuda": 59.72,
   "mantra-kernel-jit": 94.35,
   "mantra-manifolds": 98.0,
+  "mantra-mmf": 93.86,
   "mantra-model": 91.98,
   "mantra-plot": 97.35,
   "mantra-plot-render": 98.61,

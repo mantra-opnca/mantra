@@ -1201,3 +1201,491 @@ fn withheld_evidence_keeps_its_claims_and_says_they_were_not_read_again() {
     assert_eq!(report.taken_as_recorded, ["evidence fit", "data study"]);
     assert_eq!(report.disclosure, Some(Disclosure::Restricted));
 }
+
+/// Every optional part of the three documents at once: each is printed as whose word it is, and
+/// the packet that holds them verifies away from its sources.
+#[test]
+fn a_full_packet_says_whose_word_each_part_is() {
+    let mut case = Case::new("full");
+    let party = |name: &str| json!({"name": name, "role": "statistician"});
+    let study = format!("{FIXTURES}/../../mie_bioequivalence/fixtures/study_n24_rich.events.json");
+    let crossover = fs::read(study).unwrap();
+    fs::write(case.dir.path("crossover.json"), &crossover).unwrap();
+    fs::write(case.dir.path("notes.txt"), "how it was run").unwrap();
+
+    case.request["holder"] = party("H. Holder");
+    case.request["cited_material"] = json!([{"id": "guide", "citation": "A guide, 2025.",
+        "supplied_by": party("C. Citer"), "date": "2026-02-01"}]);
+    case.request["holder_statements"] = json!([{"operation": "letter_of_intent",
+        "statement": "Sent by the holder.", "supplied_by": party("H. Holder"),
+        "date": "2026-02-02"}]);
+    push(
+        &mut case.request["subject"]["data"],
+        json!({"id": "crossover", "role": "external_validation",
+               "sha256": compute_sha256(&crossover)}),
+    );
+    // The crossover holds SEQ from 0 to 1, and no dataset holds an age.
+    case.request["context_of_use"]["scope"]["covariates"] = json!([
+        {"covariate": "SEQ", "range": {"lower": 0.0, "upper": 1.0, "unit": "1"}},
+        {"covariate": "AGE", "range": {"lower": 18.0, "upper": 60.0, "unit": "y"}}
+    ]);
+    case.plan["declared_by"] = party("P. Planner");
+    case.plan["evidence"][0]["command"] = json!("mantra fit model events");
+    push(
+        &mut case.plan["criteria"],
+        criterion(
+            "plausible",
+            "model_estimation",
+            "fit",
+            json!({"kind": "human_judgement", "rule": "The estimates are plausible."}),
+        ),
+    );
+    case.add(
+        "literature",
+        "external_validation",
+        Some(json!({"kind": "reference", "citation": "A paper, 2024.",
+                    "supplied_by": party("C. Citer")})),
+        converged_rule(),
+    );
+    case.assessment["datasets"] = json!([{"data": "crossover", "path": "crossover.json"}]);
+    case.assessment["supporting_files"] = json!([{"id": "notes", "path": "notes.txt",
+        "role": "protocol", "description": "How the runs were made."}]);
+    case.assessment["withheld"] = json!([{"item": {"kind": "supporting_file", "id": "notes"},
+        "reason": "Names a site."}]);
+    case.assessment["assertions"] = json!([
+        {"id": "a1", "by": party("A. Reviewer"), "date": "2026-03-03", "text": "Not sure.",
+         "criterion": "plausible", "verdict": "indeterminate"},
+        {"id": "a2", "by": party("B. Reviewer"), "date": "2026-03-03", "text": "A remark."}
+    ]);
+    case.assessment["candidate_uses"] = json!([{"id": "infusion", "statement": "An infusion.",
+        "scope": {"routes": ["iv"], "covariates": [
+            {"covariate": "SEQ", "range": {"lower": 0.0, "upper": 2.0, "unit": "1"}}]}}]);
+    let first = case.assess();
+    assert_eq!(
+        claim(&first, "plausible").reason,
+        "A. Reviewer judged it indeterminate (human assertion `a1`)"
+    );
+    assert_eq!(
+        codes(claim(&first, "on-literature")),
+        ["reference_without_payload"]
+    );
+    let support = |name: &str| {
+        let found = first.context_support.iter().find(|d| d.dimension == name);
+        serde_json::to_value(found.unwrap()).unwrap()["fit"].clone()
+    };
+    assert_eq!(support("covariate SEQ"), "within");
+    assert_eq!(support("covariate AGE"), "undetermined");
+    let outside: Vec<&str> = first.applicability[0]
+        .dimensions
+        .iter()
+        .filter(|d| serde_json::to_value(d).unwrap()["fit"] == "outside")
+        .map(|d| d.dimension.as_str())
+        .collect();
+    assert_eq!(outside, ["route", "covariate SEQ"]);
+    case.assessment["sign_offs"] = json!([
+        {"by": party("S. Signer"), "date": "2026-03-04", "statement": "Read.",
+         "claims_sha256": first.claims_sha256},
+        {"by": party("S. Signer"), "date": "2026-03-02", "statement": "Read before.",
+         "claims_sha256": "5".repeat(64)}
+    ]);
+
+    let dir = built(&mut case);
+    let text = fs::read_to_string(dir.join("report/model-analysis-report.md")).unwrap()
+        + &fs::read_to_string(dir.join("report/orientation.md")).unwrap();
+    for words in [
+        "H. Holder (statistician)",
+        "Sent by the holder.",
+        "by P. Planner (statistician)",
+        "cited by C. Citer (statistician): A paper, 2024.",
+        "A. Reviewer (statistician)",
+        "no: it signed other claims",
+        "covariate AGE",
+        "An infusion.",
+        "withheld file notes",
+    ] {
+        assert!(text.contains(words), "{words}");
+    }
+    assert!(!dir.join("files/notes/notes.txt").exists());
+    assert!(dir.join("data/crossover.events.json").exists());
+    let away = Dir::new("full-away");
+    let moved = away.path("packet");
+    fs::rename(&dir, &moved).unwrap();
+    let report = verify(&moved, None).unwrap();
+    assert!(report.valid && report.recomputed, "{:?}", report.errors);
+    assert_eq!(report.disclosure, Some(Disclosure::Restricted));
+    // A withheld file put back is not the packet that was built.
+    fs::create_dir_all(moved.join("files/notes")).unwrap();
+    fs::write(moved.join("files/notes/notes.txt"), "how it was run").unwrap();
+    invalid(&moved, "listed as withheld and is in the packet");
+
+    // A dataset under a pinned name with other bytes is refused.
+    fs::write(case.dir.path("crossover.json"), &base().events).unwrap();
+    assert!(case.refusal().contains("is not the pinned one"));
+}
+
+#[test]
+fn a_revised_packet_names_what_it_replaces_and_carries_both_files() {
+    let mut case = Case::new("revised");
+    push(
+        &mut case.plan["criteria"],
+        criterion("dropped", "model_estimation", "fit", converged_rule()),
+    );
+    case.assess();
+    let first_plan = fs::read(case.dir.path("plan.json")).unwrap();
+    fs::write(case.dir.path("plan-1.json"), &first_plan).unwrap();
+    let completed = mantra_mmf::assess::completed(&case.load().unwrap()).unwrap();
+    let earlier = case
+        .dir
+        .write("earlier.json", &serde_json::to_value(&completed).unwrap());
+
+    case.plan["criteria"].as_array_mut().unwrap().pop();
+    case.plan["criteria"][1]["rule"]["upper"] = json!(500.0);
+    case.plan["version"] = json!(2);
+    case.plan["revision"] = json!({"supersedes_sha256": compute_sha256(&first_plan),
+        "reason": "A narrower limit.", "results_seen": {"kind": "none"}});
+    let pinned = json!({"path": "plan-1.json", "sha256": compute_sha256(&first_plan)});
+    case.assessment["superseded_plan"] = pinned.clone();
+    case.assessment["previous"] = json!({"path": "earlier.json", "sha256": earlier});
+    let result = case.assess();
+    let against = result.against_previous.as_ref().unwrap();
+    let moved: Vec<(&str, Vec<&str>)> = against
+        .invalidated
+        .iter()
+        .map(|c| {
+            let words = c.changed.iter().map(|x| x.words()).collect();
+            (c.criterion.as_str(), words)
+        })
+        .collect();
+    assert_eq!(
+        moved,
+        [
+            ("cl-rse", vec!["criterion or threshold"]),
+            ("dropped", vec!["criterion removed"])
+        ]
+    );
+    assert_eq!(against.unchanged, ["converged"]);
+
+    let dir = built(&mut case);
+    let report = verify(&dir, None).unwrap();
+    assert!(report.valid && report.recomputed, "{:?}", report.errors);
+    let text = fs::read_to_string(dir.join("report/model-analysis-report.md")).unwrap();
+    assert!(text.contains("no result had been seen when it was written"));
+    assert!(text.contains("| dropped | met | criterion removed |"));
+
+    // Neither file can be another one.
+    case.assessment["previous"]["sha256"] = json!("6".repeat(64));
+    assert!(case.refusal().contains("not the 6666"));
+    case.assessment.as_object_mut().unwrap().remove("previous");
+    case.dir.write("plan-1.json", &json!({"other": true}));
+    assert!(case.refusal().contains("the revision supersedes"));
+    case.assessment["superseded_plan"] = pinned;
+    case.plan["version"] = json!(1);
+    case.plan.as_object_mut().unwrap().remove("revision");
+    assert!(case.refusal().contains("the plan revises none"));
+}
+
+#[test]
+fn a_measure_the_evidence_lacks_leaves_its_criterion_open() {
+    let mut case = Case::new("measures");
+    case.dir
+        .write("report.json", &json!({"share": 0.9, "n": 4, "name": "x"}));
+    let range = |measure: Value| json!({"kind": "range", "lower": 0.0, "measure": measure});
+    let on_fit =
+        |id: &str, measure: Value| criterion(id, "model_estimation", "fit", range(measure));
+    let shrinkage = base().estimates["diagnostics"]["eta_shrinkage"][0].clone();
+    let effect = shrinkage["name"].as_str().unwrap();
+    for one in [
+        on_fit(
+            "shrinkage",
+            json!({"quantity": "eta_shrinkage_percent", "effect": effect}),
+        ),
+        on_fit(
+            "no-effect",
+            json!({"quantity": "eta_shrinkage_percent", "effect": "ETA_X"}),
+        ),
+        on_fit(
+            "no-parameter",
+            json!({"quantity": "parameter_estimate", "parameter": "Q"}),
+        ),
+        on_fit("flagged", json!({"quantity": "flagged_block_fraction"})),
+        on_fit(
+            "simulated",
+            json!({"quantity": "failed_simulation_fraction"}),
+        ),
+    ] {
+        push(&mut case.plan["criteria"], one);
+    }
+    let mut value = range(json!({"quantity": "reported_value", "pointer": "/share",
+                                 "denominator": "/n"}));
+    value["minimum_denominator"] = json!(5);
+    case.add(
+        "report",
+        "software_verification",
+        document_source("report.json"),
+        value,
+    );
+    let mut bare = range(json!({"quantity": "reported_value", "pointer": "/share"}));
+    bare["minimum_denominator"] = json!(1);
+    let on_report = |id: &str, rule: Value| criterion(id, "software_verification", "report", rule);
+    for one in [
+        on_report("bare", bare),
+        on_report(
+            "words",
+            range(json!({"quantity": "reported_value", "pointer": "/name"})),
+        ),
+        on_report(
+            "no-count",
+            range(json!({"quantity": "reported_value", "pointer": "/share",
+                                           "denominator": "/share"})),
+        ),
+        on_report("state", converged_rule()),
+    ] {
+        push(&mut case.plan["criteria"], one);
+    }
+    let result = case.assess();
+    let found = claim(&result, "shrinkage").observed.as_ref().unwrap().value;
+    assert_eq!(Some(found), shrinkage["sd_shrinkage_percent"].as_f64());
+    for (id, words) in [
+        ("no-effect", "no shrinkage of `ETA_X`"),
+        ("no-parameter", "no parameter `Q`"),
+        ("flagged", "no conditional-Hessian audit"),
+        ("simulated", "no simulation"),
+        ("on-report", "over 4 units, and the rule needs 5"),
+        ("bare", "states no denominator"),
+        ("words", "no number at `/name`"),
+        ("no-count", "no count at `/share`"),
+        ("state", "no marginal fit"),
+    ] {
+        let claim = claim(&result, id);
+        assert_eq!(claim.outcome, Outcome::Indeterminate, "{id}: {claim:?}");
+        assert!(claim.reason.contains(words), "{id}: {}", claim.reason);
+    }
+}
+
+/// One edit to a whole set of documents, and the words that refuse it.
+fn refuse(name: &str, document: &str, cases: Vec<(&str, Value, &str)>) {
+    for (i, (pointer, value, words)) in cases.into_iter().enumerate() {
+        let mut case = Case::new(&format!("{name}-{i}"));
+        let target = match document {
+            "request" => &mut case.request,
+            "plan" => &mut case.plan,
+            _ => &mut case.assessment,
+        };
+        let (parent, key) = pointer.rsplit_once('/').unwrap();
+        let parent = target.pointer_mut(parent).unwrap();
+        match parent.as_array_mut() {
+            Some(list) => list.push(value),
+            None => parent[key] = value,
+        }
+        let error = case.refusal();
+        assert!(error.contains(words), "{pointer}: {error}");
+    }
+}
+
+#[test]
+fn a_request_that_does_not_hold_together_is_refused_by_name() {
+    let by = json!({"name": "A"});
+    let cited = |date: &str| json!([{"id": "c", "citation": "x", "supplied_by": by, "date": date}]);
+    let stated = json!({"operation": "submission", "statement": "x", "supplied_by": by,
+                        "date": "2026-01-01"});
+    refuse(
+        "request",
+        "request",
+        vec![
+            ("/schema_version", json!("v0"), "schema version `v0`"),
+            ("/request_id", json!("a b"), "is not made of ASCII letters"),
+            ("/question", json!(" "), "question is empty"),
+            ("/holder", json!({"name": ""}), "the holder's name is empty"),
+            (
+                "/context_of_use/scope/dose_amount/lower",
+                json!(200.0),
+                "not a finite interval: 200 to 150",
+            ),
+            (
+                "/subject/models/0/role",
+                json!("simulation_truth"),
+                "role `assessed`, not 0",
+            ),
+            (
+                "/subject/data/0/role",
+                json!("simulated"),
+                "names its development data",
+            ),
+            (
+                "/subject/models/0/semantic_hash",
+                json!("xyz"),
+                "model `final`",
+            ),
+            // 2100 is no leap year, 2000 was.
+            (
+                "/cited_material",
+                cited("2100-02-29"),
+                "is not a YYYY-MM-DD date",
+            ),
+            (
+                "/cited_material",
+                cited("2026-04-31"),
+                "is not a YYYY-MM-DD date",
+            ),
+            (
+                "/holder_statements",
+                json!([stated, stated]),
+                "submission is stated twice",
+            ),
+        ],
+    );
+    let mut case = Case::new("leap");
+    case.request["cited_material"] = cited("2000-02-29");
+    // A framework names no product model, and a use of it says what that leaves open.
+    case.request["mmf_type"] = json!("framework");
+    case.assessment["candidate_uses"] = json!([{"id": "u", "statement": "A use.",
+        "scope": {"population": "adults"}}]);
+    let result = case.assess();
+    assert!(result.applicability[0]
+        .message
+        .contains("a product model built with it needs its own assessment"));
+    assert!(result.gaps.iter().any(|g| g.about == "product models"));
+}
+
+#[test]
+fn a_plan_that_does_not_hold_together_is_refused_by_name() {
+    let range = |lower: Value, upper: Value| {
+        json!({"kind": "range", "lower": lower, "upper": upper,
+               "measure": {"quantity": "failed_subject_fraction"}})
+    };
+    let accepts = |code: &str, why: &str| json!([{"finding": code, "rationale": why}]);
+    refuse(
+        "plan",
+        "plan",
+        vec![
+            ("/schema_version", json!("v0"), "schema version `v0`"),
+            (
+                "/declared_on",
+                json!("2026-13-01"),
+                "is not a YYYY-MM-DD date",
+            ),
+            (
+                "/declared_by",
+                json!({"name": " "}),
+                "declared_by's name is empty",
+            ),
+            ("/version", json!(0), "versions start at 1"),
+            (
+                "/revision",
+                json!({"supersedes_sha256": "3".repeat(64), "reason": "r",
+                       "results_seen": {"kind": "none"}}),
+                "version 1 supersedes no plan",
+            ),
+            ("/criteria", json!([]), "at least one criterion"),
+            (
+                "/evidence/0/reads",
+                json!(["later"]),
+                "not planned before it",
+            ),
+            (
+                "/criteria/0/evidence",
+                json!("other"),
+                "`other` is not planned",
+            ),
+            (
+                "/criteria/0/class",
+                json!("applicability"),
+                "is planned as model_estimation evidence",
+            ),
+            (
+                "/criteria/0/context",
+                json!("children"),
+                "applies to context `children`",
+            ),
+            (
+                "/criteria/0/rule",
+                range(Value::Null, Value::Null),
+                "a lower or an upper bound",
+            ),
+            (
+                "/criteria/0/rule",
+                range(json!(2.0), json!(1.0)),
+                "is above the upper",
+            ),
+            (
+                "/criteria/0/accepts",
+                accepts("other_model", "why"),
+                "cannot be accepted",
+            ),
+            (
+                "/criteria/0/accepts",
+                accepts("too_few_units", ""),
+                "rationale is empty",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn an_assessment_that_does_not_hold_together_is_refused_by_name() {
+    let assertion = |criterion: Value, verdict: Value| {
+        json!([{"id": "a", "by": {"name": "A"}, "date": "2026-03-03", "text": "t",
+                "criterion": criterion, "verdict": verdict}])
+    };
+    let held = |id: &str| json!({"item": {"kind": "supporting_file", "id": id}, "reason": "r"});
+    let fit = json!({"item": {"kind": "evidence", "id": "fit"}, "reason": "r"});
+    refuse(
+        "assessment",
+        "assessment",
+        vec![
+            ("/schema_version", json!("v0"), "schema version `v0`"),
+            (
+                "/assertions",
+                assertion(Value::Null, json!("met")),
+                "a verdict on no criterion",
+            ),
+            (
+                "/assertions",
+                assertion(json!("none"), Value::Null),
+                "names no criterion `none`",
+            ),
+            (
+                "/withheld",
+                json!([held("none")]),
+                "the packet has no such item",
+            ),
+            ("/withheld", json!([fit, fit]), "withheld twice"),
+            (
+                "/datasets",
+                json!([{"data": "other", "path": "fit/events.json"}]),
+                "pins no data `other`",
+            ),
+            (
+                "/sign_offs",
+                json!([{"by": {"name": "A"}, "date": "2026-03-04", "statement": "s",
+                        "claims_sha256": "short"}]),
+                "claims_sha256",
+            ),
+            (
+                "/supporting_files",
+                json!([{"id": "f", "path": "absent.txt", "role": "other", "description": "d"}]),
+                "supporting file `f`",
+            ),
+        ],
+    );
+    // Two people deciding one criterion decide nothing.
+    let mut case = Case::new("two-people");
+    push(
+        &mut case.plan["criteria"],
+        criterion(
+            "plausible",
+            "model_estimation",
+            "fit",
+            json!({"kind": "human_judgement", "rule": "They are plausible."}),
+        ),
+    );
+    let one = |id: &str| {
+        json!({"id": id, "by": {"name": id}, "date": "2026-03-03", "text": "t",
+               "criterion": "plausible", "verdict": "met"})
+    };
+    case.assessment["assertions"] = json!([one("a"), one("b")]);
+    let result = case.assess();
+    let open = claim(&result, "plausible");
+    assert_eq!(open.outcome, Outcome::Indeterminate);
+    assert!(open.reason.contains("2 assertions decide it"));
+}

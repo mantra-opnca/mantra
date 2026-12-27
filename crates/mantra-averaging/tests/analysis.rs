@@ -515,3 +515,353 @@ fn a_population_target_over_recorded_draws_is_the_same_at_any_thread_count() {
         high.mean
     );
 }
+
+/// The setup's events with one time-invariant covariate, `STUDY`, given to each subject.
+fn events_by_study(study: impl Fn(usize) -> f64) -> CanonicalEventDocument {
+    let mut document = serde_json::to_value(&setup().events).unwrap();
+    document["covariates"] = json!([{
+        "id": "STUDY", "value": {"type": "numeric", "unit": "1", "lower": 0.0, "upper": 9.0},
+        "missingness": {"policy": "forbidden"}
+    }]);
+    let mut subjects: Vec<String> = Vec::new();
+    let mut records = Vec::new();
+    for record in document["records"].as_array().unwrap() {
+        let id = record["subject"].as_str().unwrap().to_string();
+        if !subjects.contains(&id) {
+            let value = study(subjects.len());
+            records.push(
+                json!({"subject": id, "time": 0.0, "order": null, "source_row": 0,
+                                    "kind": "covariate_value", "covariate": "STUDY",
+                                    "value": value}),
+            );
+            subjects.push(id);
+        }
+        records.push(record.clone());
+    }
+    for (row, record) in records.iter_mut().enumerate() {
+        record["source_row"] = json!(row);
+    }
+    document["records"] = json!(records);
+    serde_json::from_value(document).unwrap()
+}
+
+/// Two bootstrap samples, each candidate refitted from its package.
+fn bootstrap(edit: &Value) -> Value {
+    let mut request = request();
+    request["weights"] =
+        json!({"method": "bootstrap_selection", "replicates": 2, "criterion": "aic"});
+    for (key, value) in edit.as_object().unwrap() {
+        request["weights"][key] = value.clone();
+    }
+    request["failures"] = json!({"max_failed_draw_fraction": 0.9});
+    request
+}
+
+#[test]
+fn a_cluster_bootstrap_draws_whole_studies_within_strata() {
+    let setup = setup();
+    // Four studies of two subjects.
+    let events = events_by_study(|i| (i / 2) as f64);
+    let by_study = json!({"unit": {"kind": "cluster", "covariate": "STUDY"},
+                          "criterion": "bic_subjects"});
+    let refits = candidates([None, None]);
+    let report = run_with(&bootstrap(&by_study), &refits, &events, None).unwrap();
+    let found = report.bootstrap.as_ref().unwrap();
+    assert_eq!((found.units, found.replicates.len()), (4, 2));
+    let mut fitted = 0;
+    for one in &found.replicates {
+        for (fit, candidate) in one.fits.iter().zip(&report.candidates) {
+            let (Some(value), Some(objective)) = (fit.criterion, fit.objective) else {
+                continue;
+            };
+            // Every sample is four studies of two subjects: eight, whichever were drawn.
+            let k = candidate.estimated_coordinates.len() as f64;
+            let expected = 2.0 * objective + k * mantra_types::math::ln(8.0);
+            assert!((value - expected).abs() < 1e-9 * expected.abs());
+            fitted += 1;
+        }
+    }
+    assert!(fitted > 0, "{found:?}");
+
+    let refused = |edit: Value, events: &CanonicalEventDocument| {
+        run_with(&bootstrap(&edit), &refits, events, None)
+            .unwrap_err()
+            .to_string()
+    };
+    let one = events_by_study(|_| 1.0);
+    assert!(refused(by_study.clone(), &one).contains("at least two sampling units"));
+    assert!(refused(by_study, &setup.events).contains("has no value of `STUDY`"));
+}
+
+#[test]
+fn a_replicate_without_a_fit_stays_in_the_denominator() {
+    let setup = setup();
+    // The second candidate never converges in one iteration.
+    let mut request = bootstrap(&json!({}));
+    request["candidates"][1]["refit"] = json!({"max_iterations": 1});
+    let fits = || candidates([Some(setup.fits[0].clone()), None]);
+    let report = run_with(&request, &fits(), &setup.events, None).unwrap();
+    assert_eq!(report.status, ReportStatus::Incomplete);
+    let found = report.bootstrap.as_ref().unwrap();
+    assert_eq!(
+        (found.replicates_requested, found.replicates_with_values),
+        (2, 0)
+    );
+    for one in &found.replicates {
+        assert!(one
+            .failure
+            .as_ref()
+            .unwrap()
+            .contains("no converged fit of"));
+        assert!(!one.fits[1].converged && one.selected.is_none());
+    }
+    assert!(report.unqualified_because[0].contains("2 of 2 replicates have no value"));
+
+    // Declared, the selection is among the fits that converged, and the record names the other.
+    request["weights"]["failed_fit"] = json!("select_among_converged");
+    let report = run_with(&request, &fits(), &setup.events, None).unwrap();
+    let found = report.bootstrap.as_ref().unwrap();
+    assert!(found.replicates_with_values > 0, "{found:?}");
+    for one in found.replicates.iter().filter(|r| r.failure.is_none()) {
+        assert_eq!(one.selected.as_deref(), Some("iiv-ka"));
+        assert_eq!(one.fits[1].criterion, None);
+    }
+
+    request["candidates"][0]["refit"] = json!({"max_iterations": 1});
+    let packages = candidates([None, None]);
+    let report = run_with(&request, &packages, &setup.events, None).unwrap();
+    for one in &report.bootstrap.unwrap().replicates {
+        assert_eq!(one.failure.as_deref(), Some("no candidate converged"));
+    }
+
+    // A model that cannot answer the target cannot be selected, so nothing is refitted.
+    request["target"]["endpoint"] = json!("CONC");
+    let report = run_with(&request, &packages, &setup.events, None).unwrap();
+    assert!(report.bootstrap.is_none() && report.combined.is_none());
+    assert!(report.unqualified_because[0].contains("cannot be part of the selection"));
+}
+
+#[test]
+fn an_aic_pool_with_a_failure_has_no_weights_until_survivors_are_declared() {
+    let setup = setup();
+    let population = mantra_data::compile_event_document(&setup.events).unwrap();
+    let stopped = FitSpec {
+        max_iterations: 1,
+        ..FitSpec::default()
+    };
+    let policy = RuntimePolicy::default();
+    let short = fit_model(&setup.packages[1], &stopped, &population, &policy, None)
+        .unwrap()
+        .result;
+    let candidates = candidates([Some(setup.fits[0].clone()), Some(short)]);
+    let mut request = request();
+    let report = run_with(&request, &candidates, &setup.events, None).unwrap();
+    assert_eq!(report.status, ReportStatus::Incomplete);
+    request["failures"] = json!({"failed_candidate": "exploratory_survivors"});
+    let report = run_with(&request, &candidates, &setup.events, None).unwrap();
+    assert_eq!(report.status, ReportStatus::ExploratorySurvivors);
+    assert_eq!(report.combined.as_ref().unwrap().weights, [1.0, 0.0]);
+    assert!(!report.qualified);
+
+    // Recorded uncertainty is asked for and this fit has none.
+    let mut recorded = self::request();
+    recorded["parameter_uncertainty"] = json!({"kind": "recorded"});
+    let report = run(&recorded);
+    assert_eq!(report.status, ReportStatus::Incomplete);
+    assert!(report
+        .candidates
+        .iter()
+        .all(|c| !c.ineligible_because.is_empty()));
+}
+
+/// Every statistic and contrast against the virtual subjects' own values, which a mean and a
+/// linear kernel give: exposure is proportional to the dose.
+#[test]
+fn statistics_and_contrasts_are_of_the_same_virtual_subjects() {
+    use mantra_averaging::request::TargetSpec;
+    use mantra_averaging::target::{scenario_events, DrawAnswer, Target};
+
+    let setup = setup();
+    let population = mantra_data::compile_event_document(&setup.events).unwrap();
+    let mut package = setup.packages[0].clone();
+    package.scientific_model = setup.fits[0].model().clone();
+    let plan = mantra_fit::compile_with_held(&package, None, &population).unwrap();
+    let answer = |edit: Value| -> DrawAnswer {
+        let mut document = request();
+        document["target"]["population"] = json!({"kind": "population", "virtual_subjects": 9});
+        for (key, value) in edit.as_object().unwrap() {
+            document["target"][key] = value.clone();
+        }
+        let parsed: ModelAveragingRequest = serde_json::from_value(document).unwrap();
+        let TargetSpec::DerivedMetric(spec) = &parsed.target else {
+            panic!("a metric target");
+        };
+        let target = Target::new(spec, &setup.events).unwrap();
+        target.answer(&plan, "iiv-ka", 11, 0, &RuntimePolicy::default())
+    };
+    let base = answer(json!({}));
+    let subjects = &base.subjects[2];
+    assert_eq!(subjects.len(), 9);
+    let value = |answer: &DrawAnswer, s: usize| *answer.statistics[s].as_ref().unwrap();
+    assert!((value(&base, 2) - subjects.iter().sum::<f64>() / 9.0).abs() < 1e-12);
+    let mut sorted = subjects.clone();
+    sorted.sort_by(f64::total_cmp);
+
+    let geometric = answer(json!({"statistic": {"kind": "geometric_mean"}}));
+    let product: f64 = subjects.iter().product();
+    assert!((value(&geometric, 2).powi(9) / product - 1.0).abs() < 1e-12);
+    // No exposure without a dose, and no logarithm of it.
+    assert!(geometric.statistics[0]
+        .as_ref()
+        .unwrap_err()
+        .contains("no logarithm"));
+    // Type 7 of nine values at 0.25 is the third.
+    let quarter = answer(json!({"statistic": {"kind": "quantile", "probability": 0.25}}));
+    assert_eq!(value(&quarter, 2), sorted[2]);
+    for (direction, share) in [("at_least", 6.0 / 9.0), ("at_most", 4.0 / 9.0)] {
+        let fraction = answer(json!({"statistic": {
+            "kind": "fraction", "threshold": sorted[3], "direction": direction
+        }}));
+        assert_eq!(value(&fraction, 2), share);
+    }
+    let ratio = answer(json!({"contrast": {"reference": "low", "kind": "ratio"}}));
+    assert!(ratio.subjects[2].iter().all(|r| (r - 4.0).abs() < 1e-6));
+    let difference = answer(json!({"contrast": {"reference": "low", "kind": "difference"}}));
+    for (found, high) in difference.subjects[2].iter().zip(subjects) {
+        assert!((found - 0.75 * high).abs() < 1e-6 * high);
+    }
+    // A ratio over no exposure has no value, and says whose.
+    let none = answer(json!({"contrast": {"reference": "placebo", "kind": "ratio"}}));
+    let reason = none.statistics[2].as_ref().unwrap_err();
+    assert!(
+        reason.contains("virtual subject 0") && reason.contains("not finite"),
+        "{reason}"
+    );
+
+    // What a scenario cannot set in its template is refused.
+    let studies = events_by_study(|_| 1.0);
+    let scenario = |edit: Value| serde_json::from_value(edit).unwrap();
+    let set = json!({"id": "x", "value": 1.0, "covariates": {"STUDY": 3.0}});
+    scenario_events(&studies, &scenario(set.clone())).unwrap();
+    let error = scenario_events(&setup.events, &scenario(set)).unwrap_err();
+    assert!(error.to_string().contains("given for 0 of the template's"));
+    let mut undosed = setup.events.clone();
+    undosed
+        .records
+        .retain(|record| !matches!(record.event, EventKind::Dose { .. }));
+    let dosed = json!({"id": "x", "value": 1.0, "dose": 5.0});
+    let error = scenario_events(&undosed, &scenario(dosed)).unwrap_err();
+    assert!(error.to_string().contains("no dose record to set"));
+}
+
+/// Total exposure is the dose over each virtual subject's own clearance, so its log variance is
+/// the sum of every tier's variance on clearance. A tier left out, or drawn once for everybody,
+/// gives another number.
+#[test]
+fn every_tier_of_the_random_effects_reaches_the_target() {
+    use mantra_averaging::request::TargetSpec;
+    use mantra_averaging::target::Target;
+
+    let mut events = setup().events.clone();
+    let first = events.records[0].subject.clone();
+    events.records.retain(|record| record.subject == first);
+    let population = mantra_data::compile_event_document(&events).unwrap();
+    for (path, route, variance) in [
+        (
+            "first_order_gaussian/fixtures/oral_occasion_cl.model.json",
+            "extravascular",
+            0.09 + 0.09,
+        ),
+        (
+            "nested_random_effects/fixtures/one_compartment_period_recovery.model.json",
+            "iv",
+            0.04 + 0.01 + 0.01,
+        ),
+    ] {
+        let bytes = std::fs::read(format!("{FIXTURES}/../../{path}")).unwrap();
+        let package = load_model_package(&bytes).unwrap().package;
+        let plan = mantra_fit::compile_with_held(&package, None, &population).unwrap();
+        let clearance = &package.scientific_model.parameters;
+        let clearance = clearance.iter().find(|p| p.id.0 == "CL").unwrap().value;
+        let mut document = request();
+        document["target"]["trajectory"]["window"]["end"] = json!(400.0);
+        document["target"]["scenarios"] = json!([{"id": "x", "value": 1.0, "dose": 100.0}]);
+        let mut events = events.clone();
+        if route == "iv" {
+            for record in &mut events.records {
+                if let EventKind::Dose { administration, .. } = &mut record.event {
+                    *administration = mantra_types::DoseAdministration::Iv;
+                }
+            }
+        }
+        let answer = |population: Value| {
+            let mut document = document.clone();
+            document["target"]["population"] = population;
+            let parsed: ModelAveragingRequest = serde_json::from_value(document).unwrap();
+            let TargetSpec::DerivedMetric(spec) = &parsed.target else {
+                panic!("a metric target");
+            };
+            let target = Target::new(spec, &events).unwrap();
+            assert_eq!(target.outputs(), 1);
+            target.answer(&plan, "tiers", 11, 0, &RuntimePolicy::default())
+        };
+        let typical = answer(json!({"kind": "typical"}));
+        let expected = 100.0 / clearance;
+        let found = *typical.statistics[0].as_ref().unwrap();
+        assert!((found / expected - 1.0).abs() < 1e-3, "{found} {expected}");
+
+        let drawn = answer(json!({"kind": "population", "virtual_subjects": 4000}));
+        let logs: Vec<f64> = drawn.subjects[0]
+            .iter()
+            .map(|v| mantra_types::math::ln(*v))
+            .collect();
+        let mean = logs.iter().sum::<f64>() / logs.len() as f64;
+        let spread = logs.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (logs.len() - 1) as f64;
+        // The standard error of a variance over 4000 draws is 2.2% of it.
+        assert!(
+            (spread / variance - 1.0).abs() < 0.08,
+            "{path}: {spread} against {variance}"
+        );
+    }
+}
+
+#[test]
+fn a_unit_is_compared_and_declared_weights_take_other_records() {
+    let setup = setup();
+    // A unit is compared, never converted; a model that declares none is taken on trust and says so.
+    let trusted = run(&request());
+    assert!(trusted.candidates[0].notes[0].contains("taken on trust"));
+    let mut document = serde_json::to_value(&setup.packages[0]).unwrap();
+    document["scientific_model"]["endpoints"][0]["unit"] = json!({"symbol": "ng/mL"});
+    let package: ModelPackage = serde_json::from_value(document).unwrap();
+    let population = mantra_data::compile_event_document(&setup.events).unwrap();
+    let plan = mantra_fit::compile_with_held(&setup.packages[0], None, &population).unwrap();
+    let parsed: ModelAveragingRequest = serde_json::from_value(request()).unwrap();
+    let mantra_averaging::request::TargetSpec::DerivedMetric(spec) = &parsed.target else {
+        panic!("a metric target");
+    };
+    let target = mantra_averaging::target::Target::new(spec, &setup.events).unwrap();
+    let error = target.check(&package, &plan).unwrap_err().to_string();
+    assert!(error.contains("is in `ng/mL`, not `mg/L`"), "{error}");
+
+    // Declared weights take a model fitted to records of its own, which a criterion refuses.
+    let mut other = setup.events.clone();
+    for record in &mut other.records {
+        if let EventKind::Observation { value, .. } = &mut record.event {
+            *value *= 1.1;
+        }
+    }
+    let mut fixed = request();
+    fixed["candidates"][1]["events"] = json!({"path": "own"});
+    fixed["weights"] = json!({
+        "method": "fixed", "source": "test", "rationale": "two studies",
+        "weights": {"iiv-ka": 0.5, "fixed-ka": 0.5}
+    });
+    let mut own = candidates(setup.fits.clone().map(Some));
+    own[1].events = Some(other);
+    let report = run_with(&fixed, &own, &setup.events, None).unwrap();
+    assert_eq!(report.status, ReportStatus::Complete, "{report:#?}");
+
+    let error = run_with(&fixed, &own[..1], &setup.events, None).unwrap_err();
+    assert!(error.to_string().contains("one set of files"));
+}
