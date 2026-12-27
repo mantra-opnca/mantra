@@ -181,6 +181,14 @@ pub enum ComplexityRule {
     /// discrepancy principle. Every fitted row needs a `teacher_sd`. Where no support of the path
     /// is that close, the closest is chosen and the report says the rule was not met.
     TeacherDiscrepancy { factor: f64 },
+    /// `teacher_discrepancy`, and close to the teacher where the inputs vary apart (issue #378):
+    /// the support, fitted on the subjects' rows, must also have a mean squared residual at the
+    /// samples' design points of at most `design_factor` times their mean teacher variance. Only
+    /// design points inside every numeric input's fitted range are read; one outside is counted
+    /// and never scored. The two scores are reported apart and no design point is fitted, so the
+    /// request's `rows` must be `observed`. Where no support meets both, the one whose worse
+    /// score, as a multiple of its limit, is smallest is chosen and the rule was not met.
+    TeacherDiscrepancyAtDesign { factor: f64, design_factor: f64 },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -430,6 +438,27 @@ impl ProposalRequest {
                 return Err(invalid(
                     "the teacher_discrepancy rule needs a positive factor".into(),
                 ))
+            }
+            ComplexityRule::TeacherDiscrepancyAtDesign {
+                factor,
+                design_factor,
+            } => {
+                if !(factor.is_finite()
+                    && factor > 0.0
+                    && design_factor.is_finite()
+                    && design_factor > 0.0)
+                {
+                    return Err(invalid(
+                        "the teacher_discrepancy_at_design rule needs a positive factor and a positive design_factor"
+                            .into(),
+                    ));
+                }
+                if self.rows != RowSelection::Observed {
+                    return Err(invalid(
+                        "the teacher_discrepancy_at_design rule scores design points a support was not fitted on; declare rows: observed"
+                            .into(),
+                    ));
+                }
             }
             _ => {}
         }

@@ -751,9 +751,125 @@ fn the_discrepancy_rule_takes_the_smallest_support_within_the_teachers_uncertain
     samples.rows[3].teacher_sd = None;
     let refusal = propose(&samples, &req, None).unwrap_err().to_string();
     assert!(
-        refusal.contains("needs a teacher_sd on every fitted row"),
+        refusal.contains("need a teacher_sd on every fitted row"),
         "{refusal}"
     );
+}
+
+/// Weight and renal function move together in the subjects, so a support that loads one input's
+/// effect onto the other is level with the true one on their rows; the design points, where the
+/// inputs vary apart, tell the two apart (issue #378).
+#[test]
+fn the_design_rule_refuses_a_support_that_trades_one_input_for_the_other() {
+    let mut stream = Stream(83);
+    let truth = |crcl: f64| 0.6 * ln(crcl / 80.0);
+    let mut rows: Vec<SampleRow> = (0..150)
+        .map(|i| {
+            let crcl = 40.0 + 80.0 * stream.uniform();
+            // The weight is the renal function's own logarithm but for a small spread.
+            let wt = 70.0 * (crcl / 80.0) * (1.0 + 0.04 * (stream.uniform() - 0.5));
+            let mut r = row(i, &[wt, crcl], truth(crcl));
+            r.teacher_sd = Some(0.02);
+            r
+        })
+        .collect();
+    let point = |index: usize, wt: f64, crcl: f64| {
+        let mut r = row(0, &[wt, crcl], truth(crcl));
+        r.unit = format!("design:{index}");
+        r.context = RowContext::DesignPoint { index };
+        r.teacher_sd = Some(0.03);
+        r
+    };
+    for (index, (wt, crcl)) in [
+        (70.0, 50.0),
+        (70.0, 110.0),
+        (45.0, 80.0),
+        (100.0, 80.0),
+        // Outside the fitted weights: never scored, whatever the teacher says there.
+        (300.0, 80.0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        rows.push(point(index, wt, crcl));
+    }
+    // A teacher that is absurd outside the range must not move the choice.
+    rows.last_mut().unwrap().output = Output::Value { value: 50.0 };
+    let samples = samples_of(vec![numeric("WT"), numeric("CRCL")], rows);
+    // The solver visits weight's logarithm alone first: the library offers it, and the true term.
+    let library = vec![
+        library_input("WT", 70.0, 30.0, vec![TermSpec::Log]),
+        library_input("CRCL", 80.0, 40.0, vec![TermSpec::Log]),
+    ];
+    let mut req = request(library, vec![lasso()]);
+    req.library.collinearity = 1.0;
+    req.complexity = ComplexityRule::TeacherDiscrepancy { factor: 1.0 };
+    let rows_only = propose(&samples, &req, None).unwrap();
+    assert!(rows_only.design_score.is_none());
+    assert!(rows_only.solvers[0]
+        .path
+        .iter()
+        .all(|p| p.design_criterion.is_none()));
+
+    req.complexity = ComplexityRule::TeacherDiscrepancyAtDesign {
+        factor: 1.0,
+        design_factor: 1.0,
+    };
+    let both = propose(&samples, &req, None).unwrap();
+    let score = both.design_score.as_ref().unwrap();
+    assert_eq!((score.points, score.outside_range), (4, 1));
+    assert!((score.mean_teacher_variance - 0.0009).abs() < 1e-12);
+    let solver = &both.solvers[0];
+    assert!(solver.rule_met && solver.selected.contains(&"CRCL:log".to_string()));
+    // Every entry's two scores are its own: the subjects' rows score as they do under the other
+    // rule, and an entry is admitted only where both hold.
+    for (a, b) in solver.path.iter().zip(&rows_only.solvers[0].path) {
+        assert_eq!(a.criterion, b.criterion);
+        if let (Some(rows), Some(design)) = (a.criterion, a.design_criterion) {
+            assert_eq!(a.admissible, rows <= 0.0004 && design <= 0.0009);
+        }
+    }
+
+    // Offered weight alone, the rows still accept it and the design points do not.
+    req.library.inputs.pop();
+    let wrong = propose(&samples, &req, None).unwrap();
+    let solver = &wrong.solvers[0];
+    assert!(!solver.rule_met);
+    let entry = &solver.path[solver.chosen];
+    assert!(entry.criterion.unwrap() <= 0.0004, "{entry:?}");
+    assert!(entry.design_criterion.unwrap() > 0.009, "{entry:?}");
+    req.complexity = ComplexityRule::TeacherDiscrepancy { factor: 1.0 };
+    assert!(propose(&samples, &req, None).unwrap().solvers[0].rule_met);
+}
+
+#[test]
+fn the_design_rule_refuses_samples_it_cannot_score() {
+    let mut samples = two_inputs(60, 59, |wt, _| 0.75 * ln(wt / 70.0));
+    for r in &mut samples.rows {
+        r.teacher_sd = Some(0.1);
+    }
+    let mut req = request(standard_library(), vec![stlsq()]);
+    req.complexity = ComplexityRule::TeacherDiscrepancyAtDesign {
+        factor: 1.0,
+        design_factor: 1.0,
+    };
+    let refusal = |samples: &EffectSamples, req: &ProposalRequest| {
+        propose(samples, req, None).unwrap_err().to_string()
+    };
+    assert!(refusal(&samples, &req).contains("the samples have none"));
+    let mut point = row(0, &[70.0, 80.0], 0.0);
+    point.unit = "design:0".into();
+    point.context = RowContext::DesignPoint { index: 0 };
+    samples.rows.push(point);
+    assert!(refusal(&samples, &req).contains("design:0 has none"));
+    req.rows = RowSelection::All;
+    assert!(refusal(&samples, &req).contains("declare rows: observed"));
+    req.rows = RowSelection::Observed;
+    req.complexity = ComplexityRule::TeacherDiscrepancyAtDesign {
+        factor: 1.0,
+        design_factor: 0.0,
+    };
+    assert!(refusal(&samples, &req).contains("positive design_factor"));
 }
 
 /// A support whose columns are nearly collinear keeps the digits its columns determine: the

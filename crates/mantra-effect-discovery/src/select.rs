@@ -17,6 +17,9 @@ pub struct PathEntry {
     pub failure: Option<String>,
     /// The rule's criterion: the held-out weighted mean squared error, or the BIC.
     pub criterion: Option<f64>,
+    /// `teacher_discrepancy_at_design`: the mean squared residual at the design points, which
+    /// were not fitted.
+    pub design_criterion: Option<f64>,
     /// `one_se`: the standard error of the paired difference from the path's minimum.
     pub standard_error: Option<f64>,
     /// Whether the rule admits the entry (within one standard error; every scored entry under
@@ -34,6 +37,17 @@ pub struct Selection {
     pub rule_met: bool,
 }
 
+/// The design points `teacher_discrepancy_at_design` scores a support at: the same ones for the
+/// full rows and every resample.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DesignPoints {
+    /// Every term's value, per point.
+    pub values: Vec<Vec<f64>>,
+    pub y: Vec<f64>,
+    /// The points' mean teacher variance.
+    pub teacher_variance: f64,
+}
+
 /// What a selection reads besides the rows.
 #[derive(Debug, Clone, Copy)]
 pub struct Rules<'a> {
@@ -43,6 +57,8 @@ pub struct Rules<'a> {
     pub settings: &'a [f64],
     pub column_scale: ColumnScale,
     pub complexity: ComplexityRule,
+    /// Given exactly where the rule reads design points.
+    pub design: Option<&'a DesignPoints>,
 }
 
 /// A path entry before the rule reads it: its setting and its support or failure.
@@ -106,6 +122,7 @@ pub fn select(
             support: support.as_ref().ok().cloned(),
             failure: support.as_ref().err().cloned(),
             criterion: None,
+            design_criterion: None,
             standard_error: None,
             admissible: false,
         })
@@ -118,6 +135,8 @@ pub fn select(
             }
         }
     }
+    // Per entry, its worse score as a multiple of its limit: `teacher_discrepancy_at_design`.
+    let mut worst = vec![f64::INFINITY; entries.len()];
     match rules.complexity {
         ComplexityRule::Bic => {
             let n = rows.len() as f64;
@@ -134,7 +153,17 @@ pub fn select(
                 entry.admissible = true;
             }
         }
-        ComplexityRule::TeacherDiscrepancy { factor } => {
+        ComplexityRule::TeacherDiscrepancy { factor }
+        | ComplexityRule::TeacherDiscrepancyAtDesign { factor, .. } => {
+            let design = match rules.complexity {
+                ComplexityRule::TeacherDiscrepancyAtDesign { design_factor, .. } => Some((
+                    rules.design.ok_or(
+                        "the teacher_discrepancy_at_design rule was given no design point",
+                    )?,
+                    design_factor,
+                )),
+                _ => None,
+            };
             let total: f64 = rows.iter().map(|&i| reg.weights[i]).sum();
             let variance: f64 = rows
                 .iter()
@@ -143,10 +172,10 @@ pub fn select(
                 / total;
             if !variance.is_finite() {
                 return Err(
-                    "the teacher_discrepancy rule needs a teacher_sd on every fitted row".into(),
+                    "the teacher-discrepancy rules need a teacher_sd on every fitted row".into(),
                 );
             }
-            for entry in &mut entries {
+            for (entry, worst) in entries.iter_mut().zip(&mut worst) {
                 if entry.failure.is_some() {
                     continue;
                 }
@@ -155,6 +184,19 @@ pub fn select(
                 let discrepancy = fit.weighted_rss / total;
                 entry.criterion = Some(discrepancy);
                 entry.admissible = discrepancy <= factor * variance;
+                if let Some((points, design_factor)) = design {
+                    let at_design = points
+                        .values
+                        .iter()
+                        .zip(&points.y)
+                        .map(|(values, y)| (y - fit.predict(|c| values[c])).powi(2))
+                        .sum::<f64>()
+                        / points.y.len() as f64;
+                    let limit = design_factor * points.teacher_variance;
+                    entry.design_criterion = Some(at_design);
+                    entry.admissible &= at_design <= limit;
+                    *worst = (discrepancy / (factor * variance)).max(at_design / limit);
+                }
             }
         }
         ComplexityRule::OneSe { folds: k, seed } => {
@@ -251,7 +293,11 @@ pub fn select(
     let eligible = |e: usize| {
         entries[e].admissible
             || (!rule_met
-                && matches!(rules.complexity, ComplexityRule::TeacherDiscrepancy { .. })
+                && matches!(
+                    rules.complexity,
+                    ComplexityRule::TeacherDiscrepancy { .. }
+                        | ComplexityRule::TeacherDiscrepancyAtDesign { .. }
+                )
                 && entries[e].criterion.is_some())
     };
     let chosen = (0..entries.len())
@@ -263,8 +309,13 @@ pub fn select(
                 ComplexityRule::TeacherDiscrepancy { .. } if !rule_met => {
                     criterion(a).total_cmp(&criterion(b))
                 }
+                ComplexityRule::TeacherDiscrepancyAtDesign { .. } if !rule_met => {
+                    worst[a].total_cmp(&worst[b])
+                }
                 // The smallest admissible support, then the better criterion.
-                ComplexityRule::OneSe { .. } | ComplexityRule::TeacherDiscrepancy { .. } => size(a)
+                ComplexityRule::OneSe { .. }
+                | ComplexityRule::TeacherDiscrepancy { .. }
+                | ComplexityRule::TeacherDiscrepancyAtDesign { .. } => size(a)
                     .cmp(&size(b))
                     .then(criterion(a).total_cmp(&criterion(b))),
                 ComplexityRule::Bic => criterion(a)

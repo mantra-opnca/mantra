@@ -244,6 +244,30 @@
             "factor"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`teacher_discrepancy`, and close to the teacher where the inputs vary apart (issue #378):\nthe support, fitted on the subjects' rows, must also have a mean squared residual at the\nsamples' design points of at most `design_factor` times their mean teacher variance. Only\ndesign points inside every numeric input's fitted range are read; one outside is counted\nand never scored. The two scores are reported apart and no design point is fitted, so the\nrequest's `rows` must be `observed`. Where no support meets both, the one whose worse\nscore, as a multiple of its limit, is smallest is chosen and the rule was not met.",
+          "properties": {
+            "design_factor": {
+              "format": "double",
+              "type": "number"
+            },
+            "factor": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "teacher_discrepancy_at_design",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "factor",
+            "design_factor"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -328,6 +352,35 @@
           "type": "object"
         }
       ]
+    },
+    "DesignScore": {
+      "additionalProperties": false,
+      "description": "What `teacher_discrepancy_at_design` read.",
+      "properties": {
+        "mean_teacher_variance": {
+          "description": "The scored points' mean teacher variance, which `design_factor` multiplies.",
+          "format": "double",
+          "type": "number"
+        },
+        "outside_range": {
+          "description": "Design points outside it, which no support is scored at.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "points": {
+          "description": "Design points inside every numeric input's fitted range, each scored once.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "points",
+        "outside_range",
+        "mean_teacher_variance"
+      ],
+      "type": "object"
     },
     "DoseAnchorBasis": {
       "description": "Which instant of a dose is its anchor.",
@@ -2748,6 +2801,14 @@
             "null"
           ]
         },
+        "design_criterion": {
+          "description": "`teacher_discrepancy_at_design`: the mean squared residual at the design points scored,\napart from the subjects' rows.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "failure": {
           "type": [
             "string",
@@ -3987,6 +4048,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "design_score": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DesignScore"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The design points the complexity rule scored; none where the rule reads none."
+    },
     "input_ranges": {
       "description": "Each numeric input's range over the fitted rows.",
       "items": {

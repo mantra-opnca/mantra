@@ -20,6 +20,7 @@ out Laplace term. Nothing here gates the study's decision; the report says what 
     sindy_effect_propofol.py ROOT --mode smoke|full
 """
 import argparse
+import contextlib
 import csv
 import hashlib
 import io
@@ -35,7 +36,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_provenance  # noqa: E402
 from evidence_tier import add_mode_argument, report_path  # noqa: E402
 from sindy_effect_common import (  # noqa: E402
-    LAYER, REFIT_REQUEST_SCHEMA, ROOT, RULES, SAMPLE_REQUEST_SCHEMA, class_support, library_input,
+    LAYER, REFIT_REQUEST_SCHEMA, ROOT, RULES, SAMPLE_REQUEST_SCHEMA, class_support, count_fit,
+    count_refit, fit_counts, library_input,
     numeric_input, proposal_request, read_json, run, standard_terms, term, write_json)
 
 REPOSITORY = "wahlquisty/learning-pharmacometric-covariate-structures"
@@ -242,7 +244,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
     add_mode_argument(parser)
+    parser.add_argument("--work", type=Path, help="keep every document in this directory and write "
+                        "the report there: another study's input, never this one's evidence")
+    parser.add_argument("--arms", nargs="+", default=[a[0] for a in ARMS],
+                        choices=[a[0] for a in ARMS])
     args = parser.parse_args()
+    if args.work is None and len(args.arms) != len(ARMS):
+        parser.error("--arms leaves arms out, so it needs --work")
+    arms = [a for a in ARMS if a[0] in args.arms]
     settings = SETTINGS[args.mode]
     rows = fetch()
     ids = sorted({r["ID"] for r in rows}, key=int)
@@ -252,15 +261,16 @@ def main():
               "source": {"repository": REPOSITORY, "commit": COMMIT, "file": DATA, "sha256": SHA256,
                          "licence": "MIT", "subjects_in_file": len(ids)},
               "settings": settings, "status": "completed", "failure": None, "seconds": {},
-              "fits": {"planned": 0, "failed": 0, "unconverged": 0}}
+              "fits": fit_counts()}
 
-    def count(fitted):
-        report["fits"]["planned"] += 1
-        report["fits"]["failed"] += fitted is None
-        report["fits"]["unconverged"] += fitted is not None and not fitted["converged"]
+    def count(fitted, stage):
+        count_fit(report["fits"], stage, fitted is None,
+                  fitted is not None and not fitted["converged"])
 
     np.seterr(all="ignore")
-    with tempfile.TemporaryDirectory(prefix="sindy_effect_propofol_") as scratch:
+    keep = contextlib.nullcontext(args.work) if args.work else tempfile.TemporaryDirectory(
+        prefix="sindy_effect_propofol_")
+    with keep as scratch:
         work = Path(scratch)
         document = events(rows, chosen)
         write_json(work / "events.json", document)
@@ -277,10 +287,10 @@ def main():
         spline_teacher(model, covariates)
         started = time.perf_counter()
         teacher, _, error = fit(model, work / "events.json", work / "teacher.fit.json", settings)
-        count(teacher)
+        count(teacher, "teacher_full")
         if teacher is None:
             report.update(status="failed", failure=f"teacher fit: {error}")
-            return finish(report, args.mode)
+            return finish(report, args.mode, args.work)
         folds = settings["folds"]
         run(["propose-effect", "folds", work / "events.json", "--folds", folds, "--seed", 2272,
              "--output-dir", work / "folds", "--output", work / "folds.json"])
@@ -288,7 +298,7 @@ def main():
         for k in range(folds):
             fitted, _, _ = fit(model, work / "folds" / f"fold_{k}.train.events.json",
                                work / "folds" / f"fit_{k}.json", settings)
-            count(fitted)
+            count(fitted, "teacher_fold")
             if fitted is not None:
                 flags += ["--fold-fit", f"{k}={work / 'folds' / f'fit_{k}.json'}"]
         report["seconds"]["teacher_fits"] = round(time.perf_counter() - started, 1)
@@ -332,7 +342,7 @@ def main():
                          "--threads", settings["threads"], "--output", work / "samples.json"])
         if result.returncode != 0:
             report.update(status="failed", failure=f"sample: {result.stderr.strip()[-300:]}")
-            return finish(report, args.mode)
+            return finish(report, args.mode, args.work)
         samples = read_json(work / "samples.json")
         design = [r["output"].get("value") for r in samples["rows"] if r["context"]["kind"] == "design_point"]
         report["teacher"]["curves"] = {
@@ -357,7 +367,7 @@ def main():
         report["arms"], report["entries"] = {}, []
         report["seconds"]["refit"] = 0.0
         proposed = {}
-        for position, (arm, library, shape) in enumerate(ARMS):
+        for position, (arm, library, shape) in enumerate(arms):
             if library not in proposed:
                 found = {}
                 for rule in RULES:
@@ -371,7 +381,7 @@ def main():
                     if result.returncode != 0:
                         report.update(status="failed",
                                       failure=f"propose ({library}, {rule}): {result.stderr.strip()[-300:]}")
-                        return finish(report, args.mode)
+                        return finish(report, args.mode, args.work)
                     found[rule] = [
                         {"solver": s["solver"], "selected": s["selected"], "rule_met": s["rule_met"],
                          "selected_class_support_frequency": s["stability"]["selected_class_support_frequency"],
@@ -403,15 +413,11 @@ def main():
             report["seconds"]["refit"] = round(report["seconds"]["refit"] + time.perf_counter() - started, 1)
             if result.returncode != 0:
                 report.update(status="failed", failure=f"refit ({arm}): {result.stderr.strip()[-300:]}")
-                return finish(report, args.mode)
+                return finish(report, args.mode, args.work)
             for entry in read_json(work / f"refits.{arm}.json")["entries"]:
                 held = entry["held_out"]
                 if entry["kind"] != "teacher":
-                    report["fits"]["planned"] += 1 + len(held["folds"])
-                    report["fits"]["failed"] += (entry["status"] == "failed") + sum(
-                        f["failure"] is not None for f in held["folds"])
-                    report["fits"]["unconverged"] += (entry["status"] == "unconverged") + sum(
-                        f["training_converged"] is False for f in held["folds"])
+                    count_refit(report["fits"], entry)
                 report["entries"].append({
                     "name": f"{arm}.{entry['name']}" if entry["kind"] == "proposal" else entry["name"],
                     "kind": entry["kind"],
@@ -423,12 +429,13 @@ def main():
                     "uncertainty_qualified": entry["uncertainty_qualified"],
                     "parameters": {p["id"]: p["value"] for p in entry["parameters"]
                                    if p["id"].startswith(("XI_", "B_", "A1", "C", "K_"))}})
-    return finish(report, args.mode)
+    return finish(report, args.mode, args.work)
 
 
-def finish(report, mode):
+def finish(report, mode, work=None):
     evidence_provenance.stamp(report, ROOT)
-    write_json(report_path(LAYER / "reports", "propofol", mode), report)
+    write_json(work / "report.json" if work else report_path(LAYER / "reports", "propofol", mode),
+               report)
     print(f"propofol: {report['status']} {report['failure'] or ''}")
 
 

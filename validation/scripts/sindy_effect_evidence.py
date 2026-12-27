@@ -33,7 +33,7 @@ import sindy_effect_population as population  # noqa: E402
 import sindy_effect_series as series  # noqa: E402
 from sindy_effect_common import (  # noqa: E402
     LAYER, ROOT, LASSO, RULES, STLSQ, analytic_samples, check_against_oracle, class_support,
-    function_error, library_input, must, numeric_input, proposal_request, proposal_values,
+    fit_counts, function_error, library_input, must, numeric_input, proposal_request, proposal_values,
     read_json, run, standard_terms, term, write_json)
 
 SEED = 227
@@ -371,7 +371,7 @@ def population_experiment(settings, work):
             except Exception as error:  # noqa: BLE001: a replicate that dies is kept, named
                 rows.append({"replicate": index, "status": "failed", "seconds": {},
                              "failure": f"{type(error).__name__}: {error}",
-                             "fits": {"planned": 0, "failed": 0, "unconverged": 0}})
+                             "fits": fit_counts()})
             rows[-1]["seconds"]["total"] = round(time.perf_counter() - started, 3)
             print(f"population {name} replicate {index}: {rows[-1]['status']} "
                   f"({rows[-1]['seconds']['total']} s)", flush=True)

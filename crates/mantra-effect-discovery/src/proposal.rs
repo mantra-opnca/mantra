@@ -6,12 +6,12 @@
 //! authoring operations.
 
 use crate::library::{CompiledLibrary, Design, TypedReference};
-use crate::request::ProposalRequest;
+use crate::request::{ComplexityRule, ProposalRequest};
 use crate::samples::{
     canonical_digest, ConstantTreatment, EffectSamples, InputDeclaration, InputKind,
     InputProvenance, InputValue, RowContext, Target, TargetChart, Teacher,
 };
-use crate::select::{bootstrap_rows, select, Rules, Selection};
+use crate::select::{bootstrap_rows, select, DesignPoints, Rules, Selection};
 use crate::solve::{fit_support, scales, settings, Regression};
 use crate::{MATURITY, METHOD_NAME, SURROGATE_NAME};
 use mantra_authoring::expression_text::{self, Declarations};
@@ -76,6 +76,10 @@ pub struct PathReport {
     pub terms: Option<Vec<String>>,
     pub failure: Option<String>,
     pub criterion: Option<f64>,
+    /// `teacher_discrepancy_at_design`: the mean squared residual at the design points scored,
+    /// apart from the subjects' rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub design_criterion: Option<f64>,
     pub standard_error: Option<f64>,
     pub admissible: bool,
 }
@@ -208,6 +212,18 @@ pub struct InputRange {
     pub maximum: f64,
 }
 
+/// What `teacher_discrepancy_at_design` read.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DesignScore {
+    /// Design points inside every numeric input's fitted range, each scored once.
+    pub points: usize,
+    /// Design points outside it, which no support is scored at.
+    pub outside_range: usize,
+    /// The scored points' mean teacher variance, which `design_factor` multiplies.
+    pub mean_teacher_variance: f64,
+}
+
 /// A retained support with no unpenalized fit on the full rows.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -234,6 +250,9 @@ pub struct EffectProposal {
     /// Each numeric input's range over the fitted rows.
     pub input_ranges: Vec<InputRange>,
     pub library: Vec<TermReport>,
+    /// The design points the complexity rule scored; none where the rule reads none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub design_score: Option<DesignScore>,
     pub solvers: Vec<SolverReport>,
     pub proposals: Vec<Proposal>,
     pub unfitted_supports: Vec<UnfittedSupport>,
@@ -599,6 +618,67 @@ pub fn propose(
     let invalid = mantra_types::MantraError::Validation;
     let scale = scales(&reg, &rows, request.column_scale).map_err(invalid)?;
 
+    // Each numeric input's fitted range, which splits the evaluation rows.
+    let mut input_ranges = Vec::new();
+    for (k, input) in samples.inputs.iter().enumerate() {
+        if !matches!(input.domain, InputKind::Numeric { .. }) {
+            continue;
+        }
+        let values = design
+            .rows
+            .iter()
+            .filter_map(|&r| match samples.rows[r].inputs[k] {
+                InputValue::Value { value } => Some(value),
+                _ => None,
+            });
+        let (minimum, maximum) = values.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
+            (lo.min(v), hi.max(v))
+        });
+        input_ranges.push((k, minimum, maximum));
+    }
+    let outside = |row: usize| {
+        input_ranges.iter().any(|&(k, lo, hi)| {
+            matches!(samples.rows[row].inputs[k], InputValue::Value { value } if value < lo || value > hi)
+        })
+    };
+
+    // The design points the rule scores: inside the fitted range only, so no extrapolated value
+    // of the teacher is evidence.
+    let design_points = match request.complexity {
+        ComplexityRule::TeacherDiscrepancyAtDesign { .. } => {
+            let inside: Vec<_> = design
+                .evaluation
+                .iter()
+                .filter(|e| !outside(e.row))
+                .collect();
+            if inside.is_empty() {
+                return Err(invalid(
+                    "the teacher_discrepancy_at_design rule needs design points inside every numeric input's fitted range, and the samples have none"
+                        .into(),
+                ));
+            }
+            let mut total = 0.0;
+            for e in &inside {
+                let row = &samples.rows[e.row];
+                let sd = row.teacher_sd.ok_or_else(|| {
+                    invalid(format!(
+                        "the teacher_discrepancy_at_design rule needs a teacher_sd at every design point, and {} has none",
+                        row.unit
+                    ))
+                })?;
+                total += sd * sd;
+            }
+            Some(DesignPoints {
+                values: inside.iter().map(|e| e.values.clone()).collect(),
+                y: inside.iter().map(|e| e.y).collect(),
+                teacher_variance: total / inside.len() as f64,
+            })
+        }
+        ComplexityRule::OneSe { .. }
+        | ComplexityRule::Bic
+        | ComplexityRule::TeacherDiscrepancy { .. } => None,
+    };
+
     let planned = request.resampling.resamples;
     let mut solver_reports = Vec::new();
     // Each candidate support with the solvers that produced it.
@@ -618,6 +698,7 @@ pub fn propose(
             settings: &grid,
             column_scale: request.column_scale,
             complexity: request.complexity,
+            design: design_points.as_ref(),
         };
         let full: Selection = select(&reg, &design.unit, &rows, &rules, 0).map_err(|why| {
             invalid(format!(
@@ -669,6 +750,7 @@ pub fn propose(
                     terms: entry.support.as_deref().map(labels),
                     failure: entry.failure.clone(),
                     criterion: entry.criterion,
+                    design_criterion: entry.design_criterion,
                     standard_error: entry.standard_error,
                     admissible: entry.admissible,
                 })
@@ -697,30 +779,6 @@ pub fn propose(
         .count()
         .max(request.resampling.max_proposals);
     candidates.truncate(keep);
-
-    // Each numeric input's fitted range, which splits the evaluation rows.
-    let mut input_ranges = Vec::new();
-    for (k, input) in samples.inputs.iter().enumerate() {
-        if !matches!(input.domain, InputKind::Numeric { .. }) {
-            continue;
-        }
-        let values = design
-            .rows
-            .iter()
-            .filter_map(|&r| match samples.rows[r].inputs[k] {
-                InputValue::Value { value } => Some(value),
-                _ => None,
-            });
-        let (minimum, maximum) = values.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
-            (lo.min(v), hi.max(v))
-        });
-        input_ranges.push((k, minimum, maximum));
-    }
-    let outside = |row: usize| {
-        input_ranges.iter().any(|&(k, lo, hi)| {
-            matches!(samples.rows[row].inputs[k], InputValue::Value { value } if value < lo || value > hi)
-        })
-    };
 
     let mut proposals = Vec::new();
     let mut unfitted_supports = Vec::new();
@@ -870,6 +928,11 @@ pub fn propose(
                 undefined_rows: design.undefined_rows[k],
             })
             .collect(),
+        design_score: design_points.as_ref().map(|points| DesignScore {
+            points: points.y.len(),
+            outside_range: design.evaluation.len() - points.y.len(),
+            mean_teacher_variance: points.teacher_variance,
+        }),
         solvers: solver_reports,
         proposals,
         unfitted_supports,

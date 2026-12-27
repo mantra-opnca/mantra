@@ -75,6 +75,30 @@
             "factor"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`teacher_discrepancy`, and close to the teacher where the inputs vary apart (issue #378):\nthe support, fitted on the subjects' rows, must also have a mean squared residual at the\nsamples' design points of at most `design_factor` times their mean teacher variance. Only\ndesign points inside every numeric input's fitted range are read; one outside is counted\nand never scored. The two scores are reported apart and no design point is fitted, so the\nrequest's `rows` must be `observed`. Where no support meets both, the one whose worse\nscore, as a multiple of its limit, is smallest is chosen and the rule was not met.",
+          "properties": {
+            "design_factor": {
+              "format": "double",
+              "type": "number"
+            },
+            "factor": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "teacher_discrepancy_at_design",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "factor",
+            "design_factor"
+          ],
+          "type": "object"
         }
       ]
     },

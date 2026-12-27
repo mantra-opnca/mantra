@@ -201,6 +201,18 @@ analysis request, never of a model.
   principle. Every fitted row needs a `teacher_sd`. Where no support of the path is that close,
   the closest is chosen and the report says the rule was not met (`rule_met: false`), which is
   what a library that does not hold the function looks like.
+- `teacher_discrepancy_at_design {factor, design_factor}` (issue #378, opt-in): the rule above,
+  and a second score. Where inputs move together in the subjects, a support can load one input's
+  effect onto the other and stay level on their rows. The support, still fitted on the subjects'
+  rows alone, must also have a mean squared residual at the samples' design points of at most
+  `design_factor` times those points' mean teacher variance. Only design points inside every
+  numeric input's fitted range are read, so no extrapolated value of the teacher counts; the
+  others are counted (`design_score.outside_range`). That range is each input's own: a point
+  inside it can still be a combination no subject has, where the teacher's larger `teacher_sd`
+  loosens the limit. The two scores are reported apart (`criterion`, `design_criterion`).
+  `rows` must be `observed`, and every scored point needs a `teacher_sd`. Where no support meets
+  both, the one whose worse score, as a multiple of its limit, is smallest is chosen and
+  `rule_met` is false. Evidence: `validation/sindy_effect_functions/DESIGN_RULE.md`.
 - `one_se`: the smallest support whose held-out squared error over resampling-unit folds is
   within one standard error of the path's minimum, the standard error that of the paired
   difference. It reads no teacher uncertainty: the teacher is taken as exact, and a support that

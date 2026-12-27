@@ -90,8 +90,14 @@ def proposal_request(inputs, *, interactions=(), heredity=None, collinearity=0.9
                     "collinearity": collinearity},
         "rows": rows, "column_scale": "per_column_sd", "weights": weights,
         "solvers": list(solvers),
-        "complexity": ({"kind": "one_se", "folds": folds, "seed": seed} if rule == "one_se"
-                       else {"kind": "teacher_discrepancy", "factor": DISCREPANCY_FACTOR}),
+        "complexity": {
+            "one_se": {"kind": "one_se", "folds": folds, "seed": seed},
+            "teacher_discrepancy": {"kind": "teacher_discrepancy", "factor": DISCREPANCY_FACTOR},
+            # Issue #378: the same factor at the design points, which no support is fitted on.
+            "teacher_discrepancy_at_design": {
+                "kind": "teacher_discrepancy_at_design", "factor": DISCREPANCY_FACTOR,
+                "design_factor": DISCREPANCY_FACTOR},
+        }[rule],
         "resampling": {"resamples": resamples, "seed": seed + 1, "retain_min_frequency": retain,
                        "max_proposals": max_proposals},
         "coefficient_prefix": prefix,
@@ -368,6 +374,31 @@ def class_support(proposal, terms):
     if terms is None or any(t not in classes for t in terms):
         return None
     return sorted({classes[t] for t in terms})
+
+
+FIT_STAGES = ("teacher_full", "teacher_fold", "refit_full", "refit_fold")
+
+
+def fit_counts():
+    """Counts of the fits behind a result, in all and apart by stage (issue #378): the teacher on
+    every subject, its cross-fitting folds, the refits on every subject and their folds."""
+    none = {"planned": 0, "failed": 0, "unconverged": 0}
+    return {**none, "by_stage": {stage: dict(none) for stage in FIT_STAGES}}
+
+
+def count_fit(counts, stage, failed, unconverged, planned=1):
+    for target in (counts, counts["by_stage"][stage]):
+        target["planned"] += planned
+        target["failed"] += int(failed)
+        target["unconverged"] += int(unconverged)
+
+
+def count_refit(counts, entry):
+    """One refit entry: its fit on every subject and its folds' training fits."""
+    held = entry["held_out"]
+    count_fit(counts, "refit_full", entry["status"] == "failed", entry["status"] == "unconverged")
+    count_fit(counts, "refit_fold", sum(f["failure"] is not None for f in held["folds"]),
+              sum(f["training_converged"] is False for f in held["folds"]), len(held["folds"]))
 
 
 def function_error(candidate, reference, floor=0.1):

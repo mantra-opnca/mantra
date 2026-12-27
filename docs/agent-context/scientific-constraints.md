@@ -182,7 +182,17 @@ small (standard errors about half the exact ones at 60% below the limit, issue #
 single-level `ExpectedBlockProductInformation` operator's, names the count
 (`censored_records_counted_as_reported`, `uncertainty_pipeline::censored_records_finding`) and is not
 qualified. The single-level default, the observed Hessian, reads the censored likelihood itself, and SIR
-weights by it. A censoring-aware expected information is #51, whose arrival removes the finding.
+weights by it. Declaring the limits (issue #51, `docs/observation-limits.md`; `observation_limits` on every
+tier's request, `mantra-fit`'s `observation_limits.rs` over `mantra-information`'s `declared_limits.rs`)
+replaces the metric by the expected information of the reported records: each record of a limited
+endpoint is a slot simulated as a value or as the event below the limit, and each block's joint reported
+history is scored by the `LaplaceContinuous` closure, in eight batches whose spread is the Monte Carlo
+error. The finding is lifted only there, and the report is then unqualified for a failed block, a mode
+search that stopped short or an error above the declared tolerance. A Monte Carlo metric with no limits
+declared simulates only the records that were censored against a limit, so it is unqualified too
+(`censoring_limits_undeclared`). A limit is never inferred from the rows, never converted, and refused
+where a record contradicts it. In a sampling design a sample's `lloq` is read by
+`laplace_expected_under_declared_limits` alone; every other search operator refuses it.
 The occasion report covers a period-level block too (Rho one more covariance tier, where it
 refused one before). `validation/group_uncertainty`, `validation/iov_uncertainty` and
 `validation/model_events/structured` are the evidence.
@@ -379,7 +389,9 @@ sparse symbolic regression, never called SINDy: no dynamics are identified.
 - `propose` reads samples and a request alone (the library has no default): the path of each solver
   (`stlsq`, `lasso` through `mantra_fit::group_lasso`), a declared complexity rule
   (`teacher_discrepancy`, the smallest support within the teacher's own uncertainty; `one_se` and
-  `bic`, which take the teacher as exact), the same selection on bootstrap resamples of the units,
+  `bic`, which take the teacher as exact; and #378's opt-in `teacher_discrepancy_at_design`, which
+  also scores each support, still fitted on the subjects alone, at design points inside the fitted
+  ranges and reports the two scores apart), the same selection on bootstrap resamples of the units,
   equivalence classes by column correlation, and unpenalized coefficients on the surrogate
   `SparseLibraryLeastSquares`, which is never a population objective.
 - `lower` writes a proposal into the target slot by authoring operations under the compile gate

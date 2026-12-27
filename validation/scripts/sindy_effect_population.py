@@ -15,6 +15,7 @@ import numpy as np
 from score_study_common import null_model
 from sindy_effect_common import (
     MANTRA, REFIT_REQUEST_SCHEMA, RULES, SAMPLE_REQUEST_SCHEMA, SAMPLES_SCHEMA, class_support,
+    count_fit, count_refit, fit_counts,
     function_error, library_input, numeric_input, proposal_request, proposal_values, read_json,
     run, standard_terms, term, write_json)
 
@@ -206,7 +207,7 @@ def replicate(cell, index, settings, work, seed):
     events, covariates = simulate(cell, rng)
     truth = TRUTHS[cell["truth"]]
     out = {"replicate": index, "status": "completed", "failure": None, "seconds": {},
-           "fits": {"planned": 0, "failed": 0, "unconverged": 0}}
+           "fits": fit_counts()}
     write_json(work / "events.json", events)
     teacher_model = work / "teacher.model.json"
     if cell["teacher"] == "network":
@@ -223,17 +224,16 @@ def replicate(cell, index, settings, work, seed):
                 out.update(status="failed", failure=f"teacher model: {result.stderr.strip()[-300:]}")
                 return out
 
-    def count(fitted, error):
-        out["fits"]["planned"] += 1
-        out["fits"]["failed"] += fitted is None
-        out["fits"]["unconverged"] += fitted is not None and not fitted["converged"]
+    def count(fitted, error, stage):
+        count_fit(out["fits"], stage, fitted is None,
+                  fitted is not None and not fitted["converged"])
         return error
 
     # The teacher on every subject, and on each fold's training events.
     started = time.perf_counter()
     teacher, _, error = fit(teacher_model, work / "events.json", work / "teacher.fit.json",
                             optimizer, iterations, settings["threads"])
-    if count(teacher, error):
+    if count(teacher, error, "teacher_full"):
         out.update(status="failed", failure=f"teacher fit: {error}")
         return out
     folds = settings["folds"]
@@ -248,7 +248,7 @@ def replicate(cell, index, settings, work, seed):
         fitted, _, error = fit(teacher_model, work / "folds" / f"fold_{k}.train.events.json",
                                work / "folds" / f"fit_{k}.json", optimizer, iterations,
                                settings["threads"])
-        count(fitted, error)
+        count(fitted, error, "teacher_fold")
         if fitted is not None:
             fold_flags += ["--fold-fit", f"{k}={work / 'folds' / f'fit_{k}.json'}"]
     out["seconds"]["teacher_fits"] = round(time.perf_counter() - started, 3)
@@ -366,11 +366,7 @@ def replicate(cell, index, settings, work, seed):
                "uncertainty_qualified": entry["uncertainty_qualified"],
                "error_vs_truth": None, "coverage": None}
         if entry["kind"] != "teacher":
-            out["fits"]["planned"] += 1 + len(held["folds"])
-            out["fits"]["failed"] += (entry["status"] == "failed") + sum(
-                f["failure"] is not None for f in held["folds"])
-            out["fits"]["unconverged"] += (entry["status"] == "unconverged") + sum(
-                f["training_converged"] is False for f in held["folds"])
+            count_refit(out["fits"], entry)
         if entry["status"] != "failed":
             if entry["kind"] == "proposal":
                 item = {"constant": 0.0, "coefficients": [
