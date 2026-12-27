@@ -43,7 +43,8 @@ impl BuildIdentity {
                 ("kernel-jit", cfg!(feature = "kernel-jit")),
             ]
             .into_iter()
-            .filter_map(|(name, enabled)| enabled.then(|| name.to_string()))
+            .filter(|(_, enabled)| *enabled)
+            .map(|(name, _)| name.to_string())
             .collect(),
         }
     }
