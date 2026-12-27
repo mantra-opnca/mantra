@@ -842,6 +842,16 @@ fn validate_model_at_supplied_latent(
             "derived metrics do not support iov_lumped models".into(),
         ));
     }
+    // The reducers cut the trajectory at its jumps, which they read from the records; a generated
+    // event is none of them.
+    if crate::dose_events::runs_rules_natively(model) {
+        return Err(MantraError::Unsupported(
+            "derived metrics do not support a closed-form model with model event rules: the \
+             times its rules generate are not among the trajectory's known discontinuities \
+             (issue #332)"
+                .into(),
+        ));
+    }
     // A decision-seeded plan resolves doses at execution only to carry the decision block through
     // them (issue #66 stage 3); its dose times are still data, so its discontinuities are known.
     let mut resolves = crate::dose_events::resolves_doses_at_execution(model);

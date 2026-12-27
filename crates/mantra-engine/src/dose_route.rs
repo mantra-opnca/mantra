@@ -14,13 +14,13 @@ use mantra_types::Result;
 use crate::dose_events::Action;
 
 /// The shape of a dose-start action; `None` for an infusion stop, which closes a dose the start
-/// already admitted.
+/// already admitted, and for a reset, which is no dose.
 pub(crate) fn shape_of_action<T: DualNumber>(action: &Action<T>) -> Option<DoseShape> {
     match action {
         Action::Bolus { .. } => Some(DoseShape::IvBolus),
         Action::Extravascular { .. } => Some(DoseShape::ExtravascularInstantaneous),
         Action::InfusionStart { administration, .. } => Some(finite_shape(*administration)),
-        Action::InfusionStop { .. } => None,
+        Action::InfusionStop { .. } | Action::Reset { .. } => None,
     }
 }
 

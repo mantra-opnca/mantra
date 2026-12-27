@@ -1161,6 +1161,15 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
         subject: &SubjectEvents,
         schedule: &SubjectOccasionSchedule,
     ) -> Result<Self> {
+        // Compilation runs no rule natively beside the effects this loop switches; one that got
+        // here would lose its events.
+        if crate::dose_events::runs_rules_natively(model) {
+            return Err(MantraError::Unsupported(
+                "the occasion-aware loop of a closed-form kernel does not carry the events a \
+                 model's rules generate (issue #332)"
+                    .into(),
+            ));
+        }
         if subject.events.len() != schedule.record_group.len() {
             return Err(MantraError::Validation(format!(
                 "subject {}: schedule was not resolved from this exact compiled record list ({} records vs {} schedule entries)",

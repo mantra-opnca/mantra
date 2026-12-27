@@ -194,8 +194,9 @@ fn a_dose_the_component_does_not_accept_is_refused() {
 }
 
 #[test]
-fn another_kernel_runs_as_the_generic_ode_it_solves_or_is_refused() {
-    // Issue #326, Stage 8: a closed-form component with rules compiles as the generic_ode it
+fn another_kernel_runs_its_rules_or_the_generic_ode_it_solves_or_is_refused() {
+    // Issue #332: a closed form that runs its rules itself keeps its kernel and has no notice.
+    // Issue #326, Stage 8: a feature it cannot run compiles the model as the generic_ode it
     // solves, named in a compilation notice; one the lowering cannot write is refused by name.
     let read = |name: &str| -> Value {
         let path = format!("{}/../../fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
@@ -209,11 +210,23 @@ fn another_kernel_runs_as_the_generic_ode_it_solves_or_is_refused() {
     }]);
     let mut model = read("one_compartment_oral.model.json");
     model["scientific_model"]["model_events"] = rule.clone();
-    let plan = load_model_package(&serde_json::to_vec(&model).unwrap())
-        .unwrap()
-        .package
-        .compile()
-        .unwrap();
+    let compiled = |model: &Value| {
+        load_model_package(&serde_json::to_vec(model).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    };
+    let plan = compiled(&model);
+    assert!(matches!(
+        plan.kernel,
+        mantra_model::CompiledComponent::OneCompartmentLinear(_)
+    ));
+    assert!(plan.compilation_notices().is_empty());
+    model["scientific_model"]["model_events"][0]["guard"] = json!({"any": [{"all": [
+        {"cmp": "gt", "lhs": {"op": "assessed", "endpoint": "DV"},
+         "rhs": {"op": "constant", "value": 1.0}}]}]});
+    let plan = compiled(&model);
     assert!(matches!(
         plan.kernel,
         mantra_model::CompiledComponent::GenericOde(_)
@@ -221,6 +234,7 @@ fn another_kernel_runs_as_the_generic_ode_it_solves_or_is_refused() {
     let notice = serde_json::to_value(&plan.compilation_notices()[0]).unwrap();
     assert_eq!(notice["code"], "lowered_for_model_events");
     assert_eq!(notice["authored_kind"], "one_compartment_linear");
+    assert!(notice["reason"].as_str().unwrap().contains("guard"));
     let mut clamped = read("one_compartment_zero_order_elimination_multi_dose.model.json");
     clamped["scientific_model"]["model_events"] = rule;
     refused(clamped, "cannot be written as one");
@@ -521,12 +535,12 @@ fn every_unsupported_register_threshold_read_and_anchor_is_refused_by_name() {
     }
 }
 
-/// Issue #326, Stage 8, over every closed-form fixture: with a rule, each compiles as the
-/// generic_ode it solves (named in its notice), or is refused by name, by the lowering or as a
+/// Over every closed-form fixture: with a rule, each keeps its own kernel (issue #332, no notice),
+/// compiles as the generic_ode it solves (issue #326, named in its notice), or is refused by name, by the lowering or as a
 /// combination native support would need (issue #332) or an inferred occasion process does not
 /// carry (issue #293); no other outcome.
 #[test]
-fn every_closed_form_fixture_with_a_rule_is_lowered_or_refused_by_name() {
+fn every_closed_form_fixture_with_a_rule_is_native_lowered_or_refused_by_name() {
     let directory = format!("{}/../../fixtures", env!("CARGO_MANIFEST_DIR"));
     let mut names: Vec<String> = std::fs::read_dir(&directory)
         .unwrap()
@@ -534,7 +548,7 @@ fn every_closed_form_fixture_with_a_rule_is_lowered_or_refused_by_name() {
         .filter(|name| name.ends_with(".model.json"))
         .collect();
     names.sort();
-    let (mut lowered, mut refused_by_name) = (0, 0);
+    let (mut native, mut lowered, mut refused_by_name) = (0, 0, 0);
     for name in names {
         let Ok(mut model) =
             serde_json::from_slice::<Value>(&std::fs::read(format!("{directory}/{name}")).unwrap())
@@ -555,6 +569,11 @@ fn every_closed_form_fixture_with_a_rule_is_lowered_or_refused_by_name() {
             "events": [{"delay": {"source": "literal", "value": 1.0e-3},
                         "unit": {"symbol": "h"}, "action": {"kind": "breakpoint"}}]}]);
         match compile(&model) {
+            Ok(plan) if !matches!(plan.kernel, mantra_model::CompiledComponent::GenericOde(_)) => {
+                let notices = serde_json::to_string(&plan.compilation_notices()).unwrap();
+                assert!(!notices.contains("lowered_for"), "{name}: {notices}");
+                native += 1;
+            }
             Ok(plan) => {
                 let notice = serde_json::to_value(&plan.compilation_notices()[0]).unwrap();
                 assert_eq!(notice["code"], "lowered_for_model_events", "{name}");
@@ -573,10 +592,10 @@ fn every_closed_form_fixture_with_a_rule_is_lowered_or_refused_by_name() {
             }
         }
     }
-    eprintln!("lowered {lowered}, refused {refused_by_name}");
+    eprintln!("native {native}, lowered {lowered}, refused {refused_by_name}");
     assert!(
-        lowered >= 10 && refused_by_name >= 3,
-        "{lowered} {refused_by_name}"
+        native >= 2 && lowered >= 5 && refused_by_name >= 3,
+        "{native} {lowered} {refused_by_name}"
     );
 }
 

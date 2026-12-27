@@ -548,6 +548,15 @@ impl AuthoredRates {
     }
 }
 
+/// Where an instantaneous dose of `shape` the route table admits lands in an authored
+/// `matrix_exponential` component.
+pub(crate) fn instantaneous_landing(
+    model: &ExecutableModelPlan,
+    shape: DoseShape,
+) -> Result<usize> {
+    AuthoredRates::new(model)?.instantaneous_target(model, shape)
+}
+
 impl LinearSystem for AuthoredRates {
     fn compartments<'a>(&self, model: &'a ExecutableModelPlan) -> Result<&'a [SemanticId]> {
         Ok(&model.matrix_exponential_kernel()?.compartments)
@@ -922,6 +931,11 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                         let target = system.finite_target(model, administration)?;
                         infusion_rates[target] = infusion_rates[target].subtract(&rate);
                         memo.clear();
+                    }
+                    crate::dose_events::Action::Reset { to } => {
+                        for (index, amount) in to {
+                            amounts[index] = amount;
+                        }
                     }
                 }
                 continue;

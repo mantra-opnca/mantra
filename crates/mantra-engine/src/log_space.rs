@@ -141,7 +141,11 @@ fn not_covered(
     if kernel.is_some() {
         return kernel;
     }
-    if !model.residual_effect_bindings.is_empty() {
+    if !model.model_events.is_empty() {
+        // Its generated instants would be resolved over the log-space carrier too, which nothing
+        // holds to a reference (issue #332).
+        Some("a plan with model event rules")
+    } else if !model.residual_effect_bindings.is_empty() {
         Some("a plan with a residual-effect binding")
     } else if !model.iov_lumped.is_empty() {
         Some("a plan with lumped occasion effects")

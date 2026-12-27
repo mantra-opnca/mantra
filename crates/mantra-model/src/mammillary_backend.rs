@@ -177,11 +177,15 @@ propagated {}; its state names, routes and read-out are unchanged (issue #197)",
                 authored_kind: kind.clone(),
                 resolved_backend: ExecutionBackend::Integrator,
                 peripheral_count: None,
-                reason: "the model declares model-triggered events, which execute on the \
-generic_ode event loops: the component is written as the generic_ode it solves (composition's \
-lowering, held to the closed form as its oracle) and integrated; its state names, routes and \
-read-out are unchanged (issue #326)"
-                    .to_owned(),
+                reason: format!(
+                    "the model declares model-triggered events that its closed form does not run \
+({}): the component is written as the generic_ode it solves (composition's lowering, held to the \
+closed form as its oracle) and integrated; its state names, routes and read-out are unchanged \
+(issues #326, #332)",
+                    ode.lowered_because
+                        .as_deref()
+                        .unwrap_or("no reason recorded"),
+                ),
             }];
         }
     }

@@ -200,7 +200,10 @@ fn a_lowered_plan_keeps_the_authored_model_and_lowers_again_on_every_recompile()
         "id": "stop",
         "trigger": {"kind": "state_start"},
         "events": [{"delay": {"source": "literal", "value": 24.0}, "unit": {"symbol": "h"},
-                    "action": {"kind": "breakpoint"}}]
+                    "action": {"kind": "breakpoint"}}],
+        // A guard is decided on the integrator's trajectory, so it keeps the model lowered.
+        "guard": {"any": [{"all": [{"cmp": "gt", "lhs": {"op": "assessed", "endpoint": "DV"},
+                                    "rhs": {"op": "constant", "value": 1.0}}]}]}
     }]);
     for (package, code) in [
         (observed, "lowered_for_outputs"),

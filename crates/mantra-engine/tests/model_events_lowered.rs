@@ -1,6 +1,8 @@
-//! Issue #326, Stage 8: a closed-form component in a model that declares model-triggered events is
-//! compiled as the generic_ode it solves (composition's lowering) and runs every event feature
-//! there; the plan says so in a compilation notice. The #194 rescue model, written as a
+//! Issue #326, Stage 8: a closed-form component whose rules its own kernel does not run is compiled
+//! as the generic_ode it solves (composition's lowering) and runs every event feature there; the
+//! plan says so in a compilation notice. What a kernel runs itself (issue #332) is
+//! `model_events_native.rs`; here a dose value the model supplies, which changes nothing, keeps
+//! each model lowered. The #194 rescue model, written as a
 //! `one_compartment_linear` IV bolus with `V = 1` (its central amount is the concentration) and
 //! `CL = k V`, gives the generic_ode fixture's predictions and derivatives.
 
@@ -22,6 +24,20 @@ fn policy() -> GenericOdeSolverPolicy {
             ..GenericOdeTolerances::default()
         },
         ..GenericOdeSolverPolicy::default()
+    }
+}
+
+/// Declares a dose value equal to the data's own (a bioavailability of one), which only the
+/// integrator's loop runs beside rules.
+fn keep_lowered(science: &mut Value) {
+    let one = json!({"bioavailability": {"source": "literal", "value": 1.0}});
+    let component = &mut science["components"][0];
+    if component["dosing"]["mode"] == "routes" {
+        component["dosing"]["extravascular"]["dose_values"] = one;
+    } else if component.get("routes").is_some() {
+        component["routes"]["extravascular"]["dose_values"] = one;
+    } else {
+        science["dose_values"] = one;
     }
 }
 
@@ -49,7 +65,9 @@ fn a_closed_form_component_with_rules_runs_as_the_generic_ode_it_solves() {
         .package
         .compile()
         .unwrap();
-    let plan = load_model_package(&serde_json::to_vec(&closed_form()).unwrap())
+    let mut authored = closed_form();
+    keep_lowered(&mut authored["scientific_model"]);
+    let plan = load_model_package(&serde_json::to_vec(&authored).unwrap())
         .unwrap()
         .package
         .compile()
@@ -139,6 +157,7 @@ fn every_lowered_kind_matches_its_closed_form_given_the_events_as_records() {
             "events": [{"delay": {"source": "literal", "value": 6.123}, "unit": {"symbol": "h"},
                         "action": {"kind": "dose", "administration": administration,
                                    "amount": {"source": "literal", "value": 50.0}}}]}]);
+        keep_lowered(&mut with_rule["scientific_model"]);
         let lowered = load_model_package(&serde_json::to_vec(&with_rule).unwrap())
             .unwrap()
             .package

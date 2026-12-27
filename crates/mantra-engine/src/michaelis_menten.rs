@@ -250,6 +250,12 @@ one_compartment_michaelis_menten component"
                     crate::dose_events::Action::Bolus { amount } => {
                         central = central.add(&amount);
                     }
+                    // `central` is the one compartment a reset can name.
+                    crate::dose_events::Action::Reset { to } => {
+                        for (_, amount) in to {
+                            central = amount;
+                        }
+                    }
                     _ => {
                         return Err(crate::dose_route::rejection(
                             &table,

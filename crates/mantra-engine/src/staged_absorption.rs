@@ -290,6 +290,11 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
                     crate::dose_events::Action::InfusionStop { rate, .. } => {
                         inflow = inflow.subtract(&rate);
                     }
+                    crate::dose_events::Action::Reset { .. } => {
+                        return Err(crate::dose_events::generated_reset_refused(
+                            "transit stage chain",
+                        ))
+                    }
                 }
                 continue;
             }

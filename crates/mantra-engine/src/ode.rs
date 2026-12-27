@@ -2211,6 +2211,10 @@ fn action_dose_effect<T: DualNumber>(
             index: finite_dose_index(ode, administration)?,
             rate,
         }),
+        // The generic_ode loops apply a generated reset as a jump (`switch_jumps`).
+        crate::dose_events::Action::Reset { .. } => {
+            Err(crate::dose_events::generated_reset_refused("generic_ode"))
+        }
     }
 }
 
@@ -10606,6 +10610,9 @@ time between events (issue #303); the forward passes do"
                 events.push(record.clone());
                 continue;
             }
+            crate::dose_events::Slot::Action(crate::dose_events::Action::Reset { .. }) => {
+                return Err(crate::dose_events::generated_reset_refused("generic_ode"))
+            }
             crate::dose_events::Slot::Action(action) => action,
             crate::dose_events::Slot::Deferred(_) => {
                 unreachable!("a deferred dose is settled into an action or queued")
@@ -10649,6 +10656,7 @@ time between events (issue #303); the forward passes do"
                     rate: value,
                     administration: administration.expect("an infusion names its route"),
                 },
+                crate::dose_events::Action::Reset { .. } => unreachable!("refused above"),
             };
         let shape = match &action {
             crate::dose_events::Action::Bolus { amount } => crate::dose_events::Action::Bolus {
@@ -10674,6 +10682,7 @@ time between events (issue #303); the forward passes do"
                     extras: BTreeMap::new(),
                 }
             }
+            crate::dose_events::Action::Reset { .. } => unreachable!("refused above"),
         };
         let moving = step.time.dual.clone();
         match action_dose_effect(ode, action)? {

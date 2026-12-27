@@ -475,11 +475,6 @@ fn resolve_schedule_with<T: DualNumber>(
         .map(|record| record.time)
         .fold(f64::NEG_INFINITY, f64::max);
     let start = subject.state_start();
-    let mantra_model::CompiledComponent::GenericOde(ode) = &plan.kernel else {
-        return Err(MantraError::Unsupported(
-            "model events execute on a generic_ode component only (issue #194)".into(),
-        ));
-    };
     let no_state = BTreeMap::new();
     // What the decision pass decided (issues #194, #326): the crossings of every threshold rule,
     // located on the subject's flow (values only; the derivatives of each are found when the solve
@@ -839,7 +834,7 @@ fn resolve_schedule_with<T: DualNumber>(
             plan.evaluate_individual_with_state(id, &at, &random, &no_state)
         };
         let effect = effect_of(
-            plan, ode, rule, spec, &value_of, &at, &random, dimension, subject, current,
+            plan, rule, spec, &value_of, &at, &random, dimension, subject, current,
         )?;
         if let GeneratedEffect::Set { register, value } = &effect {
             if current.status == GeneratedStatus::Applied {
@@ -1306,7 +1301,6 @@ fn value_source<T: DualNumber>(
 #[allow(clippy::too_many_arguments)]
 fn effect_of<T: DualNumber>(
     plan: &ExecutableModelPlan,
-    ode: &mantra_model::CompiledOdeComponent,
     rule: &CompiledRule,
     spec: &CompiledModelEvent,
     value_of: &dyn Fn(&SemanticId) -> Result<T>,
@@ -1347,9 +1341,16 @@ fn effect_of<T: DualNumber>(
                     names.iter().map(|id| id.0.clone()).collect()
                 }
             };
+            // A hidden quadrature is no compartment of the model.
+            let compartments_of_model = match &plan.kernel {
+                mantra_model::CompiledComponent::GenericOde(ode) => {
+                    ode.compartments.len() - ode.quadratures
+                }
+                kernel => kernel.compartment_names().len(),
+            };
             let indices = crate::initial_state::reset_indices(plan, &named, None)?
                 .into_iter()
-                .filter(|index| *index < ode.compartments.len() - ode.quadratures)
+                .filter(|index| *index < compartments_of_model)
                 .collect();
             Ok(GeneratedEffect::Reset { indices })
         }
@@ -1364,16 +1365,7 @@ fn effect_of<T: DualNumber>(
                     mantra_model::DoseShape::ExtravascularInstantaneous
                 }
             };
-            let index =
-                match crate::ode::instantaneous_effect(ode, shape, T::constant(0.0, dimension))? {
-                    crate::ode::OdeDoseEffect::Jump { index, .. } => index,
-                    _ => {
-                        return Err(MantraError::Unsupported(
-                            "a generated dose into a transit input is not supported (issue #194)"
-                                .into(),
-                        ))
-                    }
-                };
+            let index = landing(plan, shape)?;
             if let Some(read) = spec.state_read {
                 return Ok(GeneratedEffect::StateDose {
                     administration: *administration,
@@ -1409,16 +1401,51 @@ fn effect_of<T: DualNumber>(
                     format!("a generated dose of {}", value.value()),
                 ));
             }
-            match crate::ode::instantaneous_effect(ode, shape, value)? {
-                crate::ode::OdeDoseEffect::Jump { index, amount } => Ok(GeneratedEffect::Dose {
-                    administration: *administration,
-                    index,
-                    amount,
-                    bioavailability: fraction,
-                }),
+            Ok(GeneratedEffect::Dose {
+                administration: *administration,
+                index,
+                amount: value,
+                bioavailability: fraction,
+            })
+        }
+    }
+}
+
+/// The compartment a generated instantaneous dose of `shape` lands in, by the component's own
+/// route table.
+fn landing(plan: &ExecutableModelPlan, shape: mantra_model::DoseShape) -> Result<usize> {
+    use mantra_model::{CompiledComponent, DoseShape};
+    match &plan.kernel {
+        CompiledComponent::GenericOde(ode) => {
+            match crate::ode::instantaneous_effect(ode, shape, ())? {
+                crate::ode::OdeDoseEffect::Jump { index, .. } => Ok(index),
                 _ => Err(MantraError::Unsupported(
                     "a generated dose into a transit input is not supported (issue #194)".into(),
                 )),
+            }
+        }
+        CompiledComponent::MatrixExponential(_) => {
+            plan.kernel.route_table().admit(shape)?;
+            crate::matrix_exponential::instantaneous_landing(plan, shape)
+        }
+        CompiledComponent::OneCompartmentLinear(_)
+        | CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+        | CompiledComponent::MammillaryLinear(_)
+        | CompiledComponent::TransitAbsorptionLinear(_) => {
+            plan.kernel.route_table().admit(shape)?;
+            match shape {
+                DoseShape::IvBolus => Ok(0),
+                // The first depot follows the disposition's compartments.
+                DoseShape::ExtravascularInstantaneous => plan
+                    .kernel
+                    .compartment_names()
+                    .iter()
+                    .position(|name| name.starts_with("depot"))
+                    .ok_or_else(|| crate::dose_route::rejection(&plan.kernel.route_table(), shape)),
+                DoseShape::IvInfusion | DoseShape::ExtravascularFinite => Err(
+                    crate::dose_route::rejection(&plan.kernel.route_table(), shape),
+                ),
             }
         }
     }

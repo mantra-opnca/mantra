@@ -5302,6 +5302,9 @@ pub struct CompiledOdeComponent {
     /// model-triggered events and compilation wrote the kernel as the `generic_ode` it solves
     /// (issue #326, composition's lowering): reported as a compilation notice.
     pub lowered_from: Option<String>,
+    /// Which feature its closed form does not run, where model-triggered events are why it was
+    /// written so (issue #332).
+    pub lowered_because: Option<String>,
     /// Whether it was written so because an endpoint observes a declared output port, which
     /// executes on a `generic_ode` (issue #197), rather than for model-triggered events.
     pub lowered_for_outputs: bool,
@@ -20671,10 +20674,11 @@ which has no iov_lumped execution path (issue #183)"
         // Issue #22: a delayed leaf outside a generic_ode's derivatives is refused before any
         // evaluator meets it.
         delays::refuse_misplaced(self)?;
-        // Model-triggered events execute on the generic ODE event loops (issue #326, Stage 8): a
-        // closed-form component in a model that declares rules is compiled as the generic_ode it
-        // solves, by composition's lowering (held to the closed forms as its oracle), and the plan
-        // says so. What the lowering cannot write exactly it refuses by name.
+        // A closed-form kernel runs the rules whose schedule is known before the solve starts
+        // (issue #332). Under any other feature (`model_events::lowering_reason`) the component is
+        // compiled as the generic_ode it solves, by composition's lowering (held to the closed
+        // forms as its oracle), and the plan says so and why (issue #326, Stage 8). What the
+        // lowering cannot write exactly it refuses by name.
         // An endpoint that observes a declared output port on a closed-form component (issue
         // #197): the port is an expression of the component's states, which the `generic_ode`
         // loops evaluate at a record at every derivative order, so the component is written as
@@ -20731,7 +20735,14 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
                 }
             }
         }
-        if !self.model_events.is_empty() {
+        let lowering = if self.model_events.is_empty() {
+            None
+        } else if observes_output {
+            Some("an endpoint reads an output port, the state or a value kept in it".to_owned())
+        } else {
+            model_events::lowering_reason(self)
+        };
+        if let Some(reason) = lowering {
             if let [component] = self.components.as_slice() {
                 if !matches!(component, StructuralComponent::GenericOde { .. }) {
                     let kind = serde_json::to_value(component)
@@ -20750,7 +20761,9 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
                     })?;
                     let mut plan = self.compile_lowered(&lowered)?;
                     if let CompiledComponent::GenericOde(ode) = &mut plan.kernel {
-                        std::sync::Arc::make_mut(ode).lowered_from = Some(kind);
+                        let ode = std::sync::Arc::make_mut(ode);
+                        ode.lowered_from = Some(kind);
+                        ode.lowered_because = Some(reason);
                     }
                     return Ok(plan);
                 }
@@ -22161,6 +22174,7 @@ rate, whose dose is an input that changes with time between events"
                     affine_state,
                     affine_split,
                     lowered_from: None,
+                    lowered_because: None,
                     lowered_for_outputs: false,
                     clock_switches,
                     delays: delays.map(Box::new),

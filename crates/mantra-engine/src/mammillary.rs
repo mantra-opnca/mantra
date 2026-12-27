@@ -3389,6 +3389,18 @@ differentiate in the instant",
                             }
                         }
                     },
+                    // Compilation runs no rule beside an absorption history or a depot release
+                    // (`model_events::lowering_reason`), so a reset here is of amounts alone.
+                    crate::dose_events::Action::Reset { to } => {
+                        let disposition = state.compartments.len();
+                        for (index, amount) in to {
+                            if index < disposition {
+                                state.compartments[index] = amount;
+                            } else {
+                                state.depot_amounts[index - disposition] = amount;
+                            }
+                        }
+                    }
                 }
                 continue;
             }

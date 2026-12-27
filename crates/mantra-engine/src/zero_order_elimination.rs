@@ -201,6 +201,11 @@ one_compartment_zero_order_elimination component"
                     crate::dose_events::Action::Bolus { amount } => {
                         central = central.add(&amount);
                     }
+                    crate::dose_events::Action::Reset { .. } => {
+                        return Err(crate::dose_events::generated_reset_refused(
+                            "zero-order elimination",
+                        ))
+                    }
                     _ => {
                         return Err(crate::dose_route::rejection(
                             &table,

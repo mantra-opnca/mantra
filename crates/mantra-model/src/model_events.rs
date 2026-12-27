@@ -432,11 +432,156 @@ impl CompiledModelEvents {
     }
 
     /// Whether a solve must decide anything before it can resolve the schedule: a threshold or a
-    /// guard.
+    /// guard. Such a rule is decided on the integrator's trajectory ([`lowering_reason`]).
     pub fn needs_decisions(&self) -> bool {
         self.rules.iter().any(|rule| {
             rule.guard.is_some() || matches!(rule.trigger, CompiledTrigger::Threshold { .. })
         })
+    }
+}
+
+/// Operations whose value moves with the solve (the state, the event time, a processed value, a
+/// switch), wherever a model reads them.
+const SOLVE_LEAVES: &[&str] = &[
+    "state",
+    "delayed",
+    "time",
+    "time_since",
+    "time_until",
+    "has_time_anchor",
+    "nominal_time",
+    "regimen_cycle_time",
+    "calendar",
+    "phase",
+    "model_event_reached",
+    "processed",
+    "has_processed",
+    "assessed",
+    "has_covariate_occurred",
+];
+
+/// Why a closed-form component in a model that declares rules runs as the `generic_ode` it solves,
+/// or `None` where its own kernel runs them (issue #332). Read from the authored model alone, so
+/// the choice is made once, at compile, and never by a numerical failure.
+///
+/// A closed-form kernel runs the rules whose schedule is known before the solve starts: triggers
+/// at the state start, at a record or at an earlier rule's event, and values that read parameters
+/// and registers. Each remaining case is a feature only the integrator's event loop has.
+pub(crate) fn lowering_reason(model: &crate::ScientificModel) -> Option<String> {
+    use crate::StructuralComponent;
+    // Named in full, so a field added to a model is placed here before this compiles.
+    let crate::ScientificModel {
+        id: _,
+        parameters: _,
+        random_effects,
+        individual_parameters: _,
+        components,
+        endpoints: _,
+        covariates,
+        iov_lumped,
+        random_effect_transforms: _,
+        dose_values: _,
+        population_mixture,
+        gauss_hermite_cohort,
+        residual_effects: _,
+        bounded_variability: _,
+        interface: _,
+        frem,
+        processed_values,
+        unit_definitions: _,
+        parameter_relations: _,
+        model_events,
+        hidden_markov_chains,
+        model_event_registers: _,
+        networks,
+        spatial_fields,
+    } = model;
+    let because = |why: &str| Some(why.to_owned());
+    for rule in model_events {
+        if matches!(rule.trigger, ModelEventTrigger::Threshold { .. }) {
+            return Some(format!(
+                "rule {} is triggered by a threshold, which is located on the integrator's \
+                 trajectory",
+                rule.id.0
+            ));
+        }
+        if rule.guard.is_some() {
+            return Some(format!(
+                "rule {} has a guard, which is decided on the integrator's trajectory",
+                rule.id.0
+            ));
+        }
+        if rule.events.iter().any(|event| event.state_read.is_some()) {
+            return Some(format!(
+                "rule {} gives a dose whose amount reads the state",
+                rule.id.0
+            ));
+        }
+    }
+    match components.as_slice() {
+        [StructuralComponent::OneCompartmentLinear { .. }] => {}
+        _ => return because("its kernel has no event loop for generated events"),
+    }
+    if random_effects
+        .iter()
+        .any(|block| block.level != crate::RandomEffectLevel::Subject)
+        || !iov_lumped.is_empty()
+    {
+        return because("the model has random effects above or below the subject level");
+    }
+    if model
+        .dose_value_blocks()
+        .iter()
+        .any(|(_, values)| !values.is_empty())
+    {
+        return because("the model supplies dose values (`dose_values`)");
+    }
+    if !covariates.is_empty() {
+        return because("the model declares how a covariate series is imputed");
+    }
+    if population_mixture.is_some() || gauss_hermite_cohort.is_some() {
+        return because("the model declares a population mixture");
+    }
+    if frem.is_some() {
+        return because("the model declares a `frem` section");
+    }
+    if !processed_values.is_empty() {
+        return because("the model declares processed values");
+    }
+    if !hidden_markov_chains.is_empty() {
+        return because("the model declares a hidden Markov chain");
+    }
+    if !networks.is_empty() {
+        return because("the model declares a network");
+    }
+    if !spatial_fields.is_empty() {
+        return because("the model declares a spatial field");
+    }
+    let mut operations = std::collections::BTreeSet::new();
+    match serde_json::to_value(model) {
+        Ok(value) => collect_operations(&value, &mut operations),
+        Err(_) => return because("the model does not serialize"),
+    }
+    SOLVE_LEAVES
+        .iter()
+        .find(|op| operations.contains(**op))
+        .map(|op| format!("the model reads `{op}`, whose value moves during the solve"))
+}
+
+/// Every operation of the expressions in `value`.
+fn collect_operations(value: &Value, out: &mut std::collections::BTreeSet<String>) {
+    match value {
+        Value::Object(map) => {
+            if let Some(op) = map.get("op").and_then(Value::as_str) {
+                out.insert(op.to_owned());
+            }
+            map.values()
+                .for_each(|child| collect_operations(child, out));
+        }
+        Value::Array(items) => items
+            .iter()
+            .for_each(|child| collect_operations(child, out)),
+        _ => {}
     }
 }
 
@@ -461,11 +606,14 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
         return Ok(CompiledModelEvents::default());
     }
     let first = &rules[0].id;
-    // `ScientificModel::compile` writes a closed-form component in a model with rules as the
-    // generic_ode it solves (issue #326, Stage 8), or refuses it by name: a plan with rules has one.
-    let CompiledComponent::GenericOde(ode) = &plan.kernel else {
-        unreachable!("a model with rules compiles to a generic_ode (`ScientificModel::compile`)")
-    };
+    // The compartments a rule may name, whichever kernel runs it: a closed form's own, or those of
+    // the generic_ode `ScientificModel::compile` wrote it as (issues #326, #332).
+    let compartments: Vec<SemanticId> = plan
+        .kernel
+        .compartment_names()
+        .into_iter()
+        .map(SemanticId)
+        .collect();
     let unsupported = |what: &str| -> Result<CompiledModelEvents> {
         Err(refuse(
             first,
@@ -481,8 +629,10 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
     if plan.model.population_mixture.is_some() {
         return unsupported("a population mixture");
     }
-    if matches!(ode.dosing, crate::CompiledGenericOdeDosing::Transit { .. }) {
-        return unsupported("transit dosing");
+    if let CompiledComponent::GenericOde(ode) = &plan.kernel {
+        if matches!(ode.dosing, crate::CompiledGenericOdeDosing::Transit { .. }) {
+            return unsupported("transit dosing");
+        }
     }
 
     let mut declared: Vec<&SemanticId> = Vec::new();
@@ -647,9 +797,7 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                          never crosses anything",
                     ));
                 }
-                let model_compartments =
-                    &ode.compartments[..ode.compartments.len() - ode.quadratures];
-                if let Some(unknown) = states.iter().find(|id| !model_compartments.contains(id)) {
+                if let Some(unknown) = states.iter().find(|id| !compartments.contains(id)) {
                     return Err(refuse(
                         &rule.id,
                         format!("a threshold expression reads compartment {}, which the component does not declare", unknown.0),
@@ -731,7 +879,7 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                     }
                 }
             }
-            check_action(&rule.id, &spec.action, plan, ode, spec.state_read)?;
+            check_action(&rule.id, &spec.action, plan, &compartments, spec.state_read)?;
             let (count, series) = match &spec.repeat {
                 None => (1usize, None),
                 Some(repeat) => {
@@ -1291,7 +1439,7 @@ fn check_action(
     rule: &SemanticId,
     action: &ModelEventAction,
     plan: &ExecutableModelPlan,
-    ode: &crate::CompiledOdeComponent,
+    compartments: &[SemanticId],
     state_read: Option<StateRead>,
 ) -> Result<()> {
     let declared = state_read.is_some();
@@ -1315,7 +1463,7 @@ fn check_action(
                 DoseAdministration::Iv => DoseShape::IvBolus,
                 DoseAdministration::Extravascular => DoseShape::ExtravascularInstantaneous,
             };
-            ode.routes.admit(shape).map_err(|e| {
+            plan.kernel.route_table().admit(shape).map_err(|e| {
                 refuse(
                     rule,
                     format!("a generated dose the component does not accept: {e}"),
@@ -1341,12 +1489,12 @@ fn check_action(
             }
             Ok(())
         }
-        ModelEventAction::Reset { compartments } => {
-            if let ResetCompartments::Named(names) = compartments {
-                let model_compartments =
-                    &ode.compartments[..ode.compartments.len() - ode.quadratures];
+        ModelEventAction::Reset {
+            compartments: reset,
+        } => {
+            if let ResetCompartments::Named(names) = reset {
                 for name in names {
-                    if !model_compartments.contains(name) {
+                    if !compartments.contains(name) {
                         return Err(refuse(
                             rule,
                             format!(

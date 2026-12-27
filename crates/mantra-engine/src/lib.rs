@@ -849,6 +849,14 @@ pub(crate) fn apply_one_compartment_action<T: DualNumber>(
             }
             state.infusion_rate = state.infusion_rate.subtract(&rate);
         }
+        dose_events::Action::Reset { to } => {
+            for (index, amount) in to {
+                match index {
+                    0 => state.central = amount,
+                    _ => state.gut = amount,
+                }
+            }
+        }
     }
     Ok(())
 }

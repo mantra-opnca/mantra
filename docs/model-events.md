@@ -247,16 +247,28 @@ with two) emits nothing for that subject.
 
 ## What is supported
 
-- Rules execute on the `generic_ode` event loops. A closed-form component
-  (`one_compartment_linear`, `one_compartment_michaelis_menten`, `mammillary_linear`,
-  `matrix_exponential`) in a model that declares rules is compiled as the `generic_ode` it solves
-  by composition's lowering (#34, held to the closed forms as its oracle) and integrated; the plan
-  reports compilation notice `lowered_for_model_events` (issue #326, Stage 8;
-  `crates/mantra-engine/tests/model_events_lowered.rs` holds each kind to its exact closed form given
-  the events as supplied records, to `1e-8`). What the lowering cannot write exactly stays refused
-  by name: zero-order elimination's clamp, a dose split across depots, absorption submodels and
-  transit dose values; transit dosing and `iov_lumped` are refused with rules. Native closed-form
-  execution, at closed-form speed, is issue #332.
+- Rules execute on the `generic_ode` event loops and, where every rule's schedule is known before
+  the solve, on the closed-form `one_compartment_linear` kernel itself (issue #332). Such a plan keeps its kernel and has no notice. Its triggers are
+  `state_start`, `record` and `event`; its actions are all four; its values read parameters and
+  registers. Every derivative order the kernel has carries a generated instant that moves.
+  `crates/mantra-engine/tests/model_events_native.rs` holds each kernel to the `generic_ode` with
+  the same rules, to itself given the events as supplied records, and to written-out timing
+  derivatives.
+- Any other closed-form model with rules is compiled as the `generic_ode` it solves by
+  composition's lowering (#34, held to the closed forms as its oracle) and integrated; the plan
+  reports compilation notice `lowered_for_model_events`, whose reason names the feature (issue #326,
+  Stage 8; `crates/mantra-engine/tests/model_events_lowered.rs`, to `1e-8`). The choice is read from
+  the model when it compiles, for the whole model, and never from a numerical failure. These keep a
+  model lowered: a threshold trigger, a guard, a dose that reads the state; an occasion-, period- or
+  group-level effect; `dose_values`; a declared covariate imputation; a cohort mixture, a `frem`
+  section, a processed value, a hidden chain or a network; any read of the state, the event time, a
+  clock, a marker or `model_event_reached`.
+- What the lowering cannot write exactly stays refused by name: zero-order elimination's clamp, a
+  dose split across depots, absorption submodels and transit dose values. Transit dosing and
+  `iov_lumped` are refused with rules.
+- The lane passes, the recorded kernel programs (interpreted, compiled or on a device), the factored
+  joint pass, the log-space rerun, the occasion-aware closed-form loops and derived metrics refuse or
+  step aside for a plan with rules, so a native one takes the per-subject loop.
 - Value and derivatives to order four (the subject solves' orders: first, second, joint third and
   fourth), exact at every order by the same flow composition a moving switch uses
   (`switch_jumps.rs`): a delay that depends on a model
@@ -370,9 +382,10 @@ generic ODE loop's breakpoint queue and a jump (`GeneratedJump`: a dose, a reset
 Deviation from the issue text, which proposed extending `EventScheduler`: the `generic_ode` loops are
 not driven by the scheduler (they iterate static lowered events plus a breakpoint queue, and
 every moving instant already reaches them through `switch_jumps`), so this increment feeds that
-queue from the schedule's total order. A closed-form kernel runs as the `generic_ode` it solves (above);
-native closed-form execution (issue #332) would push the same entries into the scheduler heap with
-the same key.
+queue from the schedule's total order. A closed-form kernel that runs its rules itself (above, issue
+#332) is driven by the scheduler: the same schedule's applied doses and resets enter its heap at
+their instants, moving ones with their derivatives, in the total order. A breakpoint and a `set`
+change no state, so a closed form makes no stop for them; the trace lists them.
 
 ## The trace and the counts in results
 
