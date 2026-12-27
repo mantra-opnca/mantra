@@ -334,7 +334,7 @@ outside a 90% interval (counts that tie leave it less often), and at least half 
 | Comparison statistics outside their 90% interval, over 100 data sets of the true model | 7.2% against the true model, 61.7% against the misspecified one |
 | Of those data sets, with a share outside at least the observed data set's | 1 of 100 |
 | Requests refused by name | 14 of 14 |
-| MANTRA revision | a working tree based at `73ecdf75db` with uncommitted changes to the code |
+| MANTRA revision | `6afeba9a6f` |
 <!-- derived_summary:end -->
 
 <!-- derived_checks:start -->

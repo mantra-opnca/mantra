@@ -35,7 +35,7 @@ Regenerate with `python3 validation/scripts/plotting_evidence.py .` (part of `ju
 | Renders (3 themes x SVG and PNG) | 228 |
 | Byte-identical on a second render | 228 / 228 |
 | Rendering record names the file's digest | 228 / 228 |
-| MANTRA revision | `73ecdf75db` |
+| MANTRA revision | `b76ff0183e` |
 <!-- summary:end -->
 
 ## Figures
@@ -67,7 +67,7 @@ replicates.
 | `ridgeline` | `mantra plot ridgeline --source single dose=<scratch>/single_grid.json --time-unit h --unit mg/L --overlap 4 --points 96` | 1 | 9506 | 1 | 6/6 | 157,163 / 205,242 |
 | `ridgeline_first_vs_steady` | `mantra plot ridgeline --source first dose=<scratch>/q12h_grid.json --source steady state=<scratch>/q12h_grid.json --window first dose=0:12 --window steady state=96:108 --time-unit h --unit mg/L --overlap 4 --points 96` | 1 | 9604 | 1 | 6/6 | 158,468 / 359,089 |
 | `ridgeline_panels` | `mantra plot ridgeline --source first dose=<scratch>/q12h_grid.json --source steady state=<scratch>/q12h_grid.json --window first dose=0:12 --window steady state=96:108 --time-unit h --unit mg/L --overlap 4 --points 96 --layout panels` | 1 | 9604 | 1 | 6/6 | 160,319 / 273,472 |
-| `random_effects` | `mantra plot random-effects <scratch>/shash_diagnostics.json` | 7 | 837 | 3 | 6/6 | 32,505 / 110,486 |
+| `random_effects` | `mantra plot random-effects <scratch>/shash_diagnostics.json` | 7 | 837 | 3 | 6/6 | 32,505 / 110,476 |
 | `random_effects_qq` | `mantra plot random-effects <scratch>/shash_diagnostics.json --view qq --layout overlay` | 4 | 450 | 6 | 6/6 | 163,723 / 149,265 |
 | `random_effects_weight` | `mantra plot random-effects <scratch>/weight_diagnostics.json --view covariate --covariate WT --events validation/covariates/fixtures/population.events.json` | 2 | 60 | 2 | 6/6 | 17,641 / 76,295 |
 | `random_effects_sex` | `mantra plot random-effects <scratch>/sex_diagnostics.json --view covariate --covariate SEX --events validation/categorical_covariates/fixtures/population_sex.events.json` | 5 | 80 | 2 | 6/6 | 14,554 / 65,366 |
