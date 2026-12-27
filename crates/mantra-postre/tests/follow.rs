@@ -41,7 +41,7 @@ fn followed(threads: Option<usize>) -> (IndividualBank, mantra_postre::follow::F
     };
     let inputs = BankInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population: &base.population,
         policy: &policy,
         parent: None,

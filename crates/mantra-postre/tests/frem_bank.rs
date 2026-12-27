@@ -41,7 +41,7 @@ fn bank() -> IndividualBank {
     build_individual_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population: &base.population,
             policy: &RuntimePolicy::default(),
             parent: None,
@@ -238,7 +238,7 @@ fn the_banks_coefficients_are_the_native_frem_models_within_the_estimands_distan
     let policy = RuntimePolicy::default();
     let inputs = BankInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population: &base.population,
         policy: &policy,
         parent: None,
@@ -321,7 +321,7 @@ fn categorical_bank(population: &mantra_data::SegmentedPopulation) -> Individual
     build_individual_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population,
             policy: &RuntimePolicy::default(),
             parent: None,

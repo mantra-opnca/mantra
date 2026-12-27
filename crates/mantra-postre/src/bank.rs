@@ -10,18 +10,21 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_data::{canonical_hash, scenario_fingerprint, SegmentedPopulation};
-use mantra_engine::prior_whitened_curvature::{single_level_block_curvatures, BlockAuditVerdict};
+use mantra_engine::occasion_population::{OccasionPopulationEvaluation, OccasionSubjectOutcome};
+use mantra_engine::prior_whitened_curvature::{
+    occasion_block_curvatures, single_level_block_curvatures, BlockAuditVerdict,
+};
 use mantra_engine::{
     evaluate_population_with_predicted_seed, PopulationEvaluation, SubjectEvaluation,
 };
 use mantra_exec::reduce::Accumulator;
 use mantra_fit::fitted_modes::FittedModes;
-use mantra_fit::FitResult;
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::base_fit::{evaluate, BaseFit, Evaluation, Seeds};
 use crate::request::{BankDesign, PointSequence, PostreRequest};
 use crate::MATURITY;
 
@@ -312,7 +315,8 @@ impl SurfaceBank {
 pub struct BankInputs<'a> {
     /// The package the base fit was fitted from.
     pub package: &'a ModelPackage,
-    pub fit: &'a FitResult,
+    /// The qualified base fit: single-level, or with occasion-level effects for a surface bank.
+    pub fit: BaseFit<'a>,
     pub population: &'a SegmentedPopulation,
     pub policy: &'a RuntimePolicy,
     /// The bank an augmentation appends to.
@@ -332,7 +336,9 @@ struct Base {
     /// and each axis's position in it, where the bank has shared axes.
     chart: Option<(Vec<f64>, Vec<usize>)>,
     axes: Vec<BankAxis>,
-    seeds: FittedModes,
+    seeds: Seeds,
+    /// The plan has occasion-level effects, and takes the occasion-aware evaluator.
+    occasion: bool,
     fitted_hash: String,
 }
 
@@ -340,41 +346,9 @@ fn refuse<T>(message: impl Into<String>) -> Result<T> {
     Err(MantraError::Validation(message.into()))
 }
 
-/// The base fit must be a qualified single-level `LaplaceContinuous` fit with no prior.
-pub(crate) fn qualify(fit: &FitResult) -> Result<()> {
-    let mut problems = Vec::new();
-    if !fit.converged {
-        problems.push("it did not converge".to_string());
-    }
-    if fit.marginal_approximation.is_some() {
-        problems.push(format!(
-            "it optimized a declared approximation; a bank's subject terms are {BANK_APPROXIMATION}"
-        ));
-    }
-    if fit.population_prior.is_some() {
-        problems.push("it is a maximum a posteriori fit under a population prior".into());
-    }
-    if let Some(objective) = fit.penalized() {
-        problems.push(format!(
-            "it is a penalized estimate, {objective}, not a marginal fit (issue #368)"
-        ));
-    }
-    if fit.conditional_hessian_audit.is_some() {
-        problems.push("its conditional-Hessian audit names a block (issue #271)".into());
-    }
-    if fit.population_evaluation.failed_subjects > 0 {
-        problems.push(format!(
-            "{} subject(s) failed at its estimate",
-            fit.population_evaluation.failed_subjects
-        ));
-    }
-    match &fit.uncertainty {
-        None => problems.push("it has no uncertainty report".into()),
-        Some(report) if !report.qualification.qualified => {
-            problems.push("its uncertainty report is not qualified".into())
-        }
-        Some(_) => {}
-    }
+/// The base fit must be a qualified `LaplaceContinuous` fit with no prior.
+pub(crate) fn qualify(fit: BaseFit<'_>) -> Result<()> {
+    let problems = fit.problems();
     if problems.is_empty() {
         Ok(())
     } else {
@@ -385,8 +359,8 @@ pub(crate) fn qualify(fit: &FitResult) -> Result<()> {
     }
 }
 
-/// The base fit's plan, refused unless the fit is qualified and the plan single-level with no
-/// mixture or FREM block, with the fitted package's semantic hash.
+/// The base fit's plan, refused unless the fit is qualified and the plan single-level or with
+/// occasion effects, and no FREM block, with the fitted package's semantic hash.
 pub(crate) fn fitted_plan(inputs: &BankInputs<'_>) -> Result<(ExecutableModelPlan, String)> {
     qualify(inputs.fit)?;
     fitted_plan_of(inputs)
@@ -411,23 +385,45 @@ pub(crate) fn fitted_plan_of(inputs: &BankInputs<'_>) -> Result<(ExecutableModel
     let fit = inputs.fit;
     mantra_fit::uncertainty::validate_fit_structure(
         &inputs.package.scientific_model,
-        &fit.model,
-        fit.held.as_ref(),
+        fit.model(),
+        fit.held(),
     )?;
     let mut fitted = inputs.package.clone();
-    fitted.scientific_model = fit.model.clone();
+    fitted.scientific_model = fit.model().clone();
     let fitted_hash = fitted.semantic_hash()?;
-    let plan =
-        mantra_fit::uncertainty::compile_with_held(&fitted, fit.held.as_ref(), inputs.population)?;
+    let plan = mantra_fit::uncertainty::compile_with_held(&fitted, fit.held(), inputs.population)?;
     let structure = mantra_engine::latent_structure(&plan, "mantra postre bank")?;
-    if structure != mantra_engine::LatentStructure::SingleLevel {
-        return refuse(format!(
-            "a bank reads single-level plans; this plan is {structure:?} (docs/postre.md \
-             section 5)"
-        ));
+    use mantra_engine::LatentStructure as Structure;
+    match (structure, fit) {
+        (Structure::SingleLevel, BaseFit::SingleLevel(_))
+        | (Structure::Occasion, BaseFit::Occasion(_)) => {}
+        (Structure::SingleLevel | Structure::Occasion, _) => {
+            return refuse(format!(
+                "the base fit is not a fit of this plan's latent structure, {structure:?}"
+            ))
+        }
+        (Structure::Group | Structure::GroupChain | Structure::GroupOccasion, _) => {
+            return refuse(format!(
+                "a bank reads single-level and occasion-level plans; this plan is {structure:?}: \
+                 the subjects of a group share its effects, so the likelihood has a term a group \
+                 and none a subject, and a covariate map would need the group's term at every \
+                 combination of its subjects' locations (docs/postre.md section 5, issue #367)"
+            ))
+        }
+        (Structure::SegmentedOccasion, _) => {
+            return refuse(
+                "a bank does not read a segmented plan, whose subject term is a sum over the \
+                 segmentations its request admits, each with its own number of occasion effects \
+                 (docs/postre.md section 5, issue #367)",
+            )
+        }
     }
     if plan.frem().is_some() {
-        return refuse("a bank does not read a FREM plan (docs/postre.md section 5)");
+        return refuse(
+            "a bank does not read a FREM plan, whose covariates already move the individual \
+             parameters through the joint covariance: a covariate map beside it would count them \
+             twice (docs/postre.md section 5, issue #367)",
+        );
     }
     Ok((plan, fitted_hash))
 }
@@ -488,13 +484,13 @@ fn class_plans(
     let Some(mixture) = &plan.population_mixture else {
         return Ok(Vec::new());
     };
-    if inputs.fit.model.population_mixture.is_none() {
+    if inputs.fit.model().population_mixture.is_none() {
         return refuse(
             "a bank does not read a Gauss-Hermite cohort, whose classes are quadrature nodes of a \
              random effect: bank the model with that effect continuous (docs/postre.md section 5)",
         );
     }
-    let written = serde_json::to_value(&inputs.fit.model).map_err(json_error)?;
+    let written = serde_json::to_value(inputs.fit.model()).map_err(json_error)?;
     mixture
         .classes
         .iter()
@@ -562,6 +558,23 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
              coordinates too, and no method on a bank estimates them (docs/postre.md section 5)",
         );
     }
+    let occasion = matches!(fit, BaseFit::Occasion(_));
+    if occasion && request.bank.shared.is_some() {
+        return refuse(
+            "a bank of an occasion-level fit has no shared axes: the chart they are placed on \
+             holds no occasion covariance, which would stay at the base fit unsaid \
+             (docs/postre.md section 5, issue #367)",
+        );
+    }
+    // Where occasion effects are, an axis's location is proved with them at zero.
+    let located = if occasion {
+        Some(crate::base_fit::without_occasion_effects(
+            inputs.package,
+            fit.model(),
+        )?)
+    } else {
+        None
+    };
     let free_ids: Vec<String> = plan
         .free_fixed_parameter_ids()
         .into_iter()
@@ -573,7 +586,7 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
     let mut axes = Vec::new();
     for axis in &request.bank.axes {
         let (individual_parameter, effect, chart, moves_with) = if classes.is_empty() {
-            let (parameter, effect, chart) = locate_axis(&plan, axis)?;
+            let (parameter, effect, chart) = locate_axis(located.as_ref().unwrap_or(&plan), axis)?;
             (parameter, effect, chart, Vec::new())
         } else {
             locate_in_classes(&classes, axis)?
@@ -614,7 +627,7 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
         None => None,
         Some(shared) => Some(shared_axes(&plan, shared, &mut axes)?),
     };
-    let seeds = FittedModes::of(&fit.population_evaluation, &inputs.population.subjects);
+    let seeds = fit.seeds(inputs.population);
     Ok(Base {
         plan,
         free_ids,
@@ -624,6 +637,7 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
         chart,
         axes,
         seeds,
+        occasion,
         fitted_hash,
     })
 }
@@ -754,12 +768,10 @@ pub fn with_chart_coordinates(
 
 /// The covariance design's scaling: the Cholesky factor of the base fit's coordinate covariance
 /// restricted to the axes.
-fn covariance_scaling(fit: &FitResult, base: &Base) -> Result<Vec<Vec<f64>>> {
-    let report = fit
-        .uncertainty
-        .as_ref()
+fn covariance_scaling(fit: BaseFit<'_>, base: &Base) -> Result<Vec<Vec<f64>>> {
+    let summary = fit
+        .coordinate_summary()
         .expect("qualified fit has a report");
-    let summary = &report.coordinate_matrix_summary;
     let Some(covariance) = &summary.covariance else {
         return refuse("the base fit's uncertainty report has no coordinate covariance");
     };
@@ -793,7 +805,7 @@ fn covariance_scaling(fit: &FitResult, base: &Base) -> Result<Vec<Vec<f64>>> {
 /// what its mode absorbed at the base fit, so this is where the subjects' surfaces are read; the
 /// coordinate covariance only measures the population location's uncertainty.
 fn mode_box(
-    fit: &FitResult,
+    fit: BaseFit<'_>,
     base: &Base,
     margin: f64,
     fixed_half_widths: &BTreeMap<String, f64>,
@@ -807,7 +819,7 @@ fn mode_box(
             let Some(width) = fixed_half_widths.get(&axis.population) else {
                 return refuse(format!(
                     "the mode box needs `fixed_axis_half_widths` for `{}`, whose parameter `{}` \
-                     carries no random effect and so no modes to span",
+                     carries no subject-level random effect and so no modes to span",
                     axis.population, axis.individual_parameter
                 ));
             };
@@ -823,11 +835,11 @@ fn mode_box(
             ));
         };
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
-        for subject in &fit.population_evaluation.subjects {
-            let Some(eta) = subject.eta.get(k) else {
+        for (subject, mode) in fit.subject_modes() {
+            let Some(eta) = mode.get(k) else {
                 return refuse(format!(
                     "subject {} has no conditional mode for `{effect}` in the base fit",
-                    subject.subject.0
+                    subject.0
                 ));
             };
             lo = lo.min(axis.base + eta);
@@ -851,15 +863,13 @@ fn mode_box(
 /// declared multiple of the base fit's standard error, an Omega diagonal coordinate reaching down
 /// at least as far as the declared share of explained variance takes it.
 fn shared_limits(
-    fit: &FitResult,
+    fit: BaseFit<'_>,
     base: &Base,
     shared: &crate::request::SharedAxes,
 ) -> Result<(Vec<f64>, Vec<f64>)> {
-    let summary = &fit
-        .uncertainty
-        .as_ref()
-        .expect("qualified fit has a report")
-        .coordinate_matrix_summary;
+    let summary = fit
+        .coordinate_summary()
+        .expect("qualified fit has a report");
     let mut lower = Vec::new();
     let mut upper = Vec::new();
     for axis in base.axes.iter().filter(|axis| !axis.kind.is_location()) {
@@ -1057,12 +1067,12 @@ fn evaluate_points(
     let seeds = seeded.then_some(&context.base.seeds);
     let (population, policy) = (context.population, context.policy);
     let axis = mantra_exec::Axis::Point;
-    // A mixture's classes are searched one by one, whatever is installed.
-    let mixture = context.base.plan.population_mixture.is_some();
-    if mixture || !mantra_engine::ode_batch::is_installed() {
+    // A mixture's classes and a subject's occasions are searched one by one, whatever is installed.
+    let alone = context.base.occasion || context.base.plan.population_mixture.is_some();
+    if alone || !mantra_engine::ode_batch::is_installed() {
         return mantra_exec::map_outer(axis, policy.num_threads, planned.len(), |k| {
             let evaluation = moved(context.base, &planned[k]).and_then(|plan| {
-                evaluate_from_modes(&plan, population, policy, seeds)
+                evaluate(&plan, population, policy, context.base.occasion, seeds)
                     .map(|evaluation| (plan, evaluation))
             });
             point_of(context, &planned[k], first_id + k, evaluation)
@@ -1075,7 +1085,12 @@ fn evaluate_points(
         let placed: Vec<_> = plans
             .iter()
             .flatten()
-            .map(|plan| (plan, seeds.map(|s| &s.subjects)))
+            .map(|plan| {
+                (
+                    plan,
+                    seeds.and_then(Seeds::single_level).map(|s| &s.subjects),
+                )
+            })
             .collect();
         let evaluations =
             mantra_engine::evaluate_populations_together(&placed, population, policy)?;
@@ -1085,7 +1100,7 @@ fn evaluate_points(
             .map(|plan| {
                 let evaluation = plan.and_then(|plan| {
                     let evaluation = evaluations.next().expect("one evaluation a plan")?;
-                    Ok((plan, evaluation))
+                    Ok((plan, Evaluation::SingleLevel(evaluation)))
                 });
                 std::sync::Mutex::new(Some(evaluation))
             })
@@ -1139,7 +1154,7 @@ fn point_of(
     context: &PointContext<'_>,
     planned: &Planned,
     design_id: usize,
-    evaluation: Result<(ExecutableModelPlan, PopulationEvaluation)>,
+    evaluation: Result<(ExecutableModelPlan, Evaluation)>,
 ) -> BankPoint {
     let PointContext {
         subjects,
@@ -1188,18 +1203,15 @@ fn point_of(
     point
 }
 
-fn fill_point(
+/// A single-level evaluation's terms, searches and failures, by class where there is a mixture.
+fn fill_single_level(
     point: &mut BankPoint,
     plan: &ExecutableModelPlan,
     evaluation: &PopulationEvaluation,
-    subjects: &[SubjectId],
-    population: &SegmentedPopulation,
-    policy: &RuntimePolicy,
-    flag_below: f64,
+    index: &BTreeMap<&SubjectId, usize>,
 ) {
-    let index = subject_index(subjects);
     let classes = plan.population_mixture.as_ref().map(|m| &m.classes);
-    point.class_nll = vec![vec![None; subjects.len()]; classes.map_or(0, Vec::len)];
+    point.class_nll = vec![vec![None; index.len()]; classes.map_or(0, Vec::len)];
     for subject in &evaluation.subjects {
         let i = index[&subject.subject];
         point.nll[i] = Some(subject.laplace_nll);
@@ -1235,6 +1247,62 @@ fn fill_point(
             reason: failure.message.clone(),
         });
     }
+}
+
+/// The same of an evaluation with occasions, whose search is one over all a subject's effects.
+fn fill_occasion(
+    point: &mut BankPoint,
+    evaluation: &OccasionPopulationEvaluation,
+    index: &BTreeMap<&SubjectId, usize>,
+) {
+    for outcome in &evaluation.subjects {
+        match outcome {
+            OccasionSubjectOutcome::Evaluated(subject) => {
+                let i = index[&subject.subject];
+                point.nll[i] = Some(subject.laplace_nll);
+                point.iterations += subject.iterations;
+                if !subject.converged {
+                    point.stopped_short.push(RowSearch {
+                        subject: i,
+                        iterations: subject.iterations,
+                        status: "unconverged".into(),
+                    });
+                }
+            }
+            OccasionSubjectOutcome::Failed(failure) => point.failures.push(RowFailure {
+                subject: index[&failure.subject],
+                reason: failure.message.clone(),
+            }),
+        }
+    }
+}
+
+fn fill_point(
+    point: &mut BankPoint,
+    plan: &ExecutableModelPlan,
+    evaluation: &Evaluation,
+    subjects: &[SubjectId],
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    flag_below: f64,
+) {
+    let index = subject_index(subjects);
+    let (objective, blocks) = match evaluation {
+        Evaluation::SingleLevel(evaluation) => {
+            fill_single_level(point, plan, evaluation, &index);
+            (
+                evaluation.objective,
+                single_level_block_curvatures(plan, population, policy, evaluation),
+            )
+        }
+        Evaluation::Occasion(evaluation) => {
+            fill_occasion(point, evaluation, &index);
+            (
+                evaluation.objective,
+                occasion_block_curvatures(plan, population, evaluation, policy.generic_ode_solver),
+            )
+        }
+    };
     // A subject the evaluator neither evaluated nor named is a failure too.
     let named: BTreeSet<usize> = point
         .failures
@@ -1252,9 +1320,9 @@ fn fill_point(
     point.failures.sort_by_key(|failure| failure.subject);
     point.stopped_short.sort_by_key(|row| row.subject);
     if point.failures.is_empty() {
-        point.population_objective = evaluation.objective;
+        point.population_objective = objective;
     }
-    for block in single_level_block_curvatures(plan, population, policy, evaluation) {
+    for block in blocks {
         let Some(&i) = index.get(&SubjectId(block.block.clone())) else {
             continue;
         };
@@ -1404,7 +1472,7 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
     let pins = BankPins {
         fitted_package_semantic_hash: base.fitted_hash.clone(),
         population_fingerprint: scenario_fingerprint(inputs.population)?,
-        fit_digest: canonical_hash(fit)?,
+        fit_digest: fit.digest()?,
         runtime_policy_digest: policy_digest(inputs.policy)?,
         design_digest: canonical_hash(&design_request)?,
         approximation: BANK_APPROXIMATION.into(),
@@ -1505,7 +1573,21 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
     };
 
     let mut record_states = BTreeMap::new();
-    for subject in &fit.population_evaluation.subjects {
+    if let BaseFit::Occasion(_) = fit {
+        // An occasion-level evaluation keeps no predictions: the events' own states, dose and
+        // covariate records apart.
+        for event in inputs.population.subjects.iter().flat_map(|s| &s.events) {
+            let state = mantra_data::event_state(&event.event);
+            if ["observed", "censored", "aggregate", "missing", "excluded"].contains(&state) {
+                *record_states.entry(state.to_owned()).or_insert(0) += 1;
+            }
+        }
+    }
+    let single_level = match fit {
+        BaseFit::SingleLevel(fit) => fit.population_evaluation.subjects.as_slice(),
+        BaseFit::Occasion(_) => &[],
+    };
+    for subject in single_level {
         for prediction in &subject.predictions {
             let state = serde_json::to_value(prediction.record_state)
                 .ok()
@@ -1562,6 +1644,12 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
             ),
         ]
         .into_iter()
+        .chain(base.occasion.then(|| {
+            "The occasion covariance is held at the base fit too, and an axis moves its individual \
+             parameter on every occasion of a subject alike: a covariate that changes between \
+             occasions has no axis (docs/postre.md section 5)."
+                .to_owned()
+        }))
         .chain(base.plan.population_mixture.as_ref().map(|_| {
             "Each subject term is marginalized over the mixture's classes at the base fit's mixing \
              weights, held like Omega and Sigma, and an axis moves its individual parameter in \
@@ -1579,7 +1667,7 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
         points,
         totals: BankTotals::default(),
         checks: BankChecks {
-            fit_objective: fit.objective,
+            fit_objective: fit.objective(),
             anchor_objective: None,
             anchor_difference: None,
             anchor_tolerance: bank_request.tolerances.anchor_abs,

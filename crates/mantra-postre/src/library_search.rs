@@ -1324,7 +1324,7 @@ pub fn run_library_search(
 ) -> Result<(LibrarySearchReport, IndividualBank)> {
     let read = LibraryInputs {
         package: inputs.package,
-        fit: inputs.fit,
+        fit: inputs.fit.single_level("the library search")?,
         population: inputs.population,
     };
     let columns = library_columns(&read, &bank, request)?;

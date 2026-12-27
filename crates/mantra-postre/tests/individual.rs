@@ -33,7 +33,7 @@ fn bank(threads: Option<usize>) -> IndividualBank {
     build_individual_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population: &base.population,
             policy: &RuntimePolicy {
                 num_threads: threads,
@@ -193,7 +193,7 @@ fn a_redraw_keeps_the_estimate_and_adds_coverage() {
         redraw_subjects(
             &BankInputs {
                 package: &base.package,
-                fit: &base.fit,
+                fit: (&base.fit).into(),
                 population: &base.population,
                 policy: &RuntimePolicy {
                     num_threads: threads,

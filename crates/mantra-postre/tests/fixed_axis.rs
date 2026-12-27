@@ -99,7 +99,7 @@ fn a_fixed_location_is_banked_on_its_declared_half_width() {
     let policy = RuntimePolicy::default();
     let inputs = BankInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population: &base.population,
         policy: &policy,
         parent: None,
@@ -194,7 +194,7 @@ fn a_latin_hypercube_bank_is_built_and_checked() {
     let bank = build_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population: &base.population,
             policy: &policy,
             parent: None,
@@ -216,7 +216,7 @@ fn a_covariate_on_a_fixed_location_recycles_its_exact_objective() {
     let policy = RuntimePolicy::default();
     let inputs = BankInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population: &base.population,
         policy: &policy,
         parent: None,

@@ -9,7 +9,7 @@
 use mantra_authoring::{apply_operations, Gate, TransformOperation};
 use mantra_data::SegmentedPopulation;
 use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind};
-use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
+use mantra_model::{load_model_package, ModelPackage, RuntimePolicy, ScientificModel};
 use mantra_types::{MantraError, Result};
 
 use std::collections::BTreeMap;
@@ -26,13 +26,13 @@ use super::fitter::{ConditionalSamples, SampleKey, SharedValue, StructureFit, St
 /// The base fit's package with `structure`'s terms written in at `beta`.
 pub fn structure_package(
     base: &ModelPackage,
-    fit: &FitResult,
+    fitted_model: &ScientificModel,
     dictionary: &Dictionary,
     structure: &[usize],
     beta: &[f64],
 ) -> Result<ModelPackage> {
     let mut fitted = base.clone();
-    fitted.scientific_model = fit.model.clone();
+    fitted.scientific_model = fitted_model.clone();
     let mut operations: Vec<TransformOperation> = Vec::new();
     let columns = dictionary.columns(structure);
     let mut cursor = 0;
@@ -258,7 +258,8 @@ impl<'a> DirectFitter<'a> {
         beta: &[f64],
         max_iterations: usize,
     ) -> Result<FitResult> {
-        let package = structure_package(self.base, self.fit, self.dictionary, structure, beta)?;
+        let package =
+            structure_package(self.base, &self.fit.model, self.dictionary, structure, beta)?;
         let plan = mantra_fit::uncertainty::compile_with_held(
             &package,
             self.fit.held.as_ref(),

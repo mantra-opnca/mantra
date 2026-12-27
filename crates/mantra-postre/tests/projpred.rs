@@ -41,7 +41,7 @@ fn prepared(draws: usize, threads: Option<usize>) -> Prepared {
     let bank = build_individual_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population: &population,
             policy: &policy,
             parent: None,
@@ -75,7 +75,7 @@ fn run(
     };
     let inputs = BankInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population: &population,
         policy: &policy,
         parent: None,

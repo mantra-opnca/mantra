@@ -54,7 +54,7 @@ fn inputs<'a>(policy: &'a RuntimePolicy, population: &'a SegmentedPopulation) ->
     let base = base();
     BankInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population,
         policy,
         parent: None,
@@ -153,7 +153,7 @@ fn a_draw_bank_refuses_what_it_cannot_hold_by_name() {
     let why = build_individual_bank(
         &BankInputs {
             package: &base.package,
-            fit: &fit,
+            fit: (&fit).into(),
             population: &base.population,
             policy: &policy,
             parent: None,
@@ -707,7 +707,7 @@ fn a_base_fit_whose_modes_do_not_place_the_proposals_is_named() {
         build_individual_bank(
             &BankInputs {
                 package: &base.package,
-                fit: &fit,
+                fit: (&fit).into(),
                 population: &base.population,
                 policy: &policy,
                 parent: None,

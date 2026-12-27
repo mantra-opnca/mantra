@@ -316,7 +316,7 @@ fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Resul
     };
     settings.validate()?;
     let started = std::time::Instant::now();
-    let fit = inputs.fit;
+    let fit = inputs.fit.single_level("a draw bank")?;
     let (plan, fitted_hash) = if drawn {
         fitted_plan(inputs)?
     } else {
@@ -529,7 +529,7 @@ fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Resul
     if !drawn {
         limitations.insert(
             0,
-            match crate::bank::qualify(fit) {
+            match crate::bank::qualify(inputs.fit) {
                 Ok(()) => format!("{STRUCTURE_ONLY}."),
                 Err(why) => format!("{STRUCTURE_ONLY}. {why}."),
             },

@@ -125,7 +125,7 @@ fn refit_on(
     let base = base();
     refit(&RefitInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population,
         policy: &RuntimePolicy::default(),
         bank: bank(),

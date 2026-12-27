@@ -692,7 +692,7 @@ fn a_draw_bank_and_its_redraws_are_the_same_bytes() {
         hold_at_any_threads("draw-bank", |policy| {
             let inputs = mantra_postre::BankInputs {
                 package: &package,
-                fit: &fit,
+                fit: (&fit).into(),
                 population: &population,
                 policy,
                 parent: None,
@@ -1370,7 +1370,7 @@ fn a_surface_bank_is_the_same_bytes() {
             policy.eta_max_iterations = if inflation > 1.0 { 3 } else { 100 };
             let inputs = mantra_postre::BankInputs {
                 package: &package,
-                fit: &fit,
+                fit: (&fit).into(),
                 population: &population,
                 policy: &policy,
                 parent: None,

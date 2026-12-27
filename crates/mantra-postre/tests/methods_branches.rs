@@ -195,7 +195,7 @@ fn draw_bank() -> &'static IndividualBank {
         build_individual_bank(
             &BankInputs {
                 package: &base.package,
-                fit: &base.fit,
+                fit: (&base.fit).into(),
                 population: &base.population,
                 policy: &RuntimePolicy::default(),
                 parent: None,

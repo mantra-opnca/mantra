@@ -39,7 +39,7 @@ fn one_stepwise_driver_runs_on_the_bank_and_on_exact_refits() {
     let bank = build_individual_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population: &base.population,
             policy: &policy,
             parent: None,
@@ -144,7 +144,7 @@ fn signal_prepared(
     let bank = build_individual_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population: &population,
             policy: &policy,
             parent: None,
@@ -427,7 +427,7 @@ fn search_with_redraws(
     };
     let inputs = BankInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population: &population,
         policy: &policy,
         parent: None,
@@ -482,7 +482,7 @@ fn the_exact_lasso_is_the_bank_lassos_code_on_the_production_objective() {
     let bank = build_individual_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population: &base.population,
             policy: &policy,
             parent: None,
@@ -607,7 +607,7 @@ fn the_librarys_group_lasso_is_the_exact_paths_solution_at_its_penalty() {
     let bank = build_individual_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population: &base.population,
             policy: &policy,
             parent: None,
@@ -644,7 +644,7 @@ fn the_librarys_group_lasso_is_the_exact_paths_solution_at_its_penalty() {
     let columns = dictionary.columns(&full);
     let package = structure_package(
         &base.package,
-        &base.fit,
+        &base.fit.model,
         &dictionary,
         &full,
         &vec![0.0; columns.len()],

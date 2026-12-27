@@ -59,7 +59,7 @@ fn every_named_structure_is_refitted_and_the_fits_are_ordered() {
     let policy = RuntimePolicy::default();
     let report = refit(&RefitInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population: &base.population,
         policy: &policy,
         bank: &bank,
@@ -129,7 +129,7 @@ fn every_named_structure_is_refitted_and_the_fits_are_ordered() {
     // found is still reported.
     let capped = refit(&RefitInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population: &base.population,
         policy: &policy,
         bank: &bank,

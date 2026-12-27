@@ -52,8 +52,13 @@ impl ExactBackend {
     ) -> Result<Self> {
         let full = dictionary.full();
         let columns = dictionary.columns(&full);
-        let structure =
-            structure_package(package, fit, dictionary, &full, &vec![0.0; columns.len()])?;
+        let structure = structure_package(
+            package,
+            &fit.model,
+            dictionary,
+            &full,
+            &vec![0.0; columns.len()],
+        )?;
         let plan =
             mantra_fit::uncertainty::compile_with_held(&structure, fit.held.as_ref(), population)?;
         crate::bank::refuse_mixture(&plan, "the exact backend (`--exact`)")?;

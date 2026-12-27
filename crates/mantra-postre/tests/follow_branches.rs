@@ -50,7 +50,7 @@ fn inputs() -> BankInputs<'static> {
     let base = base();
     BankInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population: &base.population,
         policy: policy(),
         parent: None,

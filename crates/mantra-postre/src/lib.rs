@@ -12,6 +12,7 @@
 pub mod aalasso;
 pub mod augment;
 pub mod bank;
+mod base_fit;
 pub mod candidates;
 pub mod decide;
 pub mod exact;
@@ -33,6 +34,7 @@ pub mod select;
 pub mod surface;
 
 pub use bank::*;
+pub use base_fit::BaseFit;
 pub use request::*;
 
 /// The recycled objective: half the sum of each subject's fitted surface at its mapped location.

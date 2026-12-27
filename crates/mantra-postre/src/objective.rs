@@ -15,13 +15,12 @@
 
 use mantra_data::SegmentedPopulation;
 use mantra_exec::reduce::Accumulator;
-use mantra_fit::fitted_modes::FittedModes;
-use mantra_fit::FitResult;
 use mantra_model::{ModelPackage, RuntimePolicy};
 use mantra_types::Result;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::base_fit::BaseFit;
 use crate::candidates::{Column, Dictionary, Structure};
 use crate::surface::{Support, SupportVerdict, Surfaces};
 
@@ -455,9 +454,9 @@ pub use mantra_screening::covariate_search::direct::structure_package;
 
 /// `FrozenNuisanceLaplaceContinuous` of `structure` at `beta`: the population objective of its
 /// package with Omega, Sigma and every other parameter at the base fit, and each subject's term.
-pub fn frozen_nuisance(
+pub fn frozen_nuisance<'a>(
     base: &ModelPackage,
-    fit: &FitResult,
+    fit: impl Into<BaseFit<'a>>,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     dictionary: &Dictionary,
@@ -480,9 +479,9 @@ pub fn frozen_nuisance(
 /// from the base fit: the exact counterpart of the recycled objective with shared axes free,
 /// every other parameter at the base fit.
 #[allow(clippy::too_many_arguments)]
-pub fn frozen_nuisance_at(
+pub fn frozen_nuisance_at<'a>(
     base: &ModelPackage,
-    fit: &FitResult,
+    fit: impl Into<BaseFit<'a>>,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     dictionary: &Dictionary,
@@ -490,38 +489,24 @@ pub fn frozen_nuisance_at(
     beta: &[f64],
     shared: &[(String, f64)],
 ) -> Result<(Option<f64>, Vec<Option<f64>>)> {
-    let package = structure_package(base, fit, dictionary, structure, beta)?;
-    let mut plan =
-        mantra_fit::uncertainty::compile_with_held(&package, fit.held.as_ref(), population)?;
+    let fit = fit.into();
+    let package = structure_package(base, fit.model(), dictionary, structure, beta)?;
+    let mut plan = mantra_fit::uncertainty::compile_with_held(&package, fit.held(), population)?;
     if !shared.is_empty() {
         plan = crate::bank::with_chart_coordinates(&plan, shared)?;
     }
-    let seeds = FittedModes::of(&fit.population_evaluation, &population.subjects);
+    let seeds = fit.seeds(population);
     let mut policy = policy.clone();
     policy.capture_subject_failures = true;
-    let evaluation = crate::bank::evaluate_from_modes(&plan, population, &policy, Some(&seeds))?;
+    let occasion = matches!(fit, BaseFit::Occasion(_));
+    let evaluation = crate::base_fit::evaluate(&plan, population, &policy, occasion, Some(&seeds))?;
     let mut subjects: Vec<_> = population
         .subjects
         .iter()
         .map(|s| s.subject.clone())
         .collect();
     subjects.sort();
-    let terms = subjects
-        .iter()
-        .map(|id| {
-            evaluation
-                .subjects
-                .iter()
-                .find(|s| &s.subject == id)
-                .map(|s| s.laplace_nll)
-        })
-        .collect();
-    let objective = evaluation
-        .failures
-        .is_empty()
-        .then_some(evaluation.objective)
-        .flatten();
-    Ok((objective, terms))
+    Ok(evaluation.terms(&subjects))
 }
 
 /// A structure's admissibility for the projection search and the reference: `true` when every

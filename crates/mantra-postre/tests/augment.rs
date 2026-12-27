@@ -40,7 +40,7 @@ fn the_bank_grows_where_the_reference_leaves_support() {
     let start = build(&request(2), Some(1), None);
     let inputs = BankInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population: &base.population,
         policy: &policy,
         parent: None,
@@ -100,7 +100,7 @@ fn a_round_set_by_refused_trials_alone_grows_the_bank_by_its_margin() {
     let start = build(&request(2), Some(1), None);
     let inputs = BankInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population: &base.population,
         policy: &policy,
         parent: None,

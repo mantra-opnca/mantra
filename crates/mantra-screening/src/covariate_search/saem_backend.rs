@@ -93,8 +93,14 @@ impl StructureFitter for SaemFitter<'_> {
             Some((from, fit)) => self.dictionary.carry(from, &fit.coefficients, structure),
             None => vec![0.0; self.dictionary.columns(structure).len()],
         };
-        let package = structure_package(self.base, self.fit, self.dictionary, structure, &start)
-            .map_err(text)?;
+        let package = structure_package(
+            self.base,
+            &self.fit.model,
+            self.dictionary,
+            structure,
+            &start,
+        )
+        .map_err(text)?;
         let compile = |package: &ModelPackage| {
             mantra_fit::uncertainty::compile_with_held(
                 package,

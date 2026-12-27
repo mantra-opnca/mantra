@@ -15,6 +15,8 @@ const MODEL: &str = "validation/basic/fixtures/simple_initial.model.json";
 const EVENTS: &str = "validation/basic/fixtures/simple_population.events.json";
 const IOV_MODEL: &str = "fixtures/one_compartment_oral_iov_formulation.model.json";
 const IOV_EVENTS: &str = "fixtures/one_compartment_oral_iov.events.json";
+const GROUP_MODEL: &str = "fixtures/one_compartment_iv_bolus_group_iov.model.json";
+const GROUP_EVENTS: &str = "fixtures/one_compartment_iv_bolus_group_iov.events.json";
 
 const REQUEST_SCHEMA: &str = "mantra.postre-request/v1alpha1";
 const BANK_SCHEMA: &str = "mantra.postre-bank/v1alpha1";
@@ -355,13 +357,17 @@ fn bank_builds_a_draw_bank_from_an_importance_design() {
 }
 
 #[test]
-fn every_leaf_refuses_a_fit_that_is_not_single_level() {
+fn each_leaf_refuses_a_fit_of_a_structure_it_does_not_read() {
     let directory = directory("structured");
-    let fit = run(&["fit", IOV_MODEL, IOV_EVENTS, "--max-iterations", "5"]);
-    assert!(fit.status.success(), "{}", stderr(&fit));
-    let fit_path = directory.join("iov.fit.json");
-    std::fs::write(&fit_path, &fit.stdout).unwrap();
-    let fit_path = fit_path.to_str().unwrap();
+    let fitted = |name: &str, model: &str, events: &str| {
+        let fit = run(&["fit", model, events, "--max-iterations", "5"]);
+        assert!(fit.status.success(), "{}", stderr(&fit));
+        let path = directory.join(name);
+        std::fs::write(&path, &fit.stdout).unwrap();
+        path.to_str().unwrap().to_owned()
+    };
+    let occasion = fitted("iov.fit.json", IOV_MODEL, IOV_EVENTS);
+    let group = fitted("group.fit.json", GROUP_MODEL, GROUP_EVENTS);
     let request = request(
         &directory,
         "request.json",
@@ -373,31 +379,47 @@ fn every_leaf_refuses_a_fit_that_is_not_single_level() {
                          "fold_seed": 3}
         }),
     );
-    let common = [IOV_MODEL, IOV_EVENTS, "--fit-result", fit_path];
-    let mut args = vec!["postre", "bank"];
-    args.extend_from_slice(&common);
-    args.extend_from_slice(&["--request", &request]);
-    refused(&args, "mantra postre bank reads a single-level fit");
-    refused(&args, "is a Occasion fit");
     // The fit is read before the bank, so no bank need exist.
-    for leaf in [
-        "select",
-        "stepwise",
-        "lasso",
-        "search",
-        "projpred",
-        "frem",
-        "full-model",
-        "refit",
-    ] {
-        let mut args = vec!["postre", leaf];
-        args.extend_from_slice(&common);
-        args.extend_from_slice(&["--bank", "absent.json", "--request", &request]);
+    let args = |leaf: &'static str, group_fit: bool| {
+        let (model, events, fit) = if group_fit {
+            (GROUP_MODEL, GROUP_EVENTS, &group)
+        } else {
+            (IOV_MODEL, IOV_EVENTS, &occasion)
+        };
+        let mut args = vec!["postre", leaf, model, events, "--fit-result", fit];
+        args.extend_from_slice(&["--request", &request]);
+        if leaf != "bank" {
+            args.extend_from_slice(&["--bank", "absent.json"]);
+        }
         if leaf == "refit" {
             args.extend_from_slice(&["--selection", "absent.json"]);
         }
+        args
+    };
+    // A subject-surface bank reads a fit with occasion effects; this one did not converge, and
+    // the others get as far as the bank they are given.
+    refused(&args("bank", false), "a bank needs a qualified base fit");
+    for leaf in ["select", "stepwise", "lasso", "refit"] {
+        refused(&args(leaf, false), "absent.json");
+    }
+    for leaf in ["bank", "select", "stepwise", "lasso", "refit"] {
         refused(
-            &args,
+            &args(leaf, true),
+            &format!("mantra postre {leaf} reads a single-level or occasion-level fit"),
+        );
+    }
+    // One conditional distribution of a subject's own effects: no draw bank and no `--exact`.
+    refused(
+        &args("search", false),
+        "`mantra postre search` reads a single-level fit",
+    );
+    let mut exact = args("stepwise", false);
+    exact.truncate(exact.len() - 2);
+    exact.push("--exact");
+    refused(&exact, "`--exact` reads a single-level fit");
+    for leaf in ["projpred", "frem", "full-model"] {
+        refused(
+            &args(leaf, false),
             &format!("mantra postre {leaf} reads a single-level fit"),
         );
     }

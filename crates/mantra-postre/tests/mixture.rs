@@ -157,7 +157,7 @@ fn build(request: &PostreRequest, threads: usize) -> mantra_types::Result<Surfac
     build_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population: &base.population,
             policy: &RuntimePolicy {
                 num_threads: Some(threads),
@@ -251,7 +251,7 @@ fn selection_and_the_exact_refit_recover_the_weight_effect_and_leave_age_out() {
     assert_eq!(chosen.label, "CL_i~WT:linear");
     let report = refit(&RefitInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population: &base.population,
         policy: &RuntimePolicy::default(),
         bank,
@@ -302,7 +302,7 @@ fn what_a_mixture_bank_cannot_read_is_refused_by_name() {
     let drawn = mantra_postre::individual::build_individual_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population: &base.population,
             policy: &RuntimePolicy::default(),
             parent: None,

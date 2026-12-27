@@ -174,7 +174,7 @@ pub fn export(inputs: &ExportInputs<'_>) -> Result<Export> {
     };
     let package = structure_package(
         inputs.package,
-        inputs.fit,
+        &inputs.fit.model,
         dictionary,
         inputs.structure,
         &start,

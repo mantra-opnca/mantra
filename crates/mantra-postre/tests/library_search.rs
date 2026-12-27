@@ -165,7 +165,7 @@ fn settings(request: &PostreRequest) -> LibrarySearchRequest {
 fn inputs_of<'a>(slotted: &'a Slotted, policy: &'a RuntimePolicy) -> BankInputs<'a> {
     BankInputs {
         package: &slotted.package,
-        fit: &slotted.fit,
+        fit: (&slotted.fit).into(),
         population: &slotted.population,
         policy,
         parent: None,

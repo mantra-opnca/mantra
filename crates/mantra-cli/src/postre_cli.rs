@@ -17,7 +17,7 @@ use std::path::PathBuf;
 #[derive(Debug, Subcommand)]
 pub enum PostreCommand {
     /// Build a subject-surface bank (`mantra.postre-bank/v1alpha1`) from a qualified
-    /// single-level `LaplaceContinuous` fit: every subject's Laplace negative log-likelihood at the
+    /// single-level or occasion-level `LaplaceContinuous` fit: every subject's Laplace negative log-likelihood at the
     /// anchor and at each design point of the request's axes (population locations the plan proves
     /// mu-referenced), with Omega, Sigma and every other parameter held at the fit. Every subject at
     /// every point is a value or a named failure; stopped-short searches and conditional-Hessian
@@ -468,13 +468,7 @@ pub(crate) fn run(
             request.validate().map_err(anyhow::Error::msg)?;
             let (package, population) = ctx.load(&source, &events)?;
             let fitted = fitted::read_fitted_for(&package, &fit_result)?;
-            let Some(fit) = fitted.fit.single_level() else {
-                bail!(
-                    "mantra postre bank reads a single-level fit; {} is a {:?} fit",
-                    fit_result.display(),
-                    fitted.fit.latent_structure()
-                );
-            };
+            let fit = surface_base(&fitted.fit, command)?;
             if request.bank.is_individual() {
                 let bank = {
                     let _phase = ctx.progress.phase("draw bank");
@@ -564,9 +558,7 @@ pub(crate) fn run(
             }
             let (package, population) = ctx.load(&source, &events)?;
             let fitted = fitted::read_fitted_for(&package, &fit_result)?;
-            let Some(fit) = fitted.fit.single_level() else {
-                bail!("mantra postre select reads a single-level fit");
-            };
+            let fit = surface_base(&fitted.fit, command)?;
             let bank: SurfaceBank = read_json(&bank)?;
             let (report, bank) = {
                 let _phase = ctx.progress.phase("recycled selection");
@@ -614,9 +606,7 @@ pub(crate) fn run(
             let refit_request = request.refit.unwrap_or_default();
             let (package, population) = ctx.load(&source, &events)?;
             let fitted = fitted::read_fitted_for(&package, &fit_result)?;
-            let Some(fit) = fitted.fit.single_level() else {
-                bail!("mantra postre refit reads a single-level fit");
-            };
+            let fit = surface_base(&fitted.fit, command)?;
             let bank: SurfaceBank = read_json(&bank)?;
             let selection: postre::select::SelectionReport = read_json(&selection)?;
             if selection.bank_digest != bank.digest.clone().unwrap_or_default() {
@@ -921,12 +911,17 @@ pub(crate) fn run(
             let request: PostreRequest = read_json(&request)?;
             let (package, population) = ctx.load(&source, &events)?;
             let fitted = fitted::read_fitted_for(&package, &fit_result)?;
-            let Some(fit) = fitted.fit.single_level() else {
-                bail!("mantra postre {action_kind} reads a single-level fit");
-            };
+            // A method on a subject-surface bank reads the fitted model alone; `--exact`, a draw
+            // bank and the searches on one read a single-level fit.
+            let base = surface_base(&fitted.fit, command)?;
+            let single_level = |what: &str| base.single_level(what).map_err(anyhow::Error::msg);
+            if searching {
+                single_level("`mantra postre search`")?;
+            }
             let document: serde_json::Value = match &bank {
                 Some(bank) => read_json(bank)?,
                 None if exact && !searching => {
+                    let fit = single_level("`--exact`")?;
                     serde_json::to_value(structure_only(&package, fit, &population, &request)?)?
                 }
                 None => bail!(
@@ -946,6 +941,7 @@ pub(crate) fn run(
                     );
                 }
                 refuse_device("`--exact`, whose fits read derivatives")?;
+                let fit = single_level("`--exact`")?;
                 // The bank's axes and subjects carry the dictionary; its draws or surfaces are
                 // not read.
                 let (view, prepared) = if individual {
@@ -1012,12 +1008,13 @@ pub(crate) fn run(
                 return Ok(super::Exit::Success);
             }
             if individual {
+                let fit = single_level("a draw bank")?;
                 let draw_bank: postre::individual::IndividualBank =
                     serde_json::from_value(document)
                         .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?;
                 let inputs = BankInputs {
                     package: &package,
-                    fit,
+                    fit: fit.into(),
                     population: &population,
                     policy: &policy,
                     parent: None,
@@ -1114,7 +1111,7 @@ pub(crate) fn run(
                 .map_err(|e| anyhow::anyhow!("read the bank: {e}"))?;
             let prepared = postre::methods::prepare(
                 &bank,
-                &fit.model,
+                base.model(),
                 &population,
                 &request,
                 action_kind,
@@ -1192,7 +1189,7 @@ pub(crate) fn run(
                 .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?;
             let inputs = BankInputs {
                 package: &package,
-                fit,
+                fit: fit.into(),
                 population: &population,
                 policy: &policy,
                 parent: None,
@@ -1265,7 +1262,7 @@ pub(crate) fn run(
                 .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?;
             let inputs = BankInputs {
                 package: &package,
-                fit,
+                fit: fit.into(),
                 population: &population,
                 policy: &policy,
                 parent: None,
@@ -1331,7 +1328,7 @@ pub(crate) fn run(
                 .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?;
             let inputs = BankInputs {
                 package: &package,
-                fit,
+                fit: fit.into(),
                 population: &population,
                 policy: &policy,
                 parent: None,
@@ -1395,7 +1392,7 @@ pub(crate) fn run(
                         .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?;
                 let inputs = BankInputs {
                     package: &package,
-                    fit,
+                    fit: fit.into(),
                     population: &population,
                     policy: &policy,
                     parent: None,
@@ -1504,6 +1501,25 @@ pub(crate) fn run(
     }
 }
 
+/// The base fit of a command on a subject-surface bank: single-level or with occasion effects.
+fn surface_base<'a>(
+    fit: &'a mantra_api::fit::AnyFitResult,
+    command: &str,
+) -> Result<postre::BaseFit<'a>> {
+    if let Some(fit) = fit.single_level() {
+        return Ok(fit.into());
+    }
+    if let Some(fit) = fit.occasion() {
+        return Ok(fit.into());
+    }
+    bail!(
+        "mantra {} reads a single-level or occasion-level fit; this is a {:?} fit, whose subjects' \
+         terms are not separate (docs/postre.md section 5, issue #367)",
+        command.replacen('-', " ", 1),
+        fit.latent_structure()
+    )
+}
+
 /// Where a PostRe report goes: `--output` or stdout, and with `--bundle` a run bundle holding
 /// the report under the kind its schema names, its request and the fit it read (issue #380).
 /// A draw bank and the request's dictionary over it.
@@ -1564,7 +1580,7 @@ fn structure_only(
     postre::individual::structure_only_bank(
         &BankInputs {
             package,
-            fit,
+            fit: fit.into(),
             population,
             policy: &model::RuntimePolicy::default(),
             parent: None,

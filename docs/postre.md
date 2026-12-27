@@ -252,8 +252,9 @@ This section describes the marginal bank (sections 5 and 6). An individual-likel
   no failed subject, and a coordinate covariance that factors with full rank without a ridge,
   which is the same rule the covariate score screen applies to its null);
 - a mismatched package or events;
-- a latent structure other than single level, or a FREM plan;
-- on a population mixture, shared axes, a draw bank and the exact backend (below);
+- a group-level or segmented latent structure, or a FREM plan (below);
+- on a population mixture or an occasion-level fit, shared axes, a draw bank and the exact backend
+  (below);
 - a prior-informed fit;
 - an unsupported axis.
 
@@ -281,6 +282,44 @@ This section describes the marginal bank (sections 5 and 6). An individual-likel
 `crates/mantra-postre/tests/mixture.rs` is the evidence: on 40 subjects with a clearance of 2 or
 8 L/h by class and a planted weight effect, selection keeps weight and leaves age out, and the
 exact refit recovers the effect.
+
+**Occasion effects** (issue #367). A surface bank reads a base fit with occasion-level (and
+period-level) effects.
+
+- **The term.** Each subject's term is its `LaplaceContinuous` term over its own effects and every
+  occasion's together, searched from its joint mode at the base fit by the production occasion
+  evaluator. The stopped-short searches, the failures and the audit are that evaluator's.
+- **The axis.** It moves the individual parameter on every occasion of a subject alike, as a
+  covariate constant within a subject does. Its location is proved with the occasion effects set to
+  zero in a copy of the model: the proof reads other terms only to say that they do not hold the
+  population parameter or its subject-level effect, so it holds with the effects there. A parameter
+  whose only effect is occasion-level is a fixed location, and a mode box needs its
+  `fixed_axis_half_widths` entry.
+- **Held.** The occasion covariance is held at the base fit like Omega and Sigma, by the bank and by
+  the frozen-nuisance fit. The refit is the occasion fitter's, by `rtr`, with everything free.
+- **A covariate that changes between occasions** has no axis. It would move each occasion's location
+  apart, and the term at one common location says nothing of that. It is a series covariate and
+  refused as one (`covariate_time_varying`).
+- **Which commands read it:** `bank`, `check`, `surface`, `select`, `stepwise`, `lasso` and `refit`.
+- **Refused by name:** shared axes (the chart they are placed on holds no occasion covariance), and a
+  draw bank, `--exact` and every method on them, which read one conditional distribution of a
+  subject's own effects.
+
+`crates/mantra-postre/tests/occasion.rs` is the evidence: on 40 subjects with two doses, each its own
+occasion, and a planted weight effect on clearance, selection keeps weight and leaves age out, the
+exact refit recovers the effect, a banked point is the same model evaluated cold, and the bank is
+the same bytes at 1, 2 and 8 threads.
+
+**Structures a bank refuses, and why:**
+
+- **Group effects** (`Group`, `GroupChain`, `GroupOccasion`). The subjects of a group share its
+  effects, so the likelihood has one term a group and none a subject. A covariate map moves the
+  subjects of a group to different locations, so the group's term would be needed at every
+  combination of them, a surface over the axes times the group's size.
+- **Segmented occasions.** A subject's term is a sum over the segmentations its request admits, each
+  with its own number of occasion effects.
+- **FREM.** Its covariates already move the individual parameters through the joint covariance. A
+  covariate map beside it would count them twice.
 
 **Design.**
 

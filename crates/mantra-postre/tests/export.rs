@@ -44,7 +44,7 @@ fn an_exported_structure_is_a_direct_fit_with_its_provenance() {
     let bank = build_individual_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population: &population,
             policy: &policy,
             parent: None,
@@ -261,7 +261,7 @@ fn a_block_diagonal_omega_is_exported_one_covariance_unit_at_a_time() {
     let bank = build_individual_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population: &population,
             policy: &policy,
             parent: None,
@@ -334,7 +334,7 @@ fn an_export_needs_no_bank_and_says_so() {
     let exported = |fit: &mantra_fit::FitResult, drawn: bool| {
         let inputs = BankInputs {
             package: &base.package,
-            fit,
+            fit: fit.into(),
             population: &population,
             policy: &policy,
             parent: None,

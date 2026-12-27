@@ -439,7 +439,7 @@ crates/
                        beyond), Omega/Sigma held, seeded
                        from the fit's modes, every row a value or a named failure, append-only augmentation,
                        `check_bank` from the file alone; a population mixture's class terms and one axis moving
-                       every class, #367), the subject surfaces (`surface.rs`: shared radial with
+                       every class, and a fit with occasion effects through `base_fit.rs`, #367), the subject surfaces (`surface.rs`: shared radial with
                        full quadratic trend and a local-quadratic comparator, leave-one-scramble-out tuning,
                        analytic jets, the support certificate; `mantra-reference`'s `postre.rs` is the
                        saddle-point oracle), the dictionary in the score screen's vocabulary (`candidates.rs`; a missing value

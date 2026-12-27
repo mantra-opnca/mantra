@@ -31,8 +31,11 @@
 use std::collections::BTreeSet;
 
 use mantra_data::SegmentedPopulation;
-use mantra_fit::uncertainty::{record_parameter_uncertainty, ParameterUncertaintyRequest};
-use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind};
+use mantra_fit::any_fit::{
+    fit_any, record_uncertainty_for, AnyFitResult, AnyUncertaintyRequest, LatentStructureSettings,
+};
+use mantra_fit::uncertainty::ParameterUncertaintyRequest;
+use mantra_fit::{FitConfig, OptimizerKind};
 use mantra_model::held::{HeldParameterRequest, HeldTarget};
 use mantra_model::{ModelPackage, RuntimePolicy, SemanticId};
 use mantra_types::Result;
@@ -40,6 +43,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::bank::SurfaceBank;
+use crate::base_fit::BaseFit;
 use crate::objective::{frozen_nuisance, structure_package, Recycled};
 use crate::select::SelectionReport;
 use crate::surface::{tuned_surfaces, Support, SurfaceRequest};
@@ -332,7 +336,7 @@ fn frem_package(
     }))
     .map_err(|e| mantra_types::MantraError::Serialization(e.to_string()))?;
     let mut fitted = inputs.package.clone();
-    fitted.scientific_model = inputs.fit.model.clone();
+    fitted.scientific_model = inputs.fit.model().clone();
     let bytes = serde_json::to_vec(&fitted)
         .map_err(|e| mantra_types::MantraError::Serialization(e.to_string()))?;
     let construction = mantra_frem::construct(&bytes, inputs.population, &request)?;
@@ -355,7 +359,7 @@ fn frozen_package(package: &ModelPackage) -> ModelPackage {
 
 /// Every random-effect block, residual parameter and non-axis fixed effect, held.
 fn frozen_request(
-    fit: &FitResult,
+    fit: BaseFit<'_>,
     bank: &SurfaceBank,
     coefficients: &[String],
 ) -> HeldParameterRequest {
@@ -366,12 +370,8 @@ fn frozen_request(
         .flat_map(|a| std::iter::once(&a.population).chain(&a.moves_with))
         .map(String::as_str)
         .collect();
-    let mut held: Vec<HeldTarget> = fit
-        .held
-        .as_ref()
-        .map(|h| h.held.clone())
-        .unwrap_or_default();
-    for parameter in &fit.model.parameters {
+    let mut held: Vec<HeldTarget> = fit.held().map(|h| h.held.clone()).unwrap_or_default();
+    for parameter in &fit.model().parameters {
         let id = parameter.id.0.as_str();
         if axes.contains(id) || coefficients.iter().any(|c| c == id) {
             continue;
@@ -383,7 +383,7 @@ fn frozen_request(
             held.push(target);
         }
     }
-    for block in &fit.model.random_effects {
+    for block in &fit.model().random_effects {
         held.push(HeldTarget::RandomEffectGroup {
             block: block.id.clone(),
             effects: block.effects.clone(),
@@ -394,14 +394,14 @@ fn frozen_request(
 
 fn summarize(
     objective_name: &str,
-    fit: std::result::Result<FitResult, String>,
+    fit: std::result::Result<AnyFitResult, String>,
     coefficients: &[String],
     qualified: Option<bool>,
 ) -> FitSummary {
     match fit {
         Ok(fit) => {
             let value = |id: &str| {
-                fit.model
+                fit.model()
                     .parameters
                     .iter()
                     .find(|p| p.id.0 == id)
@@ -409,13 +409,13 @@ fn summarize(
                     .unwrap_or(f64::NAN)
             };
             let mut nuisance: Vec<(String, f64)> = fit
-                .model
+                .model()
                 .parameters
                 .iter()
                 .filter(|p| matches!(p.role, mantra_model::ParameterRole::Residual))
                 .map(|p| (p.id.0.clone(), p.value))
                 .collect();
-            for block in &fit.model.random_effects {
+            for block in &fit.model().random_effects {
                 for (k, effect) in block.effects.iter().enumerate() {
                     if let Some(row) = block.covariance.get(k) {
                         nuisance.push((format!("omega({})", effect.0), row[k]));
@@ -424,13 +424,9 @@ fn summarize(
             }
             FitSummary {
                 objective_name: objective_name.into(),
-                objective: Some(fit.objective),
-                converged: fit.converged,
-                uncertainty_qualified: qualified.map(|_| {
-                    fit.uncertainty
-                        .as_ref()
-                        .is_some_and(|u| u.qualification.qualified)
-                }),
+                objective: Some(fit.objective()),
+                converged: fit.converged(),
+                uncertainty_qualified: qualified.map(|_| fit.uncertainty_qualified()),
                 coefficients: coefficients.iter().map(|c| value(c)).collect(),
                 nuisance,
                 failure: None,
@@ -451,7 +447,7 @@ fn summarize(
 /// Inputs of the refit.
 pub struct RefitInputs<'a> {
     pub package: &'a ModelPackage,
-    pub fit: &'a FitResult,
+    pub fit: BaseFit<'a>,
     pub population: &'a SegmentedPopulation,
     pub policy: &'a RuntimePolicy,
     pub bank: &'a SurfaceBank,
@@ -581,30 +577,38 @@ pub fn refit(inputs: &RefitInputs<'_>) -> Result<RefitReport> {
                 .ok()
                 .flatten()
         };
-        let package =
-            structure_package(inputs.package, inputs.fit, dictionary, &structure, &start)?;
+        let package = structure_package(
+            inputs.package,
+            inputs.fit.model(),
+            dictionary,
+            &structure,
+            &start,
+        )?;
         let fit_one = |package: &ModelPackage,
                        held: Option<&HeldParameterRequest>,
                        population: &SegmentedPopulation,
                        with_uncertainty: bool| {
             let plan = mantra_fit::uncertainty::compile_with_held(package, held, population)
                 .map_err(|e| e.to_string())?;
-            let mut fit = fit_with_optimizer(
+            // By `rtr` under the defaults of the plan's latent structure.
+            let mut fit = fit_any(
                 OptimizerKind::Rtr,
                 &plan,
                 population,
                 inputs.policy,
                 &FitConfig::default(),
+                &LatentStructureSettings::default(),
             )
             .map_err(|e| e.to_string())?;
             if with_uncertainty {
-                let _ = record_parameter_uncertainty(
-                    package,
-                    &mut fit,
-                    population,
-                    inputs.policy,
-                    &ParameterUncertaintyRequest::default(),
-                );
+                let request = match &fit {
+                    AnyFitResult::Occasion(_) => {
+                        AnyUncertaintyRequest::Occasion(Default::default())
+                    }
+                    _ => AnyUncertaintyRequest::SingleLevel(ParameterUncertaintyRequest::default()),
+                };
+                let _ =
+                    record_uncertainty_for(package, &mut fit, population, inputs.policy, &request);
             }
             Ok::<_, String>(fit)
         };
@@ -624,7 +628,7 @@ pub fn refit(inputs: &RefitInputs<'_>) -> Result<RefitReport> {
                 ),
                 summarize(
                     mantra_model::quadrature::LAPLACE_CONTINUOUS_NAME,
-                    fit_one(&package, inputs.fit.held.as_ref(), population, true),
+                    fit_one(&package, inputs.fit.held(), population, true),
                     &coefficient_ids,
                     Some(true),
                 ),
@@ -715,7 +719,7 @@ pub fn refit(inputs: &RefitInputs<'_>) -> Result<RefitReport> {
         schema_version: POSTRE_REFIT_SCHEMA.into(),
         maturity: crate::MATURITY.into(),
         bank_digest: report.bank_digest.clone(),
-        base_objective: inputs.fit.objective,
+        base_objective: inputs.fit.objective(),
         structures,
         refit_ranking,
         selection_reversed,
@@ -731,12 +735,12 @@ pub fn refit(inputs: &RefitInputs<'_>) -> Result<RefitReport> {
 }
 
 /// The held ids of a frozen-nuisance fit (exposed for the tests).
-pub fn frozen_held_ids(
-    fit: &FitResult,
+pub fn frozen_held_ids<'a>(
+    fit: impl Into<BaseFit<'a>>,
     bank: &SurfaceBank,
     coefficients: &[String],
 ) -> Vec<SemanticId> {
-    frozen_request(fit, bank, coefficients)
+    frozen_request(fit.into(), bank, coefficients)
         .held
         .into_iter()
         .filter_map(|t| match t {

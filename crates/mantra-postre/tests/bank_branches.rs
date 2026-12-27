@@ -42,7 +42,7 @@ fn refusal_with(
     build_bank(
         &BankInputs {
             package,
-            fit,
+            fit: fit.into(),
             population: &base.population,
             policy: &RuntimePolicy::default(),
             parent,
@@ -119,7 +119,7 @@ fn a_fit_of_another_structure_is_refused_by_what_it_is() {
     for (path, wording) in [
         (
             "fixtures/one_compartment_iv_bolus_group_only.model.json",
-            "a bank reads single-level plans; this plan is Group",
+            "a bank reads single-level and occasion-level plans; this plan is Group",
         ),
         // Occasion effects written as replicas: single-level, but `CL` is no one effect's location.
         (
@@ -548,7 +548,7 @@ fn searches_that_stop_short_and_flagged_hessians_are_recorded_by_row() {
     let bank = build_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population: &base.population,
             policy: &policy,
             parent: None,

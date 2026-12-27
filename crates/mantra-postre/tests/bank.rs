@@ -139,7 +139,7 @@ fn augmentation_appends_and_leaves_the_parent_unchanged() {
     let error = build_bank(
         &BankInputs {
             package: &base.package,
-            fit: &base.fit,
+            fit: (&base.fit).into(),
             population: &base.population,
             policy: &RuntimePolicy::default(),
             parent: None,
@@ -198,7 +198,7 @@ fn what_a_bank_cannot_be_built_from_is_refused_by_name() {
         build_bank(
             &BankInputs {
                 package: &base.package,
-                fit,
+                fit: fit.into(),
                 population: &base.population,
                 policy: &policy,
                 parent: None,

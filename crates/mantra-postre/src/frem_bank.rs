@@ -1213,7 +1213,7 @@ pub fn native_frem(
         }))
         .map_err(serialization)?;
     let mut fitted = inputs.package.clone();
-    fitted.scientific_model = inputs.fit.model.clone();
+    fitted.scientific_model = inputs.fit.model().clone();
     let bytes = serde_json::to_vec(&fitted).map_err(serialization)?;
     let construction = mantra_frem::construct(&bytes, inputs.population, &construction)?;
     let package = mantra_model::load_model_package(&construction.package)?.package;

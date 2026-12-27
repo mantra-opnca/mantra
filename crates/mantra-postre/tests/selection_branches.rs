@@ -642,7 +642,7 @@ fn an_augmentation_loop_with_nowhere_to_go_adds_nothing() {
     let policy = RuntimePolicy::default();
     let inputs = BankInputs {
         package: &base.package,
-        fit: &base.fit,
+        fit: (&base.fit).into(),
         population: &base.population,
         policy: &policy,
         parent: None,

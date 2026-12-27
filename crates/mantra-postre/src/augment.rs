@@ -158,7 +158,7 @@ pub fn select_with_augmentation(
     order: mantra_types::ReductionOrder,
     threads: Option<usize>,
 ) -> Result<(SelectionReport, SurfaceBank)> {
-    let model = &inputs.fit.model;
+    let model = inputs.fit.model();
     let mut bank = bank;
     let Some(rule) = &request.augmentation_loop else {
         let report = run_selection(&bank, model, inputs.population, request, order, threads)?;

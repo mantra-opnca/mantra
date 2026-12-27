@@ -379,7 +379,7 @@ fn the_exact_marginal_agrees_with_the_recycled_one_and_the_refit_is_frem() {
     .unwrap();
     let report = refit(&RefitInputs {
         package: &base().package,
-        fit: &base().fit,
+        fit: (&base().fit).into(),
         population: &population,
         policy: &RuntimePolicy::default(),
         bank: &bank,
