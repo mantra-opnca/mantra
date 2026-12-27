@@ -12,9 +12,11 @@ use mantra_fit::{
     ImportanceEmPolicy, ImportanceSamplingPolicy, PopulationObjective, SaemPolicy,
 };
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy, ScientificModel};
-use mantra_reference::agq::fd_gradient_hessian;
 use mantra_types::math::{exp, ln, log_sum_exp};
 use serde_json::{json, Value};
+
+#[path = "support/reference_newton.rs"]
+mod reference_newton;
 
 const TIMES: [f64; 7] = [1.0, 3.0, 5.0, 8.0, 10.0, 14.0, 20.0];
 /// `[ln K, ln TRES, ln SIGMA, ln sd(eta_k), ln sd(eta_t)]` of the fixture.
@@ -387,30 +389,9 @@ fn an_em_stage_refuses_a_parameter_that_moves_a_jump() {
 fn the_em_stages_reach_the_exact_estimate_where_every_parameter_is_mu_referenced() {
     let (population, values) = data(48);
     let objective = |x: &[f64]| -> f64 { values.iter().map(|v| marginal(x, v)).sum() };
-    let mut x = truth().to_vec();
-    let mut decrement = f64::INFINITY;
-    for _ in 0..30 {
-        let (gradient, hessian) = fd_gradient_hessian(&objective, &x, 1e-3);
-        let factor = mantra_model::cholesky(&hessian).unwrap();
-        let step = mantra_engine::solve_cholesky(&factor, &gradient).unwrap();
-        decrement = 0.5 * gradient.iter().zip(&step).map(|(g, s)| g * s).sum::<f64>();
-        if decrement < 1e-7 {
-            break;
-        }
-        let longest = step.iter().fold(1.0_f64, |m, s| m.max(4.0 * s.abs()));
-        for (x, s) in x.iter_mut().zip(&step) {
-            *x -= s / longest;
-        }
-    }
-    assert!(decrement < 1e-5, "the reference ended at {decrement}");
-    let hessian = fd_gradient_hessian(&objective, &x, 1e-3).1;
-    let factor = mantra_model::cholesky(&hessian).unwrap();
-    let errors: Vec<f64> = (0..5)
-        .map(|i| {
-            let unit: Vec<f64> = (0..5).map(|j| f64::from(u8::from(i == j))).collect();
-            mantra_engine::solve_cholesky(&factor, &unit).unwrap()[i].sqrt()
-        })
-        .collect();
+    let (x, covariance) = reference_newton::minimize(&objective, &truth(), 1e-3);
+    println!("reference {x:.3?}, truth {:.3?}", truth());
+    let errors: Vec<f64> = (0..5).map(|i| covariance[i][i].sqrt()).collect();
     let moved: Vec<f64> = truth()
         .iter()
         .zip([0.2, -0.15, 0.4, 0.3, 0.3])

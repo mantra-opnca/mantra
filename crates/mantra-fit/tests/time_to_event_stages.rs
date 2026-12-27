@@ -6,6 +6,8 @@
 
 #[path = "support/record_families.rs"]
 mod record_families;
+#[path = "support/reference_newton.rs"]
+mod reference_newton;
 #[path = "support/trajectory_hazard.rs"]
 mod trajectory_hazard;
 
@@ -15,9 +17,8 @@ use mantra_fit::{
     fit_importance_em, fit_saem, FitConfig, ImportanceEmPolicy, PopulationObjective, SaemPolicy,
 };
 use mantra_model::{RuntimePolicy, ScientificModel};
-use mantra_reference::agq::fd_gradient_hessian;
 use mantra_types::math::{exp, ln};
-use record_families::{invert, shifted_expectation};
+use record_families::shifted_expectation;
 use serde_json::json;
 use trajectory_hazard as hazard;
 
@@ -169,29 +170,8 @@ fn the_draw_stages_reach_the_exact_estimate() {
             })
             .sum()
     };
-    // Damped Newton from the truth on the marginal's central differences.
-    let mut x = chart(&truth.model);
-    let mut decrement = f64::INFINITY;
-    for _ in 0..60 {
-        let (gradient, hessian) = fd_gradient_hessian(&objective, &x, 1e-4);
-        let step: Vec<f64> = invert(&hessian)
-            .iter()
-            .map(|row| -row.iter().zip(&gradient).map(|(h, g)| h * g).sum::<f64>())
-            .collect();
-        decrement = -0.5 * gradient.iter().zip(&step).map(|(g, s)| g * s).sum::<f64>();
-        if (0.0..1e-9).contains(&decrement) {
-            break;
-        }
-        let longest = step.iter().fold(1.0_f64, |m, s| m.max(2.0 * s.abs()));
-        for (x, s) in x.iter_mut().zip(&step) {
-            *x += s / longest;
-        }
-    }
-    assert!(
-        (0.0..1e-6).contains(&decrement),
-        "the reference ended at {decrement}"
-    );
-    let covariance = invert(&fd_gradient_hessian(&objective, &x, 1e-4).1);
+    let (x, covariance) = reference_newton::minimize(&objective, &chart(&truth.model), 1e-4);
+    println!("reference {x:.3?}, truth {:.3?}", chart(&truth.model));
     let start = hazard::perturbed(&truth);
     let check = |stage: &str, model: &ScientificModel| {
         let distances: Vec<f64> = chart(model)
