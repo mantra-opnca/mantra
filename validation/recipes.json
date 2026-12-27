@@ -2067,6 +2067,13 @@
    ],
    "seconds": 126.4
   },
+  "qsp-posterior": {
+   "head": "e4ff593c9052fe00f76f43c62e21a4e42899f968",
+   "reports": [
+    "validation/qsp_posterior/reports/qsp_posterior.json"
+   ],
+   "seconds": 1754.5
+  },
   "qsp-sbi": {
    "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
    "reports": [
