@@ -1,17 +1,26 @@
 {
  "issue": 17,
- "baseline": "d061bc51a7770e6e350131d040737b3793058ded",
- "head": "5cef955cf2ab4092a374b3cc8bbae6e828d90ccc",
+ "baseline": "a9f55e5c22d343f2556458d3c715fda4781f5783",
+ "head": "60b9426d164dd4371fc9f5dc0a06f984720d8680",
  "working_tree_dirty": true,
  "filter": null,
  "cases": 404,
- "identical": 402,
+ "identical": 394,
  "expected_differences": [
-  "sampler/metropolis-gibbs@t1",
-  "sampler/metropolis-gibbs@t4"
+  "failures/joint-simultaneous/no-retry",
+  "failures/joint-simultaneous/retry",
+  "rejected-occasion/bfgs",
+  "rejected-occasion/euclidean",
+  "rejected-occasion/fisher",
+  "rejected-occasion/joint-simultaneous",
+  "rejected-occasion/lbfgs",
+  "rejected-occasion/natural-gradient",
+  "rejected-occasion/rbfgs",
+  "rejected-occasion/rtr"
  ],
  "expected_patterns": [
-  "sampler/metropolis-gibbs*"
+  "failures/joint-simultaneous/*",
+  "rejected-occasion/*"
  ],
  "unexpected_differences": [],
  "expected_patterns_without_a_difference": [],
@@ -619,11 +628,11 @@
   },
   "failures/joint-simultaneous/no-retry": {
    "baseline": "41984cdd51ea01ae84a1eb4492ea62c3f1eff18db38cbc5f6a296e325f7e4691",
-   "new": "41984cdd51ea01ae84a1eb4492ea62c3f1eff18db38cbc5f6a296e325f7e4691"
+   "new": "421082e7a2d16a4c2560bf1b9d91678e49379fd60b78a3e3fdabb2af46ba8ec6"
   },
   "failures/joint-simultaneous/retry": {
    "baseline": "41984cdd51ea01ae84a1eb4492ea62c3f1eff18db38cbc5f6a296e325f7e4691",
-   "new": "41984cdd51ea01ae84a1eb4492ea62c3f1eff18db38cbc5f6a296e325f7e4691"
+   "new": "421082e7a2d16a4c2560bf1b9d91678e49379fd60b78a3e3fdabb2af46ba8ec6"
   },
   "failures/joint-simultaneous/uncaptured": {
    "baseline": "8b7a6096ac679c2953d3d798dd62be533e69a17d09da074d4a42e6c020f60a21",
@@ -1238,16 +1247,16 @@
    "new": "ca0fa48643505769b91314a0e60bfef909aa3ebd8a3cc48393182502d9e59891"
   },
   "recipe/fit/run-bundle.golden_bundle": {
-   "baseline": "43aba0c2be8485a1b703f9cb310bc4e72605870811303c737e9c3962fdd49988",
-   "new": "43aba0c2be8485a1b703f9cb310bc4e72605870811303c737e9c3962fdd49988"
+   "baseline": "d340f50de199685d1a36ebdae224fdc63d298c234c31004bad509e3503abeddf",
+   "new": "d340f50de199685d1a36ebdae224fdc63d298c234c31004bad509e3503abeddf"
   },
   "recipe/fit/run-bundle.golden_bundle_b": {
-   "baseline": "e57a9d29b1e107131f42f26d78b8cc921d0b6a69b5c51b27640195f98e8d7f75",
-   "new": "e57a9d29b1e107131f42f26d78b8cc921d0b6a69b5c51b27640195f98e8d7f75"
+   "baseline": "10bc9162617aa19652b298788471d9da17f15eae1a1ec6be2b9dd1fba0abd4b7",
+   "new": "10bc9162617aa19652b298788471d9da17f15eae1a1ec6be2b9dd1fba0abd4b7"
   },
   "recipe/fit/run-bundle.golden_bundle_c": {
-   "baseline": "eb558b69d1ceb0b8cfdf41b3791ee63cba2d6be58f46586a49ae32d6f8a8306e",
-   "new": "eb558b69d1ceb0b8cfdf41b3791ee63cba2d6be58f46586a49ae32d6f8a8306e"
+   "baseline": "29c06c103c87fc80024a47f499ab35061ecfabd3d4bcc76b8278edc3adbd250f",
+   "new": "29c06c103c87fc80024a47f499ab35061ecfabd3d4bcc76b8278edc3adbd250f"
   },
   "recipe/geometry/adjoint_laplace.oral_ebe_sensitivity_geometry": {
    "baseline": "4526ddc982b2ef853f2a249ed2c304d6b7feaaf43f76b9db65730bd8501fd25f",
@@ -1459,35 +1468,35 @@
   },
   "rejected-occasion/bfgs": {
    "baseline": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a",
-   "new": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a"
+   "new": "0aaa8bd8f67ec373397a6396a54e81d0103587a0fe1340c71555940eb1e272ec"
   },
   "rejected-occasion/euclidean": {
    "baseline": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a",
-   "new": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a"
+   "new": "0aaa8bd8f67ec373397a6396a54e81d0103587a0fe1340c71555940eb1e272ec"
   },
   "rejected-occasion/fisher": {
    "baseline": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a",
-   "new": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a"
+   "new": "0aaa8bd8f67ec373397a6396a54e81d0103587a0fe1340c71555940eb1e272ec"
   },
   "rejected-occasion/joint-simultaneous": {
    "baseline": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a",
-   "new": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a"
+   "new": "0aaa8bd8f67ec373397a6396a54e81d0103587a0fe1340c71555940eb1e272ec"
   },
   "rejected-occasion/lbfgs": {
    "baseline": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a",
-   "new": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a"
+   "new": "0aaa8bd8f67ec373397a6396a54e81d0103587a0fe1340c71555940eb1e272ec"
   },
   "rejected-occasion/natural-gradient": {
    "baseline": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a",
-   "new": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a"
+   "new": "0aaa8bd8f67ec373397a6396a54e81d0103587a0fe1340c71555940eb1e272ec"
   },
   "rejected-occasion/rbfgs": {
    "baseline": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a",
-   "new": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a"
+   "new": "0aaa8bd8f67ec373397a6396a54e81d0103587a0fe1340c71555940eb1e272ec"
   },
   "rejected-occasion/rtr": {
    "baseline": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a",
-   "new": "2570686d0e36471098e8f9f2cfa32270119836e7b0d3d4b5233577679c40f23a"
+   "new": "0aaa8bd8f67ec373397a6396a54e81d0103587a0fe1340c71555940eb1e272ec"
   },
   "sampler/louis@t1": {
    "baseline": "cb4bdda57ffb322df798cbf6de936c2fda0fdf5cb06de7287cb66e7900618094",
@@ -1498,11 +1507,11 @@
    "new": "cb4bdda57ffb322df798cbf6de936c2fda0fdf5cb06de7287cb66e7900618094"
   },
   "sampler/metropolis-gibbs@t1": {
-   "baseline": "21726e1ebf35c445fefe1a1e5782a40c4a2be8329d08cb9acb0eb977e3898027",
+   "baseline": "819c42bf1449bbe4cd3265278e13415b6a8cb9021f94fa16d72d17d0c3f50b7b",
    "new": "819c42bf1449bbe4cd3265278e13415b6a8cb9021f94fa16d72d17d0c3f50b7b"
   },
   "sampler/metropolis-gibbs@t4": {
-   "baseline": "21726e1ebf35c445fefe1a1e5782a40c4a2be8329d08cb9acb0eb977e3898027",
+   "baseline": "819c42bf1449bbe4cd3265278e13415b6a8cb9021f94fa16d72d17d0c3f50b7b",
    "new": "819c42bf1449bbe4cd3265278e13415b6a8cb9021f94fa16d72d17d0c3f50b7b"
   },
   "search/cma-es@t1": {
