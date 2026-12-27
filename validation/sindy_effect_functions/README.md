@@ -20,6 +20,8 @@ Reports and the revision each was made at:
 - `series`: `d3ac51c0`
 <!-- stamp:end -->
 
+A rule that also scores design points (issue #378) has its own page: [`DESIGN_RULE.md`](DESIGN_RULE.md).
+
 ## Outcome
 
 <!-- outcome:start -->

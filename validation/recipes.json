@@ -2180,6 +2180,13 @@
    ],
    "seconds": 82.7
   },
+  "sindy-effect-design-rule": {
+   "head": "e4ff593c9052fe00f76f43c62e21a4e42899f968",
+   "reports": [
+    "validation/sindy_effect_functions/reports/design_rule.json"
+   ],
+   "seconds": 2638.9
+  },
   "sindy-effect-propofol": {
    "head": "6c8275bb74439b2658665fb2d3e6cfe9aeacf616",
    "reports": [

@@ -346,6 +346,24 @@ replicates did not complete. A declared network was not a usable teacher. Stage 
 triggered and not built, and no capability issue is opened. The evidence page's "Reading the
 outcome" has the numbers.
 
+**A rule that also reads design points (#378): `research_only`, not recommended.**
+`validation/sindy_effect_functions/DESIGN_RULE.md` compares `teacher_discrepancy_at_design` with
+`teacher_discrepancy` on 20 populations in each of seven cells and on the propofol example.
+
+- It changes few selections and never the median held-out score. It finds the right terms more often
+  where inputs cover a narrow range (0.45 of replicates against 0.15). In the cell built for it,
+  two inputs correlated at 0.95, it finds them in 0.15 against 0.10, and the error at the design
+  points stays large (0.82 of the truth's spread against 0.89).
+- On propofol it selects an expression close to the teacher along each covariate (0.08 to 0.17 in
+  log clearance against 0.53 to 0.70), as intended. The refit then undoes it: the data do not hold
+  the two effects apart, and the refitted distances are 0.59 to 0.85. The faithful refit in that
+  table came from the rows-alone rule with a maturation term offered (0.10 and 0.11).
+- So closeness to the teacher at selection does not survive an unpenalized refit to correlated
+  inputs. A rule that scored the refitted expression, or a refit that keeps the design-point
+  information, is a different procedure and is not built.
+- Fits are now counted by stage. The five lost replicates of 140 (all `sparse_sampling`) were lost
+  because the teacher's fits on the folds did not converge, never at a refit.
+
 ## 12. What is not claimed
 
 - That a selected expression is causal, biologically true, identified by the observations, or valid
