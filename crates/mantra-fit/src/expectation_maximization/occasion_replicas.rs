@@ -403,7 +403,13 @@ impl OccasionReplicas {
         what: &str,
     ) -> Result<()> {
         let solver = policy.generic_ode_solver;
-        let agreement = if solved(&self.plan) {
+        // Rules leave an occasion plan of a closed form on the integrator and its lumped form on the
+        // kernel (issue #332): the two then differ by the solver's error.
+        let integrated = |plan: &ExecutableModelPlan| {
+            matches!(plan.kernel, mantra_model::CompiledComponent::GenericOde(_))
+        };
+        let agreement = if solved(&self.plan) || integrated(&self.source) || integrated(&self.plan)
+        {
             SOLVER_AGREEMENT
         } else {
             CLOSED_FORM_AGREEMENT
