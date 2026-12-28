@@ -1,0 +1,170 @@
+{
+  "$defs": {
+    "ObjectiveDeclaration": {
+      "description": "The declared objective.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The calibration records' likelihood under each endpoint's declared residual law.",
+          "properties": {
+            "kind": {
+              "const": "deterministic_mechanistic_likelihood",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`0.5 * sum w (T(y) - T(h))^2` over the calibration records, never a log likelihood.",
+          "properties": {
+            "kind": {
+              "const": "weighted_residual_cost",
+              "type": "string"
+            },
+            "transform": {
+              "$ref": "#/$defs/ResidualTransform"
+            },
+            "variance_meaning": {
+              "$ref": "#/$defs/VarianceMeaning"
+            },
+            "weights": {
+              "description": "A weight for each endpoint, optionally for one experiment; a measurement row's own\n`weight` takes precedence. Every scored record must get exactly one.",
+              "items": {
+                "$ref": "#/$defs/WeightRule"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "transform",
+            "variance_meaning",
+            "weights"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ResidualTransform": {
+      "description": "The scale residuals are taken on.",
+      "oneOf": [
+        {
+          "enum": [
+            "identity"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "log",
+          "description": "Natural logarithm of observation and prediction; an observation at or below zero is\nrefused by name.",
+          "type": "string"
+        }
+      ]
+    },
+    "VarianceMeaning": {
+      "description": "What the weights mean, which decides what is reported beyond the estimate.",
+      "oneOf": [
+        {
+          "const": "known_inverse_variance",
+          "description": "Each weight is the inverse of the record's known variance on the transformed scale:\ncovariance `(J'WJ)^-1`, chi-square profile intervals.",
+          "type": "string"
+        },
+        {
+          "const": "relative",
+          "description": "The weights are proportional to inverse variances with one unknown scale: covariance\n`s^2 (J'WJ)^-1`, `s^2 = 2C/(n-p)`; profiles carry no interval.",
+          "type": "string"
+        },
+        {
+          "const": "uninterpreted",
+          "description": "The weights carry no variance meaning: estimates only.",
+          "type": "string"
+        }
+      ]
+    },
+    "WeightRule": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "experiment": {
+          "description": "Absent, every experiment.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "weight": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "endpoint",
+        "weight"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.pbpk-analysis-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "estimated": {
+      "description": "The compiled population parameters estimated (`<compound>_CLINT`, `<compound>_KP_liver`,\n...); every other is held at its compiled value.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "id": {
+      "type": "string"
+    },
+    "max_iterations": {
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "objective": {
+      "$ref": "#/$defs/ObjectiveDeclaration",
+      "description": "The declared objective, one of `mantra-qsp`'s."
+    },
+    "optimizer": {
+      "description": "The local optimizer, by its catalog name.",
+      "type": "string"
+    },
+    "predicted_decrease_tolerance": {
+      "description": "`WeightedResidualCost` only: the declared stop test of its trust region.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "schema_version": {
+      "const": "mantra.pbpk-analysis-request/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "objective",
+    "estimated",
+    "optimizer"
+  ],
+  "title": "MANTRA PBPK analysis request (calibration)",
+  "type": "object"
+}

@@ -2922,6 +2922,14 @@ qsp-dynamics:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/qsp_dynamics.py .
 
+# The PBPK compiler and virtual trials against an independent NumPy/SciPy reference written from
+# the same documents (issue #342, validation/pbpk/README.md): the IV, oral and DDI demos, the
+# well-stirred closed form, the mass ledger, dose linearity, the permeability limit, the zero dose,
+# the partition methods by hand, IVIVE and thread invariance; a few minutes, on demand.
+pbpk-evidence:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/pbpk_evidence.py .
+
 # The posterior and the Pareto archive of a QSP calibration (issue #450): simulation-based calibration
 # with a control that must fail, one sample against a grid quadrature under both gradients, and an
 # archive against a scipy front (validation/qsp_posterior/README.md); on demand.

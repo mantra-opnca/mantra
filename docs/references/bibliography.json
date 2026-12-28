@@ -7712,6 +7712,145 @@
         "checked_on": "2026-12-26",
         "pending_reason": "paywalled: Springer (J Optim Theory Appl); the text was not read"
       }
+    },
+    {
+      "key": "pang1977",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Pang",
+          "given": "K. Sandy"
+        },
+        {
+          "family": "Rowland",
+          "given": "Malcolm"
+        }
+      ],
+      "title": "Hepatic clearance of drugs. I. Theoretical considerations of a \"well-stirred\" model and a \"parallel tube\" model. Influence of hepatic blood flow, plasma and blood cell binding, and the hepatocellular enzymatic activity on hepatic drug clearance",
+      "container": "Journal of Pharmacokinetics and Biopharmaceutics",
+      "year": 1977,
+      "volume": "5",
+      "issue": "6",
+      "pages": "625-653",
+      "doi": "10.1007/BF01059688",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled: Springer (J Pharmacokinet Biopharm); the text was not read"
+      }
+    },
+    {
+      "key": "yu1999",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Yu",
+          "given": "Lawrence X."
+        },
+        {
+          "family": "Amidon",
+          "given": "Gordon L."
+        }
+      ],
+      "title": "A compartmental absorption and transit model for estimating oral drug absorption",
+      "container": "International Journal of Pharmaceutics",
+      "year": 1999,
+      "volume": "186",
+      "issue": "2",
+      "pages": "119-125",
+      "doi": "10.1016/S0378-5173(99)00147-7",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled: Elsevier (Int J Pharm); the text was not read"
+      }
+    },
+    {
+      "key": "poulin2002",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Poulin",
+          "given": "Patrick"
+        },
+        {
+          "family": "Theil",
+          "given": "Frank-Peter"
+        }
+      ],
+      "title": "Prediction of pharmacokinetics prior to in vivo studies. 1. Mechanism-based prediction of volume of distribution",
+      "container": "Journal of Pharmaceutical Sciences",
+      "year": 2002,
+      "volume": "91",
+      "issue": "1",
+      "pages": "129-156",
+      "doi": "10.1002/jps.10005",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled: Wiley (J Pharm Sci); the text was not read"
+      }
+    },
+    {
+      "key": "rodgers2005",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Rodgers",
+          "given": "Trudy"
+        },
+        {
+          "family": "Leahy",
+          "given": "David"
+        },
+        {
+          "family": "Rowland",
+          "given": "Malcolm"
+        }
+      ],
+      "title": "Physiologically based pharmacokinetic modeling 1: predicting the tissue distribution of moderate-to-strong bases",
+      "container": "Journal of Pharmaceutical Sciences",
+      "year": 2005,
+      "volume": "94",
+      "issue": "6",
+      "pages": "1259-1276",
+      "doi": "10.1002/jps.20322",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled: Wiley (J Pharm Sci); the text was not read"
+      }
+    },
+    {
+      "key": "rodgers2006",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Rodgers",
+          "given": "Trudy"
+        },
+        {
+          "family": "Rowland",
+          "given": "Malcolm"
+        }
+      ],
+      "title": "Physiologically based pharmacokinetic modelling 2: predicting the tissue distribution of acids, very weak bases, neutrals and zwitterions",
+      "container": "Journal of Pharmaceutical Sciences",
+      "year": 2006,
+      "volume": "95",
+      "issue": "6",
+      "pages": "1238-1257",
+      "doi": "10.1002/jps.20502",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled: Wiley (J Pharm Sci); the text was not read"
+      }
     }
   ]
 }

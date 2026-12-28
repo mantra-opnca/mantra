@@ -151,6 +151,10 @@ Analysis requests and research capabilities:
   both declared; `mantra structural-identifiability` (`docs/structural-identifiability.md`);
   research `qsp surrogate-cohort` and `qsp abc` (`docs/qsp-sbi.md`). #450: `qsp posterior`
   (`DeterministicMechanisticPosterior`) and `qsp pareto` (costs held apart, never a posterior).
+- **PBPK workflows** (#342, `docs/pbpk.md`, `mantra pbpk`): eight typed documents compiled to an
+  ordinary `generic_ode` package (every flow and sink a reaction, UCUM units, a certificate);
+  named partition methods, IVIVE with provenance, DDI by a perpetrator series, trials, populations
+  over `qsp cohort`, calibration only by `qsp fit`; credibility reports never an endorsement.
 - **Nondominated dosing archives** (#350, `docs/decision-analysis.md`, `mantra design`
   `pareto_optimize`, `mantra plot decision`): objectives held apart; never a certified front.
 - **Population model reduction** (#446, research, `docs/nlme-model-reduction.md`, library only): MBAM
@@ -281,6 +285,7 @@ crates/
   mantra-discrimination    calibrated discrimination of a model pair (#238, research)
   mantra-qsp               QSP calibration across a protocol's experiments: contracts and compile path (#329)
   mantra-exchange          SBML import and export of a model package with a translation certificate (#329 slice 3)
+  mantra-pbpk              PBPK workflows: typed documents compiled to an ordinary generic_ode package, trials, populations, credibility (#342)
   mantra-benchmark         mantra benchmark-fit, a strong-scaling probe (#86)
   mantra-document          the document catalog, layered checks, drafts and guided entry (#384)
   mantra-api               assembles the supported library surface

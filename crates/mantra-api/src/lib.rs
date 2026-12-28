@@ -26,6 +26,7 @@ pub use mantra_jobs as jobs;
 pub use mantra_manifolds as manifolds;
 pub use mantra_mmf as mmf;
 pub use mantra_model as model;
+pub use mantra_pbpk as pbpk;
 pub use mantra_plot as plot;
 pub use mantra_plot_render as plot_render;
 pub use mantra_postre as postre;

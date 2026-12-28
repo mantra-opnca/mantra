@@ -34,6 +34,7 @@ mod mie_be_cli;
 pub mod model_cli;
 mod nca_cli;
 pub mod outcome;
+pub mod pbpk_cli;
 pub mod plot_cli;
 mod posterior_cli;
 pub mod postre_cli;
@@ -299,6 +300,7 @@ impl Command {
             Command::ProposeEffect { action } => (action.name(), true),
             Command::Aggregate { action } => (action.name(), true),
             Command::Qsp { action } => (action.name(), true),
+            Command::Pbpk { action } => (action.name(), true),
             Command::Reduce { action } => (action.name(), true),
             Command::Mmf { action } => (action.name(), true),
             Command::Exchange { action } => (action.name(), true),
@@ -2880,6 +2882,15 @@ enum Command {
         #[command(subcommand)]
         action: qsp_cli::QspCommand,
     },
+    /// Physiologically based pharmacokinetic workflows (issue #342, `docs/pbpk.md`): a system,
+    /// a model and its compounds compiled into an ordinary model package with a translation
+    /// certificate, audited, run as virtual trials and populations over a protocol, calibrated
+    /// under a named `mantra-qsp` objective, and evaluated against a credibility plan. Nothing
+    /// here is a validated or qualified platform; every number carries its unit and basis.
+    Pbpk {
+        #[command(subcommand)]
+        action: pbpk_cli::PbpkCommand,
+    },
     /// Model reduction by manifold boundaries (issue #445, `docs/model-reduction.md`): the
     /// weakest direction of a deterministic model's design QoIs traced along the geodesic of the
     /// prediction-space metric to a candidate boundary, and a declared limit compiled into a
@@ -3880,7 +3891,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 140] = [
+        let cases: [(&str, &[&str]); 147] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4173,6 +4184,49 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "qsp-protocol.schema.json",
                 &["examples/models/qsp-ligand-receptor-signal/protocol.json"],
+            ),
+            (
+                "pbpk-system.schema.json",
+                &[
+                    "fixtures/pbpk/adult_reduced.system.json",
+                    "fixtures/pbpk/adult_whole_body.system.json",
+                ],
+            ),
+            (
+                "pbpk-compound.schema.json",
+                &[
+                    "fixtures/pbpk/demo_iv.compound.json",
+                    "fixtures/pbpk/demo_oral.compound.json",
+                    "fixtures/pbpk/demo_inhibitor.compound.json",
+                ],
+            ),
+            (
+                "pbpk-model.schema.json",
+                &[
+                    "fixtures/pbpk/demo_iv.model.json",
+                    "fixtures/pbpk/demo_oral.model.json",
+                    "fixtures/pbpk/demo_ddi.model.json",
+                ],
+            ),
+            (
+                "pbpk-protocol.schema.json",
+                &[
+                    "fixtures/pbpk/demo_iv.protocol.json",
+                    "fixtures/pbpk/demo_oral.protocol.json",
+                    "fixtures/pbpk/demo_ddi.protocol.json",
+                ],
+            ),
+            (
+                "pbpk-population.schema.json",
+                &["fixtures/pbpk/demo.population.json"],
+            ),
+            (
+                "pbpk-analysis-request.schema.json",
+                &["fixtures/pbpk/demo.analysis-request.json"],
+            ),
+            (
+                "pbpk-credibility-plan.schema.json",
+                &["fixtures/pbpk/demo.credibility-plan.json"],
             ),
             (
                 "qsp-measurements.schema.json",
@@ -8470,6 +8524,9 @@ fn run(
         }
         Command::Qsp { action } => {
             return qsp_cli::run(ctx, action, generic_ode_solver);
+        }
+        Command::Pbpk { action } => {
+            return pbpk_cli::run(ctx, action, generic_ode_solver);
         }
         Command::Reduce { action } => {
             return reduce_cli::run(ctx, action, generic_ode_solver);

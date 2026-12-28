@@ -785,6 +785,41 @@ dependence, optimizer and search.
     posterior nor a confidence region, and the summed cost's optimum is held to the same dominance
     rule. The likelihood is not offered as an objective there (`docs/qsp.md` says why).
 
+**Physiologically based pharmacokinetics** (issue #342, slices 0 to 2, `docs/pbpk.md`,
+`mantra-pbpk`, `mantra pbpk compile|audit|trial|population|calibrate|credibility`). Eight typed
+documents (system, compound, model, protocol, population, analysis request, credibility plan and
+report; `mantra.pbpk-*/v1alpha1`, one `const` each) compile to an **ordinary**
+`mantra.model-package/v1alpha5` with one `generic_ode` component: every flow, transfer, clearance
+and sink a signed `reactions` entry, the derivatives written from them (`N v` by construction),
+every sink an explicit state, every quantity a UCUM `{value, unit}` converted into the model's
+declared units with a dimension mismatch refused by name, and a `TranslationCertificate` with a
+construct map in `extensions.pbpk`, outside the semantic hash. No grammar change, no PBPK runtime:
+the engine, `mantra-qsp` and the derived metrics do the work.
+
+- **Slice 0**: a flow-limited adult IV model, the well-stirred liver (hepatic blood clearance
+  `Q fu_b CLint / (Q + fu_b CLint)`, held against the closed form), non-eliminating organs,
+  the flow, volume, unit, reaction and mass-ledger audits (`pbpk audit`).
+- **Slice 1**: whole-body and declared-subset templates (a subset must close the circulation
+  with a `rest_of_body` organ), perfusion- and permeability-limited tissues (`PS -> infinity`
+  reduces to the perfusion-limited organ with `Kp' = BP f + Kp (1 - f)`; no default `PS` exists),
+  supplied or **named** predicted partitions (`poulin_theil`, `rodgers_rowland`; never a house
+  method), blood/plasma binding, metabolites by molar-mass stoichiometry, a single depot or the
+  compartmental absorption and transit model, glomerular filtration and saturable secretion to an
+  explicit urine sink, IVIVE from microsomes or hepatocytes with the assay basis and provenance in
+  the construct map, exposure metrics by `mantra_engine::derived_metrics`, and calibration **only**
+  as `mantra qsp fit` on the compiled package (`DeterministicMechanisticLikelihood` or
+  `WeightedResidualCost`, unchanged; the result a `mantra.qsp-fit-result/v1alpha1`).
+- **Slice 2**: virtual populations by `mantra qsp cohort` unchanged (keyed per candidate;
+  requested, accepted, rejected and failed counts; every candidate a ledger row), DDI by
+  reversible inhibition, mechanism-based inactivation and induction on an enzyme turnover, the
+  perpetrator compiled as its own package and handed to the victim as a step series covariate at
+  a declared step (one-directional), virtual trials with exposure ratios paired per subject
+  (geometric mean and quantiles over the rows that evaluated; a failed subject-arm named, never
+  dropped; the report digest the same at any thread count), and credibility plans whose reports
+  keep verification, validation and context of use apart and always end with
+  `NOT_AN_ENDORSEMENT`: no "validated", "qualified" or platform-parity claim anywhere. Slices 3
+  (special populations), 4 (exchange) and 5 (performance, coupled compounds) are follow-up issues.
+
 **Nondominated dosing archives** (issue #350, `docs/decision-analysis.md`, `mantra design` with
 `strategy.kind: pareto_optimize`): declared objectives held apart over continuous decisions, each
 discrete assignment a branch. `mantra-fit`'s `pareto.rs` minimizes one objective under a schedule of

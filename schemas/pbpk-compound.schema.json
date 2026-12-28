@@ -1,0 +1,690 @@
+{
+  "$defs": {
+    "Absorption": {
+      "additionalProperties": false,
+      "properties": {
+        "fraction_absorbed": {
+          "description": "With a single depot: the fraction absorbed, in (0, 1]; the rest leaves the lumen to the\nfeces at the same rate. Refused with `transit`, where the absorbed fraction is what the\ntransit chain gives.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rate": {
+          "$ref": "#/$defs/Quantity",
+          "description": "The first-order absorption rate constant (e.g. `1/h`) from the lumen into the gut tissue."
+        },
+        "transit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CompartmentalTransit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A compartmental absorption and transit chain (Yu and Amidon, 1999): a stomach emptying\ninto `segments` serial segments, each absorbing at `rate` and passing on at\n`transit_rate`; the last passes to the feces."
+        }
+      },
+      "required": [
+        "rate"
+      ],
+      "type": "object"
+    },
+    "CompartmentalTransit": {
+      "additionalProperties": false,
+      "properties": {
+        "gastric_emptying": {
+          "$ref": "#/$defs/Quantity",
+          "description": "The gastric emptying rate constant (e.g. `1/h`)."
+        },
+        "segments": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "transit_rate": {
+          "$ref": "#/$defs/Quantity",
+          "description": "The transit rate constant between segments (e.g. `1/h`)."
+        }
+      },
+      "required": [
+        "segments",
+        "transit_rate",
+        "gastric_emptying"
+      ],
+      "type": "object"
+    },
+    "EnzymeTurnover": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kdeg": {
+          "$ref": "#/$defs/Quantity",
+          "description": "The enzyme's degradation rate constant (e.g. `1/h`); synthesis at baseline balances it."
+        }
+      },
+      "required": [
+        "id",
+        "kdeg"
+      ],
+      "type": "object"
+    },
+    "HepaticClearance": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "An unbound intrinsic clearance (e.g. `L/h`), acting on the unbound plasma concentration\nleaving the liver (the well-stirred model).",
+          "properties": {
+            "clearance": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "kind": {
+              "const": "intrinsic_unbound",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "clearance"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An in-vitro intrinsic clearance scaled to the liver: microsomal (`uL/min/mg` protein,\nscaled by microsomal protein per gram of liver and the liver mass) or hepatocyte\n(`uL/min/10*6` cells, scaled by hepatocellularity and the liver mass), each divided by the\nunbound fraction in the incubation.",
+          "properties": {
+            "assay": {
+              "$ref": "#/$defs/InVitroAssay"
+            },
+            "fraction_unbound_incubation": {
+              "description": "The unbound fraction in the incubation, in (0, 1].",
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "in_vitro",
+              "type": "string"
+            },
+            "provenance": {
+              "description": "Where the assay comes from; required and non-blank.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "assay",
+            "fraction_unbound_incubation",
+            "provenance"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InVitroAssay": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "clearance": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "kind": {
+              "const": "microsomes",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "clearance"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "clearance": {
+              "$ref": "#/$defs/Quantity"
+            },
+            "kind": {
+              "const": "hepatocytes",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "clearance"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Induction": {
+      "additionalProperties": false,
+      "properties": {
+        "ec50": {
+          "$ref": "#/$defs/Quantity",
+          "description": "The unbound concentration at half the maximal induction (e.g. `mg/L`)."
+        },
+        "emax": {
+          "description": "The maximal fold increase of enzyme synthesis over baseline (dimensionless, nonnegative).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "emax",
+        "ec50"
+      ],
+      "type": "object"
+    },
+    "Ionization": {
+      "additionalProperties": false,
+      "properties": {
+        "class": {
+          "$ref": "#/$defs/IonizationClass"
+        },
+        "pka": {
+          "description": "Required for every class but `neutral`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "class"
+      ],
+      "type": "object"
+    },
+    "IonizationClass": {
+      "oneOf": [
+        {
+          "enum": [
+            "neutral",
+            "acid"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "weak_base",
+          "description": "A base with `pKa` below 7, treated by Rodgers and Rowland (2006) with the acids and\nneutrals.",
+          "type": "string"
+        },
+        {
+          "const": "strong_base",
+          "description": "A base with `pKa` of 7 or above, treated by Rodgers and Rowland (2005).",
+          "type": "string"
+        }
+      ]
+    },
+    "Lipophilicity": {
+      "additionalProperties": false,
+      "properties": {
+        "log_d_74": {
+          "description": "`log D` at pH 7.4; the Poulin-Theil predictor reads it for the adipose.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "log_p": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "log_p"
+      ],
+      "type": "object"
+    },
+    "MechanismBasedInactivation": {
+      "additionalProperties": false,
+      "properties": {
+        "ki_app": {
+          "$ref": "#/$defs/Quantity",
+          "description": "The unbound concentration at half the maximal inactivation rate (e.g. `mg/L`)."
+        },
+        "kinact": {
+          "$ref": "#/$defs/Quantity",
+          "description": "The maximal inactivation rate constant (e.g. `1/h`)."
+        }
+      },
+      "required": [
+        "kinact",
+        "ki_app"
+      ],
+      "type": "object"
+    },
+    "Metabolite": {
+      "additionalProperties": false,
+      "description": "The disposition properties a compound and each of its metabolites declare.",
+      "properties": {
+        "blood_to_plasma_ratio": {
+          "description": "The blood-to-plasma concentration ratio, positive.",
+          "format": "double",
+          "type": "number"
+        },
+        "enzyme": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EnzymeTurnover"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The enzyme turnover a perpetrator acts on (the victim's declaration)."
+        },
+        "fraction_formed": {
+          "description": "The fraction of the parent's hepatic elimination that forms this metabolite, in (0, 1];\nthe fractions of every metabolite sum to at most one.",
+          "format": "double",
+          "type": "number"
+        },
+        "fraction_unbound_plasma": {
+          "description": "The unbound fraction in plasma, in (0, 1].",
+          "format": "double",
+          "type": "number"
+        },
+        "hepatic_clearance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HepaticClearance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The hepatic clearance; absent, no hepatic elimination."
+        },
+        "id": {
+          "type": "string"
+        },
+        "ionization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ionization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The ionization class and `pKa`, read by the Rodgers-Rowland predictor."
+        },
+        "lipophilicity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Lipophilicity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`log P` (and `log D` at pH 7.4 for the adipose), read by the predictors."
+        },
+        "molar_mass": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "partition": {
+          "$ref": "#/$defs/PartitionSpec",
+          "description": "Tissue partition coefficients: supplied, or by a named predictor."
+        },
+        "permeability": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Quantity"
+          },
+          "description": "Permeability-surface area products by organ (e.g. `L/h`), required for each organ the\nmodel declares permeability-limited.",
+          "type": "object"
+        },
+        "renal_clearance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RenalClearance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The renal clearance; absent, no renal elimination."
+        }
+      },
+      "required": [
+        "id",
+        "molar_mass",
+        "fraction_formed",
+        "fraction_unbound_plasma",
+        "blood_to_plasma_ratio",
+        "partition"
+      ],
+      "type": "object"
+    },
+    "PartitionBasis": {
+      "oneOf": [
+        {
+          "const": "tissue_to_plasma",
+          "description": "Total tissue concentration over total plasma concentration (`Kp`).",
+          "type": "string"
+        },
+        {
+          "const": "tissue_to_blood",
+          "description": "Total tissue concentration over total blood concentration (`Kb = Kp / BP`).",
+          "type": "string"
+        }
+      ]
+    },
+    "PartitionSpec": {
+      "description": "Tissue partition coefficients.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Coefficients given by organ, on a stated basis.",
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/PartitionBasis"
+            },
+            "coefficients": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "object"
+            },
+            "kind": {
+              "const": "supplied",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "basis",
+            "coefficients"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Poulin and Theil (2002): tissue-to-plasma coefficients from tissue and plasma lipid and\nwater fractions, `log P` (the adipose from `log D` at 7.4) and the unbound fraction.",
+          "properties": {
+            "kind": {
+              "const": "poulin_theil",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Rodgers and Rowland (2005, 2006): tissue-to-plasma coefficients from tissue water,\nlipid and phospholipid fractions, ionization at the intracellular and plasma pH and the\nbinding to acidic phospholipids (bases) or plasma proteins (acids, neutrals).",
+          "properties": {
+            "kind": {
+              "const": "rodgers_rowland",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Perpetrator": {
+      "additionalProperties": false,
+      "description": "What a perpetrator does to the victim's enzyme. Each mechanism reads the perpetrator's unbound\nliver concentration.",
+      "properties": {
+        "induction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Induction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mechanism_based_inactivation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MechanismBasedInactivation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reversible_inhibition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReversibleInhibition"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Quantity": {
+      "additionalProperties": false,
+      "properties": {
+        "unit": {
+          "description": "A UCUM unit code (`L`, `L/h`, `mg`, `g/mol`, `1/h`, `mg/L`, `uL/min/mg`).",
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "RenalClearance": {
+      "additionalProperties": false,
+      "properties": {
+        "glomerular_filtration": {
+          "default": false,
+          "description": "Filtration of the unbound plasma concentration at the glomerular filtration rate.",
+          "type": "boolean"
+        },
+        "secretion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SaturableSecretion"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Saturable tubular secretion of the unbound concentration."
+        }
+      },
+      "type": "object"
+    },
+    "ReversibleInhibition": {
+      "additionalProperties": false,
+      "properties": {
+        "ki": {
+          "$ref": "#/$defs/Quantity",
+          "description": "The unbound inhibition constant (e.g. `mg/L`)."
+        }
+      },
+      "required": [
+        "ki"
+      ],
+      "type": "object"
+    },
+    "SaturableSecretion": {
+      "additionalProperties": false,
+      "properties": {
+        "km": {
+          "$ref": "#/$defs/Quantity",
+          "description": "The unbound plasma concentration at half the maximal rate (e.g. `mg/L`)."
+        },
+        "vmax": {
+          "$ref": "#/$defs/Quantity",
+          "description": "The maximal rate (e.g. `mg/h`)."
+        }
+      },
+      "required": [
+        "vmax",
+        "km"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.pbpk-compound/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The disposition properties a compound and each of its metabolites declare.",
+  "properties": {
+    "absorption": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Absorption"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How the compound is absorbed after an extravascular (oral) dose; absent, the compiled\nmodel accepts no extravascular dose."
+    },
+    "blood_to_plasma_ratio": {
+      "description": "The blood-to-plasma concentration ratio, positive.",
+      "format": "double",
+      "type": "number"
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "enzyme": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EnzymeTurnover"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The enzyme turnover a perpetrator acts on (the victim's declaration)."
+    },
+    "fraction_unbound_plasma": {
+      "description": "The unbound fraction in plasma, in (0, 1].",
+      "format": "double",
+      "type": "number"
+    },
+    "hepatic_clearance": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HepaticClearance"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The hepatic clearance; absent, no hepatic elimination."
+    },
+    "id": {
+      "type": "string"
+    },
+    "ionization": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Ionization"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The ionization class and `pKa`, read by the Rodgers-Rowland predictor."
+    },
+    "lipophilicity": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Lipophilicity"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "`log P` (and `log D` at pH 7.4 for the adipose), read by the predictors."
+    },
+    "metabolites": {
+      "description": "Metabolites formed by the hepatic clearance, each with its own disposition.",
+      "items": {
+        "$ref": "#/$defs/Metabolite"
+      },
+      "type": "array"
+    },
+    "molar_mass": {
+      "$ref": "#/$defs/Quantity",
+      "description": "The molar mass (e.g. `g/mol`), which relates a mass amount to a molar one and a parent\namount to a metabolite's."
+    },
+    "partition": {
+      "$ref": "#/$defs/PartitionSpec",
+      "description": "Tissue partition coefficients: supplied, or by a named predictor."
+    },
+    "permeability": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Quantity"
+      },
+      "description": "Permeability-surface area products by organ (e.g. `L/h`), required for each organ the\nmodel declares permeability-limited.",
+      "type": "object"
+    },
+    "perpetrator": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Perpetrator"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What this compound does to an enzyme when it is the perpetrator of an interaction."
+    },
+    "provenance": {
+      "description": "Where the values come from; required and non-blank.",
+      "type": "string"
+    },
+    "renal_clearance": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RenalClearance"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The renal clearance; absent, no renal elimination."
+    },
+    "schema_version": {
+      "const": "mantra.pbpk-compound/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "provenance",
+    "molar_mass",
+    "fraction_unbound_plasma",
+    "blood_to_plasma_ratio",
+    "partition"
+  ],
+  "title": "MANTRA PBPK compound",
+  "type": "object"
+}

@@ -1086,6 +1086,12 @@
     "runs": "Tests every commit (`-p mantra-model --lib parameter_relations`, `-p mantra-information --test parameter_relations`, `-p mantra-fit --test parameter_relations_report`); the smoke tier (`README.smoke.md`) in `just validation` (`just parameter-relations-smoke`); the full study (`README.md`) on demand (`just parameter-relations`, revision-stamped)"
   },
   {
+    "dir": "pbpk",
+    "evidence": "Issue #342 (slices 0 to 2): `mantra pbpk compile` and `pbpk trial` on the demo system, compounds and models under `fixtures/pbpk/` against a reference written in the study from the same documents (NumPy right-hand sides assembled from the organ table, scipy DOP853 at rtol 1e-12): the IV bolus and infusion concentrations in blood, plasma and tissues, the steady-state infusion against the well-stirred closed form, the mass ledger (dosed minus body minus sinks), dose linearity, the permeability limit (PS large against the perfusion-limited organ with `Kp' = BP f + Kp (1 - f)`), the zero dose, the oral CAT model's unabsorbed fraction against its closed form, the Poulin-Theil and Rodgers-Rowland partitions against hand calculation, the IVIVE scaling, the DDI exposure ratios against a coupled reference solve, and the trial report at 1 and 4 threads; tolerances stated before the first run.",
+    "tier": "on demand",
+    "runs": "`just on-demand pbpk-evidence` (a few minutes, no network); `cargo test -p mantra-pbpk` every commit"
+  },
+  {
     "dir": "pediatric_ads",
     "evidence": "Pediatric accurate dose selection on the decision layer (issue #66, stage 2): the method of Zou et al. (Clin Pharmacokinet 2025) on an openly authored analogue: six weight groups, per-group dose selection by `mantra design`, simulated-trial re-estimation with `mantra fit`, re-selection, the 60-140 % accuracy rule and study power, against an independent closed-form and Monte Carlo reference.",
     "tier": "every commit",
