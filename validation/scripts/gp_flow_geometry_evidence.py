@@ -29,6 +29,7 @@ STUDY = ROOT / "validation/gp_flow_geometry"
 PROGRAM = ROOT / "target/release/examples/gp_flow_geometry"
 P = json.loads((STUDY / "protocol.json").read_text())
 MODEL = P["model"]
+PROGRAM_DIGEST = hashlib.sha256(PROGRAM.read_bytes()).hexdigest() if PROGRAM.exists() else ""
 BASE = {"full": 1, "smoke": 2, "pilot": 3}  # the tiers' data sets are disjoint
 
 # ------------------------------------------------------------------------------------------------
@@ -218,16 +219,36 @@ def task(arm, subjects, evidence=False):
     kind = arm.removesuffix("_held")
     spec = P["bases"]["gp" if kind == "mean_field" else kind]
     changes = {"structured": kind != "mean_field", "estimate_population": not held}
+    changes |= P["arm_requests"].get(arm, {})
     if evidence:
         changes |= {"evidence_draws": P["studies"]["evidence"]["draws"],
                     "evidence_effect_draws": P["studies"]["evidence"]["effect_draws"]}
-    out = base | P["solver"] | {"package": package("field", spec, at_truth=held), "request": request(spec, **changes)}
+    solver = P["solver"] | ({"ode_gradient": "forward"} if kind == "spline" else {})
+    out = base | solver | {"package": package("field", spec, at_truth=held), "request": request(spec, **changes)}
     if kind == "gp":
         out["geometry"] = P["geometry"]
     return out
 
 
 def run_program(tasks, where, limit):
+    """The program's result of each task, one run each under the limit, so a slow fit fails alone.
+    A result is kept by a digest of the program and the task: a change of the scoring refits nothing."""
+    out = []
+    for task in tasks:
+        text = PROGRAM_DIGEST + json.dumps(task, sort_keys=True)
+        kept = ROOT / "target/gp_flow_geometry/fits" / f"{hashlib.sha256(text.encode()).hexdigest()[:24]}.json"
+        if not kept.exists():
+            (found,) = run_fits([task], where, limit)
+            if found["seconds"] is None:
+                out.append(found)
+                continue
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            kept.write_text(json.dumps(found))
+        out.append(json.loads(kept.read_text()))
+    return out
+
+
+def run_fits(tasks, where, limit):
     where.mkdir(parents=True, exist_ok=True)
     asked, made = where / "tasks.json", where / "results.json"
     asked.write_text(json.dumps(tasks))
@@ -250,7 +271,8 @@ def estimates(model):
     values = {p["id"]: p["value"] for p in model["parameters"]}
     covariance = model["random_effects"][0]["covariance"]
     return {"KA": values["KA"], "KREF": values["KREF"], "V": values["V"], "sigma": values["SIGMA_ADD"],
-            "KM": values.get("KM"), "omega": [math.sqrt(covariance[0][0]), math.sqrt(covariance[1][1])]}
+            "KM": values.get("KM"), "omega": [math.sqrt(covariance[0][0]), math.sqrt(covariance[1][1])],
+            "omega_factor": np.linalg.cholesky(np.array(covariance)).tolist()}
 
 
 def quantities(curves, psi, n):
@@ -295,7 +317,7 @@ def curves_of(arm, field, w, psi):
 def predictive(curves, psi, n, new, rng):
     """`{regimen: mean over records of ln p(y | fit)}`, the field and the effects averaged over."""
     at, out = P["designs"]["rich"]["times"], {}
-    eta = rng.standard_normal((n, 2)) * psi["omega"]
+    eta = rng.standard_normal((n, 2)) @ np.array(psi["omega_factor"]).T
     for name, doses in P["regimens"].items():
         c, _ = ref.solve(np.full(n, psi["KA"]), psi["KREF"] * np.exp(eta[:, 0]), psi["V"] * np.exp(eta[:, 1]),
                          curves, doses, at)
@@ -334,8 +356,9 @@ def score(arm, result, curve, subjects, new, seed):
         worst = 0.0
         a = field.natural(mean)
         for own, subject, theirs in zip(fit["posterior"]["subjects"], subjects, result["predictions"]):
-            c, _ = ref.solve(np.array([psi["KA"]]), np.array([psi["KREF"] * math.exp(psi["omega"][0] * own["local"][0])]),
-                             np.array([psi["V"] * math.exp(psi["omega"][1] * own["local"][1])]),
+            eta = np.array(psi["omega_factor"]) @ own["local"][:2]
+            c, _ = ref.solve(np.array([psi["KA"]]), np.array([psi["KREF"] * math.exp(eta[0])]),
+                             np.array([psi["V"] * math.exp(eta[1])]),
                              lambda s: field.curve(a, s), subject["doses"], subject["times"])
             worst = max(worst, float(np.max(np.abs(c[0] - theirs))))
         out["prediction_difference_in_residual_sd"] = worst / psi["sigma"]
@@ -348,20 +371,28 @@ def score(arm, result, curve, subjects, new, seed):
 # Pieces
 
 
+def arms_of(tier, scenario, r):
+    """The arms of data set `r`: a costly one is run in the first few alone, as the protocol says."""
+    s = P["scenarios"][scenario]
+    few = {} if tier == "smoke" else s.get("first", {})
+    share = P["pilot"]["replicates"] / P["full"]["core_replicates"] if tier == "pilot" else 1
+    return [a for a in s["arms"] if a not in few or r < math.ceil(few[a] * share)]
+
+
 def replicate(tier, scenario, r, limit, where):
     curve, subjects, new = data_set(tier, scenario, r)
-    s = P["scenarios"][scenario]
+    names = arms_of(tier, scenario, r)
     count = P["smoke"]["studies"] if tier == "smoke" else P["studies"]["evidence"]["replicates"]
     evidence = scenario == "saturable" and r < count
-    tasks = [task(arm, subjects, evidence) for arm in s["arms"]]
+    tasks = [task(arm, subjects, evidence) for arm in names]
     results = run_program(tasks, where, limit)
     arms = {}
-    for arm, found in zip(s["arms"], results):
+    for arm, found in zip(names, results):
         arms[arm] = score(arm, found, curve, subjects, new, 1000 * r + 7)
     out = {"scenario": scenario, "replicate": r, "arms": arms}
     study = P["studies"]["reference"]
     many = P["smoke"]["studies"] if tier == "smoke" else study["replicates"]
-    held = results[s["arms"].index("gp_held")] if "gp_held" in s["arms"] else {}
+    held = results[names.index("gp_held")] if "gp_held" in names else {}
     if scenario in study["scenarios"] and r < many and held.get("fit"):
         psi = {k: MODEL[k] for k in ("KA", "KREF", "V", "omega", "sigma")}
         field = ref.basis(P["bases"]["gp"])
@@ -381,7 +412,7 @@ def updates(tier, r, limit, where):
     _, subjects, _ = data_set(tier, study["scenario"], r)
     spec = P["bases"]["gp"]
     tasks = [P["solver"] | {"name": update, "events": events(subjects), "threads": 1, "package": package("field", spec, True),
-              "request": request(spec, update=update, estimate_population=False, posterior_iterations=1000,
+              "request": request(spec, update=update, estimate_population=False, posterior_iterations=study["iterations"],
                                  posterior_tolerance=1e-4)} for update in ("natural", "ordinary")]
     results = run_program(tasks, where, limit)
     if any(x.get("failure") for x in results):
@@ -462,6 +493,10 @@ def paired(gains):
             "interval": np.quantile(g[pick].mean(1), [0.025, 0.975]).tolist()}
 
 
+def status(row, arm):
+    return row["arms"].get(arm, {}).get("status")
+
+
 TRAINED = ("single_100", "single_300", "repeated_200")
 
 
@@ -474,7 +509,7 @@ def summarize(pieces):
             continue
         table = {}
         for arm in s["arms"]:
-            all_ = [r["arms"][arm] for r in own]
+            all_ = [r["arms"][arm] for r in own if arm in r["arms"]]
             ok = [a for a in all_ if a["status"] == "ok"]
             entry = {"attempted": len(all_), "failed": len(all_) - len(ok),
                      "converged": sum(a["converged"] for a in ok),
@@ -512,14 +547,14 @@ def summarize(pieces):
             table[arm] = entry
         both = lambda a, b, groups: paired([
             np.mean([r["arms"][a]["heldout"][g] - r["arms"][b]["heldout"][g] for g in groups])
-            for r in own if r["arms"][a]["status"] == r["arms"][b]["status"] == "ok"])
+            for r in own if status(r, a) == status(r, b) == "ok"])
         pairs = [("gp", b) for b in s["arms"] if b != "gp"] if "gp" in s["arms"] else []
         pairs += [(a, "linear") for a in ("spline", "network", "mechanism") if a in s["arms"]]
         out["scenarios"][scenario] = {"arms": table, "gains": {
             f"{a} over {b}": {"trained": both(a, b, TRAINED), "extrapolated": both(a, b, ("single_600",))}
             for a, b in pairs}, "plug_in_gain": {a: paired([
                 np.mean([r["arms"][a]["heldout"][g] - r["arms"][a]["plug_in"][g] for g in TRAINED])
-                for r in own if r["arms"][a]["status"] == "ok"]) for a in ("gp", "spline", "network") if a in s["arms"]}}
+                for r in own if status(r, a) == "ok"]) for a in ("gp", "spline", "network") if a in s["arms"]}}
     reference = [r for r in rows if "reference" in r]
     if reference:
         usable = [r for r in reference if r["reference"]["ess"] >= P["studies"]["reference"]["minimum_ess"]]
@@ -533,7 +568,7 @@ def summarize(pieces):
                       "median_sd_ratio": float(np.median(
                           np.array([r["arms"][arm]["intervals"][q]["sd"] for r in usable]) / exact))}
                 for arm in ("gp_held", "mean_field_held")
-                if all(r["arms"][arm]["status"] == "ok" for r in usable)}
+                if all(status(r, arm) == "ok" for r in usable)}
         out["reference"] = entry
     evidence = [r for r in rows if any((a.get("evidence") or {}).get("negative_log_evidence") is not None
                                        for a in r["arms"].values())]
@@ -546,10 +581,12 @@ def summarize(pieces):
     if steps:
         ok = [s for s in steps if s["status"] == "ok"]
         reach = {u: [s[u]["evaluations_to_gap"] for s in ok] for u in ("natural", "ordinary")}
-        median = {u: float(np.median([math.inf if v is None else v for v in reach[u]])) if ok else None for u in reach}
+        # A search that never came within the gap counts all it used: the saving is then at least this.
+        used = {u: [s[u]["evaluations"] if v is None else v for s, v in zip(ok, reach[u])] for u in reach}
+        median = {u: float(np.median(used[u])) if ok else None for u in reach}
         out["updates"] = {"attempted": len(steps), "failed": len(steps) - len(ok), "evaluations_to_gap": reach,
                           "never": {u: sum(v is None for v in reach[u]) for u in reach},
-                          "median": {u: v if v is not None and math.isfinite(v) else None for u, v in median.items()},
+                          "median": median,
                           "saving": (1 - median["natural"] / median["ordinary"]) if ok and median["ordinary"] else None}
     out["scaling"] = [p for k, p in pieces.items() if k.startswith("scaling")]
     return out

@@ -217,9 +217,6 @@
     2.0,
     1.0,
     1.0,
-    2.0,
-    1.0,
-    1.0,
     2.0
    ],
    "start": [
@@ -228,14 +225,11 @@
     0.5,
     -0.5,
     -0.3,
-    0.5,
-    0.4,
-    -0.5,
-    0.3
+    0.5
    ]
   }
  },
- "basis_note": "All three are zero at zero concentration. The network has nine weights, the spline seven coefficients; the process has eight features.",
+ "basis_note": "All three are zero at zero concentration. The process has six features, the spline seven coefficients, the network two hidden units and six weights.",
  "scenarios": {
   "prior_draw": {
    "truth": "prior_draw",
@@ -245,7 +239,11 @@
     "gp_held",
     "mean_field_held",
     "gp"
-   ]
+   ],
+   "first": {
+    "mean_field_held": 20,
+    "gp": 50
+   }
   },
   "zero": {
    "truth": "zero",
@@ -254,9 +252,11 @@
    "arms": [
     "gp",
     "spline",
-    "network",
     "linear"
-   ]
+   ],
+   "first": {
+    "spline": 20
+   }
   },
   "saturable": {
    "truth": "saturable",
@@ -268,7 +268,11 @@
     "network",
     "linear",
     "mechanism"
-   ]
+   ],
+   "first": {
+    "spline": 50,
+    "network": 5
+   }
   },
   "smooth": {
    "truth": "smooth",
@@ -277,9 +281,11 @@
    "arms": [
     "gp",
     "gp_unanchored",
-    "mean_field",
     "linear"
-   ]
+   ],
+   "first": {
+    "gp_unanchored": 25
+   }
   },
   "outside": {
    "truth": "outside",
@@ -288,9 +294,11 @@
    "arms": [
     "gp",
     "spline",
-    "network",
     "linear"
-   ]
+   ],
+   "first": {
+    "spline": 25
+   }
   },
   "sparse": {
    "truth": "saturable",
@@ -306,11 +314,10 @@
  "arms": {
   "gp": "the finite-feature process, structured posterior, conventional parameters estimated",
   "gp_held": "the same with the conventional parameters held at the truth: the audit of the posterior alone",
-  "mean_field": "the field and the effects independent under the posterior",
   "mean_field_held": "the same with the conventional parameters held at the truth",
   "gp_unanchored": "the process without its anchor",
   "spline": "a cubic truncated-power basis under independent Gaussian coefficients",
-  "network": "one tanh layer of three units under independent Gaussian weights",
+  "network": "one tanh layer of two units under independent Gaussian weights",
   "linear": "no correction (LaplaceContinuous, `mantra fit`)",
   "mechanism": "the saturable elimination itself (LaplaceContinuous, `mantra fit`)"
  },
@@ -324,12 +331,23 @@
   "evidence_draws": 0,
   "evidence_effect_draws": 0
  },
+ "arm_requests": {
+  "mean_field_held": {
+   "update": "ordinary",
+   "posterior_iterations": 2000
+  },
+  "network": {
+   "update": "ordinary",
+   "posterior_iterations": 60,
+   "population_iterations": 25
+  }
+ },
  "solver": {
   "solver": "tsit45_jet",
-  "relative_tolerance": 1e-06,
+  "relative_tolerance": 1e-05,
   "ode_gradient": "checkpointed_adjoint"
  },
- "solver_note": "of the fits with a shared field: on a smoke data set the bound moved by 7e-5 nats from its value at 1e-8, for a third of the time. The plain model is solved in closed form and the mechanism's fit keeps the program's default.",
+ "solver_note": "of the fits with a shared field. On a smoke data set the bound moved by 1e-4 nats and no parameter by 1e-5 between 1e-6 and 1e-5. The spline's hinge is not smooth, so its gradient is by forward sensitivities. The plain model is solved in closed form and the mechanism's fit keeps the program's default.",
  "geometry": {
   "nuisance": [
    "KREF",
@@ -360,7 +378,8 @@
   "updates": {
    "scenario": "saturable",
    "replicates": 20,
-   "gap": 0.01
+   "gap": 0.01,
+   "iterations": 200
   },
   "scaling": [
    [
@@ -404,7 +423,7 @@
   "zero_rule": "with nothing omitted, the correction's mean log predictive density per held-out record is no more than this below the plain model's",
   "gain_rule": "under `saturable`, the paired gain over the plain model in log predictive density per held-out record of the trained and repeated regimens has a 95% bootstrap interval above zero",
   "natural_saving": 0.2,
-  "natural_rule": "or natural steps need at least this share fewer evaluations of the bound (the median over data sets) than L-BFGS on the same bound, draws and start to come within `updates.gap` nats of the best bound either reaches. Both take the same evaluation, so the share is of time too, and it does not depend on what else the machine runs",
+  "natural_rule": "or natural steps need at least this share fewer evaluations of the bound (the median over data sets) than L-BFGS on the same bound, draws and start to come within `updates.gap` nats of the best bound either reaches. A search that ends without coming that near counts every evaluation it used. Both take the same evaluation, so the share is of time too, and it does not depend on what else the machine runs",
   "informed": 1.0,
   "underidentified": "a design is flagged where fewer than two directions of the correction have a nuisance-adjusted first-order marginal information above `informed`, the prior's own precision",
   "failures": "a failed fit counts as a missing interval, so as a miss, in every coverage out of all replicates; coverage among successes stands beside it"
@@ -428,5 +447,6 @@
   "replicates": 50,
   "limit_seconds": 1200,
   "study_limit_hours": 6
- }
+ },
+ "scenario_note": "`first`: a costly arm is run in that many of a scenario's data sets, the first ones, and every comparison with it is paired over those. The pilot takes the same share of its own."
 }

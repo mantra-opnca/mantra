@@ -31,11 +31,12 @@ for name, s in protocol["scenarios"].items():
     wanted = protocol["full"]["core_replicates" if s["core"] else "replicates"]
     found = report["summary"]["scenarios"][name]["arms"]
     check(set(found) == set(s["arms"]), f"{name}: an arm is missing")
-    check(all(a["attempted"] == wanted for a in found.values()), f"{name}: not every data set was attempted")
+    check(all(a["attempted"] == s.get("first", {}).get(arm, wanted) for arm, a in found.items()),
+          f"{name}: not every data set was attempted")
     kept = [r for r in report["replicates"] if r["scenario"] == name]
     check(len({r["replicate"] for r in kept}) == wanted, f"{name}: data sets are missing from the rows")
     for arm, a in found.items():
-        failed = sum(r["arms"][arm]["status"] != "ok" for r in kept)
+        failed = sum(r["arms"][arm]["status"] != "ok" for r in kept if arm in r["arms"])
         check(a["failed"] == failed, f"{name} {arm}: failures are not counted")
         for cover in a.get("coverage", {}).values():
             check(cover["of_all"] <= cover["of_successes"] + 1e-12, f"{name} {arm}: a failure is not a miss")

@@ -16,6 +16,7 @@ import numpy as np
 
 CREF = 5.0  # mg/L
 STEP = 0.2  # h, at most; halving it moves no concentration by 2e-4 mg/L, a thousandth of the residual SD
+FASTEST = 2 / STEP  # 1/h, inside the fourth-order method's stability limit of 2.8 / step
 
 
 def kernel(name, amplitude, length, s, t):
@@ -109,8 +110,12 @@ def solve(ka, kref, volume, curve, doses, times, step=STEP):
     out, areas = np.empty((n, len(times))), np.empty((n, len(times)))
     stops = sorted({0.0, *times, *(t for t, _ in doses)})
 
+    # A fitted curve is unbounded beyond its data. A rate over `FASTEST` empties the volume within a
+    # step either way, and is held there, where the explicit steps are stable.
+    ceiling = np.log(FASTEST / kref)
+
     def slope(depot, central):
-        gone = kref * np.exp(curve(central / volume / CREF)) * central
+        gone = kref * np.exp(np.minimum(curve(central / volume / CREF), ceiling)) * central
         absorbed = ka * depot
         return -absorbed, absorbed - gone, central / volume
 

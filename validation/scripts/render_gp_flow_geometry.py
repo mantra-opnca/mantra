@@ -93,7 +93,7 @@ def gain_table(report):
     for name, s in report["summary"]["scenarios"].items():
         for pair, g in s["gains"].items():
             a, b = pair.split(" over ")
-            rows.append([SCENARIOS[name], f"{ARMS[a]} over {ARMS[b].lower()}", str(g["trained"]["n"]), gain(g["trained"]),
+            rows.append([SCENARIOS[name], f"{ARMS[a]} over {ARMS[b][0].lower() + ARMS[b][1:] if not ARMS[b].startswith('Gauss') else ARMS[b]}", str(g["trained"]["n"]), gain(g["trained"]),
                          gain(g["extrapolated"])])
     return table(["Truth", "Pair", "Data sets", "Trained range", "600 mg"], [LEFT, LEFT, RIGHT, RIGHT, RIGHT], rows)
 
@@ -156,7 +156,7 @@ def update_text(report):
     if not u:
         return "Not run."
     m = u["median"]
-    return (f"{u['attempted'] - u['failed']} of {u['attempted']} data sets: natural steps came within the gap of the better "
+    return (f"A search that never came within the gap counts every evaluation it used. {u['attempted'] - u['failed']} of {u['attempted']} data sets: natural steps came within the gap of the better "
             f"end in a median of {n(m['natural'], 3)} evaluations, L-BFGS in {n(m['ordinary'], 3)}; not reached in "
             f"{u['never']['natural']} and {u['never']['ordinary']}.")
 
@@ -251,7 +251,7 @@ def figures(report, assets, mode):
     plt.close(drawn)
 
     summary = report["summary"]
-    drawn, (left, middle, right) = plt.subplots(1, 3, figsize=(17, 6))
+    drawn, (left, middle, right) = plt.subplots(1, 3, figsize=(23, 7.5), width_ratios=(1.25, 1, 1))
     rows = [(s, pair, g) for s, x in summary["scenarios"].items() for pair, g in x["gains"].items()
             if pair in ("gp over linear", "spline over linear", "network over linear", "mechanism over linear")]
     for k, (s, pair, g) in enumerate(rows):
@@ -263,7 +263,11 @@ def figures(report, assets, mode):
                 left.plot(g[part]["interval"], [k + shift] * 2, color=colours[arm], lw=2)
             left.plot(g[part]["mean"], k + shift, "o", ms=8, mew=2, color=colours[arm], mfc=colours[arm] if filled else "none")
     left.axvline(0, color=style.TEXT_MUTED, lw=1.2)
-    left.set_xscale("symlog", linthresh=0.05)
+    left.set_xscale("symlog", linthresh=0.1)
+    ticks = [-100, -10, -1, -0.1, 0, 0.1, 1, 10, 100]
+    low, high = left.get_xlim()
+    left.set_xticks([t for t in ticks if low <= t <= high], [f"{t:g}" for t in ticks if low <= t <= high])
+    left.set_xticks([], minor=True)
     left.set_yticks(range(len(rows)), [SCENARIOS[s] for s, _, _ in rows])
     left.invert_yaxis()
     left.set(xlabel="Log predictive density per held-out record,\nless the fit without a correction",
@@ -283,7 +287,7 @@ def figures(report, assets, mode):
             middle.plot(100 * cover[q]["of_all"], k, mark, ms=8, color=colours[arm], alpha=0.9)
     middle.axvspan(85, 95, color=style.GRID_COLOR, zorder=0)
     middle.axvline(90, color=style.TEXT_MUTED, lw=1.2)
-    middle.set_yticks(range(len(rows)), [f"{SCENARIOS[s]}: {ARMS[a].lower()}" for s, a, _ in rows], fontsize=8)
+    middle.set_yticks(range(len(rows)), [f"{SCENARIOS[s]}: {ARMS[a]}" for s, a, _ in rows], fontsize=9.5)
     middle.invert_yaxis()
     middle.set(xlabel="Truth inside the 90% interval, % of data sets", title="Coverage, failures as misses")
     middle.grid(True, axis="x")
