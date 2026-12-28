@@ -1,4 +1,4 @@
-# Ways to fit a neural ODE with random effects (issues #55 and #177)
+# Ways to fit a neural ODE with random effects (issues #55, #177 and #488)
 
 Joint Laplace is MANTRA's documented way to fit a neural ODE with random effects. This study asks
 what the alternatives buy: alternating updates, importance EM, variational EM and an amortized
@@ -271,6 +271,26 @@ No arm failed.
 No MANTRA estimator uses a frozen gradient, and this study adds no option for one. The same term on a
 conventional oral model is in [`../adjoint_laplace`](../adjoint_laplace/README.md).
 
+## What an encoder reads, and what a frozen read is worth (issue #488)
+
+An amortized encoder reads a subject's records and gives its posterior in one pass. It can read them raw,
+against the typical prediction, standardized by the record's own law there, or whitened by the first-order
+marginal law. One encoder per input is trained on the same simulated subjects, seed and budget, and then
+read frozen on new subjects of the same design and of a simulated shifted one. Each posterior is compared
+with an exact one, by importance sampling in NumPy with closed-form predictions.
+
+The question, the rules and the budgets are in [`predeclared_parallax.json`](predeclared_parallax.json).
+
+<!-- parallax:start -->
+<!-- parallax:end -->
+
+Not claimed:
+
+- **No reproduction of Parallax.** Its network, training curriculum and batch-normalized feature are not
+  rebuilt, and the comparison with a conditional RealNVP posterior was not run.
+- **Nothing about veliparib.** The article's unseen studies are proprietary and unavailable here.
+- **No external validation.** The shifted cohorts are simulated, and theophylline is split within one study.
+
 ## What is compared
 
 - **A known elimination.** Thirty subjects are simulated from a one-compartment model whose
@@ -290,4 +310,6 @@ just neural-inference-smoke           # every arm for a few steps
 just on-demand neural-inference       # the study
 just neural-frozen-mode-smoke         # the frozen-mode ablation, a few steps of each fit
 just on-demand neural-frozen-mode     # the frozen-mode ablation
+just neural-parallax-smoke            # the encoder inputs, a few steps of each fit
+just on-demand neural-parallax        # the encoder inputs
 ```
