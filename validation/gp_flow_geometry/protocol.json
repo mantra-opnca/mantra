@@ -1,0 +1,433 @@
+{
+ "schema": "mantra.gp-flow-geometry-protocol/v1",
+ "issue": 337,
+ "status": "draft",
+ "status_rule": "`draft` until the smoke run and the pilot's first replicates have set the budgets; margins are fixed before any scored run. The full mode refuses to start until this field says `frozen`.",
+ "question": "Can a small uncertain correction of a one-compartment oral model's elimination rate, shared by the population, recover an omitted concentration-dependent mechanism, improve held-out exposure prediction, stay harmless where nothing is omitted, and say where the data do not determine it?",
+ "not_claimed": [
+  "a new GP-ODE estimator, or a comparison with any published one's implementation",
+  "the full Gaussian process: the finite features leave out its conditional residual process, which is reported and not sampled",
+  "a marginal likelihood or a full Bayesian analysis: the conventional parameters are point estimates and every interval is conditional on them and on the kernel's fixed numbers",
+  "learned kernel settings, an SDE, subject-specific fields, several endpoints or any real data set"
+ ],
+ "model": {
+  "KA": 1.2,
+  "KREF": 0.18,
+  "V": 20.0,
+  "omega": [
+   0.25,
+   0.2
+  ],
+  "sigma": 0.2,
+  "cref": 5.0,
+  "start_factors": {
+   "KA": 0.8,
+   "KREF": 0.7,
+   "V": 1.25,
+   "sigma": 2.0
+  },
+  "start_variance": 0.12
+ },
+ "designs": {
+  "rich": {
+   "subjects": 20,
+   "doses": [
+    100,
+    300
+   ],
+   "times": [
+    0.5,
+    1,
+    2,
+    3,
+    5,
+    7,
+    9,
+    12,
+    16,
+    20,
+    26,
+    32
+   ]
+  },
+  "sparse": {
+   "subjects": 20,
+   "doses": [
+    100
+   ],
+   "times": [
+    1,
+    4,
+    10,
+    20
+   ]
+  },
+  "wide": {
+   "subjects": 100,
+   "doses": [
+    100,
+    300
+   ],
+   "times": [
+    1,
+    4,
+    10,
+    20
+   ]
+  },
+  "large": {
+   "subjects": 100,
+   "doses": [
+    100,
+    300
+   ],
+   "times": [
+    0.5,
+    1,
+    2,
+    3,
+    5,
+    7,
+    9,
+    12,
+    16,
+    20,
+    26,
+    32
+   ]
+  }
+ },
+ "regimens": {
+  "single_100": [
+   [
+    0,
+    100
+   ]
+  ],
+  "single_300": [
+   [
+    0,
+    300
+   ]
+  ],
+  "repeated_200": [
+   [
+    0,
+    200
+   ],
+   [
+    12,
+    200
+   ],
+   [
+    24,
+    200
+   ]
+  ],
+  "single_600": [
+   [
+    0,
+    600
+   ]
+  ]
+ },
+ "regimen_note": "100 and 300 mg are the training doses; 200 mg every 12 h and 600 mg are held out, the last one outside the trained concentrations. A dose at a sampling time is given after the sample.",
+ "new_subjects": 10,
+ "horizon": 36,
+ "trough": 24,
+ "truths": {
+  "prior_draw": "each replicate's correction is a draw of the prior itself, inside the basis",
+  "zero": "no correction",
+  "smooth": "a fixed function of the basis",
+  "saturable": "kref / (1 + C / 6 mg/L): a Michaelis-Menten elimination",
+  "outside": "a steep drop of the log rate by 0.9 near 7.5 mg/L, far narrower than the kernel: outside the basis"
+ },
+ "smooth_weights": [
+  0,
+  -0.6,
+  0.8,
+  -0.4,
+  0.3,
+  0.5,
+  -0.2,
+  0.1
+ ],
+ "bases": {
+  "gp": {
+   "basis": "finite_feature_gp",
+   "kernel": "matern52",
+   "amplitude": 0.7,
+   "length_scale": 1.0,
+   "inducing": [
+    0.0,
+    0.428571,
+    0.857143,
+    1.285714,
+    1.714286,
+    2.142857,
+    2.571429,
+    3.0
+   ],
+   "anchor": 0.0,
+   "support": [
+    0,
+    3
+   ]
+  },
+  "gp_unanchored": {
+   "basis": "finite_feature_gp",
+   "kernel": "matern52",
+   "amplitude": 0.7,
+   "length_scale": 1.0,
+   "inducing": [
+    0.0,
+    0.428571,
+    0.857143,
+    1.285714,
+    1.714286,
+    2.142857,
+    2.571429,
+    3.0
+   ],
+   "anchor": null,
+   "support": [
+    0,
+    3
+   ]
+  },
+  "spline": {
+   "basis": "spline",
+   "top": 3.0,
+   "knots": [
+    0.2,
+    0.4,
+    0.6,
+    0.8
+   ],
+   "sd": [
+    1.0,
+    1.0,
+    1.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0
+   ]
+  },
+  "network": {
+   "basis": "network",
+   "top": 3.0,
+   "sd": [
+    1.0,
+    1.0,
+    2.0,
+    1.0,
+    1.0,
+    2.0,
+    1.0,
+    1.0,
+    2.0
+   ],
+   "start": [
+    0.5,
+    0.3,
+    0.5,
+    -0.5,
+    -0.3,
+    0.5,
+    0.4,
+    -0.5,
+    0.3
+   ]
+  }
+ },
+ "basis_note": "All three are zero at zero concentration. The network has nine weights, the spline seven coefficients; the process has eight features.",
+ "scenarios": {
+  "prior_draw": {
+   "truth": "prior_draw",
+   "design": "rich",
+   "core": true,
+   "arms": [
+    "gp_held",
+    "mean_field_held",
+    "gp"
+   ]
+  },
+  "zero": {
+   "truth": "zero",
+   "design": "rich",
+   "core": true,
+   "arms": [
+    "gp",
+    "spline",
+    "network",
+    "linear"
+   ]
+  },
+  "saturable": {
+   "truth": "saturable",
+   "design": "rich",
+   "core": true,
+   "arms": [
+    "gp",
+    "spline",
+    "network",
+    "linear",
+    "mechanism"
+   ]
+  },
+  "smooth": {
+   "truth": "smooth",
+   "design": "rich",
+   "core": false,
+   "arms": [
+    "gp",
+    "gp_unanchored",
+    "mean_field",
+    "linear"
+   ]
+  },
+  "outside": {
+   "truth": "outside",
+   "design": "rich",
+   "core": false,
+   "arms": [
+    "gp",
+    "spline",
+    "network",
+    "linear"
+   ]
+  },
+  "sparse": {
+   "truth": "saturable",
+   "design": "sparse",
+   "core": false,
+   "arms": [
+    "gp",
+    "linear",
+    "mechanism"
+   ]
+  }
+ },
+ "arms": {
+  "gp": "the finite-feature process, structured posterior, conventional parameters estimated",
+  "gp_held": "the same with the conventional parameters held at the truth: the audit of the posterior alone",
+  "mean_field": "the field and the effects independent under the posterior",
+  "mean_field_held": "the same with the conventional parameters held at the truth",
+  "gp_unanchored": "the process without its anchor",
+  "spline": "a cubic truncated-power basis under independent Gaussian coefficients",
+  "network": "one tanh layer of three units under independent Gaussian weights",
+  "linear": "no correction (LaplaceContinuous, `mantra fit`)",
+  "mechanism": "the saturable elimination itself (LaplaceContinuous, `mantra fit`)"
+ },
+ "request": {
+  "seed": 337,
+  "posterior_iterations": 100,
+  "posterior_tolerance": 0.003,
+  "population_iterations": 40,
+  "population_tolerance": 0.02,
+  "evaluation_draws": 100,
+  "evidence_draws": 0,
+  "evidence_effect_draws": 0
+ },
+ "geometry": {
+  "nuisance": [
+   "KREF",
+   "V",
+   "KA"
+  ],
+  "draws": 20
+ },
+ "predictive_draws": 1000,
+ "field_points": [
+  0.4,
+  0.8,
+  1.2,
+  1.6,
+  2.0,
+  2.4
+ ],
+ "studies": {
+  "reference": {
+   "scenarios": [
+    "prior_draw"
+   ],
+   "replicates": 20,
+   "draws": 1500,
+   "inner": 12,
+   "minimum_ess": 100
+  },
+  "updates": {
+   "scenario": "saturable",
+   "replicates": 20,
+   "gap": 0.01
+  },
+  "scaling": [
+   [
+    4,
+    "rich"
+   ],
+   [
+    8,
+    "rich"
+   ],
+   [
+    16,
+    "rich"
+   ],
+   [
+    32,
+    "rich"
+   ],
+   [
+    8,
+    "wide"
+   ],
+   [
+    8,
+    "large"
+   ]
+  ],
+  "evidence": {
+   "replicates": 20,
+   "draws": 200,
+   "effect_draws": 16
+  }
+ },
+ "margins": {
+  "numerics": {
+   "prediction_in_residual_sd": 0.1,
+   "refined_tolerance": 1e-09
+  },
+  "coverage_degradation": 0.05,
+  "coverage_rule": "nominal 90% intervals of the field, the typical AUC and the typical trough in `prior_draw` with the conventional parameters held, where the exact posterior's coverage over draws of the prior is 90%: the shortfall may be no more than `coverage_degradation`, and `reference` puts the same intervals beside an importance-sampled exact posterior",
+  "zero_loss_per_record": 0.01,
+  "zero_rule": "with nothing omitted, the correction's mean log predictive density per held-out record is no more than this below the plain model's",
+  "gain_rule": "under `saturable`, the paired gain over the plain model in log predictive density per held-out record of the trained and repeated regimens has a 95% bootstrap interval above zero",
+  "natural_saving": 0.2,
+  "natural_rule": "or natural steps need at least this share fewer evaluations of the bound (the median over data sets) than L-BFGS on the same bound, draws and start to come within `updates.gap` nats of the best bound either reaches. Both take the same evaluation, so the share is of time too, and it does not depend on what else the machine runs",
+  "informed": 1.0,
+  "underidentified": "a design is flagged where fewer than two directions of the correction have a nuisance-adjusted first-order marginal information above `informed`, the prior's own precision",
+  "failures": "a failed fit counts as a missing interval, so as a miss, in every coverage out of all replicates; coverage among successes stands beside it"
+ },
+ "decision": {
+  "go": "every one of: numerics, coverage, zero loss, the sparse design flagged in most replicates and the rich one not, and the predictive gain or the natural-gradient saving",
+  "process_specific": "a claim for the kernel, beyond that of a Gaussian-prior basis, needs the process to beat the spline in paired log predictive density under `saturable` or `outside`, by a 95% interval above zero",
+  "what_go_means": "a go is a recommendation to scope a frozen, finite-feature component as an issue of its own; it promotes nothing"
+ },
+ "smoke": {
+  "replicates": 2,
+  "studies": 1,
+  "workers_note": "every arm and figure once or twice; the numbers are no result"
+ },
+ "pilot": {
+  "replicates": 50,
+  "note": "marked pilot; never merged with the full run, whose data sets it does not share"
+ },
+ "full": {
+  "core_replicates": 200,
+  "replicates": 50,
+  "limit_seconds": 1200,
+  "study_limit_hours": 6
+ }
+}
