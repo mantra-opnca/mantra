@@ -18,6 +18,7 @@ mod encoder;
 mod encoder_tape;
 pub mod family;
 mod fit;
+pub mod global_field;
 pub mod objective;
 mod posterior_search;
 pub mod read;

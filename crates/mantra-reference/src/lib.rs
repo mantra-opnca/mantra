@@ -18,6 +18,7 @@ pub mod frem;
 pub mod frem_geometry;
 pub mod frem_trajectory;
 pub mod generic_ode_transit;
+pub mod gp_flow;
 pub mod jet;
 pub mod likelihood;
 pub mod lower_laplace;
