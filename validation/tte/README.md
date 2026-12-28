@@ -20,8 +20,10 @@ interval-censored contributions and the direction-aware simulator are coded corr
   when it was *earlier* than the censor time: the reverse of the truth.
 - **A hazard driven by the trajectory** (issue #387): the `time_to_event` likelihood, whose hazard
   is the endpoint's prediction at every time along the solve; see its section below.
-- **Out of scope** (documented, not silently approximated): left truncation, repeated events, and
-  CDF-based censoring for families without a closed-form CDF (gamma, beta, Student-t, discrete).
+- **Elsewhere** (issue #401): delayed entry, risk gaps, recurrent events, assessed (left- and
+  interval-censored) events and competing causes belong to the `time_to_event` likelihood
+  ([`docs/model-ir.md`](../../docs/model-ir.md)); the library families here still take none of them.
+- **Out of scope** (documented, not silently approximated): CDF-based censoring for families without a closed-form CDF (gamma, beta, Student-t, discrete).
 
 ## How the evidence is built
 

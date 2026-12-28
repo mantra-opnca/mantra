@@ -596,6 +596,27 @@
       ],
       "type": "object"
     },
+    "CompetingCauses": {
+      "additionalProperties": false,
+      "description": "Competing terminal causes (issue #401): the endpoint's prediction is the total hazard, and an\nevent record says which cause took the subject.",
+      "properties": {
+        "causes": {
+          "items": {
+            "$ref": "#/$defs/EventCause"
+          },
+          "type": "array"
+        },
+        "record_value": {
+          "description": "The declared record value that carries an event's cause code.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "record_value",
+        "causes"
+      ],
+      "type": "object"
+    },
     "ComplexAbsorptionShare": {
       "additionalProperties": false,
       "description": "The absorption submodel's share of a complex administration's dose (issue #171): the\nsubmodel receives `dose_fraction` of each dose and absorbs it into `Central` by its own\nclosed form, superposed on what the depots put there. The dose's amount and bioavailability\nare the dose's own (the record or `dose_values`), so the submodel's `amount` and\n`bioavailability` slots must be `event` (they receive the share), and a transit submodel\ndeclares no bioavailability of its own.",
@@ -1351,6 +1372,74 @@
         "form"
       ],
       "type": "string"
+    },
+    "EventCause": {
+      "additionalProperties": false,
+      "description": "One terminal cause.",
+      "properties": {
+        "code": {
+          "description": "The number the record value holds for this cause.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "hazard": {
+          "description": "The output port that is this cause's hazard.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "hazard"
+      ],
+      "type": "object"
+    },
+    "EventProcess": {
+      "description": "Whether a subject has one event or several (issue #401).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "One event or one censoring per subject.",
+          "properties": {
+            "kind": {
+              "const": "single",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Exact repeated events, closed by one right-censored record at the end of the subject's\nfollow-up. Conditional on the random effects and the past, the hazard is the intensity of\nthe next event.",
+          "properties": {
+            "clock": {
+              "$ref": "#/$defs/RecurrenceClock"
+            },
+            "kind": {
+              "const": "recurrent",
+              "type": "string"
+            },
+            "origin": {
+              "description": "Under the `gap` clock with a declared `entry`: the series whose one occurrence per\nsubject is the last event before entry, from which the first gap runs. It may be the\nentry series itself, which states that entry renews the process.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "clock"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "EventValueSource": {
       "description": "A value an emitted dose or reset reads.",
@@ -6116,10 +6205,35 @@
         },
         {
           "additionalProperties": false,
-          "description": "A time-to-event endpoint whose hazard is driven by the trajectory (issue #387): the\nendpoint's prediction *is* the hazard `h(t)`, an output port or a state of the\n`generic_ode` component (a closed-form component runs as the `generic_ode` it solves), so\nthe hazard is written once. Compilation adds the cumulative hazard `H(t) = ∫ h`, from the\nstate start, as a state of the component, and scores the record at its own time: an event\n(an observation whose value is its time) by `H(t) - ln h(t)`, a right-censored record (its\n`uloq` its time) by `H(t)`. Simulation draws the event time by inverting `H` along the\nsubject's solve and censors it at the end of follow-up: a censored record's own time, or\nthe subject's value of the covariate `end_of_follow_up` names. One such record per subject;\nleft truncation and repeated events are not expressed.",
+          "description": "A time-to-event endpoint whose hazard is driven by the trajectory (issue #387): the\nendpoint's prediction *is* the hazard `h(t)`, an output port or a state of the\n`generic_ode` component (a closed-form component runs as the `generic_ode` it solves), so\nthe hazard is written once. Compilation adds the cumulative hazard `H(t) = ∫ h`, from the\nstate start, as a state of the component, and scores the record at its own time: an event\n(an observation whose value is its time) by `H(t) - ln h(t)`, a right-censored record (its\n`uloq` its time) by `H(t)`. Simulation draws the event time by inverting `H` along the\nsubject's solve and censors it at the end of follow-up: a censored record's own time, or\nthe subject's value of the covariate `end_of_follow_up` names. The optional fields declare\nthe process (issue #401, `docs/model-ir.md` \"Event processes\"): when the subject is at\nrisk, whether events recur, how they are assessed and which causes compete. One that\ndeclares none is one event or censoring per subject, at risk from the state start.",
           "properties": {
+            "assessments": {
+              "description": "The marker series of the assessments an event is observed at: a record may then be\nleft- or interval-censored between them, and a simulated event is.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "causes": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CompetingCauses"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Competing terminal causes; the prediction is then their total hazard."
+            },
             "end_of_follow_up": {
               "description": "The covariate holding each subject's administrative end of follow-up, in the events'\ntime unit: where a simulated event time is censored when the template record is an\nevent. A censored template record is its own end of follow-up.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "entry": {
+              "description": "The marker series whose one occurrence per subject starts risk (delayed entry). The\nanalysis then declares whose law the subjects follow: those who entered, or the\npopulation they came from.",
               "type": [
                 "string",
                 "null"
@@ -6128,6 +6242,21 @@
             "kind": {
               "const": "time_to_event",
               "type": "string"
+            },
+            "process": {
+              "$ref": "#/$defs/EventProcess",
+              "description": "One event (the default) or a recurrent process, with its clock."
+            },
+            "risk_gaps": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RiskGaps"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Marker series that suspend and resume risk."
             }
           },
           "required": [
@@ -7369,6 +7498,21 @@
       ],
       "type": "string"
     },
+    "RecurrenceClock": {
+      "description": "Which clock a recurrent process's hazard runs on (issue #401). The hazard is the author's\nexpression; this declaration is what it is held to.",
+      "oneOf": [
+        {
+          "const": "total",
+          "description": "Time since the origin: an event does not renew the hazard's time.",
+          "type": "string"
+        },
+        {
+          "const": "gap",
+          "description": "Time since the last event: the hazard reads `time_since` its endpoint's last `event`.",
+          "type": "string"
+        }
+      ]
+    },
     "RefitEntry": {
       "additionalProperties": false,
       "properties": {
@@ -7644,6 +7788,23 @@
         }
       ],
       "description": "The compartments a `reset` anchor matches."
+    },
+    "RiskGaps": {
+      "additionalProperties": false,
+      "description": "Marker series that take a subject out of the risk set and put it back (issue #401). Each\n`suspend` occurrence opens a gap that the next `resume` closes; a gap left open lasts.",
+      "properties": {
+        "resume": {
+          "type": "string"
+        },
+        "suspend": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "suspend",
+        "resume"
+      ],
+      "type": "object"
     },
     "RouteShapes": {
       "additionalProperties": false,
@@ -9086,6 +9247,24 @@
           },
           "required": [
             "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The observed events of a recurrent `time_to_event` endpoint (issue #401), read only by\nthat endpoint's own hazard and only from the left (`side: before`). Under `last` the\nprocess's origin counts as an anchor too (the state start, or the declared event before a\ndelayed entry), so the clock is the current gap; `first` and `{index: n}` count events\nalone, so `has_time_anchor` of the `n`-th says whether `n` events have happened.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "event",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
           ],
           "type": "object"
         }

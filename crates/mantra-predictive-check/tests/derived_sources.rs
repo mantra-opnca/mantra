@@ -95,6 +95,7 @@ fn simulation(hash: &str) -> SimulationReport {
         for (i, (s, _, _, values)) in SUBJECTS.iter().enumerate() {
             for (j, (t, v)) in TIMES.iter().zip(values).enumerate() {
                 records.push(SimulatedRecord {
+                    cause: None,
                     replicate: rep,
                     subject: SubjectId(s.to_string()),
                     time: *t,

@@ -412,8 +412,8 @@ compiler appends the cumulative hazard state `__time_to_event::<endpoint>` (`dH/
 compiles the likelihood to a state-reading `custom` (`H(T) - ln h(T)` for an event, `H(F)` for a
 right censoring), with `LikelihoodFamily::TimeToEvent` and `CompiledEndpoint::time_to_event` naming the
 state. An event record is an observation at its time with that time as its value; a censoring is
-right-censored at its time with `uloq` that time; one scored record per subject; left and interval
-censoring, aggregate records, repeated events and resets are refused by name. The simulator draws the
+right-censored at its time with `uloq` that time; one scored record per subject, unless the fields of
+"Event processes" below declare otherwise; aggregate records and resets are refused by name. The simulator draws the
 event time along the solve and right-censors at the end of follow-up: a censored template's own time,
 or the subject's `end_of_follow_up` covariate. `docs/likelihood-library.md` has the contract.
 
@@ -2524,6 +2524,50 @@ that reads `time`, a series-backed covariate or a marker by name. A likelihood e
 record's time wherever the engine scores a whole record (the objective, its derivatives, the Fisher
 weight of a record, simulation of a user-defined density); a library likelihood family's bindings
 and the diagnostics' laws do not yet carry it and fail with the named "no value here" error.
+
+## Event processes (issue #401)
+
+A `time_to_event` likelihood may declare more than one exactly observed event from the state start. Every
+field is optional; a package that declares none keeps its bytes, hash and simulation streams. The model
+names marker series, and the event document carries each subject's times.
+
+| Field | Meaning |
+| --- | --- |
+| `entry` | the series whose one occurrence per subject starts risk (delayed entry) |
+| `risk_gaps {suspend, resume}` | series that take the subject out of the risk set and put it back |
+| `process` | `{"kind": "single"}` (default), or `{"kind": "recurrent", "clock": "total"}` or `"gap"`, with an `origin` series |
+| `assessments` | the series of visits at which an event is found; the event itself is never observed exactly |
+| `causes {record_value, causes: [{id, code, hazard}]}` | competing terminal causes, each with its own hazard output |
+
+With `G` the hazard accumulated while the subject was at risk, up to the record, and `h` the hazard there:
+
+| Record | Negative log-likelihood |
+| --- | --- |
+| an event | `G - ln h` |
+| a right-censored record, also the one that closes a recurrent history | `G` |
+| an event of a recurrent process | `-ln h`; the closing record carries all of `G` |
+| an event found between two assessments, `I` the hazard between them | `G - ln(1 - exp(-I))`, `G` to the earlier one |
+| an event of cause `k` | `G - ln h_k`, `G` accumulating the total |
+
+`G` is integrated only inside the risk windows, so a window's hazard is never the difference of two totals.
+
+- **Gap clock.** The hazard reads `time_since` the anchor `{"kind": "event", "endpoint": <its own>}` with
+  `select: last` and `side: before`: at an event the clock still reads the gap that ends there. The first gap
+  runs from the state start, or from `origin` under a delayed `entry`, which must then be declared. Under
+  `total` the hazard may not read that anchor. No other endpoint, state or dose may read it at all.
+- **Causes.** The endpoint's prediction must be an `add` of exactly the causes' outputs. An event record's
+  declared record value holds its cause's `code`; a censored record names none.
+- **Entry law.** A delayed entry leaves a choice the data cannot make: whether the random effects are those of
+  the subjects who entered (`entrant_population`) or of the population they survived from
+  (`origin_population`, whose likelihood is divided by the marginal probability of surviving to entry). It
+  belongs to the analysis, not the model, and a subject scored without one is refused.
+- **Simulation.** A recurrent event is drawn where `G` reaches a running sum of keyed exponential draws; an
+  assessed event is drawn exactly, then reported as the interval between the visits around it; a cause is
+  drawn by the hazards at the event's own time.
+
+Refused by name: causes or assessments of a recurrent process; causes with assessments; an event before
+entry or inside a gap; two events at one time; a recurrent history with no closing record; a missing or
+undeclared cause; a reset; and simulation of a plan that is not single-level.
 
 ## Model events (issue #194)
 

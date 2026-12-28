@@ -144,6 +144,7 @@ fn simulation(replicates: usize, absent: &[(&str, usize)]) -> SimulationReport {
                 continue;
             }
             records.push(SimulatedRecord {
+                cause: None,
                 replicate: rep,
                 subject: SubjectId(s.to_string()),
                 time: 0.0,

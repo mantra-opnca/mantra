@@ -44,6 +44,7 @@ fn simulated(
         .find(|e| e.source_row == row)
         .unwrap();
     SimulatedRecord {
+        cause: None,
         grid: false,
         replicate: 0,
         subject: template.subject.clone(),

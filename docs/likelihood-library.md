@@ -804,7 +804,7 @@ every time along the subject's solve rather than at one record; `central_concent
 name. The hazard is declared once. The compiler adds the cumulative hazard as a state of the component,
 `__time_to_event::<endpoint>` with `dH/dt = h(t)` and `H = 0` at the start of the subject's state, and
 compiles the likelihood to a `custom` one over it (`desugar_time_to_event_likelihoods`,
-`crates/mantra-model/src/lib.rs`): an event at `T` scores `H(T) - ln h(T)`, a record right-censored at
+`crates/mantra-model/src/time_to_event.rs`): an event at `T` scores `H(T) - ln h(T)`, a record right-censored at
 `F` scores `H(F)`. Every derivative path is the state-reading likelihood's above, with no code of its
 own, and the information is `ExpectedInformationSupport::MonteCarloScore`; the compiled endpoint's
 family is `LikelihoodFamily::TimeToEvent` and its plan carries `CompiledEndpoint::time_to_event`.
@@ -819,7 +819,9 @@ family is `LikelihoodFamily::TimeToEvent` and its plan carries `CompiledEndpoint
 Refused by name: two scored records of one endpoint in a subject ("repeated events are not
 expressed"), an event whose value is not its time, a right censoring whose limit is not its time, a
 left- or interval-censored record, an aggregate record, and a `reset` event in a subject with such
-an endpoint (it would clear the cumulative hazard). Left truncation (delayed entry) is not expressed.
+an endpoint (it would clear the cumulative hazard). Delayed entry, risk gaps, repeated events, assessed
+events and competing causes are declared by the optional fields of
+[`docs/model-ir.md`, "Event processes"](model-ir.md#event-processes-issue-401).
 
 **Simulation.** The simulator draws `U` on the subject's keyed stream `time_to_event/<endpoint>`
 (`mantra-engine`'s `time_to_event.rs`) and solves the subject with the record moved to its end of

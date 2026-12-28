@@ -667,6 +667,7 @@ slice 1)"
             lloq: prediction.lloq,
             uloq: prediction.uloq,
             hidden_state: None,
+            cause: None,
             eta: eta.to_vec(),
             mixture_class: None,
             grid: false,

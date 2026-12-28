@@ -1475,6 +1475,8 @@ fn clock_anchor_name(anchor: &TimeAnchor) -> &'static str {
         TimeAnchor::PeriodStart => "period_start",
         TimeAnchor::PreviousRecord => "previous_record",
         TimeAnchor::PreviousObservation { .. } => "previous_observation",
+        TimeAnchor::Event { .. } => "event",
+        TimeAnchor::AtRisk { .. } => "at_risk",
     }
 }
 

@@ -263,6 +263,7 @@ fn discrete_npde_is_standard_normal_under_the_generating_model() {
         .document;
     let population = compile_events(&document.records).unwrap();
     let config = SimulationConfig {
+        follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed: 20260930,
         replicates: 1,

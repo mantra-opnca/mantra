@@ -768,6 +768,7 @@ fn compute_subject_npde(
     }
 
     let sim_config = SimulationConfig {
+        follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed: base_seed,
         replicates,

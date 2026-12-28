@@ -296,6 +296,7 @@ mod tests {
 
         let mut config = OccasionUncertaintySimulationConfig {
             simulation: SimulationConfig {
+                follow_up_ends_at: None,
                 grid_rows: Default::default(),
                 seed: 11,
                 replicates: 2,
@@ -362,6 +363,7 @@ mod tests {
         let (package, population, uncertainty, _fitted_plan) = fitted_report(4);
         let config = OccasionUncertaintySimulationConfig {
             simulation: SimulationConfig {
+                follow_up_ends_at: None,
                 grid_rows: Default::default(),
                 seed: 20260924,
                 replicates: 4,
@@ -510,6 +512,7 @@ mod tests {
         let policy = RuntimePolicy::default();
         let config = |replicates: usize| OccasionUncertaintySimulationConfig {
             simulation: SimulationConfig {
+                follow_up_ends_at: None,
                 grid_rows: Default::default(),
                 seed: 11,
                 replicates,

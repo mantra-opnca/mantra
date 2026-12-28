@@ -335,6 +335,7 @@ fn simulated(truth: &ExecutableModelPlan, subjects: usize, seed: u64) -> Segment
     }
     let template = compile_events(&records).unwrap();
     let config = SimulationConfig {
+        follow_up_ends_at: None,
         grid_rows: Default::default(),
         seed,
         replicates: 1,

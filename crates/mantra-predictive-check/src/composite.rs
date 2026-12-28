@@ -170,6 +170,7 @@ pub(crate) fn simulated(
                     lloq: None,
                     uloq: None,
                     hidden_state: None,
+                    cause: None,
                     eta: Vec::new(),
                     mixture_class: None,
                     grid: false,

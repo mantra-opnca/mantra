@@ -114,7 +114,7 @@ pub mod summary_statistics;
 pub mod support_likelihood;
 pub mod telemetry;
 pub mod time_grid;
-mod time_to_event;
+pub mod time_to_event;
 mod transit_absorption;
 mod tsit45_jet;
 pub mod unit_boundary;
@@ -442,7 +442,7 @@ pub(crate) fn require_scorable_record(
         // A time_to_event record sits at its event or censoring time (issue #387).
         if let ResidualError::Custom(custom) = residual {
             if custom.family == mantra_model::LikelihoodFamily::TimeToEvent {
-                time_to_event::check_record(prediction)?;
+                time_to_event::check_record(prediction, custom.interval_censored_nll.is_some())?;
             }
         }
         // Issue #312: a record at zero residual variance has no density to score; refused by name
@@ -17032,6 +17032,7 @@ mod tests {
         }
         let population = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 7,
             replicates: 1,

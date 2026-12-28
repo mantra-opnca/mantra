@@ -923,7 +923,7 @@ fn network_summary(model: &model::ScientificModel, plan: &model::ExecutableModel
 fn clock_reads(plan: &model::ExecutableModelPlan) -> serde_json::Value {
     let mut reads = json!({
         "time": {"read": plan.reads_time, "units": plan.time_leaf_units},
-        "clocks": plan.clocks.iter().map(|clock| clock.report()).collect::<Vec<_>>(),
+        "clocks": plan.clocks.iter().filter(|clock| !clock.leaf.is_internal()).map(|clock| clock.report()).collect::<Vec<_>>(),
     });
     // Issue #317: the processed values the model declares, as compiled (only where it has one,
     // so every other model's report is unchanged).
@@ -6110,6 +6110,7 @@ fn run(
                 let plan = ctx.compile_checked(&fitted, &population)?;
                 let _phase = ctx.progress.phase("simulation");
                 let config = engine::SimulationConfig {
+                    follow_up_ends_at: None,
                     grid_rows: Default::default(),
                     seed: seed.unwrap_or(20260901),
                     replicates,
@@ -6253,6 +6254,7 @@ fn run(
                     }
                 };
                 let config = engine::SimulationConfig {
+                    follow_up_ends_at: None,
                     grid_rows,
                     seed: seed.unwrap_or(20260901),
                     replicates: 1,
@@ -6411,6 +6413,7 @@ fn run(
                         read_json(&uncertainty_path)?;
                     let config = fit::OccasionUncertaintySimulationConfig {
                         simulation: engine::SimulationConfig {
+                            follow_up_ends_at: None,
                             grid_rows: Default::default(),
                             seed: seed.unwrap_or(20260901),
                             replicates,
@@ -6468,6 +6471,7 @@ fn run(
                         read_json(&uncertainty_path)?;
                     let config = fit::UncertaintySimulationConfig {
                         simulation: engine::SimulationConfig {
+                            follow_up_ends_at: None,
                             grid_rows: Default::default(),
                             seed: seed.unwrap_or(20260901),
                             replicates,
@@ -6575,6 +6579,7 @@ fn run(
                     None => (population.clone(), None, Default::default()),
                 };
                 let config = engine::SimulationConfig {
+                    follow_up_ends_at: None,
                     grid_rows,
                     seed: seed.unwrap_or(20260901),
                     replicates,

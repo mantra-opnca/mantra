@@ -57,6 +57,7 @@ fn records(table: &[(&str, [Option<f64>; 3])]) -> Vec<CheckRecord> {
 
 fn draw(replicate: usize, r: &CheckRecord, value: f64) -> SimulatedRecord {
     SimulatedRecord {
+        cause: None,
         replicate,
         subject: SubjectId(r.subject.clone()),
         time: r.time,

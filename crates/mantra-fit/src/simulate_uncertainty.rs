@@ -696,6 +696,7 @@ mod tests {
     fn default_config(seed: u64, replicates: usize) -> ParameterUncertaintySimulationConfig {
         ParameterUncertaintySimulationConfig {
             simulation: SimulationConfig {
+                follow_up_ends_at: None,
                 grid_rows: Default::default(),
                 seed,
                 replicates,
@@ -1025,6 +1026,7 @@ mod tests {
         };
         let mut config = UncertaintySimulationConfig {
             simulation: SimulationConfig {
+                follow_up_ends_at: None,
                 grid_rows: Default::default(),
                 seed: 11,
                 replicates: 2,

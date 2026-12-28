@@ -76,12 +76,17 @@ pub struct SimulationConfig {
     /// (`residual_error/grid/<row>`), so the design's records draw what they draw without a grid.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub grid_rows: std::collections::BTreeSet<usize>,
+    /// The `time_to_event` endpoint whose event ends the subject's follow-up (issue #401): the
+    /// design's records after a drawn event are kept as excluded, with that reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow_up_ends_at: Option<SemanticId>,
 }
 
 impl Default for SimulationConfig {
     fn default() -> Self {
         Self {
             grid_rows: Default::default(),
+            follow_up_ends_at: None,
             seed: 20260901,
             replicates: 1,
             with_random_effects: true,
@@ -116,6 +121,10 @@ pub struct SimulatedRecord {
     /// #82, stage 7); absent for every other likelihood, so existing output is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden_state: Option<SemanticId>,
+    /// The cause of a drawn event of a `time_to_event` endpoint with competing causes (issue
+    /// #401); absent for every other record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause: Option<SemanticId>,
     pub eta: Vec<f64>,
     /// The `population_mixture` class this subject/replicate was drawn into (issue #175); absent
     /// for every model without a `population_mixture`, so existing output is unchanged.
@@ -881,7 +890,12 @@ fn predictions_with_grid(
         events: subject
             .events
             .iter()
-            .filter(|r| in_grid(r.source_row) || !r.event.is_observation())
+            // An event process's records are its hazard's history (issue #401), not only outputs.
+            .filter(|r| {
+                in_grid(r.source_row)
+                    || !r.event.is_observation()
+                    || crate::time_to_event::is_history(model, r)
+            })
             .cloned()
             .collect(),
     };
@@ -1128,6 +1142,16 @@ fn add_residual_noise(
             lloq: pred.lloq,
             uloq: pred.uloq,
             hidden_state,
+            cause: time_to_event
+                .then(|| {
+                    let of = subject.events.iter().find(|record| {
+                        record.source_row == pred.source_row
+                            && model.endpoint_index(record.endpoint.as_ref()).ok()
+                                == Some(pred.endpoint)
+                    })?;
+                    crate::time_to_event::cause_of(model, pred.endpoint, of)
+                })
+                .flatten(),
             eta: eta.to_vec(),
             mixture_class: mixture_class.cloned(),
             grid,
@@ -2851,6 +2875,7 @@ mod tests {
         let plan = mixture_test_model();
         let subject = mixture_test_subject();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 7,
             replicates: 1,
@@ -2882,6 +2907,7 @@ mod tests {
         let plan = mixture_test_model();
         let subject = mixture_test_subject();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 123,
             replicates: 1,
@@ -2942,6 +2968,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 999,
             replicates: 2,
@@ -2987,6 +3014,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 777,
             replicates: 5,
@@ -3019,6 +3047,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 555,
             replicates: 3,
@@ -3061,6 +3090,7 @@ mod tests {
             .unwrap();
 
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 111,
             replicates: 2,
@@ -3125,6 +3155,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 1,
             replicates: 3,
@@ -3155,6 +3186,7 @@ mod tests {
         let plan = test_model();
         let pop = test_population();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 304,
             replicates: 2,
@@ -3323,6 +3355,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 42,
             replicates: 1,
@@ -3415,6 +3448,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 42,
             replicates: 1,
@@ -3486,6 +3520,7 @@ mod tests {
         ];
         let pop = compile_events(&records).unwrap();
         let config = SimulationConfig {
+            follow_up_ends_at: None,
             grid_rows: Default::default(),
             seed: 42,
             replicates: 1,

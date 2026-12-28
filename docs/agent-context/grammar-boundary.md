@@ -128,8 +128,17 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   as a hazard along the solve: the compiler adds the cumulative-hazard state and compiles it to a
   state-reading `custom` (`LikelihoodFamily::TimeToEvent`), one event or right-censored record per subject,
   and the simulator places the record at its drawn event time or at the end of follow-up (a censored
-  template's time or the declared `end_of_follow_up` covariate, refused by name when absent); repeated
-  events, left truncation, resets and non-single-level simulation are refused by name. Issue #188 extends the built-in normal family with `power_normal` (`sigma = sigma_prop *
+  template's time or the declared `end_of_follow_up` covariate, refused by name when absent). Issue #401 adds optional fields, absent from a
+  package that declares none (its bytes, hash and streams do not move): `entry`, `risk_gaps`, `process`
+  (`single`, or `recurrent` on a `total` or `gap` clock), `assessments` and `causes`. The model names marker
+  series and the events carry the times. The cumulative hazard is accumulated only inside the subject's risk
+  windows, through a compiler-only clock anchor (`at_risk`), never as a difference of two totals; an assessed
+  event reads a second state over its own window. The gap clock is the `event` anchor, legal only in that
+  endpoint's own hazard with `side: before`. A cause is read from the record's coded `record_value` and scored by
+  its own hazard; the hazards must sum to the prediction, by structure. A delayed entry needs a declared entry law
+  (`mantra-engine`'s `time_to_event::declare_entry_law`: `entrant_population` or `origin_population`), and a
+  subject scored without one is refused. Refused by name: recurrence with causes or assessments, causes with
+  assessments, an event outside its risk windows, an unknown cause, resets, and non-single-level simulation. Issue #188 extends the built-in normal family with `power_normal` (`sigma = sigma_prop *
   |pred|^power`) and `combined_sd_normal` (SD-additive `sigma = sigma_add + sigma_prop*|pred|`, vs.
   `combined_normal`'s variance-additive form) as native `ResidualError` variants, and adds
   `transform_both_sides` (dTBS): the residual is `g(y) - g(pred)` on a fitted transform's scale (`box_cox`,

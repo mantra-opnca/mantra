@@ -553,6 +553,13 @@
     "SimulatedRecord": {
       "additionalProperties": false,
       "properties": {
+        "cause": {
+          "description": "The cause of a drawn event of a `time_to_event` endpoint with competing causes (issue\n#401); absent for every other record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "endpoint": {
           "description": "The endpoint this record was observed on. Populated only for multi-endpoint models\n(issue #46); a single-endpoint model's records omit it, so existing output is unchanged.",
           "type": [

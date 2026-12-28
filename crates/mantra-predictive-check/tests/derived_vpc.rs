@@ -103,6 +103,7 @@ fn other(subject: &str, row: usize, endpoint: &str, time: f64, state: S) -> Chec
 /// A drawn value of the record `r` in replicate `rep`.
 fn draw(rep: usize, r: &CheckRecord, value: f64) -> SimulatedRecord {
     SimulatedRecord {
+        cause: None,
         replicate: rep,
         subject: SubjectId(r.subject.clone()),
         time: r.time,

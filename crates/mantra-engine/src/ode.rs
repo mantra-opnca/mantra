@@ -5318,6 +5318,7 @@ pub(crate) fn check_endpoint_readouts(model: &ExecutableModelPlan) -> Result<()>
         if endpoint.compartment_index.is_none()
             && endpoint.output.is_none()
             && model.spatial_field_of_endpoint(index).is_none()
+            && model.competing_causes(index).is_none()
         {
             return Err(central_concentration_unsupported());
         }
@@ -5330,6 +5331,7 @@ pub(crate) fn check_endpoint_readouts(model: &ExecutableModelPlan) -> Result<()>
 fn readout_unsupported(model: &ExecutableModelPlan, endpoint: usize, path: &str) -> MantraError {
     model
         .spatial_sensor_refusal(endpoint, path)
+        .or_else(|| model.competing_causes_refusal(endpoint, path))
         .unwrap_or_else(central_concentration_unsupported)
 }
 
@@ -5358,8 +5360,12 @@ pub(crate) fn endpoint_prediction_at_record<T: DualNumber>(
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
 ) -> Result<T> {
-    if model.spatial_fields.is_empty() {
+    if !model.records_select_outputs() {
         return endpoint_prediction(model, endpoint, compartments, fixed, random);
+    }
+    // An event of an endpoint with competing causes (issue #401) reads its cause's hazard.
+    if let Some(output) = crate::time_to_event::cause_output(model, endpoint, record)? {
+        return output_on_state(model, output, compartments, fixed, random);
     }
     let selector = record_selector(model, endpoint, record);
     match model.spatial_sensor_output(
