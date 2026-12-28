@@ -222,7 +222,10 @@ bounds matched its held-out score at about ten times its processor time, and the
 held-out score depended on their training length.
 
 The same page compares the encoder's inputs, read frozen on new subjects against exact posteriors
-(issue #488): its generated tables have the verdict of the predeclared rule.
+(issue #488). The predeclared rule named `population_whitened` and `raw` over `typical_difference` for
+new subjects of the training design. No input was calibrated there, and every input failed under other
+doses and sampling times and on histories cut at a prediction time. Read a new design only with
+`verification`, and infer the subjects it escalates individually.
 
 `crates/mantra-fit/tests/variational.rs`: on a linear-Gaussian model the structured bound's minimum
 is the exact maximum-likelihood estimate, its value the exact marginal value and its posteriors the
