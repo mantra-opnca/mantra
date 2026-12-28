@@ -40,7 +40,7 @@
         "role": "structural"
       },
       {
-        "id": "B0",
+        "id": "BPOP",
         "value": 1.0,
         "unit": {
           "symbol": "1"
@@ -99,22 +99,14 @@
         "id": "IIV",
         "effects": [
           "ETA_CL",
-          "ETA_V",
           "ETA_B0"
         ],
         "covariance": [
           [
             0.09,
-            0.0,
             0.0
           ],
           [
-            0.0,
-            0.01,
-            0.0
-          ],
-          [
-            0.0,
             0.0,
             0.25
           ]
@@ -150,20 +142,8 @@
           "symbol": "L"
         },
         "expression": {
-          "op": "multiply",
-          "args": [
-            {
-              "op": "fixed",
-              "id": "V"
-            },
-            {
-              "op": "exp",
-              "arg": {
-                "op": "random_effect",
-                "id": "ETA_V"
-              }
-            }
-          ]
+          "op": "fixed",
+          "id": "V"
         }
       },
       {
@@ -176,7 +156,7 @@
           "args": [
             {
               "op": "fixed",
-              "id": "B0"
+              "id": "BPOP"
             },
             {
               "op": "exp",

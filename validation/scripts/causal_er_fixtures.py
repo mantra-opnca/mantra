@@ -28,8 +28,10 @@ import causal_er_models as models  # noqa: E402
 import causal_er_requests as requests  # noqa: E402
 
 SUBJECTS = 60
-SEED = {"dose": 20261117, "pk": 20261118, "followups": 20261227, "joint": 20261228}
+SEED = {"dose": 20261117, "pk": 20261118, "followups": 20261227, "followups_dr": 20261229, "joint": 20261228}
 FOLLOWUPS_PARAM = dict(dgp.SCENARIOS["dose"], dose_lsd=0.4, comp_0=-3.0, comp_b=2.0)
+FOLLOWUPS_DR_PARAM = dict(FOLLOWUPS_PARAM, dose_mode="titration", dose_b=0.4, dose_sd=0.45, dose_floor=0.1,
+                          loading="steady_state", a_low=14.5, b0_lsd=0.1, cl0_lsd=0.05, v0_lsd=0.05, a_frac=1.0, alpha_e=0.5)
 EXPOSURE_RULES = [
     {"id": "e2_hold", "kind": "exposure_rule", "baseline": 2.0, "threshold": 0.9, "comparison": "lt", "then": 0.0},
     {"id": "e2_step", "kind": "exposure_rule", "baseline": 2.0, "threshold": 0.9, "comparison": "lt", "then": 1.0},
@@ -38,9 +40,10 @@ DOSE_RULES = [
     {"id": "dose_hold", "kind": "dose_rule", "threshold": 0.9, "comparison": "lt", "then": "hold"},
     {"id": "dose_half", "kind": "dose_rule", "threshold": 0.9, "comparison": "lt", "then": 0.5},
 ]
-SHIFTS = [{"id": "up", "kind": "shift", "delta": 0.3}, {"id": "down", "kind": "shift", "delta": -0.3}]
-BINS = [{"id": "bin1", "kind": "bin", "level": 1.0, "half_width": 0.25},
-        {"id": "bin15", "kind": "bin", "level": 1.5, "half_width": 0.25}]
+SHIFTS = [{"id": "up", "kind": "shift", "delta": 0.1}, {"id": "down", "kind": "shift", "delta": -0.1}]
+BIN_HALF_WIDTH = 0.6
+BINS = [{"id": "bin1", "kind": "bin", "level": 1.0, "half_width": BIN_HALF_WIDTH},
+        {"id": "bin15", "kind": "bin", "level": 1.5, "half_width": BIN_HALF_WIDTH}]
 FOLLOWUPS_REGIMES = (*EXPOSURE_RULES, *DOSE_RULES, *SHIFTS, *BINS)
 
 
@@ -53,9 +56,9 @@ def followup_requests(draws=4):
         "competing": requests.competing_request("dose", draws=draws),
         "competing_cde": requests.competing_request("dose", estimand="controlled_direct_effect", draws=draws),
         "censoring": requests.censoring_request("dose", log_odds_shifts=(-1.0, 0.0, 1.0), draws=draws),
-        "aipw": requests.doubly_robust_request("dose", "aipw", 0.25, contrasts=((1.0, 1.5),), **dr),
-        "tmle": requests.doubly_robust_request("dose", "tmle", 0.25, contrasts=((1.0, 1.5),), **dr),
-        "tmle_shift": requests.doubly_robust_request("dose", "tmle", "shift", shifts=(("up", 0.3), ("down", -0.3)),
+        "aipw": requests.doubly_robust_request("dose", "aipw", BIN_HALF_WIDTH, contrasts=((1.0, 1.5),), **dr),
+        "tmle": requests.doubly_robust_request("dose", "tmle", BIN_HALF_WIDTH, contrasts=((1.0, 1.5),), **dr),
+        "tmle_shift": requests.doubly_robust_request("dose", "tmle", "shift", shifts=(("up", 0.1), ("down", -0.1)),
                                                      contrasts=(("down", "up"),), cross_fitting=2, draws=draws),
     }
 
@@ -109,6 +112,22 @@ def main():
         "arms": [str(k) for k in truth],
         "cumulative_risk": {str(k): list(map(float, v)) for k, v in truth.items()},
         "competing": {str(k): v for k, v in competing.items()},
+        "bin_misses": {str(dgp.arm_key(level)): float(pop.bin_misses[arm].mean())
+                       for arm, level in enumerate(pop.interventions) if dgp.arm_kind(level) == "bin"},
+    })
+    # The doubly robust fixtures: the dose titrated on the biomarker (issue #338), so the exposure's
+    # conditional law is unimodal and the regular regimes' density ratios are defined.
+    rng = np.random.default_rng(SEED["followups_dr"])
+    pop = dgp.simulate("dose", SUBJECTS, rng, param=FOLLOWUPS_DR_PARAM,
+                       interventions=(None, *dgp.EXPOSURE_LEVELS, *SHIFTS, *BINS))
+    write(out / "followups_dr.events.json", dgp.events_document(pop), indent=None)
+    truth = dgp.truth(pop)
+    write(out / "followups_dr.truth.json", {
+        "scenario": "dose",
+        "parameters": {k: v for k, v in FOLLOWUPS_DR_PARAM.items()},
+        "subjects": SUBJECTS,
+        "arms": [str(k) for k in truth],
+        "cumulative_risk": {str(k): list(map(float, v)) for k, v in truth.items()},
         "bin_misses": {str(dgp.arm_key(level)): float(pop.bin_misses[arm].mean())
                        for arm, level in enumerate(pop.interventions) if dgp.arm_kind(level) == "bin"},
     })

@@ -61,13 +61,28 @@ and the tipping range `-2, -1, 0, 1, 2`; the oracle re-implements the stabilized
 
 ## Doubly robust estimators
 
-`LongitudinalAipw` and `LongitudinalTmle` over the binned levels `e = 1.0, 1.5` (half-width 0.25) and
-the shifts `+0.3`, `-0.3`, with a normal exposure density on the dose arm, the biomarker and the lagged
-exposure, and logit-linear outcome regressions in the interval and the biomarker (the shift's also in
-the exposure). The misspecified outcome regression drops the biomarker. The oracle's sequential
+`LongitudinalAipw` and `LongitudinalTmle` over the binned levels `e = 1.0, 1.5` (half-width 0.6) and
+the shifts `+0.1`, `-0.1`, with a normal exposure density on the biomarker and the lagged exposure,
+and logit-linear outcome regressions in the interval and the biomarker (the shift's also in the
+exposure). The misspecified outcome regression drops the biomarker. The oracle's sequential
 regressions on the same rows include the plain plug-in (no augmentation, no targeting): under the
 misspecified regression it is biased where the doubly robust estimators, with the exposure density
 right, are not.
+
+This arm runs on its own natural process, declared beside the paper's (`DR_PARAM` in
+`causal_er_followups_evidence.py`): one dose arm, the dose titrated on the biomarker with a normal
+multiplier in place of the binary interruption (so the exposure's conditional law given the history
+is unimodal and the declared normal density is near-correct), a steady-state loading dose (so the
+first interval's exposure is distributed like the later intervals' and a binned regime has support
+there), little between-subject clearance variation (a latent clearance drives every interval's
+natural exposure and so confounds a shift of the natural values), a dose scaled so the exposure's
+median lies between the binned levels, and a shift of about a quarter of the exposure's conditional
+standard deviation, because a shift regime's density ratios compound over the ten intervals. A shift
+is of the realized exposure as a dose adjustment: the shifted concentration carries over, so the next
+interval's natural mechanism reads the intervened history, as the modified treatment policy's
+natural value does. The binned regimes stay positivity-hungry ("always within the bin" over ten
+intervals): the lower bin's influence curve is wide, and the check below reads each estimate against
+its own influence-curve standard error.
 
 <!-- doubly_robust:start -->
 <!-- doubly_robust:end -->
@@ -79,7 +94,10 @@ conditional mode as its exposure and attenuates the response; the joint route fi
 event as one package and simulates the fitted model under each level with the random effects drawn
 from the fitted covariance. The oracle re-integrates the fitted model independently; its mutant plugs
 the typical subject in (ignores the latent). Under the rich design the discrete-time g-formula is run
-on grids of width 1, 1/2 and 1/4 of the biomarker's sampling, against the joint route and the truth.
+on grids of width 1, 1/2 and 1/4 of the biomarker's sampling, against the truth and against the joint
+route's estimate on the same trial (the distance the table's last columns report). A joint trial has
+200 subjects: the hazard's scale is read from its events, and a smaller trial's joint estimate carries
+that fit's own sampling error (the one 60-subject smoke trial sits well off the truth for that reason).
 
 <!-- joint:start -->
 <!-- joint:end -->

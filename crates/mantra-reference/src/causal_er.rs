@@ -10,7 +10,6 @@
 //! few intervals, not a production algorithm.
 
 use crate::agq::hermite_rule;
-#[cfg(test)]
 use mantra_types::math;
 
 /// The interventional survival to the end of interval `n`; the cumulative risk is one minus it.
@@ -155,7 +154,7 @@ pub fn piecewise_normal_expectation(
     edges.push(hi);
     let density = |x: f64| {
         let z = (x - mean) / sd;
-        (-0.5 * z * z).exp() / (sd * (2.0 * std::f64::consts::PI).sqrt())
+        math::exp(-0.5 * z * z) / (sd * (2.0 * std::f64::consts::PI).sqrt())
     };
     edges
         .windows(2)

@@ -52,15 +52,35 @@ SEED = 338
 ARMS = ("dynamic", "competing", "censoring", "doubly_robust", "joint")
 TIERS = {
     "smoke": {"reference": 4000, "replicates": 2, "subjects": 100, "draws": 10, "workers": 4,
-              "joint_replicates": 1, "joint_subjects": 60},
+              "joint_replicates": 1, "joint_subjects": 60, "doubly_robust_subjects": 200},
     "full": {"reference": 25000, "replicates": 40, "subjects": 200, "draws": 10, "workers": 4,
-             "joint_replicates": 20, "joint_subjects": 150},
+             "joint_replicates": 6, "joint_subjects": 200, "doubly_robust_subjects": 500},
 }
 PARAM = dict(dgp.SCENARIOS["dose"], dose_lsd=0.4)
+# The doubly robust arm's process: the natural dose titrated on the biomarker with a normal
+# multiplier (no binary interruption), so the exposure's conditional law given the history is
+# unimodal and the declared proportional-normal exposure density is near-correct; and little
+# between-subject clearance variation, because a latent clearance drives every interval's natural
+# exposure and so confounds a shift of the natural exposures (sequential exchangeability given the
+# measured history fails for a regime defined on the natural values), which the dose-mediated
+# process's binary interruptions do not do to a set exposure; one dose arm, so the exposure's
+# conditional spread is one number and the additive-normal exposure density holds; a wide
+# multiplier, so the shift is about half the exposure's conditional standard deviation (the
+# density ratios of a shift regime compound over the ten intervals as `exp(delta^2 / sd^2)` per
+# interval in mean square); a stronger exposure effect, so that shift still moves the risk; a
+# steady-state loading dose, so the first interval's exposure is distributed like the later
+# intervals' and a binned regime has support there; and a dose scaled so the exposure's median
+# (about 1.3) lies between the binned levels 1.0 and 1.5, whose bins (half-width 0.6) each hold the
+# bulk of the exposures. The binned regimes stay positivity-hungry: "always within the bin" over ten
+# intervals is a product of ten in-bin probabilities, and the lower bin's influence curve is wide.
+DR_PARAM = dict(PARAM, dose_mode="titration", dose_b=0.4, dose_sd=0.45, dose_floor=0.1, loading="steady_state", a_low=14.5,
+                b0_lsd=0.1, cl0_lsd=0.05, v0_lsd=0.05, a_frac=1.0, alpha_e=0.5)
+BIN_HALF_WIDTH = 0.6
 COMPETING_PARAM = dict(PARAM, comp_0=-3.0, comp_b=2.0)
 LEVELS = list(dgp.EXPOSURE_LEVELS)
+JOINT_MAX_ITERATIONS = 100
 DR_LEVELS = (1.0, 1.5)
-SHIFTS = (("up", 0.3), ("down", -0.3))
+SHIFTS = (("up", 0.1), ("down", -0.1))
 TIPPING = (-2.0, -1.0, 0.0, 1.0, 2.0)
 MNAR_SHIFT = 1.5
 
@@ -78,7 +98,7 @@ def run(argv):
     return True, None
 
 
-def run_mantra(binary, package, trial_doc, request_docs, workdir, intervention=None, threads=2):
+def run_mantra(binary, package, trial_doc, request_docs, workdir, intervention=None, threads=2, max_iterations=None):
     """`mantra fit` once, then `mantra causal-er` per request; the reports, or the stage that failed."""
     workdir = Path(workdir)
     model = workdir / "model.json"
@@ -88,7 +108,10 @@ def run_mantra(binary, package, trial_doc, request_docs, workdir, intervention=N
     events.write_bytes(json.dumps(trial_doc).encode())
     if intervention is not None:
         (workdir / "intervention.model.json").write_bytes(json.dumps(intervention).encode())
-    ok, reason = run([binary, "fit", str(model), str(events), "--threads", str(threads), "--output", str(fit)])
+    command = [binary, "fit", str(model), str(events), "--threads", str(threads), "--output", str(fit)]
+    if max_iterations is not None:
+        command += ["--max-iterations", str(max_iterations)]
+    ok, reason = run(command)
     if not ok:
         return None, None, {"stage": "pop_pk_fit", "reason": reason}
     reports, failures = {}, {}
@@ -252,9 +275,9 @@ def doubly_robust_replicate(binary, reference, n, index, draws):
     doc = dgp.events_document(trial)
     common = dict(draws=draws, seed=1000 + index)
     reqs = {
-        "aipw_bin": with_rows(requests.doubly_robust_request("dose", "aipw", 0.25, levels=DR_LEVELS, contrasts=((1.0, 1.5),), **common)),
-        "tmle_bin": requests.doubly_robust_request("dose", "tmle", 0.25, levels=DR_LEVELS, contrasts=((1.0, 1.5),), **common),
-        "tmle_bin_misspecified": requests.doubly_robust_request("dose", "tmle", 0.25, levels=DR_LEVELS, with_biomarker=False, **common),
+        "aipw_bin": with_rows(requests.doubly_robust_request("dose", "aipw", BIN_HALF_WIDTH, levels=DR_LEVELS, contrasts=((1.0, 1.5),), **common)),
+        "tmle_bin": requests.doubly_robust_request("dose", "tmle", BIN_HALF_WIDTH, levels=DR_LEVELS, contrasts=((1.0, 1.5),), **common),
+        "tmle_bin_misspecified": requests.doubly_robust_request("dose", "tmle", BIN_HALF_WIDTH, levels=DR_LEVELS, with_biomarker=False, **common),
         "aipw_shift": requests.doubly_robust_request("dose", "aipw", "shift", shifts=SHIFTS, contrasts=(("down", "up"),), **common),
         "tmle_shift": requests.doubly_robust_request("dose", "tmle", "shift", shifts=SHIFTS, contrasts=(("down", "up"),), **common),
         "tmle_shift_crossfit": requests.doubly_robust_request("dose", "tmle", "shift", shifts=SHIFTS, cross_fitting=3, **common),
@@ -280,7 +303,7 @@ def doubly_robust_replicate(binary, reference, n, index, draws):
                     key = f"{estimator}_{q}"
                     o[key] = {}
                     for level in DR_LEVELS:
-                        psi, se = oracle.ice(t, dgp.N_INTERVALS, {"kind": "bin", "lower": level - 0.25, "upper": level + 0.25},
+                        psi, se = oracle.ice(t, dgp.N_INTERVALS, {"kind": "bin", "lower": level - BIN_HALF_WIDTH, "upper": level + BIN_HALF_WIDTH},
                                              estimator=estimator, with_biomarker=q == "correct")
                         o[key][str(level)] = psi
                     for sid, delta in SHIFTS:
@@ -301,9 +324,21 @@ def fitted_joint_estimates(fit):
     values = {p["id"]: p["value"] for p in model["parameters"]}
     iiv = model["random_effects"][0]
     k = iiv["effects"].index("ETA_B0")
-    return {"B0": values["B0"], "KB": values["KB"], "IE50": values["IE50"], "H0": values["H0"],
+    return {"B0": values["BPOP"], "KB": values["KB"], "IE50": values["IE50"], "H0": values["H0"],
             "BE": values["BE"], "BB": values["BB"], "omega_b0": iiv["covariance"][k][k],
             "CL": values["CL"], "V": values["V"]}
+
+
+def pk_only(doc):
+    """The joint document with the biomarker and event observations removed: the two-step route fits
+    the popPK package alone, which declares only the concentration endpoint (`CP`); the biomarker
+    stays as the series `B` and the event as the series `R`, which the discrete-time nuisance models
+    read."""
+    out = dict(doc)
+    scored = ("observation", "censored_observation")
+    out["records"] = [dict(r, endpoint="CP") if r.get("kind") in scored else r
+                      for r in doc["records"] if r.get("kind") not in scored or r.get("endpoint") == "CONC"]
+    return out
 
 
 def joint_replicate(binary, n, index, draws, design="weak"):
@@ -318,7 +353,8 @@ def joint_replicate(binary, n, index, draws, design="weak"):
     joint_request = requests.joint_request("intervention.model.json", levels=LEVELS, draws=draws, seed=1000 + index)
     with tempfile.TemporaryDirectory(prefix="causal_er_joint_") as workdir:
         reports, fit, failures = run_mantra(binary, models.joint_package(), doc, {"joint": joint_request}, workdir,
-                                            intervention=models.joint_package(intervention=True))
+                                            intervention=models.joint_package(intervention=True), threads=4,
+                                            max_iterations=JOINT_MAX_ITERATIONS)
         out["failures"].update(failures or {})
         if reports is None:
             out["failures"]["joint_fit"] = {"stage": "joint_fit", "reason": "the joint fit failed"}
@@ -341,7 +377,7 @@ def joint_replicate(binary, n, index, draws, design="weak"):
     widths = joint.WIDTHS if design == "rich" else (1.0,)
     out["two_step"] = {}
     for width in widths:
-        doc = joint.events_document(trial, design, width)
+        doc = pk_only(joint.events_document(trial, design, width))
         request = requests.request("dose", draws=draws, seed=1000 + index, grids=grids(width, joint.HORIZON))
         with tempfile.TemporaryDirectory(prefix="causal_er_joint2_") as workdir:
             reports, fit, failures = run_mantra(binary, models.model_package("dose"), doc, {"two_step": request}, workdir)
@@ -369,14 +405,21 @@ def main():
     evidence_tier.add_mode_argument(parser)
     parser.add_argument("--arms", default=",".join(ARMS), help="comma-separated subset of the arms")
     parser.add_argument("--binary", default=None)
+    parser.add_argument("--joint-subjects", type=int, default=None, help="probe: override the tier's joint-arm subjects")
+    parser.add_argument("--joint-replicates", type=int, default=None, help="probe: override the tier's joint-arm replicates")
     args = parser.parse_args()
     root = Path(args.root).resolve()
     binary = args.binary or str(root / "target/release/mantra")
-    tier = TIERS[args.mode]
+    tier = dict(TIERS[args.mode])
+    if args.joint_subjects is not None:
+        tier["joint_subjects"] = args.joint_subjects
+    if args.joint_replicates is not None:
+        tier["joint_replicates"] = args.joint_replicates
     arms = [a for a in args.arms.split(",") if a]
     started = time.time()
     study = {"mode": args.mode, "tier": tier, "arms": {}, "parameters": {"discrete": PARAM, "competing": COMPETING_PARAM,
-                                                                       "joint": joint.PARAM, "mnar_shift": MNAR_SHIFT}}
+                                                                       "joint": joint.PARAM, "mnar_shift": MNAR_SHIFT,
+                                                                       "shifts": dict(SHIFTS)}}
     draws, n = tier["draws"], tier["subjects"]
     with ThreadPoolExecutor(max_workers=tier["workers"]) as pool:
         if "dynamic" in arms:
@@ -393,11 +436,11 @@ def main():
             study["arms"]["censoring"] = run_set(pool, lambda i: censoring_replicate(binary, reference, n, i, draws),
                                                  tier["replicates"], "censoring")
         if "doubly_robust" in arms:
-            reference = dgp.simulate("dose", tier["reference"], np.random.default_rng([SEED, 4]), param=PARAM,
+            reference = dgp.simulate("dose", tier["reference"], np.random.default_rng([SEED, 4]), param=DR_PARAM,
                                      interventions=(None, *LEVELS, *fixtures.SHIFTS, *fixtures.BINS))
             study["bin_misses"] = {str(dgp.arm_key(level)): float(reference.bin_misses[arm].mean())
                                    for arm, level in enumerate(reference.interventions) if dgp.arm_kind(level) == "bin"}
-            study["arms"]["doubly_robust"] = run_set(pool, lambda i: doubly_robust_replicate(binary, reference, n, i, draws),
+            study["arms"]["doubly_robust"] = run_set(pool, lambda i: doubly_robust_replicate(binary, reference, tier["doubly_robust_subjects"], i, draws),
                                                      tier["replicates"], "doubly_robust")
         if "joint" in arms:
             jn = tier["joint_subjects"]

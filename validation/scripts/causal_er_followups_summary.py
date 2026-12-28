@@ -153,6 +153,8 @@ def joint(arm):
         for width in ("1", "0.5", "0.25"):
             out["rich"][level][f"two_step_w{width}"] = stats(
                 errors(rich, lambda r, w=width: r["two_step"][w]["acerc"][level], lambda r: r["truth"][level]))
+            out["rich"][level][f"two_step_w{width}_minus_joint"] = stats(
+                errors(rich, lambda r, w=width: r["two_step"][w]["acerc"][level], lambda r: r["joint"][level]))
     return out
 
 

@@ -97,19 +97,14 @@
     "kind": "longitudinal_tmle",
     "regime": {
       "kind": "binned",
-      "half_width": 0.25
+      "half_width": 0.6
     },
     "exposure_model": {
       "parameters": [
         {
           "id": "G0",
           "chart": "real",
-          "start": 0.0
-        },
-        {
-          "id": "GA",
-          "chart": "real",
-          "start": 0.1
+          "start": 0.5
         },
         {
           "id": "GB",
@@ -117,9 +112,9 @@
           "start": 0.0
         },
         {
-          "id": "GI",
+          "id": "GL",
           "chart": "real",
-          "start": 0.0
+          "start": 0.3
         },
         {
           "id": "SIGMA_E",
@@ -146,19 +141,6 @@
             "args": [
               {
                 "op": "fixed",
-                "id": "GA"
-              },
-              {
-                "op": "covariate",
-                "id": "ARM"
-              }
-            ]
-          },
-          {
-            "op": "multiply",
-            "args": [
-              {
-                "op": "fixed",
                 "id": "GB"
               },
               {
@@ -172,25 +154,11 @@
             "args": [
               {
                 "op": "fixed",
-                "id": "GI"
+                "id": "GL"
               },
               {
-                "op": "min",
-                "left": {
-                  "op": "subtract",
-                  "left": {
-                    "op": "covariate",
-                    "id": "interval"
-                  },
-                  "right": {
-                    "op": "constant",
-                    "value": 1.0
-                  }
-                },
-                "right": {
-                  "op": "constant",
-                  "value": 1.0
-                }
+                "op": "covariate",
+                "id": "exposure_lag1"
               }
             ]
           }
@@ -254,6 +222,6 @@
         ]
       }
     },
-    "propensity_floor": 0.01
+    "propensity_floor": 0.05
   }
 }

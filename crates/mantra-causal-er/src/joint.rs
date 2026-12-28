@@ -261,9 +261,16 @@ interval {}'s status is {:?}",
         }
     }
     if paths.is_empty() {
+        let first = failures
+            .iter()
+            .find(|f| f.stage == "trajectory")
+            .map(|f| format!("; subject {}: {}", f.subject, f.reason))
+            .unwrap_or_default();
         return Err(MantraError::Numerical(format!(
-            "no subject of grid '{}' could be simulated under the joint route",
-            grid.id
+            "no subject of grid '{}' could be simulated under the joint route ({} of {} failed{first})",
+            grid.id,
+            trajectory_failures,
+            target.len(),
         )));
     }
     let level_curves = curves(&paths, levels.len(), n, order);

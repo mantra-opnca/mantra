@@ -148,7 +148,9 @@ def joint_package(intervention=False, cl=10.0, v=14.4, kb=0.3, ie50=1.2, b0=1.0,
         _param("V", v, "L", "positive"),
         _param("KB", kb, "1/h", "positive"),
         _param("IE50", ie50, "mg/L", "positive"),
-        _param("B0", b0, "1", "positive"),
+        # `BPOP`, not `B0`: the events carry the observed baseline biomarker as the covariate `B0`,
+        # and a parameter of the same id collides with it when the plan is bound.
+        _param("BPOP", b0, "1", "positive"),
         _param("H0", h0, "1/h", "positive"),
         _param("BE", be, "L/mg", "real"),
         _param("BB", bb, "1", "real"),
@@ -161,14 +163,14 @@ def joint_package(intervention=False, cl=10.0, v=14.4, kb=0.3, ie50=1.2, b0=1.0,
         "random_effects": [
             {
                 "id": "IIV",
-                "effects": ["ETA_CL", "ETA_V", "ETA_B0"],
-                "covariance": [[omega_cl, 0.0, 0.0], [0.0, omega_v, 0.0], [0.0, 0.0, omega_b0]],
+                "effects": ["ETA_CL", "ETA_B0"],
+                "covariance": [[omega_cl, 0.0], [0.0, omega_b0]],
             }
         ],
         "individual_parameters": [
             {"id": "CL_i", "unit": _unit("L/h"), "expression": _mul(_fixed("CL"), _exp(_eta("ETA_CL")))},
-            {"id": "V_i", "unit": _unit("L"), "expression": _mul(_fixed("V"), _exp(_eta("ETA_V")))},
-            {"id": "B0_i", "unit": _unit("1"), "expression": _mul(_fixed("B0"), _exp(_eta("ETA_B0")))},
+            {"id": "V_i", "unit": _unit("L"), "expression": _fixed("V")},
+            {"id": "B0_i", "unit": _unit("1"), "expression": _mul(_fixed("BPOP"), _exp(_eta("ETA_B0")))},
         ],
         "components": [
             {

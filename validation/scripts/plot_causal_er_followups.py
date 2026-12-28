@@ -106,7 +106,9 @@ def doubly_robust(study, assets, mode):
         axes[0].bar(np.arange(len(arms)) + (j - 2.5) * width, means, width, yerr=sds, color=colour, label=method, capsize=2)
     axes[0].axhline(0.0, color=style.TEXT_MUTED, linewidth=1)
     axes[0].set_xticks(range(len(arms)))
-    axes[0].set_xticklabels(["bin e=1", "bin e=1.5", "shift +0.3", "shift −0.3"])
+    shifts = study["parameters"].get("shifts", {"up": 0.3, "down": -0.3})
+    labels = ["bin e=1", "bin e=1.5", f"shift {shifts['up']:+g}".replace("-", "−"), f"shift {shifts['down']:+g}".replace("-", "−")]
+    axes[0].set_xticklabels(labels)
     axes[0].set_ylabel("mean bias (pp), ± SE")
     axes[0].set_title("MANTRA's estimators against the regime truth", fontsize=10)
     axes[0].legend(fontsize=7)
@@ -120,7 +122,7 @@ def doubly_robust(study, assets, mode):
         axes[1].bar(np.arange(len(arms)) + (j - 1.5) * 0.2, means, 0.2, color=colour, label=label)
     axes[1].axhline(0.0, color=style.TEXT_MUTED, linewidth=1)
     axes[1].set_xticks(range(len(arms)))
-    axes[1].set_xticklabels(["bin e=1", "bin e=1.5", "shift +0.3", "shift −0.3"])
+    axes[1].set_xticklabels(labels)
     axes[1].set_ylabel("mean bias (pp)")
     axes[1].set_title("The independent sequential regressions: targeting against the plug-in", fontsize=10)
     axes[1].legend(fontsize=7)
@@ -153,18 +155,15 @@ def joint(study, assets, mode):
     for level, colour in (("1.0", style.TEAL), ("2.0", style.ORANGE)):
         means = []
         for w in widths:
-            e = errors(rich, lambda r, w=w: r["two_step"][w]["acerc"][level], lambda r: r["truth"][level])
+            e = errors(rich, lambda r, w=w: r["two_step"][w]["acerc"][level], lambda r: r["joint"][level])
             means.append(np.abs(e).mean() if e.size else np.nan)
         axes[1].plot([1.0, 0.5, 0.25], means, marker="o", color=colour, label=f"discrete-time estimate, e={float(level):g}")
-        e = errors(rich, lambda r: r["joint"][level], lambda r: r["truth"][level])
-        if e.size:
-            axes[1].axhline(np.abs(e).mean(), color=colour, linestyle="--", linewidth=1, label=f"joint route, e={float(level):g}")
     axes[1].set_xscale("log", base=2)
     axes[1].set_xticks([1.0, 0.5, 0.25])
     axes[1].set_xticklabels(["1", "1/2", "1/4"])
     axes[1].invert_xaxis()
     axes[1].set_xlabel("grid width")
-    axes[1].set_ylabel("mean |estimate − truth| (pp)")
+    axes[1].set_ylabel("mean |discrete estimate − joint route| (pp), same trial")
     axes[1].set_title("Rich PK design: the discrete grid approaching the continuous-time estimate", fontsize=10)
     axes[1].legend(fontsize=7)
     save(fig, "joint", assets, mode)

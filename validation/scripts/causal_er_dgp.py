@@ -141,7 +141,8 @@ def simulate(scenario, n, rng, interventions=(None, *EXPOSURE_LEVELS), param=Non
     sets the interval's exposure after the biomarker is drawn; `{"kind": "dose_rule", "threshold",
     "comparison", "then": "hold" | fraction}` replaces the natural interruption by the rule on the
     assigned dose and runs the PK; `{"kind": "shift", "delta": d}` runs the natural mechanism and
-    shifts the exposure the biomarker and hazard read; `{"kind": "bin", "level": e, "half_width":
+    shifts the exposure (the biomarker and hazard read the shifted value and the shifted
+    concentration carries over); `{"kind": "bin", "level": e, "half_width":
     h}` draws the natural mechanism by rejection until the exposure lies in `[e - h, e + h]`.
     """
     p = dict(SCENARIOS[scenario]) if param is None else dict(param)
@@ -185,6 +186,18 @@ def simulate(scenario, n, rng, interventions=(None, *EXPOSURE_LEVELS), param=Non
 
             def natural_dose(mask):
                 m = int(mask.sum())
+                if p.get("dose_mode") == "titration":
+                    # Issue #338: a continuous titration on the biomarker (the dose lowered as the
+                    # biomarker falls, with a normal multiplier) in place of the binary
+                    # interruption, so the exposure's conditional law is unimodal and a regular
+                    # regime's density ratios are defined.
+                    mult = 1.0 - p["dose_b"] * (b0_med - b[mask, i]) + rng.normal(0.0, p["dose_sd"], m)
+                    amount = dose[mask] * np.maximum(mult, p.get("dose_floor", 0.5))
+                    if i == 0 and p.get("loading") == "steady_state":
+                        # A loading dose: the first interval starts at the steady state of the
+                        # assigned dose, so its exposure is distributed like the later intervals'.
+                        amount = amount / (1.0 - np.exp(-(clearance[mask, i] / v0[mask])))
+                    return np.zeros(m, dtype=bool), amount
                 inter = rng.random(m) < pi[mask] if i > 0 else np.zeros(m, dtype=bool)
                 mult = np.exp(rng.normal(0.0, p["dose_lsd"], m)) if p["dose_lsd"] > 0 else np.ones(m)
                 return inter, np.where(inter, 0.0, dose[mask] * mult)
@@ -242,7 +255,12 @@ def simulate(scenario, n, rng, interventions=(None, *EXPOSURE_LEVELS), param=Non
                     c_true[:, i, :] = c_start[:, None] * np.exp(-k[:, None] * offsets[None, :])
                     c_obs[:, i, :] = rng.normal(c_true[:, i, :], p["c_sd"] * c_true[:, i, :])
                 elif kind == "shift":
+                    # The shift is of the realized exposure, as a dose adjustment: the concentration
+                    # that carries over into the next interval is the shifted one, so the natural
+                    # mechanism of the next interval reads the intervened history (the modified
+                    # treatment policy's natural value under the intervened past).
                     exposure[:, i] = exposure[:, i] + level["delta"]
+                    c_start = c_start + level["delta"] * clearance[:, i] / (v0 * (1.0 - np.exp(-k)))
             residual = c_start * np.exp(-k)
             # The competing event (issue #338), decided first within the interval.
             if p["comp_0"] is not None:
@@ -303,12 +321,13 @@ def subset(pop, index):
 
 
 def sample_trial(pop, n, rng):
-    """`n` subjects drawn without replacement, stratified by assigned dose, as `sample_trial` does."""
-    p = SCENARIOS[pop.scenario]
-    n_low = int(round(n * p["a_frac"]))
-    low = np.flatnonzero(pop.dose == p["a_low"])
-    high = np.flatnonzero(pop.dose == p["a_high"])
-    index = np.r_[rng.choice(low, n_low, replace=False), rng.choice(high, n - n_low, replace=False)]
+    """`n` subjects drawn without replacement, stratified by assigned dose (each dose's share of
+    the population, rounded; the last dose takes the remainder)."""
+    doses = np.unique(pop.dose)
+    strata = [np.flatnonzero(pop.dose == d) for d in doses]
+    counts = [int(round(n * s.size / pop.dose.size)) for s in strata[:-1]]
+    counts.append(n - sum(counts))
+    index = np.concatenate([rng.choice(s, c, replace=False) for s, c in zip(strata, counts)])
     return subset(pop, index)
 
 

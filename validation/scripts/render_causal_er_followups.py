@@ -103,11 +103,14 @@ def joint_table(arm):
         r = weak[level]
         lines.append(f"| {float(level):g} | {cell(r['joint'])} | {cell(r['two_step'])} | {cell(r['oracle_joint'])} | "
                      f"{cell(r['mutant_typical_subject'])} | {cell(r['mantra_minus_oracle'])} | {f(r['mean_mc_se'])} |")
-    lines += ["", f"Rich PK design (three concentrations per interval), {rich['replicates']} trials: the discrete-time estimate as the grid refines.", "",
-              "| level | joint route | discrete, width 1 | width 1/2 | width 1/4 |", "|---:|---:|---:|---:|---:|"]
+    lines += ["", f"Rich PK design (three concentrations per interval), {rich['replicates']} trials: the discrete-time estimate as the grid "
+              "refines. Bias against the truth, then the discrete estimate's distance from the joint route's estimate on the same trial.", "",
+              "| level | joint route | discrete, width 1 | width 1/2 | width 1/4 | discrete − joint, width 1 | width 1/2 | width 1/4 |",
+              "|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for level in ("1.0", "2.0"):
         r = rich[level]
-        lines.append(f"| {float(level):g} | {cell(r['joint'])} | {cell(r['two_step_w1'])} | {cell(r['two_step_w0.5'])} | {cell(r['two_step_w0.25'])} |")
+        lines.append(f"| {float(level):g} | {cell(r['joint'])} | {cell(r['two_step_w1'])} | {cell(r['two_step_w0.5'])} | {cell(r['two_step_w0.25'])} | "
+                     f"{cell(r['two_step_w1_minus_joint'])} | {cell(r['two_step_w0.5_minus_joint'])} | {cell(r['two_step_w0.25_minus_joint'])} |")
     return "\n".join(lines)
 
 
@@ -145,7 +148,7 @@ def coverage_block(layer):
     return "\n\n".join(out)
 
 
-SUBJECTS_PER_TRIAL = 200
+SUBJECTS_PER_TRIAL = 500
 
 
 def lmtp_block(report):
@@ -183,8 +186,9 @@ def main():
     arms = summary["arms"]
     tier = summary["tier"]
     blocks = {
-        "setup": f"{tier['replicates']} trials of {tier['subjects']} subjects per discrete arm, {tier['draws']} draws per subject, a reference "
-                 f"population of {tier['reference']}; {tier['joint_replicates']} trials of {tier['joint_subjects']} subjects per joint design. "
+        "setup": f"{tier['replicates']} trials of {tier['subjects']} subjects per discrete arm ({tier['doubly_robust_subjects']} for the doubly "
+                 f"robust arm), {tier['draws']} draws per subject, a reference population of {tier['reference']}; "
+                 f"{tier['joint_replicates']} trials of {tier['joint_subjects']} subjects per joint design. "
                  f"Run at {evidence_provenance.describe(summary)}; {f(summary.get('seconds'), 0)} s.",
         "dynamic": dynamic_table(arms["dynamic"]) if "dynamic" in arms else "_not run_",
         "competing": competing_table(arms["competing"]) if "competing" in arms else "_not run_",

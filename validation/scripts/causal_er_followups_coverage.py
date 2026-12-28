@@ -1,9 +1,9 @@
 """Coverage of the doubly robust estimators' two uncertainties (issue #338), on demand.
 
-Per trial of the dose-mediated fixture (200 subjects, a log-normal dose multiplier so the exposure
-has a continuous conditional law), `LongitudinalTmle` and `LongitudinalAipw` over the binned levels
-`e = 1.0, 1.5` and the shifts `+0.3`, `-0.3`, with two 95% intervals each for the arms and the
-contrast:
+Per trial of the doubly robust arm's titration process (`DR_PARAM` of
+`causal_er_followups_evidence.py`; 500 subjects), `LongitudinalTmle` and `LongitudinalAipw` over the
+binned levels `e = 1.0, 1.5` (half-width 0.6) and the shifts `+0.1`, `-0.1`, with two 95% intervals
+each for the arms and the contrast:
 
 * `influence_curve`: the Wald interval from the efficient influence curve's empirical variance, the
   estimator's own asymptotic uncertainty (it treats the imputed exposures as data and propagates no
@@ -45,11 +45,11 @@ ARMS = {
 }
 SEED = 3381
 REFERENCE = 25000
-SUBJECTS = 200
+SUBJECTS = 500
 LEVELS = (1.0, 1.5)
 ESTIMATORS = {
-    "tmle_bin": dict(estimator="tmle", regime=0.25, levels=LEVELS, contrasts=((1.0, 1.5),)),
-    "aipw_bin": dict(estimator="aipw", regime=0.25, levels=LEVELS, contrasts=((1.0, 1.5),)),
+    "tmle_bin": dict(estimator="tmle", regime=fixtures.BIN_HALF_WIDTH, levels=LEVELS, contrasts=((1.0, 1.5),)),
+    "aipw_bin": dict(estimator="aipw", regime=fixtures.BIN_HALF_WIDTH, levels=LEVELS, contrasts=((1.0, 1.5),)),
     "tmle_shift": dict(estimator="tmle", regime="shift", shifts=fixtures.SHIFTS, contrasts=(("down", "up"),)),
 }
 QUANTITIES = {"tmle_bin": ("1.0", "1.5", "rd"), "aipw_bin": ("1.0", "1.5", "rd"), "tmle_shift": ("up", "down", "rd")}
@@ -122,13 +122,16 @@ def main():
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--arm", required=True, choices=ARMS)
     parser.add_argument("--binary", default=None)
+    parser.add_argument("--trials", type=int, default=None, help="probe: override the arm's trial count")
+    parser.add_argument("--output", default=None, help="probe: write the report here instead of the arm's file")
     args = parser.parse_args()
     root = Path(args.root).resolve()
-    arm = ARMS[args.arm]
+    arm = dict(ARMS[args.arm])
+    if args.trials is not None:
+        arm["trials"] = args.trials
     binary = args.binary or str(root / "target/release/mantra")
     started = time.time()
-    param = dict(dgp.SCENARIOS["dose"], dose_lsd=0.4)
-    reference = dgp.simulate("dose", REFERENCE, np.random.default_rng([SEED, 0]), param=param,
+    reference = dgp.simulate("dose", REFERENCE, np.random.default_rng([SEED, 0]), param=evidence.DR_PARAM,
                              interventions=(None, *fixtures.SHIFTS, *fixtures.BINS))
     population_truth = truth_of(reference)
     package = models.model_package("dose")
@@ -162,7 +165,7 @@ def main():
     summarize(report)
     report["seconds"] = round(time.time() - started, 1)
     evidence_provenance.stamp(report, root)
-    out = root / "validation/causal_er/followups/reports" / f"coverage_{args.arm}.json"
+    out = Path(args.output) if args.output else root / "validation/causal_er/followups/reports" / f"coverage_{args.arm}.json"
     out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(f"wrote {out} in {report['seconds']} s")
 

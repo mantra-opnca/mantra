@@ -1,11 +1,11 @@
 """MANTRA's `LongitudinalTmle` and `LongitudinalAipw` against the R package lmtp on the same
 person-interval rows (issue #338).
 
-Per trial of the dose-mediated process with a log-normal dose multiplier, MANTRA runs `causal-er`
-with the shift regime `a -> a + delta` for `delta = +0.3` and `-0.3` (the modified treatment
+Per trial of the doubly robust arm's titration process (`DR_PARAM`), MANTRA runs `causal-er`
+with the shift regime `a -> a + delta` for `delta = +0.1` and `-0.1` (the modified treatment
 policy of Diaz et al. 2023), writing its person-interval table; lmtp runs `lmtp_tmle` and
 `lmtp_sdr` on that table in wide form with `SL.glm` learners, the same shift, the biomarker as the
-time-varying covariate and the baseline biomarker and dose arm as baseline covariates. The two
+time-varying covariate and the baseline biomarker as the baseline covariate (one dose arm). The two
 differ in how the density ratio is estimated (a normal density on the history against lmtp's
 classification trick) and in the outcome learners; the comparison is of their estimates at the
 same shifts against each trial's interventional truth. On demand: needs R with lmtp, SuperLearner,
@@ -33,7 +33,7 @@ import causal_er_requests as requests  # noqa: E402
 import evidence_provenance  # noqa: E402
 
 SEED = 3381
-SHIFTS = (("up", 0.3), ("down", -0.3))
+SHIFTS = (("up", 0.1), ("down", -0.1))
 
 R_SCRIPT = r"""
 suppressPackageStartupMessages({library(lmtp); library(SuperLearner)})
@@ -54,12 +54,12 @@ for (name in names(cfg$shifts)) {
   for (estimator in c("tmle", "sdr")) {
     set.seed(cfg$seed)
     fit <- if (estimator == "tmle") {
-      lmtp_tmle(wide, trt = A, outcome = Y, baseline = c("B0", "ARM"), time_vary = L, shift = shift,
+      lmtp_tmle(wide, trt = A, outcome = Y, baseline = "B0", time_vary = L, shift = shift,
                 outcome_type = "survival", mtp = TRUE, folds = cfg$folds,
                 learners_outcome = "SL.glm", learners_trt = "SL.glm",
                 control = lmtp_control(.trim = cfg$trim))
     } else {
-      lmtp_sdr(wide, trt = A, outcome = Y, baseline = c("B0", "ARM"), time_vary = L, shift = shift,
+      lmtp_sdr(wide, trt = A, outcome = Y, baseline = "B0", time_vary = L, shift = shift,
                outcome_type = "survival", mtp = TRUE, folds = cfg$folds,
                learners_outcome = "SL.glm", learners_trt = "SL.glm",
                control = lmtp_control(.trim = cfg$trim))
@@ -101,11 +101,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--trials", type=int, default=20)
-    parser.add_argument("--subjects", type=int, default=200)
+    parser.add_argument("--subjects", type=int, default=500)
     args = parser.parse_args()
     root = Path(args.root).resolve()
     binary = str(root / "target/release/mantra")
-    reference = dgp.simulate("dose", 25000, np.random.default_rng([SEED]), param=evidence.PARAM,
+    reference = dgp.simulate("dose", 25000, np.random.default_rng([SEED]), param=evidence.DR_PARAM,
                              interventions=(None, *fixtures.SHIFTS))
     report = {"schema": "mantra.causal-er-lmtp-comparison/v1", "trials": args.trials, "subjects": args.subjects, "rows": []}
     for index in range(args.trials):

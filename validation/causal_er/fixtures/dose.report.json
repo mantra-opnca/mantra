@@ -269,12 +269,13 @@
     "source_model_hash": "3c07cbb4bed4e7210ec9a5406dd37dd73bb291bbfc2c92952957eb72fc1c44d1",
     "fitted_model_hash": "6b4b694f0f067fb924eeafb12d9df175bf54fb82426e2a483fd77cbae2bbab76",
     "events_fingerprint": "4604e2598a38cf8c4cae5611d3c37895ef27225b3da0c31caa7a3961a754c3be",
-    "threads": 14,
+    "threads": 4,
     "reduction": "OrderedLeftFold"
   },
+  "estimator": "ParametricGFormula",
   "identifying_functional": {
     "name": "parametric_g_formula_constant_static_cumulative_risk",
-    "formula": "psi(e) = E_{L, B^e}[1 - prod_{i=1..n} (1 - q_i(e, B_i^e, L))], B^e drawn from the declared transitions with every interval's exposure set to e",
+    "formula": "psi(g) = E_{L, B^g}[1 - prod_{i=1..n} (1 - q_i(a_i^g, B_i^g, L))], B^g drawn from the declared transitions with every interval's exposure a_i^g set by the arm g",
     "factorization": [
       {
         "role": "transition of mediator 'B'",
@@ -321,7 +322,7 @@
   "monte_carlo_approximation": {
     "estimator": "mediator_history_monte_carlo_analytic_survival",
     "draws_per_subject": 4,
-    "key_layout": "KeyedRng(seed=1, run_id=None, replicate=draw k, subject=subject id, purpose='causal_er/mediator_history/<grid>'); one standard normal per mediator per interval 2..n, in declared order; the level is not in the key",
+    "key_layout": "KeyedRng(seed=1, run_id=None, replicate=draw k, subject=subject id, purpose='causal_er/mediator_history/<grid>'); one standard normal per mediator per interval 2..n, in declared order; the arm is not in the key",
     "standard_error_scope": "conditional on the fitted nuisance models and the target population's baselines: the error of the Monte Carlo integration alone",
     "floors": [
       {

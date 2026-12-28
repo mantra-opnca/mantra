@@ -265,7 +265,7 @@ itself. Informative censoring under a doubly robust estimator or the joint route
   "regime": {"kind": "shift", "shifts": [{"id": "up", "delta": 0.3}]},
   "exposure_model": {"family": {"kind": "normal", ...}, ...},
   "outcome_model": {"family": {"kind": "quasi_binomial_logit"}, ...},
-  "propensity_floor": 0.01, "cross_fitting": {"folds": 3}}
+  "propensity_floor": 0.05, "cross_fitting": {"folds": 3}}
 ```
 
 `longitudinal_aipw` and `longitudinal_tmle` are separately named estimators over a **regular**
@@ -282,15 +282,29 @@ estimand of a continuous exposure, with no mediator transition and no hazard mod
   ratio is not defined.
 
 The exposure density `g(a | h)` is a `normal` family on the history (the hazard's features without
-`exposure`); the iterated outcome regressions `Q_k(h) = E[Q_{k+1} | H_k, A_k in regime]` are one
-`quasi_binomial_logit` fit per interval from the horizon back (constant where every target is 0 or
-1). The clever weight at `k` is the product of the density ratios through `k` (binned:
+`exposure`; `exposure_lag1` is read as zero in the first interval, where no exposure precedes the
+row, so a density on what carries over is defined there too). The iterated outcome regressions
+`m_k(a, h) = E[m_{k+1}(A^d_{k+1}, H_{k+1}) | A_k = a, H_k = h]` are one `quasi_binomial_logit` fit
+per interval from the horizon back, among the rows in the regime (constant where every target is 0
+or 1); the next pseudo-outcome is the regression at the regime's exposure (`a + delta`, or `a` for a
+bin). The clever weight at `k` is the product of the density ratios through `k` (binned:
 `1{a in bin} / g(bin | h)`, the probability held at `propensity_floor`; shift: `g(a - delta | h) /
 g(a | h)`, held at `1 / floor`) and of the inverse marginal uncensored proportions through `k`
-(administrative censoring, declared non-informative). AIPW (Bang and Robins 2005) adds the weighted
-residuals to the plug-in; TMLE (van der Laan and Rubin 2006) fluctuates each `Q_k` on the logit scale
-by one weighted intercept found by Newton's method before it is regressed on. The curve is the
-estimate at every horizon `m = 1..n`. The influence curve gives a standard error and a Wald interval
+(administrative censoring, declared non-informative). The efficient influence curve of the modified
+treatment policy (Díaz et al. 2023) is `sum_k prod_{j<=k} r_j (m_{k+1}(A^d_{k+1}, H_{k+1}) -
+m_k(A_k, H_k)) + m_1(A^d_1, H_1) - psi`: the residual at `k` reads the regression at the **observed**
+exposure, and so does the fluctuation's score. AIPW (Bang and Robins 2005) adds the weighted
+residuals to the plug-in; TMLE (van der Laan and Rubin 2006) fluctuates each `m_k` on the logit scale
+by one weighted intercept found by Newton's method, the same intercept applied to the observed and
+the regime's prediction, before it is regressed on. The curve is the estimate at every horizon
+`m = 1..n`. A shift regime's ratios compound over the intervals, as `exp(delta^2 / sigma^2)` per
+interval in mean square under a normal density: declare a `delta` of about half the exposure's
+conditional standard deviation or less over ten intervals, and read `truncations`. A binned
+regime is "always within the bin", a product of in-bin probabilities, so a bin off the bulk of the
+exposures has a wide influence curve; the evidence shows one (`validation/causal_er/followups`).
+There the two estimators part: TMLE's estimate is a plug-in of fluctuated regressions and stays a
+risk in `[0, 1]`, while AIPW's one-step correction is unbounded and can leave the unit interval,
+which its influence-curve standard error says. The influence curve gives a standard error and a Wald interval
 (`influence_curve`) beside the subject bootstrap's; the bootstrap wraps these estimators as it does
 the g-formula (its refit stages are `exposure_density` and `sequential_regressions`), and their
 coverage is the on-demand `just causal-er-followups-coverage-pilot` (`standard` after the pilot).
@@ -314,6 +328,10 @@ estimates, nor the g-formula's theirs.
 Under the joint route, PK, biomarker and event are endpoints of **one package** (`MODEL`: continuous
 endpoints and a `time_to_event` endpoint, issue #387), fitted by an existing named population
 objective (`--fit`, `LaplaceContinuous` through `mantra fit`'s one fit; no new objective). The
+events hold one scored record of the event endpoint per subject: the event as an `observation` at
+its time, or a right `censored_observation` at the end of follow-up (`docs/likelihood-library.md`,
+"time_to_event"); a subject with neither scores no survival and the hazard is read too high, which
+the fit cannot tell from a short follow-up. The
 g-formula is simulation under each constant level: the fitted estimates are written by id into the
 declared **intervention package** (the same model with the exposure the biomarker and hazard read
 replaced by the covariate `exposure_covariate`; a target the fit does not hold is refused), the
@@ -341,10 +359,11 @@ exposure process; consistency (setting the exposure covariate to `e` is the inte
 responds to); and a **non-informative visit process**: observations are taken on a schedule
 independent of the latent process. Irregular or informative visit processes are not modelled and
 are declared absent; they are refused by name where the grammar can see them (a visit-process model
-has no place in the request). The discrete-time g-formula on a grid of width `w` converges to the
-continuous-time estimate as `w -> 0` when the exposure is well measured
-(`validation/causal_er/followups`, the grid-refinement arm); with weak PK information the two-step
-plug-in is biased where the joint route is not (the weak-PK arm).
+has no place in the request). The discrete-time g-formula on a grid of width `w` approximates the
+continuous-time estimate, and the grid-refinement arm of `validation/causal_er/followups` measures
+the distance between the two at widths 1, 1/2 and 1/4 of the sampling on the same trial; the
+weak-PK arm compares the two-step plug-in with the joint route against the truth. Each is a measured
+comparison, read from that study's tables, never a property claimed of every design.
 
 ## Not provided
 

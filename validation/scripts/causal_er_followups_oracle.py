@@ -246,21 +246,26 @@ def _subjects(t, n_intervals):
 
 
 def fit_density(t, rows):
-    """`E ~ N(g0 + ga ARM + gb B + gi 1{interval > 1}, sigma^2)` by least squares on `rows`."""
-    later = np.minimum(t["interval"] - 1, 1).astype(float)
-    x = np.column_stack([np.ones(rows.size), t["arm"][rows], t["b"][rows], later[rows]])
+    """`E ~ N(g0 + gb B + gl E_lag1, sigma^2)` (the first interval's lag 0) by least squares on
+    `rows`, the additive-normal law MANTRA's request declares."""
+    e_lag = base.lagged(t, "e")
+    e_lag = np.where(np.isnan(e_lag), 0.0, e_lag)
+    x = _density_design(t, e_lag, rows)
     beta, *_ = np.linalg.lstsq(x, t["e"][rows], rcond=None)
     resid = t["e"][rows] - x @ beta
-    sigma = np.sqrt(np.mean(resid ** 2))
-    return beta, sigma, later
+    return beta, float(np.sqrt(np.mean(resid ** 2))), e_lag
 
 
-def density_moments(t, beta, later, rows):
-    x = np.column_stack([np.ones(rows.size), t["arm"][rows], t["b"][rows], later[rows]])
-    return x @ beta
+def _density_design(t, e_lag, rows):
+    return np.column_stack([np.ones(rows.size), t["b"][rows], e_lag[rows]])
 
 
-def ice(t, n_intervals, regime, estimator="tmle", floor=0.01, with_biomarker=True, m=None):
+def density_moments(t, beta, e_lag, rows):
+    """The mean of every row's exposure law (its standard deviation is `sigma`)."""
+    return _density_design(t, e_lag, rows) @ beta
+
+
+def ice(t, n_intervals, regime, estimator="tmle", floor=0.05, with_biomarker=True, m=None):
     """The sequential-regression estimate of a regular regime at horizon `m` (default the last
     interval). `regime` is `{"kind": "bin", "lower", "upper"}` or `{"kind": "shift", "delta"}`.
     Returns `(psi, standard_error)`."""
@@ -280,15 +285,16 @@ def ice(t, n_intervals, regime, estimator="tmle", floor=0.01, with_biomarker=Tru
                 continue
             row = sub["rows"][k]
             a, mu = t["e"][row], mu_all[row]
+            sd = sigma
             if regime["kind"] == "bin":
                 if a < regime["lower"] or a > regime["upper"]:
                     r = 0.0
                 else:
-                    p = stats.norm.cdf((regime["upper"] - mu) / sigma) - stats.norm.cdf((regime["lower"] - mu) / sigma)
+                    p = stats.norm.cdf((regime["upper"] - mu) / sd) - stats.norm.cdf((regime["lower"] - mu) / sd)
                     r = 1.0 / max(p, floor)
             else:
                 d = regime["delta"]
-                r = np.exp(-0.5 * (((a - d - mu) / sigma) ** 2 - ((a - mu) / sigma) ** 2))
+                r = np.exp(-0.5 * (((a - d - mu) / sd) ** 2 - ((a - mu) / sd) ** 2))
                 r = min(r, 1.0 / floor)
             cumulative *= r
             in_regime[k, s] = r > 0
@@ -324,21 +330,25 @@ def ice(t, n_intervals, regime, estimator="tmle", floor=0.01, with_biomarker=Tru
             return np.column_stack(cols)
 
         train = in_regime[k, active] & ~np.isnan(target)
+        # `q_nat` is the regression at the observed exposure (the fluctuation and the residual read
+        # it); `q_k` at the regime's exposure (the next pseudo-outcome). They coincide for a bin.
+        q_nat = np.full(n, np.nan)
         q_k = np.full(n, np.nan)
         if train.sum() == 0:
             raise ValueError(f"no training row at interval {k + 1}")
         y = target[train]
         if np.all(y <= 1e-12) or np.all(y >= 1 - 1e-12):
-            q_k[active] = 1.0 if np.all(y >= 1 - 1e-12) else 0.0
+            q_nat[active] = q_k[active] = 1.0 if np.all(y >= 1 - 1e-12) else 0.0
         else:
             coef = irls(design(rows[train]), y)
+            q_nat[active] = expit(design(rows) @ coef)
             q_k[active] = expit(design(rows, regime.get("delta", 0.0) if regime["kind"] == "shift" else 0.0) @ coef)
         if estimator == "tmle":
             eps = 0.0
             for _ in range(100):
                 known = ~np.isnan(target)
                 w = weights[k, active][known]
-                p = expit(logit(q_k[active][known]) + eps)
+                p = expit(logit(q_nat[active][known]) + eps)
                 score = np.sum(w * (target[known] - p))
                 curvature = np.sum(w * p * (1 - p))
                 if abs(score) <= 1e-10 * max(w.sum(), 1.0) or curvature <= 0:
@@ -347,9 +357,10 @@ def ice(t, n_intervals, regime, estimator="tmle", floor=0.01, with_biomarker=Tru
                 eps += step
                 if abs(step) < 1e-14:
                     break
+            q_nat[active] = expit(logit(q_nat[active]) + eps)
             q_k[active] = expit(logit(q_k[active]) + eps)
         known = ~np.isnan(target)
-        residual[active[known]] += weights[k, active][known] * (target[known] - q_k[active][known])
+        residual[active[known]] += weights[k, active][known] * (target[known] - q_nat[active][known])
         new_next = np.full(n, np.nan)
         for s, sub in enumerate(subjects):
             if sub["event"] is not None and sub["event"] <= k:

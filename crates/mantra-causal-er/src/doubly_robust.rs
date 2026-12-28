@@ -29,6 +29,7 @@ use crate::nuisance::fit::{fit, FitMetric, Model, NuisanceRow};
 use crate::report::*;
 use crate::request::{
     Arm, CausalErRequest, DoublyRobust, IntervalGrid, RegularRegime, FEATURE_EXPOSURE,
+    FEATURE_EXPOSURE_LAG1,
 };
 use crate::run::{
     admissible, count, excluded_failures, intervention_result, missing_feature,
@@ -83,6 +84,18 @@ struct Data<'a> {
 }
 
 /// The exposure density at a row: `(mu, sigma)`.
+/// The exposure density's features at `subject`'s row `k`: the table's, with the lagged exposure
+/// of the first interval read as zero (there is no exposure before the first interval, so a
+/// density of the exposure that carries over from the one before is defined there too; the
+/// transition models never read a first-interval row's lag).
+fn density_features(table: &Table, subject: &SubjectHistory, k: usize) -> BTreeMap<String, f64> {
+    let mut features = table.features(subject, k);
+    if k == 0 {
+        features.entry(FEATURE_EXPOSURE_LAG1.into()).or_insert(0.0);
+    }
+    features
+}
+
 fn density_moments(g: &FittedModel, row: &BTreeMap<String, f64>) -> Result<(f64, f64)> {
     let (mu, variance) = g.normal_moments(row)?;
     Ok((mu, variance.sqrt()))
@@ -259,7 +272,13 @@ before the next; the regime's outcome has no observed value there",
                 q_next[s]
             }
         };
+        // `q_k` is the regression at the regime's exposure (the next pseudo-outcome,
+        // `m_k(A^d_k, H_k)`); `q_natural` at the observed one (`m_k(A_k, H_k)`), which the
+        // fluctuation's score and the influence residual read: the efficient influence curve of a
+        // modified treatment policy is `prod r (m_{k+1}(A^d_{k+1}, H_{k+1}) - m_k(A_k, H_k))`.
+        // They coincide for a binned regime, whose regression reads no exposure.
         let mut q_k = vec![f64::NAN; n_subjects];
+        let mut q_natural = vec![f64::NAN; n_subjects];
         for fold in 0..data.n_folds {
             let training: Vec<NuisanceRow> = active
                 .iter()
@@ -299,14 +318,18 @@ before the next; the regime's outcome has no observed value there",
                     continue;
                 }
                 let mut features = table.features(data.subjects[s], k);
-                if let Target::Shift(delta) = target {
-                    if let Some(a) = features.get_mut(FEATURE_EXPOSURE) {
-                        *a += delta;
-                    }
-                }
-                q_k[s] = match &fitted {
+                q_natural[s] = match &fitted {
                     Some(model) => model.probability(&features)?,
                     None => constant,
+                };
+                q_k[s] = match (&fitted, target) {
+                    (Some(model), Target::Shift(delta)) => {
+                        if let Some(a) = features.get_mut(FEATURE_EXPOSURE) {
+                            *a += delta;
+                        }
+                        model.probability(&features)?
+                    }
+                    _ => q_natural[s],
                 };
             }
         }
@@ -328,7 +351,7 @@ before the next; the regime's outcome has no observed value there",
                     if w == 0.0 {
                         continue;
                     }
-                    let p = expit(logit(q_k[s]) + epsilon);
+                    let p = expit(logit(q_natural[s]) + epsilon);
                     score += w * (t - p);
                     curvature += w * p * (1.0 - p);
                 }
@@ -354,11 +377,12 @@ before the next; the regime's outcome has no observed value there",
             });
             for &s in &active {
                 q_k[s] = expit(logit(q_k[s]) + epsilon);
+                q_natural[s] = expit(logit(q_natural[s]) + epsilon);
             }
         }
         for &s in &active {
             if let Some(t) = target_of(s) {
-                residual[s] += weights[k][s] * (t - q_k[s]);
+                residual[s] += weights[k][s] * (t - q_natural[s]);
             }
         }
         for s in 0..n_subjects {
@@ -502,7 +526,7 @@ prediction at the shifted exposure is the regime's outcome"
             .filter(|(s, _)| n_folds == 1 || data.folds[*s] != fold)
             .flat_map(|(_, subject)| {
                 (0..subject.rows.len()).filter_map(|k| {
-                    let features = table.features(subject, k);
+                    let features = density_features(&table, subject, k);
                     if missing_feature(&exposure_model, &features).is_some() {
                         return None;
                     }
@@ -543,7 +567,7 @@ prediction at the shifted exposure is the regime's outcome"
                 continue;
             }
             for (k, slot) in densities[s].iter_mut().enumerate() {
-                let features = table.features(subject, k);
+                let features = density_features(&table, subject, k);
                 *slot = density_moments(&g, &features).map_err(|e| {
                     MantraError::Numerical(format!(
                         "subject {} interval {}: the exposure density has no moments: {e}",

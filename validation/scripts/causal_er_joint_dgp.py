@@ -93,6 +93,7 @@ def simulate(n, rng, param=None, levels=LEVELS):
     # The natural course, one interval at a time: the dose decision reads the biomarker at the
     # interval start, so the biomarker is integrated interval by interval.
     c = np.zeros((n, time.size))
+    c_pre = np.zeros((n, HORIZON))
     b = np.empty((n, time.size))
     b[:, 0] = b0
     interrupted = np.zeros((n, HORIZON), dtype=bool)
@@ -102,6 +103,9 @@ def simulate(n, rng, param=None, levels=LEVELS):
         if i > 0:
             pi = 1.0 / (1.0 + np.exp(-(p["gamma_0"] + p["gamma_b"] * (1.0 - b[:, s]))))
             interrupted[:, i] = rng.random(n) < pi
+        # The concentration an observation at the interval's start reads before the dose: the
+        # shared node of `c` holds the post-dose value (what the biomarker and hazard read).
+        c_pre[:, i] = amount / v
         amount = amount + np.where(interrupted[:, i], 0.0, dose)
         local = time[s:s + SUBSTEPS + 1] - time[s]
         c[:, s:s + SUBSTEPS + 1] = (amount / v)[:, None] * np.exp(-k[:, None] * local[None, :])
@@ -121,6 +125,10 @@ def simulate(n, rng, param=None, levels=LEVELS):
             event_time[j] = time[t1 - 1] + dt * (target[j] - h0) / (h1 - h0)
     trial = Trial(b0, cl, v, dose, time, c, b, cumulative, interrupted, event_time)
     trial.biomarker_noise = 1.0 + p["b_sd"] * rng.standard_normal((n, time.size))
+    # The concentration as observed: continuous from the left at a dose instant, so an observation
+    # just before a dose reads the pre-dose value (the shared node of `c` is the post-dose one).
+    trial.concentration_observed = c.copy()
+    trial.concentration_observed[:, np.arange(HORIZON) * SUBSTEPS] = c_pre
     for level in levels:
         ce = np.full((n, time.size), float(level))
         be = _rk4_from(b0, b0, kb, p["ie50"], ce, dt)
@@ -168,7 +176,8 @@ def events_document(trial, design, width, p=None):
     start unless interrupted, `CONC` observations at the design's times while followed, `BIO`
     observations and the series `B` at every boundary of the grid while followed, the series `R` at
     each boundary (1 at the boundary that starts the interval of the event), and the `EVT`
-    observation at the event time. Follow-up ends at the event or at the horizon.
+    observation at the event time or its right censoring at the horizon. Follow-up ends at the
+    event or at the horizon.
     """
     p = dict(PARAM) if p is None else p
     n = trial.b0.size
@@ -221,13 +230,21 @@ def events_document(trial, design, width, p=None):
                 ts = t + off
                 if ts > end or (design == "weak" and i > 0):
                     continue
-                c_true = float(np.interp(ts, trial.time, trial.concentration[j]))
+                c_true = float(np.interp(ts, trial.time, trial.concentration_observed[j]))
+                if off == 0.0:
+                    # The record at the interval's start is ordered after the dose: post-dose.
+                    c_true = float(trial.concentration[j, node(ts)])
                 value = c_true * (1.0 + p["c_sd"] * rng.standard_normal())
                 add({"subject": sid, "time": ts, "kind": "observation", "endpoint": "CONC",
                      "value": max(value, 1e-4)}, ordered=off == 0.0)
         if np.isfinite(end):
             add({"subject": sid, "time": float(end), "kind": "observation", "endpoint": "EVT",
                  "value": float(end)})
+        else:
+            # Right-censored at the horizon: without this record the subject's survival to the
+            # horizon would score nothing and the hazard would be read too high.
+            add({"subject": sid, "time": float(HORIZON), "kind": "censored_observation", "endpoint": "EVT",
+                 "direction": "right", "uloq": float(HORIZON)})
     return {
         "schema_version": "mantra.events/v1alpha5",
         "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},

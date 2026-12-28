@@ -28,7 +28,11 @@ pub struct Study {
 }
 
 pub fn study(scenario: &str) -> Study {
-    study_with(scenario, &format!("{scenario}.events.json"), &format!("{scenario}.request.json"))
+    study_with(
+        scenario,
+        &format!("{scenario}.events.json"),
+        &format!("{scenario}.request.json"),
+    )
 }
 
 /// The scenario's package fitted to the named events fixture, with the named request.
@@ -42,12 +46,18 @@ pub fn study_with(scenario: &str, events: &str, request: &str) -> Study {
         .document;
     let population = compile_event_document(&document).unwrap();
     let plan = compile_with_held(&package, None, &population).unwrap();
+    // The joint fixture (PK, biomarker and event in one package) needs more than the default 30
+    // iterations; a fixture that converges earlier stops where it did.
+    let config = FitConfig {
+        max_iterations: 100,
+        ..FitConfig::default()
+    };
     let fit = fit_with_optimizer(
         OptimizerKind::Rtr,
         &plan,
         &population,
         &RuntimePolicy::default(),
-        &FitConfig::default(),
+        &config,
     )
     .unwrap();
     assert!(fit.converged, "the fixture's popPK fit converges");

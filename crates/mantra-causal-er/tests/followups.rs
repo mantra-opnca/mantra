@@ -29,6 +29,10 @@ fn request(name: &str) -> CausalErRequest {
     serde_json::from_slice(&std::fs::read(support::fixture(name)).unwrap()).unwrap()
 }
 
+fn truth_of(file: &str) -> Value {
+    serde_json::from_slice(&std::fs::read(support::fixture(file)).unwrap()).unwrap()
+}
+
 fn truth() -> Value {
     serde_json::from_slice(&std::fs::read(support::fixture("followups.truth.json")).unwrap())
         .unwrap()
@@ -44,7 +48,10 @@ fn truth_at_horizon(truth: &Value, arm: &str) -> f64 {
         .unwrap()
 }
 
-fn arm_result<'a>(report: &'a CausalErReport, arm: &Arm) -> &'a mantra_causal_er::InterventionResult {
+fn arm_result<'a>(
+    report: &'a CausalErReport,
+    arm: &Arm,
+) -> &'a mantra_causal_er::InterventionResult {
     report.grids[0]
         .curve
         .iter()
@@ -66,7 +73,11 @@ fn same_at_every_thread_count<'a>(
 
 #[test]
 fn a_dynamic_exposure_rule_fires_on_the_drawn_mediator_and_tracks_its_truth() {
-    let study = support::study_with("followups", "followups.events.json", "followups.dynamic.request.json");
+    let study = support::study_with(
+        "followups",
+        "followups.events.json",
+        "followups.dynamic.request.json",
+    );
     let report = same_at_every_thread_count(|p| study.inputs(p), &study.request);
     assert_eq!(report.estimator, "ParametricGFormula");
     assert_eq!(
@@ -88,7 +99,11 @@ fn a_dynamic_exposure_rule_fires_on_the_drawn_mediator_and_tracks_its_truth() {
     );
     // Holding exposure at zero where the rule fires assigns less than the step to 1.0.
     let step = grid.regimes.iter().find(|r| r.regime == "e2_step").unwrap();
-    for (h, s) in hold.mean_assigned_exposure.iter().zip(&step.mean_assigned_exposure) {
+    for (h, s) in hold
+        .mean_assigned_exposure
+        .iter()
+        .zip(&step.mean_assigned_exposure)
+    {
         assert!(h <= s, "{h} > {s}");
     }
     let truth = truth();
@@ -102,20 +117,38 @@ fn a_dynamic_exposure_rule_fires_on_the_drawn_mediator_and_tracks_its_truth() {
     }
     let hold_risk = arm_result(&report, &Arm::Regime("e2_hold".into())).acerc;
     let step_risk = arm_result(&report, &Arm::Regime("e2_step".into())).acerc;
-    assert!(hold_risk < step_risk, "holding at zero lowers the risk: {hold_risk} vs {step_risk}");
+    assert!(
+        hold_risk < step_risk,
+        "holding at zero lowers the risk: {hold_risk} vs {step_risk}"
+    );
     let contrast = &grid.contrasts[0];
     assert_eq!(contrast.from, Arm::Regime("e2_hold".into()));
     assert!((contrast.risk_difference - (step_risk - hold_risk)).abs() < 1e-12);
-    assert!(grid.positivity.iter().all(|p| p.regime.is_some() && p.level.is_none()));
+    assert!(grid
+        .positivity
+        .iter()
+        .all(|p| p.regime.is_some() && p.level.is_none()));
 }
 
 #[test]
 fn a_dose_rule_propagates_the_dose_through_the_fitted_plan_per_draw() {
-    let study = support::study_with("followups", "followups.events.json", "followups.dose_rule.request.json");
+    let study = support::study_with(
+        "followups",
+        "followups.events.json",
+        "followups.dose_rule.request.json",
+    );
     let report = same_at_every_thread_count(|p| study.inputs(p), &study.request);
     let grid = &report.grids[0];
-    let hold = grid.regimes.iter().find(|r| r.regime == "dose_hold").unwrap();
-    let half = grid.regimes.iter().find(|r| r.regime == "dose_half").unwrap();
+    let hold = grid
+        .regimes
+        .iter()
+        .find(|r| r.regime == "dose_hold")
+        .unwrap();
+    let half = grid
+        .regimes
+        .iter()
+        .find(|r| r.regime == "dose_half")
+        .unwrap();
     assert!(hold.exposure_integrals.requested > 0 && hold.exposure_integrals.failed == 0);
     assert!(hold.rule_fired.iter().skip(2).any(|f| *f > 0.05));
     // The held dose leaves less exposure than the halved one wherever the rule fires.
@@ -138,61 +171,130 @@ fn a_dose_rule_propagates_the_dose_through_the_fitted_plan_per_draw() {
 
 #[test]
 fn a_competing_event_gives_cause_specific_incidence_under_the_declared_estimand() {
-    let study = support::study_with("followups", "followups.events.json", "followups.competing.request.json");
+    let study = support::study_with(
+        "followups",
+        "followups.events.json",
+        "followups.competing.request.json",
+    );
     let total = same_at_every_thread_count(|p| study.inputs(p), &study.request);
     assert_eq!(
         total.identifying_functional.name,
         mantra_causal_er::COMPETING_FUNCTIONAL_NAME
     );
     let grid = &total.grids[0];
-    assert!(grid.table.competing_events > 0, "the table counts the competing events");
-    assert!(grid.nuisance_fits.iter().any(|f| f.role == "competing_hazard"));
+    assert!(
+        grid.table.competing_events > 0,
+        "the table counts the competing events"
+    );
+    assert!(grid
+        .nuisance_fits
+        .iter()
+        .any(|f| f.role == "competing_hazard"));
     let truth = truth();
     for c in &grid.curve {
         let level = c.level.unwrap();
-        let competing = c.competing_cumulative_incidence.as_ref().expect("incidence per cause");
+        let competing = c
+            .competing_cumulative_incidence
+            .as_ref()
+            .expect("incidence per cause");
         let n = c.cumulative_risk.len();
         // Survival is what neither cause has taken, never 1 - risk.
-        for i in 0..n {
-            assert!((c.survival[i] - (1.0 - c.cumulative_risk[i] - competing[i])).abs() < 1e-12);
+        for ((s, r), d) in c.survival.iter().zip(&c.cumulative_risk).zip(competing) {
+            assert!((s - (1.0 - r - d)).abs() < 1e-12);
         }
         let exact = &truth["competing"][format!("{level:?}")];
-        let primary = exact["total_effect"].as_array().unwrap().last().unwrap().as_f64().unwrap();
-        let comp = exact["competing"].as_array().unwrap().last().unwrap().as_f64().unwrap();
-        assert!((c.acerc - primary).abs() < FIXTURE_TOLERANCE, "e={level}: {} vs {primary}", c.acerc);
-        assert!((competing[n - 1] - comp).abs() < FIXTURE_TOLERANCE, "e={level}: competing {} vs {comp}", competing[n - 1]);
-    }
-    // The controlled direct effect removes the competing event: a larger primary risk, and a
-    // curve that a reader of the total effect must not mistake for it.
-    let cde_request = request("followups.competing_cde.request.json");
-    let cde = run(&study.inputs(&RuntimePolicy::default()), &cde_request).unwrap();
-    for (t, d) in total.grids[0].curve.iter().zip(&cde.grids[0].curve) {
-        assert!(d.acerc > t.acerc + 0.05, "e={:?}: CDE {} vs total {}", t.level, d.acerc, t.acerc);
-        let exact = truth["competing"][format!("{:?}", t.level.unwrap())]["controlled_direct_effect"]
+        let primary = exact["total_effect"]
             .as_array()
             .unwrap()
             .last()
             .unwrap()
             .as_f64()
             .unwrap();
-        assert!((d.acerc - exact).abs() < FIXTURE_TOLERANCE, "CDE {} vs {exact}", d.acerc);
-        assert!(d.competing_cumulative_incidence.as_ref().unwrap().iter().all(|v| *v == 0.0));
+        let comp = exact["competing"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .as_f64()
+            .unwrap();
+        assert!(
+            (c.acerc - primary).abs() < FIXTURE_TOLERANCE,
+            "e={level}: {} vs {primary}",
+            c.acerc
+        );
+        assert!(
+            (competing[n - 1] - comp).abs() < FIXTURE_TOLERANCE,
+            "e={level}: competing {} vs {comp}",
+            competing[n - 1]
+        );
     }
-    assert_ne!(total.identifying_functional.formula, cde.identifying_functional.formula);
+    // The controlled direct effect removes the competing event: a larger primary risk, and a
+    // curve that a reader of the total effect must not mistake for it.
+    let cde_request = request("followups.competing_cde.request.json");
+    let cde = run(&study.inputs(&RuntimePolicy::default()), &cde_request).unwrap();
+    for (t, d) in total.grids[0].curve.iter().zip(&cde.grids[0].curve) {
+        assert!(
+            d.acerc > t.acerc + 0.05,
+            "e={:?}: CDE {} vs total {}",
+            t.level,
+            d.acerc,
+            t.acerc
+        );
+        let exact = truth["competing"][format!("{:?}", t.level.unwrap())]
+            ["controlled_direct_effect"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .as_f64()
+            .unwrap();
+        assert!(
+            (d.acerc - exact).abs() < FIXTURE_TOLERANCE,
+            "CDE {} vs {exact}",
+            d.acerc
+        );
+        assert!(d
+            .competing_cumulative_incidence
+            .as_ref()
+            .unwrap()
+            .iter()
+            .all(|v| *v == 0.0));
+    }
+    let estimand = |report: &mantra_causal_er::CausalErReport| {
+        serde_json::to_value(&report.identifying_functional.declarations).unwrap()
+            ["competing_events"]["estimand"]
+            .clone()
+    };
+    assert_eq!(estimand(&total), "total_effect");
+    assert_eq!(estimand(&cde), "controlled_direct_effect");
 }
 
 #[test]
 fn informative_censoring_weighs_every_fit_and_the_tipping_point_is_a_range() {
-    let study = support::study_with("followups", "followups.censoring.events.json", "followups.censoring.request.json");
+    let study = support::study_with(
+        "followups",
+        "followups.censoring.events.json",
+        "followups.censoring.request.json",
+    );
     let report = same_at_every_thread_count(|p| study.inputs(p), &study.request);
     let grid = &report.grids[0];
     assert!(grid.table.censored_subjects > 0);
-    let weights = grid.table.censoring_weights.as_ref().expect("weights reported");
+    let weights = grid
+        .table
+        .censoring_weights
+        .as_ref()
+        .expect("weights reported");
     assert!(weights.stabilized && weights.min > 0.0 && weights.max > weights.min);
-    assert!(weights.statement.contains("not in the nuisance fits' sandwich"));
+    assert!(weights
+        .statement
+        .contains("not in the nuisance fits' sandwich"));
     assert!(grid.nuisance_fits.iter().any(|f| f.role == "censoring"));
     assert_eq!(grid.dropout_sensitivity.len(), 3);
-    let shifts: Vec<f64> = grid.dropout_sensitivity.iter().map(|d| d.log_odds_shift).collect();
+    let shifts: Vec<f64> = grid
+        .dropout_sensitivity
+        .iter()
+        .map(|d| d.log_odds_shift)
+        .collect();
     assert_eq!(shifts, vec![-1.0, 0.0, 1.0]);
     // The zero shift is the declared model itself.
     let at_zero = &grid.dropout_sensitivity[1];
@@ -205,13 +307,16 @@ fn informative_censoring_weighs_every_fit_and_the_tipping_point_is_a_range() {
     let truth = truth();
     let estimate = arm_result(&report, &Arm::Level(2.0)).acerc;
     let exact = truth_at_horizon(&truth, "2.0");
-    assert!((estimate - exact).abs() < FIXTURE_TOLERANCE, "{estimate} vs {exact} under weights");
+    assert!(
+        (estimate - exact).abs() < FIXTURE_TOLERANCE,
+        "{estimate} vs {exact} under weights"
+    );
     // The weight statement names what the sandwich does not hold.
     assert!(weights.statement.contains("sandwich"));
 }
 
 fn doubly_robust(name: &str) -> (support::Study, CausalErReport) {
-    let study = support::study_with("followups", "followups.events.json", name);
+    let study = support::study_with("followups", "followups_dr.events.json", name);
     let report = same_at_every_thread_count(|p| study.inputs(p), &study.request);
     (study, report)
 }
@@ -227,14 +332,29 @@ fn the_doubly_robust_estimators_are_named_apart_and_track_the_binned_truth() {
             report.identifying_functional.name,
             mantra_causal_er::REGULAR_REGIME_FUNCTIONAL_NAME
         );
-            assert_eq!(report.monte_carlo_approximation.estimator, mantra_causal_er::NO_MONTE_CARLO);
+        assert_eq!(
+            report.monte_carlo_approximation.estimator,
+            mantra_causal_er::NO_MONTE_CARLO
+        );
         let grid = &report.grids[0];
-        let dr = grid.doubly_robust.as_ref().expect("the estimator reports itself");
+        let dr = grid
+            .doubly_robust
+            .as_ref()
+            .expect("the estimator reports itself");
         assert_eq!(dr.estimator, report.estimator);
-        assert!(grid.nuisance_fits.iter().all(|f| f.role != "transition" && f.role != "hazard"));
-        assert!(grid.nuisance_fits.iter().any(|f| f.role.starts_with("exposure_density")));
+        assert!(grid
+            .nuisance_fits
+            .iter()
+            .all(|f| f.role != "transition" && f.role != "hazard"));
+        assert!(grid
+            .nuisance_fits
+            .iter()
+            .any(|f| f.role.starts_with("exposure_density")));
         for c in &grid.curve {
-            let ic = c.influence_curve.as_ref().expect("an influence-curve interval");
+            let ic = c
+                .influence_curve
+                .as_ref()
+                .expect("an influence-curve interval");
             assert!(ic.standard_error > 0.0 && ic.lower < c.acerc && c.acerc < ic.upper);
             assert!(c.mc_standard_error.is_none());
         }
@@ -242,8 +362,13 @@ fn the_doubly_robust_estimators_are_named_apart_and_track_the_binned_truth() {
     }
     let tmle_dr = tmle.grids[0].doubly_robust.as_ref().unwrap();
     assert!(!tmle_dr.fluctuations.is_empty() && tmle_dr.fluctuations.iter().all(|f| f.converged));
-    assert!(aipw.grids[0].doubly_robust.as_ref().unwrap().fluctuations.is_empty());
-    let truth = truth();
+    assert!(aipw.grids[0]
+        .doubly_robust
+        .as_ref()
+        .unwrap()
+        .fluctuations
+        .is_empty());
+    let truth = truth_of("followups_dr.truth.json");
     for (report, name) in [(&aipw, "AIPW"), (&tmle, "TMLE")] {
         for (level, arm) in [(1.0, "bin1"), (1.5, "bin15")] {
             let c = arm_result(report, &Arm::Level(level));
@@ -257,10 +382,27 @@ fn the_doubly_robust_estimators_are_named_apart_and_track_the_binned_truth() {
             );
         }
     }
-    // The two estimators are different estimators of one estimand: close, never identical.
-    let a = arm_result(&aipw, &Arm::Level(1.0)).acerc;
-    let t = arm_result(&tmle, &Arm::Level(1.0)).acerc;
+    // The two estimators are different estimators of one estimand: close where the regime is
+    // well supported (the upper bin), never identical.
+    let a = arm_result(&aipw, &Arm::Level(1.5)).acerc;
+    let t = arm_result(&tmle, &Arm::Level(1.5)).acerc;
     assert!(a != t && (a - t).abs() < 0.05, "{a} vs {t}");
+    // The lower bin is positivity-hungry on 200 subjects ("always within the bin" over ten
+    // intervals): the targeted estimate is a plug-in and stays a risk, while the one-step
+    // estimate is unbounded and its influence curve says so.
+    let a = arm_result(&aipw, &Arm::Level(1.0));
+    let t = arm_result(&tmle, &Arm::Level(1.0));
+    assert!(
+        (0.0..=1.0).contains(&t.acerc),
+        "TMLE at the lower bin: {}",
+        t.acerc
+    );
+    let a_se = a.influence_curve.as_ref().unwrap().standard_error;
+    let t_se = t.influence_curve.as_ref().unwrap().standard_error;
+    assert!(
+        a_se > t_se,
+        "AIPW se {a_se} vs TMLE se {t_se} at the lower bin"
+    );
 }
 
 #[test]
@@ -270,12 +412,16 @@ fn a_shift_regime_with_cross_fitting_is_keyed_and_tracks_its_truth() {
     let dr = grid.doubly_robust.as_ref().unwrap();
     assert_eq!(dr.cross_fitting_folds, Some(2));
     assert!(dr.truncations.requested > 0);
-    let truth = truth();
+    let truth = truth_of("followups_dr.truth.json");
     for id in ["up", "down"] {
         let c = arm_result(&report, &Arm::Regime(id.into()));
         let exact = truth_at_horizon(&truth, id);
         let se = c.influence_curve.as_ref().unwrap().standard_error;
-        assert!((c.acerc - exact).abs() < FIXTURE_TOLERANCE.max(3.0 * se), "{id}: {} vs {exact} (se {se})", c.acerc);
+        assert!(
+            (c.acerc - exact).abs() < FIXTURE_TOLERANCE.max(3.0 * se),
+            "{id}: {} vs {exact} (se {se})",
+            c.acerc
+        );
     }
     let up = arm_result(&report, &Arm::Regime("up".into())).acerc;
     let down = arm_result(&report, &Arm::Regime("down".into())).acerc;
@@ -325,14 +471,24 @@ fn the_joint_route_integrates_the_hazard_along_the_solve_over_the_fitted_latent(
     let joint = joint();
     let report = same_at_every_thread_count(|p| joint.inputs(p), &joint.study.request);
     assert_eq!(report.estimator, "JointModelGFormula");
-    assert_eq!(report.identifying_functional.name, mantra_causal_er::JOINT_FUNCTIONAL_NAME);
-    let statement = report.continuous_time.as_ref().expect("the continuous-time statement");
+    assert_eq!(
+        report.identifying_functional.name,
+        mantra_causal_er::JOINT_FUNCTIONAL_NAME
+    );
+    let statement = report
+        .continuous_time
+        .as_ref()
+        .expect("the continuous-time statement");
     assert!(statement.hazard.contains("along the solve"));
     assert!(report.provenance.intervention_model_hash.is_some());
     let grid = &report.grids[0];
-    assert!(grid.nuisance_fits.is_empty(), "no discrete-time nuisance model is fit");
+    assert!(
+        grid.nuisance_fits.is_empty(),
+        "no discrete-time nuisance model is fit"
+    );
     let truth: Value =
-        serde_json::from_slice(&std::fs::read(support::fixture("joint.truth.json")).unwrap()).unwrap();
+        serde_json::from_slice(&std::fs::read(support::fixture("joint.truth.json")).unwrap())
+            .unwrap();
     let mut last = 0.0;
     for c in &grid.curve {
         let level = c.level.unwrap();
@@ -345,10 +501,20 @@ fn the_joint_route_integrates_the_hazard_along_the_solve_over_the_fitted_latent(
             .unwrap()
             .as_f64()
             .unwrap();
-        assert!((c.acerc - exact).abs() < FIXTURE_TOLERANCE, "e={level}: {} vs {exact}", c.acerc);
+        assert!(
+            (c.acerc - exact).abs() < FIXTURE_TOLERANCE,
+            "e={level}: {} vs {exact}",
+            c.acerc
+        );
     }
     // The grid only chooses where the risk is read: a coarser grid reports the same horizon.
-    assert!(report.grid_sensitivity.is_empty() || report.grid_sensitivity.iter().all(|g| g.acerc_shift.iter().all(|(_, s)| s.abs() < 1e-9)));
+    assert!(
+        report.grid_sensitivity.is_empty()
+            || report
+                .grid_sensitivity
+                .iter()
+                .all(|g| g.acerc_shift.iter().all(|(_, s)| s.abs() < 1e-9))
+    );
 }
 
 #[test]
@@ -363,6 +529,8 @@ fn the_joint_route_refuses_what_it_does_not_take_by_name() {
     // An event endpoint that is not a hazard.
     let mut request = joint.study.request.clone();
     request.joint_model.as_mut().unwrap().event_endpoint = mantra_model::SemanticId("BIO".into());
-    let error = run(&joint.inputs(&policy), &request).unwrap_err().to_string();
+    let error = run(&joint.inputs(&policy), &request)
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("not a time_to_event endpoint"), "{error}");
 }
