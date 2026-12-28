@@ -648,6 +648,19 @@ def population(mantra, work, name, system, model, compounds, protocol, pop, thre
 # ---- comparisons ---------------------------------------------------------------------------------
 
 
+def plain(value):
+    """NumPy scalars and arrays as the JSON types the report holds."""
+    if isinstance(value, (np.bool_,)):
+        return bool(value)
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.floating):
+        return float(value)
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    raise TypeError(f"{type(value).__name__} is not JSON")
+
+
 def deviation(mine, reference, floor=FLOOR):
     mine, reference = np.asarray(mine, dtype=float), np.asarray(reference, dtype=float)
     return float(np.max(np.abs(mine - reference) / np.maximum(np.abs(reference), floor))) if mine.size else 0.0
@@ -690,7 +703,13 @@ def compare_arm(ref, at, report, protocol, arm_id, model):
     out = {"prediction": deviation(mine, theirs), "curves": curves}
     end = max(max(s["times"]) for s in arm["sampling"])
     dense = np.linspace(0.0, end, 4001)
+    sampled = {s["observation"] for s in arm["sampling"]}
     for metric in protocol.get("exposure_metrics", []):
+        if metric["observation"] not in sampled:
+            # The trial computes a metric only where the arm samples its observation; no row is right.
+            if any(r["arm"] == arm_id and r["metric"] == metric["id"] for r in report["metrics"]):
+                raise SystemExit(f"{arm_id}: metric {metric['id']} reported for an observation the arm does not sample")
+            continue
         obs = observations[metric["observation"]]
         value = metric_of(report, arm_id, metric["id"])
         reference = reference_metric(ref, at, obs, metric["kind"], metric["window"], dense)
@@ -927,7 +946,7 @@ def run_study(root_dir, mantra):
     report["holds"] = verdicts(report)
     stamp(report, root_dir)
     (root_dir / REPORT).parent.mkdir(parents=True, exist_ok=True)
-    (root_dir / REPORT).write_bytes((json.dumps(report, indent=1) + "\n").encode())
+    (root_dir / REPORT).write_bytes((json.dumps(report, indent=1, default=plain) + "\n").encode())
     figures(root_dir, report)
 
 
