@@ -50,15 +50,15 @@ LEVELS = (1.0, 1.5)
 ESTIMATORS = {
     "tmle_bin": dict(estimator="tmle", regime=fixtures.BIN_HALF_WIDTH, levels=LEVELS, contrasts=((1.0, 1.5),)),
     "aipw_bin": dict(estimator="aipw", regime=fixtures.BIN_HALF_WIDTH, levels=LEVELS, contrasts=((1.0, 1.5),)),
-    "tmle_shift": dict(estimator="tmle", regime="shift", shifts=fixtures.SHIFTS, contrasts=(("down", "up"),)),
+    "tmle_shift": dict(estimator="tmle", regime="shift", shifts=evidence.SHIFTS, contrasts=(("down", "up"),)),
 }
 QUANTITIES = {"tmle_bin": ("1.0", "1.5", "rd"), "aipw_bin": ("1.0", "1.5", "rd"), "tmle_shift": ("up", "down", "rd")}
 
 
 def request_for(name, replicates, seed):
     spec = ESTIMATORS[name]
-    request = requests.doubly_robust_request("dose", spec["estimator"], spec["regime"], levels=spec.get("levels"),
-                                             shifts=spec.get("shifts"), contrasts=spec["contrasts"], seed=seed)
+    request = requests.doubly_robust_request("dose", spec["estimator"], spec["regime"], levels=spec.get("levels", ()),
+                                             shifts=spec.get("shifts", ()), contrasts=spec["contrasts"], seed=seed)
     request["uncertainty"] = {"method": "subject_bootstrap", "replicates": replicates, "level": 0.95,
                               "strata": "ARM", "pop_pk": "fixed_imputation"}
     return request
@@ -143,7 +143,7 @@ def main():
         reqs = {name: request_for(name, arm["bootstrap"], 100 + index) for name in ESTIMATORS}
         clock = time.time()
         with tempfile.TemporaryDirectory(prefix="causal_er_dr_cov_") as workdir:
-            reports, _, failures = evidence.run_mantra(binary, package, doc, reqs, workdir, threads=4)
+            reports, _, failures = evidence.run_mantra(binary, package, doc, reqs, workdir, threads=2)
         elapsed = time.time() - clock
         if reports is None:
             row["failure"] = failures
