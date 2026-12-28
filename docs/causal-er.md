@@ -307,7 +307,10 @@ risk in `[0, 1]`, while AIPW's one-step correction is unbounded and can leave th
 which its influence-curve standard error says. The influence curve gives a standard error and a Wald interval
 (`influence_curve`) beside the subject bootstrap's; the bootstrap wraps these estimators as it does
 the g-formula (its refit stages are `exposure_density` and `sequential_regressions`), and their
-coverage is the on-demand `just causal-er-followups-coverage-pilot` (`standard` after the pilot).
+coverage is the on-demand `just causal-er-followups-coverage-pilot` (`standard` after the pilot): on
+the recorded standard arm the influence-curve intervals are nominal or conservative (TMLE's lower bin
+over-covers) and the subject bootstrap under-covers by five to eight points, so the influence-curve
+interval is the one to read.
 With `cross_fitting`, subjects are dealt into
 `folds` keyed folds (`leave_subjects_out_folds`, stream `causal_er/cross_fitting/<grid>`) and every
 nuisance prediction for a subject comes from models fit without its fold. No Monte Carlo runs

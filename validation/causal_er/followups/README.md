@@ -185,6 +185,16 @@ Rich PK design (three concentrations per interval), 6 trials: the discrete-time 
 
 ## Coverage of the doubly robust intervals
 
+Both arms ran (500 subjects a trial, the shift regime at ±0.1, the bins at half-width 0.6). What the
+standard arm (100 trials, band ±4.3 points) shows: the influence-curve Wald intervals are nominal for
+AIPW on the bins and for TMLE on the shift regime, and over-cover for TMLE on the lower bin and the
+risk difference (the lower bin's influence curve is wide, see above); the subject bootstrap's
+percentile intervals under-cover by five to eight points on the binned regimes and on each single
+shift regime (the bootstrap re-fits the nuisance models and keeps the imputed exposures, so what it
+leaves out is the popPK fit's own uncertainty, and 100 replicates give a percentile interval its own
+Monte Carlo error). Read the influence-curve interval; the bootstrap is reported beside it, never in
+its place.
+
 <!-- coverage:start -->
 **pilot**: 30 trials of 500 subjects, 50 bootstrap replicates; the binomial band is ±7.8 points; run at `145f979e17`; 972 s.
 
@@ -208,6 +218,29 @@ Rich PK design (three concentrations per interval), 6 trials: the discrete-time 
 | `tmle_shift` | bootstrap | up | 1.000 | 1.000 | 0.124 | nominal |
 | `tmle_shift` | bootstrap | down | 0.933 | 0.933 | 0.116 | nominal |
 | `tmle_shift` | bootstrap | rd | 1.000 | 1.000 | 0.146 | nominal |
+
+**standard**: 100 trials of 500 subjects, 100 bootstrap replicates; the binomial band is ±4.3 points; run at `e0c288c563`; 6072 s.
+
+| estimator | interval | estimand | coverage (trial truth) | coverage (population truth) | mean width | verdict |
+|---|---|---|---:|---:|---:|---|
+| `tmle_bin` | influence_curve | 1.0 | 1.000 | 1.000 | 0.649 | not_nominal |
+| `tmle_bin` | influence_curve | 1.5 | 0.970 | 0.970 | 0.228 | not_nominal |
+| `tmle_bin` | influence_curve | rd | 1.000 | 1.000 | 0.669 | not_nominal |
+| `tmle_bin` | bootstrap | 1.0 | 0.870 | 0.880 | 0.228 | not_nominal |
+| `tmle_bin` | bootstrap | 1.5 | 0.930 | 0.940 | 0.165 | not_nominal |
+| `tmle_bin` | bootstrap | rd | 0.880 | 0.880 | 0.257 | not_nominal |
+| `aipw_bin` | influence_curve | 1.0 | 0.970 | 0.960 | 0.742 | nominal |
+| `aipw_bin` | influence_curve | 1.5 | 0.950 | 0.960 | 0.230 | nominal |
+| `aipw_bin` | influence_curve | rd | 0.960 | 0.950 | 0.759 | nominal |
+| `aipw_bin` | bootstrap | 1.0 | 0.890 | 0.900 | 0.705 | not_nominal |
+| `aipw_bin` | bootstrap | 1.5 | 0.940 | 0.940 | 0.208 | not_nominal |
+| `aipw_bin` | bootstrap | rd | 0.870 | 0.870 | 0.734 | not_nominal |
+| `tmle_shift` | influence_curve | up | 0.960 | 0.940 | 0.168 | nominal |
+| `tmle_shift` | influence_curve | down | 0.940 | 0.930 | 0.144 | nominal |
+| `tmle_shift` | influence_curve | rd | 0.970 | 0.970 | 0.197 | nominal |
+| `tmle_shift` | bootstrap | up | 0.890 | 0.930 | 0.127 | not_nominal |
+| `tmle_shift` | bootstrap | down | 0.900 | 0.900 | 0.117 | not_nominal |
+| `tmle_shift` | bootstrap | rd | 0.950 | 0.960 | 0.157 | not_nominal |
 <!-- coverage:end -->
 
 ## lmtp on the same rows

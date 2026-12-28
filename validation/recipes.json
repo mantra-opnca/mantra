@@ -231,6 +231,13 @@
    ],
    "seconds": 2157.9
   },
+  "causal-er-followups-coverage-standard": {
+   "head": "e0c288c563b8490c6720d00710720404112f0d30",
+   "reports": [
+    "validation/causal_er/followups/reports/coverage_standard.json"
+   ],
+   "seconds": 6072.4
+  },
   "causal-er-gates": {
    "head": "a9d36eab16d6f4a3aaecc40a45fad509b14271e1",
    "reports": [
