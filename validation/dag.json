@@ -1335,7 +1335,8 @@
    "seconds": 0.2,
    "after": [
     203,
-    204
+    204,
+    206
    ]
   },
   {
@@ -1343,7 +1344,8 @@
    "seconds": 0.1,
    "after": [
     203,
-    205
+    205,
+    207
    ]
   },
   {
@@ -1351,7 +1353,8 @@
    "seconds": 0.3,
    "after": [
     203,
-    206
+    206,
+    208
    ]
   },
   {
@@ -1360,21 +1363,26 @@
    "after": [
     6,
     203,
-    207
+    207,
+    209
    ]
   },
   {
    "command": "python3 validation/scripts/verify_sir_simulation_parity.py .",
    "seconds": 0.1,
    "after": [
-    208
+    208,
+    210
    ]
   },
   {
    "command": "python3 validation/scripts/verify_sir_oracle.py . --mode smoke",
    "seconds": 0.6,
    "after": [
-    209
+    207,
+    208,
+    209,
+    211
    ]
   },
   {
