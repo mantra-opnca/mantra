@@ -40,6 +40,17 @@
 //!
 //! One loop serves every derivative order (`T: DualNumber`), like the other kernels' occasion
 //! loops; the matrix exponential is [`crate::matrix_exponential::expm_generic`].
+//!
+//! # Model-triggered events (issue #332)
+//!
+//! The same chain runs a model whose rules generate events under one parameter set
+//! ([`StagedDrive::Single`]): a generated dose at an instant that moves with the parameters
+//! scales the generator by the dual elapsed time, exactly as an occasion boundary does, and a
+//! generated reset of every compartment returns the disposition to its declared baseline and
+//! empties the stages, as a supplied full reset does. The ordinary kernel's dose history has no
+//! state a reset acts on, which is why the chain, not the history, runs the rules. The model with
+//! the generated events given as supplied records, on the ordinary kernel, is the oracle
+//! (`tests/model_events_native.rs`).
 
 use std::collections::BTreeMap;
 
@@ -101,37 +112,60 @@ pub(crate) fn staged_params<T: DualNumber>(
     random: &BTreeMap<SemanticId, T>,
     stages: usize,
 ) -> Result<StagedParams<T>> {
-    let values = plan.transit_absorption_values_forward(fixed, random)?;
-    let disposition = 1 + values.peripherals.len();
-    let n = disposition + stages;
-    let dimension = values.central_clearance.dimension();
-    let zero = T::constant(0.0, dimension);
-    let mut rates = vec![vec![zero; n]; n];
-    let k = crate::mammillary::mammillary_rate_matrix(
-        &values.central_clearance,
-        &values.central_volume,
-        &values.peripherals,
-    );
-    for i in 0..disposition {
-        for j in 0..disposition {
-            rates[i][j] = k[i][j].clone();
+    Ok(StagedParams::from_values(
+        &plan.transit_absorption_values_forward(fixed, random)?,
+        stages,
+    ))
+}
+
+impl<T: DualNumber> StagedParams<T> {
+    /// The staged system of the kernel's individual values (the shape is the stage count).
+    pub(crate) fn from_values(
+        values: &mantra_model::TransitAbsorptionValues<T>,
+        stages: usize,
+    ) -> Self {
+        let disposition = 1 + values.peripherals.len();
+        let n = disposition + stages;
+        let dimension = values.central_clearance.dimension();
+        let zero = T::constant(0.0, dimension);
+        let mut rates = vec![vec![zero; n]; n];
+        let k = crate::mammillary::mammillary_rate_matrix(
+            &values.central_clearance,
+            &values.central_volume,
+            &values.peripherals,
+        );
+        for i in 0..disposition {
+            for j in 0..disposition {
+                rates[i][j] = k[i][j].clone();
+            }
+        }
+        // Stage j leaves at `ktr` into stage j + 1, the last stage into central.
+        let ktr = &values.transit_rate;
+        for s in 0..stages {
+            let here = disposition + s;
+            let target = if s + 1 < stages { here + 1 } else { 0 };
+            rates[here][here] = ktr.scale(-1.0);
+            rates[target][here] = rates[target][here].add(ktr);
+        }
+        StagedParams {
+            rates,
+            volume: values.central_volume.clone(),
+            dose_factor: values
+                .bioavailability
+                .clone()
+                .unwrap_or_else(|| T::constant(1.0, dimension)),
         }
     }
-    // Stage j leaves at `ktr` into stage j + 1, the last stage into central.
-    let ktr = &values.transit_rate;
-    for s in 0..stages {
-        let here = disposition + s;
-        let target = if s + 1 < stages { here + 1 } else { 0 };
-        rates[here][here] = ktr.scale(-1.0);
-        rates[target][here] = rates[target][here].add(ktr);
-    }
-    Ok(StagedParams {
-        rates,
-        volume: values.central_volume,
-        dose_factor: values
-            .bioavailability
-            .unwrap_or_else(|| T::constant(1.0, dimension)),
-    })
+}
+
+/// What seeds the stage chain: the occasion/period drive, one parameter set per pair, or the one
+/// parameter set of a model whose rules generate events (issue #332).
+pub(crate) enum StagedDrive<'a, 's, T: DualNumber> {
+    Occasion(&'a mut crate::occasions::OccasionDrive<'s, T, StagedParams<T>>),
+    Single {
+        params: StagedParams<T>,
+        initial: &'a crate::initial_state::InitialState<T>,
+    },
 }
 
 fn readable_amounts<T: DualNumber>(
@@ -158,15 +192,14 @@ fn readable_amounts<T: DualNumber>(
     named
 }
 
-/// The staged forward loop under an occasion/period drive (the only way it runs: one parameter
-/// set is the ordinary kernel's job).
-#[allow(clippy::too_many_arguments)]
+/// The staged forward loop under an occasion/period drive, or under one parameter set for a model
+/// whose rules generate events (one parameter set and no rules is the ordinary kernel's job).
 pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
-    occasion: &mut crate::occasions::OccasionDrive<'_, T, StagedParams<T>>,
+    mut drive: StagedDrive<'_, '_, T>,
 ) -> Result<Vec<(Prediction, T)>> {
     let table = model.kernel.route_table();
     let stages = stage_count(model)?;
@@ -176,13 +209,25 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
         &events,
         subject,
         dose_context,
-        Some(&*occasion),
+        match &drive {
+            StagedDrive::Occasion(occasion) => Some(&**occasion),
+            StagedDrive::Single { .. } => None,
+        },
     )?;
     let mut active = source.first_keys()?;
-    let mut params = (occasion.params)(active.0, active.1, &Default::default())?;
-    let mut initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
-        (occasion.baseline)(active.0, active.1, time)
-    })?;
+    let (mut params, mut initial) = match &mut drive {
+        StagedDrive::Occasion(occasion) => (
+            (occasion.params)(active.0, active.1, &Default::default())?,
+            std::borrow::Cow::Owned(crate::initial_state::InitialState::evaluate(
+                model,
+                subject,
+                |time| (occasion.baseline)(active.0, active.1, time),
+            )?),
+        ),
+        StagedDrive::Single { params, initial } => {
+            (params.clone(), std::borrow::Cow::Borrowed(*initial))
+        }
+    };
     let n = params.rates.len();
     let disposition = n - stages;
     let dimension = params.volume.dimension();
@@ -252,15 +297,24 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
         if (group, period) != active {
             // The interval ending at the boundary was integrated under the outgoing pair; the
             // stage amounts carry across it and follow the incoming pair's rates from here on.
+            // The plain scheduler keeps every step in `(0, 0)`, so only the drive reaches here.
+            let StagedDrive::Occasion(occasion) = &mut drive else {
+                unreachable!("a pair changes under the occasion drive alone")
+            };
             active = (group, period);
             params = (occasion.params)(group, period, &Default::default())?;
-            initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
-                (occasion.baseline)(group, period, time)
-            })?;
+            initial = std::borrow::Cow::Owned(crate::initial_state::InitialState::evaluate(
+                model,
+                subject,
+                |time| (occasion.baseline)(group, period, time),
+            )?);
         }
         let Some(slot) = source.settle(
             (group, period),
-            Some(&occasion.contexts),
+            match &drive {
+                StagedDrive::Occasion(occasion) => Some(&occasion.contexts),
+                StagedDrive::Single { .. } => None,
+            },
             step.slot,
             &step.time,
             &mut || readable_amounts(model, &amounts, stages),
@@ -290,10 +344,20 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
                     crate::dose_events::Action::InfusionStop { rate, .. } => {
                         inflow = inflow.subtract(&rate);
                     }
-                    crate::dose_events::Action::Reset { .. } => {
-                        return Err(crate::dose_events::generated_reset_refused(
-                            "transit stage chain",
-                        ))
+                    // Compilation admits a generated reset of every compartment alone
+                    // (`model_events::compile`), so `to` is the declared baseline of the whole
+                    // disposition at this instant; the stages empty, as under a supplied full
+                    // reset (issue #332).
+                    crate::dose_events::Action::Reset { to } => {
+                        if to.len() != disposition {
+                            return Err(crate::dose_events::generated_reset_refused(
+                                "transit stage chain's partial",
+                            ));
+                        }
+                        amounts = vec![T::constant(0.0, dimension); n];
+                        for (index, amount) in to {
+                            amounts[index] = amount;
+                        }
                     }
                 }
                 continue;

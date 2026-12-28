@@ -1431,8 +1431,7 @@ fn landing(plan: &ExecutableModelPlan, shape: mantra_model::DoseShape) -> Result
         CompiledComponent::OneCompartmentLinear(_)
         | CompiledComponent::OneCompartmentMichaelisMenten(_)
         | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-        | CompiledComponent::MammillaryLinear(_)
-        | CompiledComponent::TransitAbsorptionLinear(_) => {
+        | CompiledComponent::MammillaryLinear(_) => {
             plan.kernel.route_table().admit(shape)?;
             match shape {
                 DoseShape::IvBolus => Ok(0),
@@ -1446,6 +1445,21 @@ fn landing(plan: &ExecutableModelPlan, shape: mantra_model::DoseShape) -> Result
                 DoseShape::IvInfusion | DoseShape::ExtravascularFinite => Err(
                     crate::dose_route::rejection(&plan.kernel.route_table(), shape),
                 ),
+            }
+        }
+        CompiledComponent::TransitAbsorptionLinear(_) => {
+            let table = plan.kernel.route_table();
+            table.admit(shape)?;
+            // The first absorption stage follows the disposition's compartments. A declared
+            // intravenous route lands in central, a legacy declaration's bolus in the first
+            // stage (issue #259).
+            let first_stage = plan.kernel.compartment_names().len();
+            match shape {
+                DoseShape::IvBolus if table.origin == mantra_model::RouteOrigin::Declared => Ok(0),
+                DoseShape::IvBolus | DoseShape::ExtravascularInstantaneous => Ok(first_stage),
+                DoseShape::IvInfusion | DoseShape::ExtravascularFinite => {
+                    Err(crate::dose_route::rejection(&table, shape))
+                }
             }
         }
     }

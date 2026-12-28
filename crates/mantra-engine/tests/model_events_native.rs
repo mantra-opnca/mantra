@@ -740,8 +740,13 @@ fn derived_metrics_refuse_a_plan_with_rules_on_either_kernel() {
 /// kernel the lowering does not write is held to thread invariance alone).
 #[test]
 fn the_population_objective_is_the_lowered_one_and_thread_invariant() {
-    for kind in KINDS {
-        let plan = native(kind, rules(kind, moving()));
+    for kind in KINDS.iter().chain([&TRANSIT, &TRANSIT_ROUTES]) {
+        let transit = kind.name.starts_with("transit");
+        let plan = if transit {
+            native_transit(kind, transit_rules(kind, moving()))
+        } else {
+            native(kind, rules(kind, moving()))
+        };
         let ode = kind.lowers.then(|| as_generic_ode(&plan));
         let reference = ode.as_ref().unwrap_or(&plan);
         // Each subject's records are the reference's predictions at effects of its own, moved by
@@ -1026,4 +1031,296 @@ fn the_zero_order_timing_derivatives_are_the_written_out_ones() {
         in_window >= 1 && past_clamp >= 2,
         "{in_window} {past_clamp}"
     );
+}
+
+/// The transit kernel with a fixed integer stage count, outside [`KINDS`] because its
+/// absorption state is reset whole or not at all, so the shared rules' partial reset is refused.
+const TRANSIT: Kind = Kind {
+    name: "transit_absorption_linear (three stages)",
+    package: include_bytes!("../../../fixtures/one_compartment_transit_fixed_n.model.json"),
+    administration: "extravascular",
+    partial_reset: "central",
+    lowers: false,
+};
+
+/// The same kernel with a peripheral, two stages and a declared intravenous route (the fixture's
+/// fitted shape replaced by an integer in [`transit_model`]).
+const TRANSIT_ROUTES: Kind = Kind {
+    name: "transit_absorption_linear (two stages, a peripheral, routes)",
+    package: include_bytes!(
+        "../../../fixtures/two_compartment_transit_savic_multi_route.model.json"
+    ),
+    administration: "extravascular",
+    partial_reset: "central",
+    lowers: false,
+};
+
+fn transit_model(kind: &Kind, rules: Value) -> Value {
+    let mut package: Value = serde_json::from_slice(kind.package).unwrap();
+    let science = &mut package["scientific_model"];
+    if science["components"][0]["absorption"]["n"].is_string() {
+        science["components"][0]["absorption"]["n"] = json!(2.0);
+        for (list, gone) in [("parameters", "NN"), ("individual_parameters", "NN_i")] {
+            let entries = science[list].as_array_mut().unwrap();
+            entries.retain(|entry| entry["id"] != gone);
+        }
+        let block = &mut science["random_effects"][0];
+        assert_eq!(
+            block["effects"].as_array_mut().unwrap().pop(),
+            Some(json!("ETA_NN"))
+        );
+        let rows = block["covariance"].as_array_mut().unwrap();
+        rows.pop();
+        for row in rows {
+            row.as_array_mut().unwrap().pop();
+        }
+    }
+    let bytes = serde_json::to_vec(&package).unwrap();
+    let kind = Kind {
+        package: Box::leak(bytes.into_boxed_slice()),
+        ..*kind
+    };
+    model(&kind, rules)
+}
+
+/// Every native trigger, both dose routes where the kernel has them, and a full reset with a dose
+/// at its instant. `first` is the first rule's delay.
+fn transit_rules(kind: &Kind, first: Value) -> Value {
+    let central = if kind.name == TRANSIT_ROUTES.name {
+        "iv"
+    } else {
+        "extravascular"
+    };
+    json!([
+        {"id": "start", "trigger": {"kind": "state_start"}, "events": [
+            event(first.clone(), dose_action(kind, 40.0)),
+            event(first, dose_action(kind, 15.0)),
+            event(literal(9.7), json!({"kind": "breakpoint"}))]},
+        {"id": "each",
+         "trigger": {"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+                     "select": "each"},
+         "events": [event(literal(2.75), json!({"kind": "dose", "administration": central,
+                                                "amount": literal(12.5)}))]},
+        {"id": "full", "trigger": {"kind": "event", "rule": "start", "ordinal": 1},
+         "events": [event(literal(9.0), json!({"kind": "reset", "compartments": "all"})),
+                    event(literal(9.0), dose_action(kind, 30.0))]}
+    ])
+}
+
+fn native_transit(kind: &Kind, rules: Value) -> ExecutableModelPlan {
+    let plan = compile(&transit_model(kind, rules));
+    assert!(matches!(
+        plan.kernel,
+        CompiledComponent::TransitAbsorptionLinear(_)
+    ));
+    assert!(plan.compilation_notices().is_empty());
+    plan
+}
+
+/// The model's stages, central and peripheral compartments written out as a `generic_ode`.
+fn transit_stage_chain(kind: &Kind, rules: Value) -> ExecutableModelPlan {
+    let mut model = transit_model(kind, rules);
+    let component = model["scientific_model"]["components"][0].clone();
+    let stages = component["absorption"]["n"].as_f64().unwrap() as usize;
+    let state = |id: &str| json!({"op": "state", "id": id});
+    let individual = |id: &Value| json!({"op": "individual", "id": id});
+    let times = |a: Value, b: Value| json!({"op": "multiply", "args": [a, b]});
+    let over = |a: Value, b: Value| json!({"op": "divide", "numerator": a, "denominator": b});
+    let minus = |a: Value| json!({"op": "negate", "arg": a});
+    let volume = individual(&component["central_volume"]);
+    let ktr = individual(&component["absorption"]["rate"]);
+    let mut compartments: Vec<String> = (1..=stages).map(|s| format!("Gut{s}")).collect();
+    let mut derivatives: Vec<Value> = (1..=stages)
+        .map(|s| {
+            let out = minus(state(&format!("Gut{s}")));
+            let net = if s == 1 {
+                out
+            } else {
+                json!({"op": "add", "args": [state(&format!("Gut{}", s - 1)), out]})
+            };
+            times(ktr.clone(), net)
+        })
+        .collect();
+    let leaving = |q: &Value| minus(times(over(individual(q), volume.clone()), state("Central")));
+    let mut central = vec![
+        times(ktr.clone(), state(&format!("Gut{stages}"))),
+        leaving(&component["central_clearance"]),
+    ];
+    let mut outer = Vec::new();
+    for (index, peripheral) in component["peripherals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        let name = format!("Tissue{index}");
+        let back = times(
+            over(
+                individual(&peripheral["clearance"]),
+                individual(&peripheral["volume"]),
+            ),
+            state(&name),
+        );
+        let away = leaving(&peripheral["clearance"]);
+        outer.push((
+            name,
+            json!({"op": "add", "args": [minus(away.clone()), minus(back.clone())]}),
+        ));
+        central.extend([away, back]);
+    }
+    compartments.push("Central".into());
+    derivatives.push(json!({"op": "add", "args": central}));
+    for (name, derivative) in outer {
+        compartments.push(name);
+        derivatives.push(derivative);
+    }
+    let science = &mut model["scientific_model"];
+    science["components"] = json!([{
+        "kind": "generic_ode", "id": "PK", "compartments": compartments,
+        "derivatives": derivatives,
+        "dosing": {"mode": "routes", "iv": {"compartment": "Central"},
+                   "extravascular": {"kind": "direct", "compartment": "Gut1"}}}]);
+    science["interface"] = json!({"outputs": [
+        {"id": "CONC", "expression": over(state("Central"), volume.clone())}]});
+    science["endpoints"][0]["prediction"] = json!({"output": {"id": "CONC"}});
+    let plan = compile(&model);
+    assert!(matches!(plan.kernel, CompiledComponent::GenericOde(_)));
+    plan
+}
+
+/// With literal delays the ordinary kernel, a convolution over its dose history with no stage
+/// state, is exact given the events as records: the stage chain must agree at every order.
+#[test]
+fn a_transit_kernel_equals_itself_given_the_events_as_records() {
+    for kind in [&TRANSIT, &TRANSIT_ROUTES] {
+        let plan = native_transit(kind, transit_rules(kind, literal(6.123)));
+        let twin = native_transit(kind, json!([]));
+        let t = 6.123;
+        let dose = |time: f64, amount: f64, order: i64, administration: &str| {
+            json!({"time": time, "order": order, "kind": "dose",
+                   "administration": administration, "amount": amount})
+        };
+        let own = kind.administration;
+        let central = if kind.name == TRANSIT_ROUTES.name {
+            "iv"
+        } else {
+            own
+        };
+        let mut table = vec![
+            dose(t, 40.0, 0, own),
+            dose(t, 15.0, 1, own),
+            dose(2.75, 12.5, 0, central),
+            dose(12.0 + 2.75, 12.5, 0, central),
+            json!({"time": t + 9.0, "order": 0, "kind": "reset", "compartments": []}),
+            dose(t + 9.0, 30.0, 1, own),
+        ];
+        for (row, record) in table.iter_mut().enumerate() {
+            record["source_row"] = json!(100 + row);
+        }
+        let ruled = &population(vec![supplied(kind)]).subjects[0];
+        table.extend(supplied(kind));
+        let tabled = &population(vec![table]).subjects[0];
+        let eta = eta(&plan);
+        let jets = |p: &ExecutableModelPlan, s| {
+            simulate_subject_with_joint_higher_order_sensitivities(
+                p,
+                s,
+                &eta,
+                GradingPolicy::Dense,
+                policy(),
+            )
+            .unwrap()
+        };
+        let (got, want) = (jets(&plan, ruled), jets(&twin, tabled));
+        assert_eq!(got.len(), TIMES.len());
+        assert_eq!(want.len(), TIMES.len());
+        for (got, want) in got.iter().zip(&want) {
+            assert_eq!(got.prediction.time, want.prediction.time);
+            compare_jets(&got.dual, &want.dual, 1e-10, kind, want.prediction.time);
+        }
+    }
+}
+
+/// With a moving delay, doses still in the chain, the reset and the dose at it all move: the
+/// written-out stage chain on the integrator, with the same rules, is the reference at every
+/// order, and every lower-order pass gives the jet's own numbers.
+#[test]
+fn a_transit_kernel_equals_its_written_out_stage_chain_as_the_instants_move() {
+    for kind in [&TRANSIT, &TRANSIT_ROUTES] {
+        let plan = native_transit(kind, transit_rules(kind, moving()));
+        let ode = transit_stage_chain(kind, transit_rules(kind, moving()));
+        let subject = &population(vec![supplied(kind)]).subjects[0];
+        let eta = eta(&plan);
+        let run = |p: &ExecutableModelPlan| {
+            simulate_subject_with_joint_higher_order_sensitivities(
+                p,
+                subject,
+                &eta,
+                GradingPolicy::Dense,
+                policy(),
+            )
+            .unwrap()
+        };
+        let (got, want) = (run(&plan), run(&ode));
+        assert_eq!(got.len(), TIMES.len());
+        let last = got[0].dual.d1.len() - 1;
+        let moved = got.iter().filter(|r| r.dual.d1[last].abs() > 1e-3).count();
+        assert!(moved >= 3, "{moved} records move with the instants");
+        for (got, want) in got.iter().zip(&want) {
+            compare_jets(&got.dual, &want.dual, 1e-8, kind, want.prediction.time);
+        }
+        let values = simulate_subject(&plan, subject, &eta, policy()).unwrap();
+        let first = simulate_subject_with_sensitivities(&plan, subject, &eta, policy()).unwrap();
+        let second =
+            simulate_subject_with_joint_second_order_sensitivities(&plan, subject, &eta, policy())
+                .unwrap();
+        let n = got[0].dual.d1.len();
+        let fixed = n - eta.len();
+        for (row, jet) in got.iter().enumerate() {
+            let dual = &jet.dual;
+            let near = |x: f64, y: f64| {
+                let what = format!("{} at {}", kind.name, jet.prediction.time);
+                close(x, y, y.abs(), 1e-11, &what);
+            };
+            near(values[row].prediction, dual.value);
+            for k in 0..eta.len() {
+                near(first[row].eta_derivatives[k], dual.d1[fixed + k]);
+            }
+            for a in 0..n {
+                near(second[row].gradient[a], dual.d1[a]);
+                for b in 0..n {
+                    near(second[row].hessian[a][b], dual.d2[a][b]);
+                }
+            }
+        }
+    }
+}
+
+/// A reset of the central compartment alone would leave the stages' doses undefined on the
+/// ordinary kernel, so it is refused when the model compiles; a fitted shape has no stages and
+/// stays refused by the lowering's own words.
+#[test]
+fn a_transit_kernel_refuses_a_partial_reset_and_a_fitted_shape_by_name() {
+    let refused = |model: &Value| {
+        load_model_package(&serde_json::to_vec(model).unwrap())
+            .and_then(|loaded| loaded.package.compile())
+            .unwrap_err()
+            .to_string()
+    };
+    let partial = json!([{"id": "r", "trigger": {"kind": "state_start"}, "events": [
+        event(literal(5.5), json!({"kind": "reset", "compartments": ["central"]}))]}]);
+    let error = refused(&transit_model(&TRANSIT, partial));
+    assert!(error.contains("cannot be partially reset"), "{error}");
+    assert!(error.contains("rule r"), "{error}");
+    let rule = transit_rules(&TRANSIT, literal(6.123));
+    for shape in [json!(2.5), json!(17.0)] {
+        let mut other = transit_model(&TRANSIT, rule.clone());
+        other["scientific_model"]["components"][0]["absorption"]["n"] = shape;
+        let error = refused(&other);
+        assert!(error.contains("transit dosing"), "{error}");
+    }
+    let mut fitted: Value = serde_json::from_slice(TRANSIT_ROUTES.package).unwrap();
+    fitted["scientific_model"]["model_events"] = rule;
+    let error = refused(&fitted);
+    assert!(error.contains("transit dosing"), "{error}");
 }

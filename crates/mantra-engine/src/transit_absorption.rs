@@ -233,6 +233,31 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         }
     }
 
+    // A model whose rules generate events runs them on the explicit stage chain (issue #332): the
+    // dose history below has no state a generated dose at a moving instant or a reset acts on.
+    // Compilation admits an integer stage count alone (`model_events::lowering_reason`).
+    if crate::dose_events::runs_rules_natively(model) {
+        let stages = crate::staged_absorption::stage_count(model)?;
+        let params = crate::staged_absorption::StagedParams::from_values(
+            &mantra_model::TransitAbsorptionValues {
+                central_clearance,
+                central_volume,
+                peripherals,
+                transit_rate,
+                transit_shape,
+                bioavailability,
+            },
+            stages,
+        );
+        return crate::staged_absorption::simulate_subject_staged_forward(
+            model,
+            subject,
+            dose_context,
+            probes,
+            crate::staged_absorption::StagedDrive::Single { params, initial },
+        );
+    }
+
     // A model that sources a dose quantity from the model, or reads state, resolves each dose at
     // its nominal time (issue #99 Part B); every other model keeps the statically lowered path
     // below, bit for bit.

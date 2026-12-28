@@ -539,6 +539,23 @@ pub(crate) fn lowering_reason(model: &crate::ScientificModel) -> Option<String> 
                 return because("a dose is kept as an absorption history")
             }
         },
+        // An integer stage count is a finite absorption state, the stage amounts, on which a
+        // generated dose or reset is a state operation (the engine's `staged_absorption`); a
+        // fitted continuous shape is a density with no stage state, and a dose into it is kept
+        // as a history. The lowering of either is a transit-dosed `generic_ode`, which rules
+        // refuse by name, so the shape decides between the kernel and that refusal.
+        [StructuralComponent::TransitAbsorptionLinear { absorption, .. }] => {
+            let crate::AbsorptionModel::Transit { n, .. } = absorption else {
+                return because("a dose is kept as an absorption history");
+            };
+            match n {
+                crate::TransitShape::Fixed(stages)
+                    if stages.fract() == 0.0
+                        && *stages >= 1.0
+                        && *stages <= crate::MAX_TRANSIT_STAGES_UNDER_OCCASIONS as f64 => {}
+                _ => return because("a dose is kept as an absorption history"),
+            }
+        }
         _ => return because("its kernel has no event loop for generated events"),
     }
     if random_effects
@@ -651,6 +668,32 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
     if let CompiledComponent::GenericOde(ode) = &plan.kernel {
         if matches!(ode.dosing, crate::CompiledGenericOdeDosing::Transit { .. }) {
             return unsupported("transit dosing");
+        }
+    }
+    // The stage chain's absorption state is reset whole or not at all, as a supplied reset of
+    // the kernel is (issue #105), so a rule that names compartments is refused here by name.
+    if matches!(plan.kernel, CompiledComponent::TransitAbsorptionLinear(_)) {
+        for rule in rules {
+            for event in &rule.events {
+                if let ModelEventAction::Reset {
+                    compartments: ResetCompartments::Named(names),
+                } = &event.action
+                {
+                    return Err(refuse(
+                        &rule.id,
+                        format!(
+                            "resets {} alone: transit_absorption_linear supports only a reset of \
+                             every compartment (`\"all\"`), because its absorption-stage state \
+                             cannot be partially reset (issues #105, #332)",
+                            names
+                                .iter()
+                                .map(|name| name.0.as_str())
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ),
+                    ));
+                }
+            }
         }
     }
 
