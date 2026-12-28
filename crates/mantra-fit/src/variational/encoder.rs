@@ -10,11 +10,17 @@
 use super::encoder_tape::{Id, Tape};
 use super::{Amortization, ObservationInput, PosteriorFamily};
 use mantra_data::{EventKind, SubjectEvents};
+use mantra_engine::observation_moments::{observation_moments, ObservationVariance};
 use mantra_engine::{simulate_subject_predictions, KeyedRng, PredictionRecordState};
-use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, ResidualError};
 use mantra_types::{math, MantraError, Result, SemanticId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+/// The schema of a saved encoder's binding: bumped when the inputs an encoder reads change
+/// meaning, so that an older artifact is refused by name rather than read under new inputs.
+pub const ENCODER_BINDING_SCHEMA: &str = "mantra.amortized-encoder-binding/v1alpha1";
 
 /// The run id of the weights' initial draws.
 const INITIAL_RUN: &str = "variational/encoder/v1";
@@ -58,6 +64,44 @@ pub struct EncoderScales {
     pub covariates: Vec<(f64, f64)>,
 }
 
+/// What a saved encoder was trained against (issue #488): read again, a mismatch on any entry is
+/// refused by name. The model hash is of the package's structure with its estimates blanked, so a
+/// fitted package of the same structure binds and a different structure does not.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EncoderBinding {
+    pub schema: String,
+    /// `scientific_model_semantic_hash` of the model with every parameter at zero and every
+    /// covariance the identity: its structure, not its estimates.
+    pub model_semantic_hash: String,
+    /// The endpoints, in the plan's order: the token's endpoint columns.
+    pub endpoints: Vec<String>,
+    /// The random effects, in the plan's order: the latent vector's ordering.
+    pub effects: Vec<String>,
+    /// SHA-256 of the canonical JSON of `scales`.
+    pub scales_digest: String,
+    /// Where the scales came from: `training_subjects`, or `unit` for a standardized input.
+    pub scales_source: String,
+}
+
+/// The semantic hash of `model` with every estimate blanked: each parameter at zero and each
+/// covariance the identity. A fitted package of the structure the encoder was trained beside
+/// hashes the same; another structure, another set of effects or endpoints does not.
+fn structural_hash(model: &mantra_model::ScientificModel) -> Result<String> {
+    let mut blank = model.clone();
+    for parameter in &mut blank.parameters {
+        parameter.value = 0.0;
+    }
+    for block in &mut blank.random_effects {
+        let n = block.effects.len();
+        block.covariance = (0..n)
+            .map(|i| (0..n).map(|j| f64::from(i == j)).collect())
+            .collect();
+        block.covariance_cholesky = None;
+    }
+    mantra_model::scientific_model_semantic_hash(&blank)
+}
+
 /// A trained encoder: with the package it was trained beside, a posterior for any subject.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -74,6 +118,8 @@ pub struct AmortizedEncoder {
     /// at the end of the pretraining, frozen there.
     pub reference_coordinates: Vec<f64>,
     pub weights: Vec<f64>,
+    /// The package, endpoints, effects and scales it is bound to (issue #488).
+    pub binding: EncoderBinding,
 }
 
 /// One subject as the encoder reads it.
@@ -93,16 +139,22 @@ struct Token {
     endpoint: usize,
     dose: bool,
     censored: bool,
+    /// The record's standardized or whitened residual under a standardized input; `None` under
+    /// a legacy one and on a dose.
+    residual: Option<f64>,
+    source_row: usize,
 }
 
 /// `subject`'s reported and censored records, and its doses where they are read, in time order.
-/// Missing and excluded records are not tokens: they hold no value to read.
+/// Missing and excluded records are not tokens: they hold no value to read. Under a standardized
+/// input each record also carries its residual ([`standardized_residuals`]).
 fn tokens(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
     latent: usize,
     solver: GenericOdeSolverPolicy,
     reads_doses: bool,
+    input: ObservationInput,
 ) -> Result<Vec<Token>> {
     let refuse = |what: &str| {
         Err(MantraError::Unsupported(format!(
@@ -111,7 +163,8 @@ fn tokens(
         )))
     };
     let mut found = Vec::new();
-    for row in simulate_subject_predictions(plan, subject, &vec![0.0; latent], solver)? {
+    let rows = simulate_subject_predictions(plan, subject, &vec![0.0; latent], solver)?;
+    for row in &rows {
         let limit = row.lloq.or(row.uloq);
         let (value, censored) = match row.record_state {
             PredictionRecordState::Observed => match row.observation {
@@ -127,6 +180,14 @@ fn tokens(
             }
             PredictionRecordState::Missing | PredictionRecordState::Excluded => continue,
         };
+        if censored && input.is_standardized() {
+            return refuse(&format!(
+                "row {} is censored, and `{}` has no residual for a censored record; declare \
+                 `typical_difference`",
+                row.source_row,
+                input.name()
+            ));
+        }
         found.push(Token {
             time: row.time,
             value,
@@ -134,7 +195,15 @@ fn tokens(
             endpoint: row.endpoint,
             dose: false,
             censored,
+            residual: None,
+            source_row: row.source_row,
         });
+    }
+    if input.is_standardized() {
+        let residuals = standardized_residuals(plan, subject, &rows, solver, input)?;
+        for token in &mut found {
+            token.residual = Some(residuals[&token.source_row]);
+        }
     }
     if reads_doses {
         for record in &subject.events {
@@ -152,6 +221,8 @@ fn tokens(
                     endpoint: 0,
                     dose: true,
                     censored: false,
+                    residual: None,
+                    source_row: record.source_row,
                 });
             }
         }
@@ -162,6 +233,134 @@ fn tokens(
         return refuse("no record holds a value, so the encoder has nothing to read");
     }
     Ok(found)
+}
+
+/// A record's observed value and typical mean on its law's scale: the log of both for a
+/// log-normal residual, refused where either is not positive there.
+fn on_law_scale(
+    residual: &ResidualError,
+    y: f64,
+    typical: f64,
+    subject: &SubjectEvents,
+    row: usize,
+) -> Result<(f64, f64, bool)> {
+    if let ResidualError::LogNormal { .. } = residual {
+        if !(y > 0.0 && typical > 0.0 && y.is_finite() && typical.is_finite()) {
+            return Err(MantraError::Numerical(format!(
+                "variational.amortization: subject {}, row {row}: a log-normal record's value \
+                 ({y}) and typical prediction ({typical}) must both be positive to take their logs",
+                subject.subject.0
+            )));
+        }
+        return Ok((math::ln(y), math::ln(typical), true));
+    }
+    Ok((y, typical, false))
+}
+
+/// Each observed row's residual by source row (issue #488). `typical_standardized` divides each
+/// record's residual at the typical prediction by its law's standard deviation there, from the
+/// one observation-moment reader; `population_whitened` solves `L r = y - mu` with `L L^T` the
+/// subject's first-order marginal covariance, in record order. Nothing is clipped or floored.
+fn standardized_residuals(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    rows: &[mantra_engine::Prediction],
+    solver: GenericOdeSolverPolicy,
+    input: ObservationInput,
+) -> Result<std::collections::BTreeMap<usize, f64>> {
+    let who = &subject.subject.0;
+    let mut out = std::collections::BTreeMap::new();
+    match input {
+        ObservationInput::TypicalStandardized => {
+            for row in rows {
+                if row.record_state != PredictionRecordState::Observed {
+                    continue;
+                }
+                let y = row.observation.expect("checked by `tokens`");
+                let residual = plan.endpoint_residual(row.endpoint);
+                let (value, mean, variance) = match residual {
+                    ResidualError::LogNormal { sigma_log } => {
+                        let (y, mu, _) =
+                            on_law_scale(residual, y, row.prediction, subject, row.source_row)?;
+                        (y, mu, sigma_log * sigma_log)
+                    }
+                    _ => {
+                        let moments =
+                            observation_moments(residual, row.prediction, &row.likelihood_record());
+                        let variance = match moments.variance {
+                            ObservationVariance::Exact(v) => v,
+                            ObservationVariance::Working { reason, .. } => {
+                                return Err(MantraError::Unsupported(format!(
+                                    "variational.amortization: subject {who}, row {}: the law's \
+                                     variance is not available ({reason}), and `typical_standardized` \
+                                     reads no working weight in its place; declare \
+                                     `typical_difference`",
+                                    row.source_row
+                                )))
+                            }
+                        };
+                        (y, moments.mean, variance)
+                    }
+                };
+                if !(variance > 0.0 && variance.is_finite() && mean.is_finite()) {
+                    return Err(MantraError::Numerical(format!(
+                        "variational.amortization: subject {who}, row {}: the law's variance at \
+                         the typical prediction is {variance} (mean {mean}), so the record has no \
+                         standardized residual",
+                        row.source_row
+                    )));
+                }
+                out.insert(row.source_row, (value - mean) / variance.sqrt());
+            }
+        }
+        ObservationInput::PopulationWhitened => {
+            let components = mantra_information::first_order_law_components(plan, subject, solver)
+                .map_err(|e| {
+                    MantraError::Unsupported(format!(
+                        "variational.amortization: subject {who}: `population_whitened` reads \
+                             the first-order marginal law, which has no term here ({e})"
+                    ))
+                })?;
+            let lower = mantra_model::cholesky(&components.covariance()).map_err(|e| {
+                MantraError::Numerical(format!(
+                    "variational.amortized: subject {who}: the first-order marginal covariance has \
+                     no Cholesky factor ({e}); the records are not whitened"
+                ))
+            })?;
+            let observed: std::collections::BTreeMap<usize, f64> = rows
+                .iter()
+                .filter(|r| r.record_state == PredictionRecordState::Observed)
+                .map(|r| (r.source_row, r.observation.expect("checked by `tokens`")))
+                .collect();
+            let n = components.keys.len();
+            let mut difference = Vec::with_capacity(n);
+            for (i, &(row, endpoint)) in components.keys.iter().enumerate() {
+                let y = observed[&row];
+                let y = if components.log_scale[i] {
+                    on_law_scale(plan.endpoint_residual(endpoint), y, 1.0, subject, row)?.0
+                } else {
+                    y
+                };
+                difference.push(y - components.mean[i]);
+            }
+            // Forward substitution, in record order: `r_i` reads the records before it alone.
+            let mut whitened = vec![0.0; n];
+            for i in 0..n {
+                let mut value = difference[i];
+                for j in 0..i {
+                    value -= lower[i][j] * whitened[j];
+                }
+                whitened[i] = value / lower[i][i];
+            }
+            for (&(row, _), value) in components.keys.iter().zip(whitened) {
+                out.insert(row, value);
+            }
+        }
+        ObservationInput::Raw
+        | ObservationInput::TypicalRatio
+        | ObservationInput::TypicalDifference => {}
+    }
+    Ok(out)
 }
 
 fn covariate_values(subject: &SubjectEvents, names: &[String]) -> Result<Vec<f64>> {
@@ -215,9 +414,10 @@ impl AmortizedEncoder {
         solver: GenericOdeSolverPolicy,
     ) -> Result<Self> {
         let reads_doses = request.reads_doses;
+        let input = request.observation_input;
         let all: Vec<Vec<Token>> =
             mantra_exec::try_map(mantra_exec::Axis::Subject, subjects, |s| {
-                tokens(plan, s, latent, solver, reads_doses)
+                tokens(plan, s, latent, solver, reads_doses, input)
             })?;
         let every = || all.iter().flatten();
         let positive = |v: f64| if v > 0.0 { v } else { 1.0 };
@@ -234,7 +434,9 @@ impl AmortizedEncoder {
                         .sum::<f64>()
                         / count)
                         .sqrt(),
-                    ObservationInput::TypicalRatio => 1.0,
+                    ObservationInput::TypicalRatio
+                    | ObservationInput::TypicalStandardized
+                    | ObservationInput::PopulationWhitened => 1.0,
                 })
             })
             .collect();
@@ -274,7 +476,16 @@ impl AmortizedEncoder {
             },
             reference_coordinates,
             weights: Vec::new(),
+            binding: EncoderBinding {
+                schema: ENCODER_BINDING_SCHEMA.into(),
+                model_semantic_hash: String::new(),
+                endpoints: Vec::new(),
+                effects: Vec::new(),
+                scales_digest: String::new(),
+                scales_source: String::new(),
+            },
         };
+        encoder.binding = encoder.binding_to(plan)?;
         let sd = request.initial_sd;
         let covariance: Vec<Vec<f64>> = (0..latent)
             .map(|i| {
@@ -300,40 +511,136 @@ impl AmortizedEncoder {
         Ok(encoder)
     }
 
-    /// Checks a declared encoder against the request and plan it is to be read under.
+    /// The binding of this encoder's scales and inputs to `reference`, the plan at its reference
+    /// coordinates.
+    fn binding_to(&self, reference: &ExecutableModelPlan) -> Result<EncoderBinding> {
+        let scales = serde_json_canonicalizer::to_vec(&self.scales)
+            .map_err(|e| MantraError::Serialization(e.to_string()))?;
+        Ok(EncoderBinding {
+            schema: ENCODER_BINDING_SCHEMA.into(),
+            model_semantic_hash: structural_hash(&reference.model)?,
+            endpoints: reference
+                .model
+                .endpoints
+                .iter()
+                .map(|e| e.id.0.clone())
+                .collect(),
+            effects: reference.eta_ids.iter().map(|id| id.0.clone()).collect(),
+            scales_digest: format!("{:x}", Sha256::digest(scales)),
+            scales_source: if self.observation_input.is_standardized() {
+                "unit".into()
+            } else {
+                "training_subjects".into()
+            },
+        })
+    }
+
+    /// Checks a declared encoder against the request and the plan it is to be read under,
+    /// `reference` being that plan at the encoder's own reference coordinates. Every mismatch is
+    /// refused by name (issue #488).
     pub(super) fn check(
         &self,
         request: &Amortization,
         family: PosteriorFamily,
         latent: usize,
-        endpoints: usize,
+        reference: &ExecutableModelPlan,
         coordinates: usize,
     ) -> Result<()> {
+        let refuse = |what: String| {
+            Err(MantraError::Validation(format!(
+                "variational.amortization.start: {what}"
+            )))
+        };
         let expected: usize = self
             .blocks(&vec![0.0; self.family.parameters(self.latent)])
             .iter()
             .map(|b| b.rows * b.columns)
             .sum();
-        let same = self.shape == request.encoder
-            && self.family == family
-            && self.latent == latent
-            && self.observation_input == request.observation_input
-            && self.reads_doses == request.reads_doses
-            && self.covariates == request.covariates
-            && self.scales.observation.len() == endpoints
-            && self.scales.covariates.len() == self.covariates.len()
-            && self.reference_coordinates.len() == coordinates
-            && self.weights.len() == expected
-            && self.weights.iter().all(|w| w.is_finite());
-        if same {
-            return Ok(());
+        let endpoints = reference.endpoints.len();
+        if self.shape != request.encoder {
+            return refuse("the encoder's shape is not the request's".into());
         }
-        Err(MantraError::Validation(
-            "variational.amortization.start: the encoder's shape, posterior family, latent \
-             dimension, declared inputs, endpoints or number of weights is not this request's and \
-             plan's"
-                .into(),
-        ))
+        if self.family != family {
+            return refuse(format!(
+                "the encoder gives {} posteriors and the request asks for {}",
+                self.family.name(),
+                family.name()
+            ));
+        }
+        if self.latent != latent {
+            return refuse(format!(
+                "the encoder was trained for {} latent coordinates and the plan has {latent}",
+                self.latent
+            ));
+        }
+        if self.observation_input != request.observation_input
+            || self.reads_doses != request.reads_doses
+            || self.covariates != request.covariates
+        {
+            return refuse(
+                "the encoder's declared inputs (observation_input, reads_doses, covariates) are \
+                 not the request's"
+                    .into(),
+            );
+        }
+        if self.scales.observation.len() != endpoints
+            || self.scales.covariates.len() != self.covariates.len()
+            || self.reference_coordinates.len() != coordinates
+        {
+            return refuse(
+                "the encoder's endpoints, covariate scales or reference coordinates are not the \
+                 plan's"
+                    .into(),
+            );
+        }
+        if self.weights.len() != expected || self.weights.iter().any(|w| !w.is_finite()) {
+            return refuse(format!(
+                "the encoder holds {} weights, not the {expected} its shape needs, or one is not \
+                 finite",
+                self.weights.len()
+            ));
+        }
+        let binding = self.binding_to(reference)?;
+        if self.binding.schema != binding.schema {
+            return refuse(format!(
+                "the encoder's binding schema is `{}` and this build reads `{}`; retrain it",
+                self.binding.schema, binding.schema
+            ));
+        }
+        if self.binding.model_semantic_hash != binding.model_semantic_hash {
+            return refuse(
+                "the encoder was trained beside another model: the semantic hash of the package's \
+                 structure (estimates blanked) is not this plan's"
+                    .into(),
+            );
+        }
+        if self.binding.endpoints != binding.endpoints {
+            return refuse(format!(
+                "the encoder's endpoints {:?} are not the plan's {:?}",
+                self.binding.endpoints, binding.endpoints
+            ));
+        }
+        if self.binding.effects != binding.effects {
+            return refuse(format!(
+                "the encoder's latent ordering {:?} is not the plan's {:?}",
+                self.binding.effects, binding.effects
+            ));
+        }
+        if self.binding.scales_digest != binding.scales_digest {
+            return refuse(
+                "the encoder's scales have changed since it was saved (their digest is not the \
+                 binding's)"
+                    .into(),
+            );
+        }
+        if self.binding.scales_source != binding.scales_source {
+            return refuse(format!(
+                "the encoder's scales came from `{}`, which `{}` does not read",
+                self.binding.scales_source,
+                self.observation_input.name()
+            ));
+        }
+        Ok(())
     }
 
     fn token_columns(&self) -> usize {
@@ -413,7 +720,14 @@ impl AmortizedEncoder {
         subject: &SubjectEvents,
         solver: GenericOdeSolverPolicy,
     ) -> Result<EncoderInput> {
-        let found = tokens(plan, subject, self.latent, solver, self.reads_doses)?;
+        let found = tokens(
+            plan,
+            subject,
+            self.latent,
+            solver,
+            self.reads_doses,
+            self.observation_input,
+        )?;
         let endpoints = self.scales.observation.len();
         let mut values = Vec::with_capacity(found.len() * self.token_columns());
         for token in &found {
@@ -435,6 +749,13 @@ impl AmortizedEncoder {
                             )));
                         }
                         ratio
+                    }
+                    ObservationInput::TypicalStandardized
+                    | ObservationInput::PopulationWhitened => {
+                        token
+                            .residual
+                            .expect("a standardized token carries its residual")
+                            / scale
                     }
                 }
             };
@@ -626,6 +947,14 @@ mod tests {
             },
             reference_coordinates: Vec::new(),
             weights: Vec::new(),
+            binding: EncoderBinding {
+                schema: ENCODER_BINDING_SCHEMA.into(),
+                model_semantic_hash: String::new(),
+                endpoints: Vec::new(),
+                effects: Vec::new(),
+                scales_digest: String::new(),
+                scales_source: "unit".into(),
+            },
         };
         let count: usize = encoder
             .blocks(&[0.0; 9])
@@ -685,6 +1014,107 @@ mod tests {
             );
         }
         assert!(gradient.iter().filter(|g| **g != 0.0).count() > gradient.len() * 9 / 10);
+    }
+
+    /// One subject of the linear-Gaussian fixture: the standardized token is the residual over
+    /// the additive sigma, and the whitened tokens are `L^-1 (y - mu)` with `L L^T = X Omega X^T +
+    /// sigma^2 I`, in record order; a reader that divided by the prior's inverse, dropped the
+    /// cross term or read the records out of order would miss one of them.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn standardized_and_whitened_tokens_are_the_law_s_own() {
+        use mantra_data::{compile_event_document, load_event_document};
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let plan = mantra_model::load_model_package(
+            &std::fs::read(root.join("validation/design_information/fixtures/lmm.model.json"))
+                .unwrap(),
+        )
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let (times, values) = ([0.5, 2.0, 8.0], [10.9, 11.6, 15.2]);
+        let records: Vec<_> = times
+            .iter()
+            .zip(&values)
+            .enumerate()
+            .map(|(row, (t, y))| {
+                serde_json::json!({"subject": "s0", "time": t, "order": null, "source_row": row,
+                    "kind": "observation", "value": y})
+            })
+            .collect();
+        let document = serde_json::json!({"schema_version": "mantra.events/v1alpha5",
+            "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records});
+        let events = load_event_document(&serde_json::to_vec(&document).unwrap()).unwrap();
+        let population = compile_event_document(&events.document).unwrap();
+        let subject = &population.subjects[0];
+        let solver = GenericOdeSolverPolicy::default();
+        let (a, b, sigma, omega) = (10.0, 0.5, 0.3, [[1.0, 0.05], [0.05, 0.04]]);
+        let mu: Vec<f64> = times.iter().map(|t| a + b * t).collect();
+
+        let standardized = tokens(
+            &plan,
+            subject,
+            2,
+            solver,
+            false,
+            ObservationInput::TypicalStandardized,
+        )
+        .unwrap();
+        for (token, (y, m)) in standardized.iter().zip(values.iter().zip(&mu)) {
+            assert!((token.residual.unwrap() - (y - m) / sigma).abs() < 1e-9);
+        }
+
+        let whitened = tokens(
+            &plan,
+            subject,
+            2,
+            solver,
+            false,
+            ObservationInput::PopulationWhitened,
+        )
+        .unwrap();
+        let x: Vec<[f64; 2]> = times.iter().map(|&t| [1.0, t]).collect();
+        let mut v = [[0.0; 3]; 3];
+        for i in 0..3 {
+            for j in 0..3 {
+                for p in 0..2 {
+                    for q in 0..2 {
+                        v[i][j] += x[i][p] * omega[p][q] * x[j][q];
+                    }
+                }
+                if i == j {
+                    v[i][j] += sigma * sigma;
+                }
+            }
+        }
+        let mut l = [[0.0; 3]; 3];
+        for i in 0..3 {
+            for j in 0..=i {
+                let mut sum = v[i][j];
+                for k in 0..j {
+                    sum -= l[i][k] * l[j][k];
+                }
+                l[i][j] = if i == j { sum.sqrt() } else { sum / l[j][j] };
+            }
+        }
+        let mut expected = [0.0; 3];
+        for i in 0..3 {
+            let mut value = values[i] - mu[i];
+            for j in 0..i {
+                value -= l[i][j] * expected[j];
+            }
+            expected[i] = value / l[i][i];
+        }
+        for (token, want) in whitened.iter().zip(expected) {
+            assert!(
+                (token.residual.unwrap() - want).abs() < 1e-8,
+                "{} against {want}",
+                token.residual.unwrap()
+            );
+        }
+        // The two differ: the whitening reads the prior through the records before each one.
+        assert!((whitened[2].residual.unwrap() - standardized[2].residual.unwrap()).abs() > 0.1);
     }
 
     #[test]

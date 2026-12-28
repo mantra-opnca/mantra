@@ -133,8 +133,10 @@ pub struct VariationalFitResult {
     /// Subjects with a closing draw that could not be evaluated, each with how many and why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub closing_failures: Vec<SubjectUpdateFailure>,
-    /// The bound at the reported point on the run's own draws.
-    pub training_objective: f64,
+    /// The bound at the reported point on the run's own draws; absent for a frozen read, which
+    /// evaluates none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub training_objective: Option<f64>,
     /// The population prior and its parts of `objective` (issue #202).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
@@ -164,4 +166,9 @@ pub struct VariationalFitResult {
     pub held: Option<mantra_model::held::HeldParameterRequest>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution: Option<mantra_types::ExecutionProvenance>,
+    /// What a frozen read of a declared encoder reports (issue #488): its binding, the subjects it
+    /// could not read, and the verification and forecast blocks it was asked for. Present only
+    /// under `amortization.read_only`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frozen_read: Option<super::read::FrozenRead>,
 }

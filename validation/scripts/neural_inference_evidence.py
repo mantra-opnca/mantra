@@ -583,7 +583,7 @@ def theophylline(task):
         if encoder:
             rules = copy.deepcopy(request) | {"iterations": 0}
             rules["amortization"] |= {"pretraining_iterations": 0, "warmup_iterations": 0, "gap_steps": 0,
-                                      "start": encoder}
+                                      "start": encoder, "read_only": True}
 
             def read():
                 flags = ["fit", program.file(f"{name}.read.json", model), shown_file, "--no-uncertainty",

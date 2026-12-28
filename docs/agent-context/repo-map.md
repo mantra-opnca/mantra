@@ -136,7 +136,9 @@ crates/
                        `marginal_information.rs` (#53) is the exact marginal's value, score and observed
                        information over any stacked latent vector, by quadrature and by importance sampling;
                        `population_reduction.rs` (#446) is a linear mixed model's law, score, information
-                       and divergence in closed form, and a scalar record's marginal law on a grid
+                       and divergence in closed form, and a scalar record's marginal law on a grid;
+                       `gp_flow.rs` (#337) is a linear law with one shared Gaussian field: posterior, evidence,
+                       mean-field gap and nuisance-adjusted information by dense algebra
   mantra-manifolds     parameter charts, retractions, transports, manifold primitives; `second_order_path.rs`
                        (#445): the adaptive Dormand-Prince path of `x'' = a(x, x')`;
                        `tangent_geodesic.rs` (#446): the geodesic equation's forcing from a field of
@@ -220,7 +222,10 @@ crates/
                        gradient (`objective.rs`), the posterior families (`family.rs`), each
                        subject's search (`posterior_search.rs`), the declared schedules (`fit.rs`),
                        and the amortized stage (`amortized.rs`) with its attention encoder
-                       (`encoder.rs`) and that encoder's own reverse tape (`encoder_tape.rs`);
+                       (`encoder.rs`) and that encoder's own reverse tape (`encoder_tape.rs`), the frozen
+                       read with its checks and forecast (`read.rs`, #488), and `global_field/` (#337,
+                       research, docs/gp-flow-geometry.md): one uncertain correction of an ODE shared by the
+                       population, its feature map, bound, natural-step fit and information;
                        `pareto.rs` (#350): the epsilon-constraint traversal of several smooth objectives
                        by an augmented Lagrangian around the unchanged `rtr_core`, and the dominance and
                        duplicate rules of an archive;

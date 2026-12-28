@@ -133,6 +133,32 @@ pub(crate) fn law_scale(residual: &ResidualError) -> Option<LawScale> {
     }
 }
 
+/// The pieces of one subject's FO marginal law before they are assembled (issue #488): what a
+/// reader that whitens records by the law, rather than scoring them under it, needs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FirstOrderLawComponents {
+    /// `(source_row, endpoint)` of each observed record, in record order.
+    pub keys: Vec<(usize, usize)>,
+    /// `mu`, on each record's law scale (`ln f` for a log-normal residual).
+    pub mean: Vec<f64>,
+    /// Whether the record's law is stated on the log of the observation.
+    pub log_scale: Vec<bool>,
+    /// `J = d mu / d latent` at zero, one row per record over the subject's latent vector.
+    pub jacobian: Vec<Vec<f64>>,
+    /// `Var(y | mu)` per record, the diagonal `R`.
+    pub variance: Vec<f64>,
+    /// The prior covariance `P` of the latent vector (`Omega`, with `Pi` per occasion group).
+    pub prior: Vec<Vec<f64>>,
+    pub skipped: FirstOrderSkippedRecords,
+}
+
+impl FirstOrderLawComponents {
+    /// `V = J P J^T + diag(Var)`, by the one linearized-covariance builder.
+    pub fn covariance(&self) -> Vec<Vec<f64>> {
+        crate::linearization::linearized_covariance(&self.jacobian, &self.prior, &self.variance)
+    }
+}
+
 /// The FO marginal law of `subject`'s observed records under `plan`: the mean at the zero latent
 /// vector, and `J P J^T + diag(Var(y | mu))` with `J` the latent Jacobian at zero and `P` its prior
 /// covariance (`Omega`, and on an occasion-level plan `Omega` and `Pi` once per occasion group of
@@ -140,12 +166,29 @@ pub(crate) fn law_scale(residual: &ResidualError) -> Option<LawScale> {
 /// Censored, missing, excluded and aggregate records are left out and counted. The caller decides
 /// which residual families and plan levels it accepts; a `custom` likelihood record is never given
 /// a law (its variance is not a Gaussian one) and is reported as a simulation failure naming it.
-#[allow(clippy::needless_range_loop)]
 pub fn first_order_marginal_law(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
     solver: GenericOdeSolverPolicy,
 ) -> std::result::Result<FirstOrderMarginalLaw, FirstOrderLawError> {
+    let components = first_order_law_components(plan, subject, solver)?;
+    let covariance = components.covariance();
+    Ok(FirstOrderMarginalLaw {
+        keys: components.keys,
+        mean: components.mean,
+        covariance,
+        skipped: components.skipped,
+    })
+}
+
+/// [`first_order_marginal_law`]'s pieces before the covariance is assembled: the same records,
+/// scales, refusals and counts.
+#[allow(clippy::needless_range_loop)]
+pub fn first_order_law_components(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    solver: GenericOdeSolverPolicy,
+) -> std::result::Result<FirstOrderLawComponents, FirstOrderLawError> {
     let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)
         .map_err(|e| FirstOrderLawError::CovariateBinding(e.to_string()))?;
     let plan = bound.as_ref().unwrap_or(plan);
@@ -206,6 +249,7 @@ pub fn first_order_marginal_law(
     let mut skipped = FirstOrderSkippedRecords::default();
     let mut keys = Vec::new();
     let mut mean = Vec::new();
+    let mut log_scale = Vec::new();
     let mut jacobian: Vec<Vec<f64>> = Vec::new();
     let mut variance = Vec::new();
     for (p, gradient) in &rows {
@@ -264,14 +308,17 @@ pub fn first_order_marginal_law(
         }
         keys.push((p.source_row, p.endpoint));
         mean.push(m);
+        log_scale.push(scale == LawScale::Log);
         jacobian.push(row);
         variance.push(v);
     }
-    let covariance = crate::linearization::linearized_covariance(&jacobian, &prior, &variance);
-    Ok(FirstOrderMarginalLaw {
+    Ok(FirstOrderLawComponents {
         keys,
         mean,
-        covariance,
+        log_scale,
+        jacobian,
+        variance,
+        prior,
         skipped,
     })
 }

@@ -703,6 +703,21 @@ fn starts(
     Ok((found, failures))
 }
 
+/// The subject gradient the policy declares, or `None` for the plan's structural choice.
+pub(super) fn declared_route(policy: &RuntimePolicy) -> Result<Option<SubjectGradientRoute>> {
+    match policy.execution.ode_gradient {
+        OdeGradientRealization::Forward => Ok(None),
+        OdeGradientRealization::CheckpointedAdjoint => {
+            Ok(Some(SubjectGradientRoute::CheckpointedAdjoint))
+        }
+        OdeGradientRealization::ContractedAdjoint => {
+            Err(mantra_engine::contracted_adjoint::refused(
+                "a variational bound reads no conditional mode",
+            ))
+        }
+    }
+}
+
 /// Whether Omega holds no covariance, so that a diagonal map keeps a mean field in its family.
 fn omega_is_diagonal(plan: &ExecutableModelPlan) -> Result<bool> {
     let lower = plan.omega_lower()?;
@@ -789,17 +804,7 @@ fn fit_in_region(
         )));
     }
     let floor = config.covariance_pivot_floor()?;
-    let route = match policy.execution.ode_gradient {
-        OdeGradientRealization::Forward => None,
-        OdeGradientRealization::CheckpointedAdjoint => {
-            Some(SubjectGradientRoute::CheckpointedAdjoint)
-        }
-        OdeGradientRealization::ContractedAdjoint => {
-            return Err(mantra_engine::contracted_adjoint::refused(
-                "a variational bound reads no conditional mode",
-            ));
-        }
-    };
+    let route = declared_route(policy)?;
     let mut objective = VariationalObjective::new(
         population,
         policy,
@@ -837,6 +842,16 @@ fn fit_in_region(
     )?;
     if let Some(request) = &rules.amortization {
         let plan_at = |coordinates: &[f64]| plan_at(initial, coordinates, floor);
+        if request.read_only {
+            return super::read::frozen_read(
+                &objective,
+                &rules,
+                request,
+                &plan_at,
+                coordinates,
+                gradient_route,
+            );
+        }
         let trained = super::amortized::train(
             &mut objective,
             prior.as_ref(),
@@ -1175,7 +1190,7 @@ fn close(
         expected_observation: closing.observation.map(|o| o.0),
         divergence: closing.divergence,
         closing_failures,
-        training_objective: point.value.value(),
+        training_objective: Some(point.value.value()),
         population_prior,
         converged: stop.converged(),
         stop,
@@ -1202,5 +1217,6 @@ fn close(
         execution: (!policy.execution.is_default()).then(|| policy.execution.provenance()),
         model: model.model.clone(),
         rules: rules.clone(),
+        frozen_read: None,
     })
 }
