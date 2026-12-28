@@ -313,9 +313,11 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {
             output,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
+            let mut policy = model::RuntimePolicy::default();
             let package = match fit_result {
                 Some(path) => {
                     let fit: FitResult = read_json(&path)?;
+                    policy = ctx.on_the_fits_solver(&policy, fit.execution.as_ref());
                     model::load_model_package(&fitted_package(&package, &fit)?)
                         .map_err(anyhow::Error::msg)?
                         .package
@@ -340,7 +342,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {
                     &plan,
                     &population,
                     &config,
-                    &model::RuntimePolicy::default(),
+                    &policy,
                     &hash,
                     experiment,
                 )
@@ -358,9 +360,11 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let request: FremPredictionRequest = read_json(&request)?;
+            let mut policy = model::RuntimePolicy::default();
             let (package, fit_uncertainty) = match fit_result {
                 Some(path) => {
                     let fit: FitResult = read_json(&path)?;
+                    policy = ctx.on_the_fits_solver(&policy, fit.execution.as_ref());
                     let package = model::load_model_package(&fitted_package(&package, &fit)?)
                         .map_err(anyhow::Error::msg)?
                         .package;
@@ -382,7 +386,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {
                     &population,
                     uncertainty.as_ref(),
                     &request,
-                    &model::RuntimePolicy::default(),
+                    &policy,
                 )
                 .map_err(anyhow::Error::msg)?
             };

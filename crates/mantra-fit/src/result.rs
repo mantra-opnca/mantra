@@ -214,6 +214,12 @@ pub struct FitResult {
     /// fit's to a tolerance and not bit for bit (`docs/execution-contract.md`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution: Option<mantra_types::ExecutionProvenance>,
+    /// How a fit whose ODE solver was left to it chose one (issue #476): the solver it ran on, the
+    /// reason, the steps it compared at the start, and what it threw away where it had to start
+    /// again on the declared solver. Omitted for a fit whose solver was declared, and for one whose
+    /// solver is not left to it (`docs/execution-contract.md`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ode_solver: Option<Box<crate::ode_solver::OdeSolverRecord>>,
     /// The audit of every subject's conditional Hessian at the fitted point (issue #271): the
     /// blocks whose Hessian is nearly singular against the random-effect prior, or not positive
     /// definite, where the Laplace term is unreliable, and the blocks that could not be audited.

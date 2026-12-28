@@ -523,7 +523,7 @@ impl Drop for ExplicitAttemptOfAuto {
 }
 
 /// How often the explicit attempt of an `Auto` solve looks at its own pace, in steps.
-const AUTO_PACE_WINDOW: usize = 250;
+pub(crate) const AUTO_PACE_WINDOW: usize = 250;
 
 /// The explicit attempt of an `Auto` solve is given up when reaching the end of its run inside
 /// the step budget would take more than this many times the pace of its last
@@ -536,7 +536,27 @@ const AUTO_PACE_WINDOW: usize = 250;
 /// Over twelve fits of nine models, no attempt that finished ever needed more than 5.2 times its
 /// recent pace at a look, and at 20 every one of those fits returned the bits it returned with no
 /// look at all (`validation/execution/README.md`, section 12).
-const AUTO_PACE_SHORTFALL: f64 = 20.0;
+pub(crate) const AUTO_PACE_SHORTFALL: f64 = 20.0;
+
+/// The look an explicit drive takes at its own pace every [`AUTO_PACE_WINDOW`] steps, `taken`
+/// steps having left it `covered` of the way to `horizon` and `from` being how far it had come at
+/// the last look: whether arriving inside `budget` would take more than [`AUTO_PACE_SHORTFALL`]
+/// times its recent pace. No look on the budget's last step: nothing is left to judge, and the
+/// next step may be the one that arrives.
+pub(crate) fn pace_falls_short(
+    taken: usize,
+    budget: usize,
+    from: &mut f64,
+    covered: f64,
+    horizon: f64,
+) -> bool {
+    if taken >= budget || !taken.is_multiple_of(AUTO_PACE_WINDOW) {
+        return false;
+    }
+    let recent = (covered - std::mem::replace(from, covered)) / AUTO_PACE_WINDOW as f64;
+    let needed = (horizon - covered) / (budget - taken) as f64;
+    needed > AUTO_PACE_SHORTFALL * recent
+}
 
 /// The steps one drive of a stepper has taken, against its budget and, inside the explicit
 /// attempt of an `Auto` solve, against its own pace.
@@ -562,15 +582,10 @@ impl StepCount {
         self.taken += 1;
         let budget = self.budget;
         let out_of_budget = self.taken > budget;
-        // No look on the budget's last step: nothing is left to judge, and the next call may be
-        // the one that arrives.
-        let too_slow = self.taken < budget
-            && self.taken.is_multiple_of(AUTO_PACE_WINDOW)
-            && self.paced_from.as_mut().is_some_and(|from| {
-                let recent = (covered - std::mem::replace(from, covered)) / AUTO_PACE_WINDOW as f64;
-                let needed = (horizon - covered) / (budget - self.taken) as f64;
-                needed > AUTO_PACE_SHORTFALL * recent
-            });
+        let too_slow = self
+            .paced_from
+            .as_mut()
+            .is_some_and(|from| pace_falls_short(self.taken, budget, from, covered, horizon));
         if !(out_of_budget || too_slow) {
             return Ok(());
         }
@@ -5236,6 +5251,7 @@ fn jet_value_run(
             time: base_time,
             targets,
         }) {
+            crate::explicit_watch::observe(&states);
             return states;
         }
     }

@@ -771,6 +771,21 @@ macro_rules! each {
     };
 }
 
+impl AnyFitResult {
+    /// How the fit was executed, for work that takes its solver (`crate::ode_solver`). A fit of a
+    /// structured plan always integrates as declared, so it gives none.
+    pub fn execution(&self) -> Option<&mantra_types::ExecutionProvenance> {
+        match self {
+            Self::SingleLevel(fit) => fit.execution.as_ref(),
+            Self::Occasion(_)
+            | Self::Group(_)
+            | Self::GroupChain(_)
+            | Self::GroupOccasion(_)
+            | Self::SegmentedOccasion(_) => None,
+        }
+    }
+}
+
 impl From<FitResult> for AnyFitResult {
     fn from(result: FitResult) -> Self {
         Self::SingleLevel(Box::new(result))

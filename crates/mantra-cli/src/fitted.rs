@@ -8,6 +8,7 @@ use mantra_api::engine::simulate::FittedEstimates;
 use mantra_api::fit::AnyFitResult;
 use mantra_api::interop::bundle::{self, RunBundleStatus};
 use mantra_api::model::{ModelPackage, ScientificModel};
+use mantra_api::types::ExecutionProvenance;
 use std::fs;
 use std::path::Path;
 
@@ -108,14 +109,19 @@ fn with_objective(mut fitted: Fitted) -> Fitted {
     fitted
 }
 
-/// `source` with the estimates of the fit at `path`, and the record of them. A fit from a bundle
+/// `source` with the estimates of the fit at `path`, the record of them, and how the fit was
+/// executed (its solver, `Ctx::the_fits_solver`). A fit from a bundle
 /// whose package is not `source` is refused by name: its estimates are of another model.
 pub(crate) fn apply_fit(
     source: &ModelPackage,
     path: &Path,
-) -> Result<(ModelPackage, FittedEstimates)> {
+) -> Result<(ModelPackage, FittedEstimates, Option<ExecutionProvenance>)> {
     let fitted = read_fitted_for(source, path)?;
-    Ok((with_fitted_model(source, fitted.fit.model()), fitted.record))
+    Ok((
+        with_fitted_model(source, fitted.fit.model()),
+        fitted.record,
+        fitted.fit.execution().cloned(),
+    ))
 }
 
 /// The fit at `path`, refused by name when a bundle records that it was fitted from a package

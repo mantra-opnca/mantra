@@ -38,6 +38,7 @@ pub use explicit_flat::lane_drive_statistics;
 mod bolus_only_lanes;
 pub mod dense;
 mod explicit_flat;
+pub mod explicit_watch;
 mod first_order_lanes;
 mod generic_ode_exponential;
 pub mod group_chain_execution;

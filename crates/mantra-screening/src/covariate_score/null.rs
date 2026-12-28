@@ -28,6 +28,8 @@ pub struct NullFit {
     /// The objective of a penalized fit, `lasso(<objective>)` (issue #368), which no score test
     /// reads; none for a marginal fit.
     pub penalized: Option<String>,
+    /// How the fit was executed, for a screen on the solver it chose for itself (issue #476).
+    pub execution: Option<mantra_types::ExecutionProvenance>,
 }
 
 impl From<&FitResult> for NullFit {
@@ -53,6 +55,7 @@ impl From<&FitResult> for NullFit {
             approximation,
             population_prior: fit.population_prior.as_ref().map(|r| r.digest.clone()),
             penalized: fit.penalized().map(str::to_string),
+            execution: fit.execution.clone(),
         }
     }
 }
@@ -72,6 +75,7 @@ macro_rules! structured_null {
                     approximation: MarginalApproximation::LaplaceContinuous,
                     population_prior: fit.population_prior.as_ref().map(|r| r.digest.clone()),
                     penalized: None,
+                    execution: None,
                 }
             }
         }

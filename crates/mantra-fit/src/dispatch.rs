@@ -290,8 +290,34 @@ fn refuse_contracted_adjoint(
     }
 }
 
-/// Dispatches to the chosen population optimizer algorithm.
+/// Dispatches to the chosen population optimizer algorithm. Where the policy leaves the ODE solver
+/// to the fit (issue #476) and this is a fit that may choose one, the whole fit runs on the one it
+/// chooses, or again from its start on the declared one (`crate::ode_solver`).
 pub fn fit_with_optimizer(
+    optimizer: OptimizerKind,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<FitResult> {
+    if policy.execution.ode_solver == mantra_types::OdeSolverChoice::PerFit
+        && crate::ode_solver::may_choose(optimizer, initial, policy, config)
+    {
+        // A plan the data do not bind to is refused by the fit itself, by its own words.
+        if let Ok(bound) = bind_for_fit(initial, population) {
+            let (mut fit, record) =
+                crate::ode_solver::run_on_one_solver(&bound, population, policy, |policy| {
+                    fit_on_the_policys_solver(optimizer, initial, population, policy, config)
+                })?;
+            fit.ode_solver = Some(Box::new(record));
+            return Ok(fit);
+        }
+    }
+    fit_on_the_policys_solver(optimizer, initial, population, policy, config)
+}
+
+/// [`fit_with_optimizer`] on the solver `policy` holds.
+fn fit_on_the_policys_solver(
     optimizer: OptimizerKind,
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,

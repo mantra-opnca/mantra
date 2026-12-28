@@ -57,6 +57,7 @@ pub mod importance_em;
 pub mod intrinsic_hessian;
 pub mod iterative_two_stage;
 mod joint_pass;
+pub mod ode_solver;
 #[doc(hidden)]
 pub mod joint_simultaneous;
 mod line_search;

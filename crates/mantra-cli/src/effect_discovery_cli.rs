@@ -327,6 +327,7 @@ pub(crate) fn run(
             let request: SampleRequest = read_json(&request)?;
             let (package, population) = ctx.load(&source, &events)?;
             let teacher = single_level(&package, &fit)?;
+            let policy = ctx.on_the_fits_solver(&policy, teacher.execution.as_ref());
             let folds = request.cross_fitting.as_ref().map_or(0, |c| c.folds);
             if folds == 0 && !flags.is_empty() {
                 bail!("--fold-fit was given and the request declares no cross_fitting");
@@ -433,6 +434,7 @@ pub(crate) fn run(
             let request: RefitRequest = read_json(&request)?;
             let (package, population) = ctx.load(&source, &events)?;
             let teacher = single_level(&package, &fit)?;
+            let policy = ctx.on_the_fits_solver(&policy, teacher.execution.as_ref());
             let folds = request.held_out.as_ref().map_or(0, |h| h.folds);
             let fits = fold_fits(&package, &flags, folds)?;
             let fits: Vec<Option<&fit::FitResult>> = fits.iter().map(Option::as_ref).collect();

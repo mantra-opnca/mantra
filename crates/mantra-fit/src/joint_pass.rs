@@ -42,7 +42,8 @@ pub(crate) fn with_joint_pass(policy: &RuntimePolicy, pass: JointPassRealization
     }
 }
 
-/// `policy` for a report on `fit`: `auto` is the pass the fit ran under where it covers `plan`,
+/// `policy` for a report on `fit`: an ODE solver left to the fit is the one the fit chose
+/// (`crate::ode_solver`), and `auto` is the pass the fit ran under where it covers `plan`,
 /// the fitted plan as the report compiled it, so the fit's `execution` entry names the report's
 /// pass too.
 pub(crate) fn for_a_report(
@@ -51,6 +52,7 @@ pub(crate) fn for_a_report(
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
 ) -> RuntimePolicy {
+    let policy = &crate::ode_solver::with_the_fits_solver(policy, fit.execution.as_ref());
     let pass = match policy.execution.joint_pass {
         JointPassRealization::Auto
             if fit
@@ -82,7 +84,7 @@ pub(crate) fn covers(
 
 /// Whether the fit takes a joint pass of third or fourth order at all, so that naming one in its
 /// result says something of it.
-fn reads_a_joint_pass(
+pub(crate) fn reads_a_joint_pass(
     optimizer: OptimizerKind,
     plan: &ExecutableModelPlan,
     config: &FitConfig,
