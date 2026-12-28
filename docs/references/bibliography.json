@@ -7712,6 +7712,188 @@
         "checked_on": "2026-12-26",
         "pending_reason": "paywalled: Springer (J Optim Theory Appl); the text was not read"
       }
+    },
+    {
+      "key": "bang2005",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Bang",
+          "given": "Heejung"
+        },
+        {
+          "family": "Robins",
+          "given": "James M."
+        }
+      ],
+      "title": "Doubly Robust Estimation in Missing Data and Causal Inference Models",
+      "container": "Biometrics",
+      "year": 2005,
+      "volume": "61",
+      "issue": "4",
+      "pages": "962-973",
+      "doi": "10.1111/j.1541-0420.2005.00377.x",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled (Wiley); metadata from the DOI record, the text not read"
+      }
+    },
+    {
+      "key": "diaz2023",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Díaz",
+          "given": "Iván"
+        },
+        {
+          "family": "Williams",
+          "given": "Nicholas"
+        },
+        {
+          "family": "Hoffman",
+          "given": "Katherine L."
+        },
+        {
+          "family": "Schenck",
+          "given": "Edward J."
+        }
+      ],
+      "title": "Nonparametric Causal Effects Based on Longitudinal Modified Treatment Policies",
+      "container": "Journal of the American Statistical Association",
+      "year": 2023,
+      "volume": "118",
+      "issue": "542",
+      "pages": "846-857",
+      "doi": "10.1080/01621459.2021.1955691",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled (Taylor & Francis); metadata from the DOI record, the text not read; the arXiv version (2006.01366) is to be read"
+      }
+    },
+    {
+      "key": "robins2000",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Robins",
+          "given": "James M."
+        },
+        {
+          "family": "Hernán",
+          "given": "Miguel Ángel"
+        },
+        {
+          "family": "Brumback",
+          "given": "Babette"
+        }
+      ],
+      "title": "Marginal Structural Models and Causal Inference in Epidemiology",
+      "container": "Epidemiology",
+      "year": 2000,
+      "volume": "11",
+      "issue": "5",
+      "pages": "550-560",
+      "doi": "10.1097/00001648-200009000-00011",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled (Wolters Kluwer); metadata from the DOI record, the text not read"
+      }
+    },
+    {
+      "key": "vanderlaan2006",
+      "type": "article",
+      "authors": [
+        {
+          "family": "van der Laan",
+          "given": "Mark J."
+        },
+        {
+          "family": "Rubin",
+          "given": "Daniel"
+        }
+      ],
+      "title": "Targeted Maximum Likelihood Learning",
+      "container": "The International Journal of Biostatistics",
+      "year": 2006,
+      "volume": "2",
+      "issue": "1",
+      "pages": "Article 11",
+      "doi": "10.2202/1557-4679.1043",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled (De Gruyter); metadata from the DOI record, the text not read"
+      }
+    },
+    {
+      "key": "vanderlaan2012",
+      "type": "article",
+      "authors": [
+        {
+          "family": "van der Laan",
+          "given": "Mark J."
+        },
+        {
+          "family": "Gruber",
+          "given": "Susan"
+        }
+      ],
+      "title": "Targeted Minimum Loss Based Estimation of Causal Effects of Multiple Time Point Interventions",
+      "container": "The International Journal of Biostatistics",
+      "year": 2012,
+      "volume": "8",
+      "issue": "1",
+      "pages": "Article 9",
+      "doi": "10.1515/1557-4679.1370",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled (De Gruyter); metadata from the DOI record, the text not read"
+      }
+    },
+    {
+      "key": "young2020",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Young",
+          "given": "Jessica G."
+        },
+        {
+          "family": "Stensrud",
+          "given": "Mats J."
+        },
+        {
+          "family": "Tchetgen Tchetgen",
+          "given": "Eric J."
+        },
+        {
+          "family": "Hernán",
+          "given": "Miguel A."
+        }
+      ],
+      "title": "A causal framework for classical statistical estimands in failure-time settings with competing events",
+      "container": "Statistics in Medicine",
+      "year": 2020,
+      "volume": "39",
+      "issue": "8",
+      "pages": "1199-1236",
+      "doi": "10.1002/sim.8471",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "paywalled (Wiley); metadata from the DOI record, the text not read; the PMC version (PMC7033010) is to be read"
+      }
     }
   ]
 }

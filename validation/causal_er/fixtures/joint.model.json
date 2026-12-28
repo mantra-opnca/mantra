@@ -1,0 +1,427 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "causal-er-joint",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 10.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 14.4,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KB",
+        "value": 0.3,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "IE50",
+        "value": 1.2,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "B0",
+        "value": 1.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "H0",
+        "value": 0.05,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "BE",
+        "value": 0.5,
+        "unit": {
+          "symbol": "L/mg"
+        },
+        "domain": "real",
+        "role": "structural"
+      },
+      {
+        "id": "BB",
+        "value": 1.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_C",
+        "value": 0.15,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "SIGMA_B",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_B0"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.01,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.25
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "V"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "B0_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "B0"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_B0"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "JOINT",
+        "compartments": [
+          "A",
+          "B"
+        ],
+        "derivatives": [
+          {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "negate",
+                "arg": {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "individual",
+                    "id": "CL_i"
+                  },
+                  "denominator": {
+                    "op": "individual",
+                    "id": "V_i"
+                  }
+                }
+              },
+              {
+                "op": "state",
+                "id": "A"
+              }
+            ]
+          },
+          {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "KB"
+              },
+              {
+                "op": "subtract",
+                "left": {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "individual",
+                    "id": "B0_i"
+                  },
+                  "denominator": {
+                    "op": "add",
+                    "args": [
+                      {
+                        "op": "constant",
+                        "value": 1.0
+                      },
+                      {
+                        "op": "divide",
+                        "numerator": {
+                          "op": "divide",
+                          "numerator": {
+                            "op": "state",
+                            "id": "A"
+                          },
+                          "denominator": {
+                            "op": "individual",
+                            "id": "V_i"
+                          }
+                        },
+                        "denominator": {
+                          "op": "fixed",
+                          "id": "IE50"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "right": {
+                  "op": "state",
+                  "id": "B"
+                }
+              }
+            ]
+          }
+        ],
+        "initial_state": {
+          "B": {
+            "source": "individual",
+            "id": "B0_i"
+          }
+        },
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "A"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "id": "CONC",
+          "expression": {
+            "op": "divide",
+            "numerator": {
+              "op": "state",
+              "id": "A"
+            },
+            "denominator": {
+              "op": "individual",
+              "id": "V_i"
+            }
+          }
+        },
+        {
+          "id": "BIO",
+          "expression": {
+            "op": "state",
+            "id": "B"
+          }
+        },
+        {
+          "id": "HAZ",
+          "expression": {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "H0"
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "add",
+                  "args": [
+                    {
+                      "op": "multiply",
+                      "args": [
+                        {
+                          "op": "fixed",
+                          "id": "BE"
+                        },
+                        {
+                          "op": "subtract",
+                          "left": {
+                            "op": "divide",
+                            "numerator": {
+                              "op": "state",
+                              "id": "A"
+                            },
+                            "denominator": {
+                              "op": "individual",
+                              "id": "V_i"
+                            }
+                          },
+                          "right": {
+                            "op": "constant",
+                            "value": 1.0
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "op": "multiply",
+                      "args": [
+                        {
+                          "op": "fixed",
+                          "id": "BB"
+                        },
+                        {
+                          "op": "subtract",
+                          "left": {
+                            "op": "constant",
+                            "value": 1.0
+                          },
+                          "right": {
+                            "op": "state",
+                            "id": "B"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "endpoints": [
+      {
+        "id": "CONC",
+        "component": "JOINT",
+        "prediction": {
+          "output": {
+            "id": "CONC"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "SIGMA_C"
+        }
+      },
+      {
+        "id": "BIO",
+        "component": "JOINT",
+        "prediction": {
+          "output": {
+            "id": "BIO"
+          }
+        },
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "SIGMA_B"
+        }
+      },
+      {
+        "id": "EVT",
+        "component": "JOINT",
+        "prediction": {
+          "output": {
+            "id": "HAZ"
+          }
+        },
+        "likelihood": {
+          "kind": "time_to_event",
+          "end_of_follow_up": "FU"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "extensions": {}
+}

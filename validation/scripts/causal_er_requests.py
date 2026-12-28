@@ -212,19 +212,23 @@ def censoring_request(scenario, *, log_odds_shifts=(-2.0, -1.0, 0.0, 1.0, 2.0), 
 
 
 def exposure_density(sigma=0.3):
-    """`E ~ N(G0 + GA ARM + GB B + GL E_lag1, SIGMA_E^2)`: the exposure's conditional law given the
-    history, for the doubly robust estimators."""
+    """`E ~ N(G0 + GA ARM + GB B + GI 1{interval > 1}, SIGMA_E^2)`: the exposure's conditional law
+    given the history, for the doubly robust estimators. It reads features every at-risk row has
+    (the first interval has no lagged exposure); the first interval, with no carryover, gets its own
+    shift."""
     return {
         "parameters": [
             {"id": "G0", "chart": "real", "start": 0.0},
             {"id": "GA", "chart": "real", "start": 0.1},
             {"id": "GB", "chart": "real", "start": 0.0},
-            {"id": "GL", "chart": "real", "start": 0.0},
+            {"id": "GI", "chart": "real", "start": 0.0},
             {"id": "SIGMA_E", "chart": "log_positive", "start": sigma},
         ],
         "family": {"kind": "normal", "error": {"kind": "additive_normal", "sigma_add": "SIGMA_E"}},
         "predictor": add(fixed("G0"), mul(fixed("GA"), feature("ARM")), mul(fixed("GB"), feature("B")),
-                         mul(fixed("GL"), feature("exposure_lag1"))),
+                         mul(fixed("GI"), {"op": "min",
+                                           "left": {"op": "subtract", "left": feature("interval"), "right": {"op": "constant", "value": 1.0}},
+                                           "right": {"op": "constant", "value": 1.0}})),
     }
 
 

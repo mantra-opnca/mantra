@@ -28,15 +28,18 @@ pub struct Study {
 }
 
 pub fn study(scenario: &str) -> Study {
+    study_with(scenario, &format!("{scenario}.events.json"), &format!("{scenario}.request.json"))
+}
+
+/// The scenario's package fitted to the named events fixture, with the named request.
+pub fn study_with(scenario: &str, events: &str, request: &str) -> Study {
     let package =
         load_model_package(&std::fs::read(fixture(&format!("{scenario}.model.json"))).unwrap())
             .unwrap()
             .package;
-    let document = mantra_data::load_event_document(
-        &std::fs::read(fixture(&format!("{scenario}.events.json"))).unwrap(),
-    )
-    .unwrap()
-    .document;
+    let document = mantra_data::load_event_document(&std::fs::read(fixture(events)).unwrap())
+        .unwrap()
+        .document;
     let population = compile_event_document(&document).unwrap();
     let plan = compile_with_held(&package, None, &population).unwrap();
     let fit = fit_with_optimizer(
@@ -48,10 +51,7 @@ pub fn study(scenario: &str) -> Study {
     )
     .unwrap();
     assert!(fit.converged, "the fixture's popPK fit converges");
-    let request = serde_json::from_slice(
-        &std::fs::read(fixture(&format!("{scenario}.request.json"))).unwrap(),
-    )
-    .unwrap();
+    let request = serde_json::from_slice(&std::fs::read(fixture(request)).unwrap()).unwrap();
     let truth =
         serde_json::from_slice(&std::fs::read(fixture(&format!("{scenario}.truth.json"))).unwrap())
             .unwrap();

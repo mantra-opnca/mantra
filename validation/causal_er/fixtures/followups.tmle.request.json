@@ -1,0 +1,259 @@
+{
+  "schema_version": "mantra.causal-er-request/v1alpha1",
+  "estimand": {
+    "target_population": "empirical_baseline",
+    "grids": [
+      {
+        "id": "unit",
+        "boundaries": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          10.0
+        ]
+      }
+    ],
+    "outcome": {
+      "series": "R",
+      "event_value": 1.0
+    },
+    "interventions": {
+      "kind": "constant_static",
+      "levels": [
+        1.0,
+        1.5
+      ]
+    },
+    "contrasts": [
+      {
+        "from": 1.0,
+        "to": 1.5
+      }
+    ]
+  },
+  "exposure": {
+    "endpoint": "CP",
+    "functional": "time_weighted_average",
+    "imputation": {
+      "method": "conditional_mode"
+    }
+  },
+  "factorization": {
+    "baseline": [
+      "ARM",
+      "B0"
+    ],
+    "mediators": [
+      {
+        "id": "B",
+        "series": "B",
+        "read": "exact_at_start"
+      }
+    ],
+    "markov_order": 1
+  },
+  "identification": {
+    "exchangeability": {
+      "claim": "No unmeasured common cause of interval exposure and the event given the baseline biomarker and the biomarker history (the simulated DAG has none).",
+      "adjustment_set": [
+        "ARM",
+        "B",
+        "B0"
+      ]
+    },
+    "positivity": "Exposures 0.5 to 2.5 are observed at every biomarker level after the first intervals (checked by the diagnostics, not assumed verified).",
+    "consistency": "The observed event equals the potential event under the observed interval-exposure history.",
+    "no_multiple_versions_of_treatment": "Only the interval-average concentration drives the biomarker and the event (true by construction of the data-generating process).",
+    "measurement_error": "Exposure is imputed at each subject's conditional mode of the fitted popPK model; residual imputation error is ignored.",
+    "censoring": {
+      "treatment": "administrative_non_informative",
+      "note": "No censoring other than at the event in the simulated data."
+    },
+    "competing_events": {
+      "treatment": "none_defined"
+    },
+    "model_correctness": "The exposure density is a normal law on the history; the outcome regressions are logit-linear. Neither is the process's own form: the estimators are doubly robust, consistent when either is right."
+  },
+  "numerics": {
+    "seed": 1,
+    "draws_per_subject": 4
+  },
+  "uncertainty": {
+    "method": "none"
+  },
+  "positivity": {
+    "bandwidth": 0.25,
+    "min_rows": 5,
+    "mediator_strata": 3
+  },
+  "estimator": {
+    "kind": "longitudinal_tmle",
+    "regime": {
+      "kind": "binned",
+      "half_width": 0.25
+    },
+    "exposure_model": {
+      "parameters": [
+        {
+          "id": "G0",
+          "chart": "real",
+          "start": 0.0
+        },
+        {
+          "id": "GA",
+          "chart": "real",
+          "start": 0.1
+        },
+        {
+          "id": "GB",
+          "chart": "real",
+          "start": 0.0
+        },
+        {
+          "id": "GI",
+          "chart": "real",
+          "start": 0.0
+        },
+        {
+          "id": "SIGMA_E",
+          "chart": "log_positive",
+          "start": 0.3
+        }
+      ],
+      "family": {
+        "kind": "normal",
+        "error": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA_E"
+        }
+      },
+      "predictor": {
+        "op": "add",
+        "args": [
+          {
+            "op": "fixed",
+            "id": "G0"
+          },
+          {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "GA"
+              },
+              {
+                "op": "covariate",
+                "id": "ARM"
+              }
+            ]
+          },
+          {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "GB"
+              },
+              {
+                "op": "covariate",
+                "id": "B"
+              }
+            ]
+          },
+          {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "GI"
+              },
+              {
+                "op": "min",
+                "left": {
+                  "op": "subtract",
+                  "left": {
+                    "op": "covariate",
+                    "id": "interval"
+                  },
+                  "right": {
+                    "op": "constant",
+                    "value": 1.0
+                  }
+                },
+                "right": {
+                  "op": "constant",
+                  "value": 1.0
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "outcome_model": {
+      "parameters": [
+        {
+          "id": "Q0",
+          "chart": "real",
+          "start": -1.0
+        },
+        {
+          "id": "QI",
+          "chart": "real",
+          "start": 0.0
+        },
+        {
+          "id": "QB",
+          "chart": "real",
+          "start": 0.0
+        }
+      ],
+      "family": {
+        "kind": "quasi_binomial_logit"
+      },
+      "predictor": {
+        "op": "add",
+        "args": [
+          {
+            "op": "fixed",
+            "id": "Q0"
+          },
+          {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "QI"
+              },
+              {
+                "op": "covariate",
+                "id": "interval"
+              }
+            ]
+          },
+          {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "QB"
+              },
+              {
+                "op": "covariate",
+                "id": "B"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "propensity_floor": 0.01
+  }
+}

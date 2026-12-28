@@ -4,6 +4,12 @@
 mantra causal-er MODEL EVENTS REQUEST --fit FIT --output REPORT
 ```
 
+Issue #338 added the follow-ons of #281, each declared in the request and named in the report:
+[dynamic regimes](#dynamic-regimes-issue-338), [competing events](#competing-events-issue-338),
+[informative censoring and its tipping point](#informative-censoring-issue-338), the
+[doubly robust estimators](#doubly-robust-estimators-issue-338) and the
+[joint-model route in continuous time](#the-joint-model-route-and-continuous-time-issue-338).
+
 What fraction of the target population would have had the event by the horizon, had every
 interval's exposure been held at `e`? The command estimates that **average causal exposure-response
 curve** (ACERC, Braniff 2026) and declared risk differences between levels by the discrete-time
@@ -15,8 +21,9 @@ discrete-time hazard.
 The result is **identified under the declared assumptions**: exchangeability, positivity,
 consistency and no multiple versions of treatment, measurement error, censoring, and model
 correctness. They are provenance written into the report. None is verified from the data. The
-analysis is discrete-time on the declared grids. No continuous-time causal validity is claimed, and
-nothing here bears on NONMEM/FOCEI compatibility.
+analysis is discrete-time on the declared grids, except under the declared joint-model route, whose
+hazard is integrated along the solve and whose continuous-time assumptions are declared in the
+request. Nothing here bears on NONMEM/FOCEI compatibility.
 
 ## What is separate
 
@@ -45,9 +52,14 @@ regressions on a person-interval table.
   `event_value`. Follow-up ends with the last interval holding an outcome record. A subject followed
   to fewer intervals than the grid without an event is censored, and refused unless the request
   declares administrative, non-informative censoring.
-* `interventions`: `constant_static` levels, the histories `(e, ..., e)`. Dynamic interventions are
-  not provided (a G3 follow-on).
-* `contrasts`: `psi(to) - psi(from)` at the horizon, in the declared direction.
+* `interventions`: `constant_static` levels, the histories `(e, ..., e)`; or a `kind` of
+  `dynamic_exposure_rule` or `dynamic_dose_rule` with `regimes` (below). Under a doubly robust
+  estimator the levels are binned regimes, or the estimator's `shifts` are the arms.
+* `contrasts`: `psi(to) - psi(from)` at the horizon, in the declared direction; an arm is a level or
+  a regime id.
+* `estimator` (default `parametric_g_formula`): which estimator the request asks for. Every result
+  names its estimator (`report.estimator`), and a result of one is never called an estimate of
+  another.
 
 ## Exposure construction
 
@@ -167,15 +179,193 @@ rows excluded by reason), the nuisance fits, the curve per level (hazard, cumula
 ACERC, Monte Carlo error, interval and pointwise band), the contrasts and the positivity
 diagnostics. Every failure is kept with its stage.
 
+## Dynamic regimes (issue #338)
+
+```json
+"interventions": {"kind": "dynamic_exposure_rule", "regimes": [
+  {"kind": "exposure_rule", "id": "e2_hold", "baseline_level": 2.0, "mediator": "B",
+   "comparison": "less_than", "threshold": 0.9, "then": {"action": "hold_zero"}}]}
+```
+
+A regime is a rule on a **declared mediator**, read on the interval's mediator value **after it is
+drawn** from its transition, so the rule sees the mediator the way a clinician would at the
+interval's visit. Two kinds:
+
+* `exposure_rule`: exposure is `baseline_level` unless `mediator <comparison> threshold`, when
+  `then` is `set_level` (a level) or `hold_zero`. The assigned exposure is what the hazard reads and
+  what the next interval's transition reads as `exposure_lag1`.
+* `dose_rule`: the interval's dose is `dose` (a constant `amount` or a baseline `covariate`) unless
+  the rule fires, when it is held (`hold`) or reduced (`reduce`, a `fraction` kept). The dose is
+  given at the interval's start through the fitted popPK plan at each subject's conditional mode,
+  and the exposure is the plan's own interval integral (`endpoint_window_integral`) of the
+  trajectory with every grid-interior dose and mediator series record replaced per draw, so
+  carryover from earlier intervals is kept. The dose takes the administration of the subject's first
+  observed dose inside the grid; a subject without one fails by name and stays in the denominator.
+
+A rule on a series that is not a declared mediator, a regime kind that does not match
+`interventions.kind`, a duplicate id, `levels` beside regimes, a reduce fraction outside `[0, 1)`
+or an undeclared dose covariate is refused by name. Contrasts, `InterventionResult` (`regime` in
+place of `level`), the grid sensitivity (`regime_acerc_shift`) and positivity (observed rows
+compared against the 2.5-97.5% range of the exposure assigned per draw, `assigned_exposure_range`)
+follow. Each grid reports per regime how often the rule fired per interval and the mean assigned
+exposure (`regimes`). The draw keys are unchanged, so a regime reuses a level's innovations. The
+identifying functional is named `g_formula_dynamic_regime_markov1_discrete_time`.
+
+## Competing events (issue #338)
+
+```json
+"competing_events": {"treatment": "cause_specific", "series": "D", "event_value": 1.0,
+  "order": "competing_first", "estimand": "total_effect", "hazard": { ... }}
+```
+
+A second declared series whose event ends follow-up, with its own cause-specific
+`bernoulli_logit` hazard on the hazard's features. `order` declares which event is decided first
+within an interval (`competing_first` or `primary_first`), and decides the rows each hazard is fit to:
+the hazard decided second is fit to the rows the first did not end. The estimand is declared:
+
+* `total_effect` (Young et al. 2020): the primary event's cumulative incidence with the competing
+  event in force. With the competing event first, per interval `CI_D += S r`, `CI_R += S (1 - r) q`,
+  `S *= (1 - r)(1 - q)`; `primary_first` is the mirror image.
+* `controlled_direct_effect`: the competing hazard set to zero, `1 - prod (1 - q)`.
+
+`IntervalRow.event` is typed (`None | Primary | Competing`); survival is what neither cause has taken,
+never `1 - risk`; `competing_cumulative_incidence` is reported per arm and interval beside the
+primary risk, and the table counts `competing_events`. A competing event under a doubly robust
+estimator or the joint route is refused by name. The functional is named
+`g_formula_cause_specific_markov1_discrete_time`, with the order and estimand in its formula.
+
+## Informative censoring (issue #338)
+
+```json
+"censoring": {"treatment": "informative_modelled", "note": "...",
+  "model": {"family": {"kind": "bernoulli_logit"}, ...},
+  "dropout_sensitivity": {"log_odds_shifts": [-2, -1, 0, 1, 2]}}
+```
+
+Dropout (follow-up ending before the horizon without an event) is modelled by a declared logistic
+model on the hazard's features: each at-risk row's probability of being the subject's last. The
+weights are stabilized, `prod_{j<k} (1 - pbar_j) / (1 - p_j)` with `pbar_j` the marginal dropout
+proportion of interval `j`, written into every row (`censoring_weight` in the person-interval
+table) and entering every nuisance fit through `NuisanceRow.weight`. The report states, in
+`WeightSummary.statement`, that the weights are estimated and then held: their estimation error is
+not in the nuisance fits' sandwich covariances; only the subject bootstrap carries it. A request
+declaring informative censoring on data with no dropout is refused by name.
+
+`dropout_sensitivity` is a tipping-point analysis for dropout that depends on the unobserved next
+interval: for each declared log-odds shift `delta`, the dropout probability of a row whose next
+interval holds the primary event is `expit(logit p + delta)` (a selection model), the weights are
+recomputed, every nuisance model refit and the g-formula rerun. The report gives the curve and the
+contrasts at every shift (`dropout_sensitivity`), never a point claim; zero is the declared model
+itself. Informative censoring under a doubly robust estimator or the joint route is refused by name.
+
+## Doubly robust estimators (issue #338)
+
+```json
+"estimator": {"kind": "longitudinal_tmle",
+  "regime": {"kind": "shift", "shifts": [{"id": "up", "delta": 0.3}]},
+  "exposure_model": {"family": {"kind": "normal", ...}, ...},
+  "outcome_model": {"family": {"kind": "quasi_binomial_logit"}, ...},
+  "propensity_floor": 0.01, "cross_fitting": {"folds": 3}}
+```
+
+`longitudinal_aipw` and `longitudinal_tmle` are separately named estimators over a **regular**
+estimand of a continuous exposure, with no mediator transition and no hazard model:
+
+* `binned` (`half_width`): each declared level `e` stands for the stochastic intervention that
+  draws every interval's exposure from its natural conditional law restricted to
+  `[e - h, e + h]`; the outcome regression is fit among the rows in the bin and may not read
+  `exposure` (refused by name).
+* `shift` (`shifts`): the modified treatment policy `a -> a + delta` (Díaz et al. 2023) in every
+  interval; the outcome regression must read `exposure` (refused by name otherwise), and its
+  prediction at the shifted exposure is the regime's outcome. A constant level of a continuous
+  exposure under these estimators is refused by name: it is an irregular estimand whose density
+  ratio is not defined.
+
+The exposure density `g(a | h)` is a `normal` family on the history (the hazard's features without
+`exposure`); the iterated outcome regressions `Q_k(h) = E[Q_{k+1} | H_k, A_k in regime]` are one
+`quasi_binomial_logit` fit per interval from the horizon back (constant where every target is 0 or
+1). The clever weight at `k` is the product of the density ratios through `k` (binned:
+`1{a in bin} / g(bin | h)`, the probability held at `propensity_floor`; shift: `g(a - delta | h) /
+g(a | h)`, held at `1 / floor`) and of the inverse marginal uncensored proportions through `k`
+(administrative censoring, declared non-informative). AIPW (Bang and Robins 2005) adds the weighted
+residuals to the plug-in; TMLE (van der Laan and Rubin 2006) fluctuates each `Q_k` on the logit scale
+by one weighted intercept found by Newton's method before it is regressed on. The curve is the
+estimate at every horizon `m = 1..n`. The influence curve gives a standard error and a Wald interval
+(`influence_curve`) beside the subject bootstrap's; the bootstrap wraps these estimators as it does
+the g-formula (its refit stages are `exposure_density` and `sequential_regressions`), and their
+coverage is the on-demand `just causal-er-followups-coverage-pilot` (`standard` after the pilot).
+With `cross_fitting`, subjects are dealt into
+`folds` keyed folds (`leave_subjects_out_folds`, stream `causal_er/cross_fitting/<grid>`) and every
+nuisance prediction for a subject comes from models fit without its fold. No Monte Carlo runs
+(`monte_carlo_approximation.estimator` is `none`), positivity is reported through the truncation
+count (`doubly_robust.truncations`), and the functional is named
+`regular_regime_sequential_regression_discrete_time`. The report never calls these g-formula
+estimates, nor the g-formula's theirs.
+
+## The joint-model route and continuous time (issue #338)
+
+```json
+"joint_model": {"intervention_model": "intervention.model.json", "exposure_covariate": "E",
+  "event_endpoint": "EVT", "assumptions": {
+    "exchangeability_given_latent_process_and_history": "...", "positivity": "...",
+    "consistency": "...", "non_informative_visit_process": "..."}}
+```
+
+Under the joint route, PK, biomarker and event are endpoints of **one package** (`MODEL`: continuous
+endpoints and a `time_to_event` endpoint, issue #387), fitted by an existing named population
+objective (`--fit`, `LaplaceContinuous` through `mantra fit`'s one fit; no new objective). The
+g-formula is simulation under each constant level: the fitted estimates are written by id into the
+declared **intervention package** (the same model with the exposure the biomarker and hazard read
+replaced by the covariate `exposure_covariate`; a target the fit does not hold is refused), the
+package is compiled, and per subject, draw and level the random effects are `L z` with `L` the
+fitted covariance's factor and `z` from `KeyedRng(seed, run_id, draw, subject,
+"causal_er/joint_latent/<grid>")`, the same `z` under every level. The event endpoint's hazard is
+integrated **along the solve** over each grid interval (`endpoint_window_integral` of the hazard
+output), and the cumulative risk is `1 - exp(-H)`; the grid only chooses where the risk is read. No
+discrete-time nuisance model is fit and no conditional mode is plugged in: the latent exposure
+follows from the drawn random effects through the fitted model. The estimator is named
+`JointModelGFormula`, the functional `g_formula_joint_model_continuous_time`, and the report carries
+a `continuous_time` statement (hazard, latent, assumptions, fitted objective).
+
+Refused by name: an event endpoint that is not `time_to_event` (no other likelihood kind is taken as
+the event), a package with an occasion level, declared mediators (the route reads none), a hazard
+or transition model, dynamic regimes, a doubly robust estimator, informative censoring and
+competing events under the route, and a request that declares the route without an intervention
+package.
+
+**Continuous-time identification.** The route's estimate is identified under the declared
+assumptions, none verified from the data: exchangeability of the exposure process with the
+potential event times given the subject's latent process and observed history (the random effects
+and the observed records carry every shared cause); positivity of every level under the natural
+exposure process; consistency (setting the exposure covariate to `e` is the intervention the hazard
+responds to); and a **non-informative visit process**: observations are taken on a schedule
+independent of the latent process. Irregular or informative visit processes are not modelled and
+are declared absent; they are refused by name where the grammar can see them (a visit-process model
+has no place in the request). The discrete-time g-formula on a grid of width `w` converges to the
+continuous-time estimate as `w -> 0` when the exposure is well measured
+(`validation/causal_er/followups`, the grid-refinement arm); with weak PK information the two-step
+plug-in is biased where the joint route is not (the weak-PK arm).
+
 ## Not provided
 
-Continuous-time identification, dynamic interventions, joint hierarchical fitting of PK, mediator
-and event with latent exposure, doubly robust estimators, informative censoring and competing
-events, and DAG-based identification are G3 follow-ons. Occasion- and group-level popPK fits are
-refused by name. [`validation/causal_er/`](../validation/causal_er/) is the evidence.
+DAG-based identification, visit-process models, left or interval censoring of the event, repeated
+events, and the joint route with mediators simulated from discrete transitions are not provided.
+Occasion- and group-level popPK fits are refused by name.
+[`validation/causal_er/`](../validation/causal_er/) and
+[`validation/causal_er/followups/`](../validation/causal_er/followups/) are the evidence.
 
 ## References
 
 - Braniff N. Causal exposure-response analysis: estimands, time-varying confounding, and the
   parametric g-formula. *CPT Pharmacometrics Syst Pharmacol* 2026;15(10):e70346.
   doi:10.1002/psp4.70346.
+- Bang H, Robins JM. Doubly robust estimation in missing data and causal inference models.
+  *Biometrics* 2005;61(4):962-973. doi:10.1111/j.1541-0420.2005.00377.x.
+- van der Laan MJ, Rubin D. Targeted maximum likelihood learning. *Int J Biostat* 2006;2(1):11.
+  doi:10.2202/1557-4679.1043.
+- Díaz I, Williams N, Hoffman KL, Schenck EJ. Nonparametric causal effects based on longitudinal
+  modified treatment policies. *J Am Stat Assoc* 2023;118(542):846-857.
+  doi:10.1080/01621459.2021.1955691.
+- Young JG, Stensrud MJ, Tchetgen Tchetgen EJ, Hernán MA. A causal framework for classical
+  statistical estimands in failure-time settings with competing events. *Stat Med*
+  2020;39(8):1199-1236. doi:10.1002/sim.8471.

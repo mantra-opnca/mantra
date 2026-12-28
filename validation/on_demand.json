@@ -210,6 +210,22 @@
    "class": "record",
    "external": "R with the gfoRmula, nlme and data.table packages"
   },
+  "causal-er-followups": {
+   "class": "record"
+  },
+  "causal-er-followups-smoke": {
+   "class": "core"
+  },
+  "causal-er-followups-coverage-pilot": {
+   "class": "record"
+  },
+  "causal-er-followups-coverage-standard": {
+   "class": "record"
+  },
+  "causal-er-lmtp": {
+   "class": "record",
+   "external": "R with the lmtp, SuperLearner, origami and nnls packages"
+  },
   "causal-er-smoke": {
    "class": "core"
   },

@@ -1,0 +1,124 @@
+"""Asserts what `validation/causal_er/followups/README.md` states (issue #338), from its reports.
+
+    uv run python3 validation/scripts/verify_causal_er_followups.py . --mode smoke|full
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import evidence_tier  # noqa: E402
+
+
+def check(condition, message):
+    if not condition:
+        raise SystemExit(f"verify_causal_er_followups: {message}")
+
+
+def bias(s):
+    return None if s is None or not s.get("n") else s["bias"]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", nargs="?", default=".")
+    evidence_tier.add_mode_argument(parser)
+    args = parser.parse_args()
+    layer = Path(args.root) / "validation/causal_er/followups"
+    summary = json.loads(evidence_tier.report_path(layer / "reports", "summary", args.mode).read_text())
+    full = args.mode == "full"
+    arms = summary["arms"]
+    tolerance = 3.0 if full else 10.0  # pp, on a mean over the tier's replicates
+
+    for name, d in summary["denominators"].items():
+        check(d["oracle_failed"] == 0, f"{name}: the independent estimator failed on {d['oracle_failed']} replicates")
+        check(d["with_failed_stage"] == 0, f"{name}: {d['with_failed_stage']} replicates had a failed stage: {d['failures'][:2]}")
+
+    if "dynamic" in arms:
+        dyn = arms["dynamic"]
+        for regime in ("e2_hold", "e2_step", "dose_hold", "dose_half"):
+            check(abs(bias(dyn[regime]["mantra"])) < tolerance, f"dynamic {regime}: MANTRA bias {bias(dyn[regime]['mantra']):.2f} pp")
+            check(dyn[regime]["fired_mean"] > 0.02, f"dynamic {regime}: the rule never fires")
+        for regime in ("e2_hold", "e2_step"):
+            check(abs(bias(dyn[regime]["mantra_minus_oracle"])) < (1.0 if full else 3.0),
+                  f"dynamic {regime}: MANTRA − oracle {bias(dyn[regime]['mantra_minus_oracle']):.2f} pp")
+        # The rule read before the draw misses the first interval's hold and lags every later one.
+        mutant = bias(dyn["e2_hold"]["mutant_rule_before_draw"])
+        check(abs(mutant) > 2 * abs(bias(dyn["e2_hold"]["oracle"])) and abs(mutant) > 1.0,
+              f"dynamic: the rule-before-draw mutant ({mutant:.2f} pp) is not detectable")
+
+    if "competing" in arms:
+        comp = arms["competing"]
+        for level in ("1.0", "2.0"):
+            r = comp[level]
+            for q in ("total_effect", "competing", "cde"):
+                check(abs(bias(r[q])) < tolerance, f"competing e={level} {q}: bias {bias(r[q]):.2f} pp")
+            check(abs(bias(r["mantra_minus_oracle"])) < (1.0 if full else 3.0), f"competing e={level}: MANTRA − oracle {bias(r['mantra_minus_oracle']):.2f} pp")
+            # A hazard blind to the competing event estimates the CDE, and read as the total effect it
+            # is wrong by the competing incidence.
+            check(bias(r["blind_as_total"]) > 5.0, f"competing e={level}: the blind hazard read as the total effect is only {bias(r['blind_as_total']):.2f} pp off")
+            check(abs(bias(r["blind_as_cde"])) < tolerance, f"competing e={level}: the blind hazard as the CDE: {bias(r['blind_as_cde']):.2f} pp")
+            check(bias(r["mutant_blind_as_total"]) > 5.0, "competing: the oracle's blind mutant is not detectable")
+
+    if "censoring" in arms:
+        cens = arms["censoring"]
+        for level in ("1.0", "2.0"):
+            mar = cens["mar"][level]
+            check(abs(bias(mar["weighted"])) < tolerance, f"censoring MAR e={level}: weighted bias {bias(mar['weighted']):.2f} pp")
+            check(abs(bias(mar["mantra_minus_oracle"])) < (1.0 if full else 3.0), f"censoring MAR e={level}: MANTRA − oracle {bias(mar['mantra_minus_oracle']):.2f} pp")
+        mnar = cens["mnar"]["2.0"]
+        shifts = sorted(mnar["tipping"], key=float)
+        values = [bias(mnar["tipping"][s]) for s in shifts]
+        check(min(values) < 0 < max(values) or mnar["range_brackets_truth"] > 0.5,
+              f"censoring MNAR: the tipping range {values} does not bracket the truth")
+        if full:
+            check(abs(bias(mnar["tipping"]["1.5"]) if "1.5" in mnar["tipping"] else min(values, key=abs)) < tolerance,
+                  "censoring MNAR: no declared shift recovers the truth")
+
+    if "doubly_robust" in arms:
+        dr = arms["doubly_robust"]
+        m = dr["mantra"]
+        for method in ("aipw_bin", "tmle_bin"):
+            for arm in ("1.0", "1.5"):
+                check(abs(bias(m[method][arm])) < tolerance, f"{method} e={arm}: bias {bias(m[method][arm]):.2f} pp")
+        for method in ("aipw_shift", "tmle_shift", "tmle_shift_crossfit"):
+            for arm in ("up", "down"):
+                check(abs(bias(m[method][arm])) < tolerance, f"{method} {arm}: bias {bias(m[method][arm]):.2f} pp")
+        for arm in ("1.0", "1.5"):
+            check(abs(bias(m["tmle_bin_misspecified"][arm])) < tolerance, f"tmle misspecified e={arm}: bias {bias(m['tmle_bin_misspecified'][arm]):.2f} pp")
+        o = dr["oracle"]
+        if full:
+            # The plug-in under the misspecified regression is biased; the targeted estimators are not.
+            worst_plugin = max(abs(bias(o["plugin_misspecified"][a])) for a in ("1.0", "1.5", "up", "down"))
+            worst_tmle = max(abs(bias(o["tmle_misspecified"][a])) for a in ("1.0", "1.5", "up", "down"))
+            check(worst_plugin > 2 * worst_tmle and worst_plugin > 3.0,
+                  f"doubly robust: the misspecified plug-in ({worst_plugin:.2f} pp) is not worse than TMLE ({worst_tmle:.2f} pp)")
+        for method, rows in dr["mantra_minus_oracle"].items():
+            for arm, s in rows.items():
+                check(abs(bias(s)) < (1.0 if full else 3.0), f"{method} {arm}: MANTRA − oracle {bias(s):.2f} pp")
+
+    if "joint" in arms:
+        j = arms["joint"]
+        weak, rich = j["weak"], j["rich"]
+        check(weak["joint_fit_converged"] == weak["replicates"], "joint: a joint fit did not converge")
+        for level in ("1.0", "2.0"):
+            check(abs(bias(weak[level]["mantra_minus_oracle"])) < (1.0 if full else 3.0),
+                  f"joint e={level}: MANTRA − oracle {bias(weak[level]['mantra_minus_oracle']):.2f} pp")
+            check(abs(bias(weak[level]["joint"])) < tolerance, f"joint e={level}: bias {bias(weak[level]['joint']):.2f} pp")
+        if full:
+            # Weak PK: the plug-in attenuates; the joint route does not. The latent matters.
+            check(abs(bias(weak["2.0"]["two_step"])) > 2 * abs(bias(weak["2.0"]["joint"])),
+                  f"joint: the two-step plug-in ({bias(weak['2.0']['two_step']):.2f} pp) is not worse than the joint route ({bias(weak['2.0']['joint']):.2f} pp)")
+            check(abs(bias(weak["2.0"]["mutant_typical_subject"])) > 1.0, "joint: the typical-subject mutant is not detectable")
+            # Rich PK: the discrete estimate approaches the truth as the grid refines.
+            for level in ("1.0", "2.0"):
+                w = [abs(bias(rich[level][f"two_step_w{k}"])) for k in ("1", "0.5", "0.25")]
+                check(w[2] < w[0], f"joint rich e={level}: the quarter grid ({w[2]:.2f}) is not closer than the unit grid ({w[0]:.2f})")
+    print(f"verify_causal_er_followups ({args.mode}): ok")
+
+
+if __name__ == "__main__":
+    main()

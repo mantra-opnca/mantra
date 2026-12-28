@@ -185,7 +185,7 @@ def simulate(scenario, n, rng, interventions=(None, *EXPOSURE_LEVELS), param=Non
 
             def natural_dose(mask):
                 m = int(mask.sum())
-                inter = rng.random(m) < pi[mask]
+                inter = rng.random(m) < pi[mask] if i > 0 else np.zeros(m, dtype=bool)
                 mult = np.exp(rng.normal(0.0, p["dose_lsd"], m)) if p["dose_lsd"] > 0 else np.ones(m)
                 return inter, np.where(inter, 0.0, dose[mask] * mult)
 
@@ -354,9 +354,9 @@ def truth_competing(pop):
         primary = np.cumsum(entering * (1.0 - r) * q, axis=1).mean(axis=0)
         competing = np.cumsum(entering * r, axis=1).mean(axis=0)
         out[arm_key(level)] = {
-            "total_effect": primary,
-            "competing": competing,
-            "controlled_direct_effect": (1.0 - np.cumprod(1.0 - q, axis=1)).mean(axis=0),
+            "total_effect": primary.tolist(),
+            "competing": competing.tolist(),
+            "controlled_direct_effect": (1.0 - np.cumprod(1.0 - q, axis=1)).mean(axis=0).tolist(),
         }
     return out
 
