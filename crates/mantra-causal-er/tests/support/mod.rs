@@ -74,6 +74,7 @@ impl Study {
             population: &self.population,
             policy,
             events_fingerprint: "fixture".into(),
+            intervention_model: None,
         }
     }
 }

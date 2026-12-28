@@ -6,6 +6,13 @@ dose, PK, outcome. Nothing here calls MANTRA: the truth this process produces is
 risk computed from the process's own hazards, and the observed data it writes are what MANTRA is
 then asked to analyse.
 
+Issue #338 extends the process, each extension off by default so the paper's scenarios are
+unchanged: dynamic regimes (an exposure rule or a dose rule on the drawn biomarker), a modified
+treatment policy (the natural exposure shifted) and a binned stochastic intervention (the natural
+exposure drawn within a bin by rejection), a per-interval log-normal dose multiplier (`dose_lsd`, so
+the exposure has a continuous conditional law), and a competing event drawn first within each
+interval from its own logistic hazard (`comp_0`, `comp_b`).
+
 Two deliberate deviations from the paper's code, both stated in the study README:
 
 * Concentrations are generated at the observation times the fit reads (`t_i + k / 2.001`, the
@@ -21,6 +28,9 @@ import numpy as np
 
 # Parameters of SI Tables S1-S4, and the derived PK targets of `run_dose.R` / `run_pk.R`.
 COMMON = {
+    "dose_lsd": 0.0,
+    "comp_0": None,
+    "comp_b": 0.0,
     "hl_targ": 1.0,
     "cl_targ": 10.0,
     "ss_hl": 4.0,
@@ -98,13 +108,42 @@ class Population:
     exposure: list = field(default_factory=list)
     hazard: list = field(default_factory=list)
     event: list = field(default_factory=list)
+    # Issue #338: the competing event's hazard and indicator (empty arrays without one), and per
+    # binned arm the subject-intervals whose rejection sampling found no draw in the bin.
+    competing_hazard: list = field(default_factory=list)
+    competing: list = field(default_factory=list)
+    bin_misses: list = field(default_factory=list)
     # Natural course only: true concentrations at the observation offsets and their observations.
     concentration_true: np.ndarray = None
     concentration_observed: np.ndarray = None
 
 
-def simulate(scenario, n, rng, interventions=(None, *EXPOSURE_LEVELS), param=None):
-    """Simulates `n` subjects under every arm of `interventions` from shared baseline draws."""
+def arm_kind(level):
+    """`None` (natural course), a constant level, or a regime dictionary's `kind`."""
+    if level is None:
+        return "natural"
+    if isinstance(level, dict):
+        return level["kind"]
+    return "constant"
+
+
+def fires(regime, b):
+    if regime["comparison"] == "lt":
+        return b < regime["threshold"]
+    return b > regime["threshold"]
+
+
+def simulate(scenario, n, rng, interventions=(None, *EXPOSURE_LEVELS), param=None, bin_tries=200):
+    """Simulates `n` subjects under every arm of `interventions` from shared baseline draws.
+
+    An arm is `None` (the natural course), a constant exposure level, or a regime dictionary:
+    `{"kind": "exposure_rule", "baseline": e, "threshold": c, "comparison": "lt"|"gt", "then": e'}`
+    sets the interval's exposure after the biomarker is drawn; `{"kind": "dose_rule", "threshold",
+    "comparison", "then": "hold" | fraction}` replaces the natural interruption by the rule on the
+    assigned dose and runs the PK; `{"kind": "shift", "delta": d}` runs the natural mechanism and
+    shifts the exposure the biomarker and hazard read; `{"kind": "bin", "level": e, "half_width":
+    h}` draws the natural mechanism by rejection until the exposure lies in `[e - h, e + h]`.
+    """
     p = dict(SCENARIOS[scenario]) if param is None else dict(param)
     d = derived(p)
     b0_med = np.exp(p["b0_lmu"])
@@ -123,7 +162,11 @@ def simulate(scenario, n, rng, interventions=(None, *EXPOSURE_LEVELS), param=Non
         exposure = np.empty((n, N_INTERVALS))
         hazard = np.empty((n, N_INTERVALS))
         event = np.zeros((n, N_INTERVALS), dtype=bool)
-        if level is None:
+        kind = arm_kind(level)
+        competing_hazard = np.empty((n, N_INTERVALS))
+        competing = np.zeros((n, N_INTERVALS), dtype=bool)
+        misses = np.zeros((n, N_INTERVALS), dtype=bool)
+        if kind == "natural":
             c_true = np.empty((n, N_INTERVALS, offsets.size))
             c_obs = np.empty((n, N_INTERVALS, offsets.size))
         residual = np.zeros(n)
@@ -135,22 +178,78 @@ def simulate(scenario, n, rng, interventions=(None, *EXPOSURE_LEVELS), param=Non
                 setpoint = b0 / (1.0 + exposure[:, i - 1] / p["ie50"])
                 mu = setpoint - (setpoint - b[:, i - 1]) * np.exp(-p["kb"])
                 b[:, i] = np.maximum(rng.normal(mu, p["b_sd"] * mu), BIOMARKER_FLOOR)
-            # Dose interruption: none at interval 1.
+            # The natural dose mechanism: interruption (none at interval 1) and the dose multiplier.
+            pi = np.zeros(n)
             if i > 0:
                 pi = 1.0 / (1.0 + np.exp(-(p["gamma_0"] + p["gamma_b"] * (b0_med - b[:, i]))))
-                interrupted[:, i] = rng.random(n) < pi
-            given[:, i] = np.where(interrupted[:, i], 0.0, dose)
-            # PK: one-compartment IV bolus at the interval start, clearance constant in the interval.
+
+            def natural_dose(mask):
+                m = int(mask.sum())
+                inter = rng.random(m) < pi[mask]
+                mult = np.exp(rng.normal(0.0, p["dose_lsd"], m)) if p["dose_lsd"] > 0 else np.ones(m)
+                return inter, np.where(inter, 0.0, dose[mask] * mult)
+
             clearance[:, i] = cl0 * 2.0 ** (-(b0_med - b[:, i]) * p["phi_b"])
             k = clearance[:, i] / v0
-            c_start = residual + given[:, i] / v0
-            if level is None:
-                c_true[:, i, :] = c_start[:, None] * np.exp(-k[:, None] * offsets[None, :])
-                c_obs[:, i, :] = rng.normal(c_true[:, i, :], p["c_sd"] * c_true[:, i, :])
-                exposure[:, i] = c_start * v0 / clearance[:, i] * (1.0 - np.exp(-k))
-            else:
+
+            def pk(given_i):
+                c_start = residual + given_i / v0
+                return c_start, c_start * v0 / clearance[:, i] * (1.0 - np.exp(-k))
+
+            if kind == "constant":
+                interrupted[:, i], given[:, i] = natural_dose(np.ones(n, dtype=bool))
+                c_start, _ = pk(given[:, i])
                 exposure[:, i] = level
+            elif kind == "exposure_rule":
+                interrupted[:, i], given[:, i] = natural_dose(np.ones(n, dtype=bool))
+                c_start, _ = pk(given[:, i])
+                exposure[:, i] = np.where(fires(level, b[:, i]), level["then"], level["baseline"])
+            elif kind == "dose_rule":
+                fired = fires(level, b[:, i])
+                amount = 0.0 if level["then"] == "hold" else dose * float(level["then"])
+                interrupted[:, i] = fired
+                given[:, i] = np.where(fired, amount, dose)
+                c_start, exposure[:, i] = pk(given[:, i])
+            elif kind == "bin":
+                lower, upper = level["level"] - level["half_width"], level["level"] + level["half_width"]
+                pending = np.ones(n, dtype=bool)
+                inter_i = np.zeros(n, dtype=bool)
+                given_i = np.zeros(n)
+                for _ in range(bin_tries):
+                    if not pending.any():
+                        break
+                    inter, g = natural_dose(pending)
+                    trial_given = given_i.copy()
+                    trial_given[pending] = g
+                    _, e_trial = pk(trial_given)
+                    accept = pending & (e_trial >= lower) & (e_trial <= upper)
+                    inter_i[accept] = inter[accept[pending]]
+                    given_i[accept] = trial_given[accept]
+                    pending &= ~accept
+                # A subject-interval with no accepted draw keeps its last proposal: a positivity
+                # failure of the bin, counted.
+                if pending.any():
+                    misses[pending, i] = True
+                    inter, g = natural_dose(pending)
+                    inter_i[pending] = inter
+                    given_i[pending] = g
+                interrupted[:, i], given[:, i] = inter_i, given_i
+                c_start, exposure[:, i] = pk(given[:, i])
+            else:  # natural course and the shift
+                interrupted[:, i], given[:, i] = natural_dose(np.ones(n, dtype=bool))
+                c_start, exposure[:, i] = pk(given[:, i])
+                if kind == "natural":
+                    c_true[:, i, :] = c_start[:, None] * np.exp(-k[:, None] * offsets[None, :])
+                    c_obs[:, i, :] = rng.normal(c_true[:, i, :], p["c_sd"] * c_true[:, i, :])
+                elif kind == "shift":
+                    exposure[:, i] = exposure[:, i] + level["delta"]
             residual = c_start * np.exp(-k)
+            # The competing event (issue #338), decided first within the interval.
+            if p["comp_0"] is not None:
+                competing_hazard[:, i] = 1.0 / (
+                    1.0 + np.exp(-(p["comp_0"] + p["comp_b"] * (b0_med - b[:, i])))
+                )
+                competing[:, i] = rng.random(n) < competing_hazard[:, i]
             # Outcome (P_R).
             hazard[:, i] = 1.0 / (
                 1.0
@@ -162,7 +261,7 @@ def simulate(scenario, n, rng, interventions=(None, *EXPOSURE_LEVELS), param=Non
                     )
                 )
             )
-            event[:, i] = rng.random(n) < hazard[:, i]
+            event[:, i] = (rng.random(n) < hazard[:, i]) & ~competing[:, i]
         pop.biomarker.append(b)
         pop.interrupted.append(interrupted)
         pop.given.append(given)
@@ -170,7 +269,10 @@ def simulate(scenario, n, rng, interventions=(None, *EXPOSURE_LEVELS), param=Non
         pop.exposure.append(exposure)
         pop.hazard.append(hazard)
         pop.event.append(event)
-        if level is None:
+        pop.competing_hazard.append(competing_hazard if p["comp_0"] is not None else np.zeros((n, 0)))
+        pop.competing.append(competing)
+        pop.bin_misses.append(misses)
+        if kind == "natural":
             pop.concentration_true = c_true
             pop.concentration_observed = c_obs
     return pop
@@ -192,6 +294,9 @@ def subset(pop, index):
         exposure=pick(pop.exposure),
         hazard=pick(pop.hazard),
         event=pick(pop.event),
+        competing_hazard=pick(pop.competing_hazard),
+        competing=pick(pop.competing),
+        bin_misses=pick(pop.bin_misses),
         concentration_true=pop.concentration_true[index],
         concentration_observed=pop.concentration_observed[index],
     )
@@ -208,10 +313,16 @@ def sample_trial(pop, n, rng):
 
 
 def followed(pop):
-    """Per subject, the number of natural-course intervals observed: censored at the first event."""
-    event = pop.event[0]
-    first = np.where(event.any(axis=1), event.argmax(axis=1) + 1, N_INTERVALS)
+    """Per subject, the number of natural-course intervals observed: censored at the first event
+    (of either cause)."""
+    ended = pop.event[0] | pop.competing[0]
+    first = np.where(ended.any(axis=1), ended.argmax(axis=1) + 1, N_INTERVALS)
     return first
+
+
+def arm_key(level):
+    """The report's name of an arm: the level, or the regime's id."""
+    return level["id"] if isinstance(level, dict) else level
 
 
 def truth(pop):
@@ -225,7 +336,28 @@ def truth(pop):
         if level is None:
             continue
         survival = np.cumprod(1.0 - pop.hazard[arm], axis=1)
-        out[level] = (1.0 - survival).mean(axis=0)
+        out[arm_key(level)] = (1.0 - survival).mean(axis=0)
+    return out
+
+
+def truth_competing(pop):
+    """Per arm: the primary event's cumulative incidence by interval with the competing event
+    decided first in each interval (the total effect), the competing event's incidence, and the
+    controlled direct effect (the competing hazard set to zero, which is `truth`)."""
+    out = {}
+    for arm, level in enumerate(pop.interventions):
+        if level is None or pop.competing_hazard[arm].shape[1] == 0:
+            continue
+        q, r = pop.hazard[arm], pop.competing_hazard[arm]
+        stay = (1.0 - r) * (1.0 - q)
+        entering = np.concatenate([np.ones((q.shape[0], 1)), np.cumprod(stay, axis=1)[:, :-1]], axis=1)
+        primary = np.cumsum(entering * (1.0 - r) * q, axis=1).mean(axis=0)
+        competing = np.cumsum(entering * r, axis=1).mean(axis=0)
+        out[arm_key(level)] = {
+            "total_effect": primary,
+            "competing": competing,
+            "controlled_direct_effect": (1.0 - np.cumprod(1.0 - q, axis=1)).mean(axis=0),
+        }
     return out
 
 
@@ -234,7 +366,7 @@ def subject_ids(n):
 
 
 def events_document(pop, observations=(0, 1, 2), missing_biomarker=None, follow=None,
-                    events=True):
+                    events=True, competing_series="D"):
     """The observed natural course as a `mantra.events/v1alpha5` document.
 
     Per observed interval `i` (starting at `t = i - 1`): a dose record unless interrupted, the
@@ -243,8 +375,10 @@ def events_document(pop, observations=(0, 1, 2), missing_biomarker=None, follow=
     baseline biomarker `B0` and assigned dose `ARM` as covariates. Records after a subject's first
     event are not written. `missing_biomarker[j, i]` drops a biomarker record, `follow[j]` ends a
     subject's follow-up earlier (administrative censoring), and `events=False` writes every event
-    indicator as 0 (a data set the hazard cannot be fit to).
+    indicator as 0 (a data set the hazard cannot be fit to). With a competing event in the process
+    its indicator is written as the series `competing_series` beside `R` (issue #338).
     """
+    has_competing = pop.competing_hazard[0].shape[1] > 0
     n = pop.b0.size
     n_obs = followed(pop) if follow is None else np.minimum(followed(pop), follow)
     records = []
@@ -277,6 +411,9 @@ def events_document(pop, observations=(0, 1, 2), missing_biomarker=None, follow=
                      "series": "B", "value": float(pop.biomarker[0][j, i])})
             add({"subject": sid, "time": t, "ordered": True, "kind": "series_event",
                  "series": "R", "value": float(pop.event[0][j, i]) if events else 0.0})
+            if has_competing:
+                add({"subject": sid, "time": t, "ordered": True, "kind": "series_event",
+                     "series": competing_series, "value": float(pop.competing[0][j, i])})
             if not pop.interrupted[0][j, i]:
                 add({"subject": sid, "time": t, "ordered": True, "kind": "dose",
                      "administration": "iv", "amount": float(pop.given[0][j, i])})
@@ -285,15 +422,20 @@ def events_document(pop, observations=(0, 1, 2), missing_biomarker=None, follow=
                 add({"subject": sid, "time": t + offset, "ordered": k == 0,
                      "kind": "observation",
                      "value": float(pop.concentration_observed[j, i, k])})
+    series = [
+        {"id": "B", "value": {"type": "numeric", "unit": "1", "lower": 0.0},
+         "missingness": {"policy": "forbidden"}},
+        {"id": "R", "value": {"type": "numeric", "unit": "1", "lower": 0.0, "upper": 1.0},
+         "missingness": {"policy": "forbidden"}},
+    ]
+    if has_competing:
+        series.append({"id": competing_series,
+                       "value": {"type": "numeric", "unit": "1", "lower": 0.0, "upper": 1.0},
+                       "missingness": {"policy": "forbidden"}})
     return {
         "schema_version": "mantra.events/v1alpha5",
         "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
-        "series": [
-            {"id": "B", "value": {"type": "numeric", "unit": "1", "lower": 0.0},
-             "missingness": {"policy": "forbidden"}},
-            {"id": "R", "value": {"type": "numeric", "unit": "1", "lower": 0.0, "upper": 1.0},
-             "missingness": {"policy": "forbidden"}},
-        ],
+        "series": series,
         "covariates": [
             {"id": "B0", "value": {"type": "numeric", "unit": "1", "lower": 0.0},
              "missingness": {"policy": "forbidden"}},

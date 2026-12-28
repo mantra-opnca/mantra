@@ -7,7 +7,7 @@
 //! denominator of the stage it happened in.
 
 use crate::nuisance::fit::FitMetric;
-use crate::request::{CausalErRequest, IdentificationDeclarations};
+use crate::request::{Arm, CausalErRequest, IdentificationDeclarations};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -15,10 +15,23 @@ use std::collections::BTreeMap;
 /// The schema of a [`CausalErReport`].
 pub const CAUSAL_ER_REPORT_SCHEMA: &str = "mantra.causal-er-report/v1alpha1";
 
-/// The name of the identifying functional.
+/// The name of the identifying functional under constant static interventions.
 pub const FUNCTIONAL_NAME: &str = "parametric_g_formula_constant_static_cumulative_risk";
+/// The identifying functional under a dynamic regime (issue #338).
+pub const DYNAMIC_FUNCTIONAL_NAME: &str = "parametric_g_formula_dynamic_regime_cumulative_risk";
+/// The identifying functional under a competing event (issue #338).
+pub const COMPETING_FUNCTIONAL_NAME: &str =
+    "parametric_g_formula_cause_specific_cumulative_incidence";
+/// The identifying functional of the doubly robust estimators (issue #338).
+pub const REGULAR_REGIME_FUNCTIONAL_NAME: &str = "regular_regime_cumulative_risk";
+/// The identifying functional of the joint-model route (issue #338).
+pub const JOINT_FUNCTIONAL_NAME: &str = "joint_model_g_formula_continuous_time_cumulative_risk";
 /// The name of the Monte Carlo estimator.
 pub const ESTIMATOR_NAME: &str = "mediator_history_monte_carlo_analytic_survival";
+/// The Monte Carlo estimator of the joint route.
+pub const JOINT_ESTIMATOR_NAME: &str = "latent_effect_monte_carlo_integrated_hazard";
+/// The doubly robust estimators integrate nothing by Monte Carlo.
+pub const NO_MONTE_CARLO: &str = "none: a sequential-regression estimator";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -27,9 +40,15 @@ pub struct CausalErReport {
     pub request_digest: String,
     pub request: CausalErRequest,
     pub provenance: Provenance,
+    /// The estimator by name: `ParametricGFormula`, `LongitudinalAipw`, `LongitudinalTmle` or
+    /// `JointModelGFormula`. A result of one is never an estimate of another.
+    pub estimator: String,
     pub identifying_functional: IdentifyingFunctional,
     pub monte_carlo_approximation: MonteCarloApproximation,
     pub statistical_uncertainty: StatisticalUncertainty,
+    /// The joint route's continuous-time statement (issue #338).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub continuous_time: Option<ContinuousTimeStatement>,
     /// One analysis per declared grid; the first is the primary.
     pub grids: Vec<GridAnalysis>,
     /// How the curve and contrasts move across the declared grids (empty for one grid).
@@ -45,8 +64,26 @@ pub struct Provenance {
     pub source_model_hash: String,
     pub fitted_model_hash: String,
     pub events_fingerprint: String,
+    /// The joint route's intervention package hash (issue #338).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub intervention_model_hash: Option<String>,
     pub threads: usize,
     pub reduction: String,
+}
+
+/// What the joint route states about continuous time (issue #338).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ContinuousTimeStatement {
+    /// The hazard is integrated along the solve; the grid only chooses where the cumulative risk
+    /// is read.
+    pub hazard: String,
+    /// The latent exposure: the random effects drawn from the fitted covariance per draw.
+    pub latent: String,
+    /// The declared assumptions, verbatim.
+    pub assumptions: crate::request::ContinuousTimeDeclarations,
+    /// Which joint objective fitted the package.
+    pub fitted_objective: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -154,9 +191,94 @@ pub struct GridAnalysis {
     pub curve: Vec<InterventionResult>,
     pub contrasts: Vec<ContrastResult>,
     pub positivity: Vec<PositivityLevel>,
+    /// Per dynamic regime (issue #338): how often its rule fired and the exposures it assigned.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub regimes: Vec<RegimeSummary>,
+    /// The declared dropout tipping-point sensitivity (issue #338): the curve and contrasts at
+    /// every declared log-odds shift; never a point claim.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dropout_sensitivity: Vec<DropoutSensitivityResult>,
+    /// What a doubly robust estimator reports of itself (issue #338).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doubly_robust: Option<DoublyRobustReport>,
     /// The person-interval table, when the request asks for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rows: Option<Vec<PersonIntervalRow>>,
+}
+
+/// A dynamic regime over the simulated draws.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RegimeSummary {
+    pub regime: String,
+    /// Per interval, the fraction of simulated subject-draws at risk whose rule fired.
+    pub rule_fired: Vec<f64>,
+    /// Per interval, the mean assigned exposure over the simulated subject-draws.
+    pub mean_assigned_exposure: Vec<f64>,
+    /// Dose rule: subject-draw exposure integrals that failed, out of those attempted.
+    pub exposure_integrals: StageCount,
+}
+
+/// The analysis at one dropout log-odds shift.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DropoutSensitivityResult {
+    pub log_odds_shift: f64,
+    /// Per arm, `psi` at the horizon.
+    pub acerc: Vec<(Arm, f64)>,
+    pub contrasts: Vec<ContrastShift>,
+    /// The censoring weights at this shift.
+    pub weights: WeightSummary,
+}
+
+/// Inverse-probability-of-censoring weights over the rows every model is fit to.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WeightSummary {
+    pub stabilized: bool,
+    pub min: f64,
+    pub max: f64,
+    pub mean: f64,
+    /// Always: the weights' own estimation error is not in the sandwich covariances.
+    pub statement: String,
+}
+
+/// A doubly robust estimator's own record.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DoublyRobustReport {
+    pub estimator: String,
+    /// The regular regime, in words.
+    pub regime: String,
+    pub propensity_floor: f64,
+    /// Regime probabilities or density ratios held at the floor, out of those formed.
+    pub truncations: StageCount,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cross_fitting_folds: Option<usize>,
+    /// TMLE: per arm and interval (from the horizon back), the fluctuation found; empty for AIPW.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fluctuations: Vec<Fluctuation>,
+    /// The administrative censoring treatment: the marginal uncensored proportion per interval.
+    pub uncensored_proportion: Vec<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Fluctuation {
+    pub arm: Arm,
+    pub interval: usize,
+    pub epsilon: f64,
+    pub converged: bool,
+}
+
+/// An influence-curve standard error and its Wald interval.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct InfluenceCurveSummary {
+    pub standard_error: f64,
+    pub lower: f64,
+    pub upper: f64,
+    pub level: f64,
 }
 
 /// One followed interval of one subject, as the models read it.
@@ -168,6 +290,12 @@ pub struct PersonIntervalRow {
     pub start: f64,
     pub end: f64,
     pub event: bool,
+    /// The competing event ended follow-up in this interval (issue #338).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub competing_event: bool,
+    /// The row's inverse-probability-of-censoring weight, under informative censoring.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub censoring_weight: Option<f64>,
     /// The interval exposure; absent where it failed (`exposure_failure` says why).
     pub exposure: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -175,6 +303,10 @@ pub struct PersonIntervalRow {
     /// Per mediator, its value (`null`: missing).
     pub mediators: BTreeMap<String, Option<f64>>,
     pub baseline: BTreeMap<String, f64>,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -185,8 +317,14 @@ pub struct TableSummary {
     pub analysed_subjects: usize,
     pub rows: usize,
     pub events: usize,
+    /// Subjects whose follow-up ended by the competing event (issue #338).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub competing_events: usize,
     /// Subjects whose follow-up ended before the horizon without an event.
     pub censored_subjects: usize,
+    /// The inverse-probability-of-censoring weights, under informative censoring.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub censoring_weights: Option<WeightSummary>,
     /// Interval exposures: requested, computed and failed.
     pub exposure_imputation: StageCount,
     /// Subjects whose conditional mode search stopped short (their exposure is still computed).
@@ -234,13 +372,24 @@ pub enum NuisanceCovariance {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct InterventionResult {
-    pub level: f64,
+    /// The constant level, for a constant static intervention.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<f64>,
+    /// The regime or shift id, for every other arm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regime: Option<String>,
     /// The interventional curve's discrete-time hazard by interval, `(S_{k-1} - S_k) / S_{k-1}`
-    /// of the averaged survival (not an average of the draws' conditional hazards).
+    /// of the averaged event-free survival (not an average of the draws' conditional hazards).
     pub hazard: Vec<f64>,
-    /// `psi_k(e)`: the cumulative risk by the end of interval `k`.
+    /// `psi_k(e)`: the cumulative risk (under a competing event, the primary event's cumulative
+    /// incidence) by the end of interval `k`.
     pub cumulative_risk: Vec<f64>,
+    /// Event-free survival: `1 - cumulative_risk` without a competing event, and under one with
+    /// the competing event's incidence taken out too.
     pub survival: Vec<f64>,
+    /// The competing event's cumulative incidence by interval (issue #338; `total_effect` only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub competing_cumulative_incidence: Option<Vec<f64>>,
     /// `psi(e)` at the horizon.
     pub acerc: f64,
     /// The Monte Carlo standard error of `acerc`, conditional on the fitted nuisances and the
@@ -252,19 +401,34 @@ pub struct InterventionResult {
     /// Pointwise bands of the cumulative risk by interval, when requested.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cumulative_risk_band: Option<Vec<UncertaintyInterval>>,
+    /// A doubly robust estimator's influence-curve standard error, beside the bootstrap's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub influence_curve: Option<InfluenceCurveSummary>,
+}
+
+impl InterventionResult {
+    pub fn arm(&self) -> Arm {
+        match (&self.level, &self.regime) {
+            (Some(level), _) => Arm::Level(*level),
+            (None, Some(regime)) => Arm::Regime(regime.clone()),
+            (None, None) => Arm::Regime(String::new()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ContrastResult {
-    pub from: f64,
-    pub to: f64,
+    pub from: Arm,
+    pub to: Arm,
     /// `psi(to) - psi(from)`.
     pub risk_difference: f64,
     /// From the paired per-subject differences (common random numbers).
     pub mc_standard_error: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interval: Option<UncertaintyInterval>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub influence_curve: Option<InfluenceCurveSummary>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -281,7 +445,10 @@ pub struct UncertaintyInterval {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PositivityLevel {
-    pub level: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regime: Option<String>,
     /// The worst verdict over the intervals.
     pub verdict: SupportVerdict,
     /// How many intervals reach each verdict: early intervals, while exposure is still
@@ -300,6 +467,10 @@ pub struct PositivityInterval {
     pub rows_within_bandwidth: usize,
     /// The observed exposure range among at-risk rows.
     pub observed_exposure_range: (f64, f64),
+    /// A dynamic regime: the 2.5% and 97.5% quantiles of the exposure it assigned in the interval
+    /// over the simulated subject-draws; the support is checked against those (issue #338).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assigned_exposure_range: Option<(f64, f64)>,
     /// Per quantile stratum of the first mediator as the g-formula simulates it under the level:
     /// the stratum's bounds and the observed at-risk rows in it within the bandwidth.
     pub strata: Vec<SupportStratum>,
@@ -334,16 +505,19 @@ pub enum SupportVerdict {
 pub struct GridSensitivity {
     pub grid: String,
     pub horizon: f64,
-    /// `psi(e)` on this grid minus on the primary grid, per level.
+    /// `psi(e)` on this grid minus on the primary grid, per constant level.
     pub acerc_shift: Vec<(f64, f64)>,
+    /// The same per regime or shift arm (issue #338).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub regime_acerc_shift: Vec<(String, f64)>,
     pub contrast_shift: Vec<ContrastShift>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ContrastShift {
-    pub from: f64,
-    pub to: f64,
+    pub from: Arm,
+    pub to: Arm,
     pub shift: f64,
 }
 
