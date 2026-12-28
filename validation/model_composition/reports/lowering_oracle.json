@@ -1183,6 +1183,31 @@
         "central"
       ],
       "concentration_output": "central_concentration",
+      "fixture": "validation/causal_er/fixtures/followups.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 274.31887491539436,
+        "generic_ode": 274.318874915394,
+        "relative_gap": 1.2387836223348515e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 1.6999988766880996e-15,
+        "gradient": 1.734043775554215e-15,
+        "hessian": 2.26759439292336e-15,
+        "prediction": 3.0358872935763845e-16
+      },
+      "smallest_prediction_at_modes": 0.00900532430051008,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/causal_er/fixtures/pk.model.json",
       "kind": "one_compartment_linear",
       "reason": "validation error: unresolved fixed parameter or covariate B",

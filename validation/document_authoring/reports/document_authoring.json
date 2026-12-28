@@ -1622,8 +1622,8 @@
           "generate-events --resample-from",
           "* --grouping-events"
         ],
-        "fields": 122,
-        "described_fields": 79
+        "fields": 124,
+        "described_fields": 81
       },
       {
         "key": "data-binding",
@@ -1643,8 +1643,8 @@
           "bind-data --binding",
           "project add-data --binding"
         ],
-        "fields": 156,
-        "described_fields": 156
+        "fields": 159,
+        "described_fields": 159
       },
       {
         "key": "data-binding-report",
@@ -1676,8 +1676,8 @@
         "consumers": [
           "bind-data --adppk-request"
         ],
-        "fields": 252,
-        "described_fields": 225
+        "fields": 254,
+        "described_fields": 227
       },
       {
         "key": "adppk-import-report",
@@ -1689,8 +1689,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 250,
-        "described_fields": 213
+        "fields": 253,
+        "described_fields": 216
       },
       {
         "key": "identifiability-request",
@@ -1988,7 +1988,8 @@
           "qsp abc --measurements",
           "qsp posterior --measurements",
           "qsp pareto --measurements",
-          "exchange omex-export --measurements"
+          "exchange omex-export --measurements",
+          "pbpk calibrate --measurements"
         ],
         "fields": 37,
         "described_fields": 27
@@ -2117,6 +2118,195 @@
         "consumers": [],
         "fields": 32,
         "described_fields": 10
+      },
+      {
+        "key": "pbpk-system",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "pbpk compile --system",
+          "pbpk audit --system",
+          "pbpk trial --system",
+          "pbpk population --system",
+          "pbpk calibrate --system",
+          "pbpk credibility --system"
+        ],
+        "fields": 58,
+        "described_fields": 38
+      },
+      {
+        "key": "pbpk-compound",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "pbpk compile --compounds",
+          "pbpk audit --compounds",
+          "pbpk trial --compounds",
+          "pbpk population --compounds",
+          "pbpk calibrate --compounds",
+          "pbpk credibility --compounds"
+        ],
+        "fields": 110,
+        "described_fields": 73
+      },
+      {
+        "key": "pbpk-model",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "pbpk compile --model",
+          "pbpk audit --model",
+          "pbpk trial --model",
+          "pbpk population --model",
+          "pbpk calibrate --model",
+          "pbpk credibility --model"
+        ],
+        "fields": 55,
+        "described_fields": 39
+      },
+      {
+        "key": "pbpk-protocol",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "pbpk audit --protocol",
+          "pbpk trial --protocol",
+          "pbpk population --protocol",
+          "pbpk calibrate --protocol",
+          "pbpk credibility --protocol"
+        ],
+        "fields": 42,
+        "described_fields": 24
+      },
+      {
+        "key": "pbpk-population",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "pbpk population --population"
+        ],
+        "fields": 325,
+        "described_fields": 138
+      },
+      {
+        "key": "pbpk-analysis-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "pbpk calibrate --request"
+        ],
+        "fields": 16,
+        "described_fields": 11
+      },
+      {
+        "key": "pbpk-credibility-plan",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "pbpk credibility --plan"
+        ],
+        "fields": 36,
+        "described_fields": 15
+      },
+      {
+        "key": "pbpk-credibility-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 28,
+        "described_fields": 8
+      },
+      {
+        "key": "pbpk-population-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 28,
+        "described_fields": 8
+      },
+      {
+        "key": "pbpk-trial-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 69,
+        "described_fields": 4
+      },
+      {
+        "key": "pbpk-audit",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 37,
+        "described_fields": 9
+      },
+      {
+        "key": "pbpk-certificate",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 34,
+        "described_fields": 9
       },
       {
         "key": "qsp-surrogate-cohort-request",
@@ -2486,8 +2676,8 @@
         "consumers": [
           "causal-er --request"
         ],
-        "fields": 383,
-        "described_fields": 179
+        "fields": 481,
+        "described_fields": 235
       },
       {
         "key": "causal-er-report",
@@ -2499,8 +2689,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 579,
-        "described_fields": 256
+        "fields": 748,
+        "described_fields": 351
       },
       {
         "key": "postre-request",
@@ -3410,8 +3600,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 1270,
-        "described_fields": 713
+        "fields": 1272,
+        "described_fields": 715
       },
       {
         "key": "design-comparison-certificate",
@@ -4911,8 +5101,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 3308,
-        "described_fields": 1854
+        "fields": 3415,
+        "described_fields": 1908
       },
       {
         "key": "fit-stage-request",
@@ -4993,8 +5183,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 3257,
-        "described_fields": 1827
+        "fields": 3364,
+        "described_fields": 1881
       },
       {
         "key": "first-order-evaluation",
@@ -5295,79 +5485,79 @@
       {
         "keyword": "$defs",
         "supported": true,
-        "nodes": 259,
-        "entries": 259
+        "nodes": 271,
+        "entries": 271
       },
       {
         "keyword": "$id",
         "supported": true,
-        "nodes": 265,
-        "entries": 265
+        "nodes": 277,
+        "entries": 277
       },
       {
         "keyword": "$ref",
         "supported": true,
-        "nodes": 14063,
-        "entries": 259
+        "nodes": 14423,
+        "entries": 271
       },
       {
         "keyword": "$schema",
         "supported": true,
-        "nodes": 265,
-        "entries": 265
+        "nodes": 277,
+        "entries": 277
       },
       {
         "keyword": "additionalProperties",
         "supported": true,
-        "nodes": 11849,
-        "entries": 257
+        "nodes": 12146,
+        "entries": 269
       },
       {
         "keyword": "anyOf",
         "supported": true,
-        "nodes": 2866,
-        "entries": 181
+        "nodes": 2943,
+        "entries": 187
       },
       {
         "keyword": "const",
         "supported": true,
-        "nodes": 11501,
-        "entries": 262
+        "nodes": 11762,
+        "entries": 274
       },
       {
         "keyword": "default",
         "supported": true,
-        "nodes": 1592,
-        "entries": 117
+        "nodes": 1610,
+        "entries": 119
       },
       {
         "keyword": "description",
         "supported": true,
-        "nodes": 29943,
-        "entries": 265
+        "nodes": 30556,
+        "entries": 277
       },
       {
         "keyword": "enum",
         "supported": true,
-        "nodes": 1135,
-        "entries": 180
+        "nodes": 1151,
+        "entries": 187
       },
       {
         "keyword": "format",
         "supported": true,
-        "nodes": 11969,
-        "entries": 240
+        "nodes": 12263,
+        "entries": 252
       },
       {
         "keyword": "format:double",
         "supported": true,
-        "nodes": 7857,
-        "entries": 204
+        "nodes": 8068,
+        "entries": 214
       },
       {
         "keyword": "format:int32",
         "supported": true,
-        "nodes": 56,
+        "nodes": 58,
         "entries": 37
       },
       {
@@ -5385,8 +5575,8 @@
       {
         "keyword": "format:uint",
         "supported": true,
-        "nodes": 3239,
-        "entries": 189
+        "nodes": 3317,
+        "entries": 198
       },
       {
         "keyword": "format:uint16",
@@ -5397,14 +5587,14 @@
       {
         "keyword": "format:uint32",
         "supported": true,
-        "nodes": 184,
-        "entries": 60
+        "nodes": 186,
+        "entries": 61
       },
       {
         "keyword": "format:uint64",
         "supported": true,
-        "nodes": 586,
-        "entries": 129
+        "nodes": 587,
+        "entries": 130
       },
       {
         "keyword": "format:uint8",
@@ -5415,14 +5605,14 @@
       {
         "keyword": "items",
         "supported": true,
-        "nodes": 5557,
-        "entries": 250
+        "nodes": 5668,
+        "entries": 262
       },
       {
         "keyword": "maxItems",
         "supported": true,
-        "nodes": 161,
-        "entries": 60
+        "nodes": 169,
+        "entries": 63
       },
       {
         "keyword": "maximum",
@@ -5433,20 +5623,20 @@
       {
         "keyword": "minItems",
         "supported": true,
-        "nodes": 161,
-        "entries": 60
+        "nodes": 169,
+        "entries": 63
       },
       {
         "keyword": "minimum",
         "supported": true,
-        "nodes": 4044,
-        "entries": 223
+        "nodes": 4125,
+        "entries": 232
       },
       {
         "keyword": "oneOf",
         "supported": true,
-        "nodes": 2910,
-        "entries": 227
+        "nodes": 2962,
+        "entries": 235
       },
       {
         "keyword": "patternProperties",
@@ -5457,32 +5647,32 @@
       {
         "keyword": "prefixItems",
         "supported": true,
-        "nodes": 59,
-        "entries": 24
+        "nodes": 67,
+        "entries": 27
       },
       {
         "keyword": "properties",
         "supported": true,
-        "nodes": 12496,
-        "entries": 265
+        "nodes": 12801,
+        "entries": 277
       },
       {
         "keyword": "required",
         "supported": true,
-        "nodes": 12151,
-        "entries": 265
+        "nodes": 12449,
+        "entries": 277
       },
       {
         "keyword": "title",
         "supported": true,
-        "nodes": 294,
-        "entries": 265
+        "nodes": 306,
+        "entries": 277
       },
       {
         "keyword": "type",
         "supported": true,
-        "nodes": 57311,
-        "entries": 265
+        "nodes": 58665,
+        "entries": 277
       },
       {
         "keyword": "unevaluatedProperties",

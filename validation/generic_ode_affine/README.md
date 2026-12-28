@@ -57,17 +57,17 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | affine | 36 |
 | affine, with constant input | 45 |
-| not affine | 92 |
+| not affine | 94 |
 | does not compile | 3 |
-| **total** | 176 |
+| **total** | 178 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
 | reason (a package may have several) | packages |
 |:--|--:|
 | product of state-reading factors | 12 |
-| state in a denominator | 35 |
-| nonlinear operation on the state | 6 |
+| state in a denominator | 36 |
+| nonlinear operation on the state | 8 |
 | coefficient reads a smooth covariate | 10 |
 | transit input | 9 |
 | term reads the event time | 23 |
@@ -105,6 +105,8 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/categorical_covariates/fixtures/initial_sex_categorical_generic_ode.model.json` | 1 | affine | 1 rates, 0 constant terms |
 | `validation/categorical_covariates/fixtures/initial_sex_naive_generic_ode.model.json` | 1 | affine | 1 rates, 0 constant terms |
 | `validation/categorical_covariates/fixtures/truth_sex_generic_ode.model.json` | 1 | affine | 1 rates, 0 constant terms |
+| `validation/causal_er/fixtures/joint.intervention.model.json` | 2 | not affine | `exp` of the state in d__time_to_event::EVT/dt |
+| `validation/causal_er/fixtures/joint.model.json` | 2 | not affine | state in a denominator in dB/dt; `exp` of the state in d__time_to_event::EVT/dt |
 | `validation/clocks/fixtures/delayed_input.model.json` | 1 | not affine | term reads the event time in dA/dt |
 | `validation/clocks/fixtures/moving_switch.model.json` | 1 | not affine | term reads the event time in dA/dt |
 | `validation/clocks/fixtures/one_value.model.json` | 2 | affine, with constant input | 1 rates, 1 constant terms |

@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.adppk-binding-evidence/v1",
   "states": {
-    "cells": 13824,
+    "cells": 27648,
     "disagreements": 0,
     "first_disagreements": [],
     "cells_by_state": {
@@ -10,7 +10,9 @@
       "left_censored_observation": 24,
       "missing_observation": 54,
       "observation": 108,
-      "refused": 12642,
+      "refused": 26034,
+      "reset": 216,
+      "reset_then_dose": 216,
       "right_censored_observation": 24
     },
     "shown_policy": {
@@ -530,6 +532,518 @@
       "dose|flagged|both|placeholder|missing": {
         "rule": "excluded_dose",
         "state": null
+      },
+      "reset|none|none|missing|observed": {
+        "rule": "reset_record",
+        "state": "reset"
+      },
+      "reset|flagged|none|missing|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|below|missing|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|below|missing|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|above|missing|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|above|missing|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|both|missing|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|both|missing|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|none|missing|missing": {
+        "rule": "reset_record",
+        "state": "reset"
+      },
+      "reset|flagged|none|missing|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|below|missing|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|below|missing|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|above|missing|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|above|missing|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|both|missing|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|both|missing|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|none|number|observed": {
+        "rule": "value_on_dose",
+        "state": null
+      },
+      "reset|flagged|none|number|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|below|number|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|below|number|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|above|number|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|above|number|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|both|number|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|both|number|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|none|number|missing": {
+        "rule": "value_on_dose",
+        "state": null
+      },
+      "reset|flagged|none|number|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|below|number|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|below|number|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|above|number|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|above|number|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|both|number|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|both|number|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|none|number_outside_limits|observed": {
+        "rule": "value_on_dose",
+        "state": null
+      },
+      "reset|flagged|none|number_outside_limits|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|below|number_outside_limits|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|below|number_outside_limits|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|above|number_outside_limits|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|above|number_outside_limits|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|both|number_outside_limits|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|both|number_outside_limits|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|none|number_outside_limits|missing": {
+        "rule": "value_on_dose",
+        "state": null
+      },
+      "reset|flagged|none|number_outside_limits|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|below|number_outside_limits|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|below|number_outside_limits|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|above|number_outside_limits|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|above|number_outside_limits|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|both|number_outside_limits|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|both|number_outside_limits|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|none|placeholder|observed": {
+        "rule": "reset_record",
+        "state": "reset"
+      },
+      "reset|flagged|none|placeholder|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|below|placeholder|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|below|placeholder|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|above|placeholder|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|above|placeholder|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|both|placeholder|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|both|placeholder|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|none|placeholder|missing": {
+        "rule": "reset_record",
+        "state": "reset"
+      },
+      "reset|flagged|none|placeholder|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|below|placeholder|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|below|placeholder|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|above|placeholder|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|above|placeholder|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset|none|both|placeholder|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset|flagged|both|placeholder|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|none|missing|observed": {
+        "rule": "reset_then_dose_record",
+        "state": "reset_then_dose"
+      },
+      "reset_then_dose|flagged|none|missing|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|below|missing|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|below|missing|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|above|missing|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|above|missing|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|both|missing|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|both|missing|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|none|missing|missing": {
+        "rule": "reset_then_dose_record",
+        "state": "reset_then_dose"
+      },
+      "reset_then_dose|flagged|none|missing|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|below|missing|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|below|missing|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|above|missing|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|above|missing|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|both|missing|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|both|missing|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|none|number|observed": {
+        "rule": "value_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|none|number|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|below|number|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|below|number|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|above|number|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|above|number|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|both|number|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|both|number|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|none|number|missing": {
+        "rule": "value_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|none|number|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|below|number|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|below|number|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|above|number|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|above|number|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|both|number|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|both|number|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|none|number_outside_limits|observed": {
+        "rule": "value_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|none|number_outside_limits|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|below|number_outside_limits|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|below|number_outside_limits|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|above|number_outside_limits|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|above|number_outside_limits|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|both|number_outside_limits|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|both|number_outside_limits|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|none|number_outside_limits|missing": {
+        "rule": "value_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|none|number_outside_limits|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|below|number_outside_limits|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|below|number_outside_limits|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|above|number_outside_limits|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|above|number_outside_limits|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|both|number_outside_limits|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|both|number_outside_limits|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|none|placeholder|observed": {
+        "rule": "reset_then_dose_record",
+        "state": "reset_then_dose"
+      },
+      "reset_then_dose|flagged|none|placeholder|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|below|placeholder|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|below|placeholder|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|above|placeholder|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|above|placeholder|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|both|placeholder|observed": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|both|placeholder|observed": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|none|placeholder|missing": {
+        "rule": "reset_then_dose_record",
+        "state": "reset_then_dose"
+      },
+      "reset_then_dose|flagged|none|placeholder|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|below|placeholder|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|below|placeholder|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|above|placeholder|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|above|placeholder|missing": {
+        "rule": "excluded_dose",
+        "state": null
+      },
+      "reset_then_dose|none|both|placeholder|missing": {
+        "rule": "quantification_flag_on_dose",
+        "state": null
+      },
+      "reset_then_dose|flagged|both|placeholder|missing": {
+        "rule": "excluded_dose",
+        "state": null
       }
     },
     "rules": [
@@ -538,6 +1052,18 @@
         "guide": "\u00a73.2 EVID, MDV",
         "rule": "dose_record",
         "state": "dose"
+      },
+      {
+        "describe": "a reset row (EVID 3), whatever its missing-value flag: every compartment set back, to what `resets.to` declares",
+        "guide": "\u00a73.2 EVID",
+        "rule": "reset_record",
+        "state": "reset"
+      },
+      {
+        "describe": "a reset-then-dose row (EVID 4), whatever its missing-value flag: a reset and then the row's dose, two records",
+        "guide": "\u00a73.2 EVID, AMT",
+        "rule": "reset_then_dose_record",
+        "state": "reset_then_dose"
       },
       {
         "describe": "a number, observed, with no quantification or exclusion flag",
@@ -588,19 +1114,19 @@
         "state": "excluded_observation"
       },
       {
-        "describe": "a dose row carries an exclusion flag or reason: dropping a dose changes the exposure, and no dose disposition is defined",
+        "describe": "a dose or reset row carries an exclusion flag or reason: dropping a dose changes the exposure, and no dose or reset disposition is defined",
         "guide": "\u00a73.2 EXCLF, EVID",
         "rule": "excluded_dose",
         "state": null
       },
       {
-        "describe": "a dose row is flagged below or above a limit",
+        "describe": "a dose or reset row is flagged below or above a limit",
         "guide": "\u00a73.2 BLQFL, ALQFL",
         "rule": "quantification_flag_on_dose",
         "state": null
       },
       {
-        "describe": "a dose row carries an observed value: a dose and an observation are two rows",
+        "describe": "a dose or reset row carries an observed value: a dose and an observation are two rows",
         "guide": "\u00a73.2 DV",
         "rule": "value_on_dose",
         "state": null
@@ -678,7 +1204,7 @@
         "state": null
       },
       {
-        "describe": "an event code the request does not map; resets and other events have no reading",
+        "describe": "an event code the request does not map; EVID 2 and other events have no reading",
         "guide": "\u00a73.2 EVID",
         "rule": "event_code_unmapped",
         "state": null
@@ -783,6 +1309,12 @@
         "describe": "a nonzero dose field on an observation row that is not declared an annotation",
         "guide": "\u00a73.2 AMT",
         "rule": "dose_field_on_observation",
+        "state": null
+      },
+      {
+        "describe": "a dose field on a reset row: a reset that also doses is a reset-then-dose row (EVID 4)",
+        "guide": "\u00a73.2 EVID, AMT",
+        "rule": "dose_field_on_reset",
         "state": null
       },
       {
@@ -2128,7 +2660,7 @@
         "EXCLF": "1",
         "EXCLFCOM": "Vomited"
       },
-      "message": "a dose row carries an exclusion flag or reason: dropping a dose changes the exposure, and no dose disposition is defined",
+      "message": "a dose or reset row carries an exclusion flag or reason: dropping a dose changes the exposure, and no dose or reset disposition is defined",
       "holds": true
     },
     {
@@ -2160,7 +2692,7 @@
       "holds": true
     },
     {
-      "case": "a reset event code",
+      "case": "a reset event code the request does not map",
       "cohort": "single",
       "rule": "event_code_unmapped",
       "rules_found": [
@@ -2288,6 +2820,6 @@
     }
   ],
   "failures": [],
-  "head": "74dd06c9d443b391e49d89b401caa807239903df",
+  "head": "30450099610297b93428fc96195ccdcde387a8de",
   "working_tree_dirty": false
 }

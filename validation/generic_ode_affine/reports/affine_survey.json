@@ -312,6 +312,44 @@
       "constant_terms": 0
     },
     {
+      "path": "validation/causal_er/fixtures/joint.intervention.model.json",
+      "model": "causal-er-joint-intervention",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "__time_to_event::EVT",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "exp"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/causal_er/fixtures/joint.model.json",
+      "model": "causal-er-joint",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "B",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        },
+        {
+          "compartment": "__time_to_event::EVT",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "exp"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/clocks/fixtures/delayed_input.model.json",
       "model": "clocks-delayed-input",
       "compartments": 1,
