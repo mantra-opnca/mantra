@@ -64,6 +64,7 @@ check:
     python3 validation/scripts/test_render_all.py
     python3 validation/scripts/test_run_on_demand.py
     python3 validation/scripts/test_release.py
+    python3 validation/scripts/test_run_validation.py
     python3 validation/scripts/test_coverage_ratchet.py
     python3 validation/scripts/test_coverage_run.py
     python3 validation/scripts/coverage_ratchet.py . --check-crates
