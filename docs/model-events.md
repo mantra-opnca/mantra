@@ -278,11 +278,22 @@ with two) emits nothing for that subject.
   zero-order elimination's clamp and a dose split across depots under a threshold, a guard or a
   state read; absorption submodels (a dose kept as a history) and transit dose values under any
   rule. Transit dosing (a `generic_ode`'s, and a `transit_absorption_linear` whose stage count is
-  estimated, not an integer or above 16, or whose rules need the lowering) and `iov_lumped` are
-  refused with rules.
+  estimated, not an integer or above 16, or whose rules need the lowering) is refused with rules,
+  and so is `iov_lumped` wherever the kernel is a `generic_ode`, authored or lowered to, which has
+  no lumped loop (issue #183).
+- `iov_lumped` on the six closed-form kernels (issue #332). Each occasion group's effects act while
+  that group is in force, on the kernel's parameters and on the rules alike: an event's delay and
+  dose values read the effects of the group that holds the record at the root of its chain (a
+  `state_start` rule the first record's), the event is applied in the group in force where it falls
+  and opens no occasion, and a reset returns to the baseline of that group. So a reset timed by a
+  dose in occasion 1 may act in occasion 2, on occasion 2's baseline, at an instant that moves with
+  occasion 1's effects. `model_events_native.rs` holds each kernel to itself given the events as
+  records, every derivative order to central differences of the order below, and the score to the
+  occasion-level plan on the `generic_ode` occasion loop.
 - The lane passes, the recorded kernel programs (interpreted, compiled or on a device), the factored
-  joint pass, the log-space rerun, the occasion-aware closed-form loops and derived metrics refuse or
-  step aside for a plan with rules, so a native one takes the per-subject loop.
+  joint pass, the log-space rerun, the closed-form loops of an occasion- or period-level block and
+  derived metrics refuse or step aside for a plan with rules, so a native one takes the per-subject
+  loop.
 - Value and derivatives to order four (the subject solves' orders: first, second, joint third and
   fourth), exact at every order by the same flow composition a moving switch uses
   (`switch_jumps.rs`): a delay that depends on a model
@@ -368,8 +379,8 @@ with two) emits nothing for that subject.
   beside rules. `crates/mantra-engine/tests/model_events_dose_values.rs` holds each case against
   closed forms, finite differences and the explicit table.
 
-Refused by name, each with its own test: transit dosing, `population_mixture`, `iov_lumped`, an
-individual parameter that reads the event time, a value that reads the state without `state_read`,
+Refused by name, each with its own test: transit dosing, `population_mixture`, `iov_lumped` on a
+`generic_ode` kernel, an individual parameter that reads the event time, a value that reads the state without `state_read`,
 and every command except
 `simulate`, `evaluate-population`, `fit`, `fit-pipeline`, `uncertainty`, `model-events` and `vpc`
 (`MODEL_EVENT_COMMANDS`). `vpc` (issue #393) compares the replicates' own generated events and reads

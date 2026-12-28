@@ -1324,3 +1324,517 @@ fn a_transit_kernel_refuses_a_partial_reset_and_a_fitted_shape_by_name() {
     let error = refused(&fitted);
     assert!(error.contains("transit dosing"), "{error}");
 }
+
+/// How the effects of an occasion reach a [`switched`] model: an `iov_lumped` declaration's copies,
+/// or an occasion-level block (which the closed forms leave to the `generic_ode`'s occasion loop).
+#[derive(Clone, Copy, PartialEq)]
+enum Switch {
+    Lumped,
+    Block,
+}
+
+/// The effects `[ETA_T, K_A_1, K_T_1, K_A_2, K_T_2]` the lumped tests run at.
+const SWITCHED: [f64; 5] = [0.05, 0.11, 0.04, -0.09, -0.06];
+
+/// The kind's model with two occasion effects under one rule on the series `OCC`: `K_A` on its
+/// first individual parameter (and on the declared starting amount, where it has one), `K_T` on the
+/// rule delay `TRES_i` and on a dose amount `AMT_i = 30 exp(K_T)`.
+fn switched(kind: &Kind, rules: Value, switch: Switch) -> Value {
+    let mut model = if kind.name.starts_with("transit") {
+        transit_model(kind, rules)
+    } else {
+        model(kind, rules)
+    };
+    let science = &mut model["scientific_model"];
+    science["parameters"].as_array_mut().unwrap().push(
+        json!({"id": "RESCUE", "value": 30.0, "unit": {"symbol": "mg"},
+               "domain": "positive", "role": "structural"}),
+    );
+    let individuals = science["individual_parameters"].as_array_mut().unwrap();
+    individuals.push(json!({"id": "AMT_i", "unit": {"symbol": "mg"},
+                            "expression": {"op": "fixed", "id": "RESCUE"}}));
+    let copies = |effect: &str| {
+        let read = |id: String| json!({"op": "random_effect", "id": id});
+        let sum = match switch {
+            Switch::Lumped => json!({"op": "add", "args": [
+                read(format!("{effect}_1")), read(format!("{effect}_2"))]}),
+            Switch::Block => read(effect.to_owned()),
+        };
+        json!({"op": "exp", "arg": sum})
+    };
+    let first = individuals[0]["id"].clone();
+    for individual in individuals.iter_mut() {
+        let effect = match individual["id"].as_str().unwrap() {
+            id if id == first || id == "A0_i" => "K_A",
+            "TRES_i" | "AMT_i" => "K_T",
+            _ => continue,
+        };
+        individual["expression"] = json!({"op": "multiply", "args": [
+            individual["expression"], copies(effect)]});
+    }
+    let rule = json!({"trigger": {"kind": "series_occurrence", "series": "OCC"},
+                      "sharing": {"mode": "independent"},
+                      "before_first_boundary": "reject"});
+    let blocks = science["random_effects"].as_array_mut().unwrap();
+    match switch {
+        Switch::Block => blocks.push(json!({"id": "IOV", "effects": ["K_A", "K_T"],
+            "covariance": [[0.04, 0.0], [0.0, 0.01]],
+            "level": {"occasion": rule}})),
+        Switch::Lumped => {
+            let block = &mut blocks[0];
+            let effects = ["K_A_1", "K_T_1", "K_A_2", "K_T_2"];
+            block["effects"]
+                .as_array_mut()
+                .unwrap()
+                .extend(effects.iter().map(|id| json!(id)));
+            let rows = block["covariance"].as_array_mut().unwrap();
+            let width = rows.len();
+            for row in rows.iter_mut() {
+                row.as_array_mut()
+                    .unwrap()
+                    .extend([0.0; 4].map(|v| json!(v)));
+            }
+            for (k, variance) in [0.04, 0.01, 0.04, 0.01].into_iter().enumerate() {
+                let mut row = vec![0.0; width + 4];
+                row[width + k] = variance;
+                rows.push(json!(row));
+            }
+            block["same"] = json!([{"source": ["K_A_1", "K_T_1"],
+                                    "replicas": [["K_A_2", "K_T_2"]]}]);
+            science["iov_lumped"] = json!([
+                {"id": "A_BY_OCC", "parameter": first, "rule": rule, "max_groups": 2,
+                 "group_etas": ["K_A_1", "K_A_2"]},
+                {"id": "T_BY_OCC", "parameter": "TRES_i", "rule": rule, "max_groups": 2,
+                 "group_etas": ["K_T_1", "K_T_2"]}]);
+        }
+    }
+    model
+}
+
+/// Rules whose chains cross the occasion boundary at 12 h. With `T1 = 6.70` and `T2 = 6.06` the
+/// delay in each occasion: a dose at 2.75; two doses at `T1`, one rooted at the state start and
+/// one at the first supplied dose; a reset at 6.85; at `2 T1 = 13.40`, in the second occasion, a
+/// full reset and a dose timed and sized by the first one's effects; and a dose at `12 + T2`.
+fn switched_rules(kind: &Kind) -> Value {
+    let rescue = json!({"kind": "dose", "administration": kind.administration,
+                        "amount": {"source": "individual", "id": "AMT_i"}});
+    let named = if kind.name.starts_with("transit") {
+        json!("all")
+    } else {
+        json!([kind.partial_reset])
+    };
+    json!([
+        {"id": "start", "trigger": {"kind": "state_start"}, "events": [
+            event(literal(2.75), dose_action(kind, 20.0)), event(moving(), rescue.clone())]},
+        {"id": "each", "priority": 1,
+         "trigger": {"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+                     "select": "each"},
+         "events": [event(moving(), rescue.clone())]},
+        {"id": "some", "trigger": {"kind": "event", "rule": "start", "ordinal": 0},
+         "events": [event(literal(4.1), json!({"kind": "reset", "compartments": named}))]},
+        {"id": "full", "priority": 2, "trigger": {"kind": "event", "rule": "each", "ordinal": 0},
+         "events": [event(moving(), json!({"kind": "reset", "compartments": "all"})),
+                    event(moving(), rescue)]}
+    ])
+}
+
+fn delay_in(occasion: usize) -> f64 {
+    6.123 * math::exp(SWITCHED[0] + SWITCHED[2 * occasion])
+}
+
+fn rescue_in(occasion: usize) -> f64 {
+    30.0 * math::exp(SWITCHED[2 * occasion])
+}
+
+/// The supplied records with `OCC` recorded at each dose, and `extra`.
+fn switched_subject(kind: &Kind, extra: Vec<Value>) -> mantra_data::SubjectEvents {
+    let mut records = supplied(kind);
+    for (row, time) in [0.0, 12.0].into_iter().enumerate() {
+        records.push(json!({"time": time, "order": -1, "source_row": 800 + row,
+                            "kind": "series_event", "series": "OCC", "value": row as f64 + 1.0}));
+    }
+    records.extend(extra);
+    switched_population(vec![records]).subjects[0].clone()
+}
+
+fn switched_population(subjects: Vec<Vec<Value>>) -> SegmentedPopulation {
+    let mut records = Vec::new();
+    for (index, rows) in subjects.into_iter().enumerate() {
+        for mut row in rows {
+            row["subject"] = json!((index + 1).to_string());
+            row["source_row"] = json!(row["source_row"].as_u64().unwrap() + 1000 * index as u64);
+            records.push(row);
+        }
+    }
+    let document: CanonicalEventDocument = serde_json::from_value(json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "series": [{"id": "OCC", "value": {"type": "numeric", "unit": "1"},
+                    "missingness": {"policy": "forbidden"}}],
+        "records": records}))
+    .unwrap();
+    compile_event_document(&document).unwrap()
+}
+
+fn lumped_kinds() -> impl Iterator<Item = &'static Kind> {
+    KINDS.iter().chain([&TRANSIT, &TRANSIT_ROUTES])
+}
+
+/// The lumped plan with its rules on its own kernel, and the effects it runs at.
+fn lumped(kind: &Kind) -> (ExecutableModelPlan, Vec<f64>) {
+    let plan = compile(&switched(kind, switched_rules(kind), Switch::Lumped));
+    assert!(
+        !matches!(plan.kernel, CompiledComponent::GenericOde(_)),
+        "{}",
+        kind.name
+    );
+    assert!(plan.compilation_notices().is_empty(), "{}", kind.name);
+    let mut at = eta(&plan);
+    let tail = at.len() - SWITCHED.len();
+    at[tail..].copy_from_slice(&SWITCHED);
+    (plan, at)
+}
+
+/// Issue #332: an `iov_lumped` plan runs its rules itself. A chain reads the effects of the
+/// occasion its root is in (the reset at `2 T1` falls in the second occasion and is timed by the
+/// first), each event is applied in the occasion in force without changing it, and a reset returns
+/// to the baseline of the occasion it falls in. The kernel without rules, given the hand-written
+/// table as records, is the exact value; the occasion rule reads a series, so no such record opens
+/// an occasion.
+#[test]
+fn a_lumped_plan_equals_itself_given_the_events_as_records() {
+    for kind in lumped_kinds() {
+        let (plan, eta) = lumped(kind);
+        let twin = compile(&switched(kind, json!([]), Switch::Lumped));
+        let (t1, t2) = (delay_in(1), delay_in(2));
+        assert!(t1 < 6.85 && 2.0 * t1 > 12.0 && t1 + t2 > 12.0 && t2 < t1);
+        let dose = |time: f64, amount: f64, order: i64| {
+            json!({"time": time, "order": order, "kind": "dose",
+                   "administration": kind.administration, "amount": amount})
+        };
+        let named = if kind.name.starts_with("transit") {
+            json!([])
+        } else {
+            json!([kind.partial_reset])
+        };
+        let mut table = vec![
+            dose(2.75, 20.0, 0),
+            dose(t1, rescue_in(1), 0),
+            dose(t1, rescue_in(1), 1),
+            json!({"time": 2.75 + 4.1, "order": 0, "kind": "reset", "compartments": named}),
+            json!({"time": t1 + t1, "order": 0, "kind": "reset", "compartments": []}),
+            dose(t1 + t1, rescue_in(1), 1),
+            dose(12.0 + t2, rescue_in(2), 0),
+        ];
+        for (row, record) in table.iter_mut().enumerate() {
+            record["source_row"] = json!(100 + row);
+        }
+        let got = simulate_subject(&plan, &switched_subject(kind, vec![]), &eta, policy()).unwrap();
+        let want = simulate_subject(&twin, &switched_subject(kind, table), &eta, policy()).unwrap();
+        assert_eq!((got.len(), want.len()), (TIMES.len(), TIMES.len()));
+        for (got, want) in got.iter().zip(&want) {
+            close(
+                got.prediction,
+                want.prediction,
+                want.prediction.abs(),
+                1e-10,
+                &format!("{} at {}", kind.name, want.time),
+            );
+        }
+    }
+}
+
+/// Every derivative order of a lumped plan's rules is the difference of the order below it along
+/// the effects of the delay and of each occasion, and every pass gives one answer.
+#[test]
+fn a_lumped_plans_derivatives_are_the_differences_of_the_order_below() {
+    for kind in lumped_kinds() {
+        let (plan, eta) = lumped(kind);
+        // Read while the zero-order kernel still holds the dose at 12 + T2 (18.06 h).
+        let soon = json!({"time": 18.9, "order": 1, "source_row": 700,
+                          "kind": "observation", "value": 1.0});
+        let subject = &switched_subject(kind, vec![soon]);
+        let jets = |eta: &[f64]| {
+            simulate_subject_with_joint_higher_order_sensitivities(
+                &plan,
+                subject,
+                eta,
+                GradingPolicy::Dense,
+                policy(),
+            )
+            .unwrap()
+        };
+        let centre = jets(&eta);
+        let n = centre[0].dual.d1.len();
+        let fixed = n - eta.len();
+        let largest = |pick: &dyn Fn(&mantra_model::HigherOrderDual) -> f64| {
+            centre
+                .iter()
+                .map(|row| pick(&row.dual))
+                .fold(0.0_f64, f64::max)
+        };
+        let scale = [
+            largest(&|d| d.d1.iter().fold(0.0, |m: f64, v| m.max(v.abs()))),
+            largest(&|d| (0..n * n).fold(0.0, |m: f64, k| m.max(d.d2[k / n][k % n].abs()))),
+            largest(&|d| {
+                (0..n * n * n).fold(0.0, |m: f64, k| {
+                    m.max(d.d3[[k / n / n, k / n % n, k % n]].abs())
+                })
+            }),
+            largest(&|d| {
+                (0..n * n * n * n).fold(0.0, |m: f64, k| {
+                    m.max(d.d4[[k / n / n / n, k / n / n % n, k / n % n, k % n]].abs())
+                })
+            }),
+        ];
+        // Not vacuous: each of these effects moves some prediction.
+        for moved in eta.len() - SWITCHED.len()..eta.len() {
+            assert!(
+                centre
+                    .iter()
+                    .any(|row| row.dual.d1[fixed + moved].abs() > 1e-4),
+                "{} in {moved}",
+                kind.name
+            );
+        }
+        // One direction that moves them all, on a five-point stencil: with three transit stages an
+        // hour after a moving dose, the two-point difference is short by 1e-4 at this step.
+        let direction = [1.0, -0.7, 0.6, 0.9, -0.8];
+        let h = 1e-4;
+        let tail = eta.len() - SWITCHED.len();
+        let at = |steps: f64| {
+            let mut eta = eta.clone();
+            for (k, weight) in direction.iter().enumerate() {
+                eta[tail + k] += steps * h * weight;
+            }
+            jets(&eta)
+        };
+        let sides = [at(-2.0), at(-1.0), at(1.0), at(2.0)];
+        let along = |of: &dyn Fn(usize) -> f64| -> f64 {
+            (0..direction.len())
+                .map(|k| direction[k] * of(fixed + tail + k))
+                .sum()
+        };
+        for (row, jet) in centre.iter().enumerate() {
+            let slope = |of: &dyn Fn(&mantra_model::HigherOrderDual) -> f64| {
+                let [a, b, c, d] = [0, 1, 2, 3].map(|side| of(&sides[side][row].dual));
+                (a - 8.0 * b + 8.0 * c - d) / (12.0 * h)
+            };
+            let time = jet.prediction.time;
+            let jet = &jet.dual;
+            let check = |order: usize, got: f64, want: f64| {
+                let what = format!("{} order {order} at {time}", kind.name);
+                close(got, want, scale[order - 1], 1e-6, &what);
+            };
+            check(1, along(&|s| jet.d1[s]), slope(&|d| d.value));
+            for a in 0..n {
+                check(2, along(&|s| jet.d2[s][a]), slope(&|d| d.d1[a]));
+                for b in 0..n {
+                    check(3, along(&|s| jet.d3[[s, a, b]]), slope(&|d| d.d2[a][b]));
+                    for c in 0..n {
+                        check(
+                            4,
+                            along(&|s| jet.d4[[s, a, b, c]]),
+                            slope(&|d| d.d3[[a, b, c]]),
+                        );
+                    }
+                }
+            }
+        }
+        let values = simulate_subject(&plan, subject, &eta, policy()).unwrap();
+        let second =
+            simulate_subject_with_joint_second_order_sensitivities(&plan, subject, &eta, policy())
+                .unwrap();
+        for (row, jet) in centre.iter().enumerate() {
+            let near = |got: f64, want: f64, scale: f64| {
+                close(got, want, scale, 1e-11, &format!("{} passes", kind.name))
+            };
+            near(values[row].prediction, jet.dual.value, jet.dual.value.abs());
+            for a in 0..n {
+                near(second[row].gradient[a], jet.dual.d1[a], scale[0]);
+                for b in 0..n {
+                    near(second[row].hessian[a][b], jet.dual.d2[a][b], scale[1]);
+                }
+            }
+        }
+    }
+}
+
+/// The lumped plan is the occasion-level plan with a copy of the effects per occasion. That plan
+/// runs on the integrator's occasion loop, which applies events by its own jumps: the two score
+/// one subject alike, with the same gradient and Hessian. The kind with a declared starting amount
+/// that reads an occasion effect holds the integrator's generated reset to the baseline of the
+/// occasion it falls in; it returned to the first occasion's.
+#[test]
+fn a_lumped_plan_scores_as_the_occasion_plan_with_the_same_rules() {
+    for kind in lowered_kinds() {
+        let (plan, eta) = lumped(kind);
+        let block = compile(&switched(kind, switched_rules(kind), Switch::Block));
+        assert!(matches!(block.kernel, CompiledComponent::GenericOde(_)));
+        let subject = switched_subject(kind, vec![]);
+        let rule = block.occasion_block.as_ref().unwrap();
+        let schedule = mantra_engine::occasions::build_subject_schedule(
+            rule.observed_rule("a test").unwrap(),
+            &subject,
+        )
+        .unwrap();
+        let (want, want_gradient, want_hessian) =
+            mantra_engine::occasion_execution::occasion_aware_joint_observation_term_and_period(
+                &block,
+                &subject,
+                &schedule,
+                None,
+                &eta,
+                policy(),
+            )
+            .unwrap();
+        // Both are over `[fixed_log; residual_log; ETA_T.., K_A_1, K_T_1, K_A_2, K_T_2]`.
+        let (got, gradient, hessian) =
+            mantra_engine::observation_nll_joint_gradient_hessian(&plan, &subject, &eta, policy())
+                .unwrap();
+        close(got, want, want.abs(), 1e-7, kind.name);
+        assert_eq!(gradient.len(), want_gradient.len());
+        let largest = |row: &[f64]| row.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+        let scale = want_hessian
+            .iter()
+            .map(|row| largest(row))
+            .fold(0.0, f64::max);
+        for (a, want) in want_gradient.iter().enumerate() {
+            close(gradient[a], *want, largest(&want_gradient), 1e-6, kind.name);
+            for (b, want) in want_hessian[a].iter().enumerate() {
+                close(hessian[a][b], *want, scale, 1e-6, kind.name);
+            }
+        }
+    }
+}
+
+/// The trace lists the schedule the kernel runs: each chain under its root's occasion alone.
+#[test]
+fn a_lumped_plans_trace_reads_each_occasions_effects() {
+    let (plan, eta) = lumped(&KINDS[0]);
+    let population = SegmentedPopulation {
+        subjects: vec![switched_subject(&KINDS[0], vec![])],
+        ..switched_population(vec![supplied(&KINDS[0])])
+    };
+    let effects = [(population.subjects[0].subject.0.clone(), eta.clone())].into();
+    let trace =
+        mantra_engine::model_events::trace_population(&plan, &population, &effects).unwrap();
+    let subject = &trace.subjects[0];
+    assert_eq!(subject.status, "resolved", "{:?}", subject.refusal);
+    let (t1, t2) = (delay_in(1), delay_in(2));
+    let index = |id: &str| trace.coordinates.iter().position(|c| c == id).unwrap();
+    let find = |rule: &str, ordinal: u32, firing: u32| {
+        subject
+            .events
+            .iter()
+            .find(|e| (e.rule.as_str(), e.ordinal, e.firing) == (rule, ordinal, firing))
+            .unwrap()
+    };
+    for (event, time, amount, by_first, by_second) in [
+        (find("start", 1, 0), t1, Some(rescue_in(1)), t1, 0.0),
+        (find("each", 0, 1), 12.0 + t2, Some(rescue_in(2)), 0.0, t2),
+        (
+            find("full", 1, 0),
+            2.0 * t1,
+            Some(rescue_in(1)),
+            2.0 * t1,
+            0.0,
+        ),
+    ] {
+        close(event.time, time, time, 1e-14, "time");
+        close(
+            event.amount.unwrap(),
+            amount.unwrap(),
+            30.0,
+            1e-14,
+            "amount",
+        );
+        close(
+            event.time_gradient[index("K_T_1")],
+            by_first,
+            time,
+            1e-13,
+            "first",
+        );
+        close(
+            event.time_gradient[index("K_T_2")],
+            by_second,
+            time,
+            1e-13,
+            "second",
+        );
+    }
+}
+
+/// The marginal objective of a lumped plan with rules is the same bytes at every thread count.
+#[test]
+fn a_lumped_plans_objective_is_thread_invariant() {
+    for kind in [&KINDS[0], &KINDS[2], &KINDS[6], &TRANSIT] {
+        let (plan, eta) = lumped(kind);
+        let at = simulate_subject(&plan, &switched_subject(kind, vec![]), &eta, policy()).unwrap();
+        let subjects = (0..7)
+            .map(|index| {
+                let mut rows = supplied(kind);
+                let observed = rows.iter_mut().filter(|row| row["kind"] == "observation");
+                for (k, (row, at)) in observed.zip(&at).enumerate() {
+                    let sign = if (k + index) % 2 == 0 { 1.0 } else { -1.0 };
+                    row["value"] = json!(at.prediction * (1.0 + 0.03 * sign));
+                }
+                for (row, time) in [0.0, 12.0].into_iter().enumerate() {
+                    rows.push(json!({"time": time, "order": -1, "source_row": 800 + row,
+                        "kind": "series_event", "series": "OCC", "value": row as f64 + 1.0}));
+                }
+                rows
+            })
+            .collect();
+        let population = switched_population(subjects);
+        let run = |threads: usize| {
+            let runtime = RuntimePolicy {
+                num_threads: Some(threads),
+                ..RuntimePolicy::default()
+            };
+            let result = mantra_engine::evaluate_population(&plan, &population, &runtime).unwrap();
+            assert_eq!(result.failed_subjects, 0, "{}", kind.name);
+            serde_json::to_string(&result).unwrap()
+        };
+        let one = run(1);
+        for threads in [2, 8] {
+            assert_eq!(one, run(threads), "{} at {threads} threads", kind.name);
+        }
+    }
+}
+
+/// A rule that needs the integrator's trajectory, and a `generic_ode`, have no lumped loop.
+#[test]
+fn a_lumped_plan_the_kernel_cannot_run_is_refused_by_name() {
+    let refusal = |model: &Value| {
+        load_model_package(&serde_json::to_vec(model).unwrap())
+            .and_then(|loaded| loaded.package.compile())
+            .unwrap_err()
+            .to_string()
+    };
+    let kind = &KINDS[0];
+    let mut guarded = switched_rules(kind);
+    guarded[0]["guard"] = json!({"any": [{"all": [{"cmp": "gt",
+        "lhs": {"op": "assessed", "endpoint": "DV"},
+        "rhs": {"op": "constant", "value": 0.5}}]}]});
+    let refused = refusal(&switched(kind, guarded, Switch::Lumped));
+    assert!(refused.contains("`iov_lumped`"), "{refused}");
+    let plan = compile(&switched(kind, switched_rules(kind), Switch::Lumped));
+    let refused = mantra_model::composition::lower::lower_model(&plan.model)
+        .and_then(|(lowered, _)| {
+            compile_result(&json!({
+                "schema_version": "mantra.model-package/v1alpha5",
+                "scientific_model": lowered, "data_bindings": [],
+                "capability_requirements": [], "extensions": {}}))
+        })
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("iov_lumped"), "{refused}");
+}
+
+fn compile_result(model: &Value) -> mantra_types::Result<ExecutableModelPlan> {
+    load_model_package(&serde_json::to_vec(model).unwrap())?
+        .package
+        .compile()
+}

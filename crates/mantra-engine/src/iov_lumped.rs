@@ -164,7 +164,7 @@ crate::simulate_subject_forward for a model without one"
         schedule.group_count(),
         dose_context,
     )?);
-    let mut feed = OccasionFeed::<T>::new(model, &stream, subject, &schedule)?;
+    let mut feed = OccasionFeed::<T>::for_lumped(model, &stream, subject, &schedule, &contexts)?;
     let mut active_group = feed.first_group()?;
     // Series-backed covariates (issue #245): `seed` receives `model` with the values in force
     // bound, and a breakpoint reseeds the group in force.
@@ -400,6 +400,27 @@ crate::simulate_subject_forward for a model without one"
         predictions.iter_mut().map(|(prediction, _)| prediction),
     )?;
     Ok(predictions)
+}
+
+/// What the rules of an `iov_lumped` plan generate for `subject` at `eta` (issue #332), in the
+/// joint `[fixed_log; eta]` first-order coordinate: the schedule the kernels' loops queue.
+pub(crate) fn generated_schedule(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<crate::model_events::GeneratedSchedule<mantra_model::ForwardValue>> {
+    let schedule = resolve_iov_lumped_schedule(&model.iov_lumped[0], subject)?;
+    let stream = dose_events::events_for_execution(model, subject)?;
+    let contexts = crate::occasions::DoseContexts::by_group(group_dose_contexts(
+        schedule.group_count(),
+        |group| {
+            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+            dose_events::styles::masked_first_order(model, eta, &masked)
+        },
+    )?);
+    let lumped = crate::occasions::LumpedContexts::new(&stream, subject, &schedule, &contexts)?;
+    dose_events::generated_schedule(model, subject, &|root| lumped.at(root))
+        .map(|(schedule, _)| schedule)
 }
 
 /// Plain forward simulation for a model with one or more `iov_lumped` declarations (issue #183).

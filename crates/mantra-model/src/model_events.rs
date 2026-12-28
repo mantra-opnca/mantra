@@ -478,7 +478,9 @@ pub(crate) fn lowering_reason(model: &crate::ScientificModel) -> Option<String> 
         components,
         endpoints: _,
         covariates,
-        iov_lumped,
+        // A lumped occasion effect is a subject-level one masked by group, which every closed-form
+        // kernel's loop switches with its generated events queued beside the records.
+        iov_lumped: _,
         random_effect_transforms: _,
         dose_values: _,
         population_mixture,
@@ -561,7 +563,6 @@ pub(crate) fn lowering_reason(model: &crate::ScientificModel) -> Option<String> 
     if random_effects
         .iter()
         .any(|block| block.level != crate::RandomEffectLevel::Subject)
-        || !iov_lumped.is_empty()
     {
         return because("the model has random effects above or below the subject level");
     }
@@ -659,7 +660,10 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
             ),
         ))
     };
-    if !plan.model.iov_lumped.is_empty() {
+    // A closed form's lumped loop carries its own rules; a rule that needs the integrator meets a
+    // `generic_ode`, which has no lumped loop (issue #183).
+    if !plan.model.iov_lumped.is_empty() && matches!(plan.kernel, CompiledComponent::GenericOde(_))
+    {
         return unsupported("lumped interoccasion variability (`iov_lumped`)");
     }
     if plan.model.population_mixture.is_some() {
