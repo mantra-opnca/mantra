@@ -65,7 +65,9 @@ for (name in names(cfg$shifts)) {
                control = lmtp_control(.trim = cfg$trim))
     }
     # lmtp reports the survival probability under a survival outcome; the risk is its complement.
-    out$estimates[[paste(name, estimator, sep = "_")]] <- list(risk = 1 - fit$theta, se = fit$standard_error)
+    # Since lmtp 1.4 the estimate is an `ife` object behind `tidy()` (no `$theta`).
+    est <- tidy(fit)
+    out$estimates[[paste(name, estimator, sep = "_")]] <- list(risk = 1 - est$estimate, se = est$std.error)
   }
 }
 writeLines(jsonlite::toJSON(out, auto_unbox = TRUE, digits = 17), file.path(dir, "out.json"))
@@ -98,7 +100,11 @@ def wide_rows(rows, intervals):
 
 
 def scalar(x):
-    return float(x[0]) if isinstance(x, list) else float(x)
+    if isinstance(x, list):
+        if len(x) != 1:
+            raise ValueError(f"lmtp returned {len(x)} values where one was expected")
+        x = x[0]
+    return float(x)
 
 
 def main():
@@ -144,9 +150,16 @@ def main():
                 continue
             r = json.loads(Path(workdir, "out.json").read_text())
         report["versions"] = r["versions"]
-        # jsonlite writes a length-one numeric as a one-element array.
-        row["lmtp"] = {k: scalar(v["risk"]) for k, v in r["estimates"].items()}
-        row["lmtp_se"] = {k: scalar(v["se"]) for k, v in r["estimates"].items()}
+        try:
+            # jsonlite may write a length-one numeric as a one-element array.
+            row["lmtp"] = {k: scalar(v["risk"]) for k, v in r["estimates"].items()}
+            row["lmtp_se"] = {k: scalar(v["se"]) for k, v in r["estimates"].items()}
+        except (ValueError, TypeError, KeyError) as error:
+            # A trial lmtp ran but gave no usable number stays in the denominator by name.
+            row["failure"] = {"stage": "lmtp", "reason": f"no estimate: {error}"}
+            report["rows"].append(row)
+            print(f"{index}: lmtp gave no estimate: {error}", flush=True)
+            continue
         report["rows"].append(row)
         print(f"{index}: done", flush=True)
     out = root / "validation/causal_er/followups/reports/lmtp_comparison.json"
