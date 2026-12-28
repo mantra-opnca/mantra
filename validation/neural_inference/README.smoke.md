@@ -164,3 +164,156 @@ The fits. Limits: 0.1 units of J (-ln L) and 5% of any standard deviation. The e
 No arm failed.
 
 ![The omitted term by block and case, and what each frozen fit loses](assets/frozen_mode-smoke.png)
+
+## What an encoder reads (issue #488)
+
+Computed at `1aad652b00`.
+
+The plan's rules, for new subjects of the training design. Errors are in standard deviations of the exact posterior.
+
+| Cell | Input | Against the typical difference | Median error, difference (90%) | Calibrated | Checks qualified | Checks overconfident | Trusted |
+|---|---|---|---:|---|---:|---:|---|
+| One compartment, 8 samples | Typical difference | reference |  | no | 0% | 0 | no |
+| One compartment, 8 samples | Typical, standardized | no clear difference | -0.00 (-0.00 to +0.02) | no | 0% | 0 | no |
+| One compartment, 8 samples | Population-whitened | no clear difference | +0.00 (+0.00 to +0.01) | no | 0% | 0 | no |
+| One compartment, 8 samples | Typical ratio | no clear difference | -0.00 (-0.00 to +0.00) | no | 0% | 0 | no |
+| One compartment, 8 samples | Raw | no clear difference | -0.00 (-0.00 to +0.00) | no | 0% | 0 | no |
+| One compartment, 8 samples | Standardized, no dose tokens | no clear difference | -0.00 (-0.00 to +0.01) | no | 0% | 0 | no |
+| One compartment, 8 samples | Standardized, no warm-up | no clear difference | -0.02 (-0.02 to +0.01) | no | 0% | 0 | no |
+| One compartment, 3 samples | Typical difference | reference |  | no | 17% | 5 | no |
+| One compartment, 3 samples | Typical, standardized | no clear difference | +0.00 (+0.00 to +0.00) | no | 17% | 5 | no |
+| One compartment, 3 samples | Population-whitened | no clear difference | +0.00 (-0.00 to +0.00) | no | 17% | 5 | no |
+| One compartment, 3 samples | Typical ratio | no clear difference | +0.00 (-0.00 to +0.01) | no | 17% | 5 | no |
+| One compartment, 3 samples | Raw | no clear difference | +0.00 (+0.00 to +0.00) | no | 17% | 5 | no |
+| Two compartments, 8 samples | Typical difference | reference |  | no | 0% | 2 | no |
+| Two compartments, 8 samples | Typical, standardized | no clear difference | -0.01 (-0.05 to +0.01) | no | 0% | 2 | no |
+| Two compartments, 8 samples | Population-whitened | no clear difference | -0.00 (-0.00 to +0.01) | no | 0% | 2 | no |
+| Two compartments, 8 samples | Typical ratio | no clear difference | +0.00 (-0.00 to +0.00) | no | 0% | 2 | no |
+| Two compartments, 8 samples | Raw | no clear difference | -0.00 (-0.00 to +0.00) | no | 0% | 2 | no |
+
+**Recommended for a frozen read by the plan's rule: none; `typical_difference` stays the documented choice.**
+
+The reads against the exact posteriors. RMSE is of the log individual parameters, in prior standard deviations; the forecast loss is the median log predictive density of a subject's later records, exact less read.
+
+| Cell | New subjects | Input | Read and usable | Error of the mean | SD ratio | 90% interval holds | The exact one's | RMSE read | RMSE exact | RMSE mode | Forecast loss |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| One compartment, 8 samples | training design | Typical difference | 6 of 6 | 1.2 | 0.24 | 17% | 89% | 1.6 | 0.68 | 0.67 | 11 |
+| One compartment, 8 samples | training design | Typical, standardized | 6 of 6 | 1.2 | 0.23 | 17% | 89% | 1.6 | 0.68 | 0.67 | 11 |
+| One compartment, 8 samples | training design | Population-whitened | 6 of 6 | 1.2 | 0.24 | 17% | 89% | 1.6 | 0.68 | 0.67 | 11 |
+| One compartment, 8 samples | training design | Typical ratio | 6 of 6 | 1.2 | 0.24 | 17% | 89% | 1.6 | 0.68 | 0.67 | 11 |
+| One compartment, 8 samples | training design | Raw | 6 of 6 | 1.2 | 0.24 | 17% | 89% | 1.6 | 0.68 | 0.67 | 11 |
+| One compartment, 8 samples | training design | Standardized, no dose tokens | 6 of 6 | 1.2 | 0.23 | 17% | 89% | 1.6 | 0.68 | 0.67 | 11 |
+| One compartment, 8 samples | training design | Standardized, no warm-up | 6 of 6 | 1.2 | 0.23 | 17% | 89% | 1.6 | 0.68 | 0.67 | 12 |
+| One compartment, 8 samples | simulated shift | Typical difference | 6 of 6 | 1.3 | 0.23 | 17% | 100% | 1.2 | 0.5 | 0.52 | 16 |
+| One compartment, 8 samples | simulated shift | Typical, standardized | 6 of 6 | 1.3 | 0.23 | 17% | 100% | 1.2 | 0.5 | 0.52 | 17 |
+| One compartment, 8 samples | simulated shift | Population-whitened | 6 of 6 | 1.3 | 0.23 | 17% | 100% | 1.2 | 0.5 | 0.52 | 16 |
+| One compartment, 8 samples | simulated shift | Typical ratio | 6 of 6 | 1.3 | 0.23 | 17% | 100% | 1.2 | 0.5 | 0.52 | 16 |
+| One compartment, 8 samples | simulated shift | Raw | 6 of 6 | 1.3 | 0.23 | 17% | 100% | 1.2 | 0.5 | 0.52 | 16 |
+| One compartment, 8 samples | simulated shift | Standardized, no dose tokens | 6 of 6 | 1.3 | 0.23 | 17% | 100% | 1.2 | 0.5 | 0.52 | 17 |
+| One compartment, 8 samples | simulated shift | Standardized, no warm-up | 6 of 6 | 1.3 | 0.22 | 17% | 100% | 1.2 | 0.49 | 0.51 | 18 |
+| One compartment, 3 samples | training design | Typical difference | 6 of 6 | 0.8 | 0.17 | 6% | 100% | 1.4 | 0.73 | 0.7 | -0.31 |
+| One compartment, 3 samples | training design | Typical, standardized | 6 of 6 | 0.81 | 0.17 | 6% | 100% | 1.4 | 0.73 | 0.7 | -0.31 |
+| One compartment, 3 samples | training design | Population-whitened | 6 of 6 | 0.8 | 0.17 | 6% | 100% | 1.4 | 0.73 | 0.7 | -0.31 |
+| One compartment, 3 samples | training design | Typical ratio | 6 of 6 | 0.81 | 0.17 | 6% | 100% | 1.4 | 0.73 | 0.7 | -0.3 |
+| One compartment, 3 samples | training design | Raw | 6 of 6 | 0.81 | 0.17 | 6% | 100% | 1.4 | 0.73 | 0.7 | -0.3 |
+| One compartment, 3 samples | simulated shift | Typical difference | 6 of 6 | 0.48 | 0.2 | 17% | 94% | 1.1 | 0.7 | 0.67 | 1.1 |
+| One compartment, 3 samples | simulated shift | Typical, standardized | 6 of 6 | 0.48 | 0.2 | 17% | 94% | 1.1 | 0.7 | 0.67 | 1.1 |
+| One compartment, 3 samples | simulated shift | Population-whitened | 6 of 6 | 0.48 | 0.2 | 17% | 94% | 1.1 | 0.7 | 0.67 | 1.1 |
+| One compartment, 3 samples | simulated shift | Typical ratio | 6 of 6 | 0.48 | 0.2 | 17% | 94% | 1.1 | 0.7 | 0.67 | 1.1 |
+| One compartment, 3 samples | simulated shift | Raw | 6 of 6 | 0.48 | 0.2 | 17% | 94% | 1.1 | 0.7 | 0.67 | 1.1 |
+| Two compartments, 8 samples | training design | Typical difference | 6 of 6 | 2.5 | 0.34 | 17% | 94% | 1.7 | 0.59 | 0.56 | 1.9 |
+| Two compartments, 8 samples | training design | Typical, standardized | 6 of 6 | 2.5 | 0.34 | 17% | 94% | 1.7 | 0.59 | 0.56 | 1.8 |
+| Two compartments, 8 samples | training design | Population-whitened | 6 of 6 | 2.5 | 0.34 | 17% | 94% | 1.7 | 0.59 | 0.56 | 1.9 |
+| Two compartments, 8 samples | training design | Typical ratio | 6 of 6 | 2.5 | 0.34 | 17% | 94% | 1.7 | 0.59 | 0.56 | 1.9 |
+| Two compartments, 8 samples | training design | Raw | 6 of 6 | 2.5 | 0.34 | 17% | 94% | 1.7 | 0.59 | 0.56 | 1.9 |
+| Two compartments, 8 samples | simulated shift | Typical difference | 6 of 6 | 2.5 | 0.33 | 11% | 72% | 1.3 | 0.59 | 0.57 | 5.2 |
+| Two compartments, 8 samples | simulated shift | Typical, standardized | 6 of 6 | 2.5 | 0.32 | 11% | 72% | 1.3 | 0.59 | 0.57 | 5.1 |
+| Two compartments, 8 samples | simulated shift | Population-whitened | 6 of 6 | 2.5 | 0.33 | 11% | 72% | 1.3 | 0.59 | 0.57 | 5.2 |
+| Two compartments, 8 samples | simulated shift | Typical ratio | 6 of 6 | 2.5 | 0.33 | 11% | 72% | 1.3 | 0.59 | 0.57 | 5.2 |
+| Two compartments, 8 samples | simulated shift | Raw | 6 of 6 | 2.5 | 0.32 | 11% | 72% | 1.3 | 0.59 | 0.57 | 5.2 |
+
+What the checks caught:
+
+| Cell | New subjects | Input | Bad reads | Escalated | Bad and escalated | Bad forecasts |
+|---|---|---|---:|---:|---:|---:|
+| One compartment, 8 samples | training design | Typical difference | 6 of 6 | 6 | 6 | 6 of 6 |
+| One compartment, 8 samples | training design | Typical, standardized | 6 of 6 | 6 | 6 | 6 of 6 |
+| One compartment, 8 samples | training design | Population-whitened | 6 of 6 | 6 | 6 | 6 of 6 |
+| One compartment, 8 samples | simulated shift | Typical difference | 6 of 6 | 6 | 6 | 4 of 6 |
+| One compartment, 8 samples | simulated shift | Typical, standardized | 6 of 6 | 6 | 6 | 4 of 6 |
+| One compartment, 8 samples | simulated shift | Population-whitened | 6 of 6 | 6 | 6 | 4 of 6 |
+| One compartment, 3 samples | training design | Typical difference | 6 of 6 | 6 | 6 | 1 of 6 |
+| One compartment, 3 samples | training design | Typical, standardized | 6 of 6 | 6 | 6 | 1 of 6 |
+| One compartment, 3 samples | training design | Population-whitened | 6 of 6 | 6 | 6 | 1 of 6 |
+| One compartment, 3 samples | simulated shift | Typical difference | 6 of 6 | 6 | 6 | 3 of 6 |
+| One compartment, 3 samples | simulated shift | Typical, standardized | 6 of 6 | 6 | 6 | 3 of 6 |
+| One compartment, 3 samples | simulated shift | Population-whitened | 6 of 6 | 6 | 6 | 3 of 6 |
+| Two compartments, 8 samples | training design | Typical difference | 6 of 6 | 6 | 6 | 3 of 6 |
+| Two compartments, 8 samples | training design | Typical, standardized | 6 of 6 | 6 | 6 | 3 of 6 |
+| Two compartments, 8 samples | training design | Population-whitened | 6 of 6 | 6 | 6 | 3 of 6 |
+| Two compartments, 8 samples | simulated shift | Typical difference | 6 of 6 | 6 | 6 | 4 of 6 |
+| Two compartments, 8 samples | simulated shift | Typical, standardized | 6 of 6 | 6 | 6 | 4 of 6 |
+| Two compartments, 8 samples | simulated shift | Population-whitened | 6 of 6 | 6 | 6 | 4 of 6 |
+
+The fitted populations:
+
+| Cell | Arm | Fitted | Median error of a fixed effect | Median variance over truth | New subjects' -ln L | CPU s |
+|---|---|---:|---:|---:|---:|---:|
+| One compartment, 8 samples | Laplace (no encoder) | 1 of 1 | 7% | 1.4 | 16.0 | 0.02 |
+| One compartment, 8 samples | Typical difference | 1 of 1 | 40% | 1.7 | 29.6 | 0.02 |
+| One compartment, 8 samples | Typical, standardized | 1 of 1 | 40% | 1.7 | 29.6 | 0.02 |
+| One compartment, 8 samples | Population-whitened | 1 of 1 | 40% | 1.7 | 29.6 | 0.02 |
+| One compartment, 8 samples | Typical ratio | 1 of 1 | 40% | 1.7 | 29.6 | 0.02 |
+| One compartment, 8 samples | Raw | 1 of 1 | 40% | 1.7 | 29.6 | 0.02 |
+| One compartment, 8 samples | Standardized, no dose tokens | 1 of 1 | 40% | 1.7 | 29.6 | 0.02 |
+| One compartment, 8 samples | Standardized, no warm-up | 1 of 1 | 40% | 1.6 | 30.1 | 0.02 |
+| One compartment, 3 samples | Laplace (no encoder) | 1 of 1 | 9% | 1.4 | 18.6 | 0.05 |
+| One compartment, 3 samples | Typical difference | 1 of 1 | 45% | 1.7 | 18.0 | 0.01 |
+| One compartment, 3 samples | Typical, standardized | 1 of 1 | 45% | 1.7 | 18.0 | 0.01 |
+| One compartment, 3 samples | Population-whitened | 1 of 1 | 45% | 1.7 | 18.0 | 0.01 |
+| One compartment, 3 samples | Typical ratio | 1 of 1 | 45% | 1.7 | 18.0 | 0.01 |
+| One compartment, 3 samples | Raw | 1 of 1 | 45% | 1.7 | 18.0 | 0.01 |
+| Two compartments, 8 samples | Laplace (no encoder) | 1 of 1 | 4% | 1.4 | 39.5 | 0.07 |
+| Two compartments, 8 samples | Typical difference | 1 of 1 | 44% | 1.7 | 59.3 | 0.03 |
+| Two compartments, 8 samples | Typical, standardized | 1 of 1 | 44% | 1.7 | 59.3 | 0.03 |
+| Two compartments, 8 samples | Population-whitened | 1 of 1 | 44% | 1.7 | 59.3 | 0.03 |
+| Two compartments, 8 samples | Typical ratio | 1 of 1 | 44% | 1.7 | 59.3 | 0.03 |
+| Two compartments, 8 samples | Raw | 1 of 1 | 44% | 1.7 | 59.3 | 0.03 |
+
+The cost of a read:
+
+| Cell | Input | Subjects | Modes, CPU s | Read, CPU s | Verified read, CPU s | Training, CPU s | Subjects before training pays |
+|---|---|---:|---:|---:|---:|---:|---:|
+| One compartment, 8 samples | Typical difference | 50 | 0.01 | 0 | 0.07 | 0.02 | 100 |
+| One compartment, 8 samples | Typical, standardized | 50 | 0.01 | 0 | 0.06 | 0.02 | 100 |
+| One compartment, 8 samples | Population-whitened | 50 | 0.01 | 0 | 0.06 | 0.02 | 100 |
+| One compartment, 8 samples | Typical ratio | 50 | 0.01 | 0 | 0.07 | 0.02 | 100 |
+| One compartment, 8 samples | Raw | 50 | 0.01 | 0 | 0.07 | 0.02 | 100 |
+| One compartment, 3 samples | Typical difference | 50 | 0 | 0 | 0.05 | 0.01 | never |
+| One compartment, 3 samples | Typical, standardized | 50 | 0 | 0 | 0.05 | 0.01 | never |
+| One compartment, 3 samples | Population-whitened | 50 | 0 | 0 | 0.05 | 0.01 | never |
+| One compartment, 3 samples | Typical ratio | 50 | 0 | 0 | 0.05 | 0.01 | never |
+| One compartment, 3 samples | Raw | 50 | 0 | 0 | 0.05 | 0.01 | never |
+| Two compartments, 8 samples | Typical difference | 50 | 0.01 | 0 | 0.15 | 0.03 | 150 |
+| Two compartments, 8 samples | Typical, standardized | 50 | 0.01 | 0 | 0.16 | 0.03 | 150 |
+| Two compartments, 8 samples | Population-whitened | 50 | 0.01 | 0.01 | 0.16 | 0.03 | never |
+| Two compartments, 8 samples | Typical ratio | 50 | 0.01 | 0 | 0.16 | 0.03 | 150 |
+| Two compartments, 8 samples | Raw | 50 | 0.01 | 0 | 0.16 | 0.03 | 150 |
+
+Theophylline, a split within one study's twelve subjects, never an external validation:
+
+| Fit | Individual forecast by | Splits | Hidden observations | RMSE, mg/L | Bias, mg/L | 90% band holds |
+|---|---|---:|---:|---:|---:|---:|
+| Laplace | mode | 1 of 1 | 9 | 0.252 | +0.00 | none |
+| Typical difference | mode | 1 of 1 | 9 | 0.468 | +0.22 | none |
+| Typical difference | frozen read | 1 of 1 | 9 | 0.453 | -0.05 | 89% |
+| Typical, standardized | mode | 1 of 1 | 9 | 0.468 | +0.22 | none |
+| Typical, standardized | frozen read | 1 of 1 | 9 | 0.457 | -0.06 | 89% |
+| Population-whitened | mode | 1 of 1 | 9 | 0.468 | +0.22 | none |
+| Population-whitened | frozen read | 1 of 1 | 9 | 0.453 | -0.05 | 89% |
+
+A feature normalized over the supplied batch is no function of one subject: the same eight residuals move by up to 2.6 as the rest of the batch changes, and one observation read alone is 0 whatever it was.
+
+No arm failed.
+
+![Error of the posterior mean and width against the exact posterior, coverage, and the forecast loss, by input](assets/parallax-smoke.png)
