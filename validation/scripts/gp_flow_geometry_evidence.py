@@ -73,8 +73,9 @@ def correction(spec, s):
         at = ref.GaussianProcess(spec).at_anchor
         terms = []
         for i, z in enumerate(spec["inducing"]):
-            d = over(call("abs", minus(s, num(z))), num(spec["length_scale"]))
+            d = over(minus(s, num(z)), num(spec["length_scale"]))
             if spec["kernel"] == "matern52":
+                d = call("abs", d)
                 shape = times(plus(num(1), times(num(math.sqrt(5)), d), times(num(5 / 3), d, d)),
                               call("exp", times(num(-math.sqrt(5)), d)))
             else:

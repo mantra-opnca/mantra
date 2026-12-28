@@ -148,24 +148,20 @@
   0.8,
   -0.4,
   0.3,
-  0.5,
-  -0.2,
-  0.1
+  0.5
  ],
  "bases": {
   "gp": {
    "basis": "finite_feature_gp",
-   "kernel": "matern52",
+   "kernel": "squared_exponential",
    "amplitude": 0.7,
    "length_scale": 1.0,
    "inducing": [
     0.0,
-    0.428571,
-    0.857143,
-    1.285714,
-    1.714286,
-    2.142857,
-    2.571429,
+    0.6,
+    1.2,
+    1.8,
+    2.4,
     3.0
    ],
    "anchor": 0.0,
@@ -176,17 +172,15 @@
   },
   "gp_unanchored": {
    "basis": "finite_feature_gp",
-   "kernel": "matern52",
+   "kernel": "squared_exponential",
    "amplitude": 0.7,
    "length_scale": 1.0,
    "inducing": [
     0.0,
-    0.428571,
-    0.857143,
-    1.285714,
-    1.714286,
-    2.142857,
-    2.571429,
+    0.6,
+    1.2,
+    1.8,
+    2.4,
     3.0
    ],
    "anchor": null,
