@@ -330,6 +330,12 @@
   "evidence_draws": 0,
   "evidence_effect_draws": 0
  },
+ "solver": {
+  "solver": "tsit45_jet",
+  "relative_tolerance": 1e-06,
+  "ode_gradient": "checkpointed_adjoint"
+ },
+ "solver_note": "of the fits with a shared field: on a smoke data set the bound moved by 7e-5 nats from its value at 1e-8, for a third of the time. The plain model is solved in closed form and the mechanism's fit keeps the program's default.",
  "geometry": {
   "nuisance": [
    "KREF",
@@ -396,8 +402,7 @@
  },
  "margins": {
   "numerics": {
-   "prediction_in_residual_sd": 0.1,
-   "refined_tolerance": 1e-09
+   "prediction_in_residual_sd": 0.1
   },
   "coverage_degradation": 0.05,
   "coverage_rule": "nominal 90% intervals of the field, the typical AUC and the typical trough in `prior_draw` with the conventional parameters held, where the exact posterior's coverage over draws of the prior is 90%: the shortfall may be no more than `coverage_degradation`, and `reference` puts the same intervals beside an importance-sampled exact posterior",

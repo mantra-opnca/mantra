@@ -17,8 +17,8 @@ use mantra_fit::variational::global_field::{
 };
 use mantra_fit::{FitConfig, OptimizerKind};
 use mantra_information::MovingBasis;
-use mantra_model::{load_model_package, RuntimePolicy, ScientificModel};
-use mantra_types::{MantraError, Result, SemanticId};
+use mantra_model::{load_model_package, GenericOdeSolverMethod, RuntimePolicy, ScientificModel};
+use mantra_types::{MantraError, OdeGradientRealization, Result, SemanticId};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::time::Instant;
@@ -39,6 +39,11 @@ struct Task {
     geometry: Option<Geometry>,
     #[serde(default)]
     relative_tolerance: Option<f64>,
+    /// The integrator of every derivative order; the policy's own when absent.
+    #[serde(default)]
+    solver: Option<GenericOdeSolverMethod>,
+    #[serde(default)]
+    ode_gradient: OdeGradientRealization,
     threads: usize,
 }
 
@@ -90,6 +95,12 @@ fn run(task: &Task) -> Result<Made> {
         policy.generic_ode_solver.tolerances.rtol = tolerance;
         policy.generic_ode_solver.tolerances.atol = tolerance * 1e-2;
     }
+    if let Some(method) = task.solver {
+        let of = &mut policy.generic_ode_solver;
+        (of.value_only, of.first_order) = (method, method);
+        (of.second_order, of.higher_order) = (method, method);
+    }
+    policy.execution.ode_gradient = task.ode_gradient;
     let start = Instant::now();
     let Some(request) = &task.request else {
         let config = FitConfig {

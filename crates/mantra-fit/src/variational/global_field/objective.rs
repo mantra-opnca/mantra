@@ -21,7 +21,7 @@ use mantra_data::SegmentedPopulation;
 use mantra_engine::KeyedRng;
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
-use mantra_information::subject_gradient::PopulationPoint;
+use mantra_information::subject_gradient::{PopulationPoint, SubjectGradientRoute};
 use mantra_information::SubjectGradientProgram;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{math, MantraError, Result, SemanticId};
@@ -189,6 +189,7 @@ pub struct FieldObjective<'a> {
     /// By subject, then draw.
     effects_noise: Vec<Vec<Vec<f64>>>,
     programs: Vec<Mutex<SubjectGradientProgram>>,
+    route: Option<SubjectGradientRoute>,
 }
 
 /// One draw of one subject.
@@ -258,6 +259,7 @@ impl<'a> FieldObjective<'a> {
             field_noise: Vec::new(),
             effects_noise: Vec::new(),
             programs: Vec::new(),
+            route: crate::variational::fit::declared_route(policy)?,
         })
     }
 
@@ -380,7 +382,7 @@ impl<'a> FieldObjective<'a> {
         plans: &'p [ExecutableModelPlan],
     ) -> Result<Vec<PopulationPoint<'p>>> {
         (plans.iter())
-            .map(|plan| PopulationPoint::new(plan, None, self.policy.generic_ode_solver))
+            .map(|plan| PopulationPoint::new(plan, self.route, self.policy.generic_ode_solver))
             .collect()
     }
 

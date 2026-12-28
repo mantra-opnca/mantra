@@ -8,16 +8,18 @@
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_fit::variational::global_field::{
-    correction_information, fit_global_field, FieldFit, FieldKernel, FieldObjective,
+    correction_information, fit_global_field, FieldBound, FieldFit, FieldKernel, FieldObjective,
     FieldPosterior, FieldPrior, FieldStop, FieldUpdate, FiniteFeatureGp, GlobalFieldRequest,
     FINITE_FEATURE_GP_ODE_ELBO,
 };
-use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{
+    load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, RuntimePolicy,
+};
 use mantra_reference::gp_flow::{
     linear_correction_information, linear_field_posterior, mean_field_gap, squared_exponential,
     FieldSubject,
 };
-use mantra_types::{math, SemanticId};
+use mantra_types::{math, OdeGradientRealization, SemanticId};
 use serde_json::{json, Value};
 
 const SIGMA: f64 = 0.2;
@@ -503,6 +505,35 @@ fn every_gradient_is_the_bound_s_central_difference() {
     }
     let psi = objective.conventional_start();
     let at = objective.evaluate(&psi, &state).unwrap();
+    // The declared adjoint is used, and gives the same gradient.
+    let mut adjoint = policy.clone();
+    adjoint.generic_ode_solver.first_order = GenericOdeSolverMethod::Tsit45Jet;
+    adjoint.execution.ode_gradient = OdeGradientRealization::CheckpointedAdjoint;
+    let mut by_adjoint = FieldObjective::new(
+        &plan,
+        &data,
+        &adjoint,
+        &r.coefficients,
+        r.prior.mapped().unwrap(),
+        2,
+    )
+    .unwrap();
+    by_adjoint.draw_noise(9, "test", 10).unwrap();
+    let swept = by_adjoint.evaluate(&psi, &state).unwrap();
+    let blocks = |b: &FieldBound| -> Vec<f64> {
+        let mut all = b.population_gradient.clone();
+        all.extend(&b.gradient.global);
+        for s in &b.gradient.subjects {
+            all.extend(&s.local);
+            all.extend(s.coupling.iter().flatten());
+        }
+        all
+    };
+    let (forward, swept) = (blocks(&at), blocks(&swept));
+    assert_ne!(forward, swept);
+    for (a, b) in forward.iter().zip(&swept) {
+        assert!((a - b).abs() < 1e-6 * (1.0 + a.abs()), "{a} against {b}");
+    }
     let h = 1e-4;
     let check = |name: String, gradient: f64, move_by: &dyn Fn(f64) -> f64| {
         let difference = (move_by(h) - move_by(-h)) / (2.0 * h);

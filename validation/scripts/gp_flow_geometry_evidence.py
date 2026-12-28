@@ -220,7 +220,7 @@ def task(arm, subjects, evidence=False):
     if evidence:
         changes |= {"evidence_draws": P["studies"]["evidence"]["draws"],
                     "evidence_effect_draws": P["studies"]["evidence"]["effect_draws"]}
-    out = base | {"package": package("field", spec, at_truth=held), "request": request(spec, **changes)}
+    out = base | P["solver"] | {"package": package("field", spec, at_truth=held), "request": request(spec, **changes)}
     if kind == "gp":
         out["geometry"] = P["geometry"]
     return out
@@ -379,7 +379,7 @@ def updates(tier, r, limit, where):
     study = P["studies"]["updates"]
     _, subjects, _ = data_set(tier, study["scenario"], r)
     spec = P["bases"]["gp"]
-    tasks = [{"name": update, "events": events(subjects), "threads": 1, "package": package("field", spec, True),
+    tasks = [P["solver"] | {"name": update, "events": events(subjects), "threads": 1, "package": package("field", spec, True),
               "request": request(spec, update=update, estimate_population=False, posterior_iterations=1000,
                                  posterior_tolerance=1e-4)} for update in ("natural", "ordinary")]
     results = run_program(tasks, where, limit)
@@ -398,7 +398,7 @@ def updates(tier, r, limit, where):
 def scaling(tier, m, design, limit, where):
     _, subjects, _ = data_set(tier, "saturable", 0, design)
     spec = P["bases"]["gp"] | {"inducing": [3 * i / (m - 1) for i in range(m)]}
-    (found,) = run_program([{"name": f"{m}-{design}", "events": events(subjects), "threads": 1,
+    (found,) = run_program([P["solver"] | {"name": f"{m}-{design}", "events": events(subjects), "threads": 1,
                              "package": package("field", spec, True),
                              "request": request(spec, estimate_population=False)}], where, limit)
     out = {"features": m, "design": design, "subjects": len(subjects),
