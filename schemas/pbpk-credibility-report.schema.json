@@ -1,0 +1,211 @@
+{
+  "$defs": {
+    "ActivityResult": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "evidence": true,
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "kind",
+        "status",
+        "detail"
+      ],
+      "type": "object"
+    },
+    "Category": {
+      "oneOf": [
+        {
+          "const": "verification",
+          "description": "The code solves the declared equations.",
+          "type": "string"
+        },
+        {
+          "const": "validation",
+          "description": "The declared equations agree with observations, within the plan's criterion.",
+          "type": "string"
+        }
+      ]
+    },
+    "ContextOfUse": {
+      "additionalProperties": false,
+      "description": "What the protocol is for. It is provenance: it records a question and the outputs meant to\nanswer it, never an assertion of model credibility or a regulatory qualification.",
+      "properties": {
+        "decision": {
+          "description": "The decision the answer informs, when there is one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "intended_outputs": {
+          "description": "The outputs meant to answer it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "question": {
+          "description": "The question the protocol serves.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "intended_outputs"
+      ],
+      "type": "object"
+    },
+    "ModelRisk": {
+      "additionalProperties": false,
+      "properties": {
+        "consequence": {
+          "$ref": "#/$defs/RiskLevel",
+          "description": "What a wrong decision costs."
+        },
+        "influence": {
+          "$ref": "#/$defs/RiskLevel",
+          "description": "How much the model's answer influences the decision."
+        }
+      },
+      "required": [
+        "influence",
+        "consequence"
+      ],
+      "type": "object"
+    },
+    "RiskLevel": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "type": "string"
+    },
+    "Status": {
+      "enum": [
+        "held",
+        "failed",
+        "not_run"
+      ],
+      "type": "string"
+    },
+    "Summary": {
+      "additionalProperties": false,
+      "properties": {
+        "not_run": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "validation_failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "validation_held": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "verification_failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "verification_held": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "verification_held",
+        "verification_failed",
+        "validation_held",
+        "validation_failed",
+        "not_run"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.pbpk-credibility-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "applicability": {
+      "type": "string"
+    },
+    "context_of_use": {
+      "$ref": "#/$defs/ContextOfUse"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "model_risk": {
+      "$ref": "#/$defs/ModelRisk"
+    },
+    "model_semantic_hash": {
+      "type": "string"
+    },
+    "plan": {
+      "type": "string"
+    },
+    "plan_digest": {
+      "type": "string"
+    },
+    "protocol": {
+      "type": "string"
+    },
+    "results": {
+      "items": {
+        "$ref": "#/$defs/ActivityResult"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.pbpk-credibility-report/v1alpha1"
+    },
+    "statement": {
+      "description": "What this report is not.",
+      "type": "string"
+    },
+    "summary": {
+      "$ref": "#/$defs/Summary"
+    }
+  },
+  "required": [
+    "schema_version",
+    "plan",
+    "plan_digest",
+    "model_semantic_hash",
+    "protocol",
+    "context_of_use",
+    "model_risk",
+    "applicability",
+    "results",
+    "summary",
+    "statement"
+  ],
+  "title": "MANTRA PBPK credibility report",
+  "type": "object"
+}

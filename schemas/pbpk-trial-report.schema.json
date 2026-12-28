@@ -1,0 +1,496 @@
+{
+  "$defs": {
+    "ArmResult": {
+      "additionalProperties": false,
+      "properties": {
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/SubjectFailure"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "perpetrator": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PerpetratorResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subjects_requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects_simulated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "subjects_requested",
+        "subjects_simulated"
+      ],
+      "type": "object"
+    },
+    "MetricRow": {
+      "additionalProperties": false,
+      "properties": {
+        "arm": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "metric": {
+          "type": "string"
+        },
+        "observation": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "arm",
+        "subject",
+        "metric",
+        "observation",
+        "kind",
+        "status"
+      ],
+      "type": "object"
+    },
+    "MetricSummary": {
+      "additionalProperties": false,
+      "description": "A distribution over subjects: absent where no value was evaluated or one is not positive.",
+      "properties": {
+        "arm": {
+          "type": "string"
+        },
+        "evaluated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "geometric_mean": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "maximum": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "median": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "metric": {
+          "type": "string"
+        },
+        "minimum": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "p05": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "p95": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "arm",
+        "metric",
+        "requested",
+        "evaluated"
+      ],
+      "type": "object"
+    },
+    "PerpetratorResult": {
+      "additionalProperties": false,
+      "properties": {
+        "compound": {
+          "type": "string"
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "model_semantic_hash": {
+          "type": "string"
+        },
+        "series_points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "series_step": {
+          "format": "double",
+          "type": "number"
+        },
+        "typical_series": {
+          "description": "The typical subject's series, for plots.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "format": "double",
+                "type": "number"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "compound",
+        "model_semantic_hash",
+        "covariate",
+        "series_step",
+        "series_points",
+        "typical_series"
+      ],
+      "type": "object"
+    },
+    "PopulationSource": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ledger_sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ledger_sha256",
+        "accepted"
+      ],
+      "type": "object"
+    },
+    "RatioRow": {
+      "additionalProperties": false,
+      "properties": {
+        "ratio": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ratio",
+        "subject",
+        "status"
+      ],
+      "type": "object"
+    },
+    "RatioSummary": {
+      "additionalProperties": false,
+      "description": "A distribution over subjects: absent where no value was evaluated or one is not positive.",
+      "properties": {
+        "arm": {
+          "type": "string"
+        },
+        "evaluated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "geometric_mean": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "maximum": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "median": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "metric": {
+          "type": "string"
+        },
+        "minimum": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "p05": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "p95": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ratio": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ratio",
+        "metric",
+        "arm",
+        "reference",
+        "requested",
+        "evaluated"
+      ],
+      "type": "object"
+    },
+    "SampleRow": {
+      "additionalProperties": false,
+      "properties": {
+        "arm": {
+          "type": "string"
+        },
+        "observation": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "arm",
+        "subject",
+        "observation",
+        "time"
+      ],
+      "type": "object"
+    },
+    "SubjectFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "stage",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "SubjectRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "The parameters that differ from the compiled values.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.pbpk-trial-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "arms": {
+      "items": {
+        "$ref": "#/$defs/ArmResult"
+      },
+      "type": "array"
+    },
+    "metric_summaries": {
+      "items": {
+        "$ref": "#/$defs/MetricSummary"
+      },
+      "type": "array"
+    },
+    "metrics": {
+      "items": {
+        "$ref": "#/$defs/MetricRow"
+      },
+      "type": "array"
+    },
+    "model_semantic_hash": {
+      "type": "string"
+    },
+    "population": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PopulationSource"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "protocol": {
+      "type": "string"
+    },
+    "ratio_summaries": {
+      "items": {
+        "$ref": "#/$defs/RatioSummary"
+      },
+      "type": "array"
+    },
+    "ratios": {
+      "items": {
+        "$ref": "#/$defs/RatioRow"
+      },
+      "type": "array"
+    },
+    "samples": {
+      "description": "Every sampled prediction: the trajectories at the protocol's times.",
+      "items": {
+        "$ref": "#/$defs/SampleRow"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.pbpk-trial-report/v1alpha1"
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/SubjectRecord"
+      },
+      "type": "array"
+    },
+    "threads": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "protocol",
+    "model_semantic_hash",
+    "threads",
+    "subjects",
+    "arms",
+    "samples",
+    "metrics",
+    "metric_summaries",
+    "ratios",
+    "ratio_summaries"
+  ],
+  "title": "MANTRA PBPK virtual trial report",
+  "type": "object"
+}

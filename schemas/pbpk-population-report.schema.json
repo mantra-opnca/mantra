@@ -1,0 +1,175 @@
+{
+  "$defs": {
+    "CohortReport": {
+      "additionalProperties": false,
+      "description": "The cohort report.",
+      "properties": {
+        "candidates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "counts": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Candidates by status key, every status present with its count.",
+          "type": "object"
+        },
+        "ledger_rows": {
+          "description": "The ledger's rows and the SHA-256 of its bytes.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ledger_sha256": {
+          "type": "string"
+        },
+        "model_semantic_hash": {
+          "type": "string"
+        },
+        "protocol_digest": {
+          "type": "string"
+        },
+        "request_digest": {
+          "type": "string"
+        },
+        "rules": {
+          "description": "For each rule, how many simulated candidates it held and refused.",
+          "items": {
+            "$ref": "#/$defs/RuleCount"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_digest",
+        "model_semantic_hash",
+        "protocol_digest",
+        "candidates",
+        "counts",
+        "rules",
+        "ledger_rows",
+        "ledger_sha256"
+      ],
+      "type": "object"
+    },
+    "RuleCount": {
+      "additionalProperties": false,
+      "properties": {
+        "held": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "refused": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "held",
+        "refused"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.pbpk-population-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What `pbpk population` writes beside the ledger.",
+  "properties": {
+    "accepted": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "axes": {
+      "description": "The parameters varied, in the order of each ledger row's point.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "cohort": {
+      "$ref": "#/$defs/CohortReport"
+    },
+    "failed": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "description": "Could not be simulated or read (`solver_failed`, `output_failed`, ...).",
+      "type": "object"
+    },
+    "ledger_rows": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "ledger_sha256": {
+      "type": "string"
+    },
+    "model_semantic_hash": {
+      "type": "string"
+    },
+    "population": {
+      "type": "string"
+    },
+    "protocol": {
+      "type": "string"
+    },
+    "rejected": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "description": "Never simulated (`impossible_bounds`) or simulated and outside a rule (`implausible`).",
+      "type": "object"
+    },
+    "requested": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "rules": {
+      "items": {
+        "$ref": "#/$defs/RuleCount"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.pbpk-population-report/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "population",
+    "protocol",
+    "model_semantic_hash",
+    "requested",
+    "accepted",
+    "rejected",
+    "failed",
+    "rules",
+    "axes",
+    "ledger_rows",
+    "ledger_sha256",
+    "cohort"
+  ],
+  "title": "MANTRA PBPK population report",
+  "type": "object"
+}

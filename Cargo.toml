@@ -27,6 +27,7 @@ members = [
   "crates/mantra-effect-discovery",
   "crates/mantra-aggregation",
   "crates/mantra-qsp",
+  "crates/mantra-pbpk",
   "crates/mantra-exchange",
   "crates/mantra-api",
   "crates/mantra-cli",

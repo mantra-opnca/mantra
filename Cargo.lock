@@ -1969,6 +1969,7 @@ dependencies = [
  "mantra-manifolds",
  "mantra-mmf",
  "mantra-model",
+ "mantra-pbpk",
  "mantra-plot",
  "mantra-plot-render",
  "mantra-postre",
@@ -2442,6 +2443,25 @@ version = "0.1.0"
 dependencies = [
  "mantra-types",
  "nalgebra 0.33.3",
+ "schemars",
+ "serde",
+ "serde_json",
+ "serde_json_canonicalizer",
+ "sha2",
+]
+
+[[package]]
+name = "mantra-pbpk"
+version = "0.1.0"
+dependencies = [
+ "mantra-data",
+ "mantra-engine",
+ "mantra-exec",
+ "mantra-fit",
+ "mantra-interop",
+ "mantra-model",
+ "mantra-qsp",
+ "mantra-types",
  "schemars",
  "serde",
  "serde_json",

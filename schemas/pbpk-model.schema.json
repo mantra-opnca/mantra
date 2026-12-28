@@ -1,0 +1,520 @@
+{
+  "$defs": {
+    "Allometry": {
+      "additionalProperties": false,
+      "properties": {
+        "clearance_exponent": {
+          "description": "Exponent of intrinsic clearances, the GFR, secretion capacity and permeability products.",
+          "format": "double",
+          "type": "number"
+        },
+        "flow_exponent": {
+          "description": "Exponent of blood flows and the cardiac output.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference_body_weight": {
+          "$ref": "#/$defs/Quantity",
+          "description": "The body weight the system's volumes and flows belong to (a mass)."
+        },
+        "volume_exponent": {
+          "description": "Exponent of organ volumes (and GFR's volume-like part) in `BW / reference`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "reference_body_weight",
+        "volume_exponent",
+        "flow_exponent",
+        "clearance_exponent"
+      ],
+      "type": "object"
+    },
+    "Analyte": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "parent",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "metabolite",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Dosing": {
+      "additionalProperties": false,
+      "properties": {
+        "extravascular": {
+          "default": false,
+          "description": "Accept extravascular doses into the compound's declared absorption site.",
+          "type": "boolean"
+        },
+        "intravenous": {
+          "default": false,
+          "description": "Accept intravenous doses (bolus and infusion) into the venous blood.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "Interaction": {
+      "additionalProperties": false,
+      "properties": {
+        "concentration_covariate": {
+          "description": "The covariate the compiled model reads the perpetrator's unbound liver concentration from,\nin the model's concentration unit; a trial writes it as a step series (held forward from\neach point at the protocol's `series_step`) from the perpetrator's own simulation.",
+          "type": "string"
+        },
+        "enzyme": {
+          "description": "The victim's enzyme the mechanisms act on (the compound's `enzyme.id`).",
+          "type": "string"
+        },
+        "perpetrator": {
+          "description": "The id of the perpetrator's `mantra.pbpk-compound` document, whose `perpetrator`\nmechanisms are compiled.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "perpetrator",
+        "enzyme",
+        "concentration_covariate"
+      ],
+      "type": "object"
+    },
+    "Matrix": {
+      "description": "What an observation measures. A concentration matrix is a concentration; `urine`, `feces` and\n`metabolized` are cumulative amounts in a sink.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "venous_blood",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "venous_plasma",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "venous_plasma_unbound",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "arterial_blood",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "arterial_plasma",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The total tissue concentration of an organ.",
+          "properties": {
+            "kind": {
+              "const": "tissue",
+              "type": "string"
+            },
+            "organ": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "organ"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The unbound concentration in an organ's tissue water, in equilibrium with the unbound\nplasma concentration leaving it.",
+          "properties": {
+            "kind": {
+              "const": "tissue_unbound",
+              "type": "string"
+            },
+            "organ": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "organ"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "urine",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "feces",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The amount eliminated by the hepatic clearance into no modelled metabolite.",
+          "properties": {
+            "kind": {
+              "const": "metabolized",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ModelUnits": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "description": "The unit of every state amount and dose (e.g. `mg`).",
+          "type": "string"
+        },
+        "time": {
+          "description": "The unit of time (e.g. `h`).",
+          "type": "string"
+        },
+        "volume": {
+          "description": "The unit of every volume (e.g. `L`); concentrations are `amount/volume`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount",
+        "time",
+        "volume"
+      ],
+      "type": "object"
+    },
+    "Observation": {
+      "additionalProperties": false,
+      "properties": {
+        "analyte": {
+          "$ref": "#/$defs/Analyte"
+        },
+        "error": {
+          "$ref": "#/$defs/ResidualError"
+        },
+        "id": {
+          "type": "string"
+        },
+        "matrix": {
+          "$ref": "#/$defs/Matrix"
+        }
+      },
+      "required": [
+        "id",
+        "analyte",
+        "matrix",
+        "error"
+      ],
+      "type": "object"
+    },
+    "Quantity": {
+      "additionalProperties": false,
+      "properties": {
+        "unit": {
+          "description": "A UCUM unit code (`L`, `L/h`, `mg`, `g/mol`, `1/h`, `mg/L`, `uL/min/mg`).",
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "ResidualError": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "proportional",
+              "type": "string"
+            },
+            "sigma_prop": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "sigma_prop"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "additive",
+              "type": "string"
+            },
+            "sigma_add": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "sigma_add"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "combined",
+              "type": "string"
+            },
+            "sigma_add": {
+              "format": "double",
+              "type": "number"
+            },
+            "sigma_prop": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "sigma_add",
+            "sigma_prop"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Template": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every organ of the system.",
+          "properties": {
+            "kind": {
+              "const": "whole_body",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The named organs only (the blood pools and the lung always); their flows must still close\nthe circulation, or the template is refused by name.",
+          "properties": {
+            "include": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "organs",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "include"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TissueModel": {
+      "oneOf": [
+        {
+          "const": "perfusion_limited",
+          "description": "One well-stirred space in equilibrium with the blood leaving it.",
+          "type": "string"
+        },
+        {
+          "const": "permeability_limited",
+          "description": "A vascular and a tissue space exchanging across a declared permeability-surface area\nproduct; refused for the liver, kidney, gut, spleen and lung in this slice.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.pbpk-model/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "allometry": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Allometry"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Scaling of volumes, flows and clearances with body weight from a declared reference; the\ncompiled model then has a `BW` parameter a population may draw."
+    },
+    "compound": {
+      "description": "The id of the `mantra.pbpk-compound` document whose disposition the model describes.",
+      "type": "string"
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "dosing": {
+      "$ref": "#/$defs/Dosing"
+    },
+    "id": {
+      "type": "string"
+    },
+    "interaction": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Interaction"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A perpetrator's effect on a declared enzyme, read from a covariate carrying the\nperpetrator's unbound liver concentration."
+    },
+    "observations": {
+      "description": "What is observed, each a compiled endpoint.",
+      "items": {
+        "$ref": "#/$defs/Observation"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.pbpk-model/v1alpha1"
+    },
+    "system": {
+      "description": "The id of the `mantra.pbpk-system` document the model is built on.",
+      "type": "string"
+    },
+    "template": {
+      "$ref": "#/$defs/Template",
+      "default": {
+        "kind": "whole_body"
+      },
+      "description": "Which of the system's organs the model holds."
+    },
+    "tissues": {
+      "additionalProperties": {
+        "$ref": "#/$defs/TissueModel"
+      },
+      "description": "The tissue submodel of each organ; an organ not named is perfusion-limited.",
+      "type": "object"
+    },
+    "units": {
+      "$ref": "#/$defs/ModelUnits"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "system",
+    "compound",
+    "units",
+    "dosing",
+    "observations"
+  ],
+  "title": "MANTRA PBPK model",
+  "type": "object"
+}

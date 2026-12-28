@@ -589,6 +589,19 @@ crates/
                        only): the same tracer over the first-order Gaussian law of a new subject
                        (`law.rs`, `trace.rs`), children by substitution, dropped or merged effects,
                        their divergence projection and gates (`child.rs`)
+  mantra-pbpk          physiologically based pharmacokinetic workflows (#342 slices 0 to 2, docs/pbpk.md,
+                       `mantra pbpk`): the eight typed documents (`system.rs`, `compound.rs`, `model.rs`,
+                       `protocol.rs`, `population.rs`, `request.rs`, `credibility.rs`; UCUM quantities in
+                       `quantity.rs`), the named partition predictions (`partition.rs`: Poulin-Theil,
+                       Rodgers-Rowland), the compiler to one ordinary `generic_ode` package with every
+                       flow, clearance and sink a reaction, the sinks explicit states, the translation
+                       certificate and construct map in `extensions.pbpk` (`compile.rs`), the flow,
+                       volume, unit, reaction and mass-ledger audits (`audit.rs`), virtual trials with
+                       exposure metrics by the engine's derived metrics, paired exposure ratios and the
+                       perpetrator's series covariate for a DDI arm (`trial.rs`), populations over
+                       `mantra-qsp`'s cohort unchanged (`population.rs`), calibration as `mantra-qsp`'s
+                       fit on the compiled package (`request.rs`), and credibility plans and reports
+                       (`credibility.rs`; never an endorsement); evidence `validation/pbpk/`
   mantra-exchange      model exchange with the systems biology formats (#329 slice 3, docs/exchange.md,
                        `mantra exchange sbml-import`, `sbml-export`): `sbml.rs` reads SBML Level 3 Core (and L2V4) into a
                        model package with one `generic_ode` component, its reactions declared and the
