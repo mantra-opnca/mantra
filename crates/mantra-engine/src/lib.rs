@@ -71,6 +71,7 @@ pub(crate) mod model_events_detect;
 pub mod moved_pass;
 pub mod objective_decomposition;
 pub mod observation_law;
+pub mod observation_moments;
 pub mod observed_lag;
 pub mod occasion_diagnostics;
 pub mod occasion_execution;

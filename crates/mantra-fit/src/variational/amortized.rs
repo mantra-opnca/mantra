@@ -315,7 +315,7 @@ pub(super) fn train(
                 request,
                 rules.family,
                 trainer.objective.k,
-                reference.endpoints.len(),
+                &reference,
                 coordinates.len(),
             )?;
             start.clone()

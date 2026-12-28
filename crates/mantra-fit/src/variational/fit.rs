@@ -837,6 +837,16 @@ fn fit_in_region(
     )?;
     if let Some(request) = &rules.amortization {
         let plan_at = |coordinates: &[f64]| plan_at(initial, coordinates, floor);
+        if request.read_only {
+            return super::read::frozen_read(
+                &objective,
+                &rules,
+                request,
+                &plan_at,
+                coordinates,
+                gradient_route,
+            );
+        }
         let trained = super::amortized::train(
             &mut objective,
             prior.as_ref(),
@@ -1175,7 +1185,7 @@ fn close(
         expected_observation: closing.observation.map(|o| o.0),
         divergence: closing.divergence,
         closing_failures,
-        training_objective: point.value.value(),
+        training_objective: Some(point.value.value()),
         population_prior,
         converged: stop.converged(),
         stop,
@@ -1202,5 +1212,6 @@ fn close(
         execution: (!policy.execution.is_default()).then(|| policy.execution.provenance()),
         model: model.model.clone(),
         rules: rules.clone(),
+        frozen_read: None,
     })
 }

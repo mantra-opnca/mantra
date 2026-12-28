@@ -1,0 +1,101 @@
+{
+ "schema": "mantra.neural-parallax-predeclaration/v1",
+ "issue": 488,
+ "status": "frozen",
+ "status_rule": "`draft` until the smoke run and one pilot cell have set the budgets. The full mode refuses to start until this field says `frozen`.",
+ "question": "Does an amortized encoder that reads each subject's records as residuals standardized by the model's own law at the typical prediction (`typical_standardized`), or whitened by the first-order marginal law (`population_whitened`), give posteriors closer to the truth, better calibrated, or cheaper to verify than one that reads the plain typical difference? And what does the frozen read cost to trust, against a Laplace conditional mode at the same fitted point?",
+ "not_claimed": [
+  "a reproduction of Parallax: its network, its batch-normalized residual feature and its training sets are not rebuilt; the batch-normalized feature is only shown, on a simulated cohort, not to be a function of one subject",
+  "external validation: theophylline is a within-dataset split of one study's twelve subjects, labelled so",
+  "a marginal likelihood: a frozen read has no objective, and its importance evaluation is a check of the encoder's posterior, never a fit's score",
+  "veliparib (the article's third data set) and warfarin: neither is in this repository, so neither is run"
+ ],
+ "scored": {
+  "recovery": "root mean squared error of the posterior mean random effects against the simulated truth, in units of the true prior standard deviation, over the new subjects; the Laplace conditional mode at the same fitted package is the comparator",
+  "calibration": "share of new subjects whose true random effect lies inside the posterior's central 90% interval, per effect",
+  "verification": "the matched-draw refinement's bound gain per subject, and the encoder-proposal importance evaluation's qualified share, median effective sample size and overconfident subjects, under the thresholds declared in `read`",
+  "forecast": "the share of each new subject's observations after `prediction_time` inside the 90% latent and observation bands of the frozen read, and the bands' median widths; theophylline: the error of each held-out subject's last three observations from the forecast's median, against the conditional mode's",
+  "cost": "CPU seconds of the frozen read, of the verification, and of the Laplace conditional modes (`mantra diagnostics`) over the same new subjects",
+  "batch_dependence": "how far the batch-normalized residual feature of one subject moves when it is read alone, in cohorts of other subjects, or with one observation (numpy, research only, no MANTRA read)"
+ },
+ "rule": {
+  "better_recovery": "an input is better than `typical_difference` on a cell when its median recovery error over the replicates is lower by at least `recovery_margin` on every effect",
+  "recovery_margin": 0.05,
+  "calibrated": "the calibration share over the replicates lies within `calibration_band` of 0.90 on every effect",
+  "calibration_band": 0.10,
+  "trusted_read": "a frozen read is trusted on a cell when at least `qualified_share` of its subjects' importance evaluations are qualified and no subject is overconfident",
+  "qualified_share": 0.9,
+  "decision": "an input that is better or equally recovering, calibrated and trusted on every simulated cell becomes the documented recommendation for a frozen read; otherwise `typical_difference` stays the documented default and the new inputs stay declared options"
+ },
+ "read": {
+  "verification": {"refinement_steps": 10, "importance_draws": 400, "proposal_scale": 1.5,
+                   "minimum_effective_sample_size": 100.0, "maximum_weight_share": 0.2,
+                   "maximum_posterior_sd_ratio": 1.5},
+  "forecast_draws": 400,
+  "level": 0.9
+ },
+ "inputs": ["typical_difference", "typical_standardized", "population_whitened"],
+ "encoder": {"width": 16, "hidden": 16, "heads": 2, "layers": 1},
+ "smoke": {
+  "cells": ["one_cpt_rich"],
+  "replicates": 1,
+  "training_subjects": 16,
+  "test_subjects": 6,
+  "iterations": 6,
+  "pretraining_iterations": 2,
+  "warmup_iterations": 3,
+  "draws": 4,
+  "read": {"verification": {"refinement_steps": 2, "importance_draws": 40, "proposal_scale": 1.5,
+                            "minimum_effective_sample_size": 10.0, "maximum_weight_share": 0.5,
+                            "maximum_posterior_sd_ratio": 1.5},
+           "forecast_draws": 40, "level": 0.9},
+  "theophylline_splits": [1],
+  "theophylline_iterations": 6,
+  "limit_seconds": 600,
+  "threads": 2
+ },
+ "full": {
+  "cells": ["one_cpt_rich", "one_cpt_sparse", "two_cpt_rich"],
+  "replicates": 3,
+  "training_subjects": 60,
+  "test_subjects": 30,
+  "iterations": 400,
+  "pretraining_iterations": 10,
+  "warmup_iterations": 60,
+  "draws": 4,
+  "theophylline_splits": [1, 2, 3, 4, 5, 6],
+  "theophylline_iterations": 400,
+  "limit_seconds": 3600,
+  "threads": 4
+ },
+ "cells": {
+  "one_cpt_rich": {
+   "model": "one_compartment_oral",
+   "error": "proportional",
+   "omega": "correlated",
+   "times": [0.5, 1.0, 2.0, 4.0, 6.0, 8.0, 12.0, 24.0],
+   "regimens": [[[0.0, 100.0]], [[0.0, 50.0], [12.0, 50.0]], [[0.0, 400.0]], [[0.0, 200.0], [12.0, 200.0]]],
+   "prediction_time": 4.0
+  },
+  "one_cpt_sparse": {
+   "model": "one_compartment_oral",
+   "error": "combined",
+   "omega": "diagonal",
+   "times": [1.0, 6.0, 24.0],
+   "regimens": [[[0.0, 100.0]], [[0.0, 400.0]], [[0.0, 50.0], [12.0, 50.0]]],
+   "prediction_time": 6.0
+  },
+  "two_cpt_rich": {
+   "model": "two_compartment_iv",
+   "error": "combined",
+   "omega": "correlated",
+   "times": [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0],
+   "regimens": [[[0.0, 100.0]], [[0.0, 500.0]], [[0.0, 250.0], [12.0, 250.0]]],
+   "prediction_time": 4.0
+  }
+ },
+ "theophylline": {
+  "hidden": 3,
+  "note": "R's datasets::Theoph; the held-out subjects of each split are those of validation/neural_published/predeclared.json (arm B). A within-dataset split, never an external validation."
+ }
+}
