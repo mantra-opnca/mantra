@@ -192,7 +192,20 @@ _Not yet run: `just causal-er-followups-coverage-pilot` (on demand)._
 ## lmtp on the same rows
 
 <!-- lmtp:start -->
-_Not yet run: `just causal-er-lmtp` (on demand; R with lmtp, SuperLearner, origami and nnls)._
+lmtp 1.5.4, SuperLearner 2.0.43, R version 4.6.1 (2026-06-24); 20 of 20 trials.
+
+| shift | estimator | bias (pp) | RMSE (pp) |
+|---|---|---:|---:|
+| up | `mantra_tmle` | +1.37 | 3.19 |
+| up | `mantra_aipw` | +1.55 | 3.63 |
+| up | `lmtp_tmle` | +1.35 | 2.74 |
+| up | `lmtp_sdr` | +1.58 | 3.64 |
+| down | `mantra_tmle` | +1.29 | 3.02 |
+| down | `mantra_aipw` | +1.34 | 3.38 |
+| down | `lmtp_tmle` | +0.97 | 2.83 |
+| down | `lmtp_sdr` | +1.32 | 3.00 |
+
+MANTRA TMLE − lmtp TMLE: up: mean +0.02 pp, SD 1.91, max abs 3.55; down: mean +0.32 pp, SD 1.30, max abs 3.00
 <!-- lmtp:end -->
 
 ## Denominators
