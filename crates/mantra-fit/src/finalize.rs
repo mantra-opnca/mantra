@@ -1098,6 +1098,7 @@ pub(crate) fn finalize_result(
         diagnostics_unavailable,
         population_evaluation,
         held,
+        held_zero_form: None,
         laplace_gradient_backend: None,
         gradient_realization: None,
         stopped_at_noise_floor: false,

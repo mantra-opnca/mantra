@@ -23,6 +23,7 @@ use super::result::{
     SamplingPriorRecord, StartRecord, WalkScale, POSTERIOR_DRAWS_SCHEMA,
 };
 use super::target::{PosteriorTarget, PotentialParts};
+use crate::held_zero_form::HeldAtZero;
 use crate::geometric_uncertainty::{
     apply_coordinates_of, natural_parameter_descriptors_of, parameter_point_at_of,
 };
@@ -54,6 +55,13 @@ pub fn fit_posterior_sampling(
     }
     crate::population_prior::require_read_by(config, ENTRY_POINT)?;
     crate::model_events_support::check_model_events_fit_on(kernel, initial, config, ENTRY_POINT)?;
+    // Issue #494: a plan with effects held at zero runs without them.
+    let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    if let Some(held) = HeldAtZero::of_stage(&bound, config, kernel.name())? {
+        let result =
+            fit_posterior_sampling(kernel, held.plan(), population, policy, &held.config)?;
+        return held.posterior_sample(result);
+    }
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
         fit_in_region(kernel, initial, population, policy, config)
     })?
@@ -338,6 +346,7 @@ fn sample(
     };
 
     Ok(PosteriorSampleResult {
+        held_zero_form: None,
         objective_name: objective.into(),
         optimizer: name.into(),
         state: match (nuts, auxiliary.is_empty()) {

@@ -261,8 +261,9 @@ By name:
 - a run without a population prior;
 - a prior that leaves a coordinate without a density, or that a sampler cannot write on its chart
   (a chart-measure `flat` on an Omega diagonal);
-- occasion- and group-level plans, mixtures, FREM and held-zero effects: the target's state is each
-  subject's effects under one Omega. Occasion effects declared as `iov_lumped` are such effects and
+- occasion- and group-level plans, mixtures and FREM: the target's state is each
+  subject's effects under one Omega. An effect held at zero is not part of the state (issue #494): it is
+  taken out of the model, and is zero in every retained draw. Occasion effects declared as `iov_lumped` are such effects and
   are sampled (`tests/occasion_em_stages.rs` holds the target to an RK4 solution);
 - a free `omega` cell read by an expression (issue #97): the target's Omega steps take the records to
   depend on Omega through the effects alone;

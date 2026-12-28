@@ -470,6 +470,16 @@ N_K - ln sum_A p`. It is never `LaplaceContinuous`. The pieces:
   order-statistic cut times) is a research evaluator only. Gate G3 declined it: its Laplace term over
   the cut times errs by up to 1.28 nats against the exact integral (RQ5).
 
+A random effect **held at zero** is fitted without it (issue #494, `docs/model-ir.md` "Held
+parameters"): `mantra_model::held_zero_form::HeldZeroForm` writes and compiles the model in which
+every read of it is the literal zero, and `mantra-fit`'s `held_zero_form.rs` is the one step that
+hands a stage that plan and writes its result back with the zero row and zero effects, naming the
+form (`held_zero_form` on the result, `random_effects_held_at_zero` in an uncertainty report). A new
+stage with a latent vector calls `HeldAtZero::of_stage` after `bind_for_fit`; a new effect-indexed
+field of a request or result is mapped there. The population searches and the first-order fit keep
+the engine's mask. An effect the model ties to something else is refused by name, never
+approximated by a small variance.
+
 A **held interior covariance cell** (issue #209, `docs/model-ir.md` "Held parameters",
 `mantra_model::held::HeldTarget::CovarianceCell`) holds one `Cov(a, b)` at its declared number while both
 variances are fit: a slice of the covariance cone, not an index exclusion, so its chart

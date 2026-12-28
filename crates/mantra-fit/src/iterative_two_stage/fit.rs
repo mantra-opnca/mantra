@@ -20,6 +20,7 @@ use super::{FailedSubjectPolicy, IterativeTwoStagePolicy, ITERATIVE_TWO_STAGE_OB
 use crate::episode::{EpisodeDriver, EpisodeEnd, EpisodeStop};
 use crate::expectation_maximization::classes;
 use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
+use crate::held_zero_form::HeldAtZero;
 use crate::expectation_maximization::{
     LatentPoint, MuDesign, SubjectLatentSet, SubjectUpdateFailure, SurrogatePoint,
     CONDITIONAL_GAUSSIAN_MOMENT_SURROGATE,
@@ -467,8 +468,13 @@ pub fn fit_iterative_two_stage(
         config,
         "fit_iterative_two_stage",
     )?;
-    // Issue #308: a plan with occasion effects runs in its single-level form.
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    // Issue #494: a plan with effects held at zero runs without them.
+    if let Some(held) = HeldAtZero::of_stage(&bound, config, WHAT)? {
+        let result = fit_iterative_two_stage(held.plan(), population, policy, &held.config)?;
+        return held.iterative_two_stage(result);
+    }
+    // Issue #308: a plan with occasion effects runs in its single-level form.
     if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
         let mut result = fit_iterative_two_stage(&form.plan, &form.population, policy, config)?;
         result.model = form.restored(&result.model)?;
@@ -602,6 +608,7 @@ fn finish(mut driver: Driver<'_>, end: EpisodeEnd) -> Result<IterativeTwoStageFi
     let _ = end;
     Ok(IterativeTwoStageFitResult {
         single_level_form: None,
+        held_zero_form: None,
         objective_decomposition,
         objective_name: ITERATIVE_TWO_STAGE_OBJECTIVE.into(),
         evaluator: evaluation.objective_name.clone(),

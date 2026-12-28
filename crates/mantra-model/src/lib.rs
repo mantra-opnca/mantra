@@ -29,6 +29,7 @@ pub mod frem_ordinal;
 pub mod frem_trajectory;
 pub mod gauss_hermite;
 pub mod held;
+pub mod held_zero_form;
 mod higher_order_dual;
 mod higher_order_fixed;
 pub mod lanes;

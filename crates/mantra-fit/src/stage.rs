@@ -1032,7 +1032,7 @@ fn header_of(stage_id: &str, payload: &StagePayload, wall_seconds: f64) -> Stage
             }
         }
         StagePayload::SupportDistribution(fit) => {
-            let (active, held) = identities(&fit.model, None);
+            let (active, held) = identities(&fit.model, fit.held.as_ref());
             StageHeader {
                 stage_id: stage_id.into(),
                 objective_name: fit.objective_name.clone(),

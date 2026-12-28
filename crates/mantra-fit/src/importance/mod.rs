@@ -35,6 +35,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::expectation_maximization::occasion_replicas::OccasionReplicas;
+use crate::held_zero_form::HeldAtZero;
 use crate::expectation_maximization::SubjectUpdateFailure;
 use crate::run_context::FitRunContext;
 use crate::{FitConfig, OptimizerKind};
@@ -306,6 +307,10 @@ pub struct ImportanceEvaluationResult {
     /// `model` is in the package's own form, the stage's trace and effects are in this one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub single_level_form: Option<String>,
+    /// Where random effects are held at zero (issue #494), that the evaluation ran on the model
+    /// without them: `model` is in the package's own form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_zero_form: Option<String>,
 }
 
 /// Evaluates `ImportanceSamplingContinuous` at `initial` (see the module doc). `config` must
@@ -323,8 +328,13 @@ pub fn evaluate_importance_sampling(
         config,
         ENTRY_POINT,
     )?;
-    // Issue #308: a plan with occasion effects runs in its single-level form.
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
+    // Issue #494: a plan with effects held at zero is evaluated without them.
+    if let Some(held) = HeldAtZero::of_stage(&bound, config, WHAT)? {
+        let result = evaluate_importance_sampling(held.plan(), population, policy, &held.config)?;
+        return held.importance(result);
+    }
+    // Issue #308: a plan with occasion effects runs in its single-level form.
     if let Some(form) = OccasionReplicas::of(&bound, population, policy, WHAT)? {
         let mut result =
             evaluate_importance_sampling(&form.plan, &form.population, policy, config)?;
@@ -360,12 +370,6 @@ fn evaluate_in_region(
     mantra_engine::reject_occasion_level_random_effects(initial, WHAT)?;
     mantra_engine::reject_group_level_random_effects(initial, WHAT)?;
     mantra_engine::reject_non_subject_residual_effect_bindings(initial, WHAT)?;
-    if initial.omega_held.iter().any(|group| group.zero) {
-        return Err(MantraError::Unsupported(format!(
-            "{WHAT}: a held-zero random effect has no whitened conditional mode to centre a \
-             proposal at"
-        )));
-    }
     let rules = config.importance_sampling.clone().unwrap_or_default();
     rules.validate()?;
     // The proposals' placement: each subject's conditional mode and the covariance the Laplace
@@ -646,6 +650,7 @@ fn evaluate_in_region(
     );
     Ok(ImportanceEvaluationResult {
         single_level_form: None,
+        held_zero_form: None,
         objective_name: IMPORTANCE_SAMPLING_OBJECTIVE.into(),
         proposal_evaluator: evaluation.objective_name.clone(),
         population_prior,

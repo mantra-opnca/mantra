@@ -224,6 +224,8 @@ crates/
                        `pareto.rs` (#350): the epsilon-constraint traversal of several smooth objectives
                        by an augmented Lagrangian around the unchanged `rtr_core`, and the dominance and
                        duplicate rules of an archive;
+                       `held_zero_form.rs` (#494): a plan with effects held at zero run on the model
+                       without them (`mantra-model`'s `held_zero_form.rs`) and its result put back;
                        `block_schedule.rs` (#177): alternating blocks of `bfgs`/`lbfgs` on the
                        unchanged objective; `expectation_maximization/`: the M-step that ITS, SAEM,
                        importance EM and the variational stage share

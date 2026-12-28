@@ -51,6 +51,7 @@ pub mod group_lasso;
 pub mod group_occasion_fit;
 pub mod group_occasion_uncertainty;
 pub mod group_uncertainty;
+mod held_zero_form;
 pub mod importance;
 pub mod importance_em;
 #[doc(hidden)]

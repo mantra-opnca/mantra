@@ -229,7 +229,7 @@ Group effects are refused because the subjects of a group are independent only g
 effects: the chains, the statistics and the standard errors are per subject. The other structural
 refusals are the iterative two-stage stage's, in the same words
 (`expectation_maximization::refuse_unsupported_for`): a mixture class with a covariance of its own, residual-effect bindings above the subject
-level, scaled charts and held-zero effects. A free `omega` cell read by an expression (issue #97) is refused with its reason: the records
+level and scaled charts. An effect held at zero is taken out of the model first (issue #494, `docs/model-ir.md` "Held parameters"). A free `omega` cell read by an expression (issue #97) is refused with its reason: the records
 then depend on Omega once the effects are given, and the closed-form Omega step would leave that out.
 Before issue #308 the stage's guard let such a plan through and dropped the term without saying so.
 
@@ -343,7 +343,7 @@ stage is an evaluation, not a fit: it is never converged and never authoritative
 of the two names no authoritative fit. Its scope is wider than the EM stages': it also takes mixture
 classes with their own covariances and FREM's categorical and ordinal covariates (one integral per class), a free `omega` read
 and model-triggered events on any plan, because it reads values alone. Group and period effects,
-residual-effect bindings above the subject level and held-zero effects are refused by name. Its records are whatever the observation term scores,
+and residual-effect bindings above the subject level are refused by name; an effect held at zero is taken out of the model first (issue #494). Its records are whatever the observation term scores,
 censored and discrete ones included. On left-censored concentrations and on `poisson` counts it
 agrees with an independent quadrature of the exact marginal likelihood within its standard error
 (issue #355, `validation/saem/README.md` section 7). On the counts a far-tail draw whose rate

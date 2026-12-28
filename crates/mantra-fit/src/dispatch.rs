@@ -345,6 +345,22 @@ pub fn fit_with_optimizer(
     )?;
     let bound = bind_for_fit(initial, population)?;
     let initial = bound.as_ref();
+    // Issue #494: a plan with effects held at zero is fitted without them. The population
+    // searches score such a plan through the engine's mask, and their polish comes back here.
+    if !matches!(
+        optimizer,
+        OptimizerKind::Gage | OptimizerKind::CmaEs | OptimizerKind::Multistart | OptimizerKind::Ess
+    ) {
+        if let Some(held) = crate::held_zero_form::HeldAtZero::of(initial, config)? {
+            return held.fit(fit_with_optimizer(
+                optimizer,
+                held.plan(),
+                population,
+                policy,
+                &held.config,
+            )?);
+        }
+    }
     // Issue #81 axis 3 phase 4b: relaxed to the narrower guard so `OptimizerKind::Rtr`'s default
     // path (the only one with real Subject-level-binding support) can reach it; every other
     // optimizer keeps its own independent blanket guard below, so a non-`Rtr` choice still fails

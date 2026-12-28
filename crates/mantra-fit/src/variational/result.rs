@@ -164,4 +164,8 @@ pub struct VariationalFitResult {
     pub held: Option<mantra_model::held::HeldParameterRequest>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution: Option<mantra_types::ExecutionProvenance>,
+    /// Where random effects are held at zero (issue #494), that the stage ran on the model
+    /// without them: `model`, `posteriors` and `latent_seed` are in the package's own form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_zero_form: Option<String>,
 }
