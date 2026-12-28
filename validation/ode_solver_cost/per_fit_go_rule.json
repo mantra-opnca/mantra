@@ -1,0 +1,54 @@
+{
+ "schema": "mantra.per-fit-solver-go-rule/v1alpha1",
+ "issue": 476,
+ "declared": "Committed before any measurement of the per-fit choice. The study script reads its limits from here and the verify script applies them; a change after the first measurement is a new commit that says why.",
+ "comparison": "Each arm runs `mantra fit` twice on the same package, events, optimizer and iteration limit: `today`, the defaults with the solver declared, and `per_fit`, the same flags with the solver left to the fit. Runs of the two alternate in one sitting on one thread; a time is the median of the repeats and only the ratio per_fit / today is read. The machine is not quiet.",
+ "reference": "The same package at each arm's reported estimates, evaluated afresh under one tight-tolerance solver (rtol 1e-11, atol 1e-13), so that the solver's error is read apart from where an optimizer stopped.",
+ "parts": {
+  "a_no_new_failure": {
+   "rule": "Every arm that returns a fit under `today` returns one under `per_fit`, and every arm converged under `today` is converged under `per_fit`. A run past the time limit is a failure. Failures of `today` are counted and shown, and never excused.",
+   "new_failures_allowed": 0
+  },
+  "b_stiff_cost": {
+   "rule": "On every stiff arm the time ratio, probe and any restart included, is at most the limit for what the choice did.",
+   "kept_today_solver_limit": 1.25,
+   "restarted_limit": 1.5,
+   "why": "A fit that keeps today's solver pays the probe alone: two value-only solves per subject beside a fit's hundreds, so a few percent, and 1.25 leaves the rest to the noise of a shared machine. A fit that restarts also pays the discarded iterations. They ran on the explicit stepper, which the measured gains put at half of today's cost per iteration or less, so even a restart at the last iteration should cost at most half a fit: 1.5. A stiff arm that finishes on the explicit stepper is held to the first limit."
+  },
+  "c_objective": {
+   "rule": "Solver error: |reported objective - tight re-evaluation at the same estimates| is at most `solver_error_relative` times max(1, |objective|), or no more than `today`'s own on the same arm. Estimates: the tight objective at `per_fit`'s estimates is at most `estimate_excess_nats` above the one at `today`'s, on every arm converged under both.",
+   "solver_error_relative": 1e-06,
+   "estimate_excess_nats": 0.001,
+   "why": "The solver's relative tolerance is 1e-8 per step; a hundred times that is what a few hundred steps and a proportional error model's weights leave in an objective. A thousandth of a nat is far below any decision read from an objective, and above the scatter two optimizers' stopping rules leave."
+  },
+  "d_ordinary_gain": {
+   "rule": "Over the ordinary arms, the geometric mean of today / per_fit is at least `geometric_mean_gain`, and no ordinary arm's per_fit / today ratio is above `worst_ratio`.",
+   "geometric_mean_gain": 1.5,
+   "worst_ratio": 1.1,
+   "why": "The committed gains are 2 to 7 on the explicit steppers with the factored pass. A gain below 1.5 would not pay for a second path through every fit; a tenth is the timing noise allowed on an arm the choice leaves alone."
+  }
+ },
+ "decision": "All four parts pass on the full tier: the per-fit choice becomes the default of the covered fits. Any part fails: it stays declared and opt-in, and the README names the part with its numbers.",
+ "thread_counts": [1, 2, 8],
+ "thread_rule": "The recorded choice and the whole result apart from lane counts are the same bytes at every thread count, on every arm. A difference is a failure of the study, not of a part.",
+ "development_models": ["mm_oral_ode", "stiff_binding"],
+ "development_note": "The probe's constants may be set on these two alone, before the full tier. Every other model is held out, and the report marks which is which.",
+ "optimizers": ["rtr", "lbfgs"],
+ "max_iterations": 100,
+ "time_limit_seconds": 900,
+ "ordinary": {
+  "mm_oral_ode": "Michaelis-Menten oral case of the FeRx benchmark at its first point",
+  "warfarin_ode": "the affine warfarin case, forced on the integrator",
+  "mm_oral_poor_start": "mm_oral_ode from a start several-fold off in every structural parameter",
+  "mm_oral_many_doses": "the mm_oral_ode model, four weeks of daily doses, simulated at its truth",
+  "mm_oral_long_follow_up": "the mm_oral_ode model, one dose followed for twelve weeks, simulated at its truth"
+ },
+ "stiff": {
+  "stiff_binding": "issue #270's target-mediated disposition fixture, from its true values",
+  "stiff_binding_64x": "the same with binding 64 times as fast",
+  "stiff_binding_poor_start": "stiff_binding from the committed start 20% to 50% away",
+  "mm_stiff": "issue #149's Michaelis-Menten elimination with VMAX / KM = 100 per hour, a simulated population",
+  "easy_start_stiff_optimum": "stiff_binding_64x's data, started with binding slowed to an ordinary rate",
+  "stiff_start_easy_optimum": "data of the binding model with ordinary rates, started with binding far too fast"
+ }
+}
