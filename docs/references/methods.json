@@ -5921,6 +5921,55 @@
           "pending_reason": "SIAM journal, paywalled; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
         }
       ]
+    },
+    {
+      "method": "pbpk-compile",
+      "name": "mantra pbpk compile",
+      "title": "Physiologically based pharmacokinetic model compilation",
+      "surfaces": [
+        {
+          "command": "pbpk compile"
+        }
+      ],
+      "doc": "docs/pbpk.md",
+      "variant": "Issue #342 (`mantra-pbpk`'s `compile.rs`, `partition.rs`): a declared system, model and compounds compiled into one ordinary `generic_ode` package with every flow, clearance and sink a signed reaction. The liver is the well-stirred model: elimination `CLint fu_p / BP` on the liver's blood concentration, so hepatic blood clearance is `Q fu_b CLint / (Q + fu_b CLint)`. Oral absorption is a single depot or the compartmental absorption and transit model (stomach, N transit segments at one rate, absorption from each). Tissue-to-plasma partitions are supplied or predicted by a named published method: Poulin and Theil's tissue-composition equation, or Rodgers and Rowland's for moderate-to-strong bases (2005) and for acids, weak bases, neutrals and zwitterions (2006); the method's inputs and the properties it did not read are in the construct map. No house method and no blend.",
+      "credits": [
+        {
+          "key": "pang1977",
+          "role": "origin",
+          "claim": "To check against the text: the well-stirred (venous equilibration) model of hepatic clearance, `CL_H = Q fu CLint / (Q + fu CLint)`, which the compiled liver reproduces at steady state.",
+          "status": "pending",
+          "pending_reason": "Springer (J Pharmacokinet Biopharm); the text was not read"
+        },
+        {
+          "key": "yu1999",
+          "role": "origin",
+          "claim": "To check against the text: the compartmental absorption and transit (CAT) model, with seven transit compartments and one transit rate constant, whose fraction absorbed in closed form the compiled oral model reproduces.",
+          "status": "pending",
+          "pending_reason": "Elsevier (Int J Pharm); the text was not read"
+        },
+        {
+          "key": "poulin2002",
+          "role": "variant_implemented",
+          "claim": "To check against the text: tissue-to-plasma partition coefficients from tissue composition (neutral lipids, phospholipids, water) and the compound's lipophilicity and plasma unbound fraction.",
+          "status": "pending",
+          "pending_reason": "Wiley (J Pharm Sci); the text was not read"
+        },
+        {
+          "key": "rodgers2005",
+          "role": "variant_implemented",
+          "claim": "To check against the text: unbound tissue-to-plasma water partition coefficients of moderate-to-strong bases from tissue composition, ionization and acidic phospholipid binding.",
+          "status": "pending",
+          "pending_reason": "Wiley (J Pharm Sci); the text was not read"
+        },
+        {
+          "key": "rodgers2006",
+          "role": "variant_implemented",
+          "claim": "To check against the text: the extension to acids, very weak bases, neutrals and zwitterions, with albumin or lipoprotein binding in place of acidic phospholipids.",
+          "status": "pending",
+          "pending_reason": "Wiley (J Pharm Sci); the text was not read"
+        }
+      ]
     }
   ],
   "exclusions": [
@@ -6669,6 +6718,26 @@
       "flag": "--term",
       "value": "linear",
       "reason": "a linear covariate term; no published method"
+    },
+    {
+      "command": "pbpk audit",
+      "reason": "flow, volume, unit, reaction and mass-balance checks of a compiled PBPK package; MANTRA's own bookkeeping"
+    },
+    {
+      "command": "pbpk trial",
+      "reason": "simulates a protocol's arms; the exposure metrics are the engine's derived metrics and the ratios are paired per subject"
+    },
+    {
+      "command": "pbpk population",
+      "reason": "`mantra qsp cohort`'s draw and screen on the compiled package, credited there"
+    },
+    {
+      "command": "pbpk calibrate",
+      "reason": "`mantra qsp fit`'s objectives on the compiled package, credited there"
+    },
+    {
+      "command": "pbpk credibility",
+      "reason": "evaluates a declared plan's activities; a report, not a method"
     }
   ]
 }
