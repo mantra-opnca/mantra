@@ -91,7 +91,7 @@ def main():
                 "seeds_apart": {"median": float(np.median(apart)), "largest": float(apart.max())}}
     report = {"schema": "mantra.gp-flow-geometry-tail-check/v1", "issue": study.P["issue"], "post_hoc": True,
               "draws": DRAWS, "wide": WIDE, "gains": out, "wall_minutes": round((time.time() - begun) / 60, 1), **stamped}
-    (study.STUDY / "reports/tail_check.json").write_text(json.dumps(report, indent=1, allow_nan=False) + "\n")
+    (study.STUDY / "reports/tail_check.json").write_bytes((json.dumps(report, indent=1, allow_nan=False) + "\n").encode())
     print(json.dumps(out, indent=1))
 
 

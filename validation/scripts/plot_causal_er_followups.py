@@ -164,7 +164,7 @@ def joint(study, assets, mode):
     axes[1].invert_xaxis()
     axes[1].set_xlabel("grid width")
     axes[1].set_ylabel("mean |discrete estimate − joint route| (pp), same trial")
-    axes[1].set_title("Rich PK design: the discrete grid approaching the continuous-time estimate", fontsize=10)
+    axes[1].set_title("Rich PK design: the discrete grid against the continuous-time estimate", fontsize=10)
     axes[1].legend(fontsize=7)
     save(fig, "joint", assets, mode)
 

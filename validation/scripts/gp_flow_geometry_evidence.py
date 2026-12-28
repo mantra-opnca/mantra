@@ -243,7 +243,7 @@ def run_program(tasks, where, limit):
                 out.append(found)
                 continue
             kept.parent.mkdir(parents=True, exist_ok=True)
-            kept.write_text(json.dumps(found))
+            kept.write_bytes(json.dumps(found).encode())
         out.append(json.loads(kept.read_text()))
     return out
 
@@ -251,7 +251,7 @@ def run_program(tasks, where, limit):
 def run_fits(tasks, where, limit):
     where.mkdir(parents=True, exist_ok=True)
     asked, made = where / "tasks.json", where / "results.json"
-    asked.write_text(json.dumps(tasks))
+    asked.write_bytes(json.dumps(tasks).encode())
     made.unlink(missing_ok=True)
     try:
         done = subprocess.run([str(PROGRAM), str(asked), str(made)], capture_output=True, text=True, timeout=limit, check=False)
@@ -449,7 +449,7 @@ def piece(kind, tier, args, limit, folder):
         return key, json.loads(path.read_text())
     found = {"replicate": replicate, "updates": updates, "scaling": scaling}[kind](
         tier, *args, limit, folder / "work" / key)
-    path.write_text(json.dumps(found))
+    path.write_bytes(json.dumps(found).encode())
     return key, found
 
 
@@ -673,7 +673,7 @@ def main():
         report["replicates"] = [compact(p) for k, p in pieces.items() if k.startswith("replicate")]
     path = STUDY / "reports/pilot.json" if tier == "pilot" else report_path(STUDY / "reports", "study", args.mode)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=1, allow_nan=False) + "\n")
+    path.write_bytes((json.dumps(report, indent=1, allow_nan=False) + "\n").encode())
     print(path, json.dumps(report["decision"], indent=1))
 
 
