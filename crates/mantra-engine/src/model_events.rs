@@ -1460,6 +1460,17 @@ fn landing(plan: &ExecutableModelPlan, shape: mantra_model::DoseShape) -> Result
         | CompiledComponent::OneCompartmentZeroOrderElimination(_)
         | CompiledComponent::MammillaryLinear(_) => {
             plan.kernel.route_table().admit(shape)?;
+            if let (CompiledComponent::MammillaryLinear(kernel), true) =
+                (&plan.kernel, shape == DoseShape::ExtravascularInstantaneous)
+            {
+                // The history of an absorption submodel follows the compartments (issue #332).
+                if matches!(
+                    kernel.dosing,
+                    mantra_model::MammillaryDosing::Absorption { .. }
+                ) {
+                    return Ok(plan.kernel.compartment_names().len());
+                }
+            }
             match shape {
                 DoseShape::IvBolus => Ok(0),
                 // The first depot follows the disposition's compartments.

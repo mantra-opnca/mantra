@@ -540,17 +540,14 @@ pub(crate) const GENERATED_SOURCE_ROW: usize = usize::MAX;
 /// The events the rules of a closed-form `model` generate for the canonical records `source`, and
 /// the fixed slots they were resolved at. `context_at` as
 /// [`EventScheduler::queue_generated_events`] takes it.
-pub(crate) fn generated_schedule<'c, T: DualNumber>(
+pub(crate) fn generated_schedule<'c, T: DualNumber + 'c>(
     model: &ExecutableModelPlan,
     source: &SubjectEvents,
     context_at: &dyn Fn(crate::model_events::ChainRoot) -> &'c DoseContext<T>,
 ) -> Result<(
     crate::model_events::GeneratedSchedule<T>,
     BTreeMap<SemanticId, T>,
-)>
-where
-    T: 'c,
-{
+)> {
     // The fixed slots are the subject's: no context differs in them.
     let context = context_at(crate::model_events::ChainRoot::Start);
     let mut fixed = context.fixed.clone();

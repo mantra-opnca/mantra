@@ -468,7 +468,7 @@ const SOLVE_LEAVES: &[&str] = &[
 /// at the state start, at a record or at an earlier rule's event, and values that read parameters
 /// and registers. Each remaining case is a feature only the integrator's event loop has.
 pub(crate) fn lowering_reason(model: &crate::ScientificModel) -> Option<String> {
-    use crate::{MammillaryDosing, StructuralComponent};
+    use crate::StructuralComponent;
     // Named in full, so a field added to a model is placed here before this compiles.
     let crate::ScientificModel {
         id: _,
@@ -529,18 +529,12 @@ pub(crate) fn lowering_reason(model: &crate::ScientificModel) -> Option<String> 
         | StructuralComponent::OneCompartmentMichaelisMenten { .. }
         | StructuralComponent::OneCompartmentZeroOrderElimination { .. }
         | StructuralComponent::MatrixExponential { .. }] => {}
-        // Doses into central or into depots: a generated dose is split by the depots' fractions
-        // and enters a release window as a supplied one does (`mammillary::deliver_extravascular`;
-        // a fraction that reads the state is event-scoped, and `state` is a solve leaf below). An
-        // absorption submodel keeps a dose's history apart from the compartments a rule acts on.
-        [StructuralComponent::MammillaryLinear { dosing, .. }] => match dosing.execution_form() {
-            MammillaryDosing::Direct { .. } | MammillaryDosing::Depot { .. } => {}
-            MammillaryDosing::Absorption { .. }
-            | MammillaryDosing::Routes { .. }
-            | MammillaryDosing::Complex { .. } => {
-                return because("a dose is kept as an absorption history")
-            }
-        },
+        // A generated dose is split by the depots' fractions and enters a release window as a
+        // supplied one does (`mammillary::deliver_extravascular`; a fraction that reads the state
+        // is event-scoped, and `state` is a solve leaf below). An absorption submodel keeps a
+        // dose as a history entry whose lag carries the instant's derivatives, and a reset of
+        // every compartment empties the history (`compile` refuses any other).
+        [StructuralComponent::MammillaryLinear { .. }] => {}
         // An integer stage count is a finite absorption state, the stage amounts, on which a
         // generated dose or reset is a state operation (the engine's `staged_absorption`); a
         // fitted continuous shape is a density with no stage state, and a dose into it is kept
@@ -626,6 +620,123 @@ fn refuse(rule: &SemanticId, why: impl std::fmt::Display) -> MantraError {
     MantraError::Validation(format!("model event rule {}: {why} (issue #194)", rule.0))
 }
 
+/// Whether the absorption submodel `model` can take the extravascular doses `rule` gives (issue
+/// #332): such a dose has an amount and a bioavailability, and no other quantity of a record.
+fn check_submodel_dose(rule: &ModelEventRule, model: &crate::AbsorptionModel) -> Result<()> {
+    use crate::{AbsorptionModel, DoseValueSource, ParallelAbsorptionPathway};
+    // The amount, the bioavailability and the slots a record alone could fill.
+    let (amount, bioavailability, others): (_, _, Vec<(&str, &DoseValueSource)>) = match model {
+        AbsorptionModel::Transit {
+            bioavailability, ..
+        } => {
+            return check_submodel_sources(rule, true, bioavailability.is_some(), &[]);
+        }
+        AbsorptionModel::FirstOrder {
+            amount,
+            rate,
+            lag,
+            bioavailability,
+        } => (amount, bioavailability, vec![("rate", rate), ("lag", lag)]),
+        AbsorptionModel::ZeroOrder {
+            amount,
+            rate,
+            duration,
+            lag,
+            bioavailability,
+        } => {
+            let mut others = vec![("lag", lag)];
+            others.extend(rate.as_ref().map(|source| ("rate", source)));
+            others.extend(duration.as_ref().map(|source| ("duration", source)));
+            (amount, bioavailability, others)
+        }
+        AbsorptionModel::Parallel {
+            amount,
+            pathways,
+            bioavailability,
+        } => {
+            let others = pathways
+                .iter()
+                .flat_map(|pathway| match pathway {
+                    ParallelAbsorptionPathway::FirstOrder { rate, lag, .. } => {
+                        [("rate", rate), ("lag", lag)]
+                    }
+                    ParallelAbsorptionPathway::ZeroOrder { duration, lag, .. } => {
+                        [("duration", duration), ("lag", lag)]
+                    }
+                })
+                .collect();
+            (amount, bioavailability, others)
+        }
+        AbsorptionModel::SequentialZeroThenFirstOrder {
+            amount,
+            zero_order_fraction: _,
+            duration,
+            rate,
+            lag,
+            bioavailability,
+        } => (
+            amount,
+            bioavailability,
+            vec![("duration", duration), ("rate", rate), ("lag", lag)],
+        ),
+        AbsorptionModel::SequentialLinkedZeroThenFirstOrder {
+            amount,
+            zero_order_fraction: _,
+            duration,
+            lag,
+            bioavailability,
+        } => (
+            amount,
+            bioavailability,
+            vec![("duration", duration), ("lag", lag)],
+        ),
+    };
+    let from_record: Vec<&str> = others
+        .iter()
+        .filter(|(_, source)| matches!(source, DoseValueSource::Event))
+        .map(|(name, _)| *name)
+        .collect();
+    check_submodel_sources(
+        rule,
+        matches!(amount, DoseValueSource::Event),
+        !matches!(bioavailability, DoseValueSource::Event),
+        &from_record,
+    )
+}
+
+fn check_submodel_sources(
+    rule: &ModelEventRule,
+    takes_amount: bool,
+    owns_bioavailability: bool,
+    from_record: &[&str],
+) -> Result<()> {
+    for event in &rule.events {
+        let ModelEventAction::Dose {
+            administration: mantra_types::DoseAdministration::Extravascular,
+            bioavailability,
+            ..
+        } = &event.action
+        else {
+            continue;
+        };
+        let why = if !takes_amount {
+            "gives a dose with an amount, but the absorption submodel declares its own".to_owned()
+        } else if owns_bioavailability && bioavailability.is_some() {
+            "gives a dose with a bioavailability, but the absorption submodel declares its own"
+                .to_owned()
+        } else if let Some(name) = from_record.first() {
+            format!(
+                "gives a dose to an absorption submodel that reads each dose's {name} from its \
+                 record, and a generated dose has no record"
+            )
+        } else {
+            continue;
+        };
+        return Err(refuse(&rule.id, format!("{why} (issue #332)")));
+    }
+    Ok(())
+}
+
 /// Compiles and validates the plan's `model_events`. Called once the plan's kernel and structure
 /// are known; every refusal names the rule and says what is supported instead.
 pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
@@ -675,8 +786,28 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
         }
     }
     // The stage chain's absorption state is reset whole or not at all, as a supplied reset of
-    // the kernel is (issue #105), so a rule that names compartments is refused here by name.
-    if matches!(plan.kernel, CompiledComponent::TransitAbsorptionLinear(_)) {
+    // the kernel is (issue #105), so a rule that names compartments is refused here by name; so is
+    // one of a history, which stays in flight through a reset of compartments beside it.
+    let absorbing = match &plan.kernel {
+        CompiledComponent::TransitAbsorptionLinear(_) => {
+            Some(("transit_absorption_linear", "absorption-stage state"))
+        }
+        CompiledComponent::MammillaryLinear(kernel) => kernel.dosing.absorption_model().map(|_| {
+            (
+                "a mammillary_linear absorption submodel",
+                "absorption history",
+            )
+        }),
+        _ => None,
+    };
+    if let CompiledComponent::MammillaryLinear(kernel) = &plan.kernel {
+        if let crate::MammillaryDosing::Absorption { model } = &kernel.dosing {
+            for rule in rules {
+                check_submodel_dose(rule, model)?;
+            }
+        }
+    }
+    if let Some((kernel, history)) = absorbing {
         for rule in rules {
             for event in &rule.events {
                 if let ModelEventAction::Reset {
@@ -686,9 +817,9 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
                     return Err(refuse(
                         &rule.id,
                         format!(
-                            "resets {} alone: transit_absorption_linear supports only a reset of \
-                             every compartment (`\"all\"`), because its absorption-stage state \
-                             cannot be partially reset (issues #105, #332)",
+                            "resets {} alone: {kernel} supports only a reset of every \
+                             compartment (`\"all\"`), because its {history} cannot be partially \
+                             reset (issues #105, #332)",
                             names
                                 .iter()
                                 .map(|name| name.0.as_str())

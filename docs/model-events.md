@@ -252,10 +252,15 @@ with two) emits nothing for that subject.
   `one_compartment_michaelis_menten`, `one_compartment_zero_order_elimination`,
   `matrix_exponential`, `mammillary_linear` dosed into central or into depots (a generated
   dose is split by the depots' fractions and enters a depot's release window as a supplied dose
-  does), and `transit_absorption_linear` with a fixed integer stage count of at most 16, on its
+  does) or into an absorption submodel, alone or beside depots (a generated dose joins the
+  submodel's dose history, its moving instant carried by the lag, and a reset empties the history of
+  the doses in flight), and `transit_absorption_linear` with a fixed integer stage count of at most 16, on its
   explicit stage chain (the ordinary kernel keeps a dose history, which has no state a rule acts
-  on). A rule's reset of that kernel is of every compartment: one that names compartments is
-  refused at compile, because the absorption stages cannot be partially reset. Such a plan keeps its kernel and has no notice. Its triggers are
+  on). A rule's reset of that kernel, or beside an absorption submodel, is of every compartment: one
+  that names compartments is refused at compile, because the absorption stages or history cannot be
+  partially reset. A rule's dose gives a submodel its amount alone: one whose amount or
+  bioavailability the submodel declares itself, or whose rate, duration or lag the submodel reads
+  from each dose's record, is refused at compile. Such a plan keeps its kernel and has no notice. Its triggers are
   `state_start`, `record` and `event`; its actions are all four; its values read parameters and
   registers. Every derivative order the kernel has carries a generated instant that moves; the
   zero-order clamp carries it exactly through `max` (every derivative past the depletion is zero).
@@ -276,8 +281,8 @@ with two) emits nothing for that subject.
   clock, a marker or `model_event_reached`.
 - What the lowering cannot write exactly stays refused by name where a rule needs the lowering:
   zero-order elimination's clamp and a dose split across depots under a threshold, a guard or a
-  state read; absorption submodels (a dose kept as a history) and transit dose values under any
-  rule. Transit dosing (a `generic_ode`'s, and a `transit_absorption_linear` whose stage count is
+  state read; absorption submodels (a dose kept as a history) under a rule that needs the lowering;
+  transit dose values under any rule. Transit dosing (a `generic_ode`'s, and a `transit_absorption_linear` whose stage count is
   estimated, not an integer or above 16, or whose rules need the lowering) is refused with rules,
   and so is `iov_lumped` wherever the kernel is a `generic_ode`, authored or lowered to, which has
   no lumped loop (issue #183).
@@ -293,7 +298,8 @@ with two) emits nothing for that subject.
 - The lane passes, the recorded kernel programs (interpreted, compiled or on a device), the factored
   joint pass, the log-space rerun, the closed-form loops of an occasion- or period-level block and
   derived metrics refuse or step aside for a plan with rules, so a native one takes the per-subject
-  loop.
+  loop. Issue #332 closed with these decided: a threshold, guard or state read on a closed form stays
+  on the integrator, whose trajectory decides it, and the batched paths keep stepping aside.
 - Value and derivatives to order four (the subject solves' orders: first, second, joint third and
   fourth), exact at every order by the same flow composition a moving switch uses
   (`switch_jumps.rs`): a delay that depends on a model

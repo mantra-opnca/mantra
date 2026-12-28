@@ -1418,7 +1418,7 @@ fn switched(kind: &Kind, rules: Value, switch: Switch) -> Value {
 fn switched_rules(kind: &Kind) -> Value {
     let rescue = json!({"kind": "dose", "administration": kind.administration,
                         "amount": {"source": "individual", "id": "AMT_i"}});
-    let named = if kind.name.starts_with("transit") {
+    let named = if resets_whole(kind) {
         json!("all")
     } else {
         json!([kind.partial_reset])
@@ -1476,8 +1476,22 @@ fn switched_population(subjects: Vec<Vec<Value>>) -> SegmentedPopulation {
     compile_event_document(&document).unwrap()
 }
 
-fn lumped_kinds() -> impl Iterator<Item = &'static Kind> {
-    KINDS.iter().chain([&TRANSIT, &TRANSIT_ROUTES])
+/// The kernels with state alone, the stage chain, and one that folds its history at a boundary.
+fn lumped_kinds() -> Vec<Kind> {
+    let history = history_kinds()
+        .into_iter()
+        .filter(|kind| kind.name.contains("(sequential"));
+    KINDS
+        .iter()
+        .chain([&TRANSIT, &TRANSIT_ROUTES])
+        .map(|kind| Kind { ..*kind })
+        .chain(history)
+        .collect()
+}
+
+/// Whether the kernel's absorption state is reset whole or not at all.
+fn resets_whole(kind: &Kind) -> bool {
+    kind.name.starts_with("transit") || kind.name.contains("submodel")
 }
 
 /// The lumped plan with its rules on its own kernel, and the effects it runs at.
@@ -1503,7 +1517,7 @@ fn lumped(kind: &Kind) -> (ExecutableModelPlan, Vec<f64>) {
 /// an occasion.
 #[test]
 fn a_lumped_plan_equals_itself_given_the_events_as_records() {
-    for kind in lumped_kinds() {
+    for kind in &lumped_kinds() {
         let (plan, eta) = lumped(kind);
         let twin = compile(&switched(kind, json!([]), Switch::Lumped));
         let (t1, t2) = (delay_in(1), delay_in(2));
@@ -1512,7 +1526,7 @@ fn a_lumped_plan_equals_itself_given_the_events_as_records() {
             json!({"time": time, "order": order, "kind": "dose",
                    "administration": kind.administration, "amount": amount})
         };
-        let named = if kind.name.starts_with("transit") {
+        let named = if resets_whole(kind) {
             json!([])
         } else {
             json!([kind.partial_reset])
@@ -1544,119 +1558,128 @@ fn a_lumped_plan_equals_itself_given_the_events_as_records() {
     }
 }
 
-/// Every derivative order of a lumped plan's rules is the difference of the order below it along
-/// the effects of the delay and of each occasion, and every pass gives one answer.
+/// Every derivative order at `eta` is the difference of the order below it along `direction` (a
+/// weight per effect, each of which moves a prediction), and every pass gives one answer. The
+/// stencil has five points: with three transit stages an hour after a moving dose, a two-point
+/// difference is short by 1e-4 at this step.
+fn orders_are_differences(
+    plan: &ExecutableModelPlan,
+    subject: &mantra_data::SubjectEvents,
+    eta: &[f64],
+    direction: &[f64],
+    name: &str,
+) {
+    assert_eq!(direction.len(), eta.len());
+    let centre = joint_jets(plan, subject, eta);
+    let n = centre[0].d1.len();
+    let fixed = n - eta.len();
+    let largest = |of: &dyn Fn(&mantra_model::HigherOrderDual) -> f64| {
+        centre.iter().map(of).fold(0.0_f64, f64::max)
+    };
+    let most = |count: usize, at: &dyn Fn(usize) -> f64| {
+        (0..count).fold(0.0_f64, |m, k| m.max(at(k).abs()))
+    };
+    let scale = [
+        largest(&|d| most(n, &|k| d.d1[k])),
+        largest(&|d| most(n * n, &|k| d.d2[k / n][k % n])),
+        largest(&|d| most(n * n * n, &|k| d.d3[[k / n / n, k / n % n, k % n]])),
+        largest(&|d| {
+            most(n * n * n * n, &|k| {
+                d.d4[[k / n / n / n, k / n / n % n, k / n % n, k % n]]
+            })
+        }),
+    ];
+    for (k, weight) in direction.iter().enumerate() {
+        assert!(
+            *weight == 0.0 || centre.iter().any(|d| d.d1[fixed + k].abs() > 1e-4),
+            "{name}: effect {k} moves no prediction"
+        );
+    }
+    let h = 1e-4;
+    let at = |steps: f64| {
+        let moved: Vec<f64> = eta
+            .iter()
+            .zip(direction)
+            .map(|(eta, weight)| eta + steps * h * weight)
+            .collect();
+        joint_jets(plan, subject, &moved)
+    };
+    let sides = [at(-2.0), at(-1.0), at(1.0), at(2.0)];
+    let along = |of: &dyn Fn(usize) -> f64| -> f64 {
+        direction
+            .iter()
+            .enumerate()
+            .map(|(k, weight)| weight * of(fixed + k))
+            .sum()
+    };
+    for (row, jet) in centre.iter().enumerate() {
+        let slope = |of: &dyn Fn(&mantra_model::HigherOrderDual) -> f64| {
+            let [a, b, c, d] = [0, 1, 2, 3].map(|side| of(&sides[side][row]));
+            (a - 8.0 * b + 8.0 * c - d) / (12.0 * h)
+        };
+        let check = |order: usize, got: f64, want: f64| {
+            let what = format!("{name} order {order} of record {row}");
+            close(got, want, scale[order - 1], 1e-6, &what);
+        };
+        check(1, along(&|s| jet.d1[s]), slope(&|d| d.value));
+        for a in 0..n {
+            check(2, along(&|s| jet.d2[s][a]), slope(&|d| d.d1[a]));
+            for b in 0..n {
+                check(3, along(&|s| jet.d3[[s, a, b]]), slope(&|d| d.d2[a][b]));
+                for c in 0..n {
+                    let got = along(&|s| jet.d4[[s, a, b, c]]);
+                    check(4, got, slope(&|d| d.d3[[a, b, c]]));
+                }
+            }
+        }
+    }
+    let values = simulate_subject(plan, subject, eta, policy()).unwrap();
+    // The effect-only pass applies every effect at every record, so it refuses a lumped plan by
+    // name (issue #183).
+    let first = simulate_subject_with_sensitivities(plan, subject, eta, policy());
+    let first = if plan.model.iov_lumped.is_empty() {
+        Some(first.unwrap())
+    } else {
+        assert!(first.unwrap_err().to_string().contains("iov_lumped"));
+        None
+    };
+    let second =
+        simulate_subject_with_joint_second_order_sensitivities(plan, subject, eta, policy())
+            .unwrap();
+    for (row, jet) in centre.iter().enumerate() {
+        let near = |got: f64, want: f64, scale: f64| {
+            close(got, want, scale, 1e-11, &format!("{name} passes"))
+        };
+        near(values[row].prediction, jet.value, jet.value.abs());
+        for (k, got) in first
+            .iter()
+            .flat_map(|first| first[row].eta_derivatives.iter().enumerate())
+        {
+            near(*got, jet.d1[fixed + k], scale[0]);
+        }
+        for a in 0..n {
+            near(second[row].gradient[a], jet.d1[a], scale[0]);
+            for b in 0..n {
+                near(second[row].hessian[a][b], jet.d2[a][b], scale[1]);
+            }
+        }
+    }
+}
+
+/// The instants and amounts of a lumped plan's rules move with the effects of each chain's own
+/// occasion, exactly at every order.
 #[test]
 fn a_lumped_plans_derivatives_are_the_differences_of_the_order_below() {
-    for kind in lumped_kinds() {
+    for kind in &lumped_kinds() {
         let (plan, eta) = lumped(kind);
         // Read while the zero-order kernel still holds the dose at 12 + T2 (18.06 h).
         let soon = json!({"time": 18.9, "order": 1, "source_row": 700,
                           "kind": "observation", "value": 1.0});
         let subject = &switched_subject(kind, vec![soon]);
-        let jets = |eta: &[f64]| {
-            simulate_subject_with_joint_higher_order_sensitivities(
-                &plan,
-                subject,
-                eta,
-                GradingPolicy::Dense,
-                policy(),
-            )
-            .unwrap()
-        };
-        let centre = jets(&eta);
-        let n = centre[0].dual.d1.len();
-        let fixed = n - eta.len();
-        let largest = |pick: &dyn Fn(&mantra_model::HigherOrderDual) -> f64| {
-            centre
-                .iter()
-                .map(|row| pick(&row.dual))
-                .fold(0.0_f64, f64::max)
-        };
-        let scale = [
-            largest(&|d| d.d1.iter().fold(0.0, |m: f64, v| m.max(v.abs()))),
-            largest(&|d| (0..n * n).fold(0.0, |m: f64, k| m.max(d.d2[k / n][k % n].abs()))),
-            largest(&|d| {
-                (0..n * n * n).fold(0.0, |m: f64, k| {
-                    m.max(d.d3[[k / n / n, k / n % n, k % n]].abs())
-                })
-            }),
-            largest(&|d| {
-                (0..n * n * n * n).fold(0.0, |m: f64, k| {
-                    m.max(d.d4[[k / n / n / n, k / n / n % n, k / n % n, k % n]].abs())
-                })
-            }),
-        ];
-        // Not vacuous: each of these effects moves some prediction.
-        for moved in eta.len() - SWITCHED.len()..eta.len() {
-            assert!(
-                centre
-                    .iter()
-                    .any(|row| row.dual.d1[fixed + moved].abs() > 1e-4),
-                "{} in {moved}",
-                kind.name
-            );
-        }
-        // One direction that moves them all, on a five-point stencil: with three transit stages an
-        // hour after a moving dose, the two-point difference is short by 1e-4 at this step.
-        let direction = [1.0, -0.7, 0.6, 0.9, -0.8];
-        let h = 1e-4;
+        let mut direction = vec![0.0; eta.len()];
         let tail = eta.len() - SWITCHED.len();
-        let at = |steps: f64| {
-            let mut eta = eta.clone();
-            for (k, weight) in direction.iter().enumerate() {
-                eta[tail + k] += steps * h * weight;
-            }
-            jets(&eta)
-        };
-        let sides = [at(-2.0), at(-1.0), at(1.0), at(2.0)];
-        let along = |of: &dyn Fn(usize) -> f64| -> f64 {
-            (0..direction.len())
-                .map(|k| direction[k] * of(fixed + tail + k))
-                .sum()
-        };
-        for (row, jet) in centre.iter().enumerate() {
-            let slope = |of: &dyn Fn(&mantra_model::HigherOrderDual) -> f64| {
-                let [a, b, c, d] = [0, 1, 2, 3].map(|side| of(&sides[side][row].dual));
-                (a - 8.0 * b + 8.0 * c - d) / (12.0 * h)
-            };
-            let time = jet.prediction.time;
-            let jet = &jet.dual;
-            let check = |order: usize, got: f64, want: f64| {
-                let what = format!("{} order {order} at {time}", kind.name);
-                close(got, want, scale[order - 1], 1e-6, &what);
-            };
-            check(1, along(&|s| jet.d1[s]), slope(&|d| d.value));
-            for a in 0..n {
-                check(2, along(&|s| jet.d2[s][a]), slope(&|d| d.d1[a]));
-                for b in 0..n {
-                    check(3, along(&|s| jet.d3[[s, a, b]]), slope(&|d| d.d2[a][b]));
-                    for c in 0..n {
-                        check(
-                            4,
-                            along(&|s| jet.d4[[s, a, b, c]]),
-                            slope(&|d| d.d3[[a, b, c]]),
-                        );
-                    }
-                }
-            }
-        }
-        let values = simulate_subject(&plan, subject, &eta, policy()).unwrap();
-        let second =
-            simulate_subject_with_joint_second_order_sensitivities(&plan, subject, &eta, policy())
-                .unwrap();
-        for (row, jet) in centre.iter().enumerate() {
-            let near = |got: f64, want: f64, scale: f64| {
-                close(got, want, scale, 1e-11, &format!("{} passes", kind.name))
-            };
-            near(values[row].prediction, jet.dual.value, jet.dual.value.abs());
-            for a in 0..n {
-                near(second[row].gradient[a], jet.dual.d1[a], scale[0]);
-                for b in 0..n {
-                    near(second[row].hessian[a][b], jet.dual.d2[a][b], scale[1]);
-                }
-            }
-        }
+        direction[tail..].copy_from_slice(&[1.0, -0.7, 0.6, 0.9, -0.8]);
+        orders_are_differences(&plan, subject, &eta, &direction, kind.name);
     }
 }
 
@@ -1837,4 +1860,311 @@ fn compile_result(model: &Value) -> mantra_types::Result<ExecutableModelPlan> {
     load_model_package(&serde_json::to_vec(model).unwrap())?
         .package
         .compile()
+}
+
+/// A mammillary kernel that keeps each extravascular dose as a history (issue #332): the
+/// submodels in turn on one disposition, then the committed route set and complex administration.
+fn history_kinds() -> Vec<Kind> {
+    let k0ka = include_bytes!("../../../fixtures/mammillary_k0ka.model.json");
+    let individual = |id: &str| json!({"source": "individual", "id": id});
+    let literal = |value: f64| json!({"source": "literal", "value": value});
+    let (event, lag, bio) = (
+        json!({"source": "event"}),
+        individual("TLAG_i"),
+        individual("F_i"),
+    );
+    let submodels = [
+        (
+            "mammillary_linear (first-order submodel)",
+            json!({"model": "first_order", "amount": event, "rate": individual("KA_i"),
+                   "lag": lag, "bioavailability": bio}),
+        ),
+        (
+            "mammillary_linear (zero-order submodel)",
+            json!({"model": "zero_order", "amount": event, "rate": null,
+                   "duration": individual("TK0_i"), "lag": lag, "bioavailability": bio}),
+        ),
+        (
+            "mammillary_linear (parallel submodel)",
+            json!({"model": "parallel", "amount": event, "bioavailability": bio, "pathways": [
+                {"kind": "first_order", "fraction": literal(0.65), "rate": individual("KA_i"),
+                 "lag": lag},
+                {"kind": "zero_order", "fraction": literal(0.35),
+                 "duration": individual("TK0_i"), "lag": literal(0.0)}]}),
+        ),
+        (
+            "mammillary_linear (sequential submodel)",
+            json!({"model": "k0ka", "amount": event, "zero_order_fraction": individual("FK0_i"),
+                   "duration": individual("TK0_i"), "rate": individual("KA_i"), "lag": lag,
+                   "bioavailability": bio}),
+        ),
+        (
+            "mammillary_linear (linked sequential submodel)",
+            json!({"model": "k0ka_star", "amount": event,
+                   "zero_order_fraction": individual("FK0_i"), "duration": individual("TK0_i"),
+                   "lag": lag, "bioavailability": bio}),
+        ),
+        (
+            "mammillary_linear (transit submodel)",
+            json!({"model": "transit", "rate": "KA_i", "n": 2.5, "bioavailability": "F_i"}),
+        ),
+    ];
+    let kind = |name: &'static str, package: &'static [u8]| Kind {
+        name,
+        package,
+        administration: "extravascular",
+        partial_reset: "central",
+        lowers: false,
+    };
+    let mut kinds: Vec<Kind> = submodels
+        .into_iter()
+        .map(|(name, submodel)| {
+            let mut package: Value = serde_json::from_slice(k0ka).unwrap();
+            package["scientific_model"]["components"][0]["dosing"]["model"] = submodel;
+            let bytes = serde_json::to_vec(&package).unwrap();
+            kind(name, Box::leak(bytes.into_boxed_slice()))
+        })
+        .collect();
+    kinds.push(kind(
+        HISTORY_ROUTES,
+        include_bytes!("../../../fixtures/mammillary_multi_route_absorption.model.json"),
+    ));
+    kinds.push(kind(
+        COMPLEX,
+        include_bytes!("../../../fixtures/mammillary_complex_transit_late_depot.model.json"),
+    ));
+    kinds
+}
+
+const HISTORY_ROUTES: &str = "mammillary_linear (routes, first-order submodel)";
+const COMPLEX: &str = "mammillary_linear (complex, transit submodel and a released depot)";
+
+/// Doses, one at each supplied dose, and a full reset while the history holds doses in flight,
+/// with a dose at its instant. A depot of the complex administration opens its release window 4 h
+/// after a dose for 3 h, and a reset before that is over is refused, so its reset waits.
+fn history_rules(kind: &Kind, first: Value) -> Value {
+    if kind.name == COMPLEX {
+        return json!([
+            {"id": "start", "trigger": {"kind": "state_start"}, "events": [
+                event(first.clone(), dose_action(kind, 40.0)),
+                event(first, dose_action(kind, 15.0))]},
+            {"id": "full", "trigger": {"kind": "event", "rule": "start", "ordinal": 1},
+             "events": [event(literal(13.2), json!({"kind": "reset", "compartments": "all"})),
+                        event(literal(13.2), dose_action(kind, 30.0))]}
+        ]);
+    }
+    let mut rules = transit_rules(kind, first);
+    if kind.name == HISTORY_ROUTES {
+        rules[1]["events"][0]["action"]["administration"] = json!("iv");
+    }
+    rules
+}
+
+fn native_history(kind: &Kind, rules: Value) -> ExecutableModelPlan {
+    let plan = compile(&model(kind, rules));
+    assert!(matches!(
+        plan.kernel,
+        CompiledComponent::MammillaryLinear(_)
+    ));
+    assert!(plan.compilation_notices().is_empty(), "{}", kind.name);
+    plan
+}
+
+/// Every order at `eta`, dense.
+fn joint_jets(
+    plan: &ExecutableModelPlan,
+    subject: &mantra_data::SubjectEvents,
+    eta: &[f64],
+) -> Vec<mantra_model::HigherOrderDual> {
+    simulate_subject_with_joint_higher_order_sensitivities(
+        plan,
+        subject,
+        eta,
+        GradingPolicy::Dense,
+        policy(),
+    )
+    .unwrap()
+    .into_iter()
+    .map(|row| row.dual)
+    .collect()
+}
+
+/// Issue #332: a generated dose joins the absorption history, and a full reset empties it of the
+/// doses in flight. The kernel without rules, given the same table as records, is the value and,
+/// the instants being literal, every derivative.
+#[test]
+fn an_absorption_history_equals_itself_given_the_events_as_records() {
+    for kind in &history_kinds() {
+        let plan = native_history(kind, history_rules(kind, literal(6.4)));
+        let twin = native_history(kind, json!([]));
+        let mut table = vec![(6.4, 40.0, 0), (6.4, 15.0, 1)];
+        let reset = if kind.name == COMPLEX {
+            6.4 + 13.2
+        } else {
+            6.4 + 9.0
+        };
+        table.push((reset, 30.0, 1));
+        let mut extra: Vec<Value> = table
+            .into_iter()
+            .map(|(time, amount, order)| {
+                json!({"time": time, "order": order, "kind": "dose",
+                       "administration": "extravascular", "amount": amount})
+            })
+            .collect();
+        extra.push(json!({"time": reset, "order": 0, "kind": "reset", "compartments": []}));
+        if kind.name != COMPLEX {
+            let administration = if kind.name == HISTORY_ROUTES {
+                "iv"
+            } else {
+                "extravascular"
+            };
+            for time in [2.75, 12.0 + 2.75] {
+                extra.push(json!({"time": time, "order": 0, "kind": "dose",
+                                  "administration": administration, "amount": 12.5}));
+            }
+        }
+        for (row, record) in extra.iter_mut().enumerate() {
+            record["source_row"] = json!(100 + row);
+        }
+        let mut records = supplied(kind);
+        let given = population(vec![records.clone()]);
+        records.extend(extra);
+        let written = population(vec![records]);
+        let eta = eta(&plan);
+        let got = joint_jets(&plan, &given.subjects[0], &eta);
+        let want = joint_jets(&twin, &written.subjects[0], &eta);
+        assert_eq!((got.len(), want.len()), (TIMES.len(), TIMES.len()));
+        for ((got, want), time) in got.iter().zip(&want).zip(TIMES) {
+            compare_jets(got, want, 1e-10, kind, time);
+        }
+    }
+}
+
+/// With a moving instant, a first-order submodel with no lag and all of its dose is a depot: the
+/// history's tangents are held to the depot's amounts, which carry no history, at every order.
+#[test]
+fn a_first_order_history_equals_a_depot_as_the_instants_move() {
+    let routes = history_kinds()
+        .into_iter()
+        .find(|kind| kind.name == HISTORY_ROUTES)
+        .unwrap();
+    let written = |extravascular: Value| {
+        let mut document = model(&routes, history_rules(&routes, moving()));
+        document["scientific_model"]["components"][0]["dosing"]["extravascular"] = extravascular;
+        compile(&document)
+    };
+    let history = written(
+        json!({"kind": "absorption", "model": {"model": "first_order",
+        "amount": {"source": "event"}, "rate": {"source": "individual", "id": "Ka_i"},
+        "lag": {"source": "literal", "value": 0.0},
+        "bioavailability": {"source": "literal", "value": 1.0}}}),
+    );
+    let depot = written(json!({"kind": "depot", "depots": [
+        {"rate_constant": "Ka_i", "dosing": "bolus", "dose_fraction": null}]}));
+    let subject = &population(vec![supplied(&routes)]).subjects[0];
+    let eta = eta(&history);
+    let (got, want) = (
+        joint_jets(&history, subject, &eta),
+        joint_jets(&depot, subject, &eta),
+    );
+    let last = want[0].d1.len() - 1;
+    assert!(want.iter().any(|dual| dual.d1[last].abs() > 1e-3));
+    for ((got, want), time) in got.iter().zip(&want).zip(TIMES) {
+        compare_jets(got, want, 1e-9, &routes, time);
+    }
+}
+
+/// Every submodel's tangents at a moving instant are the differences of the order below.
+#[test]
+fn an_absorption_historys_derivatives_are_the_differences_of_the_order_below() {
+    for kind in &history_kinds() {
+        let plan = native_history(kind, history_rules(kind, moving()));
+        let subject = &population(vec![supplied(kind)]).subjects[0];
+        let eta = eta(&plan);
+        // A submodel of the shared package reads some of its individual parameters: an effect no
+        // read parameter has moves nothing. The delay's own effect moves the generated instants.
+        let science = &plan.model;
+        let component = serde_json::to_string(&science.components).unwrap();
+        let read = |effect: &str| {
+            science.individual_parameters.iter().any(|parameter| {
+                component.contains(&format!("\"{}\"", parameter.id.0))
+                    && serde_json::to_string(&parameter.expression)
+                        .unwrap()
+                        .contains(&format!("\"{effect}\""))
+            })
+        };
+        let mut direction: Vec<f64> = plan
+            .eta_ids
+            .iter()
+            .map(|id| if read(&id.0) { 0.4 } else { 0.0 })
+            .collect();
+        assert!(
+            direction.iter().any(|weight| *weight != 0.0),
+            "{}",
+            kind.name
+        );
+        *direction.last_mut().unwrap() = 1.0;
+        orders_are_differences(&plan, subject, &eta, &direction, kind.name);
+    }
+}
+
+/// What an absorption submodel cannot take from a rule is refused by name when it compiles.
+#[test]
+fn an_absorption_history_refuses_what_a_rule_cannot_give_it() {
+    let refusal = |document: &Value| compile_result(document).unwrap_err().to_string();
+    let kinds = history_kinds();
+    for kind in &kinds {
+        let mut partial = history_rules(kind, literal(6.4));
+        let full = partial.as_array().unwrap().len() - 1;
+        partial[full]["events"][0]["action"]["compartments"] = json!(["central"]);
+        let refused = refusal(&model(kind, partial));
+        assert!(
+            refused.contains("resets central alone") && refused.contains("partially"),
+            "{refused}"
+        );
+    }
+    let kind = &kinds[0];
+    let with = |slot: &str, source: Value| {
+        let mut document = model(kind, history_rules(kind, literal(6.4)));
+        document["scientific_model"]["components"][0]["dosing"]["model"][slot] = source;
+        document
+    };
+    let refused = refusal(&with("lag", json!({"source": "event"})));
+    assert!(refused.contains("reads each dose's lag"), "{refused}");
+    let refused = refusal(&with("amount", json!({"source": "literal", "value": 50.0})));
+    assert!(refused.contains("declares its own"), "{refused}");
+    let mut rules = history_rules(kind, literal(6.4));
+    rules[0]["events"][0]["action"]["bioavailability"] = json!({"source": "literal", "value": 0.5});
+    let refused = refusal(&model(kind, rules.clone()));
+    assert!(
+        refused.contains("bioavailability") && refused.contains("declares its own"),
+        "{refused}"
+    );
+    // A submodel that leaves the bioavailability to the dose takes the rule's.
+    let mut document = with("bioavailability", json!({"source": "event"}));
+    document["scientific_model"]["model_events"] = rules;
+    let plan = compile(&document);
+    let mut halved = with("bioavailability", json!({"source": "event"}));
+    halved["scientific_model"]["model_events"][0]["events"][0]["action"]["amount"]["value"] =
+        json!(20.0);
+    let mut records = supplied(kind);
+    for record in records.iter_mut().filter(|row| row["kind"] == "dose") {
+        record["bioavailability"] = json!(1.0);
+    }
+    let subject = &population(vec![records]).subjects[0];
+    let run = |plan: &ExecutableModelPlan| {
+        simulate_subject(plan, subject, &eta(plan), policy())
+            .unwrap()
+            .iter()
+            .map(|row| row.prediction.to_bits())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(run(&plan), run(&compile(&halved)));
+    // A rule that needs the integrator meets the lowering's own refusal.
+    let mut guarded = history_rules(kind, literal(6.4));
+    guarded[0]["guard"] = json!({"any": [{"all": [{"cmp": "gt",
+        "lhs": {"op": "assessed", "endpoint": "DV"},
+        "rhs": {"op": "constant", "value": 0.5}}]}]});
+    let refused = refusal(&model(kind, guarded));
+    assert!(refused.contains("absorption submodel"), "{refused}");
 }

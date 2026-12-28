@@ -4858,11 +4858,12 @@ mod tests {
         let close = |a: f64, b: f64| (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0);
         if reset {
             // `5 exp(kappa_2)` at `30 exp(eta_T + kappa_1)`, then the decay.
-            let (rate, at) = (0.3 * latent[0].exp(), 30.0 * (latent[1] + latent[2]).exp());
+            use mantra_types::math::exp;
+            let (rate, at) = (0.3 * exp(latent[0]), 30.0 * exp(latent[1] + latent[2]));
             for record in &full.records {
                 let time = record.prediction.time;
                 if time > at {
-                    let want = 5.0 * latent[3].exp() * (-rate * (time - at)).exp();
+                    let want = 5.0 * exp(latent[3]) * exp(-rate * (time - at));
                     assert!(close(record.dual.value, want), "{time}");
                 }
             }

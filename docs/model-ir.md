@@ -2539,7 +2539,7 @@ event's trigger and cumulative delay, so its instant is exact at every derivativ
 evaluator sees it. Rules execute on the `generic_ode` event loops, with group-, occasion- and
 period-level random effects at the full and the truncated derivative scopes, and natively on the
 one-compartment, Michaelis-Menten, zero-order elimination, matrix-exponential, mammillary (central
-or depots, split fractions and release windows included) and integer-stage transit closed forms of a
+or depots, split fractions, release windows and absorption submodels included) and integer-stage transit closed forms of a
 single-level model, `iov_lumped` ones included, whose rules need no trajectory (issue #332). Any other closed-form
 component in a model with rules compiles as the `generic_ode` it solves (compilation notice
 `lowered_for_model_events`, whose reason names the feature, issue #326). Every other combination is
