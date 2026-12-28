@@ -1352,6 +1352,9 @@
   "qsp-dynamics": {
    "class": "record"
   },
+  "pbpk-evidence": {
+   "class": "record"
+  },
   "qsp-posterior": {
    "class": "core"
   },
