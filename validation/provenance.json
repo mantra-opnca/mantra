@@ -247,8 +247,8 @@
    "working_tree_dirty": false
   },
   "validation/commutability/reports/commutability_report.json": {
-   "finished": "2026-11-11T18:22:18Z",
-   "head": "20944f8abc5143e0fc977a5852a7931ca5574987",
+   "finished": "2026-12-28T01:24:37Z",
+   "head": "6ee3a1efc25a50fcc540d79cda171b3a1140cf41",
    "recipe": "adapter-commutability",
    "working_tree_dirty": false
   },
@@ -1507,8 +1507,8 @@
    "working_tree_dirty": false
   },
   "validation/iov_pharmpy/iov_pharmpy_commutability_report.json": {
-   "finished": "2026-11-11T18:22:18Z",
-   "head": "20944f8abc5143e0fc977a5852a7931ca5574987",
+   "finished": "2026-12-28T01:24:37Z",
+   "head": "6ee3a1efc25a50fcc540d79cda171b3a1140cf41",
    "recipe": "adapter-commutability",
    "working_tree_dirty": false
   },

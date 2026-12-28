@@ -1,17 +1,17 @@
 {
  "recipes": {
   "adapter-check": {
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "head": "6ee3a1efc25a50fcc540d79cda171b3a1140cf41",
    "reports": [],
-   "seconds": 8.5
+   "seconds": 371.8
   },
   "adapter-commutability": {
-   "head": "20944f8abc5143e0fc977a5852a7931ca5574987",
+   "head": "6ee3a1efc25a50fcc540d79cda171b3a1140cf41",
    "reports": [
     "validation/commutability/reports/commutability_report.json",
     "validation/iov_pharmpy/iov_pharmpy_commutability_report.json"
    ],
-   "seconds": 8.8
+   "seconds": 240.4
   },
   "adjoint-gradient-backend-benchmark": {
    "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
@@ -927,11 +927,11 @@
    "seconds": 22.1
   },
   "frem-categorical-example": {
-   "head": "c27fa1ff23552600335c885a264134bf9dc02a96",
+   "head": "6ee3a1efc25a50fcc540d79cda171b3a1140cf41",
    "reports": [
     "validation/frem/categorical/example/reports/comparison.json"
    ],
-   "seconds": 6.0
+   "seconds": 38.1
   },
   "frem-categorical-recovery": {
    "head": "958edc96f2bdbed7589b658867dff501a5e58787",
@@ -969,11 +969,11 @@
    "seconds": 16946.9
   },
   "frem-pharmpy": {
-   "head": "01ba1c810b9695795ce51bde9cb2de9d19b5fc0d",
+   "head": "6ee3a1efc25a50fcc540d79cda171b3a1140cf41",
    "reports": [
     "validation/frem/pharmpy/reports/comparison.json"
    ],
-   "seconds": 4.2
+   "seconds": 4792.0
   },
   "frem-recovery": {
    "head": "01ba1c810b9695795ce51bde9cb2de9d19b5fc0d",

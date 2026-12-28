@@ -43,7 +43,7 @@ to rounding, so what differs is the convention, not the arithmetic. Nothing NONM
 objective is compared.
 
 <!-- example:start -->
-Revision `c27fa1ff2355`. pharmpy-core 2.2.0, 300 subjects (227 sexes recorded), 500 draws; fits converged: general location True, surrogate True.
+Revision `6ee3a1efc25a`. pharmpy-core 2.4.0, 300 subjects (227 sexes recorded), 500 draws; fits converged: general location True, surrogate True.
 
 | CL ratio | estimate | 95% interval |
 |---|---:|---:|
