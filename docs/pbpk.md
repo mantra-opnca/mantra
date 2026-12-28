@@ -200,6 +200,8 @@ Each is by name, with the construct named:
   `rodgers_rowland` without the ionization);
 - an observation of a matrix the model does not produce (a metabolite not declared, urine without
   renal clearance, feces without an oral route);
+- a regimen whose amount is not a positive finite dose (the event layer's rule, stated at the
+  protocol first; an arm that gives nothing has no regimens and predicts zero everywhere);
 - a protocol arm with a perpetrator in `population` or `calibrate`, or an interaction without a
   perpetrator compound given to `--compound`;
 - a plan whose unit audit leaves a quantity unverified, or whose reactions proof fails.

@@ -31,7 +31,7 @@ The cases:
 - **permeability limit**: the lumped tissue as a two-space organ at PS 20 L/h against the
   two-space reference; at PS 1e7 L/h against the perfusion-limited organ with
   `Kp' = BP f + Kp (1 - f)`; and the control that PS 20 L/h differs from that limit;
-- **zero dose**: every prediction and AUC zero;
+- **no dose**: an arm with no regimens gives every prediction and AUC zero;
 - **oral oral, oral intravenous, transit fraction absorbed**: the whole-body oral demonstrator
   against the reference, and the feces at 48 h against `dose (kt / (ka + kt))^n`;
 - **partitions**: Poulin-Theil (the oral demonstrator over the whole body) and Rodgers-Rowland

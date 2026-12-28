@@ -159,15 +159,26 @@ fn predictions_are_linear_in_the_dose_and_zero_without_one() {
     for (a, b) in one.samples.iter().zip(three.samples.iter()) {
         assert!(rel(b.value.unwrap(), 3.0 * a.value.unwrap()) < 1e-8);
     }
+    // A zero amount is not a dose: refused by name, as the event layer refuses it.
+    let refused: PbpkProtocol = edit(&protocol, |p| {
+        p["arms"][0]["regimens"][0]["amount"] = json!(0.0);
+    });
+    let message = refused.validate().unwrap_err().to_string();
+    assert!(
+        message.contains("not a positive dose"),
+        "a zero dose was not refused by name: {message}"
+    );
     let zero = edit(&protocol, |p| {
         for arm in p["arms"].as_array_mut().unwrap() {
-            arm["regimens"][0]["amount"] = json!(0.0);
+            arm["regimens"] = json!([]);
         }
         p["exposure_metrics"] = json!([{"id": "auc_0_24", "observation": "cp", "kind": "auc", "window": {"start": 0.0, "end": 24.0}}]);
         p["exposure_ratios"] = json!([]);
     });
     let none = run(&demo, &zero, &policy);
+    assert_eq!(none.samples.len(), one.samples.len());
     assert!(none.samples.iter().all(|r| r.value.unwrap().abs() < 1e-12));
+    assert_eq!(none.metrics.len(), 2);
     assert!(none
         .metrics
         .iter()

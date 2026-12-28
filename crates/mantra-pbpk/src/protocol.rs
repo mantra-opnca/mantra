@@ -148,10 +148,11 @@ impl Regimen {
     }
 
     fn validate(&self, what: &str) -> Result<()> {
-        // Zero is a dose: a placebo or a metamorphic check; a negative amount is none.
-        if !(self.amount.is_finite() && self.amount >= 0.0) {
+        // The event layer's rule, stated here first: a dose amount is positive and finite. An
+        // arm that gives nothing (a placebo, a metamorphic check) has no regimens, not a zero one.
+        if !(self.amount.is_finite() && self.amount > 0.0) {
             return Err(refuse(format!(
-                "{what}: amount {} is not a non-negative amount",
+                "{what}: amount {} is not a positive dose; an arm that gives nothing has no regimens",
                 self.amount
             )));
         }
@@ -213,9 +214,7 @@ impl PbpkProtocol {
                 )));
             }
             let what = format!("protocol `{}` arm `{}`", self.id, arm.id);
-            if arm.regimens.is_empty() {
-                return Err(refuse(format!("{what}: at least one regimen")));
-            }
+            // An arm with no regimens is undosed: every prediction is zero. Allowed.
             for regimen in &arm.regimens {
                 regimen.validate(&what)?;
             }

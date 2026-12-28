@@ -23,7 +23,7 @@ The cases:
 5.  permeability limit: the lumped tissue as a two-space organ at PS 20 L/h against the two-space
     reference, at PS 1e7 L/h against the perfusion-limited organ with `Kp' = BP f + Kp (1 - f)`,
     and the control that PS 20 L/h differs from that limit;
-6.  zero dose: every prediction and the AUC zero;
+6.  no dose: an arm with no regimens gives every prediction and the AUC zero;
 7.  oral: the whole-body oral demonstrator (Poulin-Theil partitions, a two-space muscle, a
     metabolite, filtration and secretion, compartmental transit) against the reference, and the
     feces at 48 h against the transit model's closed-form unabsorbed fraction;
@@ -84,7 +84,7 @@ TOLERANCES = {
     "permeability_limit": 1e-4,
     # The control: PS 20 L/h must differ from the perfusion-limited reduction by at least this.
     "permeability_control": 1e-2,
-    # Zero dose: every prediction (absolute).
+    # No dose: every prediction (absolute).
     "zero_dose": 1e-12,
     # The feces at 48 h against the closed-form unabsorbed fraction.
     "cat_fraction": 1e-6,
@@ -815,16 +815,17 @@ def run_study(root_dir, mantra):
                       "kp_effective": kp_eff,
                       "curves": {"times": times, "limit": limit_cp, **{f"ps_{ps:g}": perm[ps][1] for ps in perm}}})
 
-        # 6. Zero dose.
+        # 6. No dose: an arm with no regimens (a zero amount is refused by name, as the event layer refuses it).
         zero = copy.deepcopy(iv_protocol)
         for arm in zero["arms"]:
-            for regimen in arm["regimens"]:
-                regimen["amount"] = 0.0
+            arm["regimens"] = []
         zero["exposure_metrics"] = [m for m in zero["exposure_metrics"] if m["kind"] in ("auc", "value_at_end")]
         zero["exposure_ratios"] = []
         report = trial(mantra, work, "zero", reduced, iv_model, [iv_compound], zero)
+        if not report["samples"] or len(report["metrics"]) != 2 * len(zero["arms"]):
+            raise SystemExit(f"no dose: the undosed arms gave {len(report['samples'])} samples and {len(report['metrics'])} metrics: {report['arms']}")
         values = [abs(r["value"]) for r in report["samples"]] + [abs(r["value"]) for r in report["metrics"] if r["status"] == "ok"]
-        cases.append({"case": "zero dose", "zero_dose": max(values), "metric_statuses": sorted({r["status"] for r in report["metrics"]})})
+        cases.append({"case": "no dose", "samples": len(report["samples"]), "zero_dose": max(values), "metric_statuses": sorted({r["status"] for r in report["metrics"]})})
 
         # 7. The whole-body oral demonstrator.
         report = trial(mantra, work, "oral", whole, oral_model, [oral_compound], oral_protocol)
