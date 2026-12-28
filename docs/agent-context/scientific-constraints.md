@@ -323,8 +323,9 @@ hazard are nuisance models of the analysis, declared in the request and never in
 a kernel and random effects): a typed `Expression` predictor over row features (`exposure`,
 `exposure_lag1`, mediators and `_lag1`, interval features, baselines; a node whitelist, every other leaf
 refused by name; a transition reading its own interval's exposure refused) with a family that is the
-distribution library's `bernoulli` on the logit link or one of the normal-family error kinds
-(`TbsErrorModel::{variance_expression, negative_log_density_expression}`), fit by `rtr_core` in the expected
+distribution library's `bernoulli` on the logit link, one of the normal-family error kinds
+(`TbsErrorModel::{variance_expression, negative_log_density_expression}`) or the expression-built
+`quasi_binomial_logit` (fractional responses, issue #338), fit by `rtr_core` in the expected
 information with `FitConfig::default()`'s tolerances, reporting `spectrum_without_ridge` and model-based and
 subject-clustered sandwich covariances (no ridge). The g-computation draws mediator histories with
 `KeyedRng` streams that omit the level (common random numbers), accumulates `1 - prod (1 - q)`
@@ -333,8 +334,20 @@ bootstrap, stratified, that refits the popPK model through `fit_with_optimizer` 
 exposures, resampling through `mantra_data::replication::{bootstrap_indices, resample_subjects}`, which a
 project's bootstrap view also uses). Positivity is a support count tied to the simulated mediator strata per
 level and interval; every failure stays in its stage's denominator; the report is thread-invariant.
+Issue #338's follow-ups (`docs/agent-context/capabilities.md`, "Causal exposure-response") keep the rules:
+every estimator is declared (`estimator.kind`) and named in the report, a result of one is never called an
+estimate of another (the doubly robust estimators are never g-formula estimates, and the joint route's
+`JointModelGFormula` is simulation from a fitted joint model, not a discrete-time fit), survival under a
+competing event is what neither cause has taken and never `1 - risk`, censoring weights are estimated and
+held with the report saying their error is not in the sandwich, the dropout tipping point is a range and
+never a point claim, a constant level of a continuous exposure under a doubly robust estimator is refused as
+an irregular estimand, and every new stochastic path (dynamic rules, dose-rule plan integrals, cross-fitting
+folds, the joint route's latent draws) is keyed per draw and bitwise thread-invariant.
 `validation/causal_er/` is the evidence (the paper's two scenarios from an independent NumPy process, its
-eight comparators, an independent g-formula, gfoRmula on demand, the research gates and the coverage study).
+eight comparators, an independent g-formula, gfoRmula on demand, the research gates and the coverage study);
+`validation/causal_er/followups/` the follow-ups' (each arm against interventional truth with its
+independent oracle and a wrong implementation beside it, lmtp on demand, and a continuous-time joint process
+with a weak-PK arm and a grid-refinement arm).
 
 **Model-integrated-evidence bioequivalence** (issue #237, `docs/mie-bioequivalence.md`,
 `mantra-evidence`'s `mie_be`, `mantra mie-be`): one observed 2x2 crossover analysed from its prespecified

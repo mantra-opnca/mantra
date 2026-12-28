@@ -4338,10 +4338,15 @@
       "surfaces": [
         {
           "command": "causal-er"
+        },
+        {
+          "command": "causal-er",
+          "request_field": "estimator.kind",
+          "value": "parametric_g_formula"
         }
       ],
       "doc": "docs/causal-er.md",
-      "variant": "Braniff's ACERC by the discrete-time parametric g-formula: interval exposure is the time-weighted average of a fitted popPK model's prediction at each subject's conditional mode, a first-order Markov mediator transition and a Bernoulli-logit hazard are fitted by maximum likelihood outside the model package, and Monte Carlo over mediator histories accumulates cumulative risk analytically (events are never sampled) with common random numbers across levels. Only constant static interventions and administrative censoring; identified only under declared, unverified assumptions.",
+      "variant": "Braniff's ACERC by the discrete-time parametric g-formula: interval exposure is the time-weighted average of a fitted popPK model's prediction at each subject's conditional mode, a first-order Markov mediator transition and a Bernoulli-logit hazard are fitted by maximum likelihood outside the model package, and Monte Carlo over mediator histories accumulates cumulative risk analytically (events are never sampled) with common random numbers across levels. Constant static levels or declared dynamic regimes on a mediator (issue #338: an exposure rule, or a dose rule run through the fitted plan), administrative or modelled informative censoring with a tipping-point range, and an optional cause-specific competing event with a declared within-interval order and estimand; identified only under declared, unverified assumptions.",
       "credits": [
         {
           "key": "robins1986",
@@ -5978,6 +5983,141 @@
           "pending_reason": "Wiley (J Pharm Sci); the text was not read"
         }
       ]
+    },
+    {
+      "method": "longitudinal-tmle",
+      "name": "LongitudinalTmle",
+      "title": "Longitudinal targeted minimum loss estimation of a regular regime",
+      "surfaces": [
+        {
+          "command": "causal-er",
+          "request_field": "estimator.kind",
+          "value": "longitudinal_tmle"
+        }
+      ],
+      "doc": "docs/causal-er.md",
+      "variant": "Issue #338 (`crates/mantra-causal-er/src/doubly_robust.rs`): the iterated conditional expectations of a binned or shifted (modified treatment policy) exposure regime, one quasi-binomial logistic regression per interval from the horizon back, each fluctuated on the logit scale by one weighted intercept found by Newton's method with the clever weight the product of normal-density ratios (held at a declared floor) and inverse marginal uncensored proportions; the influence curve gives a Wald interval beside the subject bootstrap. The exposure density is a declared normal family on the history and the regressions are declared parametric models, never a Super Learner; a constant level of a continuous exposure is refused as irregular. Never called a g-formula estimate.",
+      "credits": [
+        {
+          "key": "vanderlaan2006",
+          "role": "origin",
+          "claim": "To check against the text: introduced targeted maximum likelihood estimation, the fluctuation of an initial estimator along a clever covariate so that the efficient influence curve equation is solved.",
+          "locator": "not read",
+          "status": "pending",
+          "pending_reason": "paywalled (De Gruyter); the text has not been read"
+        },
+        {
+          "key": "vanderlaan2012",
+          "role": "variant_implemented",
+          "claim": "To check against the text: the longitudinal TMLE of multiple time point interventions by iterated conditional expectations, each fluctuated with an inverse-probability clever covariate.",
+          "locator": "not read",
+          "status": "pending",
+          "pending_reason": "paywalled (De Gruyter); the text has not been read"
+        },
+        {
+          "key": "diaz2023",
+          "role": "variant_implemented",
+          "claim": "To check against the text: defined longitudinal modified treatment policies (a -> d(a, h)) for continuous exposures and their doubly robust estimators through density ratios g(d^-1(a) | h) / g(a | h); MANTRA's shift regime is the additive policy a -> a + delta.",
+          "locator": "not read",
+          "status": "pending",
+          "pending_reason": "paywalled (Taylor & Francis); the arXiv version is to be read"
+        }
+      ]
+    },
+    {
+      "method": "longitudinal-aipw",
+      "name": "LongitudinalAipw",
+      "title": "Longitudinal augmented inverse-probability weighting of a regular regime",
+      "surfaces": [
+        {
+          "command": "causal-er",
+          "request_field": "estimator.kind",
+          "value": "longitudinal_aipw"
+        }
+      ],
+      "doc": "docs/causal-er.md",
+      "variant": "Issue #338 (`crates/mantra-causal-er/src/doubly_robust.rs`): the same iterated conditional expectations and clever weights as `longitudinal-tmle`, with the weighted residuals added to the plug-in instead of a targeting step; the same declared parametric nuisance models, floor, cross-fitting and influence-curve interval. Never called a g-formula or a TMLE estimate.",
+      "credits": [
+        {
+          "key": "bang2005",
+          "role": "origin",
+          "claim": "To check against the text: the doubly robust (augmented inverse-probability weighted) estimator of a longitudinal treatment effect by sequential regression with inverse-probability weighted residuals, consistent when either the outcome regressions or the treatment model is correct.",
+          "locator": "not read",
+          "status": "pending",
+          "pending_reason": "paywalled (Wiley); the text has not been read"
+        },
+        {
+          "key": "diaz2023",
+          "role": "variant_implemented",
+          "claim": "To check against the text: the sequentially doubly robust estimator of a longitudinal modified treatment policy through density ratios; MANTRA's shift regime is the additive policy.",
+          "locator": "not read",
+          "status": "pending",
+          "pending_reason": "paywalled (Taylor & Francis); the arXiv version is to be read"
+        }
+      ]
+    },
+    {
+      "method": "competing-cause-specific",
+      "name": "CompetingEventsDeclaration::CauseSpecific",
+      "title": "Competing events by cause-specific discrete-time hazards",
+      "surfaces": [
+        {
+          "command": "causal-er",
+          "request_field": "identification.competing_events.treatment",
+          "value": "cause_specific"
+        }
+      ],
+      "doc": "docs/causal-er.md",
+      "variant": "Issue #338 (`crates/mantra-causal-er/src/gcomp.rs`): a second declared series with its own Bernoulli-logit hazard, a declared order of the two events within an interval (which decides the rows each hazard is fit to), and a declared estimand: the total effect (the primary event's cumulative incidence with the competing event in force, accumulated per interval from the survival of both causes) or the controlled direct effect (the competing hazard set to zero). Survival is what neither cause has taken, never 1 - risk.",
+      "credits": [
+        {
+          "key": "young2020",
+          "role": "origin",
+          "claim": "To check against the text: defined the total effect and the controlled direct effect of a treatment on a failure-time outcome with competing events as distinct causal estimands with distinct identification conditions, the total effect identified through cause-specific hazards.",
+          "locator": "not read",
+          "status": "pending",
+          "pending_reason": "paywalled (Wiley); the PMC version is to be read"
+        }
+      ]
+    },
+    {
+      "method": "censoring-ipcw",
+      "name": "CensoringDeclaration::InformativeModelled",
+      "title": "Stabilized inverse-probability-of-censoring weights with a dropout tipping point",
+      "surfaces": [
+        {
+          "command": "causal-er",
+          "request_field": "identification.censoring.treatment",
+          "value": "informative_modelled"
+        }
+      ],
+      "doc": "docs/causal-er.md",
+      "variant": "Issue #338 (`crates/mantra-causal-er/src/censoring.rs`): a declared logistic dropout model on the hazard's features gives each at-risk row's probability of being the subject's last; stabilized weights prod (1 - pbar_j) / (1 - p_j) enter every nuisance fit as row weights, and the report states that their estimation error is not in the sandwich covariances. The tipping point shifts the log-odds of dropout for a row whose next interval holds the event by each declared delta (a selection model) and reruns the analysis: a range, never a point claim. MANTRA's own combination of the two.",
+      "credits": [
+        {
+          "key": "robins2000",
+          "role": "origin",
+          "claim": "To check against the text: inverse-probability-of-censoring weighting, with stabilized weights, as the correction for dependent censoring in marginal structural models.",
+          "locator": "not read",
+          "status": "pending",
+          "pending_reason": "paywalled (Wolters Kluwer); the text has not been read"
+        }
+      ]
+    },
+    {
+      "method": "joint-model-gformula",
+      "name": "JointModelGFormula",
+      "title": "The g-formula by simulation from a fitted joint PK-biomarker-event model",
+      "surfaces": [
+        {
+          "command": "causal-er",
+          "request_field": "joint_model",
+          "value": "declared"
+        }
+      ],
+      "doc": "docs/causal-er.md",
+      "variant": "Issue #338 (`crates/mantra-causal-er/src/joint.rs`), MANTRA's own route: PK, biomarker and time-to-event are endpoints of one package fitted by an existing named population objective; the fitted estimates are written by id into a declared intervention package whose biomarker and hazard read an exposure covariate, and per subject and draw the random effects are drawn from the fitted covariance on keyed streams, the hazard integrated along the solve over each grid interval. No discrete-time nuisance model is fit and no conditional mode is plugged in. Identified under declared continuous-time assumptions, including a non-informative visit process.",
+      "credits": []
     }
   ],
   "exclusions": [

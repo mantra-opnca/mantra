@@ -45,6 +45,18 @@
       ],
       "type": "string"
     },
+    "Arm": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "One side of a contrast: a declared constant level (a number) or a declared regime or shift id\n(a string)."
+    },
     "CalendarProjection": {
       "description": "What a calendar clock projects the subject's declared calendar origin to.",
       "oneOf": [
@@ -85,6 +97,10 @@
         "estimand": {
           "$ref": "#/$defs/Estimand"
         },
+        "estimator": {
+          "$ref": "#/$defs/Estimator",
+          "description": "The estimator of the declared estimand (issue #338): the parametric g-formula unless\nanother is named. A doubly robust estimator is never called a g-formula estimate, nor the\nreverse."
+        },
         "exposure": {
           "$ref": "#/$defs/ExposureConstruction"
         },
@@ -93,6 +109,17 @@
         },
         "identification": {
           "$ref": "#/$defs/IdentificationDeclarations"
+        },
+        "joint_model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JointModelRoute"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The joint-model route (issue #338): the hazard integrated along the solve of a fitted joint\nPK/biomarker/event package, with the latent exposure drawn from the fitted model."
         },
         "numerics": {
           "$ref": "#/$defs/Numerics"
@@ -159,6 +186,61 @@
             "note"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Dropout before the horizon depends on the observed history through a declared logistic\nmodel (issue #338): each at-risk row's probability of being the subject's last followed\ninterval. Stabilized inverse-probability-of-censoring weights enter every nuisance fit;\nthe weights' own estimation error is not in the sandwich covariances, and the report says\nso. With `dropout_sensitivity`, the analysis is repeated over declared log-odds shifts of\ndropout for a subject whose next interval holds the event (a selection model): results\nover the range, never a point claim.",
+          "properties": {
+            "dropout_sensitivity": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DropoutSensitivity"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "model": {
+              "$ref": "#/$defs/NuisanceModel",
+              "description": "A `bernoulli_logit` model reading the hazard's features."
+            },
+            "note": {
+              "type": "string"
+            },
+            "treatment": {
+              "const": "informative_modelled",
+              "type": "string"
+            }
+          },
+          "required": [
+            "treatment",
+            "note",
+            "model"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Comparison": {
+      "enum": [
+        "greater_than",
+        "less_than"
+      ],
+      "type": "string"
+    },
+    "CompetingEstimand": {
+      "description": "The estimand under a competing event.",
+      "oneOf": [
+        {
+          "const": "total_effect",
+          "description": "The cumulative incidence of the primary event with the competing event left to occur under\nthe intervention (Young et al. 2020's total effect).",
+          "type": "string"
+        },
+        {
+          "const": "controlled_direct_effect",
+          "description": "The cumulative incidence of the primary event with the competing event eliminated (the\ncompeting hazard set to zero): the controlled direct effect.",
+          "type": "string"
         }
       ]
     },
@@ -177,20 +259,108 @@
             "treatment"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A competing event (issue #338): a second declared series whose event ends follow-up, with\nits own cause-specific discrete-time hazard, a declared order of the two events within an\ninterval and a declared estimand.",
+          "properties": {
+            "estimand": {
+              "$ref": "#/$defs/CompetingEstimand"
+            },
+            "event_value": {
+              "format": "double",
+              "type": "number"
+            },
+            "hazard": {
+              "$ref": "#/$defs/NuisanceModel",
+              "description": "A `bernoulli_logit` model reading the hazard's features."
+            },
+            "order": {
+              "$ref": "#/$defs/WithinIntervalOrder"
+            },
+            "series": {
+              "type": "string"
+            },
+            "treatment": {
+              "const": "cause_specific",
+              "type": "string"
+            }
+          },
+          "required": [
+            "treatment",
+            "series",
+            "event_value",
+            "order",
+            "estimand",
+            "hazard"
+          ],
+          "type": "object"
         }
       ]
     },
+    "ContinuousTimeDeclarations": {
+      "additionalProperties": false,
+      "description": "The continuous-time identification assumptions; provenance, never verified.",
+      "properties": {
+        "consistency": {
+          "type": "string"
+        },
+        "exchangeability_given_latent_process_and_history": {
+          "type": "string"
+        },
+        "non_informative_visit_process": {
+          "type": "string"
+        },
+        "positivity": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "exchangeability_given_latent_process_and_history",
+        "positivity",
+        "consistency",
+        "non_informative_visit_process"
+      ],
+      "type": "object"
+    },
+    "ContinuousTimeStatement": {
+      "additionalProperties": false,
+      "description": "What the joint route states about continuous time (issue #338).",
+      "properties": {
+        "assumptions": {
+          "$ref": "#/$defs/ContinuousTimeDeclarations",
+          "description": "The declared assumptions, verbatim."
+        },
+        "fitted_objective": {
+          "description": "Which joint objective fitted the package.",
+          "type": "string"
+        },
+        "hazard": {
+          "description": "The hazard is integrated along the solve; the grid only chooses where the cumulative risk\nis read.",
+          "type": "string"
+        },
+        "latent": {
+          "description": "The latent exposure: the random effects drawn from the fitted covariance per draw.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hazard",
+        "latent",
+        "assumptions",
+        "fitted_objective"
+      ],
+      "type": "object"
+    },
     "Contrast": {
       "additionalProperties": false,
-      "description": "A directed risk difference between two declared intervention levels.",
+      "description": "A directed risk difference between two declared arms.",
       "properties": {
         "from": {
-          "format": "double",
-          "type": "number"
+          "$ref": "#/$defs/Arm"
         },
         "to": {
-          "format": "double",
-          "type": "number"
+          "$ref": "#/$defs/Arm"
         }
       },
       "required": [
@@ -203,8 +373,17 @@
       "additionalProperties": false,
       "properties": {
         "from": {
-          "format": "double",
-          "type": "number"
+          "$ref": "#/$defs/Arm"
+        },
+        "influence_curve": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InfluenceCurveSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "interval": {
           "anyOf": [
@@ -230,8 +409,7 @@
           "type": "number"
         },
         "to": {
-          "format": "double",
-          "type": "number"
+          "$ref": "#/$defs/Arm"
         }
       },
       "required": [
@@ -245,22 +423,35 @@
       "additionalProperties": false,
       "properties": {
         "from": {
-          "format": "double",
-          "type": "number"
+          "$ref": "#/$defs/Arm"
         },
         "shift": {
           "format": "double",
           "type": "number"
         },
         "to": {
-          "format": "double",
-          "type": "number"
+          "$ref": "#/$defs/Arm"
         }
       },
       "required": [
         "from",
         "to",
         "shift"
+      ],
+      "type": "object"
+    },
+    "CrossFitting": {
+      "additionalProperties": false,
+      "description": "Sample splitting of the nuisance fits: subjects are assigned to `folds` folds by a keyed\nstream, and each subject's nuisance values come from fits on the other folds.",
+      "properties": {
+        "folds": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "folds"
       ],
       "type": "object"
     },
@@ -304,6 +495,43 @@
         }
       ]
     },
+    "DoseAction": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The interval's dose is not given.",
+          "properties": {
+            "action": {
+              "const": "hold",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The interval's dose is `fraction` of the assigned amount.",
+          "properties": {
+            "action": {
+              "const": "reduce",
+              "type": "string"
+            },
+            "fraction": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "action",
+            "fraction"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "DoseAnchorBasis": {
       "description": "Which instant of a dose is its anchor.",
       "oneOf": [
@@ -318,6 +546,162 @@
           "type": "string"
         }
       ]
+    },
+    "DoseAssignment": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The same amount at every interval start.",
+          "properties": {
+            "amount": {
+              "format": "double",
+              "type": "number"
+            },
+            "source": {
+              "const": "constant",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "amount"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The amount a declared baseline covariate holds (an assigned arm).",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "const": "covariate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DoublyRobustReport": {
+      "additionalProperties": false,
+      "description": "A doubly robust estimator's own record.",
+      "properties": {
+        "cross_fitting_folds": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "estimator": {
+          "type": "string"
+        },
+        "fluctuations": {
+          "description": "TMLE: per arm and interval (from the horizon back), the fluctuation found; empty for AIPW.",
+          "items": {
+            "$ref": "#/$defs/Fluctuation"
+          },
+          "type": "array"
+        },
+        "propensity_floor": {
+          "format": "double",
+          "type": "number"
+        },
+        "regime": {
+          "description": "The regular regime, in words.",
+          "type": "string"
+        },
+        "truncations": {
+          "$ref": "#/$defs/StageCount",
+          "description": "Regime probabilities or density ratios held at the floor, out of those formed."
+        },
+        "uncensored_proportion": {
+          "description": "The administrative censoring treatment: the marginal uncensored proportion per interval.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "estimator",
+        "regime",
+        "propensity_floor",
+        "truncations",
+        "uncensored_proportion"
+      ],
+      "type": "object"
+    },
+    "DropoutSensitivity": {
+      "additionalProperties": false,
+      "description": "A tipping-point sensitivity for dropout.",
+      "properties": {
+        "log_odds_shifts": {
+          "description": "Log-odds shifts of the dropout probability for a subject whose next interval holds the\nevent; zero is the declared censoring model itself.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "log_odds_shifts"
+      ],
+      "type": "object"
+    },
+    "DropoutSensitivityResult": {
+      "additionalProperties": false,
+      "description": "The analysis at one dropout log-odds shift.",
+      "properties": {
+        "acerc": {
+          "description": "Per arm, `psi` at the horizon.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "$ref": "#/$defs/Arm"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "contrasts": {
+          "items": {
+            "$ref": "#/$defs/ContrastShift"
+          },
+          "type": "array"
+        },
+        "log_odds_shift": {
+          "format": "double",
+          "type": "number"
+        },
+        "weights": {
+          "$ref": "#/$defs/WeightSummary",
+          "description": "The censoring weights at this shift."
+        }
+      },
+      "required": [
+        "log_odds_shift",
+        "acerc",
+        "contrasts",
+        "weights"
+      ],
+      "type": "object"
     },
     "EigenvalueSign": {
       "description": "The sign class of an eigenvalue at the rank tolerance.",
@@ -374,6 +758,115 @@
       ],
       "type": "object"
     },
+    "Estimator": {
+      "description": "The estimator of the estimand.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The discrete-time parametric g-formula: declared transitions and hazard, Monte Carlo over\nmediator histories.",
+          "properties": {
+            "kind": {
+              "const": "parametric_g_formula",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Longitudinal augmented inverse-probability weighting over a regular regime: the iterated\nconditional expectations with the inverse-probability augmentation, no targeting step.",
+          "properties": {
+            "cross_fitting": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CrossFitting"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "exposure_model": {
+              "$ref": "#/$defs/NuisanceModel",
+              "description": "The exposure's conditional law given the history: a `normal` family whose predictor reads\nthe previous interval's exposure, the mediators, the baseline and the interval features."
+            },
+            "kind": {
+              "const": "longitudinal_aipw",
+              "type": "string"
+            },
+            "outcome_model": {
+              "$ref": "#/$defs/NuisanceModel",
+              "description": "The iterated outcome regression's form, refit per interval: a `quasi_binomial_logit` family\nwhose predictor reads the mediators, the baseline and the interval features (and the\nexposure under a shift, never under bins)."
+            },
+            "propensity_floor": {
+              "description": "The floor every regime probability or density ratio is held above; truncations are counted.",
+              "format": "double",
+              "type": "number"
+            },
+            "regime": {
+              "$ref": "#/$defs/RegularRegime",
+              "description": "The regular regime the declared levels (or shifts) are read as."
+            }
+          },
+          "required": [
+            "kind",
+            "regime",
+            "exposure_model",
+            "outcome_model",
+            "propensity_floor"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Longitudinal targeted minimum loss estimation over a regular regime: the iterated\nconditional expectations, each fluctuated along its clever covariate.",
+          "properties": {
+            "cross_fitting": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CrossFitting"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "exposure_model": {
+              "$ref": "#/$defs/NuisanceModel",
+              "description": "The exposure's conditional law given the history: a `normal` family whose predictor reads\nthe previous interval's exposure, the mediators, the baseline and the interval features."
+            },
+            "kind": {
+              "const": "longitudinal_tmle",
+              "type": "string"
+            },
+            "outcome_model": {
+              "$ref": "#/$defs/NuisanceModel",
+              "description": "The iterated outcome regression's form, refit per interval: a `quasi_binomial_logit` family\nwhose predictor reads the mediators, the baseline and the interval features (and the\nexposure under a shift, never under bins)."
+            },
+            "propensity_floor": {
+              "description": "The floor every regime probability or density ratio is held above; truncations are counted.",
+              "format": "double",
+              "type": "number"
+            },
+            "regime": {
+              "$ref": "#/$defs/RegularRegime",
+              "description": "The regular regime the declared levels (or shifts) are read as."
+            }
+          },
+          "required": [
+            "kind",
+            "regime",
+            "exposure_model",
+            "outcome_model",
+            "propensity_floor"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "EveryCompartment": {
       "enum": [
         "all"
@@ -399,6 +892,41 @@
         "adjustment_set"
       ],
       "type": "object"
+    },
+    "ExposureAction": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "const": "set_level",
+              "type": "string"
+            },
+            "level": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "action",
+            "level"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "const": "hold_zero",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "ExposureConstruction": {
       "additionalProperties": false,
@@ -449,6 +977,23 @@
           "type": "object"
         }
       ]
+    },
+    "ExposureShift": {
+      "additionalProperties": false,
+      "properties": {
+        "delta": {
+          "format": "double",
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "delta"
+      ],
+      "type": "object"
     },
     "Expression": {
       "oneOf": [
@@ -2436,8 +2981,15 @@
           "type": "array"
         },
         "hazard": {
-          "$ref": "#/$defs/NuisanceModel",
-          "description": "The discrete-time event hazard among subjects still at risk."
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NuisanceModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The discrete-time event hazard among subjects still at risk (the g-formula estimator; the\njoint route refuses one)."
         },
         "markov_order": {
           "description": "The history the conditionals depend on: the current and previous interval only.",
@@ -2455,7 +3007,6 @@
       },
       "required": [
         "mediators",
-        "hazard",
         "markov_order"
       ],
       "type": "object"
@@ -2539,6 +3090,33 @@
       ],
       "type": "object"
     },
+    "Fluctuation": {
+      "additionalProperties": false,
+      "properties": {
+        "arm": {
+          "$ref": "#/$defs/Arm"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "epsilon": {
+          "format": "double",
+          "type": "number"
+        },
+        "interval": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "arm",
+        "interval",
+        "epsilon",
+        "converged"
+      ],
+      "type": "object"
+    },
     "GridAnalysis": {
       "additionalProperties": false,
       "description": "The analysis on one interval grid.",
@@ -2562,6 +3140,24 @@
           },
           "type": "array"
         },
+        "doubly_robust": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoublyRobustReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a doubly robust estimator reports of itself (issue #338)."
+        },
+        "dropout_sensitivity": {
+          "description": "The declared dropout tipping-point sensitivity (issue #338): the curve and contrasts at\nevery declared log-odds shift; never a point claim.",
+          "items": {
+            "$ref": "#/$defs/DropoutSensitivityResult"
+          },
+          "type": "array"
+        },
         "grid": {
           "type": "string"
         },
@@ -2574,6 +3170,13 @@
         "positivity": {
           "items": {
             "$ref": "#/$defs/PositivityLevel"
+          },
+          "type": "array"
+        },
+        "regimes": {
+          "description": "Per dynamic regime (issue #338): how often its rule fired and the exposures it assigned.",
+          "items": {
+            "$ref": "#/$defs/RegimeSummary"
           },
           "type": "array"
         },
@@ -2606,7 +3209,7 @@
       "additionalProperties": false,
       "properties": {
         "acerc_shift": {
-          "description": "`psi(e)` on this grid minus on the primary grid, per level.",
+          "description": "`psi(e)` on this grid minus on the primary grid, per constant level.",
           "items": {
             "maxItems": 2,
             "minItems": 2,
@@ -2636,6 +3239,24 @@
         "horizon": {
           "format": "double",
           "type": "number"
+        },
+        "regime_acerc_shift": {
+          "description": "The same per regime or shift arm (issue #338).",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -2727,6 +3348,35 @@
       ],
       "type": "object"
     },
+    "InfluenceCurveSummary": {
+      "additionalProperties": false,
+      "description": "An influence-curve standard error and its Wald interval.",
+      "properties": {
+        "level": {
+          "format": "double",
+          "type": "number"
+        },
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "standard_error": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "standard_error",
+        "lower",
+        "upper",
+        "level"
+      ],
+      "type": "object"
+    },
     "IntervalGrid": {
       "additionalProperties": false,
       "description": "A discrete time grid: interval `k` is `[boundaries[k-1], boundaries[k])`, `k = 1..n`; the horizon\nis the last boundary. A subject is at risk in interval `k` when no event occurred in an earlier\ninterval and it is still followed at the interval's start.",
@@ -2754,6 +3404,16 @@
           "const": "constant_static",
           "description": "The same exposure level in every interval, set in advance (a static intervention).",
           "type": "string"
+        },
+        {
+          "const": "dynamic_exposure_rule",
+          "description": "A rule on the drawn mediators sets each interval's exposure (a dynamic intervention).",
+          "type": "string"
+        },
+        {
+          "const": "dynamic_dose_rule",
+          "description": "A rule on the drawn mediators holds or reduces each interval's dose; exposure follows from\nthe fitted popPK model at the subject's conditional mode (a dynamic intervention).",
+          "type": "string"
         }
       ]
     },
@@ -2766,8 +3426,19 @@
           "format": "double",
           "type": "number"
         },
+        "competing_cumulative_incidence": {
+          "description": "The competing event's cumulative incidence by interval (issue #338; `total_effect` only).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "cumulative_risk": {
-          "description": "`psi_k(e)`: the cumulative risk by the end of interval `k`.",
+          "description": "`psi_k(e)`: the cumulative risk (under a competing event, the primary event's cumulative\nincidence) by the end of interval `k`.",
           "items": {
             "format": "double",
             "type": "number"
@@ -2785,12 +3456,23 @@
           ]
         },
         "hazard": {
-          "description": "The interventional curve's discrete-time hazard by interval, `(S_{k-1} - S_k) / S_{k-1}`\nof the averaged survival (not an average of the draws' conditional hazards).",
+          "description": "The interventional curve's discrete-time hazard by interval, `(S_{k-1} - S_k) / S_{k-1}`\nof the averaged event-free survival (not an average of the draws' conditional hazards).",
           "items": {
             "format": "double",
             "type": "number"
           },
           "type": "array"
+        },
+        "influence_curve": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InfluenceCurveSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A doubly robust estimator's influence-curve standard error, beside the bootstrap's."
         },
         "interval": {
           "anyOf": [
@@ -2804,8 +3486,12 @@
           "description": "Statistical uncertainty, when requested."
         },
         "level": {
+          "description": "The constant level, for a constant static intervention.",
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "mc_standard_error": {
           "description": "The Monte Carlo standard error of `acerc`, conditional on the fitted nuisances and the\ntarget baselines; absent with one draw per subject.",
@@ -2815,7 +3501,15 @@
             "null"
           ]
         },
+        "regime": {
+          "description": "The regime or shift id, for every other arm.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "survival": {
+          "description": "Event-free survival: `1 - cumulative_risk` without a competing event, and under one with\nthe competing event's incidence taken out too.",
           "items": {
             "format": "double",
             "type": "number"
@@ -2824,7 +3518,6 @@
         }
       },
       "required": [
-        "level",
         "hazard",
         "cumulative_risk",
         "survival",
@@ -2840,17 +3533,53 @@
           "$ref": "#/$defs/InterventionKind"
         },
         "levels": {
-          "description": "The constant interval-exposure levels `e` of the histories `(e, ..., e)`.",
+          "default": [],
+          "description": "The constant interval-exposure levels `e` of the histories `(e, ..., e)` (`constant_static`\nonly).",
           "items": {
             "format": "double",
             "type": "number"
           },
           "type": "array"
+        },
+        "regimes": {
+          "description": "The dynamic regimes (`dynamic_exposure_rule` and `dynamic_dose_rule` only).",
+          "items": {
+            "$ref": "#/$defs/Regime"
+          },
+          "type": "array"
         }
       },
       "required": [
-        "kind",
-        "levels"
+        "kind"
+      ],
+      "type": "object"
+    },
+    "JointModelRoute": {
+      "additionalProperties": false,
+      "description": "The joint-model route: the hazard is integrated along the solve of an intervention package\nwhose parameters and random effects are those of the fitted joint package, with exposure set\nthrough a declared time-invariant covariate.",
+      "properties": {
+        "assumptions": {
+          "$ref": "#/$defs/ContinuousTimeDeclarations",
+          "description": "The continuous-time identification assumptions, as declarations."
+        },
+        "event_endpoint": {
+          "description": "The `time_to_event` endpoint of the intervention package whose prediction is the hazard.",
+          "type": "string"
+        },
+        "exposure_covariate": {
+          "description": "The time-invariant covariate the intervention package reads exposure from.",
+          "type": "string"
+        },
+        "intervention_model": {
+          "description": "The intervention package: the fitted joint package's biomarker and event parts, reading\nexposure through `exposure_covariate`. A path relative to the request file.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "intervention_model",
+        "exposure_covariate",
+        "event_endpoint",
+        "assumptions"
       ],
       "type": "object"
     },
@@ -2894,15 +3623,21 @@
           "type": "string"
         },
         "transition": {
-          "$ref": "#/$defs/NuisanceModel",
-          "description": "Its value in interval `k >= 2` given the history; interval 1 is the observed value."
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NuisanceModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its value in interval `k >= 2` given the history; interval 1 is the observed value. The\ng-formula estimator requires one; the joint route refuses one."
         }
       },
       "required": [
         "id",
         "series",
-        "read",
-        "transition"
+        "read"
       ],
       "type": "object"
     },
@@ -3256,6 +3991,20 @@
             "error"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`y in [0, 1]`, the quasi-binomial logistic law `softplus(predictor) - y predictor`: the\niterated outcome regressions of a doubly robust estimator, whose pseudo-outcomes are\nprobabilities. Refused for a hazard, a transition or a censoring model.",
+          "properties": {
+            "kind": {
+              "const": "quasi_binomial_logit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -3531,6 +4280,18 @@
           },
           "type": "object"
         },
+        "censoring_weight": {
+          "description": "The row's inverse-probability-of-censoring weight, under informative censoring.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "competing_event": {
+          "description": "The competing event ended follow-up in this interval (issue #338).",
+          "type": "boolean"
+        },
         "end": {
           "format": "double",
           "type": "number"
@@ -3612,6 +4373,25 @@
     "PositivityInterval": {
       "additionalProperties": false,
       "properties": {
+        "assigned_exposure_range": {
+          "description": "A dynamic regime: the 2.5% and 97.5% quantiles of the exposure it assigned in the interval\nover the simulated subject-draws; the support is checked against those (issue #338).",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "format": "double",
+              "type": "number"
+            },
+            {
+              "format": "double",
+              "type": "number"
+            }
+          ],
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "at_risk_rows": {
           "description": "Observed at-risk rows in the interval.",
           "format": "uint",
@@ -3687,7 +4467,16 @@
         },
         "level": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "regime": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "verdict": {
           "$ref": "#/$defs/SupportVerdict",
@@ -3695,7 +4484,6 @@
         }
       },
       "required": [
-        "level",
         "verdict",
         "interval_verdicts",
         "intervals"
@@ -3740,6 +4528,13 @@
         "fitted_model_hash": {
           "type": "string"
         },
+        "intervention_model_hash": {
+          "description": "The joint route's intervention package hash (issue #338).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "reduction": {
           "type": "string"
         },
@@ -3761,6 +4556,171 @@
         "reduction"
       ],
       "type": "object"
+    },
+    "Regime": {
+      "description": "A dynamic regime: a rule on a declared mediator, read after the interval's mediators are drawn.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Exposure is `baseline_level` unless `mediator <comparison> threshold`, when `then` applies.",
+          "properties": {
+            "baseline_level": {
+              "format": "double",
+              "type": "number"
+            },
+            "comparison": {
+              "$ref": "#/$defs/Comparison"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "exposure_rule",
+              "type": "string"
+            },
+            "mediator": {
+              "type": "string"
+            },
+            "then": {
+              "$ref": "#/$defs/ExposureAction"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "baseline_level",
+            "mediator",
+            "comparison",
+            "threshold",
+            "then"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The interval's dose is `dose` unless `mediator <comparison> threshold`, when `then` applies;\nthe dose takes the administration of the subject's first observed dose.",
+          "properties": {
+            "comparison": {
+              "$ref": "#/$defs/Comparison"
+            },
+            "dose": {
+              "$ref": "#/$defs/DoseAssignment"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "dose_rule",
+              "type": "string"
+            },
+            "mediator": {
+              "type": "string"
+            },
+            "then": {
+              "$ref": "#/$defs/DoseAction"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "dose",
+            "mediator",
+            "comparison",
+            "threshold",
+            "then"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RegimeSummary": {
+      "additionalProperties": false,
+      "description": "A dynamic regime over the simulated draws.",
+      "properties": {
+        "exposure_integrals": {
+          "$ref": "#/$defs/StageCount",
+          "description": "Dose rule: subject-draw exposure integrals that failed, out of those attempted."
+        },
+        "mean_assigned_exposure": {
+          "description": "Per interval, the mean assigned exposure over the simulated subject-draws.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "regime": {
+          "type": "string"
+        },
+        "rule_fired": {
+          "description": "Per interval, the fraction of simulated subject-draws at risk whose rule fired.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "regime",
+        "rule_fired",
+        "mean_assigned_exposure",
+        "exposure_integrals"
+      ],
+      "type": "object"
+    },
+    "RegularRegime": {
+      "description": "A regular regime of the exposure history.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Each declared level `e` is the stochastic intervention that draws every interval's exposure\nfrom its natural conditional law restricted to `[e - half_width, e + half_width]`.",
+          "properties": {
+            "half_width": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "binned",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "half_width"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Each declared shift is the modified treatment policy `a -> a + delta` in every interval.",
+          "properties": {
+            "kind": {
+              "const": "shift",
+              "type": "string"
+            },
+            "shifts": {
+              "items": {
+                "$ref": "#/$defs/ExposureShift"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "shifts"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "ReplicateFailure": {
       "additionalProperties": false,
@@ -4095,6 +5055,23 @@
         },
         "censored_subjects": {
           "description": "Subjects whose follow-up ended before the horizon without an event.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "censoring_weights": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WeightSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The inverse-probability-of-censoring weights, under informative censoring."
+        },
+        "competing_events": {
+          "description": "Subjects whose follow-up ended by the competing event (issue #338).",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
@@ -4585,12 +5562,75 @@
         "symbol"
       ],
       "type": "object"
+    },
+    "WeightSummary": {
+      "additionalProperties": false,
+      "description": "Inverse-probability-of-censoring weights over the rows every model is fit to.",
+      "properties": {
+        "max": {
+          "format": "double",
+          "type": "number"
+        },
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "min": {
+          "format": "double",
+          "type": "number"
+        },
+        "stabilized": {
+          "type": "boolean"
+        },
+        "statement": {
+          "description": "Always: the weights' own estimation error is not in the sandwich covariances.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stabilized",
+        "min",
+        "max",
+        "mean",
+        "statement"
+      ],
+      "type": "object"
+    },
+    "WithinIntervalOrder": {
+      "description": "Which event is decided first within an interval.",
+      "oneOf": [
+        {
+          "const": "competing_first",
+          "description": "The competing event is decided first; the primary hazard is among those it spared.",
+          "type": "string"
+        },
+        {
+          "const": "primary_first",
+          "description": "The primary event is decided first; the competing hazard is among those it spared.",
+          "type": "string"
+        }
+      ]
     }
   },
   "$id": "mantra.causal-er-report/v1alpha1",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "continuous_time": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ContinuousTimeStatement"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The joint route's continuous-time statement (issue #338)."
+    },
+    "estimator": {
+      "description": "The estimator by name: `ParametricGFormula`, `LongitudinalAipw`, `LongitudinalTmle` or\n`JointModelGFormula`. A result of one is never an estimate of another.",
+      "type": "string"
+    },
     "failures": {
       "$ref": "#/$defs/FailureSummary"
     },
@@ -4635,6 +5675,7 @@
     "request_digest",
     "request",
     "provenance",
+    "estimator",
     "identifying_functional",
     "monte_carlo_approximation",
     "statistical_uncertainty",

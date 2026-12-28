@@ -1,0 +1,101 @@
+{
+  "schema_version": "mantra.causal-er-request/v1alpha1",
+  "estimand": {
+    "target_population": "empirical_baseline",
+    "grids": [
+      {
+        "id": "unit",
+        "boundaries": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          10.0
+        ]
+      }
+    ],
+    "outcome": {
+      "series": "R",
+      "event_value": 1.0
+    },
+    "interventions": {
+      "kind": "constant_static",
+      "levels": [
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5
+      ]
+    },
+    "contrasts": [
+      {
+        "from": 1.0,
+        "to": 2.0
+      }
+    ]
+  },
+  "exposure": {
+    "endpoint": "CONC",
+    "functional": "time_weighted_average",
+    "imputation": {
+      "method": "conditional_mode"
+    }
+  },
+  "factorization": {
+    "baseline": [
+      "B0"
+    ],
+    "mediators": [],
+    "markov_order": 1
+  },
+  "identification": {
+    "exchangeability": {
+      "claim": "Given the baseline biomarker and the subject's latent random effects, the exposure process is independent of the potential event times.",
+      "adjustment_set": [
+        "B0"
+      ]
+    },
+    "positivity": "Exposures 0.5 to 2.5 lie within the natural course's range (checked by the diagnostics, not assumed verified).",
+    "consistency": "The observed event time equals the potential one under the observed exposure trajectory.",
+    "no_multiple_versions_of_treatment": "Only the concentration drives the biomarker and the hazard.",
+    "measurement_error": "Exposure enters through the fitted joint model's own random effects, drawn per subject; no conditional mode is plugged in.",
+    "censoring": {
+      "treatment": "administrative_non_informative",
+      "note": "Follow-up ends at the horizon or at the event."
+    },
+    "competing_events": {
+      "treatment": "none_defined"
+    },
+    "model_correctness": "The joint model is the data-generating process's own form."
+  },
+  "joint_model": {
+    "intervention_model": "joint.intervention.model.json",
+    "exposure_covariate": "E",
+    "event_endpoint": "EVT",
+    "assumptions": {
+      "exchangeability_given_latent_process_and_history": "The event hazard depends on exposure only through the modelled biomarker and concentration; the random effects capture every shared cause.",
+      "positivity": "Every exposure level has support under the natural dose process.",
+      "consistency": "Setting the exposure covariate to e is the intervention the hazard responds to.",
+      "non_informative_visit_process": "Observations are taken on a fixed schedule independent of the latent process (declared; an irregular informative visit process is refused)."
+    }
+  },
+  "numerics": {
+    "seed": 1,
+    "draws_per_subject": 4
+  },
+  "uncertainty": {
+    "method": "none"
+  },
+  "positivity": {
+    "bandwidth": 0.25,
+    "min_rows": 5,
+    "mediator_strata": 1
+  }
+}

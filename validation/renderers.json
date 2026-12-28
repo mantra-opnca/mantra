@@ -1197,6 +1197,28 @@
   ]
  },
  {
+  "script": "render_causal_er_followups.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/causal_er/followups/reports/summary.json"
+  ]
+ },
+ {
+  "script": "render_causal_er_followups.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true,
+  "needs": [
+   "validation/causal_er/followups/reports/summary_smoke.json"
+  ]
+ },
+ {
   "script": "render_mie_bioequivalence.py",
   "args": [
    "--mode",

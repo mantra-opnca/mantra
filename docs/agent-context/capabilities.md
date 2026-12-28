@@ -926,6 +926,40 @@ under it is unchanged bit for bit.
   which reached fides's 380.41 only with `--generic-ode-sensitivity-error-control excluded`
   (#414).
 
+**Causal exposure-response** (issues #281 and #338, `docs/causal-er.md`, `mantra-causal-er`, `mantra
+causal-er`): a `mantra.causal-er-request/v1alpha1` beside a popPK package, its single-level fit and the
+events, estimating the average causal exposure-response curve (ACERC) and declared contrasts, identified
+only under the request's declared assumptions (provenance, never verified). The default estimator is the
+discrete-time parametric g-formula (`parametric_g_formula`): interval exposure at each subject's conditional
+mode, declared mediator transitions and a discrete-time hazard fit as nuisance models of the analysis
+(never in a package), Monte Carlo over mediator histories with common random numbers, and a subject
+bootstrap apart from the Monte Carlo error. #338 added, each declared in the request and named in the report
+(`report.estimator`, `identifying_functional.name`), and refused by name where an estimator does not take
+it: dynamic regimes (`interventions.kind` `dynamic_exposure_rule` or `dynamic_dose_rule`: rules on a
+declared mediator read after the interval's draw; a dose rule replaces the grid's doses per draw and
+integrates the fitted plan so carryover is kept; arms are regime ids); competing events
+(`competing_events.treatment: cause_specific`: a second series with its own hazard, a declared
+within-interval `order` and a declared `total_effect` or `controlled_direct_effect`; survival is never
+`1 - risk`, `competing_cumulative_incidence` reported); informative censoring (`censoring.treatment:
+informative_modelled`: a logistic dropout model giving stabilized IPC weights through `NuisanceRow.weight`,
+the report stating their estimation error is not in the sandwich, and `dropout_sensitivity`, a tipping-point
+range over declared log-odds shifts, never a point); the doubly robust estimators `LongitudinalAipw` and
+`LongitudinalTmle` (`estimator.kind`) over a regular estimand only (`binned` levels or `shift` modified
+treatment policies; a constant level of a continuous exposure refused as irregular), with a normal exposure
+density, quasi-binomial iterated outcome regressions, density ratios held at `propensity_floor`, TMLE's
+weighted logit intercept per interval, an influence-curve interval beside the bootstrap, keyed cross-fitting
+and no Monte Carlo, never called g-formula estimates; and the joint-model route (`joint_model`: PK, biomarker
+and a `time_to_event` endpoint of one package fitted by an existing objective, the estimates transferred by
+id into a declared intervention package reading an exposure covariate, random effects drawn from the fitted
+covariance per subject and draw on keyed streams, the hazard integrated along the solve; estimator
+`JointModelGFormula`, a `continuous_time` statement with declared assumptions including a non-informative
+visit process). Every path is keyed per draw and bitwise thread-invariant; every failure stays in its
+denominator. `mantra-reference`'s `causal_er.rs` holds the exact nested-quadrature oracles;
+`validation/causal_er/` (the paper's scenarios, comparators, independent g-formula, gfoRmula, gates,
+coverage) and `validation/causal_er/followups/` (each follow-up against interventional truth with its oracle
+and a wrong implementation; lmtp on demand; the continuous-time joint process's weak-PK and grid-refinement
+arms) are the evidence.
+
 **Composite item scores** (issue #422, `docs/composite-scores.md`, `mantra score`): a
 `mantra.score-definition/v1alpha1` (`mantra_model::score_definition`) is an analysis artifact beside
 the model, never an endpoint and never in the model hash. It is a closed, typed DAG over item

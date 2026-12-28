@@ -2087,6 +2087,45 @@ causal-er-gformula:
     cargo build --release -p mantra-cli
     python3 validation/scripts/causal_er_gformula_r.py .
 
+# Issue #338: the follow-ups of the causal exposure-response study (dynamic regimes, a competing event,
+# informative censoring with its tipping point, the doubly robust estimators and the continuous-time joint
+# route) against interventional truth, each with its independent oracle and a wrong implementation; writes
+# validation/causal_er/followups/README.md. About an hour.
+causal-er-followups:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_followups_evidence.py . --mode full
+    python3 validation/scripts/causal_er_followups_summary.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_causal_er_followups.py . --mode full
+    python3 validation/scripts/render_causal_er_followups.py . --mode full
+    python3 validation/scripts/verify_causal_er_followups.py . --mode full
+
+# Issue #338, the reduced run: two replicates per arm and one per joint design; writes only the smoke-marked
+# files and validation/causal_er/followups/README.smoke.md. A few minutes; needs the release binary.
+causal-er-followups-smoke:
+    python3 validation/scripts/release.py build -p mantra-cli
+    python3 validation/scripts/causal_er_followups_evidence.py . --mode smoke
+    python3 validation/scripts/causal_er_followups_summary.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_causal_er_followups.py . --mode smoke
+    python3 validation/scripts/render_causal_er_followups.py . --mode smoke
+    python3 validation/scripts/verify_causal_er_followups.py . --mode smoke
+
+# Issue #338: MANTRA's LongitudinalTmle and LongitudinalAipw against the R package lmtp (lmtp_tmle and
+# lmtp_sdr, SL.glm learners) on the same person-interval rows under the same shift, 20 trials; needs R with
+# lmtp, SuperLearner, origami and nnls. Writes followups/reports/lmtp_comparison.json.
+causal-er-lmtp:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_lmtp_r.py .
+
+# Issue #338: coverage of the doubly robust estimators' influence-curve and bootstrap intervals; the pilot
+# and standard budgets, about 25 minutes and 1.5 hours. Writes followups/reports/coverage_<arm>.json.
+causal-er-followups-coverage-pilot:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_followups_coverage.py . --arm pilot
+
+causal-er-followups-coverage-standard:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/causal_er_followups_coverage.py . --arm standard
+
 # Issue #281, the every-commit slice: three replicates per scenario and one per extra fixture; writes
 # only the smoke-marked files and validation/causal_er/README.smoke.md. About 15 s.
 # MIE bioequivalence (issue #237), the every-commit slice: the crossover analogue's fit, its geometric and
