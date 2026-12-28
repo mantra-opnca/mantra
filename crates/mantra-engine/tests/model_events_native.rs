@@ -16,13 +16,16 @@ use mantra_model::{
 use mantra_types::math;
 use serde_json::{json, Value};
 
-/// A kernel under test: its name, its package, the administration of its doses and a compartment
-/// a partial reset names.
+/// A kernel under test: its name, its package, the administration of its doses, a compartment a
+/// partial reset names, and whether composition's lowering writes it as a `generic_ode` (the
+/// zero-order clamp has no smooth right-hand side, so that kernel is held to the written-out
+/// derivatives and to itself alone).
 struct Kind {
     name: &'static str,
     package: &'static [u8],
     administration: &'static str,
     partial_reset: &'static str,
+    lowers: bool,
 }
 
 const KINDS: &[Kind] = &[
@@ -31,12 +34,14 @@ const KINDS: &[Kind] = &[
         package: include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
         administration: "extravascular",
         partial_reset: "depot",
+        lowers: true,
     },
     Kind {
         name: "one_compartment_linear (iv, initial state)",
         package: include_bytes!("../../../fixtures/one_compartment_iv_initial_state.model.json"),
         administration: "iv",
         partial_reset: "central",
+        lowers: true,
     },
     Kind {
         name: "one_compartment_michaelis_menten",
@@ -45,18 +50,37 @@ const KINDS: &[Kind] = &[
         ),
         administration: "iv",
         partial_reset: "central",
+        lowers: true,
+    },
+    Kind {
+        name: "one_compartment_zero_order_elimination",
+        package: include_bytes!(
+            "../../../fixtures/one_compartment_zero_order_elimination_multi_dose.model.json"
+        ),
+        administration: "iv",
+        partial_reset: "central",
+        lowers: false,
     },
     Kind {
         name: "mammillary_linear (direct)",
         package: include_bytes!("../../../fixtures/mammillary_two_compartment.model.json"),
         administration: "iv",
         partial_reset: "peripheral_1",
+        lowers: true,
     },
     Kind {
         name: "mammillary_linear (depot route)",
         package: include_bytes!("../../../fixtures/mammillary_multi_route_depot.model.json"),
         administration: "extravascular",
         partial_reset: "depot_1",
+        lowers: true,
+    },
+    Kind {
+        name: "mammillary_linear (split depots)",
+        package: include_bytes!("../../../fixtures/mammillary_multi_depot_absorption.model.json"),
+        administration: "extravascular",
+        partial_reset: "depot_2",
+        lowers: false,
     },
     Kind {
         name: "matrix_exponential (routes)",
@@ -65,8 +89,26 @@ const KINDS: &[Kind] = &[
         ),
         administration: "extravascular",
         partial_reset: "Peripheral",
+        lowers: true,
     },
 ];
+
+/// The split-depot kind with a release window on its second depot: its share of each dose enters
+/// over three hours starting half an hour after the dose arrives.
+fn released(rules: Value) -> Value {
+    let kind = &KINDS[6];
+    assert_eq!(kind.name, "mammillary_linear (split depots)");
+    let mut model = model(kind, rules);
+    model["scientific_model"]["components"][0]["dosing"]["depots"][1]["release"] = json!({
+        "duration": {"source": "literal", "value": 3.0},
+        "lag": {"source": "literal", "value": 0.5}});
+    model
+}
+
+/// The kinds the lowering writes as a `generic_ode`, which is their second oracle.
+fn lowered_kinds() -> impl Iterator<Item = &'static Kind> {
+    KINDS.iter().filter(|kind| kind.lowers)
+}
 
 fn policy() -> GenericOdeSolverPolicy {
     GenericOdeSolverPolicy {
@@ -343,7 +385,7 @@ fn compare_jets(
 /// order, and every order gives one value.
 #[test]
 fn a_native_kernel_equals_the_generic_ode_with_the_same_rules_as_the_instants_move() {
-    for kind in KINDS {
+    for kind in lowered_kinds() {
         let plan = native(kind, rules(kind, moving()));
         let ode = as_generic_ode(&plan);
         let subject = &population(vec![supplied(kind)]).subjects[0];
@@ -603,7 +645,11 @@ fn a_native_kernel_refuses_what_the_generic_ode_refuses() {
             (json!([one("a", 5.5), one("b", 5.5)]), "share priority"),
         ] {
             let plan = native(kind, rules);
-            for plan in [&as_generic_ode(&plan), &plan] {
+            let mut routes = vec![plan.clone()];
+            if kind.lowers {
+                routes.push(as_generic_ode(&plan));
+            }
+            for plan in &routes {
                 let error = simulate_subject(plan, subject, &eta(plan), policy()).unwrap_err();
                 assert!(error.to_string().contains(why), "{}: {error}", kind.name);
             }
@@ -690,24 +736,26 @@ fn derived_metrics_refuse_a_plan_with_rules_on_either_kernel() {
     run(&compile(&model(kind, json!([])))).expect("the same request without rules");
 }
 
-/// The population objective is the integrator's, and is bitwise the same at any thread count.
+/// The population objective is the integrator's, and is bitwise the same at any thread count (a
+/// kernel the lowering does not write is held to thread invariance alone).
 #[test]
 fn the_population_objective_is_the_lowered_one_and_thread_invariant() {
     for kind in KINDS {
         let plan = native(kind, rules(kind, moving()));
-        let ode = as_generic_ode(&plan);
-        // Each subject's records are the integrator's predictions at effects of its own, moved by
+        let ode = kind.lowers.then(|| as_generic_ode(&plan));
+        let reference = ode.as_ref().unwrap_or(&plan);
+        // Each subject's records are the reference's predictions at effects of its own, moved by
         // three percent either way.
         let subjects = (0..9)
             .map(|index| {
                 let mut rows = supplied(kind);
-                let eta: Vec<f64> = eta(&ode)
+                let eta: Vec<f64> = eta(reference)
                     .iter()
                     .enumerate()
                     .map(|(k, e)| 0.3 * e * f64::from((index + k as i32) % 3 - 1))
                     .collect();
                 let subject = &population(vec![rows.clone()]).subjects[0];
-                let predicted = simulate_subject(&ode, subject, &eta, policy()).unwrap();
+                let predicted = simulate_subject(reference, subject, &eta, policy()).unwrap();
                 let observed = rows.iter_mut().filter(|row| row["kind"] == "observation");
                 for (k, (row, at)) in observed.zip(&predicted).enumerate() {
                     let sign = if (k + index as usize).is_multiple_of(2) {
@@ -740,7 +788,242 @@ fn the_population_objective_is_the_lowered_one_and_thread_invariant() {
                 kind.name
             );
         }
-        let (got, want) = (one.objective.unwrap(), run(&ode, 4).objective.unwrap());
-        close(got, want, want.abs(), 1e-7, kind.name);
+        if let Some(ode) = &ode {
+            let (got, want) = (one.objective.unwrap(), run(ode, 4).objective.unwrap());
+            close(got, want, want.abs(), 1e-7, kind.name);
+        }
     }
+}
+
+/// A generated dose's share of a depot with a release enters over the window as a supplied dose's
+/// does: at a literal delay the kernel without rules, given the dose as a record, is exact at every
+/// order; at a moving delay the window's edges move with the instant, and the derivatives in the
+/// delay's effect are held to central differences of the values and of the first-order
+/// derivatives. A window opened at the frozen instant has no such derivative.
+#[test]
+fn a_generated_dose_enters_a_release_window_as_a_supplied_one_does() {
+    let kind = &KINDS[6];
+    let rescue = |delay: Value| {
+        json!([{"id": "rescue", "trigger": {"kind": "state_start"},
+                "events": [event(delay, dose_action(kind, 40.0))]}])
+    };
+    let plan = compile(&released(rescue(literal(6.123))));
+    assert!(matches!(
+        plan.kernel,
+        CompiledComponent::MammillaryLinear(_)
+    ));
+    assert!(plan.compilation_notices().is_empty());
+    let twin = compile(&released(json!([])));
+    let mut table = supplied(kind);
+    table.push(
+        json!({"time": 6.123, "order": 0, "source_row": 100, "kind": "dose",
+                      "administration": kind.administration, "amount": 40.0}),
+    );
+    let ruled = &population(vec![supplied(kind)]).subjects[0];
+    let tabled = &population(vec![table]).subjects[0];
+    let eta = eta(&plan);
+    let jets = |p: &ExecutableModelPlan, s| {
+        simulate_subject_with_joint_higher_order_sensitivities(
+            p,
+            s,
+            &eta,
+            GradingPolicy::Dense,
+            policy(),
+        )
+        .unwrap()
+    };
+    let (got, want) = (jets(&plan, ruled), jets(&twin, tabled));
+    assert_eq!(got.len(), TIMES.len());
+    // The window is open at the 7 and 8 hour records, so the twin's values there hold its edges.
+    for (got, want) in got.iter().zip(&want) {
+        compare_jets(&got.dual, &want.dual, 1e-12, kind, want.prediction.time);
+    }
+
+    let plan = compile(&released(rescue(moving())));
+    assert!(matches!(
+        plan.kernel,
+        CompiledComponent::MammillaryLinear(_)
+    ));
+    let higher = jets(&plan, ruled);
+    let e = eta.len() - 1;
+    let fixed = higher[0].dual.d1.len() - eta.len();
+    let at = |eta: &[f64]| simulate_subject(&plan, ruled, eta, policy()).unwrap();
+    let first_at =
+        |eta: &[f64]| simulate_subject_with_sensitivities(&plan, ruled, eta, policy()).unwrap();
+    let h = 1e-5;
+    let (mut up, mut down) = (eta.clone(), eta.clone());
+    up[e] += h;
+    down[e] -= h;
+    let (values, up_values, down_values) = (at(&eta), at(&up), at(&down));
+    let (first, up_first, down_first) = (first_at(&eta), first_at(&up), first_at(&down));
+    let mut moved = 0;
+    for (row, jet) in higher.iter().enumerate() {
+        let t = jet.prediction.time;
+        let value = values[row].prediction;
+        close(
+            jet.dual.value,
+            value,
+            value.abs(),
+            1e-12,
+            &format!("value at {t}"),
+        );
+        let difference = (up_values[row].prediction - down_values[row].prediction) / (2.0 * h);
+        let d1 = jet.dual.d1[fixed + e];
+        close(
+            d1,
+            difference,
+            d1.abs(),
+            1e-6,
+            &format!("timing derivative at {t}"),
+        );
+        close(
+            first[row].eta_derivatives[e],
+            d1,
+            d1.abs(),
+            1e-12,
+            &format!("first-order carrier at {t}"),
+        );
+        let second =
+            (up_first[row].eta_derivatives[e] - down_first[row].eta_derivatives[e]) / (2.0 * h);
+        let d2 = jet.dual.d2[fixed + e][fixed + e];
+        close(
+            d2,
+            second,
+            d2.abs(),
+            1e-5,
+            &format!("second timing derivative at {t}"),
+        );
+        if d1.abs() > 1e-3 {
+            moved += 1;
+        }
+    }
+    assert!(moved >= 3, "{moved} records move with the instant");
+}
+
+/// A generated reset during a release window has no declared meaning, as a supplied one has not
+/// (issue #171): refused by name where the kernel reaches it.
+#[test]
+fn a_generated_reset_during_a_release_window_is_refused_by_name() {
+    let kind = &KINDS[6];
+    let plan = compile(&released(json!([
+        {"id": "start", "trigger": {"kind": "state_start"},
+         "events": [event(literal(6.123), dose_action(kind, 40.0))]},
+        {"id": "reset", "trigger": {"kind": "event", "rule": "start", "ordinal": 0},
+         "events": [event(literal(1.5), json!({"kind": "reset", "compartments": "all"}))]}
+    ])));
+    assert!(matches!(
+        plan.kernel,
+        CompiledComponent::MammillaryLinear(_)
+    ));
+    let subject = &population(vec![supplied(kind)]).subjects[0];
+    let error = simulate_subject(&plan, subject, &eta(&plan), policy())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("release window"), "{error}");
+    assert!(error.contains("generated reset"), "{error}");
+}
+
+/// Zero-order elimination empties the compartment before a rescue dose `D` at `tau = TRES exp(e_T)`
+/// lands on it, so until the dose is gone `C(t) = (D - K0 (t - tau)) / V` with `K0 = K exp(e_K)`:
+/// every derivative with at least one `e_T` is `K0 tau / V`, every pure `e_K` one is
+/// `-K0 (t - tau) / V`, and past the clamp every derivative is exactly zero. The written-out jet
+/// to the fourth order; a dose applied at the frozen instant has no `e_T` derivative, and a clamp
+/// carried as a value alone leaves `-K0 (t - tau) / V` past the depletion.
+#[test]
+fn the_zero_order_timing_derivatives_are_the_written_out_ones() {
+    let kind = &KINDS[3];
+    assert_eq!(kind.name, "one_compartment_zero_order_elimination");
+    let rules = json!([{"id": "rescue", "trigger": {"kind": "state_start"},
+                        "events": [event(moving(), dose_action(kind, 40.0))]}]);
+    let plan = native(kind, rules);
+    let subject = &population(vec![supplied(kind)]).subjects[0];
+    let eta = eta(&plan);
+    assert_eq!(eta.len(), 2);
+    let typical = |id: &str| {
+        let parameters = &plan.model.parameters;
+        parameters.iter().find(|p| p.id.0 == id).unwrap().value
+    };
+    let volume = typical("V");
+    let k0 = typical("K0") * math::exp(eta[0]);
+    let tau = typical("TRES") * math::exp(eta[1]);
+    // The first dose is gone before the rescue lands, and the rescue before the second dose.
+    assert!(100.0 / k0 < tau && tau + 40.0 / k0 < 12.0);
+    let rows = simulate_subject_with_joint_higher_order_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GradingPolicy::Dense,
+        policy(),
+    )
+    .unwrap();
+    let n = rows[0].dual.d1.len();
+    let (ek, et) = (n - 2, n - 1);
+    let mut in_window = 0;
+    let mut past_clamp = 0;
+    for row in rows {
+        let t = row.prediction.time;
+        let jet = &row.dual;
+        let indices = |a: usize, b: usize, c: usize, d: usize| {
+            [
+                jet.d1[a],
+                jet.d2[a][b],
+                jet.d3[[a, b, c]],
+                jet.d4[[a, b, c, d]],
+            ]
+        };
+        if t > tau && t < tau + 40.0 / k0 {
+            in_window += 1;
+            let timing = k0 * tau / volume;
+            let rate = -k0 * (t - tau) / volume;
+            close(
+                jet.value,
+                (40.0 - k0 * (t - tau)) / volume,
+                1.0,
+                1e-12,
+                "value",
+            );
+            // Pure `e_K` derivatives of each order, then every mixed one with an `e_T`.
+            for (order, got) in indices(ek, ek, ek, ek).into_iter().enumerate() {
+                close(
+                    got,
+                    rate,
+                    rate.abs(),
+                    1e-12,
+                    &format!("e_K order {order} at {t}"),
+                );
+            }
+            for (order, got) in indices(et, et, et, et).into_iter().enumerate() {
+                close(
+                    got,
+                    timing,
+                    timing.abs(),
+                    1e-12,
+                    &format!("e_T order {order} at {t}"),
+                );
+            }
+            for (what, got) in [
+                ("d2 K T", jet.d2[ek][et]),
+                ("d3 K K T", jet.d3[[ek, ek, et]]),
+                ("d3 K T T", jet.d3[[ek, et, et]]),
+                ("d4 K K K T", jet.d4[[ek, ek, ek, et]]),
+                ("d4 K K T T", jet.d4[[ek, ek, et, et]]),
+                ("d4 K T T T", jet.d4[[ek, et, et, et]]),
+            ] {
+                close(got, timing, timing.abs(), 1e-12, &format!("{what} at {t}"));
+            }
+        } else if t > tau + 40.0 / k0 && t < 12.0 {
+            past_clamp += 1;
+            assert_eq!(jet.value, 0.0, "at {t}");
+            assert_eq!(indices(ek, ek, ek, ek), [0.0; 4], "at {t}");
+            assert_eq!(indices(et, et, et, et), [0.0; 4], "at {t}");
+            assert_eq!(jet.d2[ek][et], 0.0, "at {t}");
+        } else if t > 12.0 {
+            // The second supplied dose's response does not depend on the rescue's instant.
+            assert_eq!(indices(et, et, et, et), [0.0; 4], "at {t}");
+        }
+    }
+    assert!(
+        in_window >= 1 && past_clamp >= 2,
+        "{in_window} {past_clamp}"
+    );
 }

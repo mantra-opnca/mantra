@@ -248,14 +248,19 @@ with two) emits nothing for that subject.
 ## What is supported
 
 - Rules execute on the `generic_ode` event loops and, where every rule's schedule is known before
-  the solve, on four closed-form kernels themselves (issue #332): `one_compartment_linear`,
-  `one_compartment_michaelis_menten`, `matrix_exponential`, and `mammillary_linear` dosed into
-  central or into one whole depot. Such a plan keeps its kernel and has no notice. Its triggers are
+  the solve, on five closed-form kernels themselves (issue #332): `one_compartment_linear`,
+  `one_compartment_michaelis_menten`, `one_compartment_zero_order_elimination`,
+  `matrix_exponential`, and `mammillary_linear` dosed into central or into depots (a generated
+  dose is split by the depots' fractions and enters a depot's release window as a supplied dose
+  does). Such a plan keeps its kernel and has no notice. Its triggers are
   `state_start`, `record` and `event`; its actions are all four; its values read parameters and
-  registers. Every derivative order the kernel has carries a generated instant that moves.
+  registers. Every derivative order the kernel has carries a generated instant that moves; the
+  zero-order clamp carries it exactly through `max` (every derivative past the depletion is zero).
   `crates/mantra-engine/tests/model_events_native.rs` holds each kernel to the `generic_ode` with
-  the same rules, to itself given the events as supplied records, and to written-out timing
-  derivatives.
+  the same rules where the lowering writes one, to itself given the events as supplied records, to
+  written-out timing derivatives (the one-compartment and the zero-order kernels) and, for a
+  release window opened at a moving instant, to central differences. A generated reset during a
+  release window is refused by name, as a supplied one is (issue #171).
 - Any other closed-form model with rules is compiled as the `generic_ode` it solves by
   composition's lowering (#34, held to the closed forms as its oracle) and integrated; the plan
   reports compilation notice `lowered_for_model_events`, whose reason names the feature (issue #326,
@@ -265,9 +270,10 @@ with two) emits nothing for that subject.
   group-level effect; `dose_values`; a declared covariate imputation; a cohort mixture, a `frem`
   section, a processed value, a hidden chain or a network; any read of the state, the event time, a
   clock, a marker or `model_event_reached`.
-- What the lowering cannot write exactly stays refused by name: zero-order elimination's clamp, a
-  dose split across depots, absorption submodels and transit dose values. Transit dosing and
-  `iov_lumped` are refused with rules.
+- What the lowering cannot write exactly stays refused by name where a rule needs the lowering:
+  zero-order elimination's clamp and a dose split across depots under a threshold, a guard or a
+  state read; absorption submodels (a dose kept as a history) and transit dose values under any
+  rule. Transit dosing and `iov_lumped` are refused with rules.
 - The lane passes, the recorded kernel programs (interpreted, compiled or on a device), the factored
   joint pass, the log-space rerun, the occasion-aware closed-form loops and derived metrics refuse or
   step aside for a plan with rules, so a native one takes the per-subject loop.

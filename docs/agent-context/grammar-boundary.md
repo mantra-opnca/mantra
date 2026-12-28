@@ -396,8 +396,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   loops through `switch_jumps::Jumps` (every derivative order; an event at its own `reached` switch
   crosses with it). Refused by name: any tie with a supplied record, two rules at one time and priority,
   a non-positive delay, an instant that moves differently from another at the same time, a closed-form
-  kernel the lowering cannot write (issue #332: `one_compartment_linear`, Michaelis-Menten, `matrix_exponential` and
-  a mammillary dosed into central or one whole depot run `state_start`, `record` and `event` rules themselves through
+  kernel the lowering cannot write (issue #332: `one_compartment_linear`, Michaelis-Menten, zero-order elimination,
+  `matrix_exponential` and a mammillary dosed into central or into depots, split fractions and release windows
+  included, run `state_start`, `record` and `event` rules themselves through
   `EventScheduler`; `model_events::lowering_reason`, exhaustive over the model's fields, says structurally what
   compiles the model as the `generic_ode` it solves instead, notice `lowered_for_model_events`: a threshold, a guard, a
   state read, any level but the subject, `dose_values` and the rest of that list; a new fast path must refuse

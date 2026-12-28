@@ -3389,9 +3389,18 @@ differentiate in the instant",
                             }
                         }
                     },
-                    // Compilation runs no rule beside an absorption history or a depot release
-                    // (`model_events::lowering_reason`), so a reset here is of amounts alone.
+                    // Compilation runs no rule beside an absorption history
+                    // (`model_events::lowering_reason`), so a reset here is of amounts alone; one
+                    // during a release window is refused as a supplied reset is (issue #171).
                     crate::dose_events::Action::Reset { to } => {
+                        if let Some(edge) = releases.first() {
+                            return Err(MantraError::Validation(format!(
+                                "a generated reset at time {} falls during depot_{}'s release \
+window, which has no declared reset semantics (issues #171, #332)",
+                                step.time.value,
+                                edge.depot + 1
+                            )));
+                        }
                         let disposition = state.compartments.len();
                         for (index, amount) in to {
                             if index < disposition {

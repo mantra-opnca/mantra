@@ -519,21 +519,24 @@ pub(crate) fn lowering_reason(model: &crate::ScientificModel) -> Option<String> 
         }
     }
     match components.as_slice() {
+        // The zero-order kernel's clamp is exact at every order through `DualNumber::max`
+        // (`zero_order_elimination.rs`), so a generated dose or reset lands on it as a supplied
+        // one does; its lowering has no smooth right-hand side, so a rule it cannot run is
+        // refused by the lowering's own words.
         [StructuralComponent::OneCompartmentLinear { .. }
         | StructuralComponent::OneCompartmentMichaelisMenten { .. }
+        | StructuralComponent::OneCompartmentZeroOrderElimination { .. }
         | StructuralComponent::MatrixExponential { .. }] => {}
-        // Doses into central or into one whole depot. A split, a release window and an absorption
-        // submodel keep a dose's share or history apart from the compartments a rule acts on.
+        // Doses into central or into depots: a generated dose is split by the depots' fractions
+        // and enters a release window as a supplied one does (`mammillary::deliver_extravascular`;
+        // a fraction that reads the state is event-scoped, and `state` is a solve leaf below). An
+        // absorption submodel keeps a dose's history apart from the compartments a rule acts on.
         [StructuralComponent::MammillaryLinear { dosing, .. }] => match dosing.execution_form() {
-            MammillaryDosing::Direct { .. } => {}
-            MammillaryDosing::Depot { depots }
-                if matches!(depots.as_slice(), [only]
-                    if only.dose_fraction.is_none() && only.release.is_none()) => {}
-            MammillaryDosing::Depot { .. }
-            | MammillaryDosing::Absorption { .. }
+            MammillaryDosing::Direct { .. } | MammillaryDosing::Depot { .. } => {}
+            MammillaryDosing::Absorption { .. }
             | MammillaryDosing::Routes { .. }
             | MammillaryDosing::Complex { .. } => {
-                return because("a dose is split, released over time or kept as a history")
+                return because("a dose is kept as an absorption history")
             }
         },
         _ => return because("its kernel has no event loop for generated events"),
