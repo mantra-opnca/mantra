@@ -361,9 +361,12 @@ independent of the latent process. Irregular or informative visit processes are 
 are declared absent; they are refused by name where the grammar can see them (a visit-process model
 has no place in the request). The discrete-time g-formula on a grid of width `w` approximates the
 continuous-time estimate, and the grid-refinement arm of `validation/causal_er/followups` measures
-the distance between the two at widths 1, 1/2 and 1/4 of the sampling on the same trial; the
-weak-PK arm compares the two-step plug-in with the joint route against the truth. Each is a measured
-comparison, read from that study's tables, never a property claimed of every design.
+the distance between the two at widths 1, 1/2 and 1/4 of the sampling on the same trial: within
+1.5 pp at every width over six 200-subject trials, and no closer at the finer grids, whose
+per-interval nuisance fits see fewer events. The weak-PK arm compares the two-step plug-in with the
+joint route against the truth: at `e = 2` the joint route's mean bias is 2.8 pp, the plug-in's 4.1
+and the typical-subject mutant's 5.2 (standard error about 1.9 pp on six trials). Each is a
+measured comparison, read from that study's tables, never a property claimed of every design.
 
 ## Not provided
 

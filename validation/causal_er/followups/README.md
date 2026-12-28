@@ -161,6 +161,11 @@ on grids of width 1, 1/2 and 1/4 of the biomarker's sampling, against the truth 
 route's estimate on the same trial (the distance the table's last columns report). A joint trial has
 200 subjects: the hazard's scale is read from its events, and a smaller trial's joint estimate carries
 that fit's own sampling error (the one 60-subject smoke trial sits well off the truth for that reason).
+What the full tier shows: the joint route is closer to the truth than the two-step plug-in and the
+typical-subject mutant at every level (by about 1.3 and 2.3 pp at `e = 2`, on six trials with a
+standard error near 1.9 pp), and under the rich design the discrete estimates agree with the joint
+route within 1.5 pp at every width; the finer grids come no closer, their per-interval nuisance fits
+seeing fewer events each.
 
 <!-- joint:start -->
 Weak PK design (one concentration per subject), 6 trials, 6 joint fits converged, 146.7 events per trial, 125 s per joint route:

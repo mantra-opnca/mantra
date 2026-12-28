@@ -97,6 +97,10 @@ def wide_rows(rows, intervals):
     return "\n".join(lines) + "\n"
 
 
+def scalar(x):
+    return float(x[0]) if isinstance(x, list) else float(x)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", nargs="?", default=".")
@@ -140,10 +144,15 @@ def main():
                 continue
             r = json.loads(Path(workdir, "out.json").read_text())
         report["versions"] = r["versions"]
-        row["lmtp"] = {k: v["risk"] for k, v in r["estimates"].items()}
-        row["lmtp_se"] = {k: v["se"] for k, v in r["estimates"].items()}
+        # jsonlite writes a length-one numeric as a one-element array.
+        row["lmtp"] = {k: scalar(v["risk"]) for k, v in r["estimates"].items()}
+        row["lmtp_se"] = {k: scalar(v["se"]) for k, v in r["estimates"].items()}
         report["rows"].append(row)
         print(f"{index}: done", flush=True)
+    out = root / "validation/causal_er/followups/reports/lmtp_comparison.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # The rows first, so a summary defect never loses the run.
+    out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     ok = [r for r in report["rows"] if "failure" not in r]
     summary = {}
     for sid, _ in SHIFTS:
@@ -162,8 +171,6 @@ def main():
     report["succeeded"] = len(ok)
     report["summary"] = summary
     evidence_provenance.stamp(report, root)
-    out = root / "validation/causal_er/followups/reports/lmtp_comparison.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(f"wrote {out}")
 
