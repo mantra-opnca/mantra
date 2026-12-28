@@ -234,7 +234,19 @@
   "write": true,
   "needs": [
    "validation/neural_inference/reports/neural_inference_smoke.json",
-   "validation/neural_inference/reports/frozen_mode_smoke.json"
+   "validation/neural_inference/reports/frozen_mode_smoke.json",
+   "validation/neural_inference/reports/parallax_smoke.json",
+   "validation/neural_inference/reports/parallax.json"
+  ]
+ },
+ {
+  "script": "render_gp_flow_geometry.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/gp_flow_geometry/reports/study_smoke.json",
+   "validation/gp_flow_geometry/reports/study.json",
+   "validation/gp_flow_geometry/reports/tail_check.json"
   ]
  },
  {

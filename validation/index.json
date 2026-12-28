@@ -516,6 +516,12 @@
     "runs": "`just on-demand goodness-of-fit-figures`"
   },
   {
+    "dir": "gp_flow_geometry",
+    "evidence": "Research (issue #337, tier X): one uncertain correction of an elimination rate shared by the population, under a finite-feature Gaussian-process, spline or network prior, fitted by a structured Gaussian bound: coverage, held-out doses, an omitted and an absent mechanism, information adjusted for the other parameters, natural against ordinary steps, and a go/no-go by protocol.json.",
+    "tier": "on demand",
+    "runs": "`just on-demand gp-flow-geometry`"
+  },
+  {
     "dir": "group_uncertainty",
     "evidence": "Group-hub parameter uncertainty (issue #81 axis 1 phase 4b-ii-D): `GroupMetricField`'s dense `[fixed; omega; sigma_group; residual]` expected-information metric with its cross-information and `estimate_group_parameter_uncertainty`, checked against an independent Monte Carlo cross-check of repeated refits from independently simulated group-hub cohorts.",
     "tier": "on demand",
@@ -883,9 +889,9 @@
   },
   {
     "dir": "neural_inference",
-    "evidence": "What each way of fitting a neural ODE with random effects buys for its cost (issues #55, #177): joint and alternating Laplace, importance EM, variational EM under three posterior families, a natural gradient and an amortized encoder, on simulated data with a known elimination at two network sizes, every last point scored by one importance-sampling evaluation under a predeclared gain rule (predeclared.json); and a latent neural ODE for theophylline with a learned, a fixed and no encoder prior at two training lengths. A second study measures what the LaplaceContinuous gradient loses when the conditional modes are held fixed, by parameter block and in the fits that use it (predeclared_frozen_mode.json).",
+    "evidence": "What each way of fitting a neural ODE with random effects buys for its cost (issues #55, #177, #488): joint and alternating Laplace, importance EM, variational EM under three posterior families, a natural gradient and an amortized encoder, on simulated data with a known elimination at two network sizes, every last point scored by one importance-sampling evaluation under a predeclared gain rule (predeclared.json); and a latent neural ODE for theophylline with a learned, a fixed and no encoder prior at two training lengths. A second study measures what the LaplaceContinuous gradient loses when the conditional modes are held fixed, by parameter block and in the fits that use it (predeclared_frozen_mode.json). A third study reads an amortized encoder frozen on new subjects under five observation inputs, against exact posteriors (issue #488, predeclared_parallax.json).",
     "tier": "on demand",
-    "runs": "`just on-demand neural-inference` (hours), `just on-demand neural-frozen-mode` (minutes)"
+    "runs": "`just on-demand neural-inference` (hours), `just on-demand neural-frozen-mode` (minutes), `just on-demand neural-parallax`"
   },
   {
     "dir": "neural_prediction",

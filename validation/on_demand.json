@@ -562,6 +562,12 @@
   "global-start-wide": {
    "class": "record"
   },
+  "gp-flow-geometry": {
+   "class": "heavy"
+  },
+  "gp-flow-geometry-smoke": {
+   "class": "record"
+  },
   "group-hub-mbma-recovery-full": {
    "class": "core"
   },
@@ -812,6 +818,12 @@
    "class": "heavy"
   },
   "neural-inference-smoke": {
+   "class": "record"
+  },
+  "neural-parallax": {
+   "class": "heavy"
+  },
+  "neural-parallax-smoke": {
    "class": "record"
   },
   "neural-prediction": {

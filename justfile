@@ -4067,6 +4067,33 @@ neural-frozen-mode *args:
     python3 validation/scripts/neural_frozen_mode_evidence.py --mode full {{args}}
     python3 validation/scripts/render_neural_inference.py . --mode full --only frozen-mode
 
+# Issue #488: what an amortized encoder reads, and a frozen read against exact posteriors, a few steps of each fit.
+neural-parallax-smoke *args:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_parallax_evidence.py --mode smoke {{args}}
+    python3 validation/scripts/render_neural_inference.py . --mode smoke --only parallax
+
+# The same as predeclared_parallax.json declares it.
+neural-parallax *args:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_parallax_evidence.py --mode full {{args}}
+    python3 validation/scripts/render_neural_inference.py . --mode full --only parallax
+    python3 validation/scripts/verify_neural_parallax.py .
+
+# Issue #337: one uncertain correction of an ODE shared by the population, two data sets a scenario.
+gp-flow-geometry-smoke *args:
+    cargo build --release -p mantra-fit --example gp_flow_geometry
+    python3 validation/scripts/gp_flow_geometry_evidence.py --mode smoke {{args}}
+    python3 validation/scripts/render_gp_flow_geometry.py . --mode smoke
+
+# The same as protocol.json declares it.
+gp-flow-geometry *args:
+    cargo build --release -p mantra-fit --example gp_flow_geometry
+    python3 validation/scripts/gp_flow_geometry_evidence.py --mode full {{args}}
+    python3 validation/scripts/gp_flow_geometry_tail_check.py
+    python3 validation/scripts/render_gp_flow_geometry.py . --mode full
+    python3 validation/scripts/verify_gp_flow_geometry.py .
+
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
 # `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is
 # the on-demand full study, run manually when the benchmark or its underlying optimizers change.

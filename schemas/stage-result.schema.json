@@ -447,6 +447,17 @@
             "width": 32
           }
         },
+        "forecast": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ForecastRequest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A frozen read's forecast (issue #488): each subject's posterior from its records up to a\ndeclared time, pushed through the fitted factor and the shared simulator to its later ones."
+        },
         "gap_steps": {
           "description": "At most this many posterior steps per subject measure the amortization gap; zero for none.",
           "format": "uint",
@@ -467,6 +478,10 @@
           "minimum": 0,
           "type": "integer"
         },
+        "read_only": {
+          "description": "The frozen read (issue #488): `start`'s encoder pass alone over the subjects, no bound\nevaluated, no posterior searched and no parameter moved. The result holds each subject's\nposterior mean and covariance and no objective. Needs `start` and `iterations: 0`.",
+          "type": "boolean"
+        },
         "reads_doses": {
           "description": "Whether each dose is a token too.",
           "type": "boolean"
@@ -481,6 +496,17 @@
             }
           ],
           "description": "An encoder to start from. With no iterations it is only read: new subjects' posteriors."
+        },
+        "verification": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReadVerification"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a frozen read is checked against, each arm named and costed (issue #488)."
         },
         "warmup_iterations": {
           "description": "The first steps of the encoder, which hold every residual parameter and Omega where they\nare. Free before the encoder has learned to read an effect, the residual scale takes that\neffect's variance and Omega gives it up, and neither comes back.",
@@ -550,6 +576,10 @@
       "additionalProperties": false,
       "description": "A trained encoder: with the package it was trained beside, a posterior for any subject.",
       "properties": {
+        "binding": {
+          "$ref": "#/$defs/EncoderBinding",
+          "description": "The package, endpoints, effects and scales it is bound to (issue #488)."
+        },
         "covariates": {
           "items": {
             "type": "string"
@@ -602,7 +632,8 @@
         "covariates",
         "scales",
         "reference_coordinates",
-        "weights"
+        "weights",
+        "binding"
       ],
       "type": "object"
     },
@@ -738,6 +769,30 @@
           "type": "object"
         }
       ]
+    },
+    "Band": {
+      "additionalProperties": false,
+      "description": "A band over draws.",
+      "properties": {
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "median": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lower",
+        "median",
+        "upper"
+      ],
+      "type": "object"
     },
     "BeforeAvailable": {
       "description": "What a read of a processed value is before its window closes.",
@@ -2336,6 +2391,50 @@
           "type": "string"
         }
       ]
+    },
+    "EncoderBinding": {
+      "additionalProperties": false,
+      "description": "What a saved encoder was trained against (issue #488): read again, a mismatch on any entry is\nrefused by name. The model hash is of the package's structure with its estimates blanked, so a\nfitted package of the same structure binds and a different structure does not.",
+      "properties": {
+        "effects": {
+          "description": "The random effects, in the plan's order: the latent vector's ordering.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "endpoints": {
+          "description": "The endpoints, in the plan's order: the token's endpoint columns.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "model_semantic_hash": {
+          "description": "`scientific_model_semantic_hash` of the model with every parameter at zero and every\ncovariance the identity: its structure, not its estimates.",
+          "type": "string"
+        },
+        "scales_digest": {
+          "description": "SHA-256 of the canonical JSON of `scales`.",
+          "type": "string"
+        },
+        "scales_source": {
+          "description": "Where the scales came from: `training_subjects`, or `unit` for a standardized input.",
+          "type": "string"
+        },
+        "schema": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "model_semantic_hash",
+        "endpoints",
+        "effects",
+        "scales_digest",
+        "scales_source"
+      ],
+      "type": "object"
     },
     "EncoderScales": {
       "additionalProperties": false,
@@ -6145,6 +6244,176 @@
       ],
       "type": "object"
     },
+    "ForecastRecord": {
+      "additionalProperties": false,
+      "description": "One forecast record of a subject.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "latent": {
+          "$ref": "#/$defs/Band",
+          "description": "The band of the latent trajectory: the prediction at each posterior draw, no residual noise."
+        },
+        "observation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Band"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The band of the observation: the prediction with the law's residual noise. Absent where\nthe endpoint's law is not a built-in Gaussian family."
+        },
+        "observed": {
+          "description": "The record's observed value, where it has one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "source_row",
+        "time",
+        "endpoint",
+        "latent"
+      ],
+      "type": "object"
+    },
+    "ForecastReport": {
+      "additionalProperties": false,
+      "description": "The forecast block.",
+      "properties": {
+        "draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/SubjectUpdateFailure"
+          },
+          "type": "array"
+        },
+        "held_out_observed_records": {
+          "description": "Observed held-out records of every subject, failed ones included.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "latent_coverage": {
+          "description": "The share of `scored_records` inside the latent band.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "latent_median_width": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "level": {
+          "format": "double",
+          "type": "number"
+        },
+        "observation_bands_unavailable": {
+          "description": "Why some record has no observation band, once.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observation_coverage": {
+          "description": "The share of `scored_records` with an observation band inside it.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observation_median_width": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "prediction_time": {
+          "format": "double",
+          "type": "number"
+        },
+        "scored_records": {
+          "description": "Observed held-out records of the subjects with bands: the coverage's denominator.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectForecast"
+          },
+          "type": "array"
+        },
+        "variational_source": {
+          "description": "Where the random effects of every draw come from.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "prediction_time",
+        "draws",
+        "level",
+        "variational_source",
+        "subjects",
+        "held_out_observed_records",
+        "scored_records"
+      ],
+      "type": "object"
+    },
+    "ForecastRequest": {
+      "additionalProperties": false,
+      "description": "A frozen read's forecast (issue #488).",
+      "properties": {
+        "draws": {
+          "description": "Posterior draws per subject, each pushed through the fitted factor once.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "level": {
+          "description": "The bands' level, e.g. 0.9 for the 5th to 95th percentile.",
+          "format": "double",
+          "type": "number"
+        },
+        "prediction_time": {
+          "description": "Each subject's posterior is read from its observation-class records at or before this\ntime; its later ones are forecast and, where observed, scored.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "prediction_time",
+        "draws",
+        "level"
+      ],
+      "type": "object"
+    },
     "FremCategorical": {
       "additionalProperties": false,
       "description": "One categorical covariate of a FREM section.",
@@ -6600,6 +6869,52 @@
           "type": "object"
         }
       ]
+    },
+    "FrozenRead": {
+      "additionalProperties": false,
+      "description": "What a frozen read reports beside the posteriors.",
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/EncoderBinding",
+          "description": "The encoder's binding, checked against the plan."
+        },
+        "conditioning": {
+          "description": "What each posterior was read from.",
+          "type": "string"
+        },
+        "failures": {
+          "description": "Subjects the encoder could not read, each named; their posteriors are absent.",
+          "items": {
+            "$ref": "#/$defs/SubjectUpdateFailure"
+          },
+          "type": "array"
+        },
+        "forecast": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ForecastReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verification": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReadVerificationReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "binding",
+        "conditioning"
+      ],
+      "type": "object"
     },
     "GapTerm": {
       "additionalProperties": false,
@@ -8558,6 +8873,78 @@
           "type": "object"
         }
       ]
+    },
+    "ImportanceReport": {
+      "additionalProperties": false,
+      "description": "The importance arm.",
+      "properties": {
+        "draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "escalation": {
+          "description": "The declared conditions the read trips, each a reason to refine or refit rather than read.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/SubjectUpdateFailure"
+          },
+          "type": "array"
+        },
+        "maximum_posterior_sd_ratio": {
+          "format": "double",
+          "type": "number"
+        },
+        "maximum_weight_share": {
+          "format": "double",
+          "type": "number"
+        },
+        "method": {
+          "type": "string"
+        },
+        "minimum_effective_sample_size": {
+          "format": "double",
+          "type": "number"
+        },
+        "overconfident_subjects": {
+          "description": "Subjects whose encoder posterior is narrower than the importance posterior by more than\nthe declared ratio.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "proposal_scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "qualified_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectImportance"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "method",
+        "draws",
+        "proposal_scale",
+        "minimum_effective_sample_size",
+        "maximum_weight_share",
+        "maximum_posterior_sd_ratio",
+        "subjects",
+        "qualified_subjects",
+        "overconfident_subjects"
+      ],
+      "type": "object"
     },
     "ImportanceSamplingPolicy": {
       "additionalProperties": false,
@@ -13452,6 +13839,16 @@
           "const": "typical_difference",
           "description": "The value less the typical prediction, over the root mean square of the endpoint's\ndifferences: defined where the prediction is zero.",
           "type": "string"
+        },
+        {
+          "const": "typical_standardized",
+          "description": "`(y - mu) / sqrt(R_jj)` (issue #488): the record's residual at the typical prediction over\nthe standard deviation of its own law there, from the one observation-moment reader the\nweighted residuals use. A log-normal record is read on the log scale. A record whose law\ngives no variance, a censored record and a zero variance are refused by subject and row;\nno working weight stands in. Its scale is one, fixed, and not read from the training set.",
+          "type": "string"
+        },
+        {
+          "const": "population_whitened",
+          "description": "The record's residuals whitened by the first-order marginal law of its subject (issue #488):\n`L r = y - mu` with `L L^T = J Omega J^T + R`, `J` the latent Jacobian at zero, in record\norder, through the one linearized-covariance builder. Defined for the built-in Gaussian\nfamilies; a custom likelihood, a censored record and a law with no Cholesky factor are\nrefused by name. Its scale is one, fixed. Never called a conditional weighted residual.",
+          "type": "string"
         }
       ]
     },
@@ -17923,6 +18320,78 @@
         }
       ]
     },
+    "ReadVerification": {
+      "additionalProperties": false,
+      "description": "What a frozen read is checked against (issue #488). Zero steps or draws leaves an arm out.",
+      "properties": {
+        "importance_draws": {
+          "default": 0,
+          "description": "Draws per subject of the importance evaluation with the encoder's posterior as proposal.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maximum_posterior_sd_ratio": {
+          "default": 1.5,
+          "description": "... and the encoder is overconfident along a coordinate where the importance posterior's\nstandard deviation exceeds the encoder's by more than this ratio.",
+          "format": "double",
+          "type": "number"
+        },
+        "maximum_weight_share": {
+          "default": 0.2,
+          "description": "... with no normalized weight above this share ...",
+          "format": "double",
+          "type": "number"
+        },
+        "minimum_effective_sample_size": {
+          "default": 100.0,
+          "description": "A subject's evaluation is qualified only at or above this effective sample size ...",
+          "format": "double",
+          "type": "number"
+        },
+        "proposal_scale": {
+          "default": 1.0,
+          "description": "A multiplier on the proposal's covariance; one is the encoder's own.",
+          "format": "double",
+          "type": "number"
+        },
+        "refinement_steps": {
+          "default": 0,
+          "description": "Posterior steps per subject from the encoder's posterior on matched draws of its own; the\nbound's gain and the mean's move, in prior units, are the price of reading from one\nfunction.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "ReadVerificationReport": {
+      "additionalProperties": false,
+      "description": "Both arms, as declared.",
+      "properties": {
+        "importance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportanceReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "refinement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RefinementReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Reconciliation": {
       "additionalProperties": false,
       "description": "The decomposition's parts against the total they decompose.",
@@ -18216,6 +18685,46 @@
           "type": "object"
         }
       ]
+    },
+    "RefinementReport": {
+      "additionalProperties": false,
+      "description": "The refinement arm.",
+      "properties": {
+        "draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/SubjectUpdateFailure"
+          },
+          "type": "array"
+        },
+        "steps": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectRefinement"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "steps",
+        "draws",
+        "subjects",
+        "subject_evaluations"
+      ],
+      "type": "object"
     },
     "Refractory": {
       "additionalProperties": false,
@@ -21575,6 +22084,73 @@
       ],
       "type": "object"
     },
+    "SubjectForecast": {
+      "additionalProperties": false,
+      "description": "One subject's forecast.",
+      "properties": {
+        "conditioned_covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "conditioned_mean": {
+          "description": "The posterior read from the conditioning rows alone.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "conditioning_rows": {
+          "description": "The observation-class source rows the posterior was read from.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "failed_draws": {
+          "description": "Draws whose simulation failed or was not finite; the bands are over the others.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "held_out_rows": {
+          "description": "The observation-class source rows after the prediction time.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/ForecastRecord"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "conditioning_rows",
+        "held_out_rows",
+        "conditioned_mean",
+        "conditioned_covariance",
+        "records",
+        "failed_draws"
+      ],
+      "type": "object"
+    },
     "SubjectGradientRoute": {
       "description": "The pass a subject's joint gradient is taken by.",
       "enum": [
@@ -21583,6 +22159,68 @@
         "checkpointed_adjoint"
       ],
       "type": "string"
+    },
+    "SubjectImportance": {
+      "additionalProperties": false,
+      "description": "One subject's importance evaluation with its encoder posterior as proposal.",
+      "properties": {
+        "effective_sample_size": {
+          "format": "double",
+          "type": "number"
+        },
+        "failed_draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "largest_weight_share": {
+          "format": "double",
+          "type": "number"
+        },
+        "log_marginal": {
+          "description": "`ln` of the self-normalized estimate of the subject's marginal likelihood over the draws\nthat could be evaluated; absent where none could.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mean_shift_prior_sd": {
+          "description": "The largest move from the encoder's mean to the importance posterior's, in prior units.",
+          "format": "double",
+          "type": "number"
+        },
+        "posterior_sd_ratio": {
+          "description": "The largest ratio of the importance posterior's standard deviation to the encoder's along\na latent coordinate: above one the encoder is narrower than the weighted draws.",
+          "format": "double",
+          "type": "number"
+        },
+        "qualified": {
+          "description": "Under the declared thresholds, with no failed draw.",
+          "type": "boolean"
+        },
+        "standard_error": {
+          "description": "The delta-method standard error of `log_marginal`, `sqrt(1/ESS - 1/S)`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "effective_sample_size",
+        "largest_weight_share",
+        "mean_shift_prior_sd",
+        "posterior_sd_ratio",
+        "failed_draws",
+        "qualified"
+      ],
+      "type": "object"
     },
     "SubjectImportanceEstimate": {
       "additionalProperties": false,
@@ -21785,6 +22423,37 @@
         "log_density",
         "points",
         "weights"
+      ],
+      "type": "object"
+    },
+    "SubjectRefinement": {
+      "additionalProperties": false,
+      "description": "One subject's refinement from the encoder's posterior.",
+      "properties": {
+        "bound_gain": {
+          "description": "The bound's fall over the steps, on the matched draws.",
+          "format": "double",
+          "type": "number"
+        },
+        "evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean_shift_prior_sd": {
+          "description": "The largest move of the mean along a latent coordinate, in prior standard deviations.",
+          "format": "double",
+          "type": "number"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "bound_gain",
+        "mean_shift_prior_sd",
+        "evaluations"
       ],
       "type": "object"
     },
@@ -23064,6 +23733,17 @@
         "finite_accepted_point": {
           "type": "boolean"
         },
+        "frozen_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FrozenRead"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a frozen read of a declared encoder reports (issue #488): its binding, the subjects it\ncould not read, and the verification and forecast blocks it was asked for. Present only\nunder `amortization.read_only`."
+        },
         "gradient_route": {
           "$ref": "#/$defs/SubjectGradientRoute",
           "description": "How every subject's gradient was taken."
@@ -23167,9 +23847,12 @@
           "type": "integer"
         },
         "training_objective": {
-          "description": "The bound at the reported point on the run's own draws.",
+          "description": "The bound at the reported point on the run's own draws; absent for a frozen read, which\nevaluates none.",
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [
@@ -23180,7 +23863,6 @@
         "gradient_route",
         "model",
         "divergence",
-        "training_objective",
         "converged",
         "stop",
         "finite_accepted_point",
