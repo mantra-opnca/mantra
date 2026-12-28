@@ -14,14 +14,14 @@ Computed at `bf626eafb2`.
 
 | Check | Margin | Found | Met |
 |---|---:|---:|---|
-| Largest prediction difference, residual SDs, below | 0.1 | 0.0029 | yes |
+| Largest prediction difference, residual SDs, below | 0.1 | 0.00293 | yes |
 | Lowest coverage of the 90% intervals, at least | 0.85 | field 91.7%, auc 87.5%, trough 87.5% | yes |
 | Log density per record against no correction, nothing omitted, at least | -0.01 | -0.005 (-0.013 to +0.004) | yes |
 | Share of data sets flagged: sparse above, rich not above | 0.5 | sparse 100.0%, rich 0.0% | yes |
 | Gain per record over no correction under a saturable truth, interval above | 0 | +0.122 (+0.117 to +0.126) | yes |
 | Evaluations saved by natural steps, at least | 0.2 | 94.6% | yes |
 
-The process against the spline, log density per held-out record: saturable elimination +0.046 (+0.007 to +0.086); steep drop, outside the basis +0.344 (+0.015 to +0.673). A claim for the kernel itself is supported.
+The process against the spline, log density per held-out record: saturable elimination +0.046 (+0.007 to +0.086); steep drop, outside the basis +0.344 (+0.015 to +0.673). By the rule a claim for the kernel itself is supported.
 
 ## Figures
 

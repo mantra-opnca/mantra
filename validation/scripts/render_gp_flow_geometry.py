@@ -57,7 +57,7 @@ def value_of(name, check):
         return gain(v)
     if name == "identifiability":
         return f"sparse {pct(v['sparse'])}, rich {pct(v['saturable'])}"
-    return pct(v) if name == "natural_saving" else n(v, 2)
+    return pct(v) if name == "natural_saving" else n(v, 3)
 
 
 def decision(report):
@@ -67,8 +67,8 @@ def decision(report):
     return "\n\n".join([
         f"**Decision by the protocol's rule: {'go' if d['decision'] == 'go' else 'no-go'}.**",
         table(["Check", "Margin", "Found", "Met"], [LEFT, RIGHT, RIGHT, LEFT], rows),
-        f"The process against the spline, log density per held-out record: {specific}. A claim for the kernel itself "
-        f"is {'supported' if d['process_specific']['met'] else 'not supported'}."])
+        f"The process against the spline, log density per held-out record: {specific}. By the "
+        f"rule a claim for the kernel itself is {'supported' if d['process_specific']['met'] else 'not supported'}."])
 
 
 def scenario_table(report):
@@ -164,10 +164,21 @@ def update_text(report):
 def scaling_table(report):
     rows = [[str(s["features"]), str(s["subjects"]), str(s["records"]), str(s["draws"]),
              *((n(s["seconds"], 3), str(s["evaluations"]), n(s["seconds"] / s["evaluations"], 2)) if s["status"] == "ok"
-               else (s["reason"][:60], "", ""))]
+               else ("refused", "", ""))]
             for s in sorted(report["summary"]["scaling"], key=lambda s: (s["records"], s["features"]))]
     return table(["Features", "Subjects", "Records", "Draws", "Seconds, one thread", "Evaluations", "Seconds each"],
-                 [RIGHT] * 7, rows)
+                 [RIGHT] * 7, rows) + "".join(
+        f"\n\n{s['features']} features: {s['reason']}." for s in sorted(
+            report["summary"]["scaling"], key=lambda s: s["features"]) if s["status"] != "ok")
+
+
+def tail_table(found):
+    """The post hoc second scoring beside the recorded gains."""
+    rows = [[SCENARIOS[s], " over ".join(ARMS[a] for a in pair.split(" over ")), str(g["recorded"]["n"]), gain(g["recorded"]),
+             *map(gain, g["again"]), " and ".join(f"{v:+.3f}" for v in g["median"])]
+            for s, x in found["gains"].items() for pair, g in x.items()]
+    return table(["Truth", "Pair", "Data sets", "Recorded", "Again, first draws", "Again, second draws", "Medians"],
+                 [LEFT, LEFT] + [RIGHT] * 5, rows)
 
 
 def failure_text(report):
@@ -336,7 +347,8 @@ def main():
             figures(report, layer / "assets", mode)
         target = readme_path(layer, mode)
         if mode == "full":
-            render(target, blocks(report, mode), args.check, COMMAND)
+            tail = json.loads((layer / "reports/tail_check.json").read_text())
+            render(target, blocks(report, mode) | {"tail-check": tail_table(tail)}, args.check, COMMAND)
         elif not args.check:
             target.write_bytes(smoke_page(report).encode())
         elif not target.exists() or target.read_text() != smoke_page(report):
