@@ -47,4 +47,62 @@ The cases:
 The tolerances are stated in the script before the first run (`TOLERANCES`).
 
 <!-- generated:pbpk-evidence:begin -->
+Recorded at `2c811c4405`, MANTRA under `--generic-ode-rtol 1e-10 --generic-ode-atol 1e-13`; the reference: right-hand sides assembled here from the documents, scipy Radau at rtol 1e-11 and atol 1e-14, an AUC state integrated with the system, Cmax by a bounded search on the dense solution, partitions from the published equations.
+
+| case | quantity | largest deviation | tolerance | holds |
+|---|---|---:|---:|---|
+| iv bolus | prediction | 1.5e-12 | <= 1e-06 | yes |
+| iv bolus | auc | 4.4e-08 | <= 1e-06 | yes |
+| iv bolus | cmax | 0.0e+00 | <= 1e-05 | yes |
+| iv bolus | tmax | 0.0e+00 h | <= 2e-02 h | yes |
+| iv infusion | prediction | 1.2e-12 | <= 1e-06 | yes |
+| iv infusion | auc | 5.0e-09 | <= 1e-06 | yes |
+| iv infusion | cmax | 8.5e-09 | <= 1e-05 | yes |
+| iv infusion | tmax | 1.2e-08 h | <= 2e-02 h | yes |
+| steady state | steady state | 5.8e-14 | <= 1e-06 | yes |
+| mass ledger iv | mass ledger | 2.7e-13 | <= 1e-06 | yes |
+| mass ledger iv | failed ledger rows | 0 | 0 | yes |
+| mass ledger oral | mass ledger | 5.9e-14 | <= 1e-06 | yes |
+| mass ledger oral | failed ledger rows | 0 | 0 | yes |
+| dose linearity | dose linearity | 6.1e-16 | <= 1e-09 | yes |
+| permeability limit | prediction | 2.0e-11 | <= 1e-06 | yes |
+| permeability limit | permeability limit | 6.9e-06 | <= 1e-04 | yes |
+| permeability limit | control: PS 20 L/h against the limit | 5.6e+00 | >= 1e-02 | yes |
+| no dose | zero dose | 0.0e+00 | <= 1e-12 | yes |
+| oral oral | prediction | 3.4e-09 | <= 1e-06 | yes |
+| oral oral | auc | 3.5e-09 | <= 1e-06 | yes |
+| oral oral | cmax | 3.4e-10 | <= 1e-05 | yes |
+| oral oral | tmax | 5.0e-07 h | <= 2e-02 h | yes |
+| oral intravenous | prediction | 2.2e-09 | <= 1e-06 | yes |
+| oral intravenous | auc | 3.1e-08 | <= 1e-06 | yes |
+| oral intravenous | cmax | 0.0e+00 | <= 1e-05 | yes |
+| oral intravenous | tmax | 0.0e+00 h | <= 2e-02 h | yes |
+| transit fraction absorbed | cat fraction | 7.8e-16 | <= 1e-06 | yes |
+| partitions | partitions | 1.8e-16 | <= 1e-10 | yes |
+| ivive | ivive | 0.0e+00 | <= 1e-12 | yes |
+| ddi alone | prediction | 1.7e-08 | <= 1e-06 | yes |
+| ddi alone | auc | 1.1e-08 | <= 1e-06 | yes |
+| ddi alone | cmax | 1.0e-10 | <= 1e-05 | yes |
+| ddi with inhibitor | ddi series | 1.7e-09 | <= 1e-05 | yes |
+| ddi with inhibitor | ddi ratio | 6.8e-03 | <= 2e-02 | yes |
+| threads | population ledger at [1, 4] threads | identical | identical | yes |
+| threads | trial report at [1, 4] threads | identical | identical | yes |
+
+The exposure ratios of the DDI arm (MANTRA on the 0.25 h step series; the reference coupled continuously):
+
+| ratio | mantra | reference |
+|---|---:|---:|
+| auc_ratio | 6.4304 | 6.4566 |
+| cmax_ratio | 1.9794 | 1.9930 |
+| auc_m1_ratio | 0.4263 | 0.4238 |
+
+The population: 40 candidates requested, 38 accepted, rejected {"implausible": 1, "impossible_bounds": 1}, failed {"equilibrium_failed": 0, "output_failed": 0, "solver_failed": 0}.
+
+![The intravenous demonstrator](assets/iv.svg)
+
+![Mass ledgers](assets/mass_ledger.svg)
+
+![The permeability limit](assets/permeability_limit.svg)
+
+![The drug-drug interaction](assets/ddi.svg)
 <!-- generated:pbpk-evidence:end -->
