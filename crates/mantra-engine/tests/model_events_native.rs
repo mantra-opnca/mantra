@@ -16,13 +16,16 @@ use mantra_model::{
 use mantra_types::math;
 use serde_json::{json, Value};
 
-/// A kernel under test: its name, its package, the administration of its doses and a compartment
-/// a partial reset names.
+/// A kernel under test: its name, its package, the administration of its doses, a compartment a
+/// partial reset names, and whether composition's lowering writes it as a `generic_ode` (the
+/// zero-order clamp has no smooth right-hand side, so that kernel is held to the written-out
+/// derivatives and to itself alone).
 struct Kind {
     name: &'static str,
     package: &'static [u8],
     administration: &'static str,
     partial_reset: &'static str,
+    lowers: bool,
 }
 
 const KINDS: &[Kind] = &[
@@ -31,12 +34,14 @@ const KINDS: &[Kind] = &[
         package: include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
         administration: "extravascular",
         partial_reset: "depot",
+        lowers: true,
     },
     Kind {
         name: "one_compartment_linear (iv, initial state)",
         package: include_bytes!("../../../fixtures/one_compartment_iv_initial_state.model.json"),
         administration: "iv",
         partial_reset: "central",
+        lowers: true,
     },
     Kind {
         name: "one_compartment_michaelis_menten",
@@ -45,18 +50,37 @@ const KINDS: &[Kind] = &[
         ),
         administration: "iv",
         partial_reset: "central",
+        lowers: true,
+    },
+    Kind {
+        name: "one_compartment_zero_order_elimination",
+        package: include_bytes!(
+            "../../../fixtures/one_compartment_zero_order_elimination_multi_dose.model.json"
+        ),
+        administration: "iv",
+        partial_reset: "central",
+        lowers: false,
     },
     Kind {
         name: "mammillary_linear (direct)",
         package: include_bytes!("../../../fixtures/mammillary_two_compartment.model.json"),
         administration: "iv",
         partial_reset: "peripheral_1",
+        lowers: true,
     },
     Kind {
         name: "mammillary_linear (depot route)",
         package: include_bytes!("../../../fixtures/mammillary_multi_route_depot.model.json"),
         administration: "extravascular",
         partial_reset: "depot_1",
+        lowers: true,
+    },
+    Kind {
+        name: "mammillary_linear (split depots)",
+        package: include_bytes!("../../../fixtures/mammillary_multi_depot_absorption.model.json"),
+        administration: "extravascular",
+        partial_reset: "depot_2",
+        lowers: false,
     },
     Kind {
         name: "matrix_exponential (routes)",
@@ -65,8 +89,26 @@ const KINDS: &[Kind] = &[
         ),
         administration: "extravascular",
         partial_reset: "Peripheral",
+        lowers: true,
     },
 ];
+
+/// The split-depot kind with a release window on its second depot: its share of each dose enters
+/// over three hours starting half an hour after the dose arrives.
+fn released(rules: Value) -> Value {
+    let kind = &KINDS[6];
+    assert_eq!(kind.name, "mammillary_linear (split depots)");
+    let mut model = model(kind, rules);
+    model["scientific_model"]["components"][0]["dosing"]["depots"][1]["release"] = json!({
+        "duration": {"source": "literal", "value": 3.0},
+        "lag": {"source": "literal", "value": 0.5}});
+    model
+}
+
+/// The kinds the lowering writes as a `generic_ode`, which is their second oracle.
+fn lowered_kinds() -> impl Iterator<Item = &'static Kind> {
+    KINDS.iter().filter(|kind| kind.lowers)
+}
 
 fn policy() -> GenericOdeSolverPolicy {
     GenericOdeSolverPolicy {
@@ -343,7 +385,7 @@ fn compare_jets(
 /// order, and every order gives one value.
 #[test]
 fn a_native_kernel_equals_the_generic_ode_with_the_same_rules_as_the_instants_move() {
-    for kind in KINDS {
+    for kind in lowered_kinds() {
         let plan = native(kind, rules(kind, moving()));
         let ode = as_generic_ode(&plan);
         let subject = &population(vec![supplied(kind)]).subjects[0];
@@ -603,7 +645,11 @@ fn a_native_kernel_refuses_what_the_generic_ode_refuses() {
             (json!([one("a", 5.5), one("b", 5.5)]), "share priority"),
         ] {
             let plan = native(kind, rules);
-            for plan in [&as_generic_ode(&plan), &plan] {
+            let mut routes = vec![plan.clone()];
+            if kind.lowers {
+                routes.push(as_generic_ode(&plan));
+            }
+            for plan in &routes {
                 let error = simulate_subject(plan, subject, &eta(plan), policy()).unwrap_err();
                 assert!(error.to_string().contains(why), "{}: {error}", kind.name);
             }
@@ -690,24 +736,31 @@ fn derived_metrics_refuse_a_plan_with_rules_on_either_kernel() {
     run(&compile(&model(kind, json!([])))).expect("the same request without rules");
 }
 
-/// The population objective is the integrator's, and is bitwise the same at any thread count.
+/// The population objective is the integrator's, and is bitwise the same at any thread count (a
+/// kernel the lowering does not write is held to thread invariance alone).
 #[test]
 fn the_population_objective_is_the_lowered_one_and_thread_invariant() {
-    for kind in KINDS {
-        let plan = native(kind, rules(kind, moving()));
-        let ode = as_generic_ode(&plan);
-        // Each subject's records are the integrator's predictions at effects of its own, moved by
+    for kind in KINDS.iter().chain([&TRANSIT, &TRANSIT_ROUTES]) {
+        let transit = kind.name.starts_with("transit");
+        let plan = if transit {
+            native_transit(kind, transit_rules(kind, moving()))
+        } else {
+            native(kind, rules(kind, moving()))
+        };
+        let ode = kind.lowers.then(|| as_generic_ode(&plan));
+        let reference = ode.as_ref().unwrap_or(&plan);
+        // Each subject's records are the reference's predictions at effects of its own, moved by
         // three percent either way.
         let subjects = (0..9)
             .map(|index| {
                 let mut rows = supplied(kind);
-                let eta: Vec<f64> = eta(&ode)
+                let eta: Vec<f64> = eta(reference)
                     .iter()
                     .enumerate()
                     .map(|(k, e)| 0.3 * e * f64::from((index + k as i32) % 3 - 1))
                     .collect();
                 let subject = &population(vec![rows.clone()]).subjects[0];
-                let predicted = simulate_subject(&ode, subject, &eta, policy()).unwrap();
+                let predicted = simulate_subject(reference, subject, &eta, policy()).unwrap();
                 let observed = rows.iter_mut().filter(|row| row["kind"] == "observation");
                 for (k, (row, at)) in observed.zip(&predicted).enumerate() {
                     let sign = if (k + index as usize).is_multiple_of(2) {
@@ -740,7 +793,1048 @@ fn the_population_objective_is_the_lowered_one_and_thread_invariant() {
                 kind.name
             );
         }
-        let (got, want) = (one.objective.unwrap(), run(&ode, 4).objective.unwrap());
-        close(got, want, want.abs(), 1e-7, kind.name);
+        if let Some(ode) = &ode {
+            let (got, want) = (one.objective.unwrap(), run(ode, 4).objective.unwrap());
+            close(got, want, want.abs(), 1e-7, kind.name);
+        }
     }
+}
+
+/// A generated dose's share of a depot with a release enters over the window as a supplied dose's
+/// does: at a literal delay the kernel without rules, given the dose as a record, is exact at every
+/// order; at a moving delay the window's edges move with the instant, and the derivatives in the
+/// delay's effect are held to central differences of the values and of the first-order
+/// derivatives. A window opened at the frozen instant has no such derivative.
+#[test]
+fn a_generated_dose_enters_a_release_window_as_a_supplied_one_does() {
+    let kind = &KINDS[6];
+    let rescue = |delay: Value| {
+        json!([{"id": "rescue", "trigger": {"kind": "state_start"},
+                "events": [event(delay, dose_action(kind, 40.0))]}])
+    };
+    let plan = compile(&released(rescue(literal(6.123))));
+    assert!(matches!(
+        plan.kernel,
+        CompiledComponent::MammillaryLinear(_)
+    ));
+    assert!(plan.compilation_notices().is_empty());
+    let twin = compile(&released(json!([])));
+    let mut table = supplied(kind);
+    table.push(
+        json!({"time": 6.123, "order": 0, "source_row": 100, "kind": "dose",
+                      "administration": kind.administration, "amount": 40.0}),
+    );
+    let ruled = &population(vec![supplied(kind)]).subjects[0];
+    let tabled = &population(vec![table]).subjects[0];
+    let eta = eta(&plan);
+    let jets = |p: &ExecutableModelPlan, s| {
+        simulate_subject_with_joint_higher_order_sensitivities(
+            p,
+            s,
+            &eta,
+            GradingPolicy::Dense,
+            policy(),
+        )
+        .unwrap()
+    };
+    let (got, want) = (jets(&plan, ruled), jets(&twin, tabled));
+    assert_eq!(got.len(), TIMES.len());
+    // The window is open at the 7 and 8 hour records, so the twin's values there hold its edges.
+    for (got, want) in got.iter().zip(&want) {
+        compare_jets(&got.dual, &want.dual, 1e-12, kind, want.prediction.time);
+    }
+
+    let plan = compile(&released(rescue(moving())));
+    assert!(matches!(
+        plan.kernel,
+        CompiledComponent::MammillaryLinear(_)
+    ));
+    let higher = jets(&plan, ruled);
+    let e = eta.len() - 1;
+    let fixed = higher[0].dual.d1.len() - eta.len();
+    let at = |eta: &[f64]| simulate_subject(&plan, ruled, eta, policy()).unwrap();
+    let first_at =
+        |eta: &[f64]| simulate_subject_with_sensitivities(&plan, ruled, eta, policy()).unwrap();
+    let h = 1e-5;
+    let (mut up, mut down) = (eta.clone(), eta.clone());
+    up[e] += h;
+    down[e] -= h;
+    let (values, up_values, down_values) = (at(&eta), at(&up), at(&down));
+    let (first, up_first, down_first) = (first_at(&eta), first_at(&up), first_at(&down));
+    let mut moved = 0;
+    for (row, jet) in higher.iter().enumerate() {
+        let t = jet.prediction.time;
+        let value = values[row].prediction;
+        close(
+            jet.dual.value,
+            value,
+            value.abs(),
+            1e-12,
+            &format!("value at {t}"),
+        );
+        let difference = (up_values[row].prediction - down_values[row].prediction) / (2.0 * h);
+        let d1 = jet.dual.d1[fixed + e];
+        close(
+            d1,
+            difference,
+            d1.abs(),
+            1e-6,
+            &format!("timing derivative at {t}"),
+        );
+        close(
+            first[row].eta_derivatives[e],
+            d1,
+            d1.abs(),
+            1e-12,
+            &format!("first-order carrier at {t}"),
+        );
+        let second =
+            (up_first[row].eta_derivatives[e] - down_first[row].eta_derivatives[e]) / (2.0 * h);
+        let d2 = jet.dual.d2[fixed + e][fixed + e];
+        close(
+            d2,
+            second,
+            d2.abs(),
+            1e-5,
+            &format!("second timing derivative at {t}"),
+        );
+        if d1.abs() > 1e-3 {
+            moved += 1;
+        }
+    }
+    assert!(moved >= 3, "{moved} records move with the instant");
+}
+
+/// A generated reset during a release window has no declared meaning, as a supplied one has not
+/// (issue #171): refused by name where the kernel reaches it.
+#[test]
+fn a_generated_reset_during_a_release_window_is_refused_by_name() {
+    let kind = &KINDS[6];
+    let plan = compile(&released(json!([
+        {"id": "start", "trigger": {"kind": "state_start"},
+         "events": [event(literal(6.123), dose_action(kind, 40.0))]},
+        {"id": "reset", "trigger": {"kind": "event", "rule": "start", "ordinal": 0},
+         "events": [event(literal(1.5), json!({"kind": "reset", "compartments": "all"}))]}
+    ])));
+    assert!(matches!(
+        plan.kernel,
+        CompiledComponent::MammillaryLinear(_)
+    ));
+    let subject = &population(vec![supplied(kind)]).subjects[0];
+    let error = simulate_subject(&plan, subject, &eta(&plan), policy())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("release window"), "{error}");
+    assert!(error.contains("generated reset"), "{error}");
+}
+
+/// Zero-order elimination empties the compartment before a rescue dose `D` at `tau = TRES exp(e_T)`
+/// lands on it, so until the dose is gone `C(t) = (D - K0 (t - tau)) / V` with `K0 = K exp(e_K)`:
+/// every derivative with at least one `e_T` is `K0 tau / V`, every pure `e_K` one is
+/// `-K0 (t - tau) / V`, and past the clamp every derivative is exactly zero. The written-out jet
+/// to the fourth order; a dose applied at the frozen instant has no `e_T` derivative, and a clamp
+/// carried as a value alone leaves `-K0 (t - tau) / V` past the depletion.
+#[test]
+fn the_zero_order_timing_derivatives_are_the_written_out_ones() {
+    let kind = &KINDS[3];
+    assert_eq!(kind.name, "one_compartment_zero_order_elimination");
+    let rules = json!([{"id": "rescue", "trigger": {"kind": "state_start"},
+                        "events": [event(moving(), dose_action(kind, 40.0))]}]);
+    let plan = native(kind, rules);
+    let subject = &population(vec![supplied(kind)]).subjects[0];
+    let eta = eta(&plan);
+    assert_eq!(eta.len(), 2);
+    let typical = |id: &str| {
+        let parameters = &plan.model.parameters;
+        parameters.iter().find(|p| p.id.0 == id).unwrap().value
+    };
+    let volume = typical("V");
+    let k0 = typical("K0") * math::exp(eta[0]);
+    let tau = typical("TRES") * math::exp(eta[1]);
+    // The first dose is gone before the rescue lands, and the rescue before the second dose.
+    assert!(100.0 / k0 < tau && tau + 40.0 / k0 < 12.0);
+    let rows = simulate_subject_with_joint_higher_order_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GradingPolicy::Dense,
+        policy(),
+    )
+    .unwrap();
+    let n = rows[0].dual.d1.len();
+    let (ek, et) = (n - 2, n - 1);
+    let mut in_window = 0;
+    let mut past_clamp = 0;
+    for row in rows {
+        let t = row.prediction.time;
+        let jet = &row.dual;
+        let indices = |a: usize, b: usize, c: usize, d: usize| {
+            [
+                jet.d1[a],
+                jet.d2[a][b],
+                jet.d3[[a, b, c]],
+                jet.d4[[a, b, c, d]],
+            ]
+        };
+        if t > tau && t < tau + 40.0 / k0 {
+            in_window += 1;
+            let timing = k0 * tau / volume;
+            let rate = -k0 * (t - tau) / volume;
+            close(
+                jet.value,
+                (40.0 - k0 * (t - tau)) / volume,
+                1.0,
+                1e-12,
+                "value",
+            );
+            // Pure `e_K` derivatives of each order, then every mixed one with an `e_T`.
+            for (order, got) in indices(ek, ek, ek, ek).into_iter().enumerate() {
+                close(
+                    got,
+                    rate,
+                    rate.abs(),
+                    1e-12,
+                    &format!("e_K order {order} at {t}"),
+                );
+            }
+            for (order, got) in indices(et, et, et, et).into_iter().enumerate() {
+                close(
+                    got,
+                    timing,
+                    timing.abs(),
+                    1e-12,
+                    &format!("e_T order {order} at {t}"),
+                );
+            }
+            for (what, got) in [
+                ("d2 K T", jet.d2[ek][et]),
+                ("d3 K K T", jet.d3[[ek, ek, et]]),
+                ("d3 K T T", jet.d3[[ek, et, et]]),
+                ("d4 K K K T", jet.d4[[ek, ek, ek, et]]),
+                ("d4 K K T T", jet.d4[[ek, ek, et, et]]),
+                ("d4 K T T T", jet.d4[[ek, et, et, et]]),
+            ] {
+                close(got, timing, timing.abs(), 1e-12, &format!("{what} at {t}"));
+            }
+        } else if t > tau + 40.0 / k0 && t < 12.0 {
+            past_clamp += 1;
+            assert_eq!(jet.value, 0.0, "at {t}");
+            assert_eq!(indices(ek, ek, ek, ek), [0.0; 4], "at {t}");
+            assert_eq!(indices(et, et, et, et), [0.0; 4], "at {t}");
+            assert_eq!(jet.d2[ek][et], 0.0, "at {t}");
+        } else if t > 12.0 {
+            // The second supplied dose's response does not depend on the rescue's instant.
+            assert_eq!(indices(et, et, et, et), [0.0; 4], "at {t}");
+        }
+    }
+    assert!(
+        in_window >= 1 && past_clamp >= 2,
+        "{in_window} {past_clamp}"
+    );
+}
+
+/// The transit kernel with a fixed integer stage count, outside [`KINDS`] because its
+/// absorption state is reset whole or not at all, so the shared rules' partial reset is refused.
+const TRANSIT: Kind = Kind {
+    name: "transit_absorption_linear (three stages)",
+    package: include_bytes!("../../../fixtures/one_compartment_transit_fixed_n.model.json"),
+    administration: "extravascular",
+    partial_reset: "central",
+    lowers: false,
+};
+
+/// The same kernel with a peripheral, two stages and a declared intravenous route (the fixture's
+/// fitted shape replaced by an integer in [`transit_model`]).
+const TRANSIT_ROUTES: Kind = Kind {
+    name: "transit_absorption_linear (two stages, a peripheral, routes)",
+    package: include_bytes!(
+        "../../../fixtures/two_compartment_transit_savic_multi_route.model.json"
+    ),
+    administration: "extravascular",
+    partial_reset: "central",
+    lowers: false,
+};
+
+fn transit_model(kind: &Kind, rules: Value) -> Value {
+    let mut package: Value = serde_json::from_slice(kind.package).unwrap();
+    let science = &mut package["scientific_model"];
+    if science["components"][0]["absorption"]["n"].is_string() {
+        science["components"][0]["absorption"]["n"] = json!(2.0);
+        for (list, gone) in [("parameters", "NN"), ("individual_parameters", "NN_i")] {
+            let entries = science[list].as_array_mut().unwrap();
+            entries.retain(|entry| entry["id"] != gone);
+        }
+        let block = &mut science["random_effects"][0];
+        assert_eq!(
+            block["effects"].as_array_mut().unwrap().pop(),
+            Some(json!("ETA_NN"))
+        );
+        let rows = block["covariance"].as_array_mut().unwrap();
+        rows.pop();
+        for row in rows {
+            row.as_array_mut().unwrap().pop();
+        }
+    }
+    let bytes = serde_json::to_vec(&package).unwrap();
+    let kind = Kind {
+        package: Box::leak(bytes.into_boxed_slice()),
+        ..*kind
+    };
+    model(&kind, rules)
+}
+
+/// Every native trigger, both dose routes where the kernel has them, and a full reset with a dose
+/// at its instant. `first` is the first rule's delay.
+fn transit_rules(kind: &Kind, first: Value) -> Value {
+    let central = if kind.name == TRANSIT_ROUTES.name {
+        "iv"
+    } else {
+        "extravascular"
+    };
+    json!([
+        {"id": "start", "trigger": {"kind": "state_start"}, "events": [
+            event(first.clone(), dose_action(kind, 40.0)),
+            event(first, dose_action(kind, 15.0)),
+            event(literal(9.7), json!({"kind": "breakpoint"}))]},
+        {"id": "each",
+         "trigger": {"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+                     "select": "each"},
+         "events": [event(literal(2.75), json!({"kind": "dose", "administration": central,
+                                                "amount": literal(12.5)}))]},
+        {"id": "full", "trigger": {"kind": "event", "rule": "start", "ordinal": 1},
+         "events": [event(literal(9.0), json!({"kind": "reset", "compartments": "all"})),
+                    event(literal(9.0), dose_action(kind, 30.0))]}
+    ])
+}
+
+fn native_transit(kind: &Kind, rules: Value) -> ExecutableModelPlan {
+    let plan = compile(&transit_model(kind, rules));
+    assert!(matches!(
+        plan.kernel,
+        CompiledComponent::TransitAbsorptionLinear(_)
+    ));
+    assert!(plan.compilation_notices().is_empty());
+    plan
+}
+
+/// The model's stages, central and peripheral compartments written out as a `generic_ode`.
+fn transit_stage_chain(kind: &Kind, rules: Value) -> ExecutableModelPlan {
+    let mut model = transit_model(kind, rules);
+    let component = model["scientific_model"]["components"][0].clone();
+    let stages = component["absorption"]["n"].as_f64().unwrap() as usize;
+    let state = |id: &str| json!({"op": "state", "id": id});
+    let individual = |id: &Value| json!({"op": "individual", "id": id});
+    let times = |a: Value, b: Value| json!({"op": "multiply", "args": [a, b]});
+    let over = |a: Value, b: Value| json!({"op": "divide", "numerator": a, "denominator": b});
+    let minus = |a: Value| json!({"op": "negate", "arg": a});
+    let volume = individual(&component["central_volume"]);
+    let ktr = individual(&component["absorption"]["rate"]);
+    let mut compartments: Vec<String> = (1..=stages).map(|s| format!("Gut{s}")).collect();
+    let mut derivatives: Vec<Value> = (1..=stages)
+        .map(|s| {
+            let out = minus(state(&format!("Gut{s}")));
+            let net = if s == 1 {
+                out
+            } else {
+                json!({"op": "add", "args": [state(&format!("Gut{}", s - 1)), out]})
+            };
+            times(ktr.clone(), net)
+        })
+        .collect();
+    let leaving = |q: &Value| minus(times(over(individual(q), volume.clone()), state("Central")));
+    let mut central = vec![
+        times(ktr.clone(), state(&format!("Gut{stages}"))),
+        leaving(&component["central_clearance"]),
+    ];
+    let mut outer = Vec::new();
+    for (index, peripheral) in component["peripherals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        let name = format!("Tissue{index}");
+        let back = times(
+            over(
+                individual(&peripheral["clearance"]),
+                individual(&peripheral["volume"]),
+            ),
+            state(&name),
+        );
+        let away = leaving(&peripheral["clearance"]);
+        outer.push((
+            name,
+            json!({"op": "add", "args": [minus(away.clone()), minus(back.clone())]}),
+        ));
+        central.extend([away, back]);
+    }
+    compartments.push("Central".into());
+    derivatives.push(json!({"op": "add", "args": central}));
+    for (name, derivative) in outer {
+        compartments.push(name);
+        derivatives.push(derivative);
+    }
+    let science = &mut model["scientific_model"];
+    science["components"] = json!([{
+        "kind": "generic_ode", "id": "PK", "compartments": compartments,
+        "derivatives": derivatives,
+        "dosing": {"mode": "routes", "iv": {"compartment": "Central"},
+                   "extravascular": {"kind": "direct", "compartment": "Gut1"}}}]);
+    science["interface"] = json!({"outputs": [
+        {"id": "CONC", "expression": over(state("Central"), volume.clone())}]});
+    science["endpoints"][0]["prediction"] = json!({"output": {"id": "CONC"}});
+    let plan = compile(&model);
+    assert!(matches!(plan.kernel, CompiledComponent::GenericOde(_)));
+    plan
+}
+
+/// With literal delays the ordinary kernel, a convolution over its dose history with no stage
+/// state, is exact given the events as records: the stage chain must agree at every order.
+#[test]
+fn a_transit_kernel_equals_itself_given_the_events_as_records() {
+    for kind in [&TRANSIT, &TRANSIT_ROUTES] {
+        let plan = native_transit(kind, transit_rules(kind, literal(6.123)));
+        let twin = native_transit(kind, json!([]));
+        let t = 6.123;
+        let dose = |time: f64, amount: f64, order: i64, administration: &str| {
+            json!({"time": time, "order": order, "kind": "dose",
+                   "administration": administration, "amount": amount})
+        };
+        let own = kind.administration;
+        let central = if kind.name == TRANSIT_ROUTES.name {
+            "iv"
+        } else {
+            own
+        };
+        let mut table = vec![
+            dose(t, 40.0, 0, own),
+            dose(t, 15.0, 1, own),
+            dose(2.75, 12.5, 0, central),
+            dose(12.0 + 2.75, 12.5, 0, central),
+            json!({"time": t + 9.0, "order": 0, "kind": "reset", "compartments": []}),
+            dose(t + 9.0, 30.0, 1, own),
+        ];
+        for (row, record) in table.iter_mut().enumerate() {
+            record["source_row"] = json!(100 + row);
+        }
+        let ruled = &population(vec![supplied(kind)]).subjects[0];
+        table.extend(supplied(kind));
+        let tabled = &population(vec![table]).subjects[0];
+        let eta = eta(&plan);
+        let jets = |p: &ExecutableModelPlan, s| {
+            simulate_subject_with_joint_higher_order_sensitivities(
+                p,
+                s,
+                &eta,
+                GradingPolicy::Dense,
+                policy(),
+            )
+            .unwrap()
+        };
+        let (got, want) = (jets(&plan, ruled), jets(&twin, tabled));
+        assert_eq!(got.len(), TIMES.len());
+        assert_eq!(want.len(), TIMES.len());
+        for (got, want) in got.iter().zip(&want) {
+            assert_eq!(got.prediction.time, want.prediction.time);
+            compare_jets(&got.dual, &want.dual, 1e-10, kind, want.prediction.time);
+        }
+    }
+}
+
+/// With a moving delay, doses still in the chain, the reset and the dose at it all move: the
+/// written-out stage chain on the integrator, with the same rules, is the reference at every
+/// order, and every lower-order pass gives the jet's own numbers.
+#[test]
+fn a_transit_kernel_equals_its_written_out_stage_chain_as_the_instants_move() {
+    for kind in [&TRANSIT, &TRANSIT_ROUTES] {
+        let plan = native_transit(kind, transit_rules(kind, moving()));
+        let ode = transit_stage_chain(kind, transit_rules(kind, moving()));
+        let subject = &population(vec![supplied(kind)]).subjects[0];
+        let eta = eta(&plan);
+        let run = |p: &ExecutableModelPlan| {
+            simulate_subject_with_joint_higher_order_sensitivities(
+                p,
+                subject,
+                &eta,
+                GradingPolicy::Dense,
+                policy(),
+            )
+            .unwrap()
+        };
+        let (got, want) = (run(&plan), run(&ode));
+        assert_eq!(got.len(), TIMES.len());
+        let last = got[0].dual.d1.len() - 1;
+        let moved = got.iter().filter(|r| r.dual.d1[last].abs() > 1e-3).count();
+        assert!(moved >= 3, "{moved} records move with the instants");
+        for (got, want) in got.iter().zip(&want) {
+            compare_jets(&got.dual, &want.dual, 1e-8, kind, want.prediction.time);
+        }
+        let values = simulate_subject(&plan, subject, &eta, policy()).unwrap();
+        let first = simulate_subject_with_sensitivities(&plan, subject, &eta, policy()).unwrap();
+        let second =
+            simulate_subject_with_joint_second_order_sensitivities(&plan, subject, &eta, policy())
+                .unwrap();
+        let n = got[0].dual.d1.len();
+        let fixed = n - eta.len();
+        for (row, jet) in got.iter().enumerate() {
+            let dual = &jet.dual;
+            let near = |x: f64, y: f64| {
+                let what = format!("{} at {}", kind.name, jet.prediction.time);
+                close(x, y, y.abs(), 1e-11, &what);
+            };
+            near(values[row].prediction, dual.value);
+            for k in 0..eta.len() {
+                near(first[row].eta_derivatives[k], dual.d1[fixed + k]);
+            }
+            for a in 0..n {
+                near(second[row].gradient[a], dual.d1[a]);
+                for b in 0..n {
+                    near(second[row].hessian[a][b], dual.d2[a][b]);
+                }
+            }
+        }
+    }
+}
+
+/// A reset of the central compartment alone would leave the stages' doses undefined on the
+/// ordinary kernel, so it is refused when the model compiles; a fitted shape has no stages and
+/// stays refused by the lowering's own words.
+#[test]
+fn a_transit_kernel_refuses_a_partial_reset_and_a_fitted_shape_by_name() {
+    let refused = |model: &Value| {
+        load_model_package(&serde_json::to_vec(model).unwrap())
+            .and_then(|loaded| loaded.package.compile())
+            .unwrap_err()
+            .to_string()
+    };
+    let partial = json!([{"id": "r", "trigger": {"kind": "state_start"}, "events": [
+        event(literal(5.5), json!({"kind": "reset", "compartments": ["central"]}))]}]);
+    let error = refused(&transit_model(&TRANSIT, partial));
+    assert!(error.contains("cannot be partially reset"), "{error}");
+    assert!(error.contains("rule r"), "{error}");
+    let rule = transit_rules(&TRANSIT, literal(6.123));
+    for shape in [json!(2.5), json!(17.0)] {
+        let mut other = transit_model(&TRANSIT, rule.clone());
+        other["scientific_model"]["components"][0]["absorption"]["n"] = shape;
+        let error = refused(&other);
+        assert!(error.contains("transit dosing"), "{error}");
+    }
+    let mut fitted: Value = serde_json::from_slice(TRANSIT_ROUTES.package).unwrap();
+    fitted["scientific_model"]["model_events"] = rule;
+    let error = refused(&fitted);
+    assert!(error.contains("transit dosing"), "{error}");
+}
+
+/// How the effects of an occasion reach a [`switched`] model: an `iov_lumped` declaration's copies,
+/// or an occasion-level block (which the closed forms leave to the `generic_ode`'s occasion loop).
+#[derive(Clone, Copy, PartialEq)]
+enum Switch {
+    Lumped,
+    Block,
+}
+
+/// The effects `[ETA_T, K_A_1, K_T_1, K_A_2, K_T_2]` the lumped tests run at.
+const SWITCHED: [f64; 5] = [0.05, 0.11, 0.04, -0.09, -0.06];
+
+/// The kind's model with two occasion effects under one rule on the series `OCC`: `K_A` on its
+/// first individual parameter (and on the declared starting amount, where it has one), `K_T` on the
+/// rule delay `TRES_i` and on a dose amount `AMT_i = 30 exp(K_T)`.
+fn switched(kind: &Kind, rules: Value, switch: Switch) -> Value {
+    let mut model = if kind.name.starts_with("transit") {
+        transit_model(kind, rules)
+    } else {
+        model(kind, rules)
+    };
+    let science = &mut model["scientific_model"];
+    science["parameters"].as_array_mut().unwrap().push(
+        json!({"id": "RESCUE", "value": 30.0, "unit": {"symbol": "mg"},
+               "domain": "positive", "role": "structural"}),
+    );
+    let individuals = science["individual_parameters"].as_array_mut().unwrap();
+    individuals.push(json!({"id": "AMT_i", "unit": {"symbol": "mg"},
+                            "expression": {"op": "fixed", "id": "RESCUE"}}));
+    let copies = |effect: &str| {
+        let read = |id: String| json!({"op": "random_effect", "id": id});
+        let sum = match switch {
+            Switch::Lumped => json!({"op": "add", "args": [
+                read(format!("{effect}_1")), read(format!("{effect}_2"))]}),
+            Switch::Block => read(effect.to_owned()),
+        };
+        json!({"op": "exp", "arg": sum})
+    };
+    let first = individuals[0]["id"].clone();
+    for individual in individuals.iter_mut() {
+        let effect = match individual["id"].as_str().unwrap() {
+            id if id == first || id == "A0_i" => "K_A",
+            "TRES_i" | "AMT_i" => "K_T",
+            _ => continue,
+        };
+        individual["expression"] = json!({"op": "multiply", "args": [
+            individual["expression"], copies(effect)]});
+    }
+    let rule = json!({"trigger": {"kind": "series_occurrence", "series": "OCC"},
+                      "sharing": {"mode": "independent"},
+                      "before_first_boundary": "reject"});
+    let blocks = science["random_effects"].as_array_mut().unwrap();
+    match switch {
+        Switch::Block => blocks.push(json!({"id": "IOV", "effects": ["K_A", "K_T"],
+            "covariance": [[0.04, 0.0], [0.0, 0.01]],
+            "level": {"occasion": rule}})),
+        Switch::Lumped => {
+            let block = &mut blocks[0];
+            let effects = ["K_A_1", "K_T_1", "K_A_2", "K_T_2"];
+            block["effects"]
+                .as_array_mut()
+                .unwrap()
+                .extend(effects.iter().map(|id| json!(id)));
+            let rows = block["covariance"].as_array_mut().unwrap();
+            let width = rows.len();
+            for row in rows.iter_mut() {
+                row.as_array_mut()
+                    .unwrap()
+                    .extend([0.0; 4].map(|v| json!(v)));
+            }
+            for (k, variance) in [0.04, 0.01, 0.04, 0.01].into_iter().enumerate() {
+                let mut row = vec![0.0; width + 4];
+                row[width + k] = variance;
+                rows.push(json!(row));
+            }
+            block["same"] = json!([{"source": ["K_A_1", "K_T_1"],
+                                    "replicas": [["K_A_2", "K_T_2"]]}]);
+            science["iov_lumped"] = json!([
+                {"id": "A_BY_OCC", "parameter": first, "rule": rule, "max_groups": 2,
+                 "group_etas": ["K_A_1", "K_A_2"]},
+                {"id": "T_BY_OCC", "parameter": "TRES_i", "rule": rule, "max_groups": 2,
+                 "group_etas": ["K_T_1", "K_T_2"]}]);
+        }
+    }
+    model
+}
+
+/// Rules whose chains cross the occasion boundary at 12 h. With `T1 = 6.70` and `T2 = 6.06` the
+/// delay in each occasion: a dose at 2.75; two doses at `T1`, one rooted at the state start and
+/// one at the first supplied dose; a reset at 6.85; at `2 T1 = 13.40`, in the second occasion, a
+/// full reset and a dose timed and sized by the first one's effects; and a dose at `12 + T2`.
+fn switched_rules(kind: &Kind) -> Value {
+    let rescue = json!({"kind": "dose", "administration": kind.administration,
+                        "amount": {"source": "individual", "id": "AMT_i"}});
+    let named = if kind.name.starts_with("transit") {
+        json!("all")
+    } else {
+        json!([kind.partial_reset])
+    };
+    json!([
+        {"id": "start", "trigger": {"kind": "state_start"}, "events": [
+            event(literal(2.75), dose_action(kind, 20.0)), event(moving(), rescue.clone())]},
+        {"id": "each", "priority": 1,
+         "trigger": {"kind": "record", "anchor": {"kind": "dose", "basis": "record"},
+                     "select": "each"},
+         "events": [event(moving(), rescue.clone())]},
+        {"id": "some", "trigger": {"kind": "event", "rule": "start", "ordinal": 0},
+         "events": [event(literal(4.1), json!({"kind": "reset", "compartments": named}))]},
+        {"id": "full", "priority": 2, "trigger": {"kind": "event", "rule": "each", "ordinal": 0},
+         "events": [event(moving(), json!({"kind": "reset", "compartments": "all"})),
+                    event(moving(), rescue)]}
+    ])
+}
+
+fn delay_in(occasion: usize) -> f64 {
+    6.123 * math::exp(SWITCHED[0] + SWITCHED[2 * occasion])
+}
+
+fn rescue_in(occasion: usize) -> f64 {
+    30.0 * math::exp(SWITCHED[2 * occasion])
+}
+
+/// The supplied records with `OCC` recorded at each dose, and `extra`.
+fn switched_subject(kind: &Kind, extra: Vec<Value>) -> mantra_data::SubjectEvents {
+    let mut records = supplied(kind);
+    for (row, time) in [0.0, 12.0].into_iter().enumerate() {
+        records.push(json!({"time": time, "order": -1, "source_row": 800 + row,
+                            "kind": "series_event", "series": "OCC", "value": row as f64 + 1.0}));
+    }
+    records.extend(extra);
+    switched_population(vec![records]).subjects[0].clone()
+}
+
+fn switched_population(subjects: Vec<Vec<Value>>) -> SegmentedPopulation {
+    let mut records = Vec::new();
+    for (index, rows) in subjects.into_iter().enumerate() {
+        for mut row in rows {
+            row["subject"] = json!((index + 1).to_string());
+            row["source_row"] = json!(row["source_row"].as_u64().unwrap() + 1000 * index as u64);
+            records.push(row);
+        }
+    }
+    let document: CanonicalEventDocument = serde_json::from_value(json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "series": [{"id": "OCC", "value": {"type": "numeric", "unit": "1"},
+                    "missingness": {"policy": "forbidden"}}],
+        "records": records}))
+    .unwrap();
+    compile_event_document(&document).unwrap()
+}
+
+fn lumped_kinds() -> impl Iterator<Item = &'static Kind> {
+    KINDS.iter().chain([&TRANSIT, &TRANSIT_ROUTES])
+}
+
+/// The lumped plan with its rules on its own kernel, and the effects it runs at.
+fn lumped(kind: &Kind) -> (ExecutableModelPlan, Vec<f64>) {
+    let plan = compile(&switched(kind, switched_rules(kind), Switch::Lumped));
+    assert!(
+        !matches!(plan.kernel, CompiledComponent::GenericOde(_)),
+        "{}",
+        kind.name
+    );
+    assert!(plan.compilation_notices().is_empty(), "{}", kind.name);
+    let mut at = eta(&plan);
+    let tail = at.len() - SWITCHED.len();
+    at[tail..].copy_from_slice(&SWITCHED);
+    (plan, at)
+}
+
+/// Issue #332: an `iov_lumped` plan runs its rules itself. A chain reads the effects of the
+/// occasion its root is in (the reset at `2 T1` falls in the second occasion and is timed by the
+/// first), each event is applied in the occasion in force without changing it, and a reset returns
+/// to the baseline of the occasion it falls in. The kernel without rules, given the hand-written
+/// table as records, is the exact value; the occasion rule reads a series, so no such record opens
+/// an occasion.
+#[test]
+fn a_lumped_plan_equals_itself_given_the_events_as_records() {
+    for kind in lumped_kinds() {
+        let (plan, eta) = lumped(kind);
+        let twin = compile(&switched(kind, json!([]), Switch::Lumped));
+        let (t1, t2) = (delay_in(1), delay_in(2));
+        assert!(t1 < 6.85 && 2.0 * t1 > 12.0 && t1 + t2 > 12.0 && t2 < t1);
+        let dose = |time: f64, amount: f64, order: i64| {
+            json!({"time": time, "order": order, "kind": "dose",
+                   "administration": kind.administration, "amount": amount})
+        };
+        let named = if kind.name.starts_with("transit") {
+            json!([])
+        } else {
+            json!([kind.partial_reset])
+        };
+        let mut table = vec![
+            dose(2.75, 20.0, 0),
+            dose(t1, rescue_in(1), 0),
+            dose(t1, rescue_in(1), 1),
+            json!({"time": 2.75 + 4.1, "order": 0, "kind": "reset", "compartments": named}),
+            json!({"time": t1 + t1, "order": 0, "kind": "reset", "compartments": []}),
+            dose(t1 + t1, rescue_in(1), 1),
+            dose(12.0 + t2, rescue_in(2), 0),
+        ];
+        for (row, record) in table.iter_mut().enumerate() {
+            record["source_row"] = json!(100 + row);
+        }
+        let got = simulate_subject(&plan, &switched_subject(kind, vec![]), &eta, policy()).unwrap();
+        let want = simulate_subject(&twin, &switched_subject(kind, table), &eta, policy()).unwrap();
+        assert_eq!((got.len(), want.len()), (TIMES.len(), TIMES.len()));
+        for (got, want) in got.iter().zip(&want) {
+            close(
+                got.prediction,
+                want.prediction,
+                want.prediction.abs(),
+                1e-10,
+                &format!("{} at {}", kind.name, want.time),
+            );
+        }
+    }
+}
+
+/// Every derivative order of a lumped plan's rules is the difference of the order below it along
+/// the effects of the delay and of each occasion, and every pass gives one answer.
+#[test]
+fn a_lumped_plans_derivatives_are_the_differences_of_the_order_below() {
+    for kind in lumped_kinds() {
+        let (plan, eta) = lumped(kind);
+        // Read while the zero-order kernel still holds the dose at 12 + T2 (18.06 h).
+        let soon = json!({"time": 18.9, "order": 1, "source_row": 700,
+                          "kind": "observation", "value": 1.0});
+        let subject = &switched_subject(kind, vec![soon]);
+        let jets = |eta: &[f64]| {
+            simulate_subject_with_joint_higher_order_sensitivities(
+                &plan,
+                subject,
+                eta,
+                GradingPolicy::Dense,
+                policy(),
+            )
+            .unwrap()
+        };
+        let centre = jets(&eta);
+        let n = centre[0].dual.d1.len();
+        let fixed = n - eta.len();
+        let largest = |pick: &dyn Fn(&mantra_model::HigherOrderDual) -> f64| {
+            centre
+                .iter()
+                .map(|row| pick(&row.dual))
+                .fold(0.0_f64, f64::max)
+        };
+        let scale = [
+            largest(&|d| d.d1.iter().fold(0.0, |m: f64, v| m.max(v.abs()))),
+            largest(&|d| (0..n * n).fold(0.0, |m: f64, k| m.max(d.d2[k / n][k % n].abs()))),
+            largest(&|d| {
+                (0..n * n * n).fold(0.0, |m: f64, k| {
+                    m.max(d.d3[[k / n / n, k / n % n, k % n]].abs())
+                })
+            }),
+            largest(&|d| {
+                (0..n * n * n * n).fold(0.0, |m: f64, k| {
+                    m.max(d.d4[[k / n / n / n, k / n / n % n, k / n % n, k % n]].abs())
+                })
+            }),
+        ];
+        // Not vacuous: each of these effects moves some prediction.
+        for moved in eta.len() - SWITCHED.len()..eta.len() {
+            assert!(
+                centre
+                    .iter()
+                    .any(|row| row.dual.d1[fixed + moved].abs() > 1e-4),
+                "{} in {moved}",
+                kind.name
+            );
+        }
+        // One direction that moves them all, on a five-point stencil: with three transit stages an
+        // hour after a moving dose, the two-point difference is short by 1e-4 at this step.
+        let direction = [1.0, -0.7, 0.6, 0.9, -0.8];
+        let h = 1e-4;
+        let tail = eta.len() - SWITCHED.len();
+        let at = |steps: f64| {
+            let mut eta = eta.clone();
+            for (k, weight) in direction.iter().enumerate() {
+                eta[tail + k] += steps * h * weight;
+            }
+            jets(&eta)
+        };
+        let sides = [at(-2.0), at(-1.0), at(1.0), at(2.0)];
+        let along = |of: &dyn Fn(usize) -> f64| -> f64 {
+            (0..direction.len())
+                .map(|k| direction[k] * of(fixed + tail + k))
+                .sum()
+        };
+        for (row, jet) in centre.iter().enumerate() {
+            let slope = |of: &dyn Fn(&mantra_model::HigherOrderDual) -> f64| {
+                let [a, b, c, d] = [0, 1, 2, 3].map(|side| of(&sides[side][row].dual));
+                (a - 8.0 * b + 8.0 * c - d) / (12.0 * h)
+            };
+            let time = jet.prediction.time;
+            let jet = &jet.dual;
+            let check = |order: usize, got: f64, want: f64| {
+                let what = format!("{} order {order} at {time}", kind.name);
+                close(got, want, scale[order - 1], 1e-6, &what);
+            };
+            check(1, along(&|s| jet.d1[s]), slope(&|d| d.value));
+            for a in 0..n {
+                check(2, along(&|s| jet.d2[s][a]), slope(&|d| d.d1[a]));
+                for b in 0..n {
+                    check(3, along(&|s| jet.d3[[s, a, b]]), slope(&|d| d.d2[a][b]));
+                    for c in 0..n {
+                        check(
+                            4,
+                            along(&|s| jet.d4[[s, a, b, c]]),
+                            slope(&|d| d.d3[[a, b, c]]),
+                        );
+                    }
+                }
+            }
+        }
+        let values = simulate_subject(&plan, subject, &eta, policy()).unwrap();
+        let second =
+            simulate_subject_with_joint_second_order_sensitivities(&plan, subject, &eta, policy())
+                .unwrap();
+        for (row, jet) in centre.iter().enumerate() {
+            let near = |got: f64, want: f64, scale: f64| {
+                close(got, want, scale, 1e-11, &format!("{} passes", kind.name))
+            };
+            near(values[row].prediction, jet.dual.value, jet.dual.value.abs());
+            for a in 0..n {
+                near(second[row].gradient[a], jet.dual.d1[a], scale[0]);
+                for b in 0..n {
+                    near(second[row].hessian[a][b], jet.dual.d2[a][b], scale[1]);
+                }
+            }
+        }
+    }
+}
+
+/// The lumped plan is the occasion-level plan with a copy of the effects per occasion. That plan
+/// runs on the integrator's occasion loop, which applies events by its own jumps: the two score
+/// one subject alike, with the same gradient and Hessian. The kind with a declared starting amount
+/// that reads an occasion effect holds the integrator's generated reset to the baseline of the
+/// occasion it falls in; it returned to the first occasion's.
+#[test]
+fn a_lumped_plan_scores_as_the_occasion_plan_with_the_same_rules() {
+    for kind in lowered_kinds() {
+        let (plan, eta) = lumped(kind);
+        let block = compile(&switched(kind, switched_rules(kind), Switch::Block));
+        assert!(matches!(block.kernel, CompiledComponent::GenericOde(_)));
+        let subject = switched_subject(kind, vec![]);
+        let rule = block.occasion_block.as_ref().unwrap();
+        let schedule = mantra_engine::occasions::build_subject_schedule(
+            rule.observed_rule("a test").unwrap(),
+            &subject,
+        )
+        .unwrap();
+        let (want, want_gradient, want_hessian) =
+            mantra_engine::occasion_execution::occasion_aware_joint_observation_term_and_period(
+                &block,
+                &subject,
+                &schedule,
+                None,
+                &eta,
+                policy(),
+            )
+            .unwrap();
+        // Both are over `[fixed_log; residual_log; ETA_T.., K_A_1, K_T_1, K_A_2, K_T_2]`.
+        let (got, gradient, hessian) =
+            mantra_engine::observation_nll_joint_gradient_hessian(&plan, &subject, &eta, policy())
+                .unwrap();
+        close(got, want, want.abs(), 1e-7, kind.name);
+        assert_eq!(gradient.len(), want_gradient.len());
+        let largest = |row: &[f64]| row.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+        let scale = want_hessian
+            .iter()
+            .map(|row| largest(row))
+            .fold(0.0, f64::max);
+        for (a, want) in want_gradient.iter().enumerate() {
+            close(gradient[a], *want, largest(&want_gradient), 1e-6, kind.name);
+            for (b, want) in want_hessian[a].iter().enumerate() {
+                close(hessian[a][b], *want, scale, 1e-6, kind.name);
+            }
+        }
+    }
+}
+
+/// The trace lists the schedule the kernel runs: each chain under its root's occasion alone.
+#[test]
+fn a_lumped_plans_trace_reads_each_occasions_effects() {
+    let (plan, eta) = lumped(&KINDS[0]);
+    let population = SegmentedPopulation {
+        subjects: vec![switched_subject(&KINDS[0], vec![])],
+        ..switched_population(vec![supplied(&KINDS[0])])
+    };
+    let effects = [(population.subjects[0].subject.0.clone(), eta.clone())].into();
+    let trace =
+        mantra_engine::model_events::trace_population(&plan, &population, &effects).unwrap();
+    let subject = &trace.subjects[0];
+    assert_eq!(subject.status, "resolved", "{:?}", subject.refusal);
+    let (t1, t2) = (delay_in(1), delay_in(2));
+    let index = |id: &str| trace.coordinates.iter().position(|c| c == id).unwrap();
+    let find = |rule: &str, ordinal: u32, firing: u32| {
+        subject
+            .events
+            .iter()
+            .find(|e| (e.rule.as_str(), e.ordinal, e.firing) == (rule, ordinal, firing))
+            .unwrap()
+    };
+    for (event, time, amount, by_first, by_second) in [
+        (find("start", 1, 0), t1, Some(rescue_in(1)), t1, 0.0),
+        (find("each", 0, 1), 12.0 + t2, Some(rescue_in(2)), 0.0, t2),
+        (
+            find("full", 1, 0),
+            2.0 * t1,
+            Some(rescue_in(1)),
+            2.0 * t1,
+            0.0,
+        ),
+    ] {
+        close(event.time, time, time, 1e-14, "time");
+        close(
+            event.amount.unwrap(),
+            amount.unwrap(),
+            30.0,
+            1e-14,
+            "amount",
+        );
+        close(
+            event.time_gradient[index("K_T_1")],
+            by_first,
+            time,
+            1e-13,
+            "first",
+        );
+        close(
+            event.time_gradient[index("K_T_2")],
+            by_second,
+            time,
+            1e-13,
+            "second",
+        );
+    }
+}
+
+/// The marginal objective of a lumped plan with rules is the same bytes at every thread count.
+#[test]
+fn a_lumped_plans_objective_is_thread_invariant() {
+    for kind in [&KINDS[0], &KINDS[2], &KINDS[6], &TRANSIT] {
+        let (plan, eta) = lumped(kind);
+        let at = simulate_subject(&plan, &switched_subject(kind, vec![]), &eta, policy()).unwrap();
+        let subjects = (0..7)
+            .map(|index| {
+                let mut rows = supplied(kind);
+                let observed = rows.iter_mut().filter(|row| row["kind"] == "observation");
+                for (k, (row, at)) in observed.zip(&at).enumerate() {
+                    let sign = if (k + index) % 2 == 0 { 1.0 } else { -1.0 };
+                    row["value"] = json!(at.prediction * (1.0 + 0.03 * sign));
+                }
+                for (row, time) in [0.0, 12.0].into_iter().enumerate() {
+                    rows.push(json!({"time": time, "order": -1, "source_row": 800 + row,
+                        "kind": "series_event", "series": "OCC", "value": row as f64 + 1.0}));
+                }
+                rows
+            })
+            .collect();
+        let population = switched_population(subjects);
+        let run = |threads: usize| {
+            let runtime = RuntimePolicy {
+                num_threads: Some(threads),
+                ..RuntimePolicy::default()
+            };
+            let result = mantra_engine::evaluate_population(&plan, &population, &runtime).unwrap();
+            assert_eq!(result.failed_subjects, 0, "{}", kind.name);
+            serde_json::to_string(&result).unwrap()
+        };
+        let one = run(1);
+        for threads in [2, 8] {
+            assert_eq!(one, run(threads), "{} at {threads} threads", kind.name);
+        }
+    }
+}
+
+/// A rule that needs the integrator's trajectory, and a `generic_ode`, have no lumped loop.
+#[test]
+fn a_lumped_plan_the_kernel_cannot_run_is_refused_by_name() {
+    let refusal = |model: &Value| {
+        load_model_package(&serde_json::to_vec(model).unwrap())
+            .and_then(|loaded| loaded.package.compile())
+            .unwrap_err()
+            .to_string()
+    };
+    let kind = &KINDS[0];
+    let mut guarded = switched_rules(kind);
+    guarded[0]["guard"] = json!({"any": [{"all": [{"cmp": "gt",
+        "lhs": {"op": "assessed", "endpoint": "DV"},
+        "rhs": {"op": "constant", "value": 0.5}}]}]});
+    let refused = refusal(&switched(kind, guarded, Switch::Lumped));
+    assert!(refused.contains("`iov_lumped`"), "{refused}");
+    let plan = compile(&switched(kind, switched_rules(kind), Switch::Lumped));
+    let refused = mantra_model::composition::lower::lower_model(&plan.model)
+        .and_then(|(lowered, _)| {
+            compile_result(&json!({
+                "schema_version": "mantra.model-package/v1alpha5",
+                "scientific_model": lowered, "data_bindings": [],
+                "capability_requirements": [], "extensions": {}}))
+        })
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("iov_lumped"), "{refused}");
+}
+
+fn compile_result(model: &Value) -> mantra_types::Result<ExecutableModelPlan> {
+    load_model_package(&serde_json::to_vec(model).unwrap())?
+        .package
+        .compile()
 }

@@ -501,7 +501,11 @@ pub(crate) fn run_closed_form_kernel<'s, T: DualNumber + 'static>(
                 crate::staged_absorption::staged_params(plan, f, r, stages)
             })?;
             crate::staged_absorption::simulate_subject_staged_forward(
-                model, subject, None, probes, &mut drive,
+                model,
+                subject,
+                None,
+                probes,
+                crate::staged_absorption::StagedDrive::Occasion(&mut drive),
             )
         }
         CompiledComponent::GenericOde(_) => {

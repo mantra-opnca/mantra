@@ -235,8 +235,19 @@ fn another_kernel_runs_its_rules_or_the_generic_ode_it_solves_or_is_refused() {
     assert_eq!(notice["code"], "lowered_for_model_events");
     assert_eq!(notice["authored_kind"], "one_compartment_linear");
     assert!(notice["reason"].as_str().unwrap().contains("guard"));
+    // The zero-order clamp has no smooth right-hand side, so its kernel runs the rules it can
+    // (issue #332) and the lowering's refusal is met only by a rule it cannot.
     let mut clamped = read("one_compartment_zero_order_elimination_multi_dose.model.json");
     clamped["scientific_model"]["model_events"] = rule;
+    let plan = compiled(&clamped);
+    assert!(matches!(
+        plan.kernel,
+        mantra_model::CompiledComponent::OneCompartmentZeroOrderElimination(_)
+    ));
+    assert!(plan.compilation_notices().is_empty());
+    clamped["scientific_model"]["model_events"][0]["guard"] = json!({"any": [{"all": [
+        {"cmp": "gt", "lhs": {"op": "assessed", "endpoint": "DV"},
+         "rhs": {"op": "constant", "value": 1.0}}]}]});
     refused(clamped, "cannot be written as one");
 }
 

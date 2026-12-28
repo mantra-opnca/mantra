@@ -1,0 +1,292 @@
+[
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 0.3544160145963573,
+    "record_state": "observed",
+    "source_row": 1,
+    "subject": "subject-1",
+    "time": 0.5
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 1.2851451853141553,
+    "record_state": "observed",
+    "source_row": 2,
+    "subject": "subject-1",
+    "time": 1.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 3.103550764752705,
+    "record_state": "observed",
+    "source_row": 3,
+    "subject": "subject-1",
+    "time": 2.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 3.793773847261082,
+    "record_state": "observed",
+    "source_row": 4,
+    "subject": "subject-1",
+    "time": 4.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 2.011559757000905,
+    "record_state": "observed",
+    "source_row": 5,
+    "subject": "subject-1",
+    "time": 8.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 2.7442465558335196,
+    "record_state": "observed",
+    "source_row": 16,
+    "subject": "subject-1",
+    "time": 120.5
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 3.593362556369988,
+    "record_state": "observed",
+    "source_row": 17,
+    "subject": "subject-1",
+    "time": 121.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 5.268231966912583,
+    "record_state": "observed",
+    "source_row": 18,
+    "subject": "subject-1",
+    "time": 122.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 5.731198697643404,
+    "record_state": "observed",
+    "source_row": 19,
+    "subject": "subject-1",
+    "time": 124.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 3.636884078403823,
+    "record_state": "observed",
+    "source_row": 20,
+    "subject": "subject-1",
+    "time": 128.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 2.79665100482434,
+    "record_state": "observed",
+    "source_row": 41,
+    "subject": "subject-1",
+    "time": 360.5
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 3.644975723216197,
+    "record_state": "observed",
+    "source_row": 42,
+    "subject": "subject-1",
+    "time": 361.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 5.318298233007838,
+    "record_state": "observed",
+    "source_row": 43,
+    "subject": "subject-1",
+    "time": 362.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 5.77830885942631,
+    "record_state": "observed",
+    "source_row": 44,
+    "subject": "subject-1",
+    "time": 364.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 3.678595345265331,
+    "record_state": "observed",
+    "source_row": 45,
+    "subject": "subject-1",
+    "time": 368.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 2.796686320871008,
+    "record_state": "observed",
+    "source_row": 74,
+    "subject": "subject-1",
+    "time": 696.5
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 3.6450105060074316,
+    "record_state": "observed",
+    "source_row": 75,
+    "subject": "subject-1",
+    "time": 697.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 5.3183319733223335,
+    "record_state": "observed",
+    "source_row": 76,
+    "subject": "subject-1",
+    "time": 698.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 5.778340607583273,
+    "record_state": "observed",
+    "source_row": 77,
+    "subject": "subject-1",
+    "time": 700.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 3.6786234550360755,
+    "record_state": "observed",
+    "source_row": 78,
+    "subject": "subject-1",
+    "time": 704.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 2.7966863212629653,
+    "record_state": "observed",
+    "source_row": 80,
+    "subject": "subject-1",
+    "time": 708.5
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 3.64501050639347,
+    "record_state": "observed",
+    "source_row": 81,
+    "subject": "subject-1",
+    "time": 709.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 5.318331973696803,
+    "record_state": "observed",
+    "source_row": 82,
+    "subject": "subject-1",
+    "time": 710.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 5.778340607935631,
+    "record_state": "observed",
+    "source_row": 83,
+    "subject": "subject-1",
+    "time": 712.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 3.678623455348053,
+    "record_state": "observed",
+    "source_row": 84,
+    "subject": "subject-1",
+    "time": 716.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 2.532402724921448,
+    "record_state": "observed",
+    "source_row": 85,
+    "subject": "subject-1",
+    "time": 720.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 1.9845667609191173,
+    "record_state": "observed",
+    "source_row": 86,
+    "subject": "subject-1",
+    "time": 724.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 1.4445473567830622,
+    "record_state": "observed",
+    "source_row": 87,
+    "subject": "subject-1",
+    "time": 732.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.0,
+    "prediction": 0.9892856558476475,
+    "record_state": "observed",
+    "source_row": 88,
+    "subject": "subject-1",
+    "time": 744.0
+  }
+]

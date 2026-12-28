@@ -2538,8 +2538,9 @@ the anchored moving switch (a `select` on a `time_since` clock, guarded by `has_
 event's trigger and cumulative delay, so its instant is exact at every derivative order and no
 evaluator sees it. Rules execute on the `generic_ode` event loops, with group-, occasion- and
 period-level random effects at the full and the truncated derivative scopes, and natively on the
-one-compartment, Michaelis-Menten, matrix-exponential and mammillary (central or one whole depot)
-closed forms of a single-level model whose rules need no trajectory (issue #332). Any other closed-form
+one-compartment, Michaelis-Menten, zero-order elimination, matrix-exponential, mammillary (central
+or depots, split fractions and release windows included) and integer-stage transit closed forms of a
+single-level model, `iov_lumped` ones included, whose rules need no trajectory (issue #332). Any other closed-form
 component in a model with rules compiles as the `generic_ode` it solves (compilation notice
 `lowered_for_model_events`, whose reason names the feature, issue #326). Every other combination is
 refused by name.

@@ -478,7 +478,9 @@ pub(crate) fn lowering_reason(model: &crate::ScientificModel) -> Option<String> 
         components,
         endpoints: _,
         covariates,
-        iov_lumped,
+        // A lumped occasion effect is a subject-level one masked by group, which every closed-form
+        // kernel's loop switches with its generated events queued beside the records.
+        iov_lumped: _,
         random_effect_transforms: _,
         dose_values: _,
         population_mixture,
@@ -519,29 +521,48 @@ pub(crate) fn lowering_reason(model: &crate::ScientificModel) -> Option<String> 
         }
     }
     match components.as_slice() {
+        // The zero-order kernel's clamp is exact at every order through `DualNumber::max`
+        // (`zero_order_elimination.rs`), so a generated dose or reset lands on it as a supplied
+        // one does; its lowering has no smooth right-hand side, so a rule it cannot run is
+        // refused by the lowering's own words.
         [StructuralComponent::OneCompartmentLinear { .. }
         | StructuralComponent::OneCompartmentMichaelisMenten { .. }
+        | StructuralComponent::OneCompartmentZeroOrderElimination { .. }
         | StructuralComponent::MatrixExponential { .. }] => {}
-        // Doses into central or into one whole depot. A split, a release window and an absorption
-        // submodel keep a dose's share or history apart from the compartments a rule acts on.
+        // Doses into central or into depots: a generated dose is split by the depots' fractions
+        // and enters a release window as a supplied one does (`mammillary::deliver_extravascular`;
+        // a fraction that reads the state is event-scoped, and `state` is a solve leaf below). An
+        // absorption submodel keeps a dose's history apart from the compartments a rule acts on.
         [StructuralComponent::MammillaryLinear { dosing, .. }] => match dosing.execution_form() {
-            MammillaryDosing::Direct { .. } => {}
-            MammillaryDosing::Depot { depots }
-                if matches!(depots.as_slice(), [only]
-                    if only.dose_fraction.is_none() && only.release.is_none()) => {}
-            MammillaryDosing::Depot { .. }
-            | MammillaryDosing::Absorption { .. }
+            MammillaryDosing::Direct { .. } | MammillaryDosing::Depot { .. } => {}
+            MammillaryDosing::Absorption { .. }
             | MammillaryDosing::Routes { .. }
             | MammillaryDosing::Complex { .. } => {
-                return because("a dose is split, released over time or kept as a history")
+                return because("a dose is kept as an absorption history")
             }
         },
+        // An integer stage count is a finite absorption state, the stage amounts, on which a
+        // generated dose or reset is a state operation (the engine's `staged_absorption`); a
+        // fitted continuous shape is a density with no stage state, and a dose into it is kept
+        // as a history. The lowering of either is a transit-dosed `generic_ode`, which rules
+        // refuse by name, so the shape decides between the kernel and that refusal.
+        [StructuralComponent::TransitAbsorptionLinear { absorption, .. }] => {
+            let crate::AbsorptionModel::Transit { n, .. } = absorption else {
+                return because("a dose is kept as an absorption history");
+            };
+            match n {
+                crate::TransitShape::Fixed(stages)
+                    if stages.fract() == 0.0
+                        && *stages >= 1.0
+                        && *stages <= crate::MAX_TRANSIT_STAGES_UNDER_OCCASIONS as f64 => {}
+                _ => return because("a dose is kept as an absorption history"),
+            }
+        }
         _ => return because("its kernel has no event loop for generated events"),
     }
     if random_effects
         .iter()
         .any(|block| block.level != crate::RandomEffectLevel::Subject)
-        || !iov_lumped.is_empty()
     {
         return because("the model has random effects above or below the subject level");
     }
@@ -639,7 +660,10 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
             ),
         ))
     };
-    if !plan.model.iov_lumped.is_empty() {
+    // A closed form's lumped loop carries its own rules; a rule that needs the integrator meets a
+    // `generic_ode`, which has no lumped loop (issue #183).
+    if !plan.model.iov_lumped.is_empty() && matches!(plan.kernel, CompiledComponent::GenericOde(_))
+    {
         return unsupported("lumped interoccasion variability (`iov_lumped`)");
     }
     if plan.model.population_mixture.is_some() {
@@ -648,6 +672,32 @@ pub fn compile(plan: &ExecutableModelPlan) -> Result<CompiledModelEvents> {
     if let CompiledComponent::GenericOde(ode) = &plan.kernel {
         if matches!(ode.dosing, crate::CompiledGenericOdeDosing::Transit { .. }) {
             return unsupported("transit dosing");
+        }
+    }
+    // The stage chain's absorption state is reset whole or not at all, as a supplied reset of
+    // the kernel is (issue #105), so a rule that names compartments is refused here by name.
+    if matches!(plan.kernel, CompiledComponent::TransitAbsorptionLinear(_)) {
+        for rule in rules {
+            for event in &rule.events {
+                if let ModelEventAction::Reset {
+                    compartments: ResetCompartments::Named(names),
+                } = &event.action
+                {
+                    return Err(refuse(
+                        &rule.id,
+                        format!(
+                            "resets {} alone: transit_absorption_linear supports only a reset of \
+                             every compartment (`\"all\"`), because its absorption-stage state \
+                             cannot be partially reset (issues #105, #332)",
+                            names
+                                .iter()
+                                .map(|name| name.0.as_str())
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ),
+                    ));
+                }
+            }
         }
     }
 

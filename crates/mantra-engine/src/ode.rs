@@ -7535,6 +7535,16 @@ pub(crate) struct RootPairs {
 }
 
 impl RootPairs {
+    /// Of a closed-form loop's stream (issue #332): each record's time, source row and pair, in
+    /// step order.
+    pub(crate) fn of_steps(steps: &[(f64, usize, (usize, usize))]) -> Self {
+        Self {
+            by_row: steps.iter().map(|(_, row, pair)| (*row, *pair)).collect(),
+            by_time: steps.iter().map(|(time, _, pair)| (*time, *pair)).collect(),
+            first: steps.first().map_or((0, 0), |(_, _, pair)| *pair),
+        }
+    }
+
     fn of(lowered: &crate::occasions::GroupedStream<'_>, periods: &[usize]) -> Self {
         let pairs: Vec<(f64, usize, (usize, usize))> = lowered
             .events
@@ -7553,7 +7563,7 @@ impl RootPairs {
         }
     }
 
-    fn pair(&self, root: crate::model_events::ChainRoot) -> (usize, usize) {
+    pub(crate) fn pair(&self, root: crate::model_events::ChainRoot) -> (usize, usize) {
         match root {
             crate::model_events::ChainRoot::Start => self.first,
             crate::model_events::ChainRoot::Row(row) => {
