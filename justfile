@@ -3222,7 +3222,7 @@ validation-kappa-transforms:
 # The adapter's own tests only: run from the repository root, bare `pytest` takes that root as its rootdir,
 # ignores the adapter's `testpaths` and collects every `test_*.py` under validation/scripts too.
 adapter-check:
-    uv run --project adapters/pharmpy pytest -v adapters/pharmpy/tests
+    uv run --project adapters/pharmpy --extra test pytest -v adapters/pharmpy/tests
 
 check-pharmpy: adapter-check
 

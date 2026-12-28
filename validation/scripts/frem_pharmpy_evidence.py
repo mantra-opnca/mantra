@@ -8,7 +8,7 @@ identity scale, which is how Pharmpy's FREM models a continuous covariate), cons
 FREM model with MANTRA (`frem construct`, `fit`), draws from the fit's uncertainty (`uncertainty
 --draws`) and reports it (`frem report --uncertainty`). It then hands MANTRA's fitted joint block,
 and every one of the same draws, to Pharmpy's `calculate_results_from_samples` (`pharmpy-core`
-2.2.0, `rescale=False`), with a Pharmpy FREM model built from a control stream whose last IIV
+2.4.0, `rescale=False`), with a Pharmpy FREM model built from a control stream whose last IIV
 block is the joint one, and compares:
 
 * the coefficients, each covariate alone (`each`) and mutually adjusted (`all`), with MANTRA's

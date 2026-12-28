@@ -2,7 +2,7 @@
 
 ## 1. Overview and Scope
 
-This document provides the specification and verification evidence for the **MANTRA-PharmPy bidirectional model-object adapter** (`mantra-pharmpy` v0.2.0, Issue #7), satisfying **G0 Commutability Exit Criterion #6** ([AGENTS.md](../../AGENTS.md)).
+This document provides the specification and verification evidence for the **MANTRA-PharmPy bidirectional model-object adapter** (`mantra-pharmpy` v0.3.0, Issue #7), satisfying **G0 Commutability Exit Criterion #6** ([AGENTS.md](../../AGENTS.md)).
 
 The adapter replaces previous prototype semantic envelopes with true bidirectional translation between MANTRA's scientific model specifications and executable `pharmpy.model.Model` Abstract Syntax Trees (ASTs).
 
@@ -11,7 +11,7 @@ The adapter replaces previous prototype semantic envelopes with true bidirection
 The adapter covers the full G0 scientific model catalog:
 1. **Analytical PK Library:**
    - 1-, 2-, 3-, and 4-compartment mammillary linear PK models (`one_compartment_linear`, `mammillary_linear` with central and 1–3 peripheral compartments).
-   - Multiple administration routes: extravascular first-order absorption, IV bolus, IV infusion, multi-depot systems.
+   - Administration routes: extravascular first-order absorption, IV bolus and IV infusion. A route set, an absorption submodel and a depot release are refused by name (the adapter's `docs/support-matrix.md`).
    - Nonstandard and nonlinear elimination: Michaelis-Menten elimination (`one_compartment_michaelis_menten`) and zero-order elimination (`one_compartment_zero_order_elimination`).
 2. **Generic ODE Systems:**
    - Arbitrary ODE components (`generic_ode` with mass-action flows and coupled nonlinear differential equations) mapped to PharmPy's compartmental systems and ODE equations.
@@ -29,7 +29,7 @@ The adapter is engineered to decouple internal model semantics from external JSO
 ```
                           ┌────────────────────────┐
                           │  Wire Schema (JSON)    │
-                          │  (v1alpha4, future…)   │
+                          │  (v1alpha5)            │
                           └───────────┬────────────┘
                                       │ load_mantra_ir()
                                       ▼
