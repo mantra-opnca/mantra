@@ -224,6 +224,13 @@
    ],
    "seconds": 3687.9
   },
+  "causal-er-followups-coverage-pilot": {
+   "head": "145f979e179fc5ee8caf37dde79fe7ef2bcd78d3",
+   "reports": [
+    "validation/causal_er/followups/reports/coverage_pilot.json"
+   ],
+   "seconds": 2157.9
+  },
   "causal-er-gates": {
    "head": "a9d36eab16d6f4a3aaecc40a45fad509b14271e1",
    "reports": [

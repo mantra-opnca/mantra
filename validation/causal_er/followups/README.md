@@ -186,7 +186,28 @@ Rich PK design (three concentrations per interval), 6 trials: the discrete-time 
 ## Coverage of the doubly robust intervals
 
 <!-- coverage:start -->
-_Not yet run: `just causal-er-followups-coverage-pilot` (on demand)._
+**pilot**: 30 trials of 500 subjects, 50 bootstrap replicates; the binomial band is ±7.8 points; run at `145f979e17`; 972 s.
+
+| estimator | interval | estimand | coverage (trial truth) | coverage (population truth) | mean width | verdict |
+|---|---|---|---:|---:|---:|---|
+| `tmle_bin` | influence_curve | 1.0 | 1.000 | 1.000 | 0.536 | nominal |
+| `tmle_bin` | influence_curve | 1.5 | 0.967 | 1.000 | 0.228 | nominal |
+| `tmle_bin` | influence_curve | rd | 1.000 | 1.000 | 0.560 | nominal |
+| `tmle_bin` | bootstrap | 1.0 | 0.867 | 0.867 | 0.211 | not_nominal |
+| `tmle_bin` | bootstrap | 1.5 | 0.967 | 0.967 | 0.156 | not_nominal |
+| `tmle_bin` | bootstrap | rd | 0.833 | 0.867 | 0.233 | not_nominal |
+| `aipw_bin` | influence_curve | 1.0 | 0.967 | 0.933 | 0.586 | nominal |
+| `aipw_bin` | influence_curve | 1.5 | 0.967 | 1.000 | 0.229 | nominal |
+| `aipw_bin` | influence_curve | rd | 0.933 | 0.933 | 0.608 | nominal |
+| `aipw_bin` | bootstrap | 1.0 | 0.867 | 0.867 | 0.575 | not_nominal |
+| `aipw_bin` | bootstrap | 1.5 | 0.967 | 0.967 | 0.192 | not_nominal |
+| `aipw_bin` | bootstrap | rd | 0.900 | 0.900 | 0.608 | not_nominal |
+| `tmle_shift` | influence_curve | up | 1.000 | 1.000 | 0.171 | nominal |
+| `tmle_shift` | influence_curve | down | 0.967 | 0.967 | 0.143 | nominal |
+| `tmle_shift` | influence_curve | rd | 1.000 | 1.000 | 0.199 | nominal |
+| `tmle_shift` | bootstrap | up | 1.000 | 1.000 | 0.124 | nominal |
+| `tmle_shift` | bootstrap | down | 0.933 | 0.933 | 0.116 | nominal |
+| `tmle_shift` | bootstrap | rd | 1.000 | 1.000 | 0.146 | nominal |
 <!-- coverage:end -->
 
 ## lmtp on the same rows
