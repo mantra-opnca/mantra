@@ -8,6 +8,7 @@ functional (named in every report), the estimator (named in every report, `repor
 uncertainty (Monte Carlo error, influence-curve intervals and the bootstrap, each labelled).
 
 <!-- setup:start -->
+40 trials of 200 subjects per discrete arm (500 for the doubly robust arm), 10 draws per subject, a reference population of 25000; 6 trials of 200 subjects per joint design. Run at `f57371df89`; 740 s.
 <!-- setup:end -->
 
 ## The processes
@@ -36,6 +37,12 @@ biomarker after it is drawn. The oracle re-implements the exposure rules on the 
 reads the rule on the previous interval's biomarker (the rule applied before the draw).
 
 <!-- dynamic:start -->
+| regime | rule fired (mean fraction) | MANTRA bias (RMSE) | oracle, rule after draw | mutant, rule before draw | MANTRA − oracle |
+|---|---:|---:|---:|---:|---:|
+| `e2_hold` | 0.59 | +0.68 (4.24) | +0.75 (4.29) | +4.57 (5.94) | -0.07 (0.30) |
+| `e2_step` | 0.71 | -0.10 (3.06) | -0.01 (3.10) | +1.84 (3.55) | -0.09 (0.43) |
+| `dose_hold` | 0.58 | +0.08 (4.06) | — | — | — |
+| `dose_half` | 0.65 | -0.18 (3.09) | — | — | — |
 <!-- dynamic:end -->
 
 ## Competing events
@@ -43,10 +50,18 @@ reads the rule on the previous interval's biomarker (the rule applied before the
 The competing event `D` with its own cause-specific hazard, the competing event first within an
 interval, and both declared estimands: the total effect (the primary event's cumulative incidence with
 the competing event in force) and the controlled direct effect (the competing hazard set to zero). The
-blind hazard is the base request, which treats a competing event as censoring: it estimates the
-controlled direct effect and, read as the total effect, is wrong by the competing incidence.
+blind hazard is the base request, which treats a competing event as censoring after the interval
+it falls in. Read as the total effect it is wrong by the competing incidence; read as the controlled
+direct effect it is short too, by less: the row of the interval the competing event ends reads "at
+risk, no primary event" though the primary hazard was never applied there (the competing event is
+decided first), so the blind hazard is too low. Neither reading is an estimate of either estimand;
+the declared competing hazard gives both.
 
 <!-- competing:start -->
+| level | total effect | competing incidence | controlled direct effect | blind hazard, read as the total effect | blind hazard, read as the CDE | oracle total effect | MANTRA − oracle |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | -0.18 (2.93) | -0.24 (3.43) | -0.55 (4.09) | +13.84 (14.39) | -4.15 (5.72) | -0.13 (2.85) | -0.05 (0.23) |
+| 2 | -0.50 (4.73) | -0.10 (3.69) | -1.21 (5.87) | +19.55 (20.39) | -5.49 (8.02) | -0.45 (4.69) | -0.05 (0.21) |
 <!-- competing:end -->
 
 ## Informative censoring and the tipping point
@@ -57,6 +72,31 @@ the event is more likely to leave). The request declares the logistic dropout mo
 and the tipping range `-2, -1, 0, 1, 2`; the oracle re-implements the stabilized weights.
 
 <!-- censoring:start -->
+**dropout on the biomarker (missing at random)**, 130.3 subjects dropped per trial:
+
+| level | weighted (shift 0) | unweighted | oracle weighted | oracle unweighted | MANTRA − oracle | range brackets truth |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | -1.86 (5.22) | -1.90 (5.12) | -1.85 (5.13) | -1.89 (5.04) | -0.01 (0.41) | 0.72 |
+| 2 | -3.37 (7.46) | -3.32 (7.43) | -3.34 (7.45) | -3.30 (7.43) | -0.03 (0.44) | 0.85 |
+
+Tipping point at e = 2 (bias at each declared log-odds shift of dropout for a subject whose next interval holds the event):
+
+| shift | -2 | -1 | +0 | +1 | +2 |
+|---|---:|---:|---:|---:|---:|
+| bias (pp) | -6.35 | -5.52 | -3.37 | +1.66 | +11.19 |
+
+**dropout on the next interval's event (not at random)**, 139.4 subjects dropped per trial:
+
+| level | weighted (shift 0) | unweighted | oracle weighted | oracle unweighted | MANTRA − oracle | range brackets truth |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | -10.04 (10.80) | -10.00 (10.79) | -10.03 (10.77) | -10.00 (10.75) | -0.01 (0.31) | 0.82 |
+| 2 | -14.09 (15.69) | -13.89 (15.59) | -14.07 (15.66) | -13.88 (15.57) | -0.01 (0.35) | 0.70 |
+
+Tipping point at e = 2 (bias at each declared log-odds shift of dropout for a subject whose next interval holds the event):
+
+| shift | -2 | -1 | +0 | +1 | +2 |
+|---|---:|---:|---:|---:|---:|
+| bias (pp) | -17.58 | -16.61 | -14.09 | -8.08 | +3.70 |
 <!-- censoring:end -->
 
 ## Doubly robust estimators
@@ -85,6 +125,29 @@ intervals): the lower bin's influence curve is wide, and the check below reads e
 its own influence-curve standard error.
 
 <!-- doubly_robust:start -->
+| estimator | bin e=1.0 | bin e=1.5 | shift up | shift down | mean IC SE / empirical SD |
+|---|---:|---:|---:|---:|---:|
+| `aipw_bin` | -4.42 (14.20) | -0.97 (5.62) | — | — | 1.00 |
+| `tmle_bin` | -1.55 (6.56) | -0.74 (4.60) | — | — | 1.62 |
+| `tmle_bin_misspecified` | -5.70 (9.04) | -1.20 (4.70) | — | — | 1.65 |
+| `aipw_shift` | — | — | +1.62 (4.49) | -0.19 (2.92) | 1.16 |
+| `tmle_shift` | — | — | +1.34 (3.90) | -0.30 (2.64) | 1.30 |
+| `tmle_shift_crossfit` | — | — | +1.39 (3.97) | -0.29 (2.69) | 1.29 |
+
+The independent sequential regressions on the same rows (bias (RMSE), pp):
+
+| estimator | outcome regression | bin e=1.0 | bin e=1.5 | shift up | shift down |
+|---|---|---:|---:|---:|---:|
+| oracle AIPW | correct | -4.42 (14.20) | -0.97 (5.62) | +1.62 (4.49) | -0.19 (2.92) |
+| oracle AIPW | misspecified | -19.11 (29.42) | -1.09 (5.74) | +3.64 (5.54) | -1.84 (3.43) |
+| oracle plug-in | correct | -0.25 (2.54) | -0.64 (2.71) | +0.19 (2.36) | -0.44 (2.32) |
+| oracle plug-in | misspecified | +3.44 (4.14) | -2.25 (3.38) | -4.09 (4.82) | +3.89 (4.53) |
+| oracle TMLE | correct | -1.55 (6.56) | -0.74 (4.60) | +1.34 (3.90) | -0.30 (2.64) |
+| oracle TMLE | misspecified | -5.70 (9.04) | -1.20 (4.70) | +2.01 (4.18) | -1.03 (2.81) |
+
+MANTRA − oracle on the same estimator (pp): aipw_bin 1.0: -0.00; aipw_bin 1.5: -0.00; tmle_bin 1.0: -0.00; tmle_bin 1.5: -0.00; tmle_shift up: +0.00; tmle_shift down: -0.00
+
+Fraction of reference subject-intervals the binned regime could not reach by rejection (a positivity gap of the bin): bin1: 0.000, bin15: 0.000
 <!-- doubly_robust:end -->
 
 ## The joint route and continuous time
@@ -100,26 +163,53 @@ route's estimate on the same trial (the distance the table's last columns report
 that fit's own sampling error (the one 60-subject smoke trial sits well off the truth for that reason).
 
 <!-- joint:start -->
+Weak PK design (one concentration per subject), 6 trials, 6 joint fits converged, 146.7 events per trial, 125 s per joint route:
+
+| level | joint route | two-step plug-in | oracle joint (same fit) | typical-subject mutant | MANTRA − oracle | mean MC SE (pp) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | +3.58 (5.76) | +5.06 (6.31) | +3.58 (5.59) | +5.47 (7.34) | +0.01 (0.36) | 0.25 |
+| 2 | +2.84 (5.19) | +4.10 (5.63) | +2.82 (4.94) | +5.19 (6.87) | +0.02 (0.35) | 0.22 |
+
+Rich PK design (three concentrations per interval), 6 trials: the discrete-time estimate as the grid refines. Bias against the truth, then the discrete estimate's distance from the joint route's estimate on the same trial.
+
+| level | joint route | discrete, width 1 | width 1/2 | width 1/4 | discrete − joint, width 1 | width 1/2 | width 1/4 |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | +1.79 (4.43) | +1.87 (4.57) | +0.78 (4.33) | +0.35 (3.95) | +0.08 (1.18) | -1.01 (1.17) | -1.44 (1.45) |
+| 2 | +0.49 (2.15) | +1.09 (2.02) | -0.01 (2.01) | -0.84 (2.10) | +0.60 (0.88) | -0.50 (0.59) | -1.33 (1.36) |
 <!-- joint:end -->
 
 ## Coverage of the doubly robust intervals
 
 <!-- coverage:start -->
+_Not yet run: `just causal-er-followups-coverage-pilot` (on demand)._
 <!-- coverage:end -->
 
 ## lmtp on the same rows
 
 <!-- lmtp:start -->
+_Not yet run: `just causal-er-lmtp` (on demand; R with lmtp, SuperLearner, origami and nnls)._
 <!-- lmtp:end -->
 
 ## Denominators
 
 <!-- denominators:start -->
+| arm | replicates | with a failed stage | oracle failures |
+|---|---:|---:|---:|
+| dynamic | 40 | 0 | 0 |
+| competing | 40 | 0 | 0 |
+| censoring | 40 | 0 | 0 |
+| doubly_robust | 40 | 0 | 0 |
+| joint | 12 | 0 | 0 |
 <!-- denominators:end -->
 
 ## Figures
 
 <!-- figures:start -->
+![Bias by arm: dynamic regimes, competing events, censoring](assets/discrete_arms.png)
+
+![The doubly robust estimators against the plug-in](assets/doubly_robust.png)
+
+![The joint route, the two-step plug-in and the grid refinement](assets/joint.png)
 <!-- figures:end -->
 
 ## What is and is not shown

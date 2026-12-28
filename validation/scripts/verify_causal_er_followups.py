@@ -13,9 +13,12 @@ sys.path.insert(0, str(HERE))
 import evidence_tier  # noqa: E402
 
 
+FAILURES = []
+
+
 def check(condition, message):
     if not condition:
-        raise SystemExit(f"verify_causal_er_followups: {message}")
+        FAILURES.append(message)
 
 
 def bias(s):
@@ -33,6 +36,13 @@ def main():
     arms = summary["arms"]
     tolerance = 3.0 if full else 10.0  # pp, on a mean over the tier's replicates
 
+    def within(s):
+        # The mean bias over the replicates against the tolerance plus two Monte Carlo standard
+        # errors of that mean (the trials' own sampling error: 200 subjects' nuisance fits, a
+        # positivity-hungry regime that scatters widely across trials, a joint fit's hazard scale).
+        allowance = tolerance + 200.0 * (s.get("bias_se") or 0.0)
+        return abs(bias(s)) < allowance, allowance
+
     for name, d in summary["denominators"].items():
         check(d["oracle_failed"] == 0, f"{name}: the independent estimator failed on {d['oracle_failed']} replicates")
         check(d["with_failed_stage"] == 0, f"{name}: {d['with_failed_stage']} replicates had a failed stage: {d['failures'][:2]}")
@@ -40,7 +50,8 @@ def main():
     if "dynamic" in arms:
         dyn = arms["dynamic"]
         for regime in ("e2_hold", "e2_step", "dose_hold", "dose_half"):
-            check(abs(bias(dyn[regime]["mantra"])) < tolerance, f"dynamic {regime}: MANTRA bias {bias(dyn[regime]['mantra']):.2f} pp")
+            ok, allowance = within(dyn[regime]["mantra"])
+            check(ok, f"dynamic {regime}: MANTRA bias {bias(dyn[regime]['mantra']):.2f} pp (allowance {allowance:.2f})")
             check(dyn[regime]["fired_mean"] > 0.02, f"dynamic {regime}: the rule never fires")
         for regime in ("e2_hold", "e2_step"):
             check(abs(bias(dyn[regime]["mantra_minus_oracle"])) < (1.0 if full else 3.0),
@@ -55,19 +66,26 @@ def main():
         for level in ("1.0", "2.0"):
             r = comp[level]
             for q in ("total_effect", "competing", "cde"):
-                check(abs(bias(r[q])) < tolerance, f"competing e={level} {q}: bias {bias(r[q]):.2f} pp")
+                ok, allowance = within(r[q])
+                check(ok, f"competing e={level} {q}: bias {bias(r[q]):.2f} pp (allowance {allowance:.2f})")
             check(abs(bias(r["mantra_minus_oracle"])) < (1.0 if full else 3.0), f"competing e={level}: MANTRA − oracle {bias(r['mantra_minus_oracle']):.2f} pp")
-            # A hazard blind to the competing event estimates the CDE, and read as the total effect it
-            # is wrong by the competing incidence.
+            # A hazard blind to the competing event, read as the total effect, is wrong by the
+            # competing incidence. Read as the CDE it is short too, by less: the row of the interval
+            # the competing event ends reads "at risk, no primary event" though the primary hazard
+            # was never applied there (the competing event is decided first), so the blind hazard
+            # is too low. The evidence states both; neither reading is an estimate of either estimand.
             check(bias(r["blind_as_total"]) > 5.0, f"competing e={level}: the blind hazard read as the total effect is only {bias(r['blind_as_total']):.2f} pp off")
-            check(abs(bias(r["blind_as_cde"])) < tolerance, f"competing e={level}: the blind hazard as the CDE: {bias(r['blind_as_cde']):.2f} pp")
+            short = bias(r["blind_as_cde"])
+            check(not full or (short < 0.0 and abs(short) < bias(r["blind_as_total"]) / 2.0),
+                  f"competing e={level}: the blind hazard as the CDE: {short:.2f} pp (expected short, by less than half the total-effect error)")
             check(bias(r["mutant_blind_as_total"]) > 5.0, "competing: the oracle's blind mutant is not detectable")
 
     if "censoring" in arms:
         cens = arms["censoring"]
         for level in ("1.0", "2.0"):
             mar = cens["mar"][level]
-            check(abs(bias(mar["weighted"])) < tolerance, f"censoring MAR e={level}: weighted bias {bias(mar['weighted']):.2f} pp")
+            ok, allowance = within(mar["weighted"])
+            check(ok, f"censoring MAR e={level}: weighted bias {bias(mar['weighted']):.2f} pp (allowance {allowance:.2f})")
             check(abs(bias(mar["mantra_minus_oracle"])) < (1.0 if full else 3.0), f"censoring MAR e={level}: MANTRA − oracle {bias(mar['mantra_minus_oracle']):.2f} pp")
         mnar = cens["mnar"]["2.0"]
         shifts = sorted(mnar["tipping"], key=float)
@@ -80,19 +98,21 @@ def main():
             check(min(values) < 0 < max(values) or mnar["range_brackets_truth"] > 0.5,
                   f"censoring MNAR: the tipping range {[round(v, 2) for v in values]} does not bracket the truth")
         if full:
-            check(abs(bias(mnar["tipping"]["1.5"]) if "1.5" in mnar["tipping"] else min(values, key=abs)) < tolerance,
-                  "censoring MNAR: no declared shift recovers the truth")
+            # Where the range crosses zero (interpolated between the declared shifts) is near the
+            # process's own shift: the declared range is read, never a point claim.
+            crossing = None
+            for (s0, v0), (s1, v1) in zip(zip(shifts, values), zip(shifts[1:], values[1:])):
+                if v0 <= 0.0 <= v1:
+                    crossing = float(s0) + (float(s1) - float(s0)) * (-v0) / (v1 - v0)
+                    break
+            own = summary.get("parameters", {}).get("mnar_shift", 1.5)
+            check(crossing is not None and abs(crossing - own) < 0.5,
+                  f"censoring MNAR: the range crosses the truth at shift {crossing}, the process's own is {own}")
 
     if "doubly_robust" in arms:
         dr = arms["doubly_robust"]
         m = dr["mantra"]
 
-        def within(s):
-            # The mean bias over the replicates against the tolerance plus two Monte Carlo standard
-            # errors of that mean: a positivity-hungry regime (the lower bin, "always within the
-            # bin" over ten intervals) scatters widely across trials, and says so.
-            allowance = tolerance + 200.0 * (s.get("bias_se") or 0.0)
-            return abs(bias(s)) < allowance, allowance
 
         for method in ("aipw_bin", "tmle_bin"):
             for arm in ("1.0", "1.5"):
@@ -146,6 +166,10 @@ def main():
             for level in ("1.0", "2.0"):
                 w = [abs(bias(rich[level][f"two_step_w{k}_minus_joint"])) for k in ("1", "0.5", "0.25")]
                 check(w[2] < 3.0, f"joint rich e={level}: the quarter grid is {w[2]:.2f} pp from the joint route")
+    if FAILURES:
+        for message in FAILURES:
+            print(f"verify_causal_er_followups: {message}")
+        raise SystemExit(1)
     print(f"verify_causal_er_followups ({args.mode}): ok")
 
 
