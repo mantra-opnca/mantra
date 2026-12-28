@@ -11,6 +11,7 @@ never a stored factor of the program's), the other two bases and the reference p
 
 import itertools
 import math
+from functools import cached_property
 
 import numpy as np
 
@@ -34,9 +35,13 @@ class GaussianProcess:
         z = np.array(spec["inducing"])
         self.args = (spec["kernel"], spec["amplitude"], spec["length_scale"])
         self.gram = kernel(*self.args, z, z)
-        self.lower = np.linalg.cholesky(self.gram)
         self.at_anchor = kernel(*self.args, [spec["anchor"]], z)[0] if spec["anchor"] is not None else 0 * z
         self.size = len(z)
+
+    @cached_property
+    def lower(self):
+        """Taken only where it is used: a set of features too close for a factor is the program's to refuse."""
+        return np.linalg.cholesky(self.gram)
 
     def natural(self, w):
         return np.linalg.solve(self.lower.T, np.atleast_2d(w).T).T
