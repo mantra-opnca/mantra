@@ -19867,14 +19867,19 @@ impl ScientificModel {
     }
 
     pub fn validate(&self) -> Result<()> {
-        self.refuse_frem_beyond_subject_level()?;
-        let occasion = self.occasion_block()?;
-        self.period_block()?; // validated for its own sake; folded in below when present
-        self.group_blocks()?; // validated for its own sake; always errors in phase 1 (issue #81)
-        self.residual_effect_bindings()?; // validated for its own sake; folded in below via compile()
+        // Issue #493: a block declared by its factor alone (`covariance_cholesky` without
+        // `covariance`) has the product written out first, as `compile()` and the semantic hash
+        // do, so the occasion, period and group validators below compare a factor with the
+        // covariance it declares, never with an empty one.
+        let model = self.with_declared_factor_covariances()?;
+        model.refuse_frem_beyond_subject_level()?;
+        let occasion = model.occasion_block()?;
+        model.period_block()?; // validated for its own sake; folded in below when present
+        model.group_blocks()?; // validated for its own sake; always errors in phase 1 (issue #81)
+        model.residual_effect_bindings()?; // validated for its own sake; folded in below via compile()
         match occasion {
-            None => self.compile().map(|_| ()),
-            Some(_) => self.occasion_validation_model()?.compile().map(|_| ()),
+            None => model.compile().map(|_| ()),
+            Some(_) => model.occasion_validation_model()?.compile().map(|_| ()),
         }
     }
 
@@ -30723,20 +30728,30 @@ fn lower_allowing_zero_variance(covariance: &[Vec<f64>]) -> Result<Vec<Vec<f64>>
 }
 
 /// Validates a block's covariance as it was declared (issue #278): by its factor, checked as a
-/// factor ([`validate_covariance_factor`]) and required to be what the `covariance` beside it is
-/// the product of, or by the matrix alone ([`validate_covariance`]). The product of a declared
-/// factor is never factored again to be believed.
+/// factor ([`validate_covariance_factor`]) and, where a `covariance` is given beside it, required
+/// to be what that covariance is the product of, or by the matrix alone ([`validate_covariance`]).
+/// The product of a declared factor is never factored again to be believed. A factor given alone
+/// is the whole declaration (issue #493): `with_declared_factor_covariances` writes its product
+/// out before anything reads the matrix, and this check does not depend on having run after it.
 fn validate_block_covariance(block: &RandomEffectBlock, allow_zero_variance: bool) -> Result<()> {
     let dimension = block.effects.len();
     let Some(lower) = &block.covariance_cholesky else {
         return validate_covariance(&block.covariance, dimension, allow_zero_variance);
     };
     validate_covariance_factor(lower, dimension, allow_zero_variance)?;
-    if covariance_disagrees_with_factor(&block.covariance, lower).is_some() {
+    if block.covariance.is_empty() {
+        return Ok(());
+    }
+    if let Some((i, j, from_factor)) = covariance_disagrees_with_factor(&block.covariance, lower) {
+        let declared = block
+            .covariance
+            .get(i)
+            .and_then(|row| row.get(j))
+            .copied()
+            .unwrap_or(f64::NAN);
         return Err(MantraError::Validation(format!(
-            "random-effect block {} declares a covariance_cholesky whose product is not its \
-             covariance; compile the model through `ScientificModel::compile`, or set the factor \
-             through the plan",
+            "random-effect block {} declares a covariance and a covariance_cholesky that disagree \
+             at ({i}, {j}): {declared:e} against {from_factor:e} from the factor",
             block.id.0
         )));
     }
