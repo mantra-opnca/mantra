@@ -1,8 +1,9 @@
 {
  "schema": "mantra.gp-flow-geometry-protocol/v1",
  "issue": 337,
- "status": "draft",
+ "status": "frozen",
  "status_rule": "`draft` until the smoke run and the pilot's first replicates have set the budgets; margins are fixed before any scored run. The full mode refuses to start until this field says `frozen`.",
+ "calibration": "The smoke run and the pilot set the budgets, the solver, the kernel and the arms. A Matern 5/2 process with eight features by forward sensitivities took 250 s a fit, the squared exponential one with six by the adjoint 35 s, so the latter is studied. The spline takes 55 to 80 s, the held mean field 100 s, and the network over 500 s without meeting its tolerance, so each runs in the first few data sets alone; three networks are an example, not a comparison. The pilot of 50 data sets a core scenario took 34 minutes at 4 fits at once, no fit failed, and the full run is estimated from its times at 2.8 hours. No margin and no rule of the decision was changed after a run was seen. One thing the pilot showed is outside the rule: with the conventional parameters estimated and not held, the 90% intervals held the truth far less often (39% to 86% under `saturable`). The rule tests coverage with them held, and the page reports both.",
  "question": "Can a small uncertain correction of a one-compartment oral model's elimination rate, shared by the population, recover an omitted concentration-dependent mechanism, improve held-out exposure prediction, stay harmless where nothing is omitted, and say where the data do not determine it?",
  "not_claimed": [
   "a new GP-ODE estimator, or a comparison with any published one's implementation",
@@ -270,8 +271,8 @@
     "mechanism"
    ],
    "first": {
-    "spline": 50,
-    "network": 5
+    "spline": 30,
+    "network": 3
    }
   },
   "smooth": {
@@ -446,7 +447,7 @@
   "core_replicates": 200,
   "replicates": 50,
   "limit_seconds": 1200,
-  "study_limit_hours": 6
+  "study_limit_hours": 4
  },
  "scenario_note": "`first`: a costly arm is run in that many of a scenario's data sets, the first ones, and every comparison with it is paired over those. The pilot takes the same share of its own."
 }

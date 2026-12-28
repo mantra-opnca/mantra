@@ -666,6 +666,8 @@ def main():
     report = {"schema": "mantra.gp-flow-geometry/v1", "issue": P["issue"], "tier": tier,
               "protocol_sha256": hashlib.sha256((STUDY / "protocol.json").read_bytes()).hexdigest(),
               "summary": summary, "decision": decide(summary), "example": example, **stamped}
+    if tier == "pilot":  # it has no sparse design and no update study, so the rule cannot be read
+        report["decision"]["decision"] = "not_judged"
     if tier != "smoke":
         report["wall_hours"] = round((time.time() - begun) / 3600, 2)
         report["replicates"] = [compact(p) for k, p in pieces.items() if k.startswith("replicate")]

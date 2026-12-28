@@ -65,6 +65,14 @@ Streams are keyed, and the result has the same bits at any thread count.
 $T_{new}^{-1} = T^{-1} + 2\rho\, \partial \mathcal F / \partial T$, with backtracking; a step that leaves the positive
 definite cone is shortened, never repaired. `ordinary` is L-BFGS on the same bound, draws and start.
 
+**The ODE gradient** is the one the runtime policy declares, forward sensitivities or the checkpointed adjoint.
+On an explicit stepper the adjoint refuses an expression that is not smooth (`abs`, `max`) by name, so a Matern
+kernel or a truncated-power spline needs the forward one.
+
+**The evidence of a mean-field fit.** At its optimum a mean-field proposal has the posterior precision's diagonal
+blocks. Its importance weights have a finite variance only where the precision with its cross blocks doubled is
+still positive definite. Elsewhere the standard error reported means nothing, however small.
+
 ## What the data determine
 
 `correction_information` gives the information of $w$, whitened by its prior, at draws of the posterior: by the
