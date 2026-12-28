@@ -12,6 +12,8 @@ Population modeling and simulation for pharmacokinetics and pharmacodynamics.
 <a class="outline" href="https://book.mantra.tools/">{{book}} Read the book</a>
 </div>
 
+{{notice}}
+
 </div>
 </div>
 </section>

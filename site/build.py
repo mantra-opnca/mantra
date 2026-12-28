@@ -18,6 +18,8 @@ from studies import ROOT, STUDIES, study, require
 from figures import profile, illustration
 from tide import tide
 
+INTENDED_USE = 'MANTRA is a research tool and has not been validated for clinical, diagnostic, or regulatory use.'
+
 HERE = Path(__file__).resolve().parent
 PAGES = {
     'index': ('Home', 'Population modeling and simulation for pharmacokinetics and pharmacodynamics.'),
@@ -118,7 +120,8 @@ def render(out, key, parts):
     template = Template((HERE/'layout.html').read_text())
     output = template.substitute(
         page=key, title='MANTRA · Population modeling and simulation' if key == 'index' else label+' · MANTRA',
-        description=description, body=body, nav='\n'.join(nav),
+        description=description, body=body,
+        footer_notice='' if key == 'index' else parts['notice'], nav='\n'.join(nav),
         path='' if key == 'index' else page(key), **ICONS)
     (out/f'{key}.html').write_text(output)
 
@@ -166,6 +169,7 @@ def check(out, online):
     for name in PAGES:
         html = (out/(name+'.html')).read_text()
         require(not any(s in html for s in ('{{', '/Users/', '/private/', 'mantra-opnca.github.io', 'jprybylski/mantra')), name)
+        require(html.count(INTENDED_USE) == 1, 'Check intended use on '+name)
         parsed = Links(html)
         prose = ' '.join(parsed.text)
         stale = re.search(r"\b(currently|previously|soon|today|formerly|eventually|used to be|will be|coming soon|at present|for now|its)\b", prose, re.I)
@@ -216,6 +220,7 @@ def main():
         art = tide()
         (out/'assets/tide.svg').write_text(art)
         parts = components(str(Path(cli).resolve()), out/'downloads')
+        parts['notice'] = f'<p class="intended-use">{INTENDED_USE}</p>'
         parts['field'] = '<div class="field" aria-hidden="true">'+art+'</div>'
         for key in PAGES:
             render(out, key, parts)
