@@ -59,7 +59,10 @@ def helper(root, *args):
 
 def oracle(facts, policy):
     """The first statement that applies, in the order a reader of the request would check a row."""
-    dose = facts["event"] == "dose"
+    # A reset row and a reset-then-dose row (issue #495) carry what a dose row may: no value, no flag.
+    record = {"dose": ("dose_record", "dose"), "reset": ("reset_record", "reset"),
+              "reset_then_dose": ("reset_then_dose_record", "reset_then_dose")}.get(facts["event"])
+    dose = record is not None
     number = facts["value"] in ("number", "number_outside_limits")
     blank = facts["value"] == "missing"
     flagged_missing = facts["missing_flag"] == "missing"
@@ -70,7 +73,7 @@ def oracle(facts, policy):
             (facts["exclusion"] != "none", "excluded_dose", None),
             (bool(sides), "quantification_flag_on_dose", None),
             (number, "value_on_dose", None),
-            (True, "dose_record", "dose"),
+            (True, *record),
         ]
     else:
         side = sides[0] if len(sides) == 1 else None
@@ -281,7 +284,7 @@ REFUSALS = [
     ("an excluded dose", "single", cells(1, EXCLF="1", EXCLFCOM="Vomited"), "excluded_dose"),
     ("an exclusion with no reason", "single", cells(10, EXCLFCOM=""), "exclusion_without_reason"),
     ("an active steady-state flag", "single", cells(1, SS="1"), "structural_column_active"),
-    ("a reset event code", "single", cells(1, EVID="3"), "event_code_unmapped"),
+    ("a reset event code the request does not map", "single", cells(1, EVID="3"), "event_code_unmapped"),
     ("an undeclared -99", "single", cells(2, AFRLT="-99"), "sentinel_undeclared"),
     ("an unmapped analyte", "pooled", cells(3, DVID="IMPURITY"), "analyte_unmapped"),
     ("an unmapped observation unit", "pooled", cells(3, AVALU="nmol/L"), "unit_unmapped"),

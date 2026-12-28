@@ -94,6 +94,10 @@ pub struct StatePolicy {
 #[serde(rename_all = "snake_case")]
 pub enum ResolvedState {
     Dose,
+    /// A reset of every compartment (issue #495).
+    Reset,
+    /// A reset and then a dose, two records from one row (issue #495).
+    ResetThenDose,
     Observation,
     MissingObservation,
     LeftCensoredObservation,
@@ -104,14 +108,17 @@ pub enum ResolvedState {
 /// The rule that decides a row. [`AdppkRule::state`] is its record, `None` for a refusal.
 pub fn resolve(facts: RowFacts, policy: StatePolicy) -> AdppkRule {
     match facts.event {
-        AdppkEventClass::Dose => resolve_dose(facts),
+        AdppkEventClass::Dose => resolve_dose(facts, AdppkRule::DoseRecord),
+        AdppkEventClass::Reset => resolve_dose(facts, AdppkRule::ResetRecord),
+        AdppkEventClass::ResetThenDose => resolve_dose(facts, AdppkRule::ResetThenDoseRecord),
         AdppkEventClass::Observation => resolve_observation(facts, policy),
     }
 }
 
 /// A dose is a dose whatever its missing-value flag says; what only an observation can carry is
-/// refused on it.
-fn resolve_dose(facts: RowFacts) -> AdppkRule {
+/// refused on it. A reset row and a reset-then-dose row (issue #495) are read the same way, each
+/// to its own record.
+fn resolve_dose(facts: RowFacts, record: AdppkRule) -> AdppkRule {
     if facts.exclusion != ExclusionFact::None {
         return AdppkRule::ExcludedDose;
     }
@@ -119,7 +126,7 @@ fn resolve_dose(facts: RowFacts) -> AdppkRule {
         return AdppkRule::QuantificationFlagOnDose;
     }
     match facts.value {
-        ValueFact::Missing | ValueFact::Placeholder => AdppkRule::DoseRecord,
+        ValueFact::Missing | ValueFact::Placeholder => record,
         ValueFact::Number | ValueFact::NumberOutsideLimits => AdppkRule::ValueOnDose,
     }
 }
@@ -192,7 +199,12 @@ fn resolve_unflagged(facts: RowFacts, excluded: bool) -> AdppkRule {
     }
 }
 
-pub const EVENTS: [AdppkEventClass; 2] = [AdppkEventClass::Observation, AdppkEventClass::Dose];
+pub const EVENTS: [AdppkEventClass; 4] = [
+    AdppkEventClass::Observation,
+    AdppkEventClass::Dose,
+    AdppkEventClass::Reset,
+    AdppkEventClass::ResetThenDose,
+];
 pub const VALUES: [ValueFact; 4] = [
     ValueFact::Missing,
     ValueFact::Number,

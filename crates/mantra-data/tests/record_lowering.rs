@@ -52,6 +52,7 @@ fn document(records: Vec<EventRecord>) -> CanonicalEventDocument {
         measured_covariates: Vec::new(),
         timeline: None,
         unit_definitions: None,
+        resets: None,
         records,
     }
 }

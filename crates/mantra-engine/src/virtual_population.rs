@@ -549,6 +549,7 @@ impl VirtualPopulationRequest {
             record_values: Vec::new(),
             timeline: None,
             unit_definitions: None,
+            resets: None,
             records: Vec::new(),
         }
     }

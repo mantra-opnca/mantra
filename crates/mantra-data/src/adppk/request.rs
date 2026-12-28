@@ -6,7 +6,8 @@ use super::state::{FlagPolicy, StatePolicy};
 use crate::{
     BooleanStateMapping, CalendarBinding, CovariateColumnBinding, DoseTagColumnBinding,
     MeasurementColumnBinding, MultiplicativeUnitConversion, RecordValueColumnBinding,
-    SeriesColumnBinding, StateStartRule, TimelineOrigin, UnitDefinitionsReference,
+    ResetDeclaration, SeriesColumnBinding, StateStartRule, TimelineOrigin,
+    UnitDefinitionsReference,
 };
 use mantra_types::SemanticId;
 use schemars::JsonSchema;
@@ -42,6 +43,13 @@ pub struct AdppkImportRequest {
     pub state_start: Option<StateStartRule>,
     /// The event class of each row.
     pub events: EventDeclaration,
+    /// What the source's reset rows meant (issue #495): NONMEM's `EVID = 3` sets every amount to
+    /// `zero`, rxode2's and MANTRA's own reset set every compartment to its `declared_initial`
+    /// amount. Required with a `reset` or `reset_then_dose` event class, refused without one, and
+    /// written into the bound document, where a model with a declared initial amount refuses
+    /// `zero` by name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resets: Option<ResetDeclaration>,
     /// How records at one time are ordered.
     pub event_order: EventOrder,
     /// The analyte column and the model endpoint each analyte is. Absent, the source must hold
@@ -201,7 +209,7 @@ pub struct EventDeclaration {
     pub codes: BTreeMap<String, AdppkEventClass>,
 }
 
-/// The event classes this revision reads. Resets and other events have none.
+/// The event classes this revision reads. `EVID = 2` and every other event have none.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
 )]
@@ -209,6 +217,11 @@ pub struct EventDeclaration {
 pub enum AdppkEventClass {
     Observation,
     Dose,
+    /// A reset of every compartment (`EVID = 3`, issue #495): no value and no dose field.
+    Reset,
+    /// A reset and then a dose from one row (`EVID = 4`, issue #495): the row's dose fields are
+    /// read as a dose row's, and the bound row gives two records, the reset ordered first.
+    ResetThenDose,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -239,6 +252,9 @@ pub enum OrderedKind {
     Dose,
     /// A dose given over a duration.
     Infusion,
+    /// A reset, or a reset followed by a dose (issue #495); the dose takes the order right after
+    /// its reset's.
+    Reset,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

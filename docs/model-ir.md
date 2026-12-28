@@ -925,7 +925,10 @@ while a reset naming specific compartments leaves it in place; `transit_absorpti
 superposition with no persistent state, so it supports only the empty-list (full) reset and rejects a
 named partial reset explicitly. A reset sharing a timestamp with any other state action requires an
 explicit `order` on every such record — reset-then-dose and dose-then-reset are different states —
-and CSV binding still rejects a `RESET` column (`docs/data-binding.md`).
+and CSV binding still rejects a `RESET` column, while a declared `EVID` code binds a reset row
+(issue #495, `docs/data-binding.md` "Resets"): the bound document's `resets.to` says what the
+source's reset meant, and one bound as `zero` is refused against a model that declares an initial
+state.
 
 **State assignments (issue #329, slice 3).** A `generic_ode` component may declare named
 `assignments`, each a map from states to values in the `initial_state` shape (a `literal` or an

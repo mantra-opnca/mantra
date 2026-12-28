@@ -2,7 +2,9 @@
 //! to the normalized table, with every refusal collected before anything is bound.
 
 use super::columns::{is_date_column, is_partial_date, INTERVAL_ENDS};
-use super::expand::{names, route_code, DOSE, LEFT, NO, OBSERVATION, RIGHT, YES};
+use super::expand::{
+    names, route_code, DOSE, LEFT, NO, OBSERVATION, RESET, RESET_THEN_DOSE, RIGHT, YES,
+};
 use super::report::{NormalizationPlan, Refusal, RowAudit};
 use super::request::*;
 use super::rules::{AdppkNormalization, AdppkRule};
@@ -358,7 +360,8 @@ fn facts(row: &mut Row<'_>, event: AdppkEventClass) -> Option<RowFacts> {
         (false, true) => QuantificationFact::Above,
         (true, true) => QuantificationFact::Both,
     };
-    let is_dose = event == AdppkEventClass::Dose;
+    // A reset row carries no value either (issue #495): its value cells are read as a dose row's.
+    let is_dose = event != AdppkEventClass::Observation;
     let (mut lower, mut upper) = ((LimitFact::Absent, None), (LimitFact::Absent, None));
     if !is_dose {
         lower = row.limit(observations.below_limit.as_ref(), below);
@@ -689,7 +692,7 @@ fn observation_fields(row: &mut Row<'_>, rule: AdppkRule, facts: RowFacts, endpo
     let mut converts = false;
     let (mut missing, mut censored) = (NO, NO);
     match state {
-        ResolvedState::Dose => return,
+        ResolvedState::Dose | ResolvedState::Reset | ResolvedState::ResetThenDose => return,
         ResolvedState::Observation => {
             row.put(names::VALUE, row.text(&o.value));
             converts = true;
@@ -984,7 +987,10 @@ fn given_amounts(
     let mut given: BTreeMap<(String, String), BTreeSet<u64>> = BTreeMap::new();
     for index in 0..table.rows.len() {
         let text = |column: &str| table.cell(index, column).trim();
-        if request.events.codes.get(text(&request.events.column)) == Some(&AdppkEventClass::Dose) {
+        if matches!(
+            request.events.codes.get(text(&request.events.column)),
+            Some(AdppkEventClass::Dose | AdppkEventClass::ResetThenDose)
+        ) {
             if let Ok(amount) = text(&request.dosing.amount).parse::<f64>() {
                 let key = (
                     text(&request.identity.study).to_owned(),
@@ -1067,19 +1073,43 @@ pub(super) fn read_rows(
                 row.refuse(rule, &quoted, rule.describe());
             }
             match class {
-                AdppkEventClass::Dose => {
+                AdppkEventClass::Dose | AdppkEventClass::ResetThenDose => {
                     cells.extend(dose_columns(request));
                     if let RouteDeclaration::Column { column, .. } = &request.dosing.route {
                         cells.push(column);
                     }
                     kind = dose_fields(&mut row);
-                    row.put(names::EVENT, DOSE);
                     row.put(names::MISSING, NO);
                     row.put(names::CENSORED, NO);
+                    if class == AdppkEventClass::ResetThenDose {
+                        // The row's two records are ordered as its reset (issue #495); the dose
+                        // takes the next order when the generic binding expands the row.
+                        kind = kind.map(|_| OrderedKind::Reset);
+                        row.put(names::EVENT, RESET_THEN_DOSE);
+                    } else {
+                        row.put(names::EVENT, DOSE);
+                    }
                     if let Some(facts) = facts {
                         doses_marked_observed +=
                             usize::from(facts.missing_flag == MissingFlagFact::Observed);
                     }
+                }
+                AdppkEventClass::Reset => {
+                    // A reset row carries no dose field (issue #495): one that does is EVID 4.
+                    for column in dose_columns(request) {
+                        if !row.is_blank(column) {
+                            let value = row.text(column).to_owned();
+                            row.refuse(
+                                AdppkRule::DoseFieldOnReset,
+                                &[column],
+                                format!("{column} is '{value}' on a reset row"),
+                            );
+                        }
+                    }
+                    kind = Some(OrderedKind::Reset);
+                    row.put(names::EVENT, RESET);
+                    row.put(names::MISSING, NO);
+                    row.put(names::CENSORED, NO);
                 }
                 AdppkEventClass::Observation => {
                     kind = Some(OrderedKind::Observation);
@@ -1148,7 +1178,10 @@ not map",
         } = &request.time
         {
             let left_out = nominal.rows == NominalTimeRows::Observations
-                && class == Some(AdppkEventClass::Dose);
+                && matches!(
+                    class,
+                    Some(AdppkEventClass::Dose | AdppkEventClass::ResetThenDose)
+                );
             if row.numeric(&nominal.column).number().is_some() {
                 if left_out {
                     row.normalizations

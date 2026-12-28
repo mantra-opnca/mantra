@@ -5139,6 +5139,7 @@ mod tests {
         let document = CanonicalEventDocument {
             record_values: Default::default(),
             unit_definitions: None,
+            resets: None,
             timeline: None,
             measured_covariates: Vec::new(),
             schema_version: mantra_data::EVENTS_SCHEMA.into(),

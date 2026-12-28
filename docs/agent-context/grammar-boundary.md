@@ -519,6 +519,18 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   (`None` where the arithmetic overflows: not determined, never guessed). A package without
   reactions keeps its bytes and semantic hash. The model map draws declared reactions as
   `declared_reaction` flows, and still infers none for a `generic_ode` without them.
+- Bound resets (#495, `docs/data-binding.md` "Resets", decision record
+  `docs/reset-steady-state-conventions.md`): a binding profile's `reset` and `reset_then_dose`
+  EVID classes (and the ADPPK request's event classes of the same names) bind a reset row to a
+  canonical reset of every compartment and a reset-then-dose row to two ordered records of one row.
+  `resets.to` (`zero` or `declared_initial`) is required with either class and is carried by the
+  bound document (`CanonicalEventDocument::resets`). The binder (`refuse_unstated_resets`) refuses
+  by name a reset inside an infusion, before the last repeat of an `ADDL`, after an infusion the
+  model resolves, and a row whose time goes back; `mantra-engine`'s `bound_resets.rs`, called from
+  `validate_events_against_plan`, refuses `zero` against a declared initial state and a reset
+  inside a model lag (a parameter-valued lag refuses every reset after a dose). A document with no
+  `resets` is not read, and an authored reset keeps its meaning. `SS` stays refused; no kernel
+  changed.
 - Declared state assignments (#329 slice 3, `docs/model-ir.md` "State assignments"): a
   `generic_ode` component's optional `assignments` (an id and a map from states to `initial_state`-
   shaped values), applied by a reset event that names one (`{"kind": "reset", "assignment": id}`):

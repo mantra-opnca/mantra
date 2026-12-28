@@ -303,10 +303,42 @@ deprecated wire-compatibility placeholder; nonempty values are non-executable an
 caller to this standalone artifact.
 
 A `reset` state action (issue #105; `docs/model-ir.md`) can be authored directly in a
-`mantra.events/v1alpha5` document, but CSV binding does not lower a `RESET` column: `RESET` stays an
-unsupported semantic column and is rejected rather than interpreted. What a reset or a
-steady-state dose from another tool's dataset would have to mean first, and which readings stay
-refused, is `docs/reset-steady-state-conventions.md`.
+`mantra.events/v1alpha5` document. CSV binding does not lower a `RESET` column, which stays an
+unsupported semantic column and is rejected rather than interpreted, and a steady-state dose has no
+reading yet (`docs/reset-steady-state-conventions.md`).
+
+### Resets (issue #495)
+
+A reset row of another tool's dataset is bound under a declared code, as the decision record
+`docs/reset-steady-state-conventions.md` rules (decisions 1 to 4):
+
+```json
+"event_codes": {"0": "observation", "1": "dose", "3": "reset", "4": "reset_then_dose"},
+"resets": {"to": "zero"}
+```
+
+- `reset` (NONMEM's `EVID = 3`) binds to one canonical `reset` of every compartment. The row
+  carries no `DV`, no censoring or exclusion and no `AMT`, `RATE` or `DUR`.
+- `reset_then_dose` (`EVID = 4`) binds to two records of the one row: the reset at the row's
+  order and the row's dose, read as a dose row's, at the next order. The order is the row's order
+  cell or `event_priorities.reset`; with neither the row is refused, because reset-then-dose and
+  dose-then-reset are different states. Both records are in the row's lineage.
+- `resets.to` says what the source's reset meant and is required with either class: `zero` (every
+  amount to zero, NONMEM) or `declared_initial` (every compartment to its declared initial amount,
+  rxode2 and MANTRA's own reset). The bound document carries it as `resets`. The two agree where the
+  model declares no initial state; where it declares one, a document bound with `zero` is refused
+  when it meets the model, because the model has no such reset.
+- What is still running is refused by name with its rows, never guessed: a reset while an infusion
+  is in force (or after one whose rate and duration the model gives), before the last repeat of an
+  earlier `ADDL`, or inside a lag the model gives a dose. A literal model lag is checked against the
+  rows when the events meet the model; a lag that is a parameter refuses every reset that follows
+  a dose.
+- Time does not go back. A row after a reset whose time is earlier than the reset's is refused, and
+  the refusal names the two ways out: a time column that increases, or a separate subject
+  identifier per period where the periods share no random effect.
+
+A profile that declares no reset class is read, hashed and bound as before, and
+`mantra.data-binding/v1alpha1` refuses the classes by name.
 
 ### FREM covariates (issue #212)
 

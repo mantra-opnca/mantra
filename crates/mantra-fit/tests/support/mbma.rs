@@ -272,6 +272,7 @@ pub fn cohort(shape: Shape, seed: u64) -> SegmentedPopulation {
     let document = CanonicalEventDocument {
         record_values: Default::default(),
         unit_definitions: None,
+        resets: None,
         timeline: None,
         measured_covariates: Vec::new(),
         schema_version: EVENTS_SCHEMA.to_owned(),
@@ -492,6 +493,7 @@ pub fn median_record_population(n: f64, median: f64) -> SegmentedPopulation {
     let document = CanonicalEventDocument {
         record_values: Default::default(),
         unit_definitions: None,
+        resets: None,
         timeline: None,
         measured_covariates: Vec::new(),
         schema_version: EVENTS_SCHEMA.to_owned(),
@@ -528,6 +530,7 @@ pub fn truncated_record_population(
     let document = CanonicalEventDocument {
         record_values: Default::default(),
         unit_definitions: None,
+        resets: None,
         timeline: None,
         measured_covariates: Vec::new(),
         schema_version: EVENTS_SCHEMA.to_owned(),

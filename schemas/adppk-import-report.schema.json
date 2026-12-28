@@ -54,6 +54,8 @@
       "description": "A rule of the import. Section numbers are the CDISC guide's (ADaM popPK IG v1.0, 2023-10-06);\nthe rules are MANTRA's own reading of it.",
       "enum": [
         "dose_record",
+        "reset_record",
+        "reset_then_dose_record",
         "observed_record",
         "missing_record",
         "below_limit_censored",
@@ -95,6 +97,7 @@
         "partial_date",
         "interval_collection",
         "dose_field_on_observation",
+        "dose_field_on_reset",
         "dose_amount_missing",
         "dose_amount_not_positive",
         "rate_code_unsupported",
@@ -242,7 +245,7 @@
           ]
         },
         "evid": {
-          "description": "The column whose code classes each row, through `event_codes`, as a dose, an observation\nor a state start.",
+          "description": "The column whose code classes each row, through `event_codes`, as a dose, an observation,\na state start, a reset or a reset followed by a dose.",
           "type": "string"
         },
         "exclusion_reason": {
@@ -377,6 +380,16 @@
         {
           "const": "state_start",
           "description": "The subject's state start (issue #303): the row's TIME is where its state begins.",
+          "type": "string"
+        },
+        {
+          "const": "reset",
+          "description": "A reset of every compartment at the row's TIME (NONMEM's `EVID = 3`, issue #495), to what\nthe profile's `resets.to` says the source meant. The row carries no dose field and no\nvalue; its order is the row's order cell, else `event_priorities.reset`.",
+          "type": "string"
+        },
+        {
+          "const": "reset_then_dose",
+          "description": "A reset and then a dose from one row (NONMEM's `EVID = 4`, issue #495): two records that\nkeep the row's lineage, the reset at the row's order (or `event_priorities.reset`, one of\nwhich the row needs) and the dose at the next order, so reset-then-dose is the state. The\ndose part is read exactly as a `dose` row, `ADDL` repeats included (they are doses only).",
           "type": "string"
         }
       ]
@@ -712,7 +725,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/BindingRowClass"
           },
-          "description": "Source EVID code to the class of row it marks (`dose`, `observation` or `state_start`).\nNonempty; a row whose code is not mapped fails the binding.",
+          "description": "Source EVID code to the class of row it marks (`dose`, `observation`, `state_start`,\n`reset` or `reset_then_dose`). Nonempty; a row whose code is not mapped fails the binding.",
           "type": "object"
         },
         "event_priorities": {
@@ -759,6 +772,17 @@
             "$ref": "#/$defs/RecordValueColumnBinding"
           },
           "type": "array"
+        },
+        "resets": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResetDeclaration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the source's reset rows meant (issue #495): required with a `reset` or\n`reset_then_dose` EVID class, refused without one, and written into the bound document.\n`{\"to\": \"zero\"}` is NONMEM's reading and `{\"to\": \"declared_initial\"}` rxode2's; a reader\nthat meets a model refuses `zero` against a declared initial amount by name."
         },
         "route_mappings": {
           "additionalProperties": {
@@ -1011,6 +1035,14 @@
         "observation": {
           "default": null,
           "description": "The order given to an observation row's record (observed, censored, missing or excluded)\nwhen its order cell is blank. Absent, such a record has no order.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reset": {
+          "description": "The order given to a `reset` row's record, and to the reset of a `reset_then_dose` row\n(whose dose takes the next order), when the row's order cell is blank (issue #495).\nAbsent, such a record has no order, and a `reset_then_dose` row without an order cell is\nrefused.",
           "format": "int32",
           "type": [
             "integer",
@@ -1546,6 +1578,34 @@
       ],
       "type": "object"
     },
+    "ResetDeclaration": {
+      "additionalProperties": false,
+      "description": "What a reset lowered from another tool's data went to (issue #495, decision 2 of\n`docs/reset-steady-state-conventions.md`). NONMEM's `EVID = 3` sets every amount to zero;\nrxode2's, and MANTRA's own `reset`, set every compartment to its declared initial amount. The\ntwo agree only where the model declares no initial amount, so the difference is stated, never\nhidden: a binding writes the meaning its source had, and a reader that meets a model refuses\n`zero` against a model with a declared initial amount by name, because the model has no such\nreset. A bound reset after a dose the model delays by a lag is refused too: whether that dose\nhad arrived is the model's to say, and no source read says what its reset did with it.",
+      "properties": {
+        "to": {
+          "$ref": "#/$defs/ResetTarget"
+        }
+      },
+      "required": [
+        "to"
+      ],
+      "type": "object"
+    },
+    "ResetTarget": {
+      "description": "Where a bound reset sets every compartment (issue #495).",
+      "oneOf": [
+        {
+          "const": "declared_initial",
+          "description": "To its declared initial amount, evaluated at the reset time; zero where none is declared.\nWhat MANTRA's `reset` does, and rxode2's reading.",
+          "type": "string"
+        },
+        {
+          "const": "zero",
+          "description": "To zero, NONMEM's reading. The same state as `declared_initial` only for a model that\ndeclares no initial amount; refused by name against one that does.",
+          "type": "string"
+        }
+      ]
+    },
     "ResolvedImport": {
       "additionalProperties": false,
       "properties": {
@@ -1565,15 +1625,29 @@
     },
     "ResolvedState": {
       "description": "The record a rule gives a row.",
-      "enum": [
-        "dose",
-        "observation",
-        "missing_observation",
-        "left_censored_observation",
-        "right_censored_observation",
-        "excluded_observation"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "dose",
+            "observation",
+            "missing_observation",
+            "left_censored_observation",
+            "right_censored_observation",
+            "excluded_observation"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "reset",
+          "description": "A reset of every compartment (issue #495).",
+          "type": "string"
+        },
+        {
+          "const": "reset_then_dose",
+          "description": "A reset and then a dose, two records from one row (issue #495).",
+          "type": "string"
+        }
+      ]
     },
     "RowAudit": {
       "additionalProperties": false,

@@ -774,6 +774,34 @@
       ],
       "type": "object"
     },
+    "ResetDeclaration": {
+      "additionalProperties": false,
+      "description": "What a reset lowered from another tool's data went to (issue #495, decision 2 of\n`docs/reset-steady-state-conventions.md`). NONMEM's `EVID = 3` sets every amount to zero;\nrxode2's, and MANTRA's own `reset`, set every compartment to its declared initial amount. The\ntwo agree only where the model declares no initial amount, so the difference is stated, never\nhidden: a binding writes the meaning its source had, and a reader that meets a model refuses\n`zero` against a model with a declared initial amount by name, because the model has no such\nreset. A bound reset after a dose the model delays by a lag is refused too: whether that dose\nhad arrived is the model's to say, and no source read says what its reset did with it.",
+      "properties": {
+        "to": {
+          "$ref": "#/$defs/ResetTarget"
+        }
+      },
+      "required": [
+        "to"
+      ],
+      "type": "object"
+    },
+    "ResetTarget": {
+      "description": "Where a bound reset sets every compartment (issue #495).",
+      "oneOf": [
+        {
+          "const": "declared_initial",
+          "description": "To its declared initial amount, evaluated at the reset time; zero where none is declared.\nWhat MANTRA's `reset` does, and rxode2's reading.",
+          "type": "string"
+        },
+        {
+          "const": "zero",
+          "description": "To zero, NONMEM's reading. The same state as `declared_initial` only for a model that\ndeclares no initial amount; refused by name against one that does.",
+          "type": "string"
+        }
+      ]
+    },
     "RootMethod": {
       "description": "How the root is found. Its derivatives are the implicit ones either way.",
       "oneOf": [
@@ -1067,6 +1095,17 @@
         "$ref": "#/$defs/EventRecord"
       },
       "type": "array"
+    },
+    "resets": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResetDeclaration"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the document's `reset` records meant in the data they were bound from (issue #495),\nwritten by a binding whose profile declares it. Absent, the resets were authored and mean\nwhat `reset` means. Read where the events meet a model (`mantra_engine::unit_boundary`)."
     },
     "schema_version": {
       "const": "mantra.events/v1alpha5"

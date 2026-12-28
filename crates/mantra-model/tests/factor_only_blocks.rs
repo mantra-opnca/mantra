@@ -69,7 +69,11 @@ fn block_mut<'a>(value: &'a mut serde_json::Value, block: &str) -> &'a mut serde
 /// used here because its square is exact, so the product written out is the number stated).
 fn diagonal_factor(dimension: usize) -> serde_json::Value {
     let rows: Vec<Vec<f64>> = (0..dimension)
-        .map(|i| (0..dimension).map(|j| if i == j { 0.5 } else { 0.0 }).collect())
+        .map(|i| {
+            (0..dimension)
+                .map(|j| if i == j { 0.5 } else { 0.0 })
+                .collect()
+        })
         .collect();
     serde_json::to_value(rows).unwrap()
 }
@@ -147,7 +151,10 @@ fn a_covariance_that_is_not_the_factors_product_is_refused_at_every_level() {
             let dimension = block["effects"].as_array().unwrap().len();
             block["covariance_cholesky"] = diagonal_factor(dimension);
             // The fixture's own covariance is not `0.25` on the diagonal in any of the cases.
-            assert_ne!(block["covariance"][0][0], 0.25, "{fixture} {block_id}: control");
+            assert_ne!(
+                block["covariance"][0][0], 0.25,
+                "{fixture} {block_id}: control"
+            );
         }
         let error = load(disagreeing).expect_err(&format!(
             "{fixture}: the {level}-level block {block_id} states a covariance that is not its \

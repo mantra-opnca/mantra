@@ -211,7 +211,29 @@ fn a_flagged_row_is_never_missing_nor_observed_under_any_policy() {
                         "{facts:?}"
                     )
                 }
-                AdppkEventClass::Observation => assert_ne!(state, Some(ResolvedState::Dose)),
+                AdppkEventClass::Reset => {
+                    assert!(
+                        matches!(state, None | Some(ResolvedState::Reset)),
+                        "{facts:?}"
+                    )
+                }
+                AdppkEventClass::ResetThenDose => {
+                    assert!(
+                        matches!(state, None | Some(ResolvedState::ResetThenDose)),
+                        "{facts:?}"
+                    )
+                }
+                AdppkEventClass::Observation => assert!(
+                    !matches!(
+                        state,
+                        Some(
+                            ResolvedState::Dose
+                                | ResolvedState::Reset
+                                | ResolvedState::ResetThenDose
+                        )
+                    ),
+                    "{facts:?}"
+                ),
             }
             if facts.quantification != QuantificationFact::None {
                 assert!(
@@ -316,6 +338,7 @@ fn each_contradiction_is_refused_by_its_own_rule_and_row() {
         // Retaining a column that decides a record is not a reading of it.
         (ColumnUndeclared, None, None, single().unask("/observations", "exclusion").ask("/retained_columns/0", json!({"column": "EXCLF"}))),
         (BindingRefused, Some(3), None, pooled().cell(13, "ADDL", "1.5")),
+        (DoseFieldOnReset, Some(5), Some("AMT"), reset_then_dose().ask("/events/codes/3", json!("reset")).cell(5, "EVID", "3")),
     ];
     let mut reached = BTreeSet::new();
     for (rule, row, column, case) in cases {
@@ -1818,4 +1841,119 @@ fn a_source_that_is_not_a_rectangular_text_table_is_malformed() {
         assert_eq!(refusal.rule, AdppkRule::SourceMalformed);
         assert!(refusal.message.starts_with(&expect), "{}", refusal.message);
     }
+}
+
+/// The single cohort with subject 1's last row (data row 5, 24 h) made a reset-then-dose row, and
+/// the request reading `EVID = 4` so (issue #495).
+fn reset_then_dose() -> Case {
+    let mut case = Case::load("single")
+        .ask("/events/codes/4", json!("reset_then_dose"))
+        .ask("/resets", json!({"to": "zero"}))
+        .ask(
+            "/event_order/sequence",
+            json!(["observation", "reset", "dose"]),
+        );
+    // The row carries what the cohort's dose rows do.
+    let dose = case.rows[1].clone();
+    for column in [
+        "EVID", "MDV", "DV", "AVAL", "AVALU", "USTRESC", "ALLOQ", "AULOQ", "BLQFL", "BLQFN",
+        "ALQFL", "ALQFN", "PARAMCD", "AMT", "ROUTE",
+    ] {
+        let place = case.place(column);
+        case.rows[5][place] = dose[place].clone();
+    }
+    case.cell(5, "EVID", "4")
+}
+
+#[test]
+fn a_reset_then_dose_row_imports_as_a_reset_and_its_dose_and_a_reset_row_as_a_reset() {
+    let case = reset_then_dose();
+    let outcome = case.import();
+    let document = outcome
+        .document
+        .clone()
+        .unwrap_or_else(|| panic!("{:#?}", outcome.report.refusals));
+    assert_eq!(
+        document.resets,
+        Some(mantra_data::ResetDeclaration {
+            to: mantra_data::ResetTarget::Zero
+        })
+    );
+    // Two records of data row 5 at 24 h, the reset first: the sequence puts a reset second of
+    // three kinds (order 10000), and its dose takes the next order.
+    let own: Vec<(&str, f64, Option<i32>)> = document
+        .records
+        .iter()
+        .filter(|record| record.source_row == 5)
+        .filter_map(|record| match record.event {
+            EventKind::Reset { .. } => Some(("reset", record.time, record.order)),
+            EventKind::Dose { .. } => Some(("dose", record.time, record.order)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        own,
+        [("reset", 24.0, Some(10_000)), ("dose", 24.0, Some(10_001))]
+    );
+    let audit = &outcome.report.rows[5];
+    assert_eq!(audit.rule, Some(AdppkRule::ResetThenDoseRecord));
+    assert_eq!(audit.state, Some(ResolvedState::ResetThenDose));
+    assert_eq!(audit.canonical_indices.len(), 2);
+    // The resolved profile is an ordinary one: it replays to the same events.
+    let resolved = outcome.report.resolved.as_ref().unwrap();
+    assert_eq!(
+        resolved.profile.resets.map(|declared| declared.to),
+        Some(mantra_data::ResetTarget::Zero)
+    );
+
+    // The same row as a reset alone carries no dose field.
+    let reset = case
+        .clone()
+        .ask("/events/codes/3", json!("reset"))
+        .cell(5, "EVID", "3");
+    let refused = refusals_at(&reset, 5);
+    assert_eq!(refused.len(), 1, "{refused:?}");
+    assert_eq!(refused[0].0, AdppkRule::DoseFieldOnReset);
+    assert!(refused[0].1.contains("AMT is '100' on a reset row"));
+    let reset = reset.cell(5, "AMT", ".").cell(5, "ROUTE", "");
+    let outcome = reset.import();
+    let document = outcome
+        .document
+        .unwrap_or_else(|| panic!("{:#?}", outcome.report.refusals));
+    let kinds: Vec<bool> = document
+        .records
+        .iter()
+        .filter(|record| record.source_row == 5)
+        .map(|record| matches!(record.event, EventKind::Reset { .. }))
+        .collect();
+    assert_eq!(kinds, [true]);
+    assert_eq!(outcome.report.rows[5].rule, Some(AdppkRule::ResetRecord));
+}
+
+#[test]
+fn a_reset_class_needs_its_meaning_and_what_only_an_observation_carries_is_refused_on_it() {
+    let case = reset_then_dose();
+    let silent = case.clone().unask("", "resets").import();
+    let said = &silent.report.refusals[0];
+    assert_eq!(said.rule, AdppkRule::RequestInvalid);
+    assert!(said.message.contains("`resets.to`"), "{}", said.message);
+    let unused = Case::load("single")
+        .ask("/resets", json!({"to": "declared_initial"}))
+        .import();
+    assert!(
+        unused.report.refusals[0]
+            .message
+            .contains("maps no reset or reset_then_dose class"),
+        "{:?}",
+        unused.report.refusals
+    );
+    // An observed value on the row is refused as on a dose row.
+    let valued = case.cell(5, "DV", "625").cell(5, "AVAL", "625");
+    let refused = refusals_at(&valued, 5);
+    assert!(
+        refused
+            .iter()
+            .any(|(rule, _)| *rule == AdppkRule::ValueOnDose),
+        "{refused:?}"
+    );
 }

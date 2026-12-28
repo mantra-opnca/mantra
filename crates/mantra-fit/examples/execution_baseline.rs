@@ -1568,6 +1568,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let document = CanonicalEventDocument {
                 record_values: Default::default(),
                 unit_definitions: None,
+                resets: None,
                 timeline: None,
                 measured_covariates: Vec::new(),
                 schema_version: EVENTS_SCHEMA.to_string(),
@@ -1602,6 +1603,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let document = CanonicalEventDocument {
                 record_values: Default::default(),
                 unit_definitions: None,
+                resets: None,
                 timeline: None,
                 measured_covariates: Vec::new(),
                 schema_version: EVENTS_SCHEMA.to_string(),

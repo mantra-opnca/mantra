@@ -1,8 +1,11 @@
 # Resets, steady-state dosing and dataset conventions: decision record (issue #459)
 
-Status: **decided, 2026-12-27**. The owner's four rulings are at the end. Nothing here is implemented,
-and nothing it describes is accepted by a reader yet: every refusal named here stays as it is until
-the first implementation.
+Status: **decided, 2026-12-27**. The owner's four rulings are at the end. The reset decisions
+(1 to 4) are implemented as a binding (issue #495, `docs/data-binding.md` "Resets",
+`docs/adppk-import.md`), with one limit: a model lag that is a parameter refuses every reset after
+a dose, where decision 3 asks only for the resets inside it. Steady state (decisions 6 to 12) and the
+named convention sets (13 to 15) are not implemented, and every refusal named for them stays as it
+is.
 
 ## What the sources say
 
@@ -101,8 +104,8 @@ says what a reset does to an infusion, while MANTRA's own `reset` leaves it runn
 
 | Input | Under these decisions | Today |
 | --- | --- | --- |
-| `EVID = 3`, nothing running | accepted under a declared code and `to` | refused |
-| `EVID = 4`, nothing running | accepted as two ordered records | refused |
+| `EVID = 3`, nothing running | accepted under a declared code and `to` | accepted so |
+| `EVID = 4`, nothing running | accepted as two ordered records | accepted so |
 | a reset during an infusion, an unfinished `ADDL` or a lag | refused by name | refused |
 | a supplied reset and a generated event at one time | refused by name | refused |
 | time going back after a reset | refused by name | refused |

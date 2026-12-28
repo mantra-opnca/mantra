@@ -14,6 +14,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum AdppkRule {
     DoseRecord,
+    ResetRecord,
+    ResetThenDoseRecord,
     ObservedRecord,
     MissingRecord,
     BelowLimitCensored,
@@ -55,6 +57,7 @@ pub enum AdppkRule {
     PartialDate,
     IntervalCollection,
     DoseFieldOnObservation,
+    DoseFieldOnReset,
     DoseAmountMissing,
     DoseAmountNotPositive,
     RateCodeUnsupported,
@@ -74,8 +77,10 @@ pub enum AdppkRule {
 }
 
 /// Every rule, in the order the documentation lists them.
-pub const RULES: [AdppkRule; 58] = [
+pub const RULES: [AdppkRule; 61] = [
     AdppkRule::DoseRecord,
+    AdppkRule::ResetRecord,
+    AdppkRule::ResetThenDoseRecord,
     AdppkRule::ObservedRecord,
     AdppkRule::MissingRecord,
     AdppkRule::BelowLimitCensored,
@@ -117,6 +122,7 @@ pub const RULES: [AdppkRule; 58] = [
     AdppkRule::PartialDate,
     AdppkRule::IntervalCollection,
     AdppkRule::DoseFieldOnObservation,
+    AdppkRule::DoseFieldOnReset,
     AdppkRule::DoseAmountMissing,
     AdppkRule::DoseAmountNotPositive,
     AdppkRule::RateCodeUnsupported,
@@ -140,6 +146,8 @@ impl AdppkRule {
     pub fn id(self) -> &'static str {
         match self {
             Self::DoseRecord => "dose_record",
+            Self::ResetRecord => "reset_record",
+            Self::ResetThenDoseRecord => "reset_then_dose_record",
             Self::ObservedRecord => "observed_record",
             Self::MissingRecord => "missing_record",
             Self::BelowLimitCensored => "below_limit_censored",
@@ -181,6 +189,7 @@ impl AdppkRule {
             Self::PartialDate => "partial_date",
             Self::IntervalCollection => "interval_collection",
             Self::DoseFieldOnObservation => "dose_field_on_observation",
+            Self::DoseFieldOnReset => "dose_field_on_reset",
             Self::DoseAmountMissing => "dose_amount_missing",
             Self::DoseAmountNotPositive => "dose_amount_not_positive",
             Self::RateCodeUnsupported => "rate_code_unsupported",
@@ -204,6 +213,8 @@ impl AdppkRule {
     pub fn state(self) -> Option<ResolvedState> {
         match self {
             Self::DoseRecord => Some(ResolvedState::Dose),
+            Self::ResetRecord => Some(ResolvedState::Reset),
+            Self::ResetThenDoseRecord => Some(ResolvedState::ResetThenDose),
             Self::ObservedRecord => Some(ResolvedState::Observation),
             Self::MissingRecord => Some(ResolvedState::MissingObservation),
             Self::BelowLimitCensored => Some(ResolvedState::LeftCensoredObservation),
@@ -245,6 +256,7 @@ impl AdppkRule {
             | Self::PartialDate
             | Self::IntervalCollection
             | Self::DoseFieldOnObservation
+            | Self::DoseFieldOnReset
             | Self::DoseAmountMissing
             | Self::DoseAmountNotPositive
             | Self::RateCodeUnsupported
@@ -268,6 +280,8 @@ impl AdppkRule {
     pub fn guide(self) -> &'static str {
         match self {
             Self::DoseRecord => "§3.2 EVID, MDV",
+            Self::ResetRecord => "§3.2 EVID",
+            Self::ResetThenDoseRecord => "§3.2 EVID, AMT",
             Self::ObservedRecord => "§3.2 DV, MDV",
             Self::MissingRecord => "§3.2 MDV",
             Self::BelowLimitCensored => "§3.2 BLQFL, ALLOQ",
@@ -309,6 +323,7 @@ impl AdppkRule {
             Self::PartialDate => "§3.2 UDTC; §5",
             Self::IntervalCollection => "§3.2 AENDTM",
             Self::DoseFieldOnObservation => "§3.2 AMT",
+            Self::DoseFieldOnReset => "§3.2 EVID, AMT",
             Self::DoseAmountMissing => "§3.2 AMT",
             Self::DoseAmountNotPositive => "§3.2 AMT",
             Self::RateCodeUnsupported => "§3.2 RATE",
@@ -332,6 +347,8 @@ impl AdppkRule {
     pub fn describe(self) -> &'static str {
         match self {
             Self::DoseRecord => "a dose row, whatever its missing-value flag",
+            Self::ResetRecord => "a reset row (EVID 3), whatever its missing-value flag: every compartment set back, to what `resets.to` declares",
+            Self::ResetThenDoseRecord => "a reset-then-dose row (EVID 4), whatever its missing-value flag: a reset and then the row's dose, two records",
             Self::ObservedRecord => "a number, observed, with no quantification or exclusion flag",
             Self::MissingRecord => "no value, marked missing, with no quantification or exclusion flag",
             Self::BelowLimitCensored => "flagged below a valid lower limit, under a declared censoring rule",
@@ -340,9 +357,9 @@ impl AdppkRule {
             Self::AboveLimitCensoredOverMissing => "flagged above a valid upper limit and also marked missing, under a censoring rule that declares it",
             Self::ExcludedRecord => "flagged excluded with a reason",
             Self::ExcludedOverQuantification => "excluded with a reason and also flagged below or above a limit, where exclusion is declared to decide",
-            Self::ExcludedDose => "a dose row carries an exclusion flag or reason: dropping a dose changes the exposure, and no dose disposition is defined",
-            Self::QuantificationFlagOnDose => "a dose row is flagged below or above a limit",
-            Self::ValueOnDose => "a dose row carries an observed value: a dose and an observation are two rows",
+            Self::ExcludedDose => "a dose or reset row carries an exclusion flag or reason: dropping a dose changes the exposure, and no dose or reset disposition is defined",
+            Self::QuantificationFlagOnDose => "a dose or reset row is flagged below or above a limit",
+            Self::ValueOnDose => "a dose or reset row carries an observed value: a dose and an observation are two rows",
             Self::ExclusionWithoutReason => "the exclusion flag is raised and the reason is blank",
             Self::ReasonWithoutExclusion => "an exclusion reason is given and the flag is not raised",
             Self::BothQuantificationFlags => "flagged both below and above a limit",
@@ -355,7 +372,7 @@ impl AdppkRule {
             Self::MissingFlagBesideQuantificationFlag => "flagged below or above a limit and marked missing, and the censoring rule does not declare that coding: it is not a missing observation",
             Self::MissingWithValue => "marked missing beside a number",
             Self::UnflaggedOutsideLimits => "a number outside its own limits with the flag not raised",
-            Self::EventCodeUnmapped => "an event code the request does not map; resets and other events have no reading",
+            Self::EventCodeUnmapped => "an event code the request does not map; EVID 2 and other events have no reading",
             Self::AnalyteUnmapped => "an observation row's analyte code the request does not map",
             Self::SeveralAnalytesUndeclared => "several analytes on observation rows and no declared analyte mapping",
             Self::RouteUnmapped => "a dose row's route code the request does not map",
@@ -373,6 +390,7 @@ impl AdppkRule {
             Self::PartialDate => "a partial date or time; none is completed",
             Self::IntervalCollection => "an observation collected over an interval",
             Self::DoseFieldOnObservation => "a nonzero dose field on an observation row that is not declared an annotation",
+            Self::DoseFieldOnReset => "a dose field on a reset row: a reset that also doses is a reset-then-dose row (EVID 4)",
             Self::DoseAmountMissing => "a dose row with no amount",
             Self::DoseAmountNotPositive => "a dose amount that is not positive",
             Self::RateCodeUnsupported => "a negative rate, which other software reads as a code for a modeled rate or duration",
