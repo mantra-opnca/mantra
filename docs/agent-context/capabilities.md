@@ -211,7 +211,16 @@ subject's records and the target is `AmortizedGaussianVariationalBound`: joint A
 batches, a pretraining of the fixed effects alone, a warm-up that holds every variance (without it a run
 can lose an effect for good; such an effect is named), the encoder's inputs read at frozen reference
 coordinates, `amortization_gap` measured on draws of its own, and a trained encoder readable by `start`.
-Omega estimated is the EB-VAE, Omega held the fixed-prior VAE.
+Omega estimated is the EB-VAE, Omega held the fixed-prior VAE. A **frozen read** (#488, `read_only`,
+`variational/read.rs`) is the encoder's pass alone and has no objective; `verification` (a refinement and an
+importance evaluation, neither replacing a posterior) and `forecast` (later records, never read by the
+encoder) are declared with it, and the encoder's `EncoderBinding` names what it was trained on. Inputs
+`typical_standardized` and `population_whitened` have a fixed unit scale; a batch-normalized one is not
+offered, since it is no function of one subject.
+`variational/global_field/` (#337, research, library only, `docs/gp-flow-geometry.md`) is a separate bound,
+`FiniteFeatureGpOdeELBO`: one correction of the dynamics shared by the population, `q(w) prod_i q_i(xi_i | w)`,
+the field's divergence paid once and its draws one per population, never per subject; `GaussianCoefficientOdeELBO`
+where the coefficients are a spline's or a network's. No reader of a fit takes its result.
 Alternating updates of network weights and the other coordinates (issue #177,
 `FitConfig::block_schedule`, `--block-schedule`, `mantra-fit`'s `block_schedule.rs`) are a declared
 schedule of `bfgs`/`lbfgs` on the unchanged marginal objective, converged on the joint gradient;

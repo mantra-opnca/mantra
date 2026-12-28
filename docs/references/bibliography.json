@@ -7712,6 +7712,40 @@
         "checked_on": "2026-12-26",
         "pending_reason": "paywalled: Springer (J Optim Theory Appl); the text was not read"
       }
+    },
+    {
+      "key": "goyal2026",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Goyal",
+          "given": "Rahul K."
+        },
+        {
+          "family": "Mensing",
+          "given": "Sven"
+        },
+        {
+          "family": "Fröhlich",
+          "given": "Holger"
+        },
+        {
+          "family": "Stodtmann",
+          "given": "Sven"
+        }
+      ],
+      "title": "Parallax: Population-Boosted Neural Amortized Inference for NLME Models",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2026,
+      "volume": "16",
+      "issue": "1",
+      "doi": "10.1002/psp4.70382",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-27",
+        "pending_reason": "the publisher's page answered 403 to an automated read on 2026-12-27; the text was not read"
+      }
     }
   ]
 }

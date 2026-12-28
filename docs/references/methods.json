@@ -704,7 +704,7 @@
         }
       ],
       "doc": "docs/variational.md",
-      "variant": "Research. The negative evidence lower bound under one Gaussian posterior per subject (mean field, low rank plus diagonal, or a full Cholesky covariance) in the prior-whitened latent coordinates, with an exact divergence and reparameterized draws. The population parameters are point estimates, not variational. By default the draws are fixed, antithetic and matched to the identity's second moment, so the bound has a gradient test, and the shared parameters descend the bound profiled over the posteriors by L-BFGS; joint and alternating schedules, Adam and a natural-gradient step in the Gaussian's own Fisher metric are declared options. With fresh draws an Adam step is by default also evaluated on its own draws before the next set; checking it on the next set alone is a declared option. It is a bound on the marginal likelihood, never that likelihood or LaplaceContinuous. With `amortization` declared, one attention encoder gives every subject's posterior from its records and the target is named AmortizedGaussianVariationalBound. The population law is the package's own (its Omega and covariate models), the encoder has no dropout, its activation is smooth, the posterior is written by the declared family with no added ridge, the pretraining descends the likelihood at the prior mean where the article uses an L1 norm, and a warm-up holds every variance.",
+      "variant": "Research. The negative evidence lower bound under one Gaussian posterior per subject (mean field, low rank plus diagonal, or a full Cholesky covariance) in the prior-whitened latent coordinates, with an exact divergence and reparameterized draws. The population parameters are point estimates, not variational. By default the draws are fixed, antithetic and matched to the identity's second moment, so the bound has a gradient test, and the shared parameters descend the bound profiled over the posteriors by L-BFGS; joint and alternating schedules, Adam and a natural-gradient step in the Gaussian's own Fisher metric are declared options. With fresh draws an Adam step is by default also evaluated on its own draws before the next set; checking it on the next set alone is a declared option. It is a bound on the marginal likelihood, never that likelihood or LaplaceContinuous. With `amortization` declared, one attention encoder gives every subject's posterior from its records and the target is named AmortizedGaussianVariationalBound. The population law is the package's own (its Omega and covariate models), the encoder has no dropout, its activation is smooth, the posterior is written by the declared family with no added ridge, the pretraining descends the likelihood at the prior mean where the article uses an L1 norm, and a warm-up holds every variance. An encoder may instead read each record standardized by the residual law at the typical prediction, or whitened by the first-order marginal law; a trained encoder can be read frozen, with a refinement and an importance evaluation as declared checks and a forecast from the records up to a declared time.",
       "credits": [
         {
           "key": "kucukelbir2016",
@@ -745,6 +745,14 @@
           "locator": "sections 2.2.3 and 2.2.4",
           "quote": "This reduces systematic input-driven structure in the encoder input",
           "status": "verified"
+        },
+        {
+          "key": "goyal2026",
+          "role": "pharmacometric_introduction",
+          "claim": "Parallax, amortized inference for population models by an encoder trained once and read on new subjects; issue #488's frozen read, verification and encoder inputs were scoped from it. MANTRA does not rebuild its network, training curriculum or posterior flow.",
+          "locator": "pending",
+          "status": "pending",
+          "pending_reason": "the publisher's page answered 403 to an automated read on 2026-12-27; the text was not read"
         }
       ]
     },
