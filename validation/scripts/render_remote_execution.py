@@ -49,6 +49,15 @@ def main():
             ["---", "---", "---", "---", "---", "---", "---:"],
             rows,
         )
+        chosen = [
+            [run["profile"], ", ".join(f"{k} {v}" for k, v in run["resources"].items()),
+             ", ".join(run.get("slurm_says") or [])]
+            for run in report["runs"] if run.get("resources")
+        ]
+        if chosen:
+            runs += "\n\n" + table(
+                ["Profile", "Resources its function chose", "What Slurm says of the job"],
+                ["---", "---", "---"], chosen)
         faults = table(
             ["Fault", "Outcome", "What was said"],
             ["---", "---", "---"],

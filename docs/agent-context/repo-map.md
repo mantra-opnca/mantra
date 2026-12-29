@@ -246,7 +246,9 @@ crates/
                        test holds it): `mantra.execution-profile/v1alpha1` (transport argv, staging, the site's
                        `mantra`, manager templates and status table, or none; no secret is a field), optional
                        sandboxed Lua 5.4 hooks by digest (`hooks.rs`: no io/os/require/load, instruction and
-                       memory limits), and the lifecycle (`lifecycle.rs`: `site check`, `job submit --profile`,
+                       memory limits), a whole profile in one Lua file (`lua_profile.rs`, hooks API 2:
+                       `resources(job)`, `header(job)`, resolved to the same typed profile and kept in the
+                       job directory), and the lifecycle (`lifecycle.rs`: `site check`, `job submit --profile`,
                        `sync`, `cancel`, `retrieve`, `reconcile`). A remote job is the same job directory plus
                        `remote.json` and `remote-status.jsonl`; any answer to a submission that is not an
                        acknowledgement (an elastic site's refusal included) is checked by asking the manager
@@ -254,6 +256,15 @@ crates/
                        word is never an outcome before the exit record is back.
                        `validation/remote_execution/` (a fault-injecting fake manager every commit; Slurm in
                        Docker over ssh on demand, `just on-demand remote-slurm`)
+  mantra-lua           the one Lua 5.4 sandbox (#19, #189): `Sandbox` (no io/os/load/require, a memory limit, an
+                       instruction budget a call that `pcall` cannot catch), `Determinism::Ordered` (sorted
+                       `pairs`, no chance) and the JSON crossing (`lua_of`, `json_of`). Only `mantra-sites`,
+                       `mantra-macros` and the CLI may reach it (a CLI test holds the dependency tree)
+  mantra-macros        model macros (#19, docs/model-macros.md, `mantra model expand`, `--model-source`): the source
+                       document and its pinned files (`source.rs`), a module's declaration and typed arguments
+                       (`module.rs`), and the expansion with its report (`expand.rs`): each call's operations
+                       applied one at a time by `mantra-authoring`, namespaces and `changes` held, the whole run
+                       twice; the CLI arm is `macro_cli.rs`. `validation/model_macros/` holds the fixtures
   mantra-project       modeling projects (#274, docs/project-contract.md): content-addressed manifests, the
                        derivation vocabulary, the `afp1` fingerprint, the run record, the step directory, and (#288)
                        the local store (`store.rs`: objects by fsync+rename made read-only, manifests written once,
@@ -347,7 +358,9 @@ crates/
                        `levels`, then as met) with an opt-in `missing: stratum` last (#380; default refuse); a discrete endpoint (#394: a
                        mixture of point masses and discrete distributions included) by category proportions (`categorical.rs`; binned, or binless by
                        kernel proportions or a symmetric penalized multinomial logit, `multinomial_spline.rs`), an
-                       event time by Kaplan-Meier curves (`survival.rs`), a hidden-Markov endpoint as continuous or, every
+                       event time by Kaplan-Meier curves (`survival.rs`) or, by its process, the curves of delayed
+                       entry, recurrence, competing causes and assessments (`event_process.rs`, #401,
+                       `validation/tte_processes`), a hidden-Markov endpoint as continuous or, every
                        emission discrete, categorical; a mixture with a continuous component as continuous with
                        atom fractions; a corrected check of a non-single-level plan by a declared
                        `reference_prediction` (#405, `records::with_reference_predictions`, the engine's

@@ -3454,6 +3454,57 @@
       ]
     },
     {
+      "method": "event-process-vpc",
+      "name": "mantra.event-process-vpc-summary/v1alpha1",
+      "title": "Event-process VPC",
+      "surfaces": [
+        {
+          "command": "vpc",
+          "request_field": "schema_version",
+          "value": "mantra.event-process-vpc-request/v1alpha1"
+        },
+        {
+          "command": "plot vpc"
+        }
+      ],
+      "doc": "docs/vpc.md",
+      "variant": "The endpoint's declared event process decides the estimate, formed for the observed histories and for each replicate alike with risk sets that start at each subject's entry and leave out its gaps: Kaplan-Meier for one event, Aalen-Johansen by cause for competing ones, the mean cumulative count for a recurrent one, and Turnbull's estimate for an event known to an assessment interval. Turnbull's is computed by the self-consistency iteration on the innermost intervals and reported as bounds inside them; no event time is imputed, and truncation with grouping, which the paper also covers, is refused.",
+      "credits": [
+        {
+          "key": "turnbull1976",
+          "role": "origin",
+          "claim": "Estimated a distribution function from grouped, censored or truncated data by a self-consistency algorithm that converges monotonically to a maximum likelihood estimate.",
+          "locator": "abstract (publisher's, through Crossref)",
+          "quote": "Using the idea of self-consistency, a simple algorithm is constructed and shown to converge monotonically to yield a maximum likelihood estimate of F.",
+          "status": "verified"
+        },
+        {
+          "key": "lawless1995",
+          "role": "origin",
+          "claim": "The mean cumulative function of recurrent events: at each event time, the events over the number of units under observation, summed.",
+          "locator": "(not read)",
+          "status": "pending",
+          "pending_reason": "paywalled: Taylor & Francis; need PDF"
+        },
+        {
+          "key": "aalen1978",
+          "role": "origin",
+          "claim": "The Aalen-Johansen estimator, whose competing-risks case is the cumulative incidence by cause.",
+          "locator": "(not read)",
+          "status": "pending",
+          "pending_reason": "paywalled: JSTOR; need PDF"
+        },
+        {
+          "key": "kaplan1958",
+          "role": "origin",
+          "claim": "The product-limit estimator of a survival function from right-censored observations.",
+          "locator": "Section 2 (not read)",
+          "status": "pending",
+          "pending_reason": "paywalled: Taylor & Francis (JASA); need PDF"
+        }
+      ]
+    },
+    {
       "method": "cumulative-incidence",
       "name": "mantra.derived-metric-vpc-summary/v1alpha1",
       "title": "Cumulative incidence (Kaplan-Meier, Aalen-Johansen)",
@@ -6411,6 +6462,10 @@
     },
     {
       "command": "model templates",
+      "reason": "typed model-editing operations on a package"
+    },
+    {
+      "command": "model expand",
       "reason": "typed model-editing operations on a package"
     },
     {

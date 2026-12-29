@@ -33,6 +33,9 @@ and run there by the same supervisor, its records mirrored back. The code is
   `find`; section 4).
 - `hooks`: a Lua file beside the profile, by its SHA-256 (section 3).
 
+A profile may instead be **one Lua file** (`--profile site.lua`, section 3), wherever a JSON one is
+taken. It resolves to this same contract and passes the same checks.
+
 What a profile lets a job do is its **capabilities** (`submit`, `status`, `cancel_running`,
 `logs`, `retrieve`, plus `cancel_queued` with a `cancel` template and `find` with a `find`
 template). An operation a site lacks is refused by name, never approximated.
@@ -53,7 +56,12 @@ Every copy from the site is a snapshot: the file is copied at the site and its d
 are both of that copy, so a live feed still being appended arrives whole, and a copy that
 arrives short is refused, never written in place.
 
-## 3. Lua hooks
+## 3. Lua
+
+Lua has two uses here: hooks beside a JSON profile (API version 1), and a whole profile in one file
+(API version 2). Both run in one sandbox (`mantra-lua`).
+
+### Hooks beside a JSON profile
 
 Where a pattern and a table cannot say what a site's manager means, a profile may name a Lua
 file. The host API is version 1 (`api_version = 1` in the file) and has three optional
@@ -65,13 +73,42 @@ the normalized words) and `environment(job)` (shell lines before the job; `job.j
 memory and a budget of ten million instructions per call, and each answer is checked against the
 API. A hook is a function of its arguments that reads a site's text. It can never become a
 likelihood, a derivative or an optimizer callback, nor skip a check. This is a separate use of Lua
-from issue #19's model macros, which would expand a model before it is compiled. A hooks file
-that is not the bytes the profile names is refused.
+from issue #19's model macros (`docs/model-macros.md`), which expand a model before it is compiled.
+A hooks file that is not the bytes the profile names is refused.
+
+### A whole profile in Lua
+
+`validation/remote_execution/fixtures/slurm_ssh.lua` is the example. The file sets
+`api_version = 2`, a table `profile` with the fields of section 1 under the same names
+(`schema_version` is filled in, `hooks` is refused), and any of these functions:
+
+| Function | Answers |
+|---|---|
+| `parse_submit(stdout, stderr)`, `map_status(raw)` | as the hooks above |
+| `resources(job)` | what this job asks for: `queue`, `cpus`, `memory_mb`, `time_limit_minutes` |
+| `header(job)` | script lines after the table's `script_header` (`#SBATCH ...`) |
+| `environment(job)` | shell lines after the table's `environment` |
+
+- **What `job` holds:** `job_id`, `command`, `argv`, `remote_dir`, `threads` (the command's
+  `--threads`), `subjects` and `records` (of the events among the inputs), `inputs`, `input_bytes`,
+  and in `header` and `environment` the `resources` already answered. A fact that is not known is
+  `nil`, never a guess.
+- **Resources reach the manager through the template:** `submit` may name `{queue}`, `{cpus}`,
+  `{memory_mb}` and `{time_limit_minutes}`. A template that names one the function did not give is
+  refused, and nothing is submitted.
+- **What the file resolved to stays with the job.** The job directory gets
+  `execution-profile.json` (the typed settings) and the `run.sh` that was submitted, and
+  `remote.json` records the file's digest, the resolved profile's digest and the resources.
+  `mantra site check` prints the resolved profile.
+- **The file is run again** by every later command on the job, and one that has changed since the
+  submission is refused, as a changed JSON profile is.
+- Settings cannot be computed from the time, the environment or chance: the sandbox has none, and
+  `pairs` visits keys in a fixed order.
 
 ## 4. State, and what is never coerced
 
 `remote.json` (`mantra.job-remote/v1alpha1`) holds the profile's name, path and digest, the
-hooks' digest, the adapter (`mantra-sites/<version>`), the site's description, the staged
+hooks' digest, for a Lua profile the resolved settings' digest and the job's resources, the adapter (`mantra-sites/<version>`), the site's description, the staged
 directory, the manager and its id for the job, and the submission's outcome:
 
 - `acknowledged`: the manager answered with the job's id;
@@ -130,7 +167,9 @@ tests cover:
 - a lost acknowledgement resolved by name, with one job at the manager;
 - completion reported before the exit record, and an unmapped word;
 - a copy cut short and a bundle changed at the site;
-- a profile read by Lua hooks, and a scheduler-less (`direct`) site.
+- a profile read by Lua hooks, and a scheduler-less (`direct`) site;
+- a profile written in Lua: the queue and processors its function chose reaching the manager, the
+  records it leaves, and five answers that submit nothing.
 
 `validation/remote_execution/README.md` is the on-demand run against Slurm over ssh in a
 container (`just on-demand remote-slurm`).

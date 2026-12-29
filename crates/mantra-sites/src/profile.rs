@@ -147,8 +147,19 @@ pub struct HooksRef {
 }
 
 impl ExecutionProfile {
+    /// Whether a batch manager's id is read by no pattern.
+    pub(crate) fn submit_id_pattern_missing(&self) -> bool {
+        matches!(&self.manager, Manager::Batch(batch) if batch.submit_id_pattern.is_none())
+    }
+
     /// Refuses a profile that cannot work, by the field.
     pub fn validate(&self) -> Result<(), String> {
+        self.validate_with(false)
+    }
+
+    /// `validate`, where `resources` says the profile's Lua gives each job its resources, which
+    /// the submission template may then name.
+    pub(crate) fn validate_with(&self, resources: bool) -> Result<(), String> {
         if self.schema_version != EXECUTION_PROFILE_SCHEMA {
             return Err(format!(
                 "schema_version `{}` is not {EXECUTION_PROFILE_SCHEMA}",
@@ -193,7 +204,18 @@ impl ExecutionProfile {
             ] {
                 if let Some(text) = text {
                     for name in crate::template::placeholders(text)? {
-                        if !known.contains(&name.as_str()) {
+                        if mantra_jobs::JobResources::NAMES.contains(&name.as_str()) {
+                            if field != "manager.submit" {
+                                return Err(format!(
+                                    "{field}: `{{{name}}}` is a resource the job asks for, named in `submit` only"
+                                ));
+                            }
+                            if !resources {
+                                return Err(format!(
+                                    "{field}: `{{{name}}}` is what a profile's `resources(job)` answers; this profile has no such function"
+                                ));
+                            }
+                        } else if !known.contains(&name.as_str()) {
                             return Err(format!(
                                 "{field}: `{{{name}}}` is not one of {{{}}}",
                                 known.join("}, {")

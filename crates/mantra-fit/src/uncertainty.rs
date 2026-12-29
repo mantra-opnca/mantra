@@ -1435,6 +1435,11 @@ pub fn estimate_parameter_uncertainty(
     )?;
     let (source_model_hash, fitted_model_hash, model, held_weights) =
         compile_fitted_plan_for_uncertainty(package, fit, population, request.network_weights)?;
+    // Issue #401: the subjects under the fit's entry law, and the survival to entry its objective
+    // divides by where it has one.
+    let entered = crate::entry_selection::populations_of(fit, &model, population)?;
+    let population = entered.as_ref().map_or(population, |under| &under.scored);
+    let survival_to_entry = entered.as_ref().and_then(|under| under.normalizer.as_ref());
     // Issue #476: under `auto` the report takes the pass its fit named, where the plan it reads
     // is covered.
     let policy = &crate::joint_pass::for_a_report(policy, fit, &model, population);
@@ -1474,7 +1479,11 @@ pub fn estimate_parameter_uncertainty(
                     request.finite_difference_step,
                     ridge,
                 )
-                .map(|field| field.with_limits(limits.as_ref()))
+                .and_then(|field| {
+                    field
+                        .with_limits(limits.as_ref())
+                        .with_survival_to_entry(survival_to_entry)
+                })
             },
             |_| {},
         ) {
@@ -2034,6 +2043,7 @@ mod tests {
             saddle_audit: None,
             global_search: None,
             population_prior: None,
+            entry_law: None,
             group_lasso: None,
             objective_decomposition: None,
             process_noise_confounding: None,
@@ -2168,6 +2178,7 @@ mod tests {
             saddle_audit: None,
             global_search: None,
             population_prior: None,
+            entry_law: None,
             group_lasso: None,
             objective_decomposition: None,
             process_noise_confounding: None,

@@ -227,7 +227,7 @@ feature below has refusals and derivative contracts that only the long form stat
   administration: #171.
 - Likelihoods: built-in continuous and censored kinds, the `distribution` library (#82,
   `docs/likelihood-library.md`), `mixed_likelihood`, `observed_lag_likelihood`,
-  `hidden_markov_likelihood` (and chains shared by several endpoints, #386), `time_to_event` (#387, a hazard along the solve), `transform_both_sides`, `sample_size_scaled` and aggregate records
+  `hidden_markov_likelihood` (and chains shared by several endpoints, #386), `time_to_event` (#387, a hazard along the solve; #401, delayed entry under a declared `--entry-law`, recurrence, assessments, causes), `transform_both_sides`, `sample_size_scaled` and aggregate records
   (#188, #206, `validation/mbma`), declared per-record values (`record_value`, #329), and typed
   `custom` expressions with an optional declared `support` (#415). Each carries a typed
   `LikelihoodFamily` and declares its `ExpectedInformationSupport`. No arbitrary callbacks.
@@ -240,7 +240,9 @@ feature below has refusals and derivative contracts that only the long form stat
   state-dependent dosing (#197) and feed-forward networks: covariate effects and neural ODEs (#56, #103, `docs/neural-networks.md`).
 - Beyond the ODE (#22, `docs/differential-equation-classes.md`): index-one `algebraic` variables, `delayed`
   states, `process_noise` (exact Kalman law, `--sde-step`), 1D `spatial_fields`; none combine.
-- Lua model-structure macros (#19) and arbitrary user code are unsupported. Do not add partial
+- Lua model-structure macros (#19, `docs/model-macros.md`, `mantra model expand`): modules return typed
+  operations and the result is an ordinary package; `--model-source` keeps them in a bundle.
+- Arbitrary user code in a package is unsupported. Do not add partial
   shortcuts: implement the full capability and derivative contract or keep the rejection.
 
 ## Repo map
@@ -269,7 +271,9 @@ crates/
   mantra-fit               optimizers, the one fit for every latent structure, uncertainty, samplers
   mantra-interop           rebinding and atomic, hash-verified run bundles
   mantra-jobs              the job contract and directory operations (#189, #289)
-  mantra-sites             remote execution profiles and lifecycle (docs/remote-execution.md)
+  mantra-lua               the one Lua sandbox (#19, #189); reached only by mantra-sites, mantra-macros and the CLI
+  mantra-sites             remote execution profiles (JSON or Lua) and lifecycle (docs/remote-execution.md)
+  mantra-macros            model macros (#19): a source document and Lua modules expanded to an ordinary package
   mantra-project           modeling projects: store, comparisons, decisions, figures, gc (#274)
   mantra-plot-spec         mantra.plot-spec/v1alpha2 and themes (#87); no model or renderer dependency
   mantra-plot              figure builders from typed artifacts (#87, #361, #363, #380), grouping (#441)

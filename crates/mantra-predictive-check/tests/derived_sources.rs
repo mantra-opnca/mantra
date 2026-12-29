@@ -126,6 +126,7 @@ fn simulation(hash: &str) -> SimulationReport {
         model_hash: hash.into(),
         provenance: SimulationProvenance {
             process_noise: None,
+            event_processes: None,
             rng_algorithm: "none".into(),
             seed: 41,
             replicates: 2,

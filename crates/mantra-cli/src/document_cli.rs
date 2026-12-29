@@ -1566,7 +1566,7 @@ mod tests {
         }
     }
 
-    /// `vpc --request` reads all four VPC families; `document schemas --consumer vpc:request`
+    /// `vpc --request` reads all six VPC families; `document schemas --consumer vpc:request`
     /// finds the same entries.
     #[test]
     fn vpc_request_lists_every_family() {
@@ -1582,13 +1582,14 @@ mod tests {
             .collect();
         assert_eq!(
             keys.len(),
-            5,
-            "expected the five VPC request families, found {keys:?}"
+            6,
+            "expected the six VPC request families, found {keys:?}"
         );
         for key in [
             "vpc-request",
             "categorical-vpc-request",
             "survival-vpc-request",
+            "event-process-vpc-request",
             "derived-metric-vpc-request",
             "state-occupancy-vpc-request",
         ] {
@@ -1599,11 +1600,12 @@ mod tests {
     /// The contracts the issue's workflows author (#384): every field they reach is described,
     /// by the owning type's doc comments. The coverage matrix reports every other contract's
     /// share.
-    pub(crate) const DESCRIBED: [&str; 10] = [
+    pub(crate) const DESCRIBED: [&str; 11] = [
         "data-binding",
         "vpc-request",
         "categorical-vpc-request",
         "survival-vpc-request",
+        "event-process-vpc-request",
         "derived-metric-vpc-request",
         "state-occupancy-vpc-request",
         "plot-spec",

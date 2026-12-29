@@ -32,6 +32,7 @@ pub use third_order_jet_memo::ThirdOrderJetMemo;
 pub mod checkpointed_adjoint;
 pub mod contracted_adjoint;
 pub mod contracted_curvature;
+pub mod event_time_information;
 mod population_conditional_nll_closure;
 pub mod subject_gradient;
 pub use population_conditional_nll_closure::{
@@ -287,6 +288,12 @@ pub enum InformationKind {
         anchor: mantra_model::GridAnchor,
     },
     IndividualExpectedFimAtEtaZero,
+    /// The fixed effects' expected information over each subject's event times at a zero random
+    /// effect (issue #57, `event_time_information`): a `time_to_event` endpoint's integral of
+    /// `S h (d ln h)(d ln h)'` over its time at risk, by its process, beside every other
+    /// endpoint's per-record Fisher weights. An expectation over the design's outcomes: whether
+    /// a record showed its event does not enter.
+    EventTimeExpectedInformationAtEtaZero,
     ConditionalGaussNewton,
     PopulationObservedHessian,
     SubjectScoreOuterProduct,
@@ -599,6 +606,30 @@ pub(crate) fn observation_model_name(error: &ResidualError) -> &'static str {
         }
         ResidualError::Custom(c) => c.family.name(),
     }
+}
+
+/// `text` as it reads for `model`: the operators' descriptions name a continuous outcome, which a
+/// plan with a discrete endpoint does not have (issue #57).
+fn worded(model: &ExecutableModelPlan, text: &str) -> String {
+    let discrete = model
+        .endpoints
+        .iter()
+        .any(|endpoint| match &endpoint.residual {
+            ResidualError::Custom(custom) => {
+                mantra_engine::observation_law::is_discrete_family(&custom.family) == Some(true)
+            }
+            ResidualError::Additive { .. }
+            | ResidualError::Proportional { .. }
+            | ResidualError::Combined { .. }
+            | ResidualError::Power { .. }
+            | ResidualError::CombinedSd { .. }
+            | ResidualError::LogNormal { .. } => false,
+        });
+    if !discrete {
+        return text.into();
+    }
+    text.replace("continuous observation model", "declared observation model")
+        .replace("continuous-outcome ", "")
 }
 
 /// Attempts a Cholesky factorization of a symmetric matrix and reports the outcome as an
@@ -967,7 +998,7 @@ where
                         "excluded by declared source reason; explicit zero direct contribution"
                             .into()
                     }
-                    _ => treatment.into(),
+                    _ => worded(model, treatment),
                 },
                 values: if included {
                     record_values.clone()
@@ -1016,12 +1047,13 @@ where
             // untouched here, matching this module's own "not yet extended" scope note.
             parameters: model.free_fixed_coordinate_labels(),
             chart: model.free_fixed_chart_description(),
-            expectation: labels.expectation.into(),
+            expectation: worded(model, labels.expectation),
             random_effect_treatment: labels.random_effect_treatment.into(),
             observation_model: observation_model_label(model),
-            censoring_treatment:
-                "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
-                    .into(),
+            censoring_treatment: worded(
+                model,
+                "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
+            ),
             missing_treatment: "excluded with explicit zero contribution".into(),
             regularization: 0.0,
             factorization_status: factorization_status(&values),
@@ -2578,12 +2610,13 @@ fn fixed_effect_expected_fim_decomposition(
             kind,
             parameters: model.free_fixed_coordinate_labels(),
             chart: model.free_fixed_chart_description(),
-            expectation: "continuous observation model, occasion/group-aware".into(),
+            expectation: worded(model, "continuous observation model, occasion/group-aware"),
             random_effect_treatment: random_effect_treatment.into(),
             observation_model: observation_model_label(model),
-            censoring_treatment:
-                "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
-                    .into(),
+            censoring_treatment: worded(
+                model,
+                "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
+            ),
             missing_treatment: "excluded with explicit zero contribution".into(),
             regularization: 0.0,
             factorization_status: factorization_status(&values),
@@ -3126,6 +3159,11 @@ fn information_decomposition_in_region(
              (`first_order_gaussian_evaluation`), not by this dispatcher (issue #222)"
                 .into(),
         )),
+        InformationKind::EventTimeExpectedInformationAtEtaZero => {
+            event_time_information::event_time_expected_information_decomposition(
+                model, population, policy,
+            )
+        }
         InformationKind::LaplaceExpectedScoreInformation => Err(MantraError::Unsupported(
             "the Laplace expected score information is a Monte Carlo average over declared \
              virtual subjects (`laplace_expected_score_information`); `mantra identifiability`'s \

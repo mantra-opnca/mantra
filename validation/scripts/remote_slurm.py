@@ -5,8 +5,8 @@
 
 Builds `validation/remote_execution/docker` from `git archive HEAD` (so the site's `mantra` is the
 committed revision), starts it with a fresh key, and through `mantra job submit --profile`, `job
-sync` and `job retrieve` runs one fit under three profiles: Slurm read by a pattern and a table,
-Slurm read by Lua hooks, and the same site with no manager (`direct`). Each result is compared byte
+sync` and `job retrieve` runs one fit under four profiles: Slurm read by a pattern and a table,
+Slurm read by Lua hooks, Slurm described by one Lua file, and the same site with no manager (`direct`). Each result is compared byte
 for byte with the same command run directly at the site, and its estimates with this machine's run.
 Then the faults a real site gives: a key the site does not accept, a port nothing listens on, a job
 held in Slurm's queue and withdrawn, and a Slurm job cancelled while it runs. Writes
@@ -15,6 +15,7 @@ held in Slurm's queue and withdrawn, and a Slurm job cancelled while it runs. Wr
 
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -94,6 +95,17 @@ SLURM_HOOKS = {
 }
 
 
+def lua_profile(root, ssh):
+    """The committed example profile, with this container's address in place of the cluster's."""
+    text = (root / "validation/remote_execution/fixtures/slurm_ssh.lua").read_text()
+    address = "{ " + ", ".join(json.dumps(word) for word in ssh) + " }"
+    for line, value in (("local root = ", '"/home/mantra/jobs"'), ("local host = ", address)):
+        text, count = re.subn(f"^{line}.*$", lambda _: line + value, text, flags=re.MULTILINE)
+        if count != 1:
+            raise SystemExit(f"slurm_ssh.lua: no one line `{line}`")
+    return text
+
+
 def main():
     root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     mantra = root / "target/release/mantra"
@@ -163,6 +175,9 @@ def study(root, work, mantra, key, stranger):
         path = work / f"{document['name']}.json"
         path.write_bytes((json.dumps(document, indent=2)).encode())
         paths[name] = path
+    path = work / "slurm.lua"
+    path.write_bytes(lua_profile(root, ssh).encode())
+    paths["slurm (one Lua file)"] = path
 
     # The same command run here and run directly at the site.
     here = work / "here"
@@ -198,8 +213,15 @@ def study(root, work, mantra, key, stranger):
         estimates = (result / "estimates.json").read_text()
         local = json.loads((here / "estimates.json").read_text())
         remote = json.loads(estimates)
+        record = json.loads((jobs / job / "remote.json").read_text())
+        asked = None
+        if submitted["remote"].get("manager_job_id") and record.get("resources"):
+            asked = run([*ssh, "scontrol show job " + submitted["remote"]["manager_job_id"]
+                         + " | grep -oE '(Partition|CPUs/Task|TimeLimit|Comment)=[^ ]+'"], check=False).stdout.split()
         rows.append({
             "profile": name,
+            "resources": record.get("resources"),
+            "slurm_says": asked,
             "site_check": "usable" if check["usable"] else "not usable",
             "capabilities": check["capabilities"],
             "manager_job_id": submitted["remote"].get("manager_job_id"),

@@ -148,6 +148,13 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         ],
     ),
     (
+        "event-process-vpc-request",
+        &[
+            ("vpc", "request"),
+            ("project starter-plotset", "vpc_request"),
+        ],
+    ),
+    (
         "state-occupancy-vpc-request",
         &[
             ("vpc", "request"),
@@ -273,6 +280,10 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         &[("propose-effect refit", "request")],
     ),
     ("network-edit", &[("model apply-network", "request")]),
+    (
+        "model-source",
+        &[("model expand", "source"), ("*", "model_source")],
+    ),
     // `--op` is text, the operations themselves or `@FILE`, not a path.
     (
         "transform-operations",
@@ -628,6 +639,11 @@ pub(crate) fn attach(entry: &mut Entry) {
         }),
         "survival-vpc-request" => vpc_family(entry, |v| {
             Ok(DesignOwned::Survival(serde_json::from_value(v.clone())?))
+        }),
+        "event-process-vpc-request" => vpc_family(entry, |v| {
+            Ok(DesignOwned::EventProcess(serde_json::from_value(
+                v.clone(),
+            )?))
         }),
         "state-occupancy-vpc-request" => {
             vpc_family(entry, |v| {
@@ -1095,6 +1111,7 @@ enum DesignOwned {
     Continuous(check::vpc::VpcRequest),
     Categorical(check::categorical::CategoricalVpcRequest),
     Survival(check::survival::SurvivalVpcRequest),
+    EventProcess(check::event_process::EventProcessVpcRequest),
     Derived(check::derived::DerivedMetricVpcRequest),
     StateOccupancy(check::state_occupancy::StateOccupancyVpcRequest),
 }
@@ -1105,6 +1122,7 @@ impl DesignOwned {
             Self::Continuous(r) => r.problems(),
             Self::Categorical(r) => r.problems(),
             Self::Survival(r) => r.problems(),
+            Self::EventProcess(r) => r.problems(),
             Self::Derived(r) => r.problems(),
             Self::StateOccupancy(r) => r.problems(),
         }
@@ -1115,6 +1133,7 @@ impl DesignOwned {
             Self::Continuous(r) => DesignRequest::Continuous(r),
             Self::Categorical(r) => DesignRequest::Categorical(r),
             Self::Survival(r) => DesignRequest::Survival(r),
+            Self::EventProcess(r) => DesignRequest::EventProcess(r),
             Self::Derived(r) => DesignRequest::Derived(r),
             Self::StateOccupancy(r) => DesignRequest::StateOccupancy(r),
         }

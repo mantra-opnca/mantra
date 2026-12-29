@@ -18,7 +18,8 @@ Two layers of evidence:
   - a lost acknowledgement resolved by name, with one job at the manager;
   - completion reported before the exit record, and an unmapped word;
   - a copy cut short and a bundle changed at the site;
-  - a profile read by Lua hooks, and a scheduler-less site.
+  - a profile read by Lua hooks, and a scheduler-less site;
+  - a profile written in Lua, its resources reaching the manager, and answers that submit nothing.
 
   `crates/mantra-jobs/tests/state.rs` holds the state table. `crates/mantra-sites`' own tests
   hold the templates and the Lua sandbox: no `io`, `os`, `require`, `load` or `dofile`, an
@@ -27,9 +28,11 @@ Two layers of evidence:
 - **On demand** (`just on-demand remote-slurm`, needs Docker): a container with Slurm (one node,
   munge) and sshd. The site's `mantra` is built inside it from `git archive` of the committed
   revision. One fit runs through `mantra job submit --profile`, `job sync` and `job retrieve`
-  under three profiles:
+  under four profiles:
   - Slurm read by a pattern and a status table;
   - Slurm read by the Lua hooks in `docker/hooks.lua`;
+  - the same Slurm described by one Lua file, `fixtures/slurm_ssh.lua` with this container's
+    address, whose functions choose the partition, processors and time limit;
   - the same site with no manager.
 
   Each result is compared byte for byte with the same command run directly at the site, and its

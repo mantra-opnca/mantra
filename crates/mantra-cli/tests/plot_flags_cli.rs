@@ -370,6 +370,7 @@ fn a_source_that_is_not_what_its_schema_says_is_refused_naming_the_file() {
         "mantra.categorical-vpc-summary/v1alpha1",
     );
     let survival = fake("survival.json", "mantra.survival-vpc-summary/v1alpha1");
+    let process = fake("process.json", "mantra.event-process-vpc-summary/v1alpha1");
     let text = dir.join("trace.txt");
     fs::write(&text, "not json").unwrap();
     let text = s(&text);
@@ -401,6 +402,10 @@ fn a_source_that_is_not_what_its_schema_says_is_refused_naming_the_file() {
         (
             vec!["vpc", &survival],
             format!("{survival} is not a Kaplan-Meier VPC summary"),
+        ),
+        (
+            vec!["vpc", &process],
+            format!("{process} is not an event-process VPC summary"),
         ),
         (vec!["trace", &text], format!("{text} is not JSON")),
         // A geometry report's probes are curves, with no point table.

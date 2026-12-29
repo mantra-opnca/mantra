@@ -10,6 +10,7 @@ use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_engine::simulate::{
     simulate_population_stochastic_replicates, SimulatedRecord, SimulationConfig,
 };
+use mantra_engine::time_to_event::{as_simulated, recurrent_endpoint_of};
 use mantra_engine::PredictionRecordState;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -132,23 +133,49 @@ pub fn construct_replicate_population(
             .collect();
 
         let mut events = Vec::with_capacity(subject.events.len());
+        let mut recurrent = Vec::new();
         for event_rec in &subject.events {
-            let mut new_rec = event_rec.clone();
-            match &event_rec.event {
-                EventKind::Observation { .. } | EventKind::CensoredObservation { .. } => {
-                    let sim = subject_sims
+            // The records of the simulation this one stands for: its own, and for a recurrent
+            // endpoint's first record every one the simulation drew (issue #401).
+            let sims: Vec<&SimulatedRecord> =
+                match (recurrent_endpoint_of(model, event_rec), &event_rec.event) {
+                    (Some(index), _) if recurrent.contains(&index) => continue,
+                    (Some(index), _) => {
+                        recurrent.push(index);
+                        subject_sims
+                            .iter()
+                            .copied()
+                            .filter(|s| {
+                                !s.grid
+                                    && model.endpoint_index(s.endpoint.as_ref()).ok() == Some(index)
+                            })
+                            .collect()
+                    }
+                    (
+                        None,
+                        EventKind::Observation { .. } | EventKind::CensoredObservation { .. },
+                    ) => subject_sims
                         .iter()
+                        .copied()
                         .find(|s| mantra_engine::is_simulated_record_of(model, event_rec, s))
-                        .ok_or_else(|| {
-                            MantraError::Validation(format!(
-                                "missing simulated record for subject {} source row {}",
-                                subject.subject.0, event_rec.source_row
-                            ))
-                        })?;
-                    // A time_to_event record is placed at its drawn event or censoring time
-                    // (issue #387); every other record is simulated at its own time.
-                    new_rec.time = sim.time;
-                    match sim.record_state {
+                        .into_iter()
+                        .collect(),
+                    _ => {
+                        events.push(event_rec.clone());
+                        continue;
+                    }
+                };
+            if sims.is_empty() {
+                return Err(MantraError::Validation(format!(
+                    "missing simulated record for subject {} source row {}",
+                    subject.subject.0, event_rec.source_row
+                )));
+            }
+            for sim in sims {
+                // A time_to_event record is placed at its drawn event or censoring time
+                // (issue #387); every other record is simulated at its own time.
+                let mut new_rec = as_simulated(model, event_rec, sim)?;
+                match sim.record_state {
                         PredictionRecordState::Observed => {
                             let value = sim.simulated_observation.ok_or_else(|| {
                                 MantraError::Numerical(format!(
@@ -190,10 +217,8 @@ pub fn construct_replicate_population(
                             };
                         }
                     }
-                }
-                _ => {}
+                events.push(new_rec);
             }
-            events.push(new_rec);
         }
         // A placed record keeps the records' time order (a stable sort: a no-op where no record
         // moved).
@@ -204,9 +229,11 @@ pub fn construct_replicate_population(
         });
     }
 
+    // A recurrent endpoint's simulation gives as many records as it draws.
+    let count = |subjects: &[SubjectEvents]| subjects.iter().map(|s| s.events.len()).sum::<usize>();
     Ok(SegmentedPopulation {
+        total_records: template.total_records + count(&subjects) - count(&template.subjects),
         subjects,
-        total_records: template.total_records,
         declarations: template.declarations.clone(),
     })
 }

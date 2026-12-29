@@ -35,6 +35,8 @@ members = [
   "crates/mantra-interop",
   "crates/mantra-jobs",
   "crates/mantra-sites",
+  "crates/mantra-lua",
+  "crates/mantra-macros",
   "crates/mantra-plot",
   "crates/mantra-plot-spec",
   "crates/mantra-document",

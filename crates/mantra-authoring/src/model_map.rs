@@ -1197,6 +1197,16 @@ compartments: it is an input relation into the compartment it feeds, never nodes
                 vec![state(&states[compartment])]
             } else if let Some(output) = endpoint.output {
                 vec![self.output_readout(output, states)]
+            } else if let Some(causes) = endpoint
+                .time_to_event
+                .as_ref()
+                .and_then(|compiled| compiled.causes.as_ref())
+            {
+                // Competing causes (issue #401): a record reads the total hazard, or its cause's.
+                std::iter::once(causes.total)
+                    .chain(causes.causes.iter().map(|cause| cause.output))
+                    .map(|output| self.output_readout(output, states))
+                    .collect()
             } else if let Some(field) = plan.spatial_field_of_endpoint(index) {
                 // A spatial field's endpoint (issue #22) observes each sensor's port; a record
                 // selects which by its code.

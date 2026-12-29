@@ -202,6 +202,9 @@ pub enum SharedTermKind {
     MixtureMarginalization,
     /// A declared population prior's negative log density (issue #202).
     PopulationPrior,
+    /// Under the `origin_population` entry law, the log of every subject's marginal probability of
+    /// surviving to entry, which the objective is divided by (issue #401).
+    SurvivalToEntry,
 }
 
 /// The level a shared term is added at.

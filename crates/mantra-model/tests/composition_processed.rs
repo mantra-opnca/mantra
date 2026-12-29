@@ -211,6 +211,10 @@ fn declarations_are_refused_by_name() {
             "has a value only at a record",
         ),
         (
+            Box::new(|n| n["window"]["anchor"] = json!({"kind": "event", "endpoint": "DV"})),
+            "only a time_to_event endpoint's own hazard reads its events",
+        ),
+        (
             Box::new(|n| {
                 n["metric"] = json!({"kind": "condition_at_time",
             "condition": {"comparison": "greater_than", "threshold": 1.0}, "time": 1.0})

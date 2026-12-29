@@ -532,6 +532,179 @@ fn a_profile_with_lua_hooks_and_a_scheduler_less_site_run_the_same_lifecycle() {
     );
 }
 
+/// The fake manager described by one Lua file, whose resources come from the job.
+fn lua_site(label: &str, resources: &str) -> FakeSite {
+    let mut site = FakeSite::batch(label);
+    let batch = s(&fake("fakebatch"));
+    let m = s(&site.dir.join("manager"));
+    let source = format!(
+        r##"
+api_version = 2
+profile = {{
+  name = "fake-{label}",
+  transport = {{ kind = "command", argv = {{ "{transport}", "{faults}" }} }},
+  site = {{ staging_root = "{staging}", mantra = "{mantra}", environment = {{}}, timeout_seconds = 30 }},
+  manager = {{
+    kind = "batch", name = "fakebatch",
+    submit = "{batch} {m} submit {{job_id}} {{script}} -q {{queue}} -c {{cpus}}",
+    submit_id_pattern = "Submitted batch job (\\d+)",
+    status = "{batch} {m} status {{manager_id}}",
+    find = "{batch} {m} find {{job_id}}",
+    script_header = {{ "# from the table" }},
+  }},
+}}
+function map_status(raw)
+  return ({{ PENDING = "queued", RUNNING = "running", COMPLETED = "ended" }})[raw] or "unknown"
+end
+function resources(job) {resources} end
+function header(job) return {{ "# " .. job.resources.queue .. " " .. job.records }} end
+function environment(job) return {{ "export MANTRA_INPUTS=" .. job.inputs }} end
+"##,
+        transport = s(&fake("fake-transport")),
+        faults = s(&site.dir.join("faults")),
+        staging = s(&site.dir.join("site")),
+        mantra = env!("CARGO_BIN_EXE_mantra"),
+    );
+    site.profile = site.dir.join("site.lua");
+    fs::write(&site.profile, source).unwrap();
+    site
+}
+
+#[test]
+fn a_profile_written_in_lua_runs_the_same_lifecycle_and_leaves_what_it_resolved_to() {
+    let site = lua_site(
+        "lua-profile",
+        "return { queue = job.subjects > 1000 and 'long' or 'short', cpus = job.threads or 3 }",
+    );
+    let report = json_of(&["site", "check", &s(&site.profile)]);
+    assert_eq!(report["usable"], true, "{report:#}");
+    assert_eq!(report["resolved_profile"]["name"], "fake-lua-profile");
+    assert_eq!(
+        report["resolved_profile"]["schema_version"],
+        "mantra.execution-profile/v1alpha1"
+    );
+    let result = site.dir.join("results/fit");
+    let status = site.submit(&result);
+    let id = job_id(&status);
+    let remote = &status["remote"];
+    assert_eq!(remote["submission"], "acknowledged", "{status:#}");
+    assert_eq!(remote["resources"], json!({"queue": "short", "cpus": 3}));
+    // The manager was asked for what the profile's function said.
+    let asked = fs::read_to_string(site.dir.join("manager/queue/101/asked")).unwrap();
+    assert!(asked.trim().ends_with("-q short -c 3"), "{asked}");
+    // The job's own functions reached its script, after the table's header.
+    let local = site.jobs.join(&id);
+    let run = fs::read_to_string(site.dir.join("site").join(&id).join("run.sh")).unwrap();
+    let document: Value = serde_json::from_slice(
+        &fs::read(root().join("validation/basic/fixtures/simple_population.events.json")).unwrap(),
+    )
+    .unwrap();
+    let records = document["records"].as_array().unwrap().len();
+    let table = run.find("# from the table").unwrap();
+    assert!(
+        run.find(&format!("# short {records}")).unwrap() > table,
+        "{run}"
+    );
+    assert!(run.contains("export MANTRA_INPUTS=2"), "{run}");
+    // What the file resolved to stays with the job, by its digest.
+    assert_eq!(fs::read_to_string(local.join("run.sh")).unwrap(), run);
+    let resolved = fs::read(local.join("execution-profile.json")).unwrap();
+    assert_eq!(
+        remote["resolved_profile_sha256"],
+        mantra_api::bundle::compute_sha256(&resolved)
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&resolved).unwrap(),
+        report["resolved_profile"]
+    );
+    // A file edited since the submission is not the one the job runs under.
+    let written = fs::read_to_string(&site.profile).unwrap();
+    fs::write(&site.profile, format!("{written}\n-- edited")).unwrap();
+    let edited = mantra(&["job", "sync", &id, "--jobs-root", &s(&site.jobs)]);
+    assert!(!edited.status.success());
+    let said = String::from_utf8_lossy(&edited.stderr);
+    assert!(
+        said.contains("is not the one the job was submitted with"),
+        "{said}"
+    );
+    fs::write(&site.profile, written).unwrap();
+    site.sync_until(&id, &["completed"]);
+    site.job(&["retrieve", &id]);
+    assert!(
+        mantra_api::bundle::verify_run_bundle(&result)
+            .unwrap()
+            .valid
+    );
+}
+
+#[test]
+fn a_lua_profile_that_asks_for_nonsense_submits_nothing() {
+    for (label, resources, said) in [
+        ("lua-field", "return { gpus = 1 }", "unknown field `gpus`"),
+        (
+            "lua-word",
+            "return { queue = 'a b', cpus = 1 }",
+            "is not one word",
+        ),
+        ("lua-missing", "return { queue = 'short' }", "cpus"),
+        ("lua-error", "error('no queue fits')", "no queue fits"),
+        ("lua-spin", "while true do end", "instruction budget"),
+    ] {
+        let site = lua_site(label, resources);
+        let output = mantra(&[
+            "job",
+            "submit",
+            "--jobs-root",
+            &s(&site.jobs),
+            "--profile",
+            &s(&site.profile),
+            "--",
+            "fit",
+            "validation/basic/fixtures/simple_initial.model.json",
+            "validation/basic/fixtures/simple_population.events.json",
+            "--bundle",
+            &s(&site.dir.join("results/fit")),
+        ]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{label}");
+        assert!(stderr.contains(said), "{label}: {stderr}");
+        assert!(!site.dir.join("manager/queue").exists(), "{label}");
+    }
+}
+
+#[test]
+fn a_job_with_a_model_source_is_not_staged_without_the_files_it_names() {
+    let site = FakeSite::batch("model-source");
+    let output = mantra(&[
+        "job",
+        "submit",
+        "--jobs-root",
+        &s(&site.jobs),
+        "--profile",
+        &s(&site.profile),
+        "--",
+        "simulate",
+        "validation/model_macros/fixtures/hand_written.model.json",
+        "validation/model_macros/fixtures/oral.events.json",
+        "--model-source",
+        "validation/model_macros/fixtures/mixed_absorption.source.json",
+        "--bundle",
+        &s(&site.dir.join("results/run")),
+    ]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success());
+    assert!(stderr.contains("reads files beside it"), "{stderr}");
+    assert!(!site.dir.join("manager/queue").exists());
+}
+
+#[test]
+fn the_example_lua_profile_describes_a_usable_site() {
+    let path = root().join("validation/remote_execution/fixtures/slurm_ssh.lua");
+    let site = mantra_sites::Site::load(&path).unwrap();
+    assert!(site.written_in_lua);
+    assert_eq!(site.profile.name, "slurm-over-ssh-lua");
+}
+
 /// The fake manager behind a profile that offers a job again for up to `window` seconds.
 fn elastic(label: &str, window: Option<u64>) -> FakeSite {
     let site = FakeSite::batch(label);

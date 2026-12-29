@@ -532,7 +532,8 @@ scientific claim, and a summary can itself mislead. No study of authors using it
 ## What is deliberately not here
 
 - No stored text. The package is the model; the text form is an input and a rendering.
-- No Lua (#19) and no callbacks: an operation composes the grammar and the compiler judges it.
+- No callbacks: an operation composes the grammar and the compiler judges it. A Lua module
+  (issue #19, `docs/model-macros.md`) returns these same operations before a package exists.
 - A huge model does not need a second surface: a new component kind arrives with its grammar type,
   which `add-component --set`/`--json` already reaches, and its own operations if it needs them.
   The vocabulary is the stable surface.

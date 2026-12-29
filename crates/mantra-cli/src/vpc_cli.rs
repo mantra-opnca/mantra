@@ -14,11 +14,12 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The five VPC requests, told apart by their `schema_version`.
+/// The six VPC requests, told apart by their `schema_version`.
 enum VpcKind {
     Continuous(VpcRequest),
     Categorical(check::categorical::CategoricalVpcRequest),
     Survival(check::survival::SurvivalVpcRequest),
+    EventProcess(check::event_process::EventProcessVpcRequest),
     Derived(check::derived::DerivedMetricVpcRequest),
     StateOccupancy(check::state_occupancy::StateOccupancyVpcRequest),
 }
@@ -210,6 +211,9 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
         check::survival::SURVIVAL_VPC_REQUEST_SCHEMA => VpcKind::Survival(
             serde_json::from_value(raw).map_err(|e| parse("Kaplan-Meier VPC request", e))?,
         ),
+        check::event_process::EVENT_PROCESS_VPC_REQUEST_SCHEMA => VpcKind::EventProcess(
+            serde_json::from_value(raw).map_err(|e| parse("event-process VPC request", e))?,
+        ),
         check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA
         | check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2
         | check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA3 => VpcKind::Derived(
@@ -290,6 +294,18 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
                 bail!("a reference dataset corrects a continuous VPC only");
             }
             let mut summary = check::survival_vpc(sources, &request).map_err(anyhow::Error::msg)?;
+            if let Some(id) = simulation.bundle_id {
+                summary.sources.insert("simulation_bundle".into(), id);
+            }
+            summary.notes.push(label);
+            return ctx.write_json(&summary, args.output.as_deref());
+        }
+        VpcKind::EventProcess(request) => {
+            if reference_population.is_some() {
+                bail!("a reference dataset corrects a continuous VPC only");
+            }
+            let mut summary =
+                check::event_process_vpc(sources, &request).map_err(anyhow::Error::msg)?;
             if let Some(id) = simulation.bundle_id {
                 summary.sources.insert("simulation_bundle".into(), id);
             }

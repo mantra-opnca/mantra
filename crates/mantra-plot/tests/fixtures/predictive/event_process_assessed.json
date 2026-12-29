@@ -1,0 +1,137 @@
+{
+ "schema_version": "mantra.event-process-vpc-summary/v1alpha1",
+ "request": {
+  "schema_version": "mantra.event-process-vpc-request/v1alpha1",
+  "times": [
+   1.0,
+   2.0,
+   3.0,
+   4.0,
+   5.0,
+   6.0,
+   7.0,
+   8.0,
+   9.0,
+   10.0,
+   11.0,
+   12.0,
+   13.0,
+   14.0,
+   15.0,
+   16.0,
+   17.0,
+   18.0,
+   19.0
+  ],
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "design_assumptions": "entry, visits and end of follow-up as observed",
+  "failure_policy": "refuse"
+ },
+ "request_digest": "sha256:0eb15e92ce9938c602ee5f7122c46bd8ec36306b90e420bb2c4bdffc6734dc80",
+ "endpoint": "EVENT",
+ "quantity": "event_free_by_assessment",
+ "estimator": "turnbull",
+ "time_unit": "h",
+ "replicates": 10,
+ "strata": [
+  {
+   "name": "all",
+   "subjects": 150,
+   "events": 135,
+   "event_free_subjects": 15,
+   "observed_last": 20.35545930333331,
+   "curves": [
+    {
+     "observed_intervals": [
+      {
+       "after": 1.60358110173909,
+       "by": 1.612819411599121,
+       "mass": 0.1745948201232251
+      },
+      {
+       "after": 1.6716783933588297,
+       "by": 1.7171514385567868,
+       "mass": 1.1474176443851387e-298
+      },
+      {
+       "after": 1.7266397330926202,
+       "by": 1.7410578119828495,
+       "mass": 2.5e-323
+      },
+      {
+       "after": 1.7638931171752095,
+       "by": 1.7739048574574992,
+       "mass": 3e-323
+      },
+      {
+       "after": 1.7969873772068738,
+       "by": 1.8428640514049537,
+       "mass": 3e-323
+      },
+      {
+       "after": 1.8838255202589593,
+       "by": 1.9089510840179194,
+       "mass": 2.7477074333375316e-22
+      },
+      {
+       "after": 1.9498399621979525,
+       "by": 2.038178192006469,
+       "mass": 5e-323
+      },
+      {
+       "after": 2.0403886460389553,
+       "by": 2.0591292020415195,
+       "mass": 6e-323
+      }
+     ],
+     "points": [
+      {
+       "time": 1.0,
+       "observed": 1.0,
+       "at_risk": 150,
+       "lower": 0.8112252778238636,
+       "upper": 1.0,
+       "defined_replicates": 10
+      },
+      {
+       "time": 7.0,
+       "observed": 0.4039497058305098,
+       "at_risk": 85,
+       "lower": 0.3874105173529362,
+       "upper": 0.5027651194078995,
+       "defined_replicates": 10
+      },
+      {
+       "time": 13.0,
+       "observed": 0.27503359370338387,
+       "at_risk": 52,
+       "lower": 0.1526732280465155,
+       "upper": 0.2830748786608554,
+       "defined_replicates": 10
+      },
+      {
+       "time": 19.0,
+       "observed": 0.09346669316710221,
+       "at_risk": 20,
+       "lower": 0.08644254354801384,
+       "upper": 0.15015310309413624,
+       "defined_replicates": 10
+      }
+     ]
+    }
+   ],
+   "simulated_absent": 0
+  }
+ ],
+ "unscored_subjects": 0,
+ "notes": [
+  "assessments leave the curve undetermined between them: the bounds of Turnbull's estimate are compared, and no event time is imputed",
+  "fixed-estimate check: every replicate simulates the package's own values"
+ ],
+ "sources": {
+  "events_fingerprint": "109ac0044f207d402a53c1e553d86cd4281c79eadb3982696346439b5096f1b4",
+  "model_hash": "d1726cc512865615a427de23d56f9a081d5f8bf0e639d6abc37c3ecff43b45a8",
+  "simulation_seed": "401"
+ }
+}

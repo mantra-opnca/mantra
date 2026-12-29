@@ -992,6 +992,15 @@ pub fn declared_objective(fit: &AnyFitResult) -> (String, Option<Quadrature>) {
                 mantra_model::AgqSpec::new(d.nodes_per_dimension, d.grid_factor),
             )
             .declared_objective_name();
+            let selected = population
+                .entry_law
+                .as_ref()
+                .is_some_and(|record| record.selection.is_some());
+            let declared = if selected {
+                mantra_fit::entry_selection::survival_selected_objective_name(&declared)
+            } else {
+                declared
+            };
             (declared, Some(quadrature))
         }
         _ => (name, None),
@@ -1326,11 +1335,26 @@ pub fn subject_terms(fit: &LoadedFit, counts: &EventCounts) -> Vec<SubjectTerm> 
         match &fit.result {
             AnyFitResult::SingleLevel(r) => {
                 let evaluation = &r.population_evaluation;
+                // Issue #401: a survival-selected objective's term is the scored one less the
+                // subject's survival to entry.
+                let at_entry: BTreeMap<&str, f64> = r
+                    .entry_law
+                    .iter()
+                    .filter_map(|record| record.selection.as_ref())
+                    .flat_map(|parts| &parts.subjects)
+                    .map(|s| (s.subject.0.as_str(), s.survival_to_entry))
+                    .collect();
                 (
                     evaluation
                         .subjects
                         .iter()
-                        .map(|s| (s.subject.0.clone(), s.laplace_nll))
+                        .map(|s| {
+                            let term = match at_entry.get(s.subject.0.as_str()) {
+                                Some(survival) => s.laplace_nll - survival,
+                                None => s.laplace_nll,
+                            };
+                            (s.subject.0.clone(), term)
+                        })
                         .collect(),
                     evaluation
                         .failures

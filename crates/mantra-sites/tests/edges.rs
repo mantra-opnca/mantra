@@ -203,6 +203,67 @@ fn every_refusal_of_a_profile_names_its_field() {
     assert_eq!(lifecycle::capabilities(&local).last().unwrap(), "find");
 }
 
+/// Every refusal of a profile written in Lua names the file and what is wrong; the settings pass
+/// the checks a JSON profile's do.
+#[test]
+fn every_refusal_of_a_lua_profile_names_what_is_wrong() {
+    let dir = scratch("lua-profile");
+    let load = |source: &str| {
+        let path = dir.join("site.lua");
+        fs::write(&path, source).unwrap();
+        Site::load(&path)
+    };
+    let site = |manager: &str, rest: &str| {
+        format!(
+            "api_version = 2\nprofile = {{ name = 'edges', transport = {{ kind = 'local' }}, \
+             site = {{ staging_root = '/srv/mantra-staging', mantra = '/bin/true' }}, \
+             manager = {{ {manager} }} }}\n{rest}"
+        )
+    };
+    let direct = "kind = 'direct'";
+    let accepted = load(&site(direct, "")).unwrap();
+    assert!(accepted.written_in_lua);
+    assert!(accepted.profile.hooks.is_none());
+
+    let batch =
+        "kind = 'batch', name = 'q', submit = 'q {script} {cpus}', status = 'q {manager_id}'";
+    let answers =
+        "function parse_submit(o) return o end\nfunction map_status(r) return 'unknown' end\n";
+    let resources = "function resources(job) return { cpus = 1 } end\n";
+    assert!(load(&site(batch, &format!("{answers}{resources}"))).is_ok());
+
+    let spinning = "api_version = 2\nwhile true do end".to_string();
+    for (source, said) in [
+        ("profile = {}".to_string(), "api_version = 2"),
+        ("api_version = 1\nprofile = {}".into(), "api_version = 2"),
+        ("api_version = 2".into(), "declares no `profile` table"),
+        ("api_version = 2\nprofile = 'x'".into(), "not a table"),
+        (
+            "api_version = 2\nprofile = { 'a', 'b' }".into(),
+            "named fields",
+        ),
+        (
+            site(direct, "profile.hooks = { lua = 'x' }"),
+            "names no `hooks`",
+        ),
+        (site(direct, "profile.sight = 1"), "unknown field `sight`"),
+        (
+            site(direct, "profile.site.staging_root = 'here'"),
+            "staging_root",
+        ),
+        (site(direct, "resources = 3"), "resources"),
+        // A template may name a resource only where a function gives it.
+        (site(batch, answers), "cpus"),
+        (site(batch, resources), "parse_submit"),
+        (site(direct, "local f = io.open('/etc/passwd')"), "io"),
+        (site(direct, "profile.name = os.getenv('HOME')"), "os"),
+        (spinning, "instruction budget"),
+    ] {
+        let error = load(&source).err().expect(said).to_string();
+        assert!(error.contains(said), "`{said}` in: {error}\n{source}");
+    }
+}
+
 #[test]
 fn hooks_are_the_profiles_bytes_or_nothing_loads() {
     let dir = scratch("hooks");

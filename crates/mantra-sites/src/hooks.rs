@@ -1,5 +1,7 @@
-//! Lua hooks (`hooks` in a profile): a site's own reading of its manager where a pattern and a
-//! table cannot say it. Version 1 of the host API is three optional functions:
+//! Lua hooks: a site's own reading of its manager where a pattern and a table cannot say it, and
+//! what a job is given that depends on the job.
+//!
+//! Version 1 of the host API is a file a JSON profile names (`hooks`), three optional functions:
 //!
 //! ```lua
 //! api_version = 1
@@ -8,22 +10,28 @@
 //! function environment(job) return { "module load mantra" } end  -- job.job_id, job.command, job.remote_dir
 //! ```
 //!
-//! A hook is a function of its arguments. It runs with the `table`, `string`, `math` and `utf8`
-//! libraries and nothing else: no `io`, `os`, `package`, `require`, `debug`, `load`, `dofile`
-//! or `loadfile`, so it reads no file, starts no process and reaches no network; it has 8 MiB of
-//! memory and a budget of instructions per call. What it answers is checked against the API, so
-//! a hook can never become a likelihood, a derivative or an optimizer callback, nor skip a
-//! check. Separate from issue #19's model macros, which expand a model before it is compiled.
+//! Version 2 is a whole profile written in Lua (`lua_profile`): the same three functions beside a
+//! `profile` table, and two more that read the job (`JobFacts`):
+//!
+//! ```lua
+//! function resources(job) return { queue = "long", cpus = job.threads } end
+//! function header(job) return { "#SBATCH --mem=4G" } end          -- job.resources is what `resources` answered
+//! ```
+//!
+//! A hook is a function of its arguments. It runs in `mantra-lua`'s sandbox: no `io`, `os`,
+//! `package`, `require`, `debug`, `load`, `dofile` or `loadfile`, so it reads no file, starts no
+//! process and reaches no network; it has 8 MiB of memory and a budget of instructions per call.
+//! What it answers is checked against the API, so a hook can never become a likelihood, a
+//! derivative or an optimizer callback, nor skip a check. Separate from issue #19's model macros,
+//! which expand a model before it is compiled.
 
-use mantra_jobs::RemoteState;
-use mlua::{HookTriggers, Lua, LuaOptions, StdLib, Value, VmState};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use mantra_jobs::{JobResources, RemoteState};
+use mantra_lua::{Determinism, Limits, Sandbox, Value};
+use serde::Serialize;
 
 pub const HOOKS_API_VERSION: i64 = 1;
-const MEMORY_LIMIT: usize = 8 << 20;
-/// Thousands of instructions a call may run.
-const INSTRUCTION_BUDGET: u64 = 10_000;
+/// A profile written in Lua, with the per-job functions.
+pub const LUA_PROFILE_API_VERSION: i64 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HookError(pub String);
@@ -34,76 +42,83 @@ impl std::fmt::Display for HookError {
     }
 }
 
+/// What a version 2 function is told of the job. A fact that is not known is absent (`nil`),
+/// never a guess.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+pub struct JobFacts {
+    pub job_id: String,
+    /// The subcommand (`fit`, `simulate`).
+    pub command: String,
+    pub remote_dir: String,
+    /// The whole command as submitted, `mantra` first.
+    pub argv: Vec<String>,
+    /// The command's `--threads`, where it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub threads: Option<u64>,
+    /// The subjects and records of the event documents among the inputs, where there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subjects: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub records: Option<u64>,
+    /// The input files and their total size.
+    pub inputs: u64,
+    pub input_bytes: u64,
+    /// What `resources` answered; the other functions read it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resources: Option<JobResources>,
+}
+
 pub struct Hooks {
-    lua: Lua,
-    spent: Arc<AtomicU64>,
+    sandbox: Sandbox,
+    pub api_version: i64,
     pub functions: Vec<&'static str>,
 }
 
+const VERSION_1: [&str; 3] = ["parse_submit", "map_status", "environment"];
+const VERSION_2: [&str; 5] = [
+    "parse_submit",
+    "map_status",
+    "environment",
+    "resources",
+    "header",
+];
+
 impl Hooks {
+    /// A version 1 hooks file.
     pub fn load(source: &str) -> Result<Self, HookError> {
-        let error = |e: mlua::Error| HookError(format!("hooks: {e}"));
-        let lua = Lua::new_with(
-            StdLib::TABLE | StdLib::STRING | StdLib::MATH | StdLib::UTF8,
-            LuaOptions::default(),
-        )
-        .map_err(error)?;
-        let globals = lua.globals();
-        for name in [
-            "dofile",
-            "loadfile",
-            "load",
-            "require",
-            "collectgarbage",
-            "print",
-        ] {
-            globals.set(name, Value::Nil).map_err(error)?;
-        }
-        lua.set_memory_limit(MEMORY_LIMIT).map_err(error)?;
-        let spent = Arc::new(AtomicU64::new(0));
-        let counter = spent.clone();
-        lua.set_hook(
-            HookTriggers::new().every_nth_instruction(1000),
-            move |_, _| {
-                if counter.fetch_add(1, Ordering::Relaxed) + 1 > INSTRUCTION_BUDGET {
-                    Err(mlua::Error::runtime(
-                        "the hook ran past its instruction budget",
-                    ))
-                } else {
-                    Ok(VmState::Continue)
-                }
-            },
-        )
-        .map_err(error)?;
-        lua.load(source)
-            .set_name("hooks")
-            .exec()
-            .map_err(|e| HookError(format!("hooks did not load: {e}")))?;
-        spent.store(0, Ordering::Relaxed);
-        let version: Option<i64> = globals.get("api_version").map_err(error)?;
-        if version != Some(HOOKS_API_VERSION) {
+        Self::load_version(source, "hooks", HOOKS_API_VERSION)
+    }
+
+    /// The file under the API version its reader takes.
+    pub(crate) fn load_version(source: &str, name: &str, expected: i64) -> Result<Self, HookError> {
+        let (known, determinism): (&[&'static str], _) = if expected == HOOKS_API_VERSION {
+            (&VERSION_1, Determinism::Unchecked)
+        } else {
+            (&VERSION_2, Determinism::Ordered)
+        };
+        let sandbox = Sandbox::load(source, name, Limits::HOOK, determinism).map_err(HookError)?;
+        let version = match sandbox.global("api_version").map_err(HookError)? {
+            Value::Integer(version) => Some(version),
+            _ => None,
+        };
+        if version != Some(expected) {
             return Err(HookError(format!(
-                "hooks declare `api_version = {HOOKS_API_VERSION}`; they declare {}",
+                "{name} declare `api_version = {expected}`; they declare {}",
                 version.map_or("none".into(), |v| v.to_string())
             )));
         }
         let mut functions = Vec::new();
-        for name in ["parse_submit", "map_status", "environment"] {
-            match globals.get::<Value>(name).map_err(error)? {
-                Value::Function(_) => functions.push(name),
-                Value::Nil => {}
-                other => {
-                    return Err(HookError(format!(
-                        "hooks: `{name}` is a {}, not a function",
-                        other.type_name()
-                    )))
-                }
+        for function in known {
+            if sandbox
+                .defines(function)
+                .map_err(|e| HookError(format!("{name}: {e}")))?
+            {
+                functions.push(*function);
             }
         }
-        drop(globals);
         Ok(Self {
-            lua,
-            spent,
+            sandbox,
+            api_version: expected,
             functions,
         })
     }
@@ -112,21 +127,17 @@ impl Hooks {
         self.functions.contains(&name)
     }
 
-    fn call<A: mlua::IntoLuaMulti>(&self, name: &str, args: A) -> Result<Value, HookError> {
-        self.spent.store(0, Ordering::Relaxed);
-        let function: mlua::Function = self
-            .lua
-            .globals()
-            .get(name)
-            .map_err(|e| HookError(format!("{name}: {e}")))?;
-        function
-            .call(args)
-            .map_err(|e| HookError(format!("{name} failed: {e}")))
+    pub(crate) fn global(&self, name: &str) -> Result<Value, HookError> {
+        self.sandbox.global(name).map_err(HookError)
     }
 
     /// The manager's id in a submission's output, or none.
     pub fn parse_submit(&self, stdout: &str, stderr: &str) -> Result<Option<String>, HookError> {
-        match self.call("parse_submit", (stdout, stderr))? {
+        match self
+            .sandbox
+            .call("parse_submit", (stdout, stderr))
+            .map_err(HookError)?
+        {
             Value::Nil => Ok(None),
             Value::String(id) => {
                 let id = id
@@ -151,7 +162,7 @@ impl Hooks {
 
     /// The normalized state of a raw status answer.
     pub fn map_status(&self, raw: &str) -> Result<RemoteState, HookError> {
-        match self.call("map_status", raw)? {
+        match self.sandbox.call("map_status", raw).map_err(HookError)? {
             Value::String(word) => {
                 let word = word
                     .to_str()
@@ -170,33 +181,31 @@ impl Hooks {
         }
     }
 
-    /// Shell lines to run before the job.
-    pub fn environment(
-        &self,
-        job_id: &str,
-        command: &str,
-        remote_dir: &str,
-    ) -> Result<Vec<String>, HookError> {
-        let job = self
-            .lua
-            .create_table()
-            .map_err(|e| HookError(e.to_string()))?;
-        for (key, value) in [
-            ("job_id", job_id),
-            ("command", command),
-            ("remote_dir", remote_dir),
-        ] {
-            job.set(key, value).map_err(|e| HookError(e.to_string()))?;
-        }
-        match self.call("environment", job)? {
+    /// Calls a function of the job with the facts its API version gives it.
+    fn of_job(&self, name: &str, job: &JobFacts) -> Result<Value, HookError> {
+        let facts = if self.api_version == HOOKS_API_VERSION {
+            serde_json::json!({
+                "job_id": job.job_id,
+                "command": job.command,
+                "remote_dir": job.remote_dir,
+            })
+        } else {
+            serde_json::to_value(job).map_err(|e| HookError(e.to_string()))?
+        };
+        let facts = self.sandbox.lua_of(&facts).map_err(HookError)?;
+        self.sandbox.call(name, facts).map_err(HookError)
+    }
+
+    fn lines(&self, name: &str, job: &JobFacts) -> Result<Vec<String>, HookError> {
+        match self.of_job(name, job)? {
             Value::Nil => Ok(Vec::new()),
             Value::Table(lines) => lines
                 .sequence_values::<String>()
                 .map(|line| {
-                    line.map_err(|e| HookError(format!("environment: {e}")))
+                    line.map_err(|e| HookError(format!("{name}: {e}")))
                         .and_then(|line| {
                             if line.contains('\n') {
-                                Err(HookError("environment: one shell line per entry".into()))
+                                Err(HookError(format!("{name}: one shell line per entry")))
                             } else {
                                 Ok(line)
                             }
@@ -204,10 +213,38 @@ impl Hooks {
                 })
                 .collect(),
             other => Err(HookError(format!(
-                "environment answered a {}, not a list of lines",
+                "{name} answered a {}, not a list of lines",
                 other.type_name()
             ))),
         }
+    }
+
+    /// Shell lines to run before the job.
+    pub fn environment(&self, job: &JobFacts) -> Result<Vec<String>, HookError> {
+        self.lines("environment", job)
+    }
+
+    /// Lines at the top of the job's script, after the profile's own `script_header`.
+    pub fn header(&self, job: &JobFacts) -> Result<Vec<String>, HookError> {
+        self.lines("header", job)
+    }
+
+    /// What the job asks the manager for.
+    pub fn resources(&self, job: &JobFacts) -> Result<JobResources, HookError> {
+        let value = self.of_job("resources", job)?;
+        if matches!(value, Value::Nil) {
+            return Ok(JobResources::default());
+        }
+        let json = match Sandbox::json_of(&value, "resources").map_err(HookError)? {
+            serde_json::Value::Array(items) if items.is_empty() => serde_json::json!({}),
+            other => other,
+        };
+        let resources: JobResources =
+            serde_json::from_value(json).map_err(|e| HookError(format!("resources: {e}")))?;
+        resources
+            .validate()
+            .map_err(|e| HookError(format!("resources: {e}")))?;
+        Ok(resources)
     }
 }
 
@@ -232,6 +269,18 @@ function environment(job)
 end
 "#;
 
+    fn facts(id: &str) -> JobFacts {
+        JobFacts {
+            job_id: id.into(),
+            command: "fit".into(),
+            remote_dir: format!("/stage/{id}"),
+            argv: vec!["mantra".into(), "fit".into()],
+            threads: Some(8),
+            subjects: Some(120),
+            ..JobFacts::default()
+        }
+    }
+
     #[test]
     fn hooks_answer_through_the_api_and_are_checked() {
         let hooks = Hooks::load(HOOKS).unwrap();
@@ -251,7 +300,7 @@ end
         assert_eq!(hooks.map_status("").unwrap(), RemoteState::Absent);
         assert_eq!(hooks.map_status("ZZ").unwrap(), RemoteState::Unknown);
         assert_eq!(
-            hooks.environment("fit-1", "fit", "/stage/fit-1").unwrap(),
+            hooks.environment(&facts("fit-1")).unwrap(),
             vec!["export MANTRA_JOB=fit-1", "module load mantra/0.1"]
         );
     }
@@ -321,7 +370,7 @@ end
             .0
             .contains("not a string"));
         assert!(typed
-            .environment("j", "fit", "/d")
+            .environment(&facts("j"))
             .unwrap_err()
             .0
             .contains("not a list"));
@@ -338,9 +387,58 @@ end
             .0
             .contains("not one word"));
         assert!(hooks
-            .environment("j", "fit", "/d")
+            .environment(&facts("j"))
             .unwrap_err()
             .0
             .contains("one shell line"));
+    }
+
+    #[test]
+    fn a_version_reads_only_its_own_functions_and_facts() {
+        // Version 1 keeps the three facts it was given, and does not see the new functions.
+        let source = "function environment(job) local n = 0 for _ in pairs(job) do n = n + 1 end return { tostring(n) } end\nfunction resources(job) return { cpus = job.threads, queue = job.subjects > 100 and 'long' or 'short' } end\nfunction header(job) return { '#Q ' .. job.resources.queue } end";
+        let one = Hooks::load(&format!("api_version = 1\n{source}")).unwrap();
+        assert_eq!(one.functions, vec!["environment"]);
+        assert_eq!(one.environment(&facts("j")).unwrap(), vec!["3"]);
+        let two = Hooks::load_version(
+            &format!("api_version = 2\n{source}"),
+            "site.lua",
+            LUA_PROFILE_API_VERSION,
+        )
+        .unwrap();
+        let mut job = facts("j");
+        let resources = two.resources(&job).unwrap();
+        assert_eq!(resources.cpus, Some(8));
+        assert_eq!(resources.queue.as_deref(), Some("long"));
+        job.resources = Some(resources);
+        assert_eq!(two.header(&job).unwrap(), vec!["#Q long"]);
+        for (answer, said) in [
+            ("{ cpu = 4 }", "unknown field `cpu`"),
+            ("{ cpus = 0 }", "at least one"),
+            ("{ cpus = 1.5 }", "resources"),
+            ("{ queue = 'a b' }", "one word"),
+            ("7", "resources"),
+        ] {
+            let hooks = Hooks::load_version(
+                &format!("api_version = 2\nfunction resources(job) return {answer} end"),
+                "site.lua",
+                LUA_PROFILE_API_VERSION,
+            )
+            .unwrap();
+            let error = hooks.resources(&facts("j")).unwrap_err().0;
+            assert!(error.contains(said), "{answer}: {error}");
+        }
+        for nothing in ["nil", "{}"] {
+            let hooks = Hooks::load_version(
+                &format!("api_version = 2\nfunction resources(job) return {nothing} end"),
+                "site.lua",
+                LUA_PROFILE_API_VERSION,
+            )
+            .unwrap();
+            assert_eq!(
+                hooks.resources(&facts("j")).unwrap(),
+                JobResources::default()
+            );
+        }
     }
 }

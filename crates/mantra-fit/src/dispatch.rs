@@ -337,6 +337,18 @@ pub fn fit_with_optimizer(
         )));
     }
     crate::first_order::validate_population_objective(optimizer, config)?;
+    // Issue #401: the subjects of a delayed entry are marked with the declared law once, and
+    // everything below, a polish fit included, reads the marked population.
+    if let Some(under) = crate::entry_selection::apply(optimizer, initial, population, config)? {
+        let mut fit = fit_with_optimizer(optimizer, initial, &under.scored, policy, &under.config)?;
+        if fit.entry_law.is_none() {
+            fit.entry_law = Some(crate::entry_selection::unselected_record(
+                under.law,
+                &fit.population_evaluation.objective_name,
+            ));
+        }
+        return Ok(fit);
+    }
     crate::model_events_support::check_model_events_fit_on(
         optimizer,
         initial,

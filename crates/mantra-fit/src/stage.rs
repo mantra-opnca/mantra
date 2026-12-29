@@ -1217,6 +1217,26 @@ pub fn fit_stage_with(
     settings: &LatentStructureSettings,
 ) -> Result<StageResult> {
     crate::dispatch::refuse_ode_gradient_unless_read(optimizer, initial, policy, config)?;
+    // Issue #401: a marginal fit applies its entry law itself and records it; any other stage
+    // reads the subjects the declared law marks, and one that divides by a survival to entry is
+    // refused, since no stage carries that term.
+    if !matches!(
+        optimizer.spec().objective,
+        ObjectiveSupport::MarginalIntegral
+    ) {
+        if let Some(under) = crate::entry_selection::apply(optimizer, initial, population, config)?
+        {
+            return fit_stage_with(
+                stage_id,
+                optimizer,
+                initial,
+                &under.scored,
+                policy,
+                &under.config,
+                settings,
+            );
+        }
+    }
     let started = std::time::Instant::now();
     // Issue #389: every stage but the marginal fit has a latent vector to linearize, sample,
     // weight or support; a plan with no random effect has none, and one objective.

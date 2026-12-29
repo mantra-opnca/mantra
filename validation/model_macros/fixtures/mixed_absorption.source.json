@@ -1,0 +1,77 @@
+{
+  "schema_version": "mantra.model-source/v1alpha1",
+  "description": "A two-compartment model with parallel zero- and first-order absorption, from a one-compartment base and two modules",
+  "base": {
+    "path": "base.model.json",
+    "sha256": "0790ea1a1358d2310048fd9578a76cbc8d9a12f48f117e6644d522ffd54d987c"
+  },
+  "modules": [
+    {
+      "id": "k0ka",
+      "version": "1.0.0",
+      "path": "modules/k0ka.lua",
+      "sha256": "3b8bd94b5812c463f0271aaf27370a2cad877c94e4d29f4c1580f4ebd3553712"
+    },
+    {
+      "id": "peripheral",
+      "version": "2.1.0",
+      "path": "modules/peripheral.lua",
+      "sha256": "56d6fa167c07a948d02d1bfb8d3d93ef8d0acdc765efc21f51ea80f1eeff58e7"
+    }
+  ],
+  "calls": [
+    {
+      "namespace": "ABS",
+      "module": "k0ka",
+      "arguments": {
+        "component": "PK",
+        "block": "IIV",
+        "fraction": {
+          "value": 0.65,
+          "unit": "1"
+        },
+        "duration": {
+          "value": 2.5,
+          "unit": "h"
+        },
+        "rate": {
+          "value": 0.45,
+          "unit": "1/h"
+        },
+        "lag": {
+          "value": 0.6,
+          "unit": "h"
+        },
+        "duration_variance": {
+          "value": 0.04,
+          "unit": "1"
+        },
+        "rate_variance": {
+          "value": 0.05,
+          "unit": "1"
+        }
+      },
+      "changes": [
+        "PK",
+        "IIV"
+      ]
+    },
+    {
+      "namespace": "P1",
+      "module": "peripheral",
+      "arguments": {
+        "clearance": {
+          "value": 0.9,
+          "unit": "L/h"
+        },
+        "volume": {
+          "value": 20.0,
+          "unit": "L"
+        }
+      },
+      "changes": [
+        "PK"
+      ]
+    }
+  ]
+}

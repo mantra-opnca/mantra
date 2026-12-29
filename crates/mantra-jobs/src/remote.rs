@@ -13,6 +13,10 @@ use std::path::Path;
 
 pub const REMOTE_FILE: &str = "remote.json";
 pub const REMOTE_STATUS_FILE: &str = "remote-status.jsonl";
+/// The settings a profile written in Lua resolved to, for this job.
+pub const RESOLVED_PROFILE_FILE: &str = "execution-profile.json";
+/// The script submitted to the site's manager, kept where a profile's Lua wrote part of it.
+pub const REMOTE_SCRIPT_FILE: &str = "run.sh";
 pub const JOB_REMOTE_SCHEMA: &str = "mantra.job-remote/v1alpha1";
 
 /// How the submission to the site ended.
@@ -54,6 +58,62 @@ pub struct SubmitAttempt {
     pub outcome: SubmissionOutcome,
 }
 
+/// What a job asks its site's manager for, as a Lua profile's `resources(job)` answered for this
+/// job. A resource that is absent was not asked for, and a submission template that names it is
+/// refused.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct JobResources {
+    /// The queue or partition.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpus: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_mb: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time_limit_minutes: Option<u64>,
+}
+
+impl JobResources {
+    /// The resources a submission template may name.
+    pub const NAMES: [&'static str; 4] = ["queue", "cpus", "memory_mb", "time_limit_minutes"];
+
+    /// Refuses a resource no manager could give.
+    pub fn validate(&self) -> Result<(), String> {
+        if let Some(queue) = &self.queue {
+            if queue.is_empty() || queue.contains(char::is_whitespace) {
+                return Err(format!("queue `{queue}` is not one word"));
+            }
+        }
+        for (name, value) in [
+            ("cpus", self.cpus),
+            ("memory_mb", self.memory_mb),
+            ("time_limit_minutes", self.time_limit_minutes),
+        ] {
+            if value == Some(0) {
+                return Err(format!("{name} is at least one where it is given"));
+            }
+        }
+        Ok(())
+    }
+
+    /// Each resource asked for, by its name.
+    pub fn values(&self) -> Vec<(&'static str, String)> {
+        let number = |value: Option<u64>| value.map(|v| v.to_string());
+        Self::NAMES
+            .into_iter()
+            .zip([
+                self.queue.clone(),
+                number(self.cpus),
+                number(self.memory_mb),
+                number(self.time_limit_minutes),
+            ])
+            .filter_map(|(name, value)| Some((name, value?)))
+            .collect()
+    }
+}
+
 /// `remote.json`: written when the submission ends, rewritten only by a reconciliation of an
 /// uncertain one, which keeps what it was.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -70,6 +130,13 @@ pub struct RemoteRecord {
     /// The SHA-256 of the profile's Lua hooks, where it has any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hooks_sha256: Option<String>,
+    /// For a profile written in Lua: the SHA-256 of the settings it resolved to, which are kept
+    /// beside this record as `execution-profile.json`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_profile_sha256: Option<String>,
+    /// What the job asked the manager for, where the profile's Lua gave it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resources: Option<JobResources>,
     /// `mantra-sites/<version>`: the adapter that submitted it.
     pub adapter: String,
     /// The site as the profile describes it (its transport and host), never a secret.

@@ -1,0 +1,240 @@
+{
+ "schema_version": "mantra.event-process-vpc-summary/v1alpha1",
+ "request": {
+  "schema_version": "mantra.event-process-vpc-request/v1alpha1",
+  "times": [
+   1.0,
+   2.0,
+   3.0,
+   4.0,
+   5.0,
+   6.0,
+   7.0,
+   8.0,
+   9.0,
+   10.0,
+   11.0,
+   12.0,
+   13.0,
+   14.0,
+   15.0,
+   16.0,
+   17.0,
+   18.0,
+   19.0
+  ],
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "design_assumptions": "entry, visits and end of follow-up as observed",
+  "failure_policy": "refuse"
+ },
+ "request_digest": "sha256:0eb15e92ce9938c602ee5f7122c46bd8ec36306b90e420bb2c4bdffc6734dc80",
+ "endpoint": "EVENT",
+ "quantity": "cumulative_incidence",
+ "estimator": "aalen_johansen",
+ "time_unit": "h",
+ "replicates": 10,
+ "strata": [
+  {
+   "name": "all",
+   "subjects": 150,
+   "events": 136,
+   "event_free_subjects": 14,
+   "observed_last": 20.0,
+   "curves": [
+    {
+     "cause": "background",
+     "observed_steps": [
+      {
+       "time": 0.02353532632614508,
+       "at_risk": 150,
+       "events": 1,
+       "value": 0.006666666666666667
+      },
+      {
+       "time": 0.05160948248728481,
+       "at_risk": 149,
+       "events": 1,
+       "value": 0.013333333333333332
+      },
+      {
+       "time": 0.17709150668176576,
+       "at_risk": 148,
+       "events": 1,
+       "value": 0.019999999999999997
+      },
+      {
+       "time": 0.2427396040169194,
+       "at_risk": 147,
+       "events": 1,
+       "value": 0.02666666666666666
+      },
+      {
+       "time": 0.35031877126409094,
+       "at_risk": 146,
+       "events": 1,
+       "value": 0.033333333333333326
+      },
+      {
+       "time": 0.39231753023028615,
+       "at_risk": 145,
+       "events": 1,
+       "value": 0.039999999999999994
+      },
+      {
+       "time": 0.3972653372403423,
+       "at_risk": 144,
+       "events": 1,
+       "value": 0.04666666666666666
+      },
+      {
+       "time": 0.40410532040884295,
+       "at_risk": 143,
+       "events": 1,
+       "value": 0.05333333333333333
+      }
+     ],
+     "points": [
+      {
+       "time": 1.0,
+       "observed": 0.10666666666666667,
+       "at_risk": 133,
+       "median": 0.09666666666666668,
+       "lower": 0.07333333333333333,
+       "upper": 0.13699999999999998,
+       "defined_replicates": 10
+      },
+      {
+       "time": 7.0,
+       "observed": 0.42666666666666614,
+       "at_risk": 68,
+       "median": 0.4166666666666662,
+       "lower": 0.37066666666666626,
+       "upper": 0.46366666666666606,
+       "defined_replicates": 10
+      },
+      {
+       "time": 13.0,
+       "observed": 0.5866666666666666,
+       "at_risk": 32,
+       "median": 0.5499999999999996,
+       "lower": 0.49366666666666614,
+       "upper": 0.5946666666666666,
+       "defined_replicates": 10
+      },
+      {
+       "time": 19.0,
+       "observed": 0.6333333333333335,
+       "at_risk": 14,
+       "median": 0.5933333333333333,
+       "lower": 0.5379999999999996,
+       "upper": 0.6316666666666668,
+       "defined_replicates": 10
+      }
+     ]
+    },
+    {
+     "cause": "drug",
+     "observed_steps": [
+      {
+       "time": 0.7615981685749373,
+       "at_risk": 136,
+       "events": 1,
+       "value": 0.006666666666666665
+      },
+      {
+       "time": 1.9490567477458454,
+       "at_risk": 128,
+       "events": 1,
+       "value": 0.013333333333333329
+      },
+      {
+       "time": 2.086727357713467,
+       "at_risk": 124,
+       "events": 1,
+       "value": 0.019999999999999993
+      },
+      {
+       "time": 2.694581260834803,
+       "at_risk": 115,
+       "events": 1,
+       "value": 0.02666666666666666
+      },
+      {
+       "time": 2.819071107029767,
+       "at_risk": 111,
+       "events": 1,
+       "value": 0.033333333333333326
+      },
+      {
+       "time": 2.957250408812606,
+       "at_risk": 107,
+       "events": 1,
+       "value": 0.039999999999999994
+      },
+      {
+       "time": 3.0201405186725627,
+       "at_risk": 104,
+       "events": 1,
+       "value": 0.04666666666666666
+      },
+      {
+       "time": 3.129429976358935,
+       "at_risk": 102,
+       "events": 1,
+       "value": 0.05333333333333333
+      }
+     ],
+     "points": [
+      {
+       "time": 1.0,
+       "observed": 0.006666666666666665,
+       "at_risk": 133,
+       "median": 0.0033333333333333327,
+       "lower": 0.0,
+       "upper": 0.013333333333333332,
+       "defined_replicates": 10
+      },
+      {
+       "time": 7.0,
+       "observed": 0.12000000000000001,
+       "at_risk": 68,
+       "median": 0.11000000000000001,
+       "lower": 0.07933333333333335,
+       "upper": 0.14000000000000004,
+       "defined_replicates": 10
+      },
+      {
+       "time": 13.0,
+       "observed": 0.20000000000000018,
+       "at_risk": 32,
+       "median": 0.22333333333333358,
+       "lower": 0.19333333333333352,
+       "upper": 0.2863333333333335,
+       "defined_replicates": 10
+      },
+      {
+       "time": 19.0,
+       "observed": 0.2733333333333336,
+       "at_risk": 14,
+       "median": 0.30666666666666687,
+       "lower": 0.255666666666667,
+       "upper": 0.373,
+       "defined_replicates": 10
+      }
+     ]
+    }
+   ],
+   "simulated_absent": 0
+  }
+ ],
+ "unscored_subjects": 0,
+ "notes": [
+  "fixed-estimate check: every replicate simulates the package's own values"
+ ],
+ "sources": {
+  "events_fingerprint": "af5c466b211c73afa41786cf33d348923a9ccd31b963aa3c06b429678d49c7e1",
+  "model_hash": "4c3bd717653a86271ddb0d8034e210066c270da4c28aeb8954d774fcb2dce01e",
+  "simulation_seed": "401"
+ }
+}

@@ -2091,8 +2091,9 @@ actionable unsupported-feature error; executable CSV bindings use the standalone
 from the scientific-model semantic hash.
 
 This is not a textual DSL. `generic_ode` gives a typed, non-textual way to declare an
-arbitrary-ODE structural component, but the grammar still does not execute Lua,
-arbitrary user-supplied callbacks, or user-defined likelihood code. Those features
+arbitrary-ODE structural component, but a package never holds or executes Lua,
+arbitrary user-supplied callbacks, or user-defined likelihood code. Lua modules (issue #19,
+[`model-macros.md`](model-macros.md)) run before a package exists and write an ordinary one. Those features
 require separate capability and derivative contracts; unsupported or lossy
 translation remains an explicit error.
 
@@ -2561,13 +2562,28 @@ With `G` the hazard accumulated while the subject was at risk, up to the record,
   the subjects who entered (`entrant_population`) or of the population they survived from
   (`origin_population`, whose likelihood is divided by the marginal probability of surviving to entry). It
   belongs to the analysis, not the model, and a subject scored without one is refused.
+  - `--entry-law` on `simulate`, `evaluate-population`, `diagnostics` and `fit`, or a pipeline stage's
+    `entry_law`, declares it. `simulate --fit` takes the fit's law and refuses another.
+  - Under `origin_population` the objective is `survival_selected(<objective>)`: the scored negative
+    log-likelihood less that of every subject being event-free at its entry, each by the same approximation.
+    The result's `entry_law.selection` holds both parts, their difference and each subject's share.
+  - `rtr`, `rbfgs`, `bfgs`, `lbfgs`, `natural-gradient`, `fisher` and `euclidean` fit it. Every other
+    optimizer, a population prior and a saddle audit refuse it by name. Its uncertainty is read from the
+    observed Hessian alone.
 - **Simulation.** A recurrent event is drawn where `G` reaches a running sum of keyed exponential draws; an
   assessed event is drawn exactly, then reported as the interval between the visits around it; a cause is
   drawn by the hazards at the event's own time.
+  - Under `origin_population` a subject's random effects are drawn again until it survives to its entry, at
+    most 10,000 times, and a subject that never does is a named failure.
+  - `simulate --follow-up-ends-at ENDPOINT` keeps every other endpoint's record after that endpoint's
+    terminal event as excluded, with the reason.
 
 Refused by name: causes or assessments of a recurrent process; causes with assessments; an event before
 entry or inside a gap; two events at one time; a recurrent history with no closing record; a missing or
 undeclared cause; a reset; and simulation of a plan that is not single-level.
+
+`mantra vpc` checks each process by its own curve (`docs/vpc.md`, "Event processes"), and
+[`validation/tte_processes`](../validation/tte_processes/README.md) is the evidence.
 
 ## Model events (issue #194)
 

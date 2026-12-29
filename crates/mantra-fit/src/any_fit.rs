@@ -859,10 +859,14 @@ impl AnyFitResult {
 
     /// The objective by its name: every structured fitter minimizes the exact Laplace objective
     /// of its joint latent effects, `LaplaceContinuous`, but the segmented one, which names its
-    /// own (issue #293).
+    /// own (issue #293), and so does a survival-selected single-level one (issue #401), whose
+    /// evaluation is of its scored records alone.
     pub fn objective_name(&self) -> String {
         match self {
-            Self::SingleLevel(r) => r.population_evaluation.objective_name.clone(),
+            Self::SingleLevel(r) => match r.entry_law.as_deref() {
+                Some(record) if record.selection.is_some() => record.objective.clone(),
+                _ => r.population_evaluation.objective_name.clone(),
+            },
             Self::SegmentedOccasion(r) => r.objective_name.clone(),
             Self::Occasion(_) | Self::Group(_) | Self::GroupChain(_) | Self::GroupOccasion(_) => {
                 mantra_model::LAPLACE_CONTINUOUS_NAME.to_string()

@@ -831,8 +831,9 @@ by the model-event Illinois search and the solve stops. The record is placed the
 refused by name. `F` is the record's own time where the template record is a censoring; where it is an
 event, it is the subject's covariate named by `end_of_follow_up`, refused by name when the likelihood
 declares none or the subject has no value. Draws are bitwise thread-invariant. The placed record can
-move past the subject's other records, which are kept: the simulator does not stop other endpoints'
-records after an event (no dropout). Simulation of an occasion-, group- or FREM-level plan, and of
+move past the subject's other records, which are kept: the simulator stops other endpoints' records after
+an event only where `simulate --follow-up-ends-at ENDPOINT` declares it terminal, and then keeps each one
+as excluded with that reason (issue #401). Simulation of an occasion-, group- or FREM-level plan, and of
 the per-record observation law, refuses the kind by name; so does a draw-based M-step (SAEM,
 importance EM, ITS).
 
@@ -840,7 +841,8 @@ The Monte Carlo score metric's replicates take each placed record's time, so `rt
 A Kaplan-Meier VPC reads the endpoint as an event time (`docs/vpc.md`).
 `validation/tte/README.md` ("A hazard driven by the trajectory") is the evidence: event times against
 an independent SciPy oracle, the Kaplan-Meier estimate against the marginal survival, and recovery
-through `rtr` against a constant-hazard control.
+through `rtr` against a constant-hazard control. `validation/tte_processes/README.md` is the evidence for
+the event processes.
 
 ## Simulation
 

@@ -2062,6 +2062,7 @@ dependencies = [
  "mantra-engine",
  "mantra-kernel-cuda",
  "mantra-kernel-jit",
+ "mantra-macros",
  "mantra-reference",
  "mantra-sites",
  "mantra-types",
@@ -2409,6 +2410,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "mantra-lua"
+version = "0.1.0"
+dependencies = [
+ "mlua",
+ "serde_json",
+]
+
+[[package]]
+name = "mantra-macros"
+version = "0.1.0"
+dependencies = [
+ "mantra-authoring",
+ "mantra-interop",
+ "mantra-lua",
+ "mantra-model",
+ "mantra-types",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mantra-manifolds"
 version = "0.1.0"
 dependencies = [
@@ -2646,7 +2669,7 @@ version = "0.1.0"
 dependencies = [
  "mantra-interop",
  "mantra-jobs",
- "mlua",
+ "mantra-lua",
  "regex",
  "schemars",
  "serde",

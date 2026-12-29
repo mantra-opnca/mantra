@@ -140,6 +140,25 @@ impl CompiledTimeToEvent {
     pub fn is_recurrent(&self) -> bool {
         !self.process.is_single()
     }
+
+    /// Every marker series that shapes the subject's risk windows, its process's origin or its
+    /// assessments.
+    pub fn marker_series(&self) -> impl Iterator<Item = &str> {
+        let origin = match &self.process {
+            EventProcess::Single => None,
+            EventProcess::Recurrent { origin, .. } => origin.as_deref(),
+        };
+        let gaps = self.risk_gaps.as_ref();
+        [
+            self.entry.as_deref(),
+            gaps.map(|g| g.suspend.as_str()),
+            gaps.map(|g| g.resume.as_str()),
+            origin,
+            self.assessments.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+    }
 }
 
 /// An endpoint's competing causes against the compiled output ports. A record that names a cause

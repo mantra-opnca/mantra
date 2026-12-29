@@ -1,0 +1,18 @@
+[package]
+name = "mantra-macros"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+mantra-authoring = { path = "../mantra-authoring" }
+mantra-interop = { path = "../mantra-interop" }
+mantra-lua = { path = "../mantra-lua" }
+mantra-model = { path = "../mantra-model" }
+mantra-types = { path = "../mantra-types" }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true

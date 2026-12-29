@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use crate::group_membership::{self, GroupMembership};
 use crate::rng::KeyedRng;
+use crate::time_to_event::PlacedEvents;
 use crate::{simulate_subject_predictions, simulate_subject_with_group, PredictionRecordState};
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 #[cfg(test)]
@@ -164,6 +165,22 @@ pub struct SimulationProvenance {
     /// The Euler-Maruyama scheme and grid a plan with process noise was simulated on (issue #22).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub process_noise: Option<crate::sde_simulation::SdeSimulationProvenance>,
+    /// The declarations a simulation of event processes was made under (issue #401); absent where
+    /// neither was declared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event_processes: Option<EventProcessProvenance>,
+}
+
+/// What a simulation of `time_to_event` endpoints was declared to do (issue #401).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EventProcessProvenance {
+    /// Whose random effects the subjects of a delayed entry were drawn with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry_law: Option<crate::time_to_event::EntryLaw>,
+    /// The endpoint whose event ended a subject's follow-up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow_up_ends_at: Option<SemanticId>,
 }
 
 /// The fit a package took its values from (a simulation's, a Laplace-adequacy report's): the
@@ -629,6 +646,23 @@ noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simula
     // above already rule out an occasion- or group-bearing plan, so any binding a compiled plan
     // reaching this point declares must be `Subject`-level, which `add_residual_noise` (via
     // `resolved_endpoint_residual`) now applies for real.
+    crate::time_to_event::first_to_enter(subject, |draw| {
+        simulate_drawn_subject(model, subject, replicate, config, draws, shared, draw)
+    })
+}
+
+/// The `draw`-th subject drawn for one seat of the design: its class, random effects and event
+/// times, then its records; `None` where its event came before its entry (issue #401).
+fn simulate_drawn_subject(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    replicate: usize,
+    config: &SimulationConfig,
+    draws: Option<&crate::simulation_draws::DrawsRequest>,
+    shared: Option<SharedSubject<'_>>,
+    draw: usize,
+) -> Result<Option<Vec<SimulatedRecord>>> {
+    let stream = |name| crate::time_to_event::origin_stream(name, draw);
     let class_bound;
     let (model, mixture_class) = match &model.population_mixture {
         Some(mixture) => {
@@ -637,7 +671,7 @@ noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simula
                 config.run_id.as_deref(),
                 replicate,
                 &subject.subject.0,
-                "mixture_class",
+                &stream("mixture_class"),
             );
             let chosen = inverse_cdf_index(mixture.weights.values(), class_rng.sample_uniform());
             let class = &mixture.classes[chosen];
@@ -660,7 +694,7 @@ noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simula
             config.run_id.as_deref(),
             replicate,
             &subject.subject.0,
-            "random_effects",
+            &stream("random_effects"),
         );
         sample_eta(model.omega_lower()?, &mut eta_rng)
     } else {
@@ -669,8 +703,17 @@ noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simula
 
     // A time_to_event record is placed at its drawn event time before the subject is predicted
     // (issue #387): the design the subject is solved on is then the drawn one.
-    let placed = crate::time_to_event::place_event_times(model, subject, replicate, config, &eta)?;
-    let subject = placed.as_ref().unwrap_or(subject);
+    let placed;
+    let subject = match crate::time_to_event::place_event_times(
+        model, subject, replicate, config, &eta, draw,
+    )? {
+        PlacedEvents::AsDesigned => subject,
+        PlacedEvents::Placed(drawn) => {
+            placed = drawn;
+            &placed
+        }
+        PlacedEvents::NeverEntered => return Ok(None),
+    };
     let predictions = if measured {
         crate::simulation_draws::with_measured(
             crate::simulation_draws::MeasuredReads {
@@ -710,6 +753,7 @@ noise is simulated by Euler-Maruyama on a declared grid (`sde_simulation::simula
         },
         supplied,
     )
+    .map(Some)
 }
 
 /// Group-aware sibling of `simulate_subject_stochastic` (issue #81 axis 1, phase 4b-i): `group` is
@@ -1192,19 +1236,29 @@ pub fn simulate_subject_stochastic_record_keyed(
                 .into(),
         ));
     }
-    let eta = if config.with_random_effects && model.eta_dimension() > 0 {
-        let mut eta_rng = KeyedRng::new(
-            config.seed,
-            config.run_id.as_deref(),
-            replicate,
-            &subject.subject.0,
-            "random_effects",
-        );
-        sample_eta(model.omega_lower()?, &mut eta_rng)
-    } else {
-        vec![0.0; model.eta_dimension()]
-    };
-    let placed = crate::time_to_event::place_event_times(model, subject, replicate, config, &eta)?;
+    let (eta, placed) = crate::time_to_event::first_to_enter(subject, |draw| {
+        let eta = if config.with_random_effects && model.eta_dimension() > 0 {
+            let mut eta_rng = KeyedRng::new(
+                config.seed,
+                config.run_id.as_deref(),
+                replicate,
+                &subject.subject.0,
+                &crate::time_to_event::origin_stream("random_effects", draw),
+            );
+            sample_eta(model.omega_lower()?, &mut eta_rng)
+        } else {
+            vec![0.0; model.eta_dimension()]
+        };
+        Ok(
+            match crate::time_to_event::place_event_times(
+                model, subject, replicate, config, &eta, draw,
+            )? {
+                PlacedEvents::AsDesigned => Some((eta, None)),
+                PlacedEvents::Placed(drawn) => Some((eta, Some(drawn))),
+                PlacedEvents::NeverEntered => None,
+            },
+        )
+    })?;
     let subject = placed.as_ref().unwrap_or(subject);
     let predictions = predictions_with_grid(model, subject, &eta, config)?;
     add_residual_noise(
@@ -1948,6 +2002,15 @@ fn simulate_population_stochastic_replicates_drawn(
             sample_grid: None,
             fitted_estimates: None,
             process_noise: None,
+            event_processes: {
+                let entry_law = crate::time_to_event::declared_entry_law(model_for(0), population);
+                (entry_law.is_some() || config.follow_up_ends_at.is_some()).then(|| {
+                    EventProcessProvenance {
+                        entry_law,
+                        follow_up_ends_at: config.follow_up_ends_at.clone(),
+                    }
+                })
+            },
             rng_algorithm: "ChaCha8".into(),
             seed: config.seed,
             replicates: replicates.len(),
@@ -2268,6 +2331,7 @@ fn simulate_occasion_population(
             sample_grid: None,
             fitted_estimates: None,
             process_noise: None,
+            event_processes: None,
             rng_algorithm: "ChaCha8".into(),
             seed: config.seed,
             replicates: replicates.len(),

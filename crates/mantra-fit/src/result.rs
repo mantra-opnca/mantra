@@ -242,6 +242,11 @@ pub struct FitResult {
     /// fit without one, whose result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
+    /// The entry law a fit of subjects with a delayed entry was made under (issue #401). Under
+    /// `origin_population` the objective is `survival_selected(<objective>)`, recorded with its two
+    /// parts, and `objective` is that difference. Omitted for every other fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry_law: Option<Box<crate::entry_selection::EntryLawRecord>>,
     /// A penalized fit's record (issue #368): the objective it minimized, `lasso(<objective>)`,
     /// with the likelihood and the penalty apart, each group's norm and the proximal
     /// condition's residual. Absent for every other fit.

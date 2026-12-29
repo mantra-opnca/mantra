@@ -533,4 +533,33 @@ fn the_joint_route_refuses_what_it_does_not_take_by_name() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("not a time_to_event endpoint"), "{error}");
+    // An event process of its own (issue #401): its risk is another estimand.
+    let mut package = serde_json::to_value(&joint.intervention).unwrap();
+    let event = &joint
+        .study
+        .request
+        .joint_model
+        .as_ref()
+        .unwrap()
+        .event_endpoint;
+    for endpoint in package["scientific_model"]["endpoints"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if endpoint["id"] == event.0.as_str() {
+            endpoint["likelihood"]["process"] =
+                serde_json::json!({"kind": "recurrent", "clock": "total"});
+        }
+    }
+    let recurrent = serde_json::from_value(package).unwrap();
+    let error = run(
+        &Inputs {
+            intervention_model: Some(&recurrent),
+            ..joint.study.inputs(&policy)
+        },
+        &joint.study.request,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("declares an event process"), "{error}");
 }

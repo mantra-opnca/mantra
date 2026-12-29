@@ -1789,5 +1789,43 @@
   "script": "render_saem_time.py",
   "args": [],
   "write": true
+ },
+ {
+  "script": "render_tte_processes.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/tte_processes/reports/processes.json"
+  ]
+ },
+ {
+  "script": "render_tte_processes.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
+ },
+ {
+  "script": "render_discrete_geometry.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/discrete_geometry/reports/study.json"
+  ]
+ },
+ {
+  "script": "render_discrete_geometry.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
  }
 ]

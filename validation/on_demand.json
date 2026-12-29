@@ -112,6 +112,9 @@
   "categorical-covariates": {
    "class": "core"
   },
+  "discrete-geometry": {
+   "class": "core"
+  },
   "model-averaging": {
     "class": "core"
   },
@@ -157,6 +160,10 @@
   },
   "contours-evidence": {
    "class": "core"
+  },
+  "tte-processes": {
+   "class": "core",
+   "external": "R with the survival and jsonlite packages"
   },
   "vectors-evidence": {
    "class": "core"

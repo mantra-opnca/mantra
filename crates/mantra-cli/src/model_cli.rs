@@ -241,6 +241,24 @@ pub enum ModelCommand {
     Kinds,
     /// Lists the templates `new --template` starts from.
     Templates,
+    /// Expands a model source (`mantra.model-source/v1alpha1`: a base package and calls of Lua
+    /// modules, each file named with its SHA-256) into an ordinary model package (issue #19,
+    /// `docs/model-macros.md`). A module returns the typed operations `apply` takes, so it can
+    /// write nothing the grammar lacks; the package holds no script, and its semantic hash is
+    /// that of the same model written by hand. Prints the expansion report: every call's
+    /// arguments, operations and the declarations it added, changed and removed. Refused, with
+    /// nothing written: a changed file, a call that touches a declaration it does not list, an
+    /// id outside its namespace, a script past its limits, and a result that does not compile.
+    Expand {
+        /// The model source; the files it names are beside it.
+        source: PathBuf,
+        /// Where the expanded package is written.
+        #[arg(long)]
+        output: PathBuf,
+        /// Also write the report (`mantra.model-expansion/v1alpha1`) here.
+        #[arg(long)]
+        report: Option<PathBuf>,
+    },
     /// Applies typed operations (`mantra project transform`'s vocabulary), each `--op` a JSON
     /// object, a JSON list of them, or `@FILE` holding either.
     Apply {
@@ -912,6 +930,7 @@ impl ModelCommand {
             Self::Review { .. } => "model-review",
             Self::Kinds => "model-kinds",
             Self::Templates => "model-templates",
+            Self::Expand { .. } => "model-expand",
             Self::Apply { .. } => "model-apply",
             Self::Patch { .. } => "model-patch",
             Self::AddParameter { .. } => "model-add-parameter",
@@ -973,6 +992,8 @@ pub fn result_kind(command: &str) -> &'static str {
         "model show" => "text",
         "model check" | "model status" | "model explain" | "model review" | "model kinds"
         | "model templates" => "report",
+        // Writes the package `--output` names and prints the expansion report (issue #19).
+        "model expand" => "file",
         // `plot render` writes the image it is given with `--output` and prints its rendering
         // record (issue #87): `--output` is not the report's destination.
         // `project export-figure` does the same with a recorded figure.
@@ -2086,6 +2107,11 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             print(ctx, &json!({ "templates": templates }))?;
             Ok(Exit::Success)
         }
+        ModelCommand::Expand {
+            source,
+            output,
+            report,
+        } => super::macro_cli::expand(ctx, &source, &output, report.as_deref()),
         ModelCommand::Apply { target, operations } => {
             let operations = parse_operations(&operations)?;
             edit(ctx, &target, operations)

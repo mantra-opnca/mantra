@@ -26,6 +26,8 @@
   "mantra-jobs": 98.22,
   "mantra-kernel-cuda": 59.72,
   "mantra-kernel-jit": 94.35,
+  "mantra-lua": 90.0,
+  "mantra-macros": 90.0,
   "mantra-manifolds": 98.0,
   "mantra-mmf": 93.86,
   "mantra-model": 91.98,

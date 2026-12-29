@@ -53,6 +53,8 @@ parity_cases <- function() {
   oral_model <- file.path(fx, "one_compartment_oral.model.json")
   reaction_model <- file.path(fx, "reactions", "reversible.model.json")
   sbml_decay <- file.path(fx, "sbml", "decay.sbml.xml")
+  macro_source <- file.path(dirname(dirname(fx)), "validation", "model_macros", "fixtures",
+    "mixed_absorption.source.json")
   # `mantra document` (issue #384): a committed draft copied into a case's own directory, so each
   # side edits its own copy.
   vpc_binless <- "validation/vpc/fixtures/requests/binless_kernel.json"
@@ -634,6 +636,10 @@ parity_cases <- function() {
       function(out) c("model", "rename", oral_model, "--class", "parameter", "CL", "CLR",
         "--output", file.path(out, "edited.json")),
       report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-expand", "model expand",
+      function(out) mantra::mantra_model_expand(macro_source, output = file.path(out, "expanded.json")),
+      function(out) c("model", "expand", macro_source, "--output", file.path(out, "expanded.json")),
+      report = "stdout", files = "expanded.json"),
     case("inspect-model", "inspect-model",
       function(out) mantra::mantra_inspect_model(file.path(fx, "mammillary_three_compartment.model.json")),
       function(out) c("inspect-model", file.path(fx, "mammillary_three_compartment.model.json"))),

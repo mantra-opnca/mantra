@@ -165,6 +165,14 @@ pub fn has_entry(plan: &ExecutableModelPlan) -> bool {
     })
 }
 
+/// Whether an entry law was already declared for `population` ([`declare_entry_law`]).
+pub fn entry_law_is_declared(population: &SegmentedPopulation) -> bool {
+    population
+        .subjects
+        .iter()
+        .all(|subject| EntryTreatment::of(subject).is_some())
+}
+
 /// `population` under the declared entry law, for a plan with a delayed entry; `None` for a plan
 /// without one. An undeclared law and a law declared for a plan with no entry are refused.
 pub fn declare_entry_law(
@@ -220,6 +228,42 @@ pub fn declare_entry_law(
     }))
 }
 
+/// The entry law `population` was declared under, where `plan` has a delayed entry.
+pub fn declared_entry_law(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+) -> Option<EntryLaw> {
+    if !has_entry(plan) {
+        return None;
+    }
+    population
+        .subjects
+        .iter()
+        .find_map(EntryTreatment::of)
+        .map(|treatment| match treatment {
+            EntryTreatment::FromEntry => EntryLaw::EntrantPopulation,
+            EntryTreatment::FromStateStart => EntryLaw::OriginPopulation,
+        })
+}
+
+/// The subjects of a population scored under [`EntryLaw::OriginPopulation`] with their risk
+/// counted from entry; any other population as it is.
+pub fn as_entrants<'a>(
+    plan: &ExecutableModelPlan,
+    population: &'a SegmentedPopulation,
+) -> std::borrow::Cow<'a, SegmentedPopulation> {
+    let from_origin = has_entry(plan)
+        && population
+            .subjects
+            .iter()
+            .any(|subject| EntryTreatment::of(subject) == Some(EntryTreatment::FromStateStart));
+    if from_origin {
+        std::borrow::Cow::Owned(marked(population, EntryTreatment::FromEntry))
+    } else {
+        std::borrow::Cow::Borrowed(population)
+    }
+}
+
 fn marked(population: &SegmentedPopulation, treatment: EntryTreatment) -> SegmentedPopulation {
     let mut marked = population.clone();
     for subject in &mut marked.subjects {
@@ -239,8 +283,15 @@ fn survival_to_entry(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> Res
         else {
             continue;
         };
+        // Its survival to entry is conditioned on whether or not its event was recorded, and with
+        // no record there is nothing in the scored part for that term to divide.
         let Some(record) = scored(plan, subject, index).next() else {
-            continue;
+            return Err(refuse_subject(
+                subject,
+                &endpoint.id.0,
+                "it has no scored record, so an origin_population law cannot condition on its \
+                 survival to entry",
+            ));
         };
         let entry = one_occurrence(subject, &endpoint.id.0, series, "entry")?;
         at_entry.push(EventRecord {
@@ -545,6 +596,17 @@ pub(crate) fn check_declarations(
     plan: &ExecutableModelPlan,
     document: &mantra_data::CanonicalEventDocument,
 ) -> Result<()> {
+    if let Some(series) = document
+        .series
+        .iter()
+        .find(|one| one.id.starts_with(ENTRY_LAW_PREFIX))
+    {
+        return Err(MantraError::Validation(format!(
+            "series `{}` takes a name MANTRA keeps for a declared entry law; an entry law is an \
+             analysis request, never data (issue #401)",
+            series.id
+        )));
+    }
     for endpoint in &plan.endpoints {
         let Some(compiled) = &endpoint.time_to_event else {
             continue;
@@ -615,6 +677,142 @@ pub(crate) fn cause_output(
             ),
         )
         .map(Some)
+}
+
+/// `template` as the record of the simulated `record` of a `time_to_event` endpoint: its time, its
+/// source row and, for an endpoint with competing causes, the cause the simulation drew. The event
+/// itself is the caller's to write.
+pub fn as_simulated(
+    plan: &ExecutableModelPlan,
+    template: &EventRecord,
+    record: &crate::simulate::SimulatedRecord,
+) -> Result<EventRecord> {
+    let index = plan.endpoint_index(record.endpoint.as_ref())?;
+    let mut drawn = template.clone();
+    drawn.time = record.time;
+    drawn.source_row = record.source_row;
+    if let Some(causes) = plan.competing_causes(index) {
+        let code = record
+            .cause
+            .as_ref()
+            .and_then(|id| causes.causes.iter().find(|cause| cause.id == *id))
+            .map(|cause| RecordValue::Number(cause.code as f64));
+        match code {
+            Some(code) => drawn
+                .record_values
+                .insert(causes.record_value.0.clone(), code),
+            None => drawn.record_values.remove(&causes.record_value.0),
+        };
+    }
+    Ok(drawn)
+}
+
+/// One subject's observed history of a `time_to_event` endpoint (issue #401), as an estimator of
+/// its events reads it: when the subject was under observation, and what was seen.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EventHistory {
+    /// The spans `(start, end]` the subject was seen at risk in, in time order: from its entry
+    /// under either entry law, outside its gaps, to the end of its follow-up.
+    pub at_risk: Vec<(f64, f64)>,
+    /// Each event seen exactly, in time order, with its cause where the endpoint declares causes.
+    pub events: Vec<(f64, Option<SemanticId>)>,
+    /// The `(lower, upper]` an assessed event fell in; the state start where it was there at the
+    /// first assessment.
+    pub assessed: Option<(f64, f64)>,
+    /// The time follow-up ended: the terminal event's, or the closing record's.
+    pub last: f64,
+}
+
+/// `subject`'s history of endpoint `index`; `None` for a subject with no scored record of it.
+pub fn event_history(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    index: usize,
+) -> Result<Option<EventHistory>> {
+    let endpoint = &plan.endpoints[index];
+    let Some(compiled) = &endpoint.time_to_event else {
+        return Err(MantraError::Validation(format!(
+            "endpoint {} is no time_to_event endpoint (issue #401)",
+            endpoint.id.0
+        )));
+    };
+    let records: Vec<&EventRecord> = scored(plan, subject, index).collect();
+    let Some(closing) = records.last() else {
+        return Ok(None);
+    };
+    // Whoever the random effects belong to, a subject is seen only from its entry.
+    let seen = EntryTreatment::FromEntry.mark(subject);
+    let spans = at_risk(plan, &seen, index, compiled)?;
+    let assessed = records.iter().find_map(|record| assessed_bounds(record));
+    let last = assessed.map_or(closing.time, |(_, upper)| upper);
+    Ok(Some(EventHistory {
+        at_risk: within(&spans, f64::NEG_INFINITY, last),
+        events: records
+            .iter()
+            .filter(|record| matches!(record.event, EventKind::Observation { .. }))
+            .map(|record| (record.time, cause_of(plan, index, record)))
+            .collect(),
+        assessed: assessed.map(|(lower, upper)| (lower.unwrap_or(subject.state_start()), upper)),
+        last,
+    }))
+}
+
+/// `subject` with its records of endpoint `index` replaced by the `drawn` ones of one simulated
+/// replicate; `None` where the replicate has none of them, its simulation having failed.
+pub fn with_simulated_events(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    index: usize,
+    drawn: &[&crate::simulate::SimulatedRecord],
+) -> Result<Option<SubjectEvents>> {
+    let Some(template) = scored(plan, subject, index).next().cloned() else {
+        return Ok(None);
+    };
+    let mut replicate = subject.clone();
+    replicate
+        .events
+        .retain(|record| !is_scored_record_of(plan, record, index));
+    let mut found = false;
+    for record in drawn {
+        if record.grid || plan.endpoint_index(record.endpoint.as_ref())? != index {
+            continue;
+        }
+        let event = match (record.record_state, record.simulated_observation) {
+            (crate::PredictionRecordState::Observed, Some(value)) => {
+                EventKind::Observation { value }
+            }
+            (crate::PredictionRecordState::Censored, _) => EventKind::CensoredObservation {
+                direction: record.censoring().direction().ok_or_else(|| {
+                    refuse_subject(
+                        subject,
+                        &plan.endpoints[index].id.0,
+                        "a simulated censored record carries no limit",
+                    )
+                })?,
+                lloq: record.lloq,
+                uloq: record.uloq,
+            },
+            _ => continue,
+        };
+        let mut placed = as_simulated(plan, &template, record)?;
+        placed.event = event;
+        replicate.events.push(placed);
+        found = true;
+    }
+    sort_by_time(&mut replicate);
+    Ok(found.then_some(replicate))
+}
+
+/// The recurrent endpoint `record` is a scored record of: its template records say who is
+/// followed, and a simulation gives as many as it draws.
+pub fn recurrent_endpoint_of(plan: &ExecutableModelPlan, record: &EventRecord) -> Option<usize> {
+    (0..plan.endpoints.len()).find(|&index| {
+        plan.endpoints[index]
+            .time_to_event
+            .as_ref()
+            .is_some_and(CompiledTimeToEvent::is_recurrent)
+            && is_scored_record_of(plan, record, index)
+    })
 }
 
 /// The id of the cause a record names, for reports.
@@ -946,6 +1144,110 @@ fn end_of_follow_up(
     Ok(value)
 }
 
+/// What a subject's design lets a `time_to_event` endpoint observe, whatever its records happened
+/// to show (issue #57): the same reading a simulation draws from, so an expectation over the
+/// design's outcomes and its simulation are of one law.
+#[derive(Debug, Clone)]
+pub struct EventDesign {
+    /// The subject without the endpoint's scored records.
+    history: SubjectEvents,
+    /// The spans `[start, end)` the subject is at risk in, up to the end of follow-up.
+    pub at_risk: Vec<(f64, f64)>,
+    /// The assessments up to the end of follow-up, where the event is only found at one.
+    pub assessments: Option<Vec<f64>>,
+    blank: EventRecord,
+}
+
+impl EventDesign {
+    /// The subject's other record times: where a hazard along the solve may break.
+    pub fn record_times(&self) -> impl Iterator<Item = f64> + '_ {
+        self.history.events.iter().map(|record| record.time)
+    }
+
+    /// The subject with one missing record of the endpoint at each of `times`, which a solve
+    /// reads the hazard and its accumulation at, and the source row of the first; the others
+    /// follow it. `cause` names the competing cause whose hazard they read.
+    pub fn reading_at(
+        &self,
+        times: &[f64],
+        cause: Option<(&SemanticId, i64)>,
+    ) -> (SubjectEvents, usize) {
+        let first = 1 + self
+            .history
+            .events
+            .iter()
+            .map(|record| record.source_row)
+            .max()
+            .unwrap_or(0);
+        let mut reading = self.history.clone();
+        reading
+            .events
+            .extend(times.iter().enumerate().map(|(index, &time)| {
+                EventRecord {
+                    time,
+                    event: EventKind::MissingObservation,
+                    source_row: first + index,
+                    record_values: cause
+                        .map(|(value, code)| (value.0.clone(), RecordValue::Number(code as f64)))
+                        .into_iter()
+                        .collect(),
+                    ..self.blank.clone()
+                }
+            }));
+        sort_by_time(&mut reading);
+        (reading, first)
+    }
+}
+
+/// The design of endpoint `index` for `subject`; `None` where the endpoint is no `time_to_event`
+/// one or the subject has no record of it. Under the origin population's law it refuses: the
+/// subjects seen are then a selected sample, and no expectation at a random effect is theirs.
+pub fn event_design(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    index: usize,
+) -> Result<Option<EventDesign>> {
+    let Some(compiled) = &plan.endpoints[index].time_to_event else {
+        return Ok(None);
+    };
+    let Some(template) = scored(plan, subject, index).last().cloned() else {
+        return Ok(None);
+    };
+    check_subject(plan, subject)?;
+    let endpoint = plan.endpoints[index].id.0.as_str();
+    if EntryTreatment::of(subject) == Some(EntryTreatment::FromStateStart) {
+        return Err(MantraError::Unsupported(format!(
+            "subject {}, time_to_event endpoint {endpoint}: a design's expected outcomes are read \
+             under entry law entrant_population only; under origin_population the subjects seen \
+             are selected by their random effects (issue #57)",
+            subject.subject.0
+        )));
+    }
+    let horizon = end_of_follow_up(compiled, endpoint, subject, &template)?;
+    let at_risk = at_risk(plan, subject, index, compiled)?;
+    let start = at_risk.first().map_or(horizon, |span| span.0);
+    let assessments = compiled.assessments.as_ref().map(|series| {
+        occurrences(subject, series)
+            .into_iter()
+            .filter(|visit| *visit > start && *visit <= horizon)
+            .collect()
+    });
+    let mut history = subject.clone();
+    history
+        .events
+        .retain(|record| !is_scored_record_of(plan, record, index));
+    Ok(Some(EventDesign {
+        at_risk: within(&at_risk, f64::NEG_INFINITY, horizon),
+        history,
+        assessments,
+        blank: EventRecord {
+            nominal_time: None,
+            record_values: BTreeMap::new(),
+            ..template
+        },
+    }))
+}
+
 /// Finds the first instant the cumulative hazard reaches `target`, at or before `horizon`, on a
 /// value-only solve's dense output, and stops the solve there.
 struct Crossing {
@@ -1006,18 +1308,73 @@ impl crate::model_events_detect::DenseStep for Crossing {
     }
 }
 
+/// The most subjects drawn from the origin population for one who survives to entry. A subject
+/// this many draws did not give fails by name: it is never dropped, and never entered anyway.
+pub const MAX_ORIGIN_DRAWS: usize = 10_000;
+
+/// The random stream `name` of the `draw`-th subject drawn from the origin population for one
+/// seat of the design; the first is the stream every other simulation draws on.
+pub(crate) fn origin_stream(name: &str, draw: usize) -> std::borrow::Cow<'_, str> {
+    match draw {
+        0 => name.into(),
+        _ => format!("{name}/origin_draw/{draw}").into(),
+    }
+}
+
+/// What `draw` gives for the first subject it draws who enters: `None` is one whose event came
+/// before its entry, which only a subject under [`EntryLaw::OriginPopulation`] can be.
+pub(crate) fn first_to_enter<T>(
+    subject: &SubjectEvents,
+    mut draw: impl FnMut(usize) -> Result<Option<T>>,
+) -> Result<T> {
+    for index in 0..MAX_ORIGIN_DRAWS {
+        if let Some(entered) = draw(index)? {
+            return Ok(entered);
+        }
+    }
+    Err(MantraError::Numerical(format!(
+        "subject {}: none of {MAX_ORIGIN_DRAWS} subjects drawn from the origin population was \
+         event-free at its entry; survival to entry is too rare to simulate under entry law \
+         origin_population (issue #401)",
+        subject.subject.0
+    )))
+}
+
+/// A subject's design once its event times are drawn.
+pub(crate) enum PlacedEvents {
+    /// The plan draws no event time: the design as it is.
+    AsDesigned,
+    Placed(SubjectEvents),
+    /// Its event came before its entry, so it was never seen.
+    NeverEntered,
+}
+
 /// The subject with each `time_to_event` endpoint's records replaced by drawn ones (see the module
-/// documentation); `None` for a plan with no such endpoint or a simulation without residual noise,
-/// which draws no event.
+/// documentation); as designed for a plan with no such endpoint or a simulation without residual
+/// noise, which draws no event.
 pub(crate) fn place_event_times(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
     replicate: usize,
     config: &SimulationConfig,
     eta: &[f64],
-) -> Result<Option<SubjectEvents>> {
-    if !has_time_to_event(plan) || !config.with_residual_noise {
-        return Ok(None);
+    draw: usize,
+) -> Result<PlacedEvents> {
+    if !has_time_to_event(plan) {
+        return Ok(PlacedEvents::AsDesigned);
+    }
+    let from_origin =
+        has_entry(plan) && EntryTreatment::of(subject) == Some(EntryTreatment::FromStateStart);
+    if !config.with_residual_noise {
+        if from_origin && config.with_random_effects {
+            return Err(MantraError::Unsupported(format!(
+                "subject {}: under entry law origin_population the random effects of those who \
+                 entered are drawn with their event times, which a simulation without residual \
+                 noise does not draw (issue #401)",
+                subject.subject.0
+            )));
+        }
+        return Ok(PlacedEvents::AsDesigned);
     }
     check_subject(plan, subject)?;
     let mut simulator = ProcessSimulator {
@@ -1025,6 +1382,8 @@ pub(crate) fn place_event_times(
         replicate,
         config,
         eta,
+        draw,
+        from_origin,
         next_row: subject
             .events
             .iter()
@@ -1038,14 +1397,16 @@ pub(crate) fn place_event_times(
         let Some(compiled) = &endpoint.time_to_event else {
             continue;
         };
-        if scored(plan, &placed, index).next().is_some() {
-            simulator.place(&mut placed, index, compiled)?;
+        if scored(plan, &placed, index).next().is_some()
+            && !simulator.place(&mut placed, index, compiled)?
+        {
+            return Ok(PlacedEvents::NeverEntered);
         }
     }
     if let Some(terminal) = &config.follow_up_ends_at {
         end_follow_up_at(plan, &mut placed, terminal)?;
     }
-    Ok(Some(placed))
+    Ok(PlacedEvents::Placed(placed))
 }
 
 /// Excludes, with its reason, every record of another endpoint after `terminal`'s event: a subject
@@ -1094,6 +1455,10 @@ struct ProcessSimulator<'a> {
     replicate: usize,
     config: &'a SimulationConfig,
     eta: &'a [f64],
+    /// Which subject of the origin population this is ([`first_to_enter`]).
+    draw: usize,
+    /// Whether an event before entry means the subject was never seen.
+    from_origin: bool,
     /// The source row the next generated event takes.
     next_row: usize,
 }
@@ -1105,7 +1470,7 @@ impl ProcessSimulator<'_> {
             self.config.run_id.as_deref(),
             self.replicate,
             &subject.subject.0,
-            &format!("time_to_event/{endpoint}{part}"),
+            &origin_stream(&format!("time_to_event/{endpoint}{part}"), self.draw),
         )
     }
 
@@ -1116,13 +1481,14 @@ impl ProcessSimulator<'_> {
         }
     }
 
-    /// Replaces the scored records of endpoint `index` in `placed` by drawn ones.
+    /// Replaces the scored records of endpoint `index` in `placed` by drawn ones; false where the
+    /// subject's event came before the entry it was to be seen from.
     fn place(
         &mut self,
         placed: &mut SubjectEvents,
         index: usize,
         compiled: &CompiledTimeToEvent,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let endpoint = self.plan.endpoints[index].id.0.as_str();
         let template = scored(self.plan, placed, index)
             .last()
@@ -1173,6 +1539,11 @@ impl ProcessSimulator<'_> {
                 break;
             };
             if !compiled.is_recurrent() {
+                if let Some(series) = compiled.entry.as_ref().filter(|_| self.from_origin) {
+                    if time <= one_occurrence(placed, endpoint, series, "entry")? {
+                        return Ok(false);
+                    }
+                }
                 events.push(self.terminal_event(&history, index, time, &blank)?);
                 break;
             }
@@ -1209,7 +1580,7 @@ impl ProcessSimulator<'_> {
             .retain(|record| !is_scored_record_of(self.plan, record, index));
         placed.events.extend(drawn);
         sort_by_time(placed);
-        Ok(())
+        Ok(true)
     }
 
     /// The instant the accumulated hazard reaches `target`, on one value-only solve of `solving`.

@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use clap::{Parser, Subcommand};
+use clap::{builder::TypedValueParser as _, Parser, Subcommand};
 use mantra_api::information::MatrixFreeOperator;
 use mantra_api::{
     benchmark, bundle, data, design, engine, explore, fit, geometry, identifiability, information,
@@ -30,6 +30,7 @@ pub mod figure_cli;
 mod fitted;
 pub mod frem_cli;
 pub mod jobs_cli;
+mod macro_cli;
 mod mie_be_cli;
 pub mod model_cli;
 mod nca_cli;
@@ -221,6 +222,17 @@ impl Command {
             | Command::FitPipeline { zero_variance, .. }
             | Command::Geometry { zero_variance, .. } => *zero_variance,
             _ => ZeroVarianceArgs::default(),
+        }
+    }
+
+    /// The declared entry law of a command that takes one (issue #401); none for every other.
+    fn entry_law(&self) -> Option<engine::time_to_event::EntryLaw> {
+        match self {
+            Command::EvaluatePopulation { entry_law, .. }
+            | Command::Diagnostics { entry_law, .. }
+            | Command::Simulate { entry_law, .. }
+            | Command::Fit { entry_law, .. } => entry_law.entry_law,
+            _ => None,
         }
     }
 
@@ -1119,6 +1131,31 @@ struct ZeroVarianceArgs {
     exclude_zero_variance_records: bool,
 }
 
+/// `--entry-law` (issue #401), on every command that scores or simulates the subjects of a
+/// delayed entry.
+#[derive(Debug, Clone, Copy, Default, clap::Args)]
+struct EntryLawArgs {
+    /// Whose random effects the subjects of a model with a delayed entry have (issue #401):
+    /// `entrant_population`, the subjects who entered, or `origin_population`, the population
+    /// they survived from, whose likelihood is divided by each subject's marginal probability of
+    /// being event-free at entry and whose objective is named `survival_selected(...)`. Required
+    /// where a `time_to_event` endpoint declares an `entry`, and refused for every other model.
+    #[arg(long, value_name = "LAW", value_parser = clap::builder::PossibleValuesParser::new(
+        engine::time_to_event::EntryLaw::ALL.map(|law| law.name())
+    ).try_map(|name| parse_entry_law(&name)))]
+    entry_law: Option<engine::time_to_event::EntryLaw>,
+}
+
+fn parse_entry_law(text: &str) -> std::result::Result<engine::time_to_event::EntryLaw, String> {
+    engine::time_to_event::EntryLaw::ALL
+        .into_iter()
+        .find(|law| law.name() == text)
+        .ok_or_else(|| {
+            let names = engine::time_to_event::EntryLaw::ALL.map(|law| law.name());
+            format!("an entry law is one of {}", names.join(", "))
+        })
+}
+
 /// `--resume DIR` (issue #304) on `fit` and `fit-pipeline`: checkpoints of the stages that write
 /// them, so an interrupted run of the same analysis resumes and gives the same result bytes.
 #[derive(Debug, Clone, Default, clap::Args)]
@@ -1451,6 +1488,13 @@ enum Command {
     /// residual noise each on unless `--no-random-effects`, `--no-residual-noise`). Failed
     /// replicates stay in the report's counts.
     Simulate {
+        #[command(flatten)]
+        entry_law: EntryLawArgs,
+        /// The `time_to_event` endpoint whose event ends a subject's follow-up (issue #401), as
+        /// death does: each record of another endpoint after the drawn event is kept in the
+        /// report as excluded, with that reason.
+        #[arg(long, value_name = "ENDPOINT")]
+        follow_up_ends_at: Option<String>,
         model: PathBuf,
         events: PathBuf,
         #[arg(long, default_value_t = 1)]
@@ -1547,6 +1591,8 @@ enum Command {
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
+        #[command(flatten)]
+        model_source: macro_cli::ModelSourceArgs,
         #[arg(long)]
         overwrite: bool,
     },
@@ -1567,6 +1613,8 @@ enum Command {
         /// if any) to this directory.
         #[arg(long)]
         bundle: Option<PathBuf>,
+        #[command(flatten)]
+        model_source: macro_cli::ModelSourceArgs,
         #[arg(long)]
         overwrite: bool,
         /// The outer parameter-draw axis of a `parameter_uncertainty` request: a supported
@@ -1684,6 +1732,8 @@ enum Command {
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
+        #[command(flatten)]
+        model_source: macro_cli::ModelSourceArgs,
         #[arg(long)]
         overwrite: bool,
     },
@@ -1738,6 +1788,8 @@ enum Command {
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
+        #[command(flatten)]
+        model_source: macro_cli::ModelSourceArgs,
         #[arg(long)]
         overwrite: bool,
     },
@@ -1765,6 +1817,8 @@ enum Command {
     /// expected-curvature Laplace with `--expected-curvature`, or a first-order law by
     /// `--population-objective`), failed subjects kept in the denominator.
     EvaluatePopulation {
+        #[command(flatten)]
+        entry_law: EntryLawArgs,
         #[command(flatten)]
         zero_variance: ZeroVarianceArgs,
         model: PathBuf,
@@ -1807,6 +1861,8 @@ enum Command {
         /// #176), so a project step can run the command.
         #[arg(long)]
         bundle: Option<PathBuf>,
+        #[command(flatten)]
+        model_source: macro_cli::ModelSourceArgs,
         #[arg(long)]
         overwrite: bool,
     },
@@ -1835,6 +1891,8 @@ enum Command {
     /// is unavailable named with the reason, and the occasion- or group-level shrinkage
     /// reports a structured model declares.
     Diagnostics {
+        #[command(flatten)]
+        entry_law: EntryLawArgs,
         #[command(flatten)]
         zero_variance: ZeroVarianceArgs,
         model: PathBuf,
@@ -1871,6 +1929,8 @@ enum Command {
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
+        #[command(flatten)]
+        model_source: macro_cli::ModelSourceArgs,
         #[arg(long)]
         overwrite: bool,
         #[arg(long)]
@@ -1922,6 +1982,8 @@ enum Command {
     /// binned or binless, stratified, prediction- or reference-corrected),
     /// `mantra.categorical-vpc-request/v1alpha1` (the proportion in each category of a discrete
     /// endpoint), `mantra.survival-vpc-request/v1alpha1` (Kaplan-Meier curves of event times),
+    /// `mantra.event-process-vpc-request/v1alpha1` (a `time_to_event` endpoint's delayed, repeated,
+    /// assessed or competing events, issue #401),
     /// `mantra.derived-metric-vpc-request/v1alpha1` to `v1alpha3` (metrics derived from each
     /// subject's records; `v1alpha2` adds composite item scores, issue #422, and `v1alpha3` a
     /// comparison of each subject with its own simulations, issue #486)
@@ -2030,6 +2092,8 @@ enum Command {
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
+        #[command(flatten)]
+        model_source: macro_cli::ModelSourceArgs,
         #[arg(long)]
         overwrite: bool,
     },
@@ -2258,6 +2322,8 @@ enum Command {
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
+        #[command(flatten)]
+        model_source: macro_cli::ModelSourceArgs,
         #[arg(long)]
         overwrite: bool,
     },
@@ -2288,6 +2354,8 @@ enum Command {
         uncertainty_output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
+        #[command(flatten)]
+        model_source: macro_cli::ModelSourceArgs,
         #[arg(long)]
         overwrite: bool,
     },
@@ -2298,6 +2366,8 @@ enum Command {
     /// conditional-Hessian audit at the reported point and the default uncertainty unless
     /// `--no-uncertainty`. A fit is never lost to its uncertainty.
     Fit {
+        #[command(flatten)]
+        entry_law: EntryLawArgs,
         #[command(flatten)]
         zero_variance: ZeroVarianceArgs,
         #[command(flatten)]
@@ -2578,6 +2648,8 @@ enum Command {
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
+        #[command(flatten)]
+        model_source: macro_cli::ModelSourceArgs,
         #[arg(long)]
         overwrite: bool,
     },
@@ -2616,6 +2688,8 @@ enum Command {
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
+        #[command(flatten)]
+        model_source: macro_cli::ModelSourceArgs,
         #[arg(long)]
         overwrite: bool,
     },
@@ -2647,6 +2721,8 @@ enum Command {
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
+        #[command(flatten)]
+        model_source: macro_cli::ModelSourceArgs,
         #[arg(long)]
         overwrite: bool,
     },
@@ -2677,6 +2753,8 @@ enum Command {
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
+        #[command(flatten)]
+        model_source: macro_cli::ModelSourceArgs,
         #[arg(long)]
         overwrite: bool,
     },
@@ -2706,6 +2784,8 @@ enum Command {
         /// plotset reads (issue #380).
         #[arg(long)]
         bundle: Option<PathBuf>,
+        #[command(flatten)]
+        model_source: macro_cli::ModelSourceArgs,
         #[arg(long)]
         overwrite: bool,
     },
@@ -3891,7 +3971,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 147] = [
+        let cases: [(&str, &[&str]); 151] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4377,6 +4457,14 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 &["validation/covariates_bayesian/fixtures/wt.group-lasso-request.json"],
             ),
             (
+                "model-source.schema.json",
+                &["validation/model_macros/fixtures/mixed_absorption.source.json"],
+            ),
+            (
+                "model-expansion.schema.json",
+                &["validation/model_macros/fixtures/mixed_absorption.expansion.json"],
+            ),
+            (
                 "frem-construction-request.schema.json",
                 &["fixtures/frem/one_compartment_oral_frem.construction-request.json"],
             ),
@@ -4537,6 +4625,21 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "survival-vpc-summary.schema.json",
                 &["validation/vpc/reports/summaries/survival_stratified.json"],
+            ),
+            (
+                "event-process-vpc-request.schema.json",
+                &[
+                    "validation/tte_processes/fixtures/causes.vpc-request.json",
+                    "validation/tte_processes/fixtures/recurrent_gap.vpc-request.json",
+                ],
+            ),
+            (
+                "event-process-vpc-summary.schema.json",
+                &[
+                    "validation/tte_processes/reports/summaries/assessed_smoke.json",
+                    "validation/tte_processes/reports/summaries/causes_smoke.json",
+                    "validation/tte_processes/reports/summaries/origin_smoke.json",
+                ],
             ),
             (
                 "derived-metric-vpc-request.schema.json",
@@ -4852,6 +4955,11 @@ struct Ctx<'a> {
     /// `--exclude-zero-variance-records` (issue #312), and the exclusion it made once applied.
     exclude_zero_variance: bool,
     zero_variance: std::cell::RefCell<Option<engine::zero_variance::ZeroVarianceExclusion>>,
+    /// `--entry-law` (issue #401), and the record of an evaluation made under one.
+    entry_law: Option<engine::time_to_event::EntryLaw>,
+    entry_law_record: std::cell::RefCell<Option<fit::entry_selection::EntryLawRecord>>,
+    /// `--model-source` (issue #19): the files the run's bundle carries.
+    model_source: Option<macro_cli::ModelSourceFiles>,
     /// The package and population of a run whose model declares `model_events` rules (issue #194):
     /// every JSON result that run writes carries the generated events' counts.
     model_events: std::cell::RefCell<Option<(model::ModelPackage, data::SegmentedPopulation)>>,
@@ -4892,13 +5000,21 @@ const FREM_COMMANDS: [&str; 8] = [
 
 impl Ctx<'_> {
     fn write_json<T: Serialize>(&self, value: &T, output: Option<&Path>) -> Result<()> {
-        // Issue #312: a declared exclusion is part of every result it shaped. Without one the
-        // value is written as it is, byte for byte.
-        if let Some(exclusion) = self.zero_variance.borrow().as_ref() {
+        // Issues #312, #401: a declared exclusion and an entry law are part of every result they
+        // shaped. Without one the value is written as it is, byte for byte.
+        let exclusion = self.zero_variance.borrow();
+        let entry_law = self.entry_law_record.borrow();
+        if exclusion.is_some() || entry_law.is_some() {
             let mut document = serde_json::to_value(value)?;
             if let Value::Object(map) = &mut document {
-                map.entry("zero_variance_exclusion")
-                    .or_insert(serde_json::to_value(exclusion)?);
+                if let Some(exclusion) = exclusion.as_ref() {
+                    map.entry("zero_variance_exclusion")
+                        .or_insert(serde_json::to_value(exclusion)?);
+                }
+                if let Some(record) = entry_law.as_ref() {
+                    map.entry("entry_law")
+                        .or_insert(serde_json::to_value(record)?);
+                }
             }
             return self.write_json_value(&document, output);
         }
@@ -4949,6 +5065,19 @@ impl Ctx<'_> {
                 "analysis_request",
                 serde_json::to_vec_pretty(exclusion)?,
             ),
+            None => builder,
+        };
+        let builder = match self.entry_law_record.borrow().as_ref() {
+            Some(record) => builder.with_artifact(
+                "entry_law",
+                "entry-law.json",
+                "analysis_request",
+                serde_json::to_vec_pretty(record)?,
+            ),
+            None => builder,
+        };
+        let builder = match &self.model_source {
+            Some(source) => source.attach(builder),
             None => builder,
         };
         if let Some((project, attempt)) = &self.record_run {
@@ -5022,6 +5151,27 @@ impl Ctx<'_> {
         }
         *self.zero_variance.borrow_mut() = Some(exclusion);
         Ok(population)
+    }
+
+    /// `population` under `law`, for a plan with a delayed entry (issue #401), and the subjects'
+    /// survival to entry where that law divides by it. Any other population is returned as it is;
+    /// an undeclared law is refused by name.
+    fn under_entry_law(
+        &self,
+        plan: &model::ExecutableModelPlan,
+        population: data::SegmentedPopulation,
+        law: Option<engine::time_to_event::EntryLaw>,
+    ) -> Result<(data::SegmentedPopulation, Option<data::SegmentedPopulation>)> {
+        let declared = engine::time_to_event::declare_entry_law(plan, &population, law)
+            .map_err(anyhow::Error::msg)
+            .map_err(|error| match law {
+                None => error.context("--entry-law declares it"),
+                Some(_) => error,
+            })?;
+        Ok(match declared {
+            Some(populations) => (populations.scored, populations.normalizer),
+            None => (population, None),
+        })
     }
 
     /// The exclusion a fit result recorded (issue #312), applied to `population` as recorded:
@@ -5526,6 +5676,8 @@ fn run(
         )),
         _ => None,
     };
+    let model_source =
+        macro_cli::ModelSourceFiles::for_command(&cli.command, record_run.is_some())?;
     let ctx = &Ctx {
         frontend,
         backend: generic_ode_solver.backend,
@@ -5534,6 +5686,9 @@ fn run(
         command: cli.command.invocation().0,
         exclude_zero_variance: cli.command.zero_variance().exclude_zero_variance_records,
         zero_variance: std::cell::RefCell::new(None),
+        entry_law: cli.command.entry_law(),
+        entry_law_record: std::cell::RefCell::new(None),
+        model_source,
         model_events: std::cell::RefCell::new(None),
         preview,
     };
@@ -6048,6 +6203,8 @@ fn run(
             ctx.write_json(&trace, output.as_deref())?;
         }
         Command::Simulate {
+            entry_law: _,
+            follow_up_ends_at,
             model: source,
             events,
             replicates,
@@ -6074,8 +6231,10 @@ fn run(
             held_request,
             output,
             bundle,
+            model_source: _,
             overwrite,
         } => {
+            let follow_up_ends_at = follow_up_ends_at.map(types::SemanticId);
             // Issue #22: the process-noise grid is runtime policy, declared by the caller.
             let sde_grid = sde_step
                 .map(|step| model::process_noise::SdeGrid::new(step, sde_refinement.unwrap_or(0)))
@@ -6108,9 +6267,10 @@ fn run(
                 let mut fitted = package.clone();
                 fitted.scientific_model = read.fit.model.clone();
                 let plan = ctx.compile_checked(&fitted, &population)?;
+                let (population, _) = ctx.under_entry_law(&plan, population, ctx.entry_law)?;
                 let _phase = ctx.progress.phase("simulation");
                 let config = engine::SimulationConfig {
-                    follow_up_ends_at: None,
+                    follow_up_ends_at,
                     grid_rows: Default::default(),
                     seed: seed.unwrap_or(20260901),
                     replicates,
@@ -6231,6 +6391,7 @@ fn run(
                     }
                     None => plan,
                 };
+                let (population, _) = ctx.under_entry_law(&plan, population, ctx.entry_law)?;
                 let _phase = ctx.progress.phase("simulation");
                 let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
                 let (population, sample_grid, grid_rows) = match &sample_grid {
@@ -6254,7 +6415,7 @@ fn run(
                     }
                 };
                 let config = engine::SimulationConfig {
-                    follow_up_ends_at: None,
+                    follow_up_ends_at,
                     grid_rows,
                     seed: seed.unwrap_or(20260901),
                     replicates: 1,
@@ -6367,14 +6528,36 @@ fn run(
                 "--sample-grid-endpoint names the endpoint of a --sample-grid"
             );
             let (package, population) = ctx.load(&source, &events)?;
-            let (package, fitted_estimates) = match &fit_path {
+            // The entry law of a simulation at a fit's estimates is the fit's own (issue #401): the
+            // random effects' variance it carries is of that population.
+            let (package, fitted_estimates, fitted_law) = match &fit_path {
                 Some(path) => {
-                    let (package, record) = fitted::apply_fit(&package, path)?;
-                    (package, Some(record))
+                    let fitted = fitted::read_fitted_for(&package, path)?;
+                    let law = fitted
+                        .fit
+                        .single_level()
+                        .and_then(|fit| fit.entry_law.as_ref())
+                        .map(|record| record.law);
+                    (
+                        fitted::with_fitted_model(&package, fitted.fit.model()),
+                        Some(fitted.record),
+                        law,
+                    )
                 }
-                None => (package, None),
+                None => (package, None, None),
             };
+            if let (Some(given), Some(fitted)) = (ctx.entry_law, fitted_law) {
+                anyhow::ensure!(
+                    given == fitted,
+                    "--entry-law {} is not the law the fit was made under ({}): its estimates are \
+                     of that population (issue #401)",
+                    given.name(),
+                    fitted.name()
+                );
+            }
             let plan = ctx.compile_checked(&package, &population)?;
+            let (population, _) =
+                ctx.under_entry_law(&plan, population, ctx.entry_law.or(fitted_law))?;
             let _phase = ctx.progress.phase("simulation");
             let (plan, held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
@@ -6413,7 +6596,7 @@ fn run(
                         read_json(&uncertainty_path)?;
                     let config = fit::OccasionUncertaintySimulationConfig {
                         simulation: engine::SimulationConfig {
-                            follow_up_ends_at: None,
+                            follow_up_ends_at,
                             grid_rows: Default::default(),
                             seed: seed.unwrap_or(20260901),
                             replicates,
@@ -6471,7 +6654,7 @@ fn run(
                         read_json(&uncertainty_path)?;
                     let config = fit::UncertaintySimulationConfig {
                         simulation: engine::SimulationConfig {
-                            follow_up_ends_at: None,
+                            follow_up_ends_at,
                             grid_rows: Default::default(),
                             seed: seed.unwrap_or(20260901),
                             replicates,
@@ -6562,6 +6745,7 @@ fn run(
                 || replicates > 1
                 || draws.is_some()
                 || sde_grid.is_some()
+                || follow_up_ends_at.is_some()
             {
                 // Issue #87: a declared time grid, its records added to every subject.
                 let (population, sample_grid, grid_rows) = match &sample_grid {
@@ -6579,7 +6763,7 @@ fn run(
                     None => (population.clone(), None, Default::default()),
                 };
                 let config = engine::SimulationConfig {
-                    follow_up_ends_at: None,
+                    follow_up_ends_at,
                     grid_rows,
                     seed: seed.unwrap_or(20260901),
                     replicates,
@@ -6840,6 +7024,7 @@ fn run(
             events,
             request,
             bundle,
+            model_source: _,
             overwrite,
             parameter_uncertainty_report,
             allow_unqualified_parameter_uncertainty,
@@ -7162,6 +7347,7 @@ fn run(
             certificates,
             output,
             bundle,
+            model_source: _,
             overwrite,
         } => {
             let (package, _) = ctx.load(&source, &events)?;
@@ -7309,6 +7495,7 @@ fn run(
             resume,
             output,
             bundle,
+            model_source: _,
             overwrite,
             zero_variance: _,
         } => {
@@ -7501,6 +7688,7 @@ fn run(
             ctx.write_json(&report, output.as_deref())?;
         }
         Command::EvaluatePopulation {
+            entry_law: _,
             model: source,
             events,
             capture_failures,
@@ -7513,6 +7701,7 @@ fn run(
             marginal,
             output,
             bundle,
+            model_source: _,
             overwrite,
             zero_variance: _,
         } => {
@@ -7538,6 +7727,15 @@ fn run(
             let _phase = ctx.progress.phase("evaluation");
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
+            let (population, at_entry) = ctx.under_entry_law(&plan, population, ctx.entry_law)?;
+            anyhow::ensure!(
+                at_entry.is_none()
+                    || (!first_order
+                        && plan.occasion_block.is_none()
+                        && plan.group_chain.is_empty()),
+                "--entry-law origin_population is evaluated under the marginal-integral objective \
+                 of a single-level plan (issue #401)"
+            );
             let policy = evaluate_population_policy(
                 capture_failures,
                 &unidentifiable_eta_policy,
@@ -7677,11 +7875,24 @@ fn run(
                     d.stamp_fingerprints(&fingerprints);
                 }
                 result.source = Some(source);
+                if let Some(law) = ctx.entry_law {
+                    let record = fit::entry_selection::evaluation_record(
+                        law,
+                        &plan,
+                        at_entry.as_ref(),
+                        &policy,
+                        approximation,
+                        &result,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    *ctx.entry_law_record.borrow_mut() = Some(record);
+                }
                 let failed = result.failed_subjects;
                 write_population_evaluation(ctx, &result, failed, &destination)?;
             }
         }
         Command::Diagnostics {
+            entry_law: _,
             model: source,
             events,
             npde_replicates,
@@ -7694,6 +7905,7 @@ fn run(
             held_request,
             output,
             bundle,
+            model_source: _,
             overwrite,
             capture_failures,
             zero_variance: _,
@@ -7704,6 +7916,9 @@ fn run(
             let _phase = ctx.progress.phase("diagnostics");
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
+            // Under either entry law the scored records alone give each subject's conditional
+            // distribution (issue #401): the origin law's divisor does not depend on the effects.
+            let (population, _) = ctx.under_entry_law(&plan, population, ctx.entry_law)?;
             let policy = model::RuntimePolicy {
                 generic_ode_solver,
                 capture_subject_failures: capture_failures,
@@ -7993,6 +8208,7 @@ fn run(
             capture_failures,
             output,
             bundle,
+            model_source: _,
             overwrite,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
@@ -8616,6 +8832,7 @@ fn run(
             capture_failures,
             output,
             bundle,
+            model_source: _,
             overwrite,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
@@ -8733,6 +8950,7 @@ fn run(
             output,
             uncertainty_output,
             bundle,
+            model_source: _,
             overwrite,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
@@ -8831,6 +9049,7 @@ fn run(
             }
         }
         Command::Fit {
+            entry_law: _,
             model: source,
             events,
             max_iterations,
@@ -8876,6 +9095,7 @@ fn run(
             occasion_logdet,
             output,
             bundle,
+            model_source: _,
             overwrite,
             latent_coordinates,
             zero_variance: _,
@@ -8914,7 +9134,8 @@ fn run(
                 && trust_region_bounds.is_none()
                 && block_schedule.is_none()
                 && group_lasso_request.is_none()
-                && population_prior.is_none();
+                && population_prior.is_none()
+                && ctx.entry_law.is_none();
             let stage_request: Option<fit::pipeline::StageFitRequest> =
                 stage_request.as_deref().map(read_json).transpose()?;
             if let Some(stage) = &stage_request {
@@ -9089,6 +9310,7 @@ fn run(
                 population_prior: population_prior
                     .as_ref()
                     .map(|(_, document)| document.clone()),
+                entry_law: ctx.entry_law,
                 ..flag_config
             };
             let (config, opt_kind) = match &stage_request {
@@ -9796,6 +10018,7 @@ fn run(
             no_uncertainty,
             output,
             bundle,
+            model_source: _,
             overwrite,
             zero_variance: _,
             checkpoint,
@@ -10015,6 +10238,7 @@ fn run(
             runtime,
             output,
             bundle,
+            model_source: _,
             overwrite,
         } => {
             let request_document: screening::covariate_score::CovariateScreeningRequest =
@@ -10114,6 +10338,7 @@ fn run(
             runtime,
             output,
             bundle,
+            model_source: _,
             overwrite,
         } => {
             use screening::covariate_search::request as search_request;
@@ -10195,6 +10420,7 @@ fn run(
             stop_after_candidates,
             output,
             bundle,
+            model_source: _,
             overwrite,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
@@ -11452,7 +11678,11 @@ mod tests {
             .filter_map(|line| line.split_whitespace().next())
             .filter(|name| name.starts_with("mantra-"))
             .collect();
+        // `mantra-lua` is the one sandbox; `mantra-macros` (issue #19) runs before any plan is
+        // compiled for work and hands on an ordinary package.
         let allowed = [
+            "mantra-lua",
+            "mantra-macros",
             "mantra-sites",
             "mantra-cli",
             "mantra-tui",

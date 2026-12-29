@@ -32,6 +32,7 @@ mantra-engine = { path = "../mantra-engine", optional = true }
 mantra-kernel-jit = { path = "../mantra-kernel-jit", optional = true }
 mantra-kernel-cuda = { path = "../mantra-kernel-cuda", optional = true }
 mantra-document = { path = "../mantra-document" }
+mantra-macros = { path = "../mantra-macros" }
 mantra-sites = { path = "../mantra-sites" }
 mantra-types = { path = "../mantra-types" }
 jsonschema = { version = "0.61", default-features = false }

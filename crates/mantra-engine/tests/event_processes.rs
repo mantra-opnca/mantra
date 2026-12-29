@@ -906,6 +906,102 @@ fn every_simulated_process_is_bitwise_thread_invariant() {
     }
 }
 
+/// Under the origin law a simulated subject is the first drawn who survives to entry, so its
+/// random effect follows the survivors' law, `p(eta) S(entry | eta)`, and its event is after entry;
+/// under the entrant law it is one draw of the declared law.
+#[test]
+fn the_origin_population_is_simulated_through_its_survivors() {
+    let mut document = package(
+        total(),
+        json!({"kind": "time_to_event", "entry": "ENTRY", "end_of_follow_up": "FU"}),
+    );
+    // Most of the hazard is the drug's, so survival to entry says much of the elimination rate.
+    document["scientific_model"]["parameters"][2]["value"] = json!(0.02);
+    document["scientific_model"]["random_effects"][0]["covariance"] = json!([[0.5]]);
+    let plan = compile(&document).unwrap();
+    let entry = 4.0;
+    let data = population(&vec![vec![mark("ENTRY", entry), event(7.0)]; 1500], 24.0);
+    let survival = |eta: f64| {
+        math::exp(
+            -At {
+                b: 0.02,
+                ..At::eta(eta)
+            }
+            .over(0.0, entry),
+        )
+    };
+    // The survivors' mean effect, by a trapezoid over the declared law.
+    let (mut mass, mut first) = (0.0, 0.0);
+    for i in -600..=600 {
+        let z = f64::from(i) * 0.01;
+        let eta = 0.5f64.sqrt() * z;
+        let weight = math::exp(-0.5 * z * z) * survival(eta);
+        mass += weight;
+        first += weight * eta;
+    }
+    let survivors = first / mass;
+    assert!(survivors > 0.2, "{survivors}");
+    for (law, expected) in [
+        (EntryLaw::EntrantPopulation, 0.0),
+        (EntryLaw::OriginPopulation, survivors),
+    ] {
+        let declared = declare_entry_law(&plan, &data, Some(law))
+            .unwrap()
+            .unwrap()
+            .scored;
+        let records = simulate(&plan, &declared, 4);
+        assert_eq!(records.len(), 1500, "every seat is filled");
+        assert!(records.iter().all(|record| record.time > entry));
+        let mean = records.iter().map(|r| r.eta[0]).sum::<f64>() / 1500.0;
+        // Four standard errors of a mean of 1500 draws of variance at most one half.
+        assert!(
+            (mean - expected).abs() < 4.0 * (0.5f64 / 1500.0).sqrt(),
+            "{law:?}: {mean} vs {expected}"
+        );
+        assert_eq!(
+            serde_json::to_string(&records).unwrap(),
+            serde_json::to_string(&simulate(&plan, &declared, 1)).unwrap()
+        );
+    }
+    // Nobody enters after a hazard this large, and the simulation says so.
+    document["scientific_model"]["parameters"][1]["value"] = json!(50.0);
+    let plan = compile(&document).unwrap();
+    let one = population(&[vec![mark("ENTRY", entry), event(7.0)]], 24.0);
+    let declared = declare_entry_law(&plan, &one, Some(EntryLaw::OriginPopulation))
+        .unwrap()
+        .unwrap()
+        .scored;
+    let error = simulate_population_stochastic(
+        &plan,
+        &declared,
+        &SimulationConfig::default(),
+        &RuntimePolicy::default(),
+        "h",
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("too rare to simulate"), "{error}");
+}
+
+#[test]
+fn no_document_may_declare_an_entry_law() {
+    let document: CanonicalEventDocument = serde_json::from_value(json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "series": [{"id": "__entry_law::from_entry", "value": {"type": "marker"},
+            "missingness": {"policy": "forbidden"}}],
+        "records": []
+    }))
+    .unwrap();
+    let error = mantra_engine::unit_boundary::validate_events_against_plan(
+        &plan(total(), json!({})),
+        &document,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a name MANTRA keeps"), "{error}");
+}
+
 #[test]
 fn a_terminal_event_ends_the_follow_up_of_the_other_endpoints() {
     let mut document = package(

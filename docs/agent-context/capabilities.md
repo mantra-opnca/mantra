@@ -960,6 +960,25 @@ coverage) and `validation/causal_er/followups/` (each follow-up against interven
 and a wrong implementation; lmtp on demand; the continuous-time joint process's weak-PK and grid-refinement
 arms) are the evidence.
 
+**Event processes and the entry law** (issue #401, `docs/model-ir.md` "Event processes",
+`validation/tte_processes/`): delayed entry, risk gaps, recurrence, assessments and competing causes of a
+`time_to_event` endpoint.
+- **The law.** A delayed entry is scored only under a declared `EntryLaw`
+  (`mantra-engine`'s `time_to_event::declare_entry_law`), an analysis request (`FitConfig::entry_law`,
+  `--entry-law`). The engine refuses a subject scored without one, so a command not taught the law refuses the
+  plan rather than defaulting.
+- **The objective.** `survival_selected(<objective>)` (`mantra-fit`'s `entry_selection.rs`) is the scored
+  objective less the marginal one of the same subjects event-free at entry. The second is a derived population
+  through the same closure, its modes always searched cold. It is never named as the scored objective, and a
+  reader of terms takes each subject's share from `entry_law.selection.subjects`.
+- **The metric.** `rtr`'s metric reads the same subjects as entrants: it steers steps and is never an
+  uncertainty. The uncertainty is the observed Hessian of the whole objective, and every other provider
+  refuses.
+- **Simulation.** One path simulator draws every process (`time_to_event.rs`); the origin law is rejection
+  sampling under a stated limit.
+- **Checks.** `mantra vpc` with `mantra.event-process-vpc-request/v1alpha1`: Kaplan-Meier, Aalen-Johansen,
+  mean cumulative count or Turnbull bounds, no event time imputed.
+
 **Composite item scores** (issue #422, `docs/composite-scores.md`, `mantra score`): a
 `mantra.score-definition/v1alpha1` (`mantra_model::score_definition`) is an analysis artifact beside
 the model, never an endpoint and never in the model hash. It is a closed, typed DAG over item

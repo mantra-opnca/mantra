@@ -6120,6 +6120,11 @@
           "type": "object"
         },
         {
+          "const": "event_time_expected_information_at_eta_zero",
+          "description": "The fixed effects' expected information over each subject's event times at a zero random\neffect (issue #57, `event_time_information`): a `time_to_event` endpoint's integral of\n`S h (d ln h)(d ln h)'` over its time at risk, by its process, beside every other\nendpoint's per-record Fisher weights. An expectation over the design's outcomes: whether\na record showed its event does not enter.",
+          "type": "string"
+        },
+        {
           "const": "population_conditional_nll_observed_hessian",
           "description": "Exact `conditional_nll`-only curvature via the implicit function theorem (issue #25,\nPhase 1) — *not* a drop-in replacement for `PopulationObservedHessian`: it deliberately\nexcludes the Laplace log-determinant's `theta`-sensitivity (see\n`population_conditional_nll_closure`'s module doc). Its `random_effect_treatment` states\nthis exclusion explicitly on every value this crate produces.",
           "type": "string"
@@ -10570,6 +10575,20 @@
           "properties": {
             "kind": {
               "const": "eta_zero_expected_fim",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Fixed-effect expected information over each subject's event times at the zero random\neffect, of a model with a `time_to_event` endpoint\n(`EventTimeExpectedInformationAtEtaZero`, issue #57). Whether a record shows its event or\na censoring does not enter it, so an event time's censored record is no approximation.",
+          "properties": {
+            "kind": {
+              "const": "event_time_expected_information",
               "type": "string"
             }
           },

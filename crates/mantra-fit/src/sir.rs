@@ -1150,6 +1150,12 @@ pub fn estimate_sir_uncertainty(
     }
     let (source_model_hash, fitted_model_hash, model) =
         compile_fitted_plan(package, fit, population)?;
+    let population = &*crate::entry_selection::population_read_by(
+        fit,
+        &model,
+        population,
+        "estimate_sir_uncertainty",
+    )?;
     let (kind, operator, block_decouple_source) = match request.proposal_source {
         SirProposalSource::FittedBlockCovariance => (
             ExperimentalMetricKind::ObservedLaplaceHessian,

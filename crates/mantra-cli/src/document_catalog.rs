@@ -183,6 +183,18 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             "mantra.transform-operations/v1alpha1",
             "MANTRA transform operations",
         ),
+        reg::<mantra_macros::ModelSource>(
+            Role::Input,
+            "model-source",
+            mantra_macros::MODEL_SOURCE_SCHEMA,
+            "MANTRA model source",
+        ),
+        reg::<mantra_macros::ExpansionReport>(
+            Role::Output,
+            "model-expansion",
+            mantra_macros::MODEL_EXPANSION_SCHEMA,
+            "MANTRA model expansion report",
+        ),
         reg::<mantra_api::effect_discovery::ReplayRequest>(
             Role::Input,
             "network-replay-request",
@@ -1534,6 +1546,18 @@ PFIM; issue #49)",
             "survival-vpc-summary",
             mantra_api::predictive_check::survival::SURVIVAL_VPC_SUMMARY_SCHEMA,
             "MANTRA Kaplan-Meier visual predictive check summary",
+        ),
+        reg::<mantra_api::predictive_check::event_process::EventProcessVpcRequest>(
+            Role::Input,
+            "event-process-vpc-request",
+            mantra_api::predictive_check::event_process::EVENT_PROCESS_VPC_REQUEST_SCHEMA,
+            "MANTRA event-process visual predictive check request",
+        ),
+        reg::<mantra_api::predictive_check::event_process::EventProcessVpcSummary>(
+            Role::Output,
+            "event-process-vpc-summary",
+            mantra_api::predictive_check::event_process::EVENT_PROCESS_VPC_SUMMARY_SCHEMA,
+            "MANTRA event-process visual predictive check summary",
         ),
         // Issue #422: `scores` is a v1alpha2 field. Issue #486: the `comparison` view is a v1alpha3
         // one. An older request is read as it was.

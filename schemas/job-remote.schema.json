@@ -1,5 +1,43 @@
 {
   "$defs": {
+    "JobResources": {
+      "additionalProperties": false,
+      "description": "What a job asks its site's manager for, as a Lua profile's `resources(job)` answered for this\njob. A resource that is absent was not asked for, and a submission template that names it is\nrefused.",
+      "properties": {
+        "cpus": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "memory_mb": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "queue": {
+          "description": "The queue or partition.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "time_limit_minutes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "SubmissionOutcome": {
       "description": "How the submission to the site ended.",
       "oneOf": [
@@ -135,6 +173,24 @@
     "remote_dir": {
       "description": "The job's staged directory at the site.",
       "type": "string"
+    },
+    "resolved_profile_sha256": {
+      "description": "For a profile written in Lua: the SHA-256 of the settings it resolved to, which are kept\nbeside this record as `execution-profile.json`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "resources": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JobResources"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the job asked the manager for, where the profile's Lua gave it."
     },
     "retry_until_unix": {
       "format": "uint64",

@@ -146,10 +146,18 @@ pub(crate) fn estimate_grid(
     let table = table_for(request, grid, population, exposure)?;
     let plan = fitted_intervention_plan(intervention, fitted_model)?;
     let endpoint_index = plan.endpoint_index(Some(&route.event_endpoint))?;
-    if plan.endpoints[endpoint_index].time_to_event.is_none() {
+    let Some(event) = &plan.endpoints[endpoint_index].time_to_event else {
         return Err(MantraError::Unsupported(format!(
             "the joint route integrates a hazard: endpoint '{}' of the intervention package is \
 not a time_to_event endpoint, and no other likelihood kind is taken as the event",
+            route.event_endpoint.0
+        )));
+    };
+    if event.reads_records() || event.causes.is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "the joint route's risk is that of one event from the start of its intervals: endpoint \
+'{}' declares an event process (a delayed entry, risk gaps, recurrence, assessments or competing \
+causes, issue #401), whose risk under an intervention is a different estimand",
             route.event_endpoint.0
         )));
     }

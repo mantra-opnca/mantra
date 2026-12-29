@@ -138,7 +138,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   its own hazard; the hazards must sum to the prediction, by structure. A delayed entry needs a declared entry law
   (`mantra-engine`'s `time_to_event::declare_entry_law`: `entrant_population` or `origin_population`), and a
   subject scored without one is refused. Refused by name: recurrence with causes or assessments, causes with
-  assessments, an event outside its risk windows, an unknown cause, resets, and non-single-level simulation. Issue #188 extends the built-in normal family with `power_normal` (`sigma = sigma_prop *
+  assessments, an event outside its risk windows, an unknown cause, resets, non-single-level simulation, a
+  processed value's window anchored on an `event`, a causal joint route over an event process, and a prospective FREM
+  prediction whose risk markers lie after its cutoff. `validation/tte_processes` is the evidence. Issue #188 extends the built-in normal family with `power_normal` (`sigma = sigma_prop *
   |pred|^power`) and `combined_sd_normal` (SD-additive `sigma = sigma_add + sigma_prop*|pred|`, vs.
   `combined_normal`'s variance-additive form) as native `ResidualError` variants, and adds
   `transform_both_sides` (dTBS): the residual is `g(y) - g(pred)` on a fitted transform's scale (`box_cox`,
@@ -618,6 +620,19 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   rename moves both), the table output as an output and the coordinate as an individual. The model
   map draws the cells as states and each sensor port as a readout the endpoint observes; status
   counts a field as the model's component.
-- Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
-  unsupported cases. Do not add partial shortcuts: implement the full capability and
-  derivative contract or preserve the rejection.
+- Model-structure macros (#19, `docs/model-macros.md`, `mantra-macros`, `mantra model expand`): a
+  `mantra.model-source/v1alpha1` names a base package and calls of Lua modules, every file by its
+  SHA-256, and expands to an ordinary package before anything is compiled for work.
+  - A module's `expand(context, arguments)` returns `TransformOperation`s (never `json_patch`),
+    applied one at a time under `Gate::Load`; the result must compile. The grammar did not change:
+    no field of a package says it was expanded, and its semantic hash is the hand-written model's.
+  - An id a call adds carries the call's namespace, and an existing declaration is changed only
+    where the call lists it under `changes` (`expand.rs`, `declared`, compares every declaration by
+    label, so a new model section is covered without an edit there).
+  - The source is expanded twice in fresh states and refused if the answers differ. `mantra-lua` is
+    the one sandbox, shared with `mantra-sites`; no numerical crate may reach it (a test holds it).
+  - `--model-source` puts the source, base, modules and report into a run's bundle after checking
+    that they give MODEL's semantic hash; a remote job refuses it.
+- Arbitrary user-supplied code in a package remains an explicit unsupported case. Do not add
+  partial shortcuts: implement the full capability and derivative contract or preserve the
+  rejection.

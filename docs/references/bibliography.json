@@ -8067,6 +8067,59 @@
         "checked_on": "2026-12-27",
         "pending_reason": "paywalled (Wiley); metadata from the DOI record, the text not read; the PMC version (PMC7033010) is to be read"
       }
+    },
+    {
+      "key": "turnbull1976",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Turnbull",
+          "given": "Bruce W."
+        }
+      ],
+      "title": "The Empirical Distribution Function with Arbitrarily Grouped, Censored and Truncated Data",
+      "container": "Journal of the Royal Statistical Society Series B: Statistical Methodology",
+      "year": 1976,
+      "volume": "38",
+      "issue": "3",
+      "pages": "290-295",
+      "doi": "10.1111/j.2517-6161.1976.tb01597.x",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-28",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1111/j.2517-6161.1976.tb01597.x"
+        }
+      }
+    },
+    {
+      "key": "lawless1995",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Lawless",
+          "given": "J. F."
+        },
+        {
+          "family": "Nadeau",
+          "given": "C."
+        }
+      ],
+      "title": "Some Simple Robust Methods for the Analysis of Recurrent Events",
+      "container": "Technometrics",
+      "year": 1995,
+      "volume": "37",
+      "issue": "2",
+      "pages": "158-168",
+      "doi": "10.1080/00401706.1995.10484300",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-28",
+        "pending_reason": "paywalled: Taylor & Francis; need PDF"
+      }
     }
   ]
 }

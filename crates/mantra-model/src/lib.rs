@@ -8439,46 +8439,58 @@ was supplied to resolve it against",
     /// endpoint and the reason. Every expected-information consumer calls this first so an
     /// unsupported likelihood is an explicit rejection, never a silent default weight.
     pub fn require_expected_information(&self, context: &str) -> Result<()> {
-        for endpoint in &self.endpoints {
-            if endpoint.residual.expected_information_support()
-                == ExpectedInformationSupport::MonteCarloScore
-            {
-                let reason = if endpoint.state_reads.is_empty() {
-                    format!(
-                        "a {} is not a sum of independent records",
-                        self.endpoint_residual_family_name(&endpoint.id)
-                    )
-                } else {
-                    "its likelihood reads the state at the record (issue #197), so its \
+        (0..self.endpoints.len())
+            .try_for_each(|index| self.require_endpoint_expected_information(index, context))
+    }
+
+    /// [`Self::require_expected_information`] of endpoint `index` alone, for a reader that has
+    /// another route for some endpoints (an event time's, issue #57).
+    pub fn require_endpoint_expected_information(&self, index: usize, context: &str) -> Result<()> {
+        let endpoint = &self.endpoints[index];
+        if endpoint.residual.expected_information_support()
+            == ExpectedInformationSupport::MonteCarloScore
+        {
+            let reason = if endpoint.state_reads.is_empty() {
+                format!(
+                    "a {} is not a sum of independent records",
+                    self.endpoint_residual_family_name(&endpoint.id)
+                )
+            } else {
+                "its likelihood reads the state at the record (issue #197), so its \
 information is not a weight in the prediction"
-                        .to_string()
-                };
-                return Err(MantraError::Unsupported(format!(
-                    "{context} needs a per-record expected-information weight, which endpoint {} \
+                    .to_string()
+            };
+            return Err(MantraError::Unsupported(format!(
+                "{context} needs a per-record expected-information weight, which endpoint {} \
 does not have: {reason}, and its expected information is a Monte Carlo score outer product (the \
-`monte_carlo_expected_fim` information kind)",
-                    endpoint.id.0,
-                )));
-            }
-            if endpoint.residual.expected_information_support()
-                == ExpectedInformationSupport::ExactSubjectLaw
-            {
-                return Err(MantraError::Unsupported(format!(
-                    "{context} needs a per-record expected-information weight, which endpoint {} \
+`monte_carlo_expected_fim` information kind){}",
+                endpoint.id.0,
+                if endpoint.time_to_event.is_some() {
+                    " or, given the random effects, an integral over the event's time (the \
+`event_time_expected_information_at_eta_zero` kind, issue #57)"
+                } else {
+                    ""
+                },
+            )));
+        }
+        if endpoint.residual.expected_information_support()
+            == ExpectedInformationSupport::ExactSubjectLaw
+        {
+            return Err(MantraError::Unsupported(format!(
+                "{context} needs a per-record expected-information weight, which endpoint {} \
 does not have: its records are scored together by the subject-level Kalman innovation law (issue \
 #22), whose exact expected information is the law's own (`sde_kalman::expected_information`)",
-                    endpoint.id.0,
-                )));
-            }
-            if let ExpectedInformationSupport::Unsupported(reason) =
-                endpoint.residual.expected_information_support()
-            {
-                return Err(MantraError::Unsupported(format!(
-                    "{context} needs closed-form expected information, which endpoint {} does not \
+                endpoint.id.0,
+            )));
+        }
+        if let ExpectedInformationSupport::Unsupported(reason) =
+            endpoint.residual.expected_information_support()
+        {
+            return Err(MantraError::Unsupported(format!(
+                "{context} needs closed-form expected information, which endpoint {} does not \
 have: {reason}. Use an observed-curvature or Monte Carlo path instead",
-                    endpoint.id.0
-                )));
-            }
+                endpoint.id.0
+            )));
         }
         Ok(())
     }
