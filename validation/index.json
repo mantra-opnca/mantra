@@ -156,6 +156,12 @@
     "runs": "`just on-demand contracted-adjoint`"
   },
   {
+    "dir": "contracted_adjoint_width",
+    "evidence": "The contracted-adjoint LaplaceContinuous gradient at 7, 8, 12 and 16 random effects (issue #502), under a protocol fixed before the code: agreement with the forward route on the same stepper, time, peak memory and stack by width and network size, the build's growth, whole fits on eight subjects under the declared small-population option, and the widths compiled before against the earlier build's bytes.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-information --test contracted_adjoint_width`); `just on-demand contracted-adjoint-width` (about 2 h)"
+  },
+  {
     "dir": "contracted_curvature",
     "evidence": "The observed Laplace Hessian by the contracted adjoint, run on tangents (issue #455), under a protocol fixed before the code: its agreement with the matrix-free operator, the dense closure and differences of the gradient, and its time and peak memory against each at 41, 125 and 394 weights, one, two and four random effects, and 8, 16 and 32 records a subject; and one trust-region iteration by it and by the forward closure.",
     "tier": "on demand",

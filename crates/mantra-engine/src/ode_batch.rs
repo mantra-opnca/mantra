@@ -1841,6 +1841,19 @@ pub fn takes(
     is_installed() && check_of_order(plan, solver, order).is_ok()
 }
 
+/// Refuses by name a workload that has no batched form at all, where a back end is installed: a
+/// run that asked for a device and put nothing on it would otherwise end as if it had used one
+/// (issue #480). Nothing is refused where none is installed.
+pub fn refuse_unbatched(why: &str) -> Result<()> {
+    match mantra_exec::context::<Installed>() {
+        Some(installed) => Err(MantraError::Unsupported(format!(
+            "{} does not run this model: {why}",
+            installed.name()
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// Whether a back end is installed for the running work.
 pub fn is_installed() -> bool {
     mantra_exec::context::<Installed>().is_some()

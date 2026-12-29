@@ -402,6 +402,31 @@ fn a_plan_with_no_batched_form_is_refused_by_name() {
     );
 }
 
+/// A simulation with occasion-level effects makes no batch, so with a back end installed it is
+/// refused by name; it used to run on the threads and end as if the back end had been used.
+#[test]
+fn an_occasion_simulation_is_refused_by_name() {
+    let (plan, population) = example("iov-occasions", 2);
+    let installed = Installed::new(Arc::new(HostCompiler::default()));
+    let config = SimulationConfig::default();
+    let run = || {
+        mantra_engine::simulate_population_occasion_aware_stochastic_with_replicate_models(
+            std::slice::from_ref(&plan),
+            &population,
+            &config,
+            &policy(),
+            "hash",
+        )
+    };
+    let refused = installed.run(run).unwrap_err().to_string();
+    assert!(
+        refused.contains("host C does not run this model") && refused.contains("occasion-level"),
+        "{refused}"
+    );
+    // With none installed it runs as it did.
+    run().unwrap();
+}
+
 /// Candidates past the hold-out are screened or simulated, each in its place.
 #[test]
 fn a_surrogate_cohort_is_the_same_bytes() {

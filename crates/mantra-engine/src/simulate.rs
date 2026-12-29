@@ -2095,6 +2095,9 @@ fn simulate_occasion_population(
     replicates: std::ops::Range<usize>,
     segmenter: Option<Segmenter<'_>>,
 ) -> Result<SimulationReport> {
+    crate::ode_batch::refuse_unbatched(
+        "a simulation with occasion-level random effects has no batched form",
+    )?;
     for model in replicate_models {
         if model.occasion_block.is_none() {
             return Err(MantraError::Validation(

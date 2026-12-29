@@ -188,6 +188,14 @@
   ]
  },
  {
+  "script": "render_contracted_adjoint_width.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/contracted_adjoint_width/reports/contracted_adjoint_width.json"
+  ]
+ },
+ {
   "script": "render_contracted_curvature.py",
   "args": [],
   "write": true,
