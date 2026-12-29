@@ -9,7 +9,8 @@
  *   KEEP_STAGES       1 where a step's stages are kept beside its state, 0 where they are walked again
  */
 enum { RESET = 4, READ = 5 };
-enum { KEPT_FULL = 9, WALK = 10 };
+/* CLOSE: the lane stands at a reset whose amounts' transpose is the host's. */
+enum { KEPT_FULL = 9, WALK = 10, CLOSE = 11 };
 /* `gradient_drive.h`'s. */
 typedef struct { double before; int place; int start; } Back;
 typedef struct {
@@ -19,7 +20,7 @@ typedef struct {
 } SweepState;
 
 /* The parts of a lane's row in the pool, in the order `effects.rs` lays them out. */
-enum { P_LEAF, P_SAVED, P_STATE, P_RANDOM_ETA,
+enum { P_LEAF, P_SAVED, P_STATE, P_RANDOM_ETA, P_RESTORED,
        P_GIVEN, P_SCORED, P_RANDOM, P_DIRECTIONS, P_SQUARE, P_HANDED, P_BAR, P_TOTAL,
        P_PREDICTION, P_LAST, P_HELD_ETA, P_HELD, P_BACK, P_REACHED, P_REPLACED, P_KEPT, PARTS };
 
@@ -120,7 +121,13 @@ FN int sweep_operation(Sweep *l, const Op *op, int at, double *y, int *status) {
         y[op->at] = z.v[0];
         return 1;
     }
-    if (op->kind == RESET) { *status = WALK; return 1; }
+    if (op->kind == RESET) {
+        /* The amounts follow the compartments' own at the start. */
+        const Eta z = eta_load(PART(l, P_RESTORED), l->stride, l->backs[at].place - N);
+        eta_store(states, l->stride, op->at, z);
+        y[op->at] = z.v[0];
+        return 1;
+    }
     if (op->kind == READ) {
         Eta state[N];
         eta_loads(states, l->stride, N, state);
@@ -308,6 +315,12 @@ FN void sweep_back(LaneState *lane, Sweep *l, const Op *ops, double *rate, int a
                 if (sweep_given(l, op->at + i, given))
                     for (c = 0; c < N; c++) bar[c] = jet_add(bar[c], given[c]);
             }
+        } else if (op->kind == RESET) {
+            /* Outside a solve `step` counts the resets the host has closed, where it closes any
+             * (the number after the parts' places). */
+            if (l->g.step > 0) l->g.step--;
+            else if (l->parts[PARTS + 1]) { lane->status = CLOSE; break; }
+            bar[op->at] = jet_of(0.0);
         } else if (op->kind == LEAF) {
             PART(l, P_LEAF)[(long long)op->at * l->stride] = PART(l, P_REPLACED)[(long long)b->place * l->stride];
         } else if (op->kind == RATE) rates[op->at] = b->before;

@@ -5,7 +5,9 @@
 //! the two halves, with the engine's own code: the records' likelihoods, the random effects'
 //! Hessian, the directions; and at the end the declared starts' transpose. The contract is
 //! [`ContractedAdjoint::pass`]'s bits, or an item the back end does not finish, which the engine
-//! evaluates and which is counted. A reset is refused: its transpose belongs in the sweep's order.
+//! evaluates and which is counted. A reset's amounts are the host's jets too; where the plan
+//! declares them, their transpose belongs in the sweep's order, so the back end stops a lane at
+//! each reset for the host to add it to what the lane's leaves have by then.
 
 use super::*;
 use mantra_model::{WideContracted, WideEta};
@@ -34,6 +36,10 @@ pub struct EffectsLanes {
     pub start: Vec<Vec<f64>>,
     /// The random leaves, as jets.
     pub random: Vec<Vec<f64>>,
+    /// Per lane, the jet each `Reset` restores, in the schedule's order.
+    pub restored: Vec<Vec<f64>>,
+    /// Whether a lane stops at a reset for [`EffectsScore::close`].
+    pub closes: bool,
 }
 
 /// What a lane is swept back with.
@@ -56,8 +62,18 @@ pub struct EffectsSwept {
     pub start: Vec<f64>,
 }
 
-/// `(lane, predictions by target, each jet in turn)` to what the lane is swept back with.
-pub type EffectsScore<'a> = dyn Fn(usize, &[f64]) -> Option<EffectsGiven> + Sync + 'a;
+/// [`EffectsScore::close`].
+pub type EffectsClose<'a> = dyn Fn(usize, &[f64], &mut [f64]) -> Option<usize> + Sync + 'a;
+
+/// The host's part of a lane.
+pub struct EffectsScore<'a> {
+    /// `(lane, predictions by target, each jet in turn)` to what the lane is swept back with.
+    pub score: &'a (dyn Fn(usize, &[f64]) -> Option<EffectsGiven> + Sync + 'a),
+    /// The transpose of the amounts a lane's reset restored, met going back, the last first:
+    /// `(lane, the state's cotangents there, the leaves' so far)`. The leaves' are added to, and
+    /// the answer is the `Reset`s it closed, which the back end passes clearing their cotangents.
+    pub close: &'a EffectsClose<'a>,
+}
 
 /// What runs the two halves. An unfinished lane says why.
 pub trait EffectsBackend {
@@ -76,6 +92,11 @@ struct Item<'a> {
     solve: Solve<'a, f64>,
     start: Vec<Eta>,
     random: BTreeMap<SemanticId, Eta>,
+    /// The jet each `Reset` of the schedule restores, in its order.
+    restored: Vec<Eta>,
+    /// The resets closed going back, and what they gave leaves the back end holds no cotangent of.
+    closed: usize,
+    beside: LeafCotangents<Width, f64>,
 }
 
 struct Between {
@@ -112,12 +133,6 @@ impl<'a> Item<'a> {
         eta: &[f64],
     ) -> Result<Self> {
         let base = adjoint.base.item(model, subject, eta, adjoint.solver)?;
-        let resets = |span: &Span| matches!(span, Span::Reset { .. });
-        if base.timeline.spans.iter().any(resets) {
-            return Err(MantraError::Unsupported(
-                "the prototype sweeps no reset".into(),
-            ));
-        }
         let solve = Solve::new(
             &adjoint.engine.tapes,
             model,
@@ -136,23 +151,131 @@ impl<'a> Item<'a> {
             .collect();
         let zero = Eta::constant(0.0);
         let mut start = vec![zero.clone(); base.compartments];
+        // In the schedule's order: a reset's compartments from the last, as the sweep closes them.
+        let mut restored = Vec::new();
+        let resets = base.timeline.spans.iter().filter_map(|span| match span {
+            Span::Reset {
+                indices,
+                time,
+                assignment,
+            } => Some((indices, *time, assignment.as_deref())),
+            _ => None,
+        });
         if let Some(tapes) = &solve.tapes.amounts {
             let declared = solve.amounts(tapes, &solve.plan_leaves(), &random)?;
+            let of = |amounts: &[Option<Eta>], index: usize| {
+                let declared = amounts.get(index).cloned().flatten();
+                declared.unwrap_or_else(|| zero.clone())
+            };
             for (index, start) in start.iter_mut().enumerate() {
-                *start = declared
-                    .at_start()
-                    .get(index)
-                    .cloned()
-                    .flatten()
-                    .unwrap_or_else(|| zero.clone());
+                *start = of(declared.at_start(), index);
             }
+            for (indices, time, assignment) in resets {
+                let amounts = declared.at_reset(time, assignment);
+                restored.extend(indices.iter().rev().map(|&index| of(amounts, index)));
+            }
+        } else {
+            // No amount is declared: the values the gradient's sweep restores, which read nothing.
+            let values = &base.amounts[base.compartments..];
+            restored.extend(values.iter().map(|&value| Eta::constant(value)));
         }
         Ok(Self {
             base,
             solve,
             start,
             random,
+            restored,
+            closed: 0,
+            beside: Self::no_cotangents(),
         })
+    }
+
+    fn no_cotangents() -> LeafCotangents<Width, f64> {
+        LeafCotangents {
+            fixed: BTreeMap::new(),
+            random: BTreeMap::new(),
+        }
+    }
+
+    /// The leaves' cotangents: the back end's by the batch's lay-out, and those beside it.
+    fn cotangents(&self, total: &[f64]) -> LeafCotangents<Width, f64> {
+        let contracted = contracted_entries(self.solve.eta.len());
+        let (fixed, random) = total.split_at(self.base.fixed_leaves.len() * contracted);
+        let by_id =
+            |ids: &[SemanticId], values: &[f64], beside: &BTreeMap<SemanticId, Contracted>| {
+                let jets = values.chunks(contracted).map(Contracted::of_entries);
+                let mut of: BTreeMap<_, _> = ids.iter().cloned().zip(jets).collect();
+                of.extend(beside.iter().map(|(id, jet)| (id.clone(), jet.clone())));
+                of
+            };
+        LeafCotangents {
+            fixed: by_id(self.base.fixed_leaves, fixed, &self.beside.fixed),
+            random: by_id(self.base.random_leaves, random, &self.beside.random),
+        }
+    }
+
+    /// The transpose of the amounts the last reset not yet closed restored, as [`Solve::run`]'s
+    /// sweep takes it where it meets the reset: added to the leaves' cotangents so far. The
+    /// `Reset`s closed.
+    fn close(&mut self, between: &Between, bar: &[f64], total: &mut [f64]) -> Result<usize> {
+        let model = self.solve.model;
+        let contracted = contracted_entries(self.solve.eta.len());
+        let resets: Vec<_> = self
+            .base
+            .timeline
+            .spans
+            .iter()
+            .filter_map(|span| match span {
+                Span::Reset {
+                    indices,
+                    assignment,
+                    ..
+                } => Some((indices, assignment.as_deref())),
+                _ => None,
+            })
+            .collect();
+        let met = resets.len().checked_sub(self.closed + 1);
+        let (Some(met), Some(tapes)) = (met, &self.solve.tapes.amounts) else {
+            return Err(self.solve.failure("met a reset it has no amounts of"));
+        };
+        let (indices, assignment) = resets[met];
+        let bar: Vec<Contracted> = bar.chunks(contracted).map(Contracted::of_entries).collect();
+        let random = self
+            .random
+            .iter()
+            .map(|(id, jet)| (id.clone(), between.contraction.of_jet(jet)))
+            .collect();
+        let mut leaf = self.cotangents(total);
+        self.solve.pull_amounts(
+            tapes.at(model, assignment)?,
+            indices,
+            &bar,
+            &self.solve.plan_leaves(),
+            &random,
+            &mut leaf,
+        )?;
+        let mut keep = |ids: &[SemanticId], of: BTreeMap<SemanticId, Contracted>, first: usize| {
+            let mut beside = BTreeMap::new();
+            for (id, jet) in of {
+                match ids.iter().position(|known| *known == id) {
+                    Some(at) => total[(first + at) * contracted..][..contracted]
+                        .copy_from_slice(jet.entries()),
+                    None => {
+                        beside.insert(id, jet);
+                    }
+                }
+            }
+            beside
+        };
+        let fixed = keep(self.base.fixed_leaves, leaf.fixed, 0);
+        let random = keep(
+            self.base.random_leaves,
+            leaf.random,
+            self.base.fixed_leaves.len(),
+        );
+        self.beside = LeafCotangents { fixed, random };
+        self.closed += 1;
+        Ok(indices.len())
     }
 
     /// The host's work between the halves: what [`Solve::run`] does with its records before its
@@ -171,6 +294,8 @@ impl<'a> Item<'a> {
             .collect();
         let q = self.solve.eta.len();
         let contracted = contracted_entries(q);
+        // A lane that runs again is swept from its end again.
+        (self.closed, self.beside) = (0, Self::no_cotangents());
         let mut observation_nll = 0.0;
         let mut hessian = vec![vec![0.0; q]; q];
         let mut scored: Vec<Option<ScoredRecord<Width, f64>>> = Vec::new();
@@ -283,17 +408,7 @@ impl<'a> Item<'a> {
     fn finish(&self, between: &Between, swept: &EffectsSwept) -> Result<ContractedAdjointPass> {
         let model = self.solve.model;
         let contracted = contracted_entries(self.solve.eta.len());
-        let (fixed, random) = swept
-            .leaves
-            .split_at(self.base.fixed_leaves.len() * contracted);
-        let by_id = |ids: &[SemanticId], values: &[f64]| {
-            let jets = values.chunks(contracted).map(Contracted::of_entries);
-            ids.iter().cloned().zip(jets).collect::<BTreeMap<_, _>>()
-        };
-        let mut leaf = LeafCotangents::<Width, f64> {
-            fixed: by_id(self.base.fixed_leaves, fixed),
-            random: by_id(self.base.random_leaves, random),
-        };
+        let mut leaf = self.cotangents(&swept.leaves);
         if let Some(tapes) = &self.solve.tapes.amounts {
             let bar: Vec<Contracted> = swept
                 .start
@@ -396,8 +511,14 @@ impl EffectsAdjoint {
             let known = place(&mut lanes.lanes.schedules, &item.base.schedule);
             lanes.lanes.schedule.push(known);
             lanes.lanes.leaves.push(item.base.leaves.clone());
-            lanes.lanes.amounts.push(start);
+            let restored = item.restored.iter().map(|jet| jet.value());
+            lanes
+                .lanes
+                .amounts
+                .push(start.into_iter().chain(restored).collect());
             lanes.start.push(entries(&mut item.start.iter()));
+            lanes.restored.push(entries(&mut item.restored.iter()));
+            lanes.closes |= item.solve.tapes.amounts.is_some() && !item.restored.is_empty();
             let mut random = item.base.random_leaves.iter().map(|id| &item.random[id]);
             lanes.random.push(entries(&mut random));
         }
@@ -415,7 +536,17 @@ impl EffectsAdjoint {
             held.1 = Some(between);
             Some(given)
         };
-        let swept = backend.sweep(&problem, &lanes, &score);
+        let close = |of: usize, bar: &[f64], total: &mut [f64]| {
+            let _width = AnyWidth::enter(effects);
+            let mut held = lane(asked[of]);
+            let (item, between) = &mut *held;
+            item.close(between.as_ref()?, bar, total).ok()
+        };
+        let host = EffectsScore {
+            score: &score,
+            close: &close,
+        };
+        let swept = backend.sweep(&problem, &lanes, &host);
         report.seconds[1] = lap().as_secs_f64();
         let mut outcomes: Vec<std::result::Result<EffectsSwept, String>> = laid_out
             .iter()

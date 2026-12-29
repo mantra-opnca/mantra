@@ -74,10 +74,7 @@ impl Interpreter {
         let (fixed, scales) = inputs.split_at(p.fixed());
         let kernel = &p.kernel;
         let count = kernel.carriers;
-        let mut at = match Self::seed(p, fixed, numbers) {
-            Ok(at) => at,
-            Err(end) => return Err(end),
-        };
+        let mut at = Self::seed(p, fixed, numbers)?;
         // The interval's place, after the carriers.
         at.push(0.0);
         let mut terms = Vec::new();

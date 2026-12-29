@@ -624,6 +624,13 @@ fn steps(
     Ok(out)
 }
 
+/// Per item its answer's numbers or why it is the engine's, and the seconds before the back end
+/// was asked and those it took.
+pub(crate) type Answers<'a> = (
+    Vec<std::result::Result<Vec<f64>, Cow<'a, str>>>,
+    [std::time::Duration; 2],
+);
+
 /// The most paths of the individual parameters a batch records, and the most arms of a step. An
 /// item on another is the engine's.
 const MAX_ARMS: usize = 16;
@@ -843,10 +850,7 @@ impl ValueBatch {
         lanes: &'a ValueLanes<'_>,
         items: &[u32],
         effects: &[f64],
-    ) -> (
-        Vec<std::result::Result<Vec<f64>, Cow<'a, str>>>,
-        [std::time::Duration; 2],
-    ) {
+    ) -> Answers<'a> {
         let mut clock = std::time::Instant::now();
         let mut lap = || std::mem::replace(&mut clock, std::time::Instant::now()).elapsed();
         let mut problem = self.problem.lock().expect("the batch's problem").clone();

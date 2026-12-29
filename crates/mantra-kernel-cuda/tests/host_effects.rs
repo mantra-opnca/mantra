@@ -104,3 +104,23 @@ fn other_widths_give_the_contracted_pass_to_the_bit() {
         holds_the_bits(&Items::of(&model, &events, 5), false);
     }
 }
+
+/// A state restored while the model runs. Where the plan declares its amounts (friberg's start,
+/// which reads the parameters) their transpose is the host's, added where the sweep meets each
+/// reset; where it declares none the lanes pass them. Fails for an amount restored as a number,
+/// a cotangent carried past a reset, and a transpose added at the sweep's end.
+#[test]
+fn a_restored_state_gives_the_contracted_pass_to_the_bit() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let friberg = root.join("examples/models/friberg-myelosuppression");
+    let model = std::fs::read(friberg.join("model.json")).unwrap();
+    let events = friberg.join("events.json");
+    holds_the_bits(
+        &Items::with_resets(&model, &events, 12, &[200.0, 700.0]),
+        true,
+    );
+    let fixtures = root.join("fixtures");
+    let model = std::fs::read(fixtures.join("neural_hybrid_ode.model.json")).unwrap();
+    let events = fixtures.join("neural_hybrid_ode.events.json");
+    holds_the_bits(&Items::with_resets(&model, &events, 5, &[7.0]), false);
+}

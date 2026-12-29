@@ -210,12 +210,14 @@ pub const CALL: &str =
      pool, parts, lanes, capacity, back, attempts)";
 
 /// The places in the pool of what a lane has there: `effects_drive.h`'s parts in its order.
-const HOST_FIRST: std::ops::Range<usize> = 0..4;
-const HOST_SECOND: std::ops::Range<usize> = 4..12;
-const HANDED: usize = 9;
-const BAR: usize = 10;
-const TOTAL: usize = 11;
-const PREDICTION: usize = 12;
+const HOST_FIRST: std::ops::Range<usize> = 0..5;
+const HOST_SECOND: std::ops::Range<usize> = 5..13;
+const HANDED: usize = 10;
+const BAR: usize = 11;
+const TOTAL: usize = 12;
+const PREDICTION: usize = 13;
+/// `effects_drive.h`'s `CLOSE`.
+const CLOSE: i32 = 11;
 
 /// A batch's arrays: `gradient_lanes`' own, and one pool of numbers, strided by the lanes.
 pub struct Batch {
@@ -224,6 +226,9 @@ pub struct Batch {
     /// Where each part begins in a lane's row, and at the end the row's width.
     parts: Vec<usize>,
     pub steps: usize,
+    /// The jets a lane's resets restore.
+    restored: usize,
+    closes: bool,
 }
 
 impl Batch {
@@ -251,6 +256,7 @@ impl Batch {
             3 * n,
             state,
             problem.random * eta,
+            (of.amounts - n) * eta,
             of.targets * contracted,
             of.targets,
             problem.random * contracted,
@@ -274,6 +280,8 @@ impl Batch {
         }
         Self {
             steps: of.runs.max(1),
+            restored: of.amounts - n,
+            closes: lanes.closes,
             packed,
             capacity,
             parts,
@@ -285,8 +293,10 @@ impl Batch {
         self.parts[self.parts.len() - 1]
     }
 
+    /// The parts' places, the row's width, and whether a lane stops at a reset for the host.
     pub fn parts(&self) -> Vec<i32> {
-        self.parts.iter().map(|&at| at as i32).collect()
+        let places = self.parts.iter().map(|&at| at as i32);
+        places.chain([i32::from(self.closes)]).collect()
     }
 
     fn numbers(&self, parts: std::ops::Range<usize>) -> std::ops::Range<usize> {
@@ -368,16 +378,20 @@ pub fn sweep(
             let mut batch = Batch::new(problem, room, lanes, places, *capacity, keep_stages);
             let across = batch.packed.lanes;
             let n = batch.packed.room.compartments;
+            let eta = eta_entries(lanes.effects);
             let start: Vec<Vec<f64>> = places
                 .iter()
-                .map(|&at| [lanes.start[at].as_slice(), &lanes.random[at]].concat())
+                .map(|&at| {
+                    let mut row = [lanes.start[at].as_slice(), &lanes.random[at]].concat();
+                    row.extend_from_slice(&lanes.restored[at]);
+                    // A lane with fewer resets reads none of the rest.
+                    row.resize((n + problem.random + batch.restored) * eta, 0.0);
+                    row
+                })
                 .collect();
             let mut first = batch.packed.leaves.clone();
             first.extend_from_slice(&batch.packed.saved);
-            first.extend(columns(
-                &start,
-                (n + problem.random) * eta_entries(lanes.effects),
-            ));
+            first.extend(columns(&start, (n + problem.random + batch.restored) * eta));
             phases.pack += lap().as_secs_f64();
             launcher.load(&batch)?;
             let range = batch.numbers(HOST_FIRST);
@@ -392,7 +406,7 @@ pub fn sweep(
             let given: Vec<Option<EffectsGiven>> =
                 mantra_exec::map(mantra_exec::Axis::Point, &indices, |&lane| {
                     (batch.packed.states[lane].status() == DONE)
-                        .then(|| score(places[lane], &row(&predictions, across, lane)))?
+                        .then(|| (score.score)(places[lane], &row(&predictions, across, lane)))?
                 });
             let targets = batch.packed.room.targets;
             let width = batch.parts[HOST_SECOND.end] - batch.parts[HOST_SECOND.start];
@@ -435,9 +449,45 @@ pub fn sweep(
             phases.up += lap().as_secs_f64();
             phases.launches[1] += launcher.run(&mut batch.packed, true)?;
             phases.back += lap().as_secs_f64();
-            let ended = launcher.read(batch.numbers(BAR..TOTAL + 1))?;
+            let mut ended = launcher.read(batch.numbers(BAR..TOTAL + 1))?;
             phases.down += lap().as_secs_f64();
-            let (bar, total) = ended.split_at(n * contracted_entries(lanes.effects) * across);
+            let states = n * contracted_entries(lanes.effects) * across;
+            // The lanes that stand at a reset: the host adds its amounts' transpose to the leaves'
+            // cotangents as they are there, and the lanes go on. One whose transpose fails stays.
+            let mut unclosed = vec![false; across];
+            loop {
+                let stands =
+                    |lane: &usize| batch.packed.states[*lane].status() == CLOSE && !unclosed[*lane];
+                let standing: Vec<usize> = indices.iter().copied().filter(stands).collect();
+                if standing.is_empty() {
+                    break;
+                }
+                let (bar, total) = ended.split_at_mut(states);
+                let closed = mantra_exec::map(mantra_exec::Axis::Point, &standing, |&lane| {
+                    let mut leaves = row(total, across, lane);
+                    let passed = (score.close)(places[lane], &row(bar, across, lane), &mut leaves)?;
+                    Some((passed, leaves))
+                });
+                for (&lane, closed) in standing.iter().zip(closed) {
+                    let Some((passed, leaves)) = closed else {
+                        unclosed[lane] = true;
+                        continue;
+                    };
+                    for (at, number) in leaves.into_iter().enumerate() {
+                        total[at * across + lane] = number;
+                    }
+                    batch.packed.pass_resets(lane, passed);
+                }
+                phases.score += lap().as_secs_f64();
+                let from = batch.numbers(TOTAL..TOTAL + 1).start;
+                launcher.write(from, &ended[states..])?;
+                phases.up += lap().as_secs_f64();
+                phases.launches[1] += launcher.run(&mut batch.packed, true)?;
+                phases.back += lap().as_secs_f64();
+                ended = launcher.read(batch.numbers(BAR..TOTAL + 1))?;
+                phases.down += lap().as_secs_f64();
+            }
+            let (bar, total) = ended.split_at(states);
             for (lane, &at) in places.iter().enumerate() {
                 results[at] = match batch.packed.states[lane].status() {
                     DONE if given[lane].is_some() => Ok(EffectsSwept {
@@ -450,6 +500,7 @@ pub fn sweep(
                         Err("more steps than are kept".into())
                     }
                     NO_ARM => Err("no recorded path of the right-hand side".into()),
+                    CLOSE => Err("a reset's amounts have no transpose at the lane".into()),
                     10 => Err("the sweep's right-hand side or a read-out took another path".into()),
                     other => Err(why(other).into()),
                 };

@@ -37,6 +37,11 @@ impl Items {
 
     /// The items of a package given as its bytes.
     pub fn of(model: &[u8], events: &Path, count: usize) -> Self {
+        Self::with_resets(model, events, count, &[])
+    }
+
+    /// The same with every subject's state restored at each of `resets`, in turn.
+    pub fn with_resets(model: &[u8], events: &Path, count: usize, resets: &[f64]) -> Self {
         let read =
             |path: &Path| std::fs::read(path).unwrap_or_else(|why| panic!("{path:?}: {why}"));
         let plan = load_model_package(model)
@@ -44,7 +49,24 @@ impl Items {
             .package
             .compile()
             .unwrap();
-        let events = mantra_data::load_event_document(&read(events))
+        let mut events: serde_json::Value = serde_json::from_slice(&read(events)).unwrap();
+        let records = events["records"].as_array_mut().unwrap();
+        let mut subjects: Vec<serde_json::Value> = Vec::new();
+        for record in records.iter() {
+            if !subjects.contains(&record["subject"]) {
+                subjects.push(record["subject"].clone());
+            }
+        }
+        for subject in subjects {
+            for &time in resets {
+                let row = records.len();
+                records.push(
+                    serde_json::json!({"subject": subject, "time": time, "order": null,
+                    "source_row": row, "kind": "reset"}),
+                );
+            }
+        }
+        let events = mantra_data::load_event_document(&serde_json::to_vec(&events).unwrap())
             .unwrap()
             .document;
         let events = mantra_data::compile_event_document(&events).unwrap();

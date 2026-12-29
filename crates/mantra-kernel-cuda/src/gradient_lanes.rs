@@ -464,6 +464,12 @@ impl Packed {
         )
     }
 
+    /// `lane`, which stands at a reset the host has closed, goes on past `count` of them.
+    pub fn pass_resets(&mut self, lane: usize, count: usize) {
+        self.sweeps[lane].step = count as i32;
+        self.states[lane].resume();
+    }
+
     /// The lanes' answers from what the runs left; `sums` where the lanes scored their own records.
     pub fn unpack(
         &self,
