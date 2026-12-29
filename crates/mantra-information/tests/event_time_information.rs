@@ -514,7 +514,8 @@ fn a_hazard_that_starts_at_zero_informs_from_there_and_a_negative_one_is_refused
         vec![("HAZ", times(vec![rate(), falling]))],
         json!({}),
     );
-    assert!(K * END > 1.0, "the hazard turns negative inside follow-up");
+    // The hazard turns negative inside follow-up.
+    const { assert!(K * END > 1.0) };
     let error = information_decomposition(KIND, &negative, &data, &RuntimePolicy::default(), 1e-6)
         .unwrap_err()
         .to_string();
