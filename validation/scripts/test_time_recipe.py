@@ -24,7 +24,7 @@ class UsePrebuilt(unittest.TestCase):
 
     def write(self):
         self.manifest.parent.mkdir(parents=True, exist_ok=True)
-        self.manifest.write_text("{}")
+        self.manifest.write_bytes(b"{}")
 
     def test_no_manifest_leaves_studies_on_cargo(self):
         environment = {}
