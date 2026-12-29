@@ -120,6 +120,11 @@ pub(crate) struct FitRunContext<'a> {
     /// Why a line-search fit ended at a point it had accepted, when it did
     /// ([`Self::stop_at_accepted_point`]).
     stopped_at_accepted_point: Option<String>,
+    /// The point before the step [`Self::stop_at_accepted_point`] kept, until the kept point's
+    /// closing evaluation is in ([`Self::lower_modes`]).
+    before_kept_step: Option<PreviousPoint>,
+    /// Why that step was not kept after all: its point's closing evaluation failed too.
+    kept_step_dropped: Option<String>,
     /// The number the current episode's first iteration has in the trace (issue #286): zero for
     /// the first episode, so a fit of one episode numbers its iterations as it always did.
     iteration_offset: usize,
@@ -345,6 +350,8 @@ impl<'a> FitRunContext<'a> {
             selection,
             trace: Vec::new(),
             stopped_at_accepted_point: None,
+            before_kept_step: None,
+            kept_step_dropped: None,
             iteration_offset: 0,
             resumed: false,
             closing: None,
@@ -794,11 +801,47 @@ impl<'a> FitRunContext<'a> {
     /// it would continue from cannot be computed there (issue #270). The step was a decrease the
     /// search accepted, so it is kept: `accepted` is its trial when the run has not adopted it
     /// yet. The fit is not converged, and its report says why.
+    ///
+    /// The step is kept only while its point can be evaluated again. The trial's value came from
+    /// mode searches started at the point before; started at their own ends, as the derivatives
+    /// and the closing evaluation start them, they can end where a block has no Laplace term
+    /// (issue #502: eight subjects and 36 covariance coordinates, the objective falling along a
+    /// conditional Hessian going singular). The closing evaluation then fails as the derivatives
+    /// did, and the fit ends at the point before the step ([`Self::lower_modes`]), which had
+    /// both, where it was once lost whole.
     pub(crate) fn stop_at_accepted_point(&mut self, accepted: Option<Trial>, error: &MantraError) {
         if let Some(trial) = accepted {
-            self.set_point(trial);
+            self.before_kept_step = Some(PreviousPoint {
+                model: std::mem::replace(&mut self.model, trial.model),
+                evaluation: std::mem::replace(&mut self.evaluation, trial.evaluation),
+                objective: std::mem::replace(&mut self.objective, trial.objective),
+                population_prior: std::mem::replace(
+                    &mut self.population_prior,
+                    trial.population_prior,
+                ),
+                // The starts and exclusions as the step left them: a start is only a start.
+                cache: self.cache.clone(),
+                mixture_cache: self.mixture_cache.clone(),
+                permanently_excluded: self.permanently_excluded.clone(),
+            });
+            self.record_point();
         }
         self.stopped_at_accepted_point = Some(crate::rejection_detail(error));
+    }
+
+    /// The closing evaluation of the current point ([`crate::finalize::closing_evaluation`]).
+    fn closing_evaluation(&self) -> Result<crate::finalize::ClosingEvaluation<'a>> {
+        #[cfg(test)]
+        crate::trust_region::refresh_fault::check_closing()?;
+        crate::finalize::closing_evaluation(
+            &self.model,
+            self.population,
+            self.policy,
+            self.config,
+            &self.permanently_excluded,
+            Some(&self.cache),
+            Some(&self.mixture_cache),
+        )
     }
 
     /// Appends a trace entry, numbered in the run (an episode counts its own iterations from
@@ -841,15 +884,17 @@ impl<'a> FitRunContext<'a> {
     /// parameters with each such subject at its prior-mean mode, as a trial to adopt and resume
     /// from (issue #385). `None` where the closing evaluation keeps the point's objective.
     pub(crate) fn lower_modes(&mut self) -> Result<Option<LowerModes>> {
-        let closing = crate::finalize::closing_evaluation(
-            &self.model,
-            self.population,
-            self.policy,
-            self.config,
-            &self.permanently_excluded,
-            Some(&self.cache),
-            Some(&self.mixture_cache),
-        )?;
+        let closing = match (self.closing_evaluation(), self.before_kept_step.take()) {
+            (Ok(closing), _) => closing,
+            // The point of a step kept without its derivatives cannot be evaluated again either:
+            // the fit ends at the point before it.
+            (Err(error), Some(previous)) => {
+                self.restore(previous);
+                self.kept_step_dropped = Some(crate::rejection_detail(&error));
+                self.closing_evaluation()?
+            }
+            (Err(error), None) => return Err(error),
+        };
         let lower = match &closing.not_converged {
             None => None,
             Some(_) => {
@@ -938,6 +983,7 @@ impl<'a> FitRunContext<'a> {
         resolution_stop: Option<crate::acceptance::ResolutionStop>,
     ) -> Result<FitResult> {
         let stopped = self.stopped_at_accepted_point;
+        let dropped = self.kept_step_dropped;
         let decompositions = self.decompositions;
         let mut result = with_noise_floor_stop(
             finalize_result(
@@ -961,11 +1007,18 @@ impl<'a> FitRunContext<'a> {
             &mut result,
             crate::objective_trace::TraceKind::OptimizerIterations,
         );
-        if let Some(detail) = stopped {
-            result.boundary_diagnostics.push(format!(
+        match (stopped, dropped) {
+            (Some(detail), None) => result.boundary_diagnostics.push(format!(
                 "the fit stopped at the last point it accepted: the derivatives the optimizer \
                  continues from could not be computed there ({detail}); it is not converged"
-            ));
+            )),
+            (Some(detail), Some(closing)) => result.boundary_diagnostics.push(format!(
+                "the fit stopped at the point before the last step it accepted: at that step's \
+                 point the derivatives the optimizer continues from could not be computed \
+                 ({detail}) and neither could its closing evaluation ({closing}), so the step \
+                 is not kept; it is not converged"
+            )),
+            (None, _) => {}
         }
         Ok(result)
     }
