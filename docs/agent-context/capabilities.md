@@ -332,7 +332,14 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   whether a back end is installed, to take the batched route, and no result depends on the answer.
   `contracted_adjoint::batch::gradients` is the entry for gradients by the checkpointed adjoint
   (#484: the variational bound's and its encoder's, `PopulationPoint::gradients_together`), whose
-  route the run must declare.
+  route the run must declare; `nuts` reads the same route for a plan with random effects (#480,
+  `PosteriorTarget::adjoint_terms`), on the threads or with its chains' subjects sent together
+  (`subject_gradient::SharedGradients`: batches form by arrival, and no number depends on them).
+  `ode_batch::batched_terms` (#480, `ode_batch/terms.rs`) is the entry for work whose items are
+  observation terms of a plan that may be a closed form: a one-compartment closed form's terms are
+  the back end's whole (`value_batch`), each set of records held to the engine's bits by its first
+  item, and its derivative passes stay on the threads by name. A caller of `batched` keeps
+  refusing a closed form, so a workload takes closed forms only by asking through the new entry.
   A generation of a population search is one batch where its objective evaluates together
   (`SearchObjective::evaluate_together`: the QSP residual cost, #480, and a single-level plan's
   `LaplaceContinuous`, #485); any other objective refuses a back end by name, and every search

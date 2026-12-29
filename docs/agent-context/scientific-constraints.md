@@ -237,6 +237,11 @@ or `fit-pipeline` ends in a named error, the fit is kept with `uncertainty_unava
 (`fit::record_parameter_uncertainty`, `record_uncertainty_for`; never qualified), exit 0, a `partial`
 bundle with the failure counted and an `uncertainty_unavailable` progress count; a request the step
 would refuse alone is refused before the fit (`check_uncertainty_request_before_fit`).
+Nor is a fit lost to a step it kept (issues #270, #502): a line-search fit whose derivatives cannot
+be computed at a point its search accepted ends there with the step kept and the reason in its
+boundary diagnostics, and where that point's closing evaluation fails too (a block with no Laplace
+term once its search starts at its own end) it ends at the point before the step, with both reasons,
+never converged (`FitRunContext::stop_at_accepted_point`, `lower_modes`).
 A single-level fit with fewer subjects than Omega has free log-Cholesky coordinates is refused before
 its first evaluation (`mantra-fit`'s `validate_population_size`; a proper inverse-Wishart prior on
 every Omega coordinate lifts it, and so do the stages `asks_population_size` names). The declared way

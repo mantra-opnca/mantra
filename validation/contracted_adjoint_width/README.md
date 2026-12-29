@@ -13,6 +13,16 @@ bytes as before, and the build stays inside its caps. Widths 9 to 11, 13 to 15 a
 refused by name: each width is another copy of the solve in the binary, and nothing asked for them.
 
 <!-- recommendation:start -->
+| random effects | every contracted run within 600 s and 8 GiB | W1, worst gap | W1 within 1e-8 | pass ends on a worker's stack | all |
+|---:|:---|:---|:---|:---|:---|
+| 7 | holds | 9.7e-11 over 7 runs | holds | holds | holds |
+| 8 | holds | 1.0e-10 over 9 runs | holds | holds | holds |
+| 12 | holds | 8.7e-11 over 7 runs | holds | holds | holds |
+| 16 | holds | 6.2e-11 over 7 runs | holds | holds | holds |
+
+Build caps: holds. W5, the widths compiled before give the earlier build's bytes: holds over 8 runs.
+
+Computed at `ad1a9fa174` on Apple M4 Pro (14 cores), 4 threads, build profile `heavy`. The machine was not idle: load average 21 before and 6 after.
 <!-- recommendation:end -->
 
 The rule gives speed no say, and none was needed. What the timings do show is where a wide fit's time
@@ -53,12 +63,38 @@ further one is a network input of its own. Median milliseconds of one population
 modes; the time ratio is the faster contracted stepper over the fastest existing route.
 
 <!-- network:start -->
+| weights | random effects | Omega | contracted, tsit45_jet (ms) | contracted, vern7_jet (ms) | network-forward, tsit45_jet (ms) | network-forward, vern7_jet (ms) | time ratio | largest gap to the same stepper's forward route | contracted peak memory (MiB) | existing routes' peak memory (MiB) |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 51 | 6 | correlated | 7 | 4.72 | 214 | 168 | 0.0281 | 1.1e-10 | 25 | 98 |
+| 61 | 7 | correlated | 7.99 | 5.5 | 365 | 299 | 0.0184 | 8.5e-11 | 27 | 132 |
+| 71 | 8 | correlated | 9.23 | 6.56 | 585 | 490 | 0.0134 | 5.6e-11 | 31 | 190 |
+| 111 | 12 | correlated | 22.3 | 17.9 | 5.67e+03 | 4.7e+03 | 0.0038 | 3.2e-11 | 52 | 550 |
+| 151 | 16 | correlated | 69.4 | 58.7 | 3.38e+04 (one pass) | 2.66e+04 (one pass) | 0.0022 | 6.2e-11 | 129 | 1237 |
+| 133 | 6 | correlated | 11.8 | 7.93 | 682 | 572 | 0.0139 | 2.8e-11 | 29 | 245 |
+| 141 | 7 | correlated | 13.1 | 8.84 | 1.14e+03 | 987 | 0.0090 | 9.7e-11 | 32 | 381 |
+| 149 | 8 | correlated | 13.8 | 9.68 | 1.67e+03 | 1.46e+03 | 0.0066 | 4.7e-11 | 36 | 401 |
+| 149 | 8 | diagonal | 14.1 | 9.63 | 1.65e+03 | 1.44e+03 | 0.0067 | 1.0e-10 | 35 | 423 |
+| 181 | 12 | correlated | 29.3 | 22.4 | 1.26e+04 | 1.04e+04 | 0.0022 | 8.7e-11 | 58 | 1359 |
+| 213 | 16 | correlated | 78.5 | 66.9 | 5.51e+04 (one pass) | 4.35e+04 (one pass) | 0.0015 | 3.5e-11 | 137 | 2044 |
+| 213 | 16 | diagonal | 77 | 66.1 | 5.28e+04 (one pass) | 4.3e+04 (one pass) | 0.0015 | 4.3e-11 | 140 | 2091 |
+| 411 | 6 | correlated | 25.1 | 17.9 | 3.81e+03 | 3.52e+03 | 0.0051 | 5.5e-11 | 48 | 2282 |
+| 428 | 7 | correlated | 27.9 | 19.1 | 6.65e+03 | 6.07e+03 | 0.0032 | 4.1e-11 | 49 | 2646 |
+| 445 | 8 | correlated | 28.8 | 20 | 1.03e+04 | 9.59e+03 | 0.0021 | 5.8e-11 | 57 | 3527 |
+| 513 | 12 | correlated | 51.9 | 38.4 | 6.58e+04 (one pass) | 6.06e+04 (one pass) | 0.0006 | 1.7e-11 | 100 | 7250 |
+| 581 | 16 | correlated | 116 | 91.4 | past 8 GiB resident | past 8 GiB resident | no existing route ended | not compared | 188 |  |
 <!-- network:end -->
 
 A conventional model of the same widths: `ceil(q/2)` one-compartment terms summed in one output, an
 effect on each clearance and volume, every start reading its volume.
 
 <!-- conventional:start -->
+| random effects | Omega | contracted, tsit45_jet (ms) | contracted, vern7_jet (ms) | direct, tsit45_jet (ms) | time ratio | largest gap to the same stepper's forward route | contracted peak memory (MiB) | existing routes' peak memory (MiB) |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 6 | correlated | 1.3 | 1.03 | 28.4 | 0.0362 | 5.7e-15 | 19 | 43 |
+| 7 | correlated | 1.94 | 1.53 | 80.8 | 0.0190 | 1.1e-14 | 22 | 47 |
+| 8 | correlated | 2.87 | 2.27 | 114 | 0.0199 | 1.5e-14 | 24 | 61 |
+| 12 | correlated | 11.6 | 10.4 | 427 | 0.0244 | 5.2e-15 | 45 | 192 |
+| 16 | correlated | 49.9 | 47 | 1.39e+03 | 0.0338 | 7.5e-15 | 135 | 646 |
 <!-- conventional:end -->
 
 ## Stack and memory
@@ -67,6 +103,13 @@ The forward jets are fixed-size arrays, 153 numbers a compartment at 16 effects,
 to expect a stack limit. There is none: the steps are held on the heap.
 
 <!-- stack:start -->
+| random effects | least thread stack one subject's pass ends on (KiB) | a worker's stack (KiB) |
+|---:|---:|---:|
+| 6 | 31 | 65536 |
+| 7 | 31 | 65536 |
+| 8 | 31 | 65536 |
+| 12 | 31 | 65536 |
+| 16 | 31 | 65536 |
 <!-- stack:end -->
 
 Peak memory is in the tables above, against a cap of 8 GiB a run.
@@ -77,6 +120,13 @@ Peak memory is in the tables above, against a cap of 8 GiB a run.
 `cargo build` after `contracted_adjoint.rs` is touched.
 
 <!-- build:start -->
+|  | before | after | change | cap |
+|:---|---:|---:|---:|:---|
+| binary, heavy profile (MiB) | 378.5 | 380.6 | +0.57% | at most +5% |
+| binary, release profile (MiB) | 300.3 | 301.9 | +0.54% | at most +5% |
+| engine rebuild, heavy (s, median of 3) | 12.3 | 7.4 | -40% | at most +25% |
+| binary rebuild, heavy (s, median of 3) | 28.4 | 31.2 | +10% | none |
+| binary rebuild, release (s, once) | 1472 | 1379 | -6% | none |
 <!-- build:end -->
 
 ## Whole fits, and what limits them
@@ -87,6 +137,11 @@ Peak memory is in the tables above, against a cap of 8 GiB a run.
 none is read as an estimate: the question is what a step costs, and where such a fit goes.
 
 <!-- fits:start -->
+| random effects | wall (s) | processor (s) | iterations | objective evaluations | gradients | of which in gradients, from the cell above (s) | gradient norm at the last iteration | a subject's conditional Hessian nearly singular at the end | ended on |
+|---:|---:|---:|---:|---:|---:|---:|---:|:---|:---|
+| 6 | 13.6 | 47.1 | 30 | 36 | 30 | 0.4 (3%) | 31 | no | its iterations |
+| 8 | 333.3 | 563.9 | 29 | 77 | 29 | 0.4 (0%) | 7.8e+04 | yes | a subject's Laplace term was lost at an accepted step; ended at the point before it |
+| 16 | 638.8 | 1678.4 | 17 | 90 | 17 | 1.3 (0%) | 2.5e+06 | yes | the line search accepted no step |
 <!-- fits:end -->
 
 **With 8 subjects and 36 or 136 covariance coordinates the objective is not bounded below, and the
@@ -118,6 +173,10 @@ by the search, not by the number of weights.
 ## Departures from the protocol
 
 <!-- deviations:start -->
+1. The release profile's rebuild is timed once, as the whole binary, and its engine rebuild not at all: one took 25 minutes. The heavy profile's rebuilds are timed three times each, as declared.
+2. A fit with fewer subjects than Omega has free coordinates is refused by mantra-fit, which the protocol did not foresee: 21, 36 and 136 coordinates against 8 subjects. The fits run under the option this issue added for it, `--allow-fewer-subjects-than-omega-coordinates`, and say so in their boundary diagnostics.
+3. An existing route whose single pass took more than 20 s is not run again in rounds; its one pass is its time, and the row says so.
+4. The conventional model is linear, so its plan is executed by the matrix exponential, which the contracted adjoint refuses by name. Its cells keep it on the stepper (`GenericOdeBackendChoice::Integrator`) for every route.
 <!-- deviations:end -->
 
 ## Reproducing
@@ -130,6 +189,7 @@ python3 validation/scripts/contracted_adjoint_width_evidence.py --preview   # a 
 
 The build record and the earlier build's example are not something a clean tree can make again. They
 are read from `target/contracted_adjoint_width/{before,after}/`: `before` was made at `b6c4b298a`, the
-protocol's commit, and `after` at the tree under study, each by
+protocol's commit, and `after` at `16d764648`, the commit that added the widths (the cells were run one
+commit later, at `ad1a9fa17`, which changed no file of the pass), each by
 `validation/scripts/contracted_adjoint_width_build.sh`. A run without them reports both as missing and
 its page does not render.

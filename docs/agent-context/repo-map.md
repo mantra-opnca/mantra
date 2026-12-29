@@ -123,6 +123,10 @@ crates/
                        are the back end of `mantra-engine`'s `value_batch.rs`: whole items, random
                        effects in and the observation term out, over records uploaded once; a new
                        residual law or kernel is recorded from the engine there, never written here.
+                       `mantra-engine`'s `ode_batch/terms.rs` (`batched_terms`) is how the commands
+                       whose items are observation terms reach it, `tests/installed_values.rs` holds
+                       each to the engine's bytes, and `--device cuda` installs both back ends on
+                       one device (`Installed::with_values`);
                        `records.h` (#480) scores a `generic_ode` lane's records where its solves reach
                        them, one number back an item: `ode_batch/records.rs` makes the table and the
                        scoring (a residual law's term, `mantra-model`'s `read_out.rs` for an output),

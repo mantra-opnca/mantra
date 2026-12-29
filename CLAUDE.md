@@ -86,7 +86,7 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
   bits; `first_order_allocations` holds a sampler gradient's allocation count. So do kernel
   programs (#425, research, `kernel_program.rs`): one subject at many latent vectors, refused by name;
   compiled code (`mantra-kernel-jit`) holds the same bits and runs only in the `mantra` binary.
-  `--device cuda` (#425, #88, `validation/accelerator_g3/`): value-only ODE batches, same bytes, opt-in.
+  `--device cuda` (#425, #88, #480, `validation/accelerator_g3/`): ODE batches, a one-compartment closed form's terms and `nuts` gradients, same bytes, opt-in.
   The factored joint pass (#434, #476) is what `--joint-pass auto`, the default, takes where it covers
   the plan: same derivative to rounding, named in the result; `direct` keeps the older bytes.
   The explicit jet steppers' flat drive and their lane loop at a subject's points (#437) hold

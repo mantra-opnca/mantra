@@ -340,6 +340,13 @@
    ],
    "seconds": 402.5
   },
+  "contracted-adjoint-width-fits": {
+   "head": "fe1fa80025535a2825cd7cde9169ece6636cc609",
+   "reports": [
+    "validation/contracted_adjoint_width/reports/contracted_adjoint_width_fits.json"
+   ],
+   "seconds": 1425.1
+  },
   "contracted-curvature": {
    "head": "5115860695bffb67965f4411e1377c01158c8f77",
    "reports": [
