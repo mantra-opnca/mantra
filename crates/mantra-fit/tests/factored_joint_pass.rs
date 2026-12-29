@@ -134,6 +134,89 @@ fn a_factored_fit_names_its_pass_and_ends_where_the_direct_fit_does() {
     }
 }
 
+/// Event times under a constant hazard with a subject effect: a model whose solve is proved affine,
+/// so the pass covers its dynamics, and whose likelihood reads the cumulative hazard's state.
+fn constant_hazard() -> (ExecutableModelPlan, SegmentedPopulation) {
+    let model = json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "constant-hazard",
+            "parameters": [{"id": "H0", "value": 0.1, "unit": {"symbol": "1/h"},
+                "domain": "positive", "role": "structural"}],
+            "random_effects": [{"id": "IIV", "effects": ["ETA"], "covariance": [[0.3]]}],
+            "individual_parameters": [{"id": "H_i", "unit": {"symbol": "1/h"},
+                "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "H0"},
+                    {"op": "exp", "arg": {"op": "random_effect", "id": "ETA"}}]}}],
+            "components": [{"kind": "generic_ode", "id": "PK", "compartments": ["A"],
+                "derivatives": [{"op": "negate", "arg": {"op": "state", "id": "A"}}],
+                "dosing": {"mode": "direct", "dose_compartment": "A"}}],
+            "interface": {"outputs": [
+                {"id": "HAZ", "expression": {"op": "individual", "id": "H_i"}}]},
+            "endpoints": [{"id": "EVENT", "component": "PK",
+                "prediction": {"output": {"id": "HAZ"}},
+                "likelihood": {"kind": "time_to_event", "end_of_follow_up": "FU"}}]
+        }
+    });
+    let records: Vec<_> = (0..24)
+        .flat_map(|i| {
+            let subject = format!("S{i:02}");
+            // The end of follow-up, which the fit's sampled score metric censors its draws at.
+            let follow_up = json!({"subject": subject, "source_row": 2 * i, "time": 0.0,
+                "order": null, "kind": "covariate_value", "covariate": "FU", "value": 24.0});
+            let event = if i % 4 == 3 {
+                json!({"subject": subject, "source_row": 2 * i + 1, "time": 24.0, "order": null,
+                    "kind": "censored_observation", "direction": "right", "uloq": 24.0,
+                    "endpoint": "EVENT"})
+            } else {
+                let time = 0.7 + 0.9 * f64::from(i);
+                json!({"subject": subject, "source_row": 2 * i + 1, "time": time, "order": null,
+                    "kind": "observation", "value": time, "endpoint": "EVENT"})
+            };
+            [follow_up, event]
+        })
+        .collect();
+    let events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "covariates": [{"id": "FU", "value": {"type": "numeric", "unit": "h"},
+            "missingness": {"policy": "forbidden"}}],
+        "records": records
+    });
+    compile(
+        &serde_json::to_vec(&model).unwrap(),
+        &serde_json::to_vec(&events).unwrap(),
+    )
+}
+
+/// The likelihood reads the state at every record, which is the plan's own property: found before
+/// the fit, so the default never meets it at a subject.
+#[test]
+fn a_likelihood_that_reads_the_state_is_refused_before_the_fit() {
+    let (plan, population) = constant_hazard();
+    let policy = policy(
+        &RuntimePolicy {
+            capture_subject_failures: true,
+            ..RuntimePolicy::default()
+        },
+        JointPassRealization::Factored,
+        1,
+    );
+    let error = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &plan,
+        &population,
+        &policy,
+        &FitConfig::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("factored joint pass") && error.contains("a likelihood reads the state"),
+        "{error}"
+    );
+    assert!(!error.contains("S00"), "{error}");
+}
+
 #[test]
 fn a_plan_the_factored_pass_does_not_cover_is_refused_before_the_fit() {
     let (plan, population) = compile(
@@ -184,6 +267,7 @@ fn auto_is_the_factored_fit_where_it_is_covered_and_the_direct_fit_elsewhere() {
             "../../../validation/differential_classes/slices/sde/oral_process_noise.events.json"
         ),
     );
+    let hazard = constant_hazard();
     let short = FitConfig {
         max_iterations: 3,
         ..FitConfig::default()
@@ -245,6 +329,12 @@ fn auto_is_the_factored_fit_where_it_is_covered_and_the_direct_fit_elsewhere() {
             "a plan with process noise",
             &process_noise,
             OptimizerKind::Lbfgs,
+            &short,
+        ),
+        (
+            "a likelihood that reads the state",
+            &hazard,
+            OptimizerKind::Rtr,
             &short,
         ),
         (
