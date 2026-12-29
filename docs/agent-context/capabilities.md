@@ -979,6 +979,20 @@ arms) are the evidence.
 - **Checks.** `mantra vpc` with `mantra.event-process-vpc-request/v1alpha1`: Kaplan-Meier, Aalen-Johansen,
   mean cumulative count or Turnbull bounds, no event time imputed.
 
+**Information for discrete, count and event-time data** (issue #57, `docs/likelihood-library.md`
+"Information for discrete, count and event-time data", `validation/discrete_geometry/`).
+- `EventTimeExpectedInformationAtEtaZero` (`mantra-information`'s `event_time_information.rs`, over the
+  engine's `time_to_event::event_design`): the exact expected information of an event time given the
+  random effects, by adaptive Gauss-Legendre along the solve; also read by the geometry and
+  identifiability reports. Refused by name for the gap clock and the origin law.
+- `worded` (`mantra-information`'s `lib.rs`) is the one place an operator's description is put in terms
+  a discrete endpoint has, with what conditioning leaves out; a design report calls it too.
+- The study compares each operator with the exact marginal information of twelve designs whose outcomes
+  can be listed. Its classes are issue #53's (1.1 and 1.5) and were fixed before the run.
+- The verdict: the Laplace score outer product holds everywhere, conditional kinds overstate, the
+  Laplace Hessian fails on rare events while its report is still qualified, quadrature repairs it, and
+  the metric's curvature predicts nothing its standard errors do not. No curvature diagnostic was built.
+
 **Composite item scores** (issue #422, `docs/composite-scores.md`, `mantra score`): a
 `mantra.score-definition/v1alpha1` (`mantra_model::score_definition`) is an analysis artifact beside
 the model, never an endpoint and never in the model hash. It is a closed, typed DAG over item

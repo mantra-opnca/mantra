@@ -72,7 +72,8 @@ The roadmap is tiered G0 → G1 → G2 → G3/X, with G4 beside it, defined in s
   adds no scientific method and changes no G0–G3 exit criterion, and a G4 packet is never evidence
   for another tier. No G4 output claims a regulatory decision.
 - **X** — exploratory research (variational geometry, neural-scale inference
-  beyond the G3 envelope, discrete/TTE geometry, nonparametric manifolds,
+  beyond the G3 envelope, discrete/TTE geometry (#57, answered in
+  `validation/discrete_geometry`), nonparametric manifolds,
   accelerator backends), never presented as G1/G2/G3 evidence.
 
 Every issue is expected to carry one `gen:G0`/`gen:G1`/`gen:G2`/`gen:G3`/

@@ -199,6 +199,13 @@ where a record contradicts it. In a sampling design a sample's `lloq` is read by
 The occasion report covers a period-level block too (Rho one more covariance tier, where it
 refused one before). `validation/group_uncertainty`, `validation/iov_uncertainty` and
 `validation/model_events/structured` are the evidence.
+Over discrete and event-time records (issue #57, `validation/discrete_geometry`) a qualified report is
+only as good as its objective: with rare events the `LaplaceContinuous` value is itself off, and its
+Hessian, however well conditioned, gives intervals that miss the truth. No test of that Hessian sees
+it, so say "fit by quadrature" and never add a claim of adequacy to a Laplace report there. An
+approximation's error can also put curvature on an exact null (one categorical record a subject and a
+variance); more nodes show it. A conditional information of such records is never called what the data
+inform.
 A covariance is never quietly the ridge's (issue #106): every uncertainty provider factors its metric
 first with no ridge and reports it before any ridge (`metric_spectrum`, `mantra-fit`'s
 `metric_spectrum.rs`: eigenvalues in chart units, inertia at the null cutoff `1e-10` of the largest

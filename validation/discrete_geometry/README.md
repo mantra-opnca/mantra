@@ -80,7 +80,37 @@ step, which is truncation, so the study uses `2.5e-3`; the criterion is unchange
 
 ## Verdict
 
-To be written from the full run.
+**Use the exact-likelihood operators, and fit rare data by quadrature.** In order of what they cost:
+
+- **A conditional information is not the data's information.** At a zero random effect it was within
+  the supported class only where the random effect hardly matters (`binary_rare`, `count_rare`), and
+  overstated a direction up to tenfold where it does (`binary_wide`). Reading it at the
+  modes mended neither. Reports over discrete and event-time records now say so.
+- **The Laplace score outer product can be trusted for a design.** Its expectation was within 2% of
+  exact in every design.
+- **The Laplace Hessian can be trusted while events are common.** It fails as they become rare or few
+  per subject, and a report can still be called qualified: in `event_rare`, 100 of 200 fits were
+  qualified, and their intervals for the effect's variance held the truth 4% of the time. The fault
+  is the Laplace objective's, which no test of its own Hessian can see.
+- **Quadrature repairs it.** The 15-node Hessian matched the exact one in every regular design, and
+  its intervals covered as they should in all but `event_rare`, where a Wald interval is itself wrong.
+- **The expected-block product is not an information for such data.** It was 1.3 to 8.5 times off, and
+  is refused for ordinal and event-time endpoints.
+- **A null can look informed.** One binary record a subject cannot identify a variance. Laplace
+  reports called it qualified every time and 15-node quadrature 88 times in 200: the curvature they
+  found is the approximation's own error. With 40 nodes the null shows. So raise the nodes and refit
+  before believing a variance from one record a subject.
+- **Curvature adds nothing.** The scalar curvature of the exact metric made the prediction of a Wald
+  interval's failure worse, not better; the largest standard error alone was the best predictor. No
+  curvature diagnostic is offered for these data.
+
+The rule for the quadrature Hessian was meant for designs whose information has an inverse, but the
+first full run applied it to `binary_one` too, which missed it (median factor 1.34 against 1.02).
+That miss is the finding above, not an error of the study. The rule now names the designs it covers,
+and the 40-node arm was added to that design to test the explanation.
+
+These are twelve small designs with one log-scale effect. They say where an operator fails, not that
+it holds elsewhere.
 
 ## Reproduce
 

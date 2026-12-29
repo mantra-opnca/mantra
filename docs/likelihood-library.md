@@ -844,6 +844,29 @@ an independent SciPy oracle, the Kaplan-Meier estimate against the marginal surv
 through `rtr` against a constant-hazard control. `validation/tte_processes/README.md` is the evidence for
 the event processes.
 
+## Information for discrete, count and event-time data
+
+Issue #57; the evidence and the verdict are in
+[`validation/discrete_geometry`](../validation/discrete_geometry/README.md).
+
+| Question | Use |
+|---|---|
+| what a design of binary, ordinal or count records tells about the population | the Laplace score outer product (`--kind monte_carlo_expected_fim`), not a conditional kind |
+| what an event-time design tells, quickly and exactly, given the random effects | `--kind event_time_expected_information_at_eta_zero` |
+| standard errors of a fit to common events | the fit's own report |
+| standard errors of a fit to rare events, or to one or two records a subject | the same model fitted with `--agq-nodes 15` or more |
+| whether one categorical record a subject gives a variance | it does not; if a report says so, raise the nodes and look again |
+
+- **`event_time_expected_information_at_eta_zero`** is `int S h (d ln h)(d ln h)'` for one exact event, with `h`
+  the hazard along the solve and `S` the chance of being event-free. Competing causes sum it over the
+  causes, repeated events on the total clock drop the `S`, and an assessed event takes the multinomial
+  information of its assessment cells. It respects delayed entry and risk gaps. It is conditional on
+  a random effect of zero, so it says more than the marginal data do.
+- It is refused by name for repeated events on the gap clock, whose expectation is over histories, and
+  for a delayed entry under the origin law. `mantra information` takes no `--entry-law`, so a delayed
+  entry is refused there; the library takes the declared law.
+- A report on such endpoints says what its conditional expectation leaves out.
+
 ## Simulation
 
 Each family is drawn from its own distribution: inverse-CDF where the quantile function is closed-form,

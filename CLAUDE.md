@@ -121,6 +121,9 @@ Analysis requests and research capabilities:
 - **Model averaging** (#322, `docs/model-averaging.md`, `mantra average-models`): one target from a
   frozen set of fits, mixed under fixed, AIC-relative or bootstrap-selection weights; never averages
   parameters, intervals or decisions.
+- **Information for discrete, count and event-time data** (#57, `docs/likelihood-library.md`,
+  `validation/discrete_geometry/`): `event_time_expected_information_at_eta_zero`; a conditional operator overstates
+  such data, Laplace fails on rare events (fit by quadrature), and metric curvature adds nothing.
 - **Aggregate contributions** (#207, research, `docs/aggregate-integration.md`, `mantra aggregate`):
   `AggregateMomentGaussianNestedQuadrature`, never a marginal likelihood.
 - **Sparse-library effect proposals** (#227, research, `docs/effect-discovery.md`,

@@ -152,7 +152,9 @@ crates/
                        `declared_limits.rs` (#51, docs/observation-limits.md): the expected information of
                        records reported under declared lower limits, by the Laplace closure's virtual
                        subjects or adaptive Gauss-Hermite quadrature (designs) or a batched score outer
-                       product (every fit's report), with the shift its scores' mean gives an estimate
+                       product (every fit's report), with the shift its scores' mean gives an estimate;
+                       `event_time_information.rs` (#57): the expected information of an event time given
+                       the random effects, by quadrature along the solve
   mantra-geometry      spectra, rank, contribution, boundary and curvature reports; `laplace_adequacy.rs`
                        (#252) and its opt-in `laplace_information.rs` (#53)
   mantra-identifiability  pre-/post-fit identifiability (#61): null/weak/informed directions of a
@@ -337,6 +339,7 @@ crates/
                        unless request, events, endpoint and strata agree), a log y axis on a VPC (#395,
                        `VpcFigure::y_transform`); `mantra plot covariate-effects|
                        frem-variability|covariate-search|covariate-correlation`, `plot vpc --against`;
+                       `event_process.rs` (#401): the panels of an event-process check;
                        `placement.rs` (#486): a statistic among its replicates and a unit among its own
                        simulations, drawn alike for the NCA and derived-metric checks; `decision.rs`
                        (#350, `mantra plot decision`): a `pareto` report's candidates by the report's own
