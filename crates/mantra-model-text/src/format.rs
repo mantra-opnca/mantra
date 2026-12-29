@@ -1,0 +1,461 @@
+//! A document laid out again: source to source, never through the package.
+//!
+//! Only space moves. A row the reader could not finish, or one with a comment between its lines,
+//! is left as written and reported in [`Formatted::kept`]. Formatting a formatted document
+//! changes nothing.
+
+use crate::diagnostic::Range;
+use crate::syntax::{is_keyword_row, read, unit_end, Document, HeadingLine, Item, Row};
+use crate::vocabulary::{normal, Heading};
+
+const WIDTH: usize = 88;
+const INDENT: &str = "    ";
+const CONTINUED: &str = "        ";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Formatted {
+    pub text: String,
+    /// The rows left as they were written.
+    pub kept: Vec<Range>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// A name, a number or a string.
+    Operand,
+    Unit,
+    Open,
+    Close,
+    Comma,
+    /// `+ - * / ^ =` between two operands.
+    Operator,
+    /// A sign before its operand.
+    Sign,
+    Other,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Token<'s> {
+    text: &'s str,
+    kind: Kind,
+    /// Whether space came before it in the source.
+    spaced: bool,
+}
+
+fn tokens(text: &str) -> Vec<Token<'_>> {
+    let mut out: Vec<Token> = Vec::new();
+    let mut i = 0;
+    let mut spaced = false;
+    while let Some(c) = text[i..].chars().next() {
+        if c.is_whitespace() {
+            spaced = true;
+            i += c.len_utf8();
+            continue;
+        }
+        // `between -1 and 1`: a minus after a domain's word is a sign.
+        let after_operand = out.last().is_some_and(|t| {
+            matches!(t.kind, Kind::Operand | Kind::Close | Kind::Unit)
+                && !matches!(t.text, "between" | "and" | "than")
+        });
+        let word = |c: char| c.is_alphanumeric() || c == '_' || c == '.';
+        let unit = (c == '[' && after_operand)
+            .then(|| unit_end(text, i))
+            .flatten();
+        let (end, kind) = if let Some(end) = unit {
+            (end, Kind::Unit)
+        } else if c == '"' {
+            (string_end(text, i), Kind::Operand)
+        } else if c.is_ascii_digit() || c == '.' {
+            (number_end(text, i), Kind::Operand)
+        } else if word(c) {
+            let rest = text[i..].find(|c: char| !word(c)).unwrap_or(text.len() - i);
+            (i + rest, Kind::Operand)
+        } else {
+            let kind = match c {
+                '(' | '[' | '{' => Kind::Open,
+                ')' | ']' | '}' => Kind::Close,
+                ',' => Kind::Comma,
+                '-' | '+' if !after_operand => Kind::Sign,
+                '+' | '-' | '*' | '/' | '^' | '=' => Kind::Operator,
+                _ => Kind::Other,
+            };
+            (i + c.len_utf8(), kind)
+        };
+        out.push(Token {
+            text: &text[i..end],
+            kind,
+            spaced,
+        });
+        spaced = false;
+        i = end;
+    }
+    out
+}
+
+fn string_end(text: &str, at: usize) -> usize {
+    let mut escaped = false;
+    for (i, c) in text[at + 1..].char_indices() {
+        match c {
+            _ if escaped => escaped = false,
+            '\\' => escaped = true,
+            '"' => return at + i + 2,
+            _ => {}
+        }
+    }
+    text.len()
+}
+
+/// The end of a number, an exponent's sign included; letters after it stay with it.
+fn number_end(text: &str, at: usize) -> usize {
+    let bytes = text.as_bytes();
+    let mut i = at;
+    while i < bytes.len() {
+        let sign = matches!(bytes[i], b'+' | b'-')
+            && matches!(bytes[i - 1], b'e' | b'E')
+            && bytes.get(i + 1).is_some_and(u8::is_ascii_digit)
+            && i > at + 1;
+        if !(bytes[i].is_ascii_alphanumeric() || bytes[i] == b'.' || bytes[i] == b'_' || sign) {
+            break;
+        }
+        i += 1;
+    }
+    i.max(at + 1)
+}
+
+/// Whether space goes between two tokens. A phrase's own hyphen (`non-linear`) stays tight.
+fn gap(before: &Token, after: &Token) -> bool {
+    match (before.kind, after.kind) {
+        (Kind::Open, _) | (_, Kind::Close | Kind::Comma) => false,
+        (Kind::Comma, _) => true,
+        // `- 3` is a negation and `-3` a number.
+        (Kind::Sign, _) => after.spaced,
+        (Kind::Other, _) | (_, Kind::Other) => after.spaced,
+        (Kind::Operand, Kind::Open) => before.text == "blocks" || after.text == "[",
+        _ => true,
+    }
+}
+
+fn joined(tokens: &[Token]) -> String {
+    let mut out = String::new();
+    for (i, token) in tokens.iter().enumerate() {
+        if i > 0 && gap(&tokens[i - 1], token) {
+            out.push(' ');
+        }
+        out.push_str(token.text);
+    }
+    out
+}
+
+/// Letters, spaces and hyphens alone: a phrase, whose hyphens are no operators.
+fn is_phrase(text: &str) -> bool {
+    text.contains('-')
+        && text
+            .split(|c: char| c.is_whitespace() || c == '-')
+            .all(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_lowercase()))
+}
+
+fn collapsed(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn tidy(text: &str) -> String {
+    if is_phrase(text) {
+        collapsed(text)
+    } else {
+        joined(&tokens(text))
+    }
+}
+
+fn width(text: &str) -> usize {
+    text.chars().count()
+}
+
+/// The value over as many lines as it needs, `used` columns being taken on the first. A line
+/// breaks after a comma or, with `operators`, an operator, at the shallowest place it can.
+fn wrapped(tokens: &[Token], used: usize, operators: bool) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    let mut start = 0;
+    while start < tokens.len() {
+        let room = WIDTH
+            - if lines.is_empty() {
+                used.min(WIDTH)
+            } else {
+                CONTINUED.len()
+            };
+        if width(&joined(&tokens[start..])) <= room {
+            lines.push(joined(&tokens[start..]));
+            break;
+        }
+        let mut depth = 0usize;
+        let mut best: Option<(usize, usize)> = None;
+        for i in start..tokens.len() - 1 {
+            match tokens[i].kind {
+                Kind::Open => depth += 1,
+                Kind::Close => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            let fits = width(&joined(&tokens[start..=i])) <= room;
+            if !fits && best.is_some() {
+                break;
+            }
+            let breaks = tokens[i].kind == Kind::Comma
+                || operators
+                    && tokens[i].kind == Kind::Operator
+                    && !matches!(tokens[i].text, "=" | "^");
+            if breaks && best.is_none_or(|(d, _)| depth <= d) {
+                best = Some((depth, i));
+            }
+        }
+        let end = best.map_or(tokens.len() - 1, |(_, i)| i);
+        lines.push(joined(&tokens[start..=end]));
+        start = end + 1;
+    }
+    lines.join(&format!("\n{CONTINUED}"))
+}
+
+/// Whether the laid-out row reads back as one finished row with the same words.
+fn reads_back(laid: &str, tokens_of: &str) -> bool {
+    let document = read(&format!("Outputs\n{laid}\n"));
+    let same = |a: &str, b: &str| {
+        tokens(a)
+            .iter()
+            .map(|t| t.text)
+            .eq(tokens(b).iter().map(|t| t.text))
+    };
+    match document.items.as_slice() {
+        [Item::Heading(_), Item::Row(row)] => {
+            row.problem.is_none() && same(row.range.text(&document.clean), tokens_of)
+        }
+        _ => false,
+    }
+}
+
+/// A row's key, `=` and value laid out, the key padded to `pad`.
+fn laid_out(key: &str, value: &str, pad: usize) -> String {
+    let head = format!("{INDENT}{key:pad$} = ");
+    // A unit row holds a UCUM code: `mg/L` is one word and no division.
+    if normal(key) == "unit" && pad == 0 {
+        return head + &collapsed(value);
+    }
+    let whole = tidy(value);
+    if width(&head) + width(&whole) <= WIDTH || is_phrase(value) {
+        return head + &whole;
+    }
+    let tokens = tokens(value);
+    let all = format!("{key} = {value}");
+    [true, false]
+        .into_iter()
+        .map(|operators| head.clone() + &wrapped(&tokens, width(&head), operators))
+        .find(|laid| reads_back(laid, &all))
+        .unwrap_or(head + &whole)
+}
+
+fn key_of(document: &Document, row: &Row) -> String {
+    let key = row.key.text(&document.clean);
+    match crate::assemble::derivative_of(key) {
+        Some(state) => format!("d({state})/dt"),
+        None => tidy_key(key),
+    }
+}
+
+/// A key keeps its words and hyphens; commas are followed by one space.
+fn tidy_key(key: &str) -> String {
+    if key.contains('"') {
+        return tidy(key);
+    }
+    let parts: Vec<String> = key.split(',').map(collapsed).collect();
+    parts.join(", ")
+}
+
+/// Rows that are aligned with each other: consecutive, with an `=`, of one table or all
+/// derivatives.
+fn aligned(document: &Document, section: Option<Heading>, row: &Row) -> bool {
+    let derivative = crate::assemble::derivative_of(row.key.text(&document.clean)).is_some();
+    let table = match section {
+        // `Structure` and `Level` say how a block is read and are no row of its table.
+        Some(Heading::SubjectVariability | Heading::Variability) => {
+            key_of(document, row).contains(' ')
+        }
+        other => other.is_some_and(Heading::is_table),
+    };
+    row.value.is_some() && !is_kept(document, row) && (derivative || table)
+}
+
+/// Whether a row is left as written: unfinished, with a comment inside, or no row at all, which
+/// laid out might read as a heading.
+fn is_kept(document: &Document, row: &Row) -> bool {
+    row.inner_comment
+        || row.problem.is_some()
+        || row.key.start == row.key.end
+        || row.value.is_none() && !is_keyword_row(row.range.text(&document.clean))
+}
+
+fn heading_text(document: &Document, line: &HeadingLine) -> String {
+    let clean = &document.clean;
+    if line.problem.is_some() {
+        return collapsed(line.range.text(clean));
+    }
+    let mut out = line.heading.words().to_string();
+    if let Some(id) = line.id {
+        out.push(' ');
+        out.push_str(id.text(clean));
+    }
+    if let Some(from) = line.from {
+        out.push_str(" from ");
+        out.push_str(from.text(clean));
+    }
+    out
+}
+
+/// The items with their blank lines settled: one above a heading and its comments, none after a
+/// heading, never two together, none at either end.
+fn spaced(items: &[Item]) -> Vec<&Item> {
+    let mut out: Vec<&Item> = Vec::new();
+    for item in items {
+        match item {
+            Item::Blank => {
+                if !matches!(out.last(), None | Some(Item::Blank | Item::Heading(_))) {
+                    out.push(item);
+                }
+            }
+            Item::Heading(_) => {
+                let above = out
+                    .iter()
+                    .rposition(|i| !matches!(i, Item::Comment(_)))
+                    .map_or(0, |i| i + 1);
+                if above > 0 && !matches!(out[above - 1], Item::Blank) {
+                    out.insert(above, &Item::Blank);
+                }
+                out.push(item);
+            }
+            _ => out.push(item),
+        }
+    }
+    while matches!(out.last(), Some(Item::Blank)) {
+        out.pop();
+    }
+    out
+}
+
+/// Whether the comment at `at` stands with the rows of a section rather than above a heading.
+fn among_rows(items: &[&Item], at: usize) -> bool {
+    let next = items[at..].iter().find(|i| !matches!(i, Item::Comment(_)));
+    let before = items[..at]
+        .iter()
+        .rev()
+        .find(|i| !matches!(i, Item::Comment(_)));
+    match next {
+        Some(Item::Row(_)) => true,
+        Some(Item::Heading(_)) => false,
+        _ => matches!(before, Some(Item::Row(_) | Item::Heading(_))),
+    }
+}
+
+/// The widths of a run of parameter rows: value and unit.
+fn columns(rows: &[(&Row, String)]) -> Option<(usize, usize)> {
+    let mut widths = (0, 0);
+    for (_, value) in rows {
+        let (number, unit, _) = parameter(value)?;
+        widths = (widths.0.max(width(number)), widths.1.max(width(unit)));
+    }
+    Some(widths)
+}
+
+/// `5 [L/h] positive` in its three parts.
+fn parameter(value: &str) -> Option<(&str, &str, &str)> {
+    let open = value.find('[')?;
+    let end = unit_end(value, open)?;
+    let number = value[..open].trim();
+    (!number.is_empty() && !number.contains(char::is_whitespace))
+        .then(|| (number, &value[open..end], value[end..].trim()))
+}
+
+/// Lays a document out again.
+pub fn format(source: &str) -> Formatted {
+    let document = read(source);
+    let clean = &document.clean;
+    let items = spaced(&document.items);
+    let mut kept = Vec::new();
+    let mut out = String::new();
+    let mut section = None;
+    let mut i = 0;
+    while i < items.len() {
+        let end = |out: &mut String, comment: Option<Range>| {
+            if let Some(comment) = comment {
+                out.push_str("  ");
+                out.push_str(comment.text(source));
+            }
+            out.push('\n');
+        };
+        match items[i] {
+            Item::Blank => out.push('\n'),
+            Item::Comment(range) => {
+                if among_rows(&items, i) {
+                    out.push_str(INDENT);
+                }
+                out.push_str(range.text(source));
+                out.push('\n');
+            }
+            Item::Heading(line) => {
+                section = Some(line.heading);
+                out.push_str(&heading_text(&document, line));
+                end(&mut out, line.comment);
+            }
+            Item::Row(row) if is_kept(&document, row) => {
+                // The lines as they are, the first one's own indentation included.
+                let start = source[..row.range.start].rfind('\n').map_or(0, |i| i + 1);
+                let stop = row.comment.map_or(row.range.end, |c| c.end);
+                out.push_str(&source[start..stop]);
+                out.push('\n');
+                kept.push(row.range);
+            }
+            Item::Row(row) if aligned(&document, section, row) => {
+                let run: Vec<(&Row, String)> = items[i..]
+                    .iter()
+                    .map_while(|item| match item {
+                        Item::Row(row) if aligned(&document, section, row) => {
+                            // Tidied first, so the columns are those of the text written.
+                            Some((row, tidy(row.value.expect("a value").text(clean))))
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                let keys: Vec<String> = run.iter().map(|(row, _)| key_of(&document, row)).collect();
+                let pad = keys.iter().map(|k| width(k)).max().unwrap_or(0);
+                let widths = matches!(section, Some(Heading::Parameters(_)))
+                    .then(|| columns(&run))
+                    .flatten();
+                for ((row, value), key) in run.iter().zip(&keys) {
+                    match (widths, parameter(value)) {
+                        (Some((n, u)), Some((number, unit, domain))) => {
+                            let line = format!(
+                                "{INDENT}{key:pad$} = {number:n$} {unit:u$} {}",
+                                collapsed(domain)
+                            );
+                            out.push_str(line.trim_end());
+                        }
+                        _ => out.push_str(&laid_out(key, value, pad)),
+                    }
+                    end(&mut out, row.comment);
+                }
+                i += run.len();
+                continue;
+            }
+            Item::Row(row) => {
+                match row.value {
+                    Some(value) => {
+                        let key = key_of(&document, row);
+                        out.push_str(&laid_out(&key, value.text(clean), 0));
+                    }
+                    None => {
+                        out.push_str(INDENT);
+                        out.push_str(&tidy(row.range.text(clean)));
+                    }
+                }
+                end(&mut out, row.comment);
+            }
+        }
+        i += 1;
+    }
+    Formatted { text: out, kept }
+}

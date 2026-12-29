@@ -45,6 +45,15 @@ crates/
                        `review/references.rs` (the one reference walk: typed readers, completeness),
                        `review/law.rs` (each endpoint's law from its likelihood's parts),
                        `review/ledger.rs` (the coverage ledger) and `review/v1alpha1.rs` (legacy)
+  mantra-model-text    models as text (#503, docs/model-text.md; library and `examples/dsl.rs` only, `mantra dsl` is
+                       open): `syntax.rs` (lines, headings and rows with byte ranges; never fails),
+                       `vocabulary.rs` (the headings; field names and words are computed from the grammar's),
+                       `rows.rs` (one row through `grammar_text`'s per-field functions), `assemble.rs` (names
+                       first, then the package as JSON with a map from model path to range), `analysis.rs`
+                       (`analyze`, the one entry point; the compiler's refusal placed by the draft status's
+                       path), `format.rs` (source to source, only space moves) and `export.rs` (read back to
+                       the same canonical digest, or refused by path). Depends on `mantra-authoring`,
+                       `mantra-model` and `mantra-types` alone
   mantra-data          canonical event/data types built on mantra-types
                        and the CSV binding (docs/data-binding.md); `adppk/` (#428, docs/adppk-import.md): a
                        declared CDISC ADPPK request expanded once into an ordinary profile and a

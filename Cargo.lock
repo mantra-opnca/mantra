@@ -2474,6 +2474,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "mantra-model-text"
+version = "0.1.0"
+dependencies = [
+ "mantra-authoring",
+ "mantra-model",
+ "mantra-types",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mantra-pbpk"
 version = "0.1.0"
 dependencies = [

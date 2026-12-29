@@ -307,6 +307,16 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `removal`). `v1alpha1` maps and tables are read-only migration inputs (`model_map::read`, schemas
   kept; a document that does not say which quantity reads what is refused by name), read by `mantra
   plot model-map`; `validation/model_map` is the evidence.
+- Models as text (#503, `docs/model-text.md`, `mantra-model-text`): a `.mantra` document is a source
+  for a package and never a second model object; no field of a package says it was text. Expressions
+  and nested records are `expression_text`'s and `grammar_text`'s own forms, and field names and
+  words are computed from the schema, so a new kind or field needs no edit there. A new **section**
+  of `ScientificModel` does: add it to `vocabulary::DECLARATIONS`, or `export` refuses it by path.
+  Never lost or assumed: declaration order, a declared Cholesky factor, a free covariance at zero
+  against a fixed one (`Structure` is required from two effects up), an unverified unit, and an
+  undeclared name, which is an error and never a covariate. An export is read back to the same
+  canonical digest before it is returned. Not built: compositions, Lua extensions, `--watch`, the
+  command.
 - A `frem` section (#212, `docs/frem.md`) declares baseline covariates modelled jointly with the
   response effects: one Gaussian coordinate per covariate (a fixed `identity`/`log` transform with
   a declared reference and unit) as a trailing row of the single subject block, and a

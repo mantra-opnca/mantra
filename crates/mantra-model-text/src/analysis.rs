@@ -1,0 +1,264 @@
+//! The one entry point over a document's text: its tree, its names, what is wrong with it and,
+//! where nothing is, the package and what the production compiler says of it.
+//!
+//! The compiler is the only judge of a model. What it refuses is placed at the declaration its
+//! finding's path names (`mantra-authoring`'s draft status), at the `Model` heading where it names
+//! none, and never at a place guessed from its wording.
+
+use mantra_authoring::render::Compilation;
+use mantra_authoring::{draft_status, Finding};
+use mantra_model::ModelPackage;
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::assemble::{assemble, class_words, Assembly, Declared, Place};
+use crate::diagnostic::{Diagnostic, Position, Range, Severity};
+use crate::syntax::{self, Document};
+use crate::vocabulary::nearest;
+
+/// What the compiler says of a complete document.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Compiled {
+    pub semantic_hash: String,
+    pub canonical_digest: String,
+    /// The plan's compilation notices.
+    pub notices: Vec<String>,
+}
+
+/// A document as one version of its text says it.
+#[derive(Debug, Clone)]
+pub struct Analysis {
+    /// The caller's version of the text, handed back so a late answer can be told from a current one.
+    pub version: i64,
+    pub document: Document,
+    /// Every name declared, in order.
+    pub declared: Vec<Declared>,
+    /// In the order of the text; errors first where two begin together.
+    pub diagnostics: Vec<Diagnostic>,
+    /// The package, where the document says a whole one the grammar takes.
+    pub package: Option<ModelPackage>,
+    /// `None` where the compiler refused, or was not run because the document has errors.
+    pub compiled: Option<Compiled>,
+}
+
+impl Analysis {
+    pub fn has_errors(&self) -> bool {
+        self.diagnostics
+            .iter()
+            .any(|d| d.severity == Severity::Error)
+    }
+}
+
+/// The typed package an assembly without errors says.
+pub(crate) fn package_of(assembly: &Assembly) -> Result<ModelPackage, String> {
+    let mut package: ModelPackage =
+        serde_json::from_value(assembly.document.clone()).map_err(|e| e.to_string())?;
+    if !assembly.requires {
+        package.capability_requirements =
+            mantra_authoring::capabilities::derived_capability_requirements(&package);
+    }
+    Ok(package)
+}
+
+/// Reads and checks a document, however unfinished.
+pub fn analyze(text: &str, version: i64) -> Analysis {
+    let document = syntax::read(text);
+    let mut assembly = assemble(&document);
+    let mut diagnostics = std::mem::take(&mut assembly.diagnostics);
+    let mut compiled = None;
+    let mut package = None;
+    if !diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        match package_of(&assembly) {
+            Err(message) => diagnostics.push(Diagnostic::error("grammar", assembly.root, message)),
+            Ok(built) => {
+                let value = serde_json::to_value(&built).expect("a package serializes");
+                match compile(&built) {
+                    Ok((result, unverified)) => {
+                        compiled = Some(result);
+                        for note in unverified {
+                            diagnostics.push(Diagnostic::new(
+                                Severity::Note,
+                                "unverified_unit",
+                                assembly.root,
+                                note,
+                            ));
+                        }
+                        let unread = draft_status(&value, &says(None)).unread;
+                        diagnostics.extend(unread.iter().map(|finding| {
+                            let range = place(&assembly.places, &finding.path, assembly.root);
+                            Diagnostic::new(
+                                Severity::Warning,
+                                &finding.code,
+                                range,
+                                &finding.message,
+                            )
+                        }));
+                    }
+                    Err(message) => {
+                        let status = draft_status(&value, &says(Some(message)));
+                        for finding in status.blocking() {
+                            diagnostics.push(refusal(finding, &assembly, text));
+                        }
+                    }
+                }
+                package = Some(built);
+            }
+        }
+    } else {
+        // The rest of an unfinished document is still checked: a name nothing declares is wrong
+        // whatever else is, and one whose own declaration could not be read is not.
+        let status = draft_status(&assembly.document, &says(Some(String::new())));
+        for finding in &status.missing {
+            let Some(class) = finding.code.strip_prefix("undeclared_") else {
+                continue;
+            };
+            let id = finding
+                .found
+                .as_ref()
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let known = assembly
+                .declared
+                .iter()
+                .any(|d| d.class == class && d.id == id);
+            let diagnostic = refusal(finding, &assembly, text);
+            let reported = diagnostics.iter().any(|d| {
+                d.severity == Severity::Error
+                    && d.range.start < diagnostic.range.end
+                    && diagnostic.range.start < d.range.end
+            });
+            if !known && !reported {
+                diagnostics.push(diagnostic);
+            }
+        }
+    }
+    diagnostics.sort_by_key(|d| (d.range.start, d.severity));
+    Analysis {
+        version,
+        document,
+        declared: assembly.declared,
+        diagnostics,
+        package,
+        compiled,
+    }
+}
+
+fn says(compile_error: Option<String>) -> Compilation {
+    Compilation {
+        compile_error,
+        semantic_hash: None,
+        notices: Vec::new(),
+    }
+}
+
+/// What the compiler says, with the places whose unit it could not verify.
+fn compile(package: &ModelPackage) -> Result<(Compiled, Vec<String>), String> {
+    let plan = package.compile().map_err(|e| e.to_string())?;
+    let compiled = Compiled {
+        semantic_hash: package.semantic_hash().map_err(|e| e.to_string())?,
+        canonical_digest: package.canonical_digest().map_err(|e| e.to_string())?,
+        notices: plan
+            .compilation_notices()
+            .iter()
+            .map(|n| serde_json::to_value(n).unwrap_or_default().to_string())
+            .collect(),
+    };
+    Ok((compiled, plan.unit_report.unverified.clone()))
+}
+
+/// The narrowest place whose path holds `path`.
+fn nearest_place<'p>(places: &'p [Place], path: &str) -> Option<&'p Place> {
+    places
+        .iter()
+        .filter(|p| {
+            path.strip_prefix(p.path.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '[']))
+        })
+        .max_by_key(|p| p.path.len())
+}
+
+fn place(places: &[Place], path: &str, otherwise: Range) -> Range {
+    nearest_place(places, path).map_or(otherwise, |p| p.range)
+}
+
+/// `id` as a whole word inside `range`, or the range itself.
+fn word_in(text: &str, range: Range, id: &str) -> Range {
+    let inside = range.text(text);
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '.';
+    inside
+        .match_indices(id)
+        .find(|(at, _)| {
+            !id.is_empty()
+                && !inside[..*at].ends_with(word)
+                && !inside[at + id.len()..].starts_with(word)
+        })
+        .map_or(range, |(at, _)| {
+            Range::new(range.start + at, range.start + at + id.len())
+        })
+}
+
+/// A finding of the draft status as a diagnostic at the place it names.
+fn refusal(finding: &Finding, assembly: &Assembly, text: &str) -> Diagnostic {
+    let found = finding.found.as_ref().and_then(Value::as_str);
+    let at = nearest_place(&assembly.places, &finding.path);
+    let whole = at.map_or(assembly.root, |p| p.range);
+    let (Some(id), Some(class)) = (found, finding.code.strip_prefix("undeclared_")) else {
+        return Diagnostic::error(&finding.code, whole, &finding.message);
+    };
+    let range = word_in(text, whole, id);
+    let field = at
+        .and_then(|p| p.key.as_deref())
+        .map_or("This".to_string(), |key| format!("`{key}`"));
+    let wanted = class_words(class);
+    if let Some(other) = assembly
+        .declared
+        .iter()
+        .find(|d| d.id == id && d.class != class)
+    {
+        let line = Position::of(text, other.range.start).line;
+        let mut diagnostic = Diagnostic::error(
+            "wrong_class",
+            range,
+            format!(
+                "{field} reads {wanted}; `{id}` is {} (line {line})",
+                class_words(other.class)
+            ),
+        )
+        .related(other.range, format!("`{id}` is declared here"));
+        if class == "individual" {
+            for name in readers(&assembly.document, id) {
+                diagnostic = diagnostic.suggest(range, name);
+            }
+        }
+        return diagnostic;
+    }
+    let mut diagnostic = Diagnostic::error(
+        "undeclared_name",
+        range,
+        format!("{field} reads {wanted}; nothing here declares `{id}`"),
+    );
+    for name in nearest(id, finding.allowed.iter().map(String::as_str)) {
+        diagnostic = diagnostic.suggest(range, name);
+    }
+    diagnostic
+}
+
+/// The individual parameters whose expressions read `id`.
+fn readers(document: &Value, id: &str) -> Vec<String> {
+    fn reads(value: &Value, id: &str) -> bool {
+        match value {
+            Value::Object(map) => {
+                map.get("id").is_some_and(|v| v == id) || map.values().any(|v| reads(v, id))
+            }
+            Value::Array(items) => items.iter().any(|v| reads(v, id)),
+            _ => false,
+        }
+    }
+    document["scientific_model"]["individual_parameters"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|p| reads(&p["expression"], id))
+        .filter_map(|p| p["id"].as_str().map(String::from))
+        .collect()
+}
