@@ -44,13 +44,18 @@ Two layers of evidence:
 ## Runs
 
 <!-- runs:start -->
-Revision `ddb7d1206785`; the site's image built in 426 s. Rendered from [`reports/remote_slurm.json`](reports/remote_slurm.json) by `validation/scripts/render_remote_execution.py`.
+Revision `32d0b90f88e8`; the site a `linux/x86_64` container on another machine. Rendered from [`reports/remote_slurm.json`](reports/remote_slurm.json) by `validation/scripts/render_remote_execution.py`.
 
 | Profile | Site check | Submission | Observations (state:raw) | Job | Estimates identical to the site's direct run | Largest relative difference to this machine's run |
 |---|---|---|---|---|---|---:|
-| slurm (pattern and table) | usable | acknowledged (id 1) | ended:the exit record was retrieved, queued:PENDING | completed | yes | 0.0e+00 |
-| slurm (Lua hooks) | usable | acknowledged (id 2) | absent: | completed | yes | 0.0e+00 |
+| slurm (pattern and table) | usable | acknowledged (id 1) | absent: | completed | yes | 0.0e+00 |
+| slurm (Lua hooks) | usable | acknowledged (id 2) | ended:the exit record was retrieved, queued:PD | completed | yes | 0.0e+00 |
 | no manager (direct) | usable | acknowledged | ended:the exit record was retrieved | completed | yes | 0.0e+00 |
+| slurm (one Lua file) | usable | acknowledged (id 3) | ended:the exit record was retrieved, running:R | completed | yes | 0.0e+00 |
+
+| Profile | Resources its function chose | What Slurm says of the job |
+|---|---|---|
+| slurm (one Lua file) | queue batch, cpus 1, time_limit_minutes 60 | TimeLimit=01:00:00, Partition=batch, CPUs/Task=1, Comment=fit |
 <!-- runs:end -->
 
 ## Faults at a real site
@@ -61,7 +66,7 @@ Revision `ddb7d1206785`; the site's image built in 426 s. Rendered from [`report
 | a key the site does not accept | submission refused, job failed | Error: the site refused the job: while staging: the site refused the credentials: mantra@127.0.0.1: Permission denied (publickey,password). (authentication is the transport's own: renew the key, ticket or agent and try again) |
 | a port nothing listens on (site check) | transport failed, staging root skipped | the site was not reached: ssh: connect to host 127.0.0.1 port 2299: Connection refused |
 | a job held in Slurm's queue, cancelled | site said PENDING (queued); job cancelled | warning: the cancellation is requested here; warning: and at the site, where the supervisor ends the command; warning: withdrawn from slurm's queue |
-| a running Slurm job cancelled | job cancelled (states seen: cancelled); exit record cancelled: True |  |
+| a running Slurm job cancelled | job cancelled (states seen: cancelled); exit record cancelled: True | the exit record was retrieved |
 <!-- faults:end -->
 
 A lost acknowledgement, a misleading completion, an unmapped status and a copy cut short are
