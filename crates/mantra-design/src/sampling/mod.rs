@@ -1856,7 +1856,7 @@ fn information_identity(
 ) -> InformationIdentity {
     let (expectation, random, censoring, form, draws, variant) = match operator {
         Operator::EtaZero { .. } => (
-            "continuous observation model at eta = 0".to_string(),
+            mantra_information::worded(plan, "continuous observation model at eta = 0"),
             "conditional point eta = 0; no marginalization".to_string(),
             "uncensored design records only".to_string(),
             None,

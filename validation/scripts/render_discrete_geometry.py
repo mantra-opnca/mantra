@@ -121,7 +121,10 @@ def blocks(report):
             rows.append([f"`{n}`", f"{OPERATOR[o]} ({', '.join(item['coordinates'])})",
                          f"{item['smallest_unit_eigenvalue']:.1e}", "-"])
         for arm, kind, label in (("laplace", "observed", "Laplace Hessian at the fit"),
-                                 ("quadrature", "observed", "quadrature Hessian at the fit"),
+                                 ("quadrature", "observed",
+                                  f"{report['quadrature_nodes']}-node quadrature Hessian at the fit"),
+                                 ("quadrature_more", "observed",
+                                  f"{report['more_quadrature_nodes']}-node quadrature Hessian at the fit"),
                                  ("laplace", "blocks", "expected blocks at the fit")):
             values = sorted(d["arms"][arm][kind]["smallest_unit_eigenvalue"] or 0.0
                             for d in c["data_sets"] if kind in d["arms"][arm])

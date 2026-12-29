@@ -49,7 +49,8 @@ CRITERIA = {
     # exact standard errors.
     "monte_carlo_z": 5.0,
     # An adaptive-quadrature fit's observed information against the exact one, where its report is
-    # qualified: the median factor over a cell's data sets.
+    # qualified: the median factor over a cell's data sets. For a cell whose exact information has
+    # an inverse; a singular one has its own table.
     "quadrature_factor": 1.02,
     # The curvature of the conditional metric, zero for a design whose arms do not interact.
     "conditional_scalar_curvature": 1e-3,
@@ -60,6 +61,16 @@ CRITERIA = {
 CURVATURE_ADDS = 0.20
 CURVATURE_SUBJECTS = [50, 200, 800, 3200]
 ARMS = {"laplace": [], "quadrature": ["--agq-nodes", str(NODES)]}
+# A design that cannot identify its variance is also fitted with more nodes: whether the curvature a
+# report finds along the null is the quadrature's own error.
+MORE_NODES = 40
+
+
+def arms(cell):
+    more = {"quadrature_more": ["--agq-nodes", str(MORE_NODES)]} if singular(cell) else {}
+    return {**ARMS, **more}
+
+
 
 
 def fixed(name):
@@ -371,7 +382,7 @@ def one_data_set(job):
     document = mantra.write(f"{stem}.events.json", events(cell, drawn))
     request = mantra.write(f"{stem}.request.json", BLOCKS)
     row = {"replicate": replicate, "arms": {}}
-    for arm, flags in ARMS.items():
+    for arm, flags in arms(cell).items():
         entry = row["arms"][arm] = {}
         try:
             fit = mantra.run("fit", package, document, *flags, "--max-iterations", "100",
@@ -428,7 +439,7 @@ def clopper_pearson(k, n):
 def summarize(cell, rows):
     """Every count is out of the planned data sets."""
     names, out = oracle.names(cell), {}
-    for arm in ARMS:
+    for arm in arms(cell):
         entries = [r["arms"][arm] for r in rows]
         summary = {"planned": len(rows), "failed": sum("failure" in e for e in entries),
                    "converged": sum(e.get("converged", False) for e in entries)}
@@ -556,7 +567,7 @@ def verdicts(cells):
         if e.get("monte_carlo", {}).get("largest_z", 0) > CRITERIA["monte_carlo_z"]:
             failed.append(f"{name}: Monte Carlo information z = {e['monte_carlo']['largest_z']:.1f}")
         quadrature = c["fits"]["quadrature"]["observed"].get("median_factor", 1.0)
-        if quadrature is None or quadrature > CRITERIA["quadrature_factor"]:
+        if not c["singular"] and (quadrature is None or quadrature > CRITERIA["quadrature_factor"]):
             failed.append(f"{name}: quadrature information's median factor {quadrature}")
         r = c.get("conditional_scalar_curvature")
         if r is not None and abs(r) > CRITERIA["conditional_scalar_curvature"]:
@@ -607,7 +618,8 @@ def main():
     report = {
         "schema_version": "mantra.validation.discrete-geometry/v1alpha1", "issue": 57,
         "mode": args.mode, "provenance": provenance(root), "seed": SEED, "subjects": SUBJECTS,
-        "replicates": replicates, "quadrature_nodes": NODES, "classes": dict(CLASSES),
+        "replicates": replicates, "quadrature_nodes": NODES, "more_quadrature_nodes": MORE_NODES,
+        "classes": dict(CLASSES),
         "criteria": CRITERIA, "curvature_adds": CURVATURE_ADDS, "cells": cells,
         "curvature": curvature, "failed": failed}
     path = report_path(root / LAYER / "reports", "study", args.mode)

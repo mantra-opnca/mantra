@@ -610,7 +610,7 @@ pub(crate) fn observation_model_name(error: &ResidualError) -> &'static str {
 
 /// `text` as it reads for `model`: the operators' descriptions name a continuous outcome, which a
 /// plan with a discrete endpoint does not have (issue #57).
-fn worded(model: &ExecutableModelPlan, text: &str) -> String {
+pub fn worded(model: &ExecutableModelPlan, text: &str) -> String {
     let discrete = model
         .endpoints
         .iter()
