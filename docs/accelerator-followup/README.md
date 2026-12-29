@@ -5,8 +5,12 @@ Notes from batch 24 (December 2026), for issues #480 and #483. What runs on a CU
 | Work | State | Read | Code | First step | Stop if |
 |---|---|---|---|---|---|
 | Stiff models (#483) | Processor form built; a probe ran on two cards | `stiff.md` | `rodas4-static-bdf`; probe on `stiff-probe-483` | Profile the 4-state model, remove the small allocations around each step, time it again | The whole step stays over about twice the probe's cost against `bdf` |
-| Laplace fits (#480, 3a) | Prototype of the gradient pass; no card run | `laplace-fits.md`, then `laplace-fits-design.md` | `laplace-prototype-480` | Time the prototype's passes on an A100 at 1,000 and 3,000 subjects | The new prediction is under 2x at 3,000 subjects |
-| Memory around a simulation's solves (#480) | Cause found on one machine; nothing built | "Memory around a simulation" below | the binary's allocator settings; none changed | Repeat the check with the outputs compared, then set it inside the binary | The bytes differ, or a Linux machine without WSL gains nothing |
+| Laplace fits (#480, 3a) | Measured on two cards; not built | `laplace-fits.md` | prototype on `b1-laplace-480` | - | Decided: with the passes timed on an RTX 4070 SUPER and an A100, a whole `lbfgs` or `bfgs` fit comes to 0.87 to 0.96x at 3,000 subjects on the A100, under the 2x rule |
+| Memory around a simulation's solves (#480) | Built: the binary keeps freed memory on Linux | "Memory around a simulation" below | `keep_freed_memory` in `mantra-cli`'s `main.rs` | - | - |
+| Closed-form models on the card (#480) | Built for the one-compartment form, as a choice | "Closed forms and NUTS on the card" below | `ode_batch/terms.rs`, `value_batch.rs` | Another kernel's whole-item form, recorded from the engine | - |
+| NUTS on the card (#480) | Built, by the declared checkpointed adjoint; behind the threads on a network | the same section | `PosteriorTarget::adjoint_terms`, `subject_gradient::SharedGradients` | Count why a network's items go back to the engine, and record its branches before the first batch | - |
+| MIE bioequivalence on the card (#480) | Not built | the same section | - | - | Its two parts, a closed form's terms and SIR's mode searches, are each slower on the card at a study's 24 to 40 subjects |
+| More than one card (#480) | Untested: no machine with two cards was used | `docs/execution-contract.md` | - | Two runs under `CUDA_VISIBLE_DEVICES` on a two-card machine | - |
 | A many-core processor or a card? | Not started | below | - | Time the study's jobs at 8 to 128 threads on a named processor | - |
 
 Also here: `long-records.md`, single runs with 100 doses a subject and the byte comparisons that were never made; `backward-pass.md`, the approved design of the gradient pass that was built (#484), with its measured split; and `lanes-and-launches.md`, what sets the time of a launch. `data/` holds the exploratory rows behind the pages: `results-a100.json` and `results-h100.json` for SAEM, Gibbs and variational fits on rented cards, `first-a100.json` for an earlier rental (importance sampling, a draw bank, a held-out density, a cohort, stiff models), `stiff-cards.json` for the stiff probe.
@@ -26,9 +30,51 @@ What was measured, on Linux in WSL 2 with the study's binary (commit `62aa3ac2d`
 
 "Kept" is three variables of glibc: `MALLOC_TRIM_THRESHOLD_` and `MALLOC_MMAP_THRESHOLD_` at 68719476736, `MALLOC_TOP_PAD_` at 1073741824. So the time goes into returning memory to the system and faulting it in again.
 
-Not known: **the output bytes of these runs were not compared**; whether Linux without WSL loses as much; what the newer code adds; whether other commands that bring states back gain too.
+That check was repeated on 2026-12-29 with the limits set inside the binary (`mallopt` at the start of `main`, glibc only, skipped where the caller sets glibc's own variables) against the same source without them, three runs each (`data/memory-4070.jsonl`):
 
-First step: repeat the two card runs, three times each, and compare their outputs. If they are equal, set the same limits inside the binary at its start and time `simulate` and the posterior predictive simulation, with and without the card. Watch the peak memory of a long run, since memory kept is not given back.
+| Run | Without, s | With, s |
+|---|---:|---:|
+| `simulate`, myelosuppression, 262,144 items, card | 13.0 | 8.6 |
+| `simulate`, indirect response, 262,144 items, card | 11.8 | 6.4 |
+| posterior predictive simulation, 65,536 items, card | 3.8 | 2.3 |
+| the same three on the threads | 23.4, 9.5, 6.2 | 23.3, 7.8, 6.1 |
+| `simulate`, 2,048 items, card | 0.61 | 0.59 |
+
+Every output had the same bytes, and peak memory was the same to 0.03% in the three largest runs. So it is set in the binary. Not known: whether Linux without WSL loses as much without it.
+
+## Closed forms and NUTS on the card
+
+Both were built so that a run can be given the card, not because the card is faster there (issue #480; `data/terms-nuts-4070.jsonl`, RTX 4070 SUPER against 20 threads, every card run the bytes of its run on the threads).
+
+| Run | Threads, s | Card, s |
+|---|---:|---:|
+| Importance sampling, one-compartment oral, 24 subjects x 200 records, 24,000 items | 0.11 | 0.51 |
+| the same, 1,000 x 8, 1,000,000 items | 0.17 | 0.96 |
+| the same, 1,000 x 200, 1,000,000 items | 2.1 | 1.8 |
+| the same, 10,000 x 8, 10,000,000 items | 1.7 | 5.6 |
+| SAEM, 1,000 x 8 (6.6 of 7.0 million items on the card; the M-step's derivative passes on the threads) | 48.8 | 84.6 |
+
+A closed form's term costs the processor about as much as handing it to a card does, so the card is ahead only at long records, and then barely. The kernel alone was 2.4 to 4.8 times as fast at long records (`data/values-4070.jsonl`); the rest of an item is the host's.
+
+| NUTS, myelosuppression, 4 chains, 12 transitions | Threads, forward, s | Threads, checkpointed adjoint, s | Card, checkpointed adjoint, s |
+|---|---:|---:|---:|
+| 24 subjects | 1.9 | 2.4 | 16.9 |
+| 96 | 4.6 | 6.5 | 16.1 |
+| 384 | 14.4 | 25.5 | 24.5 |
+| 1,536 | 48.9 | 86.0 | 55.3 |
+
+The card passes the same route on the threads at about 400 subjects and is 1.6 times as fast at 1,536. It does not pass the forward route on this model, which has ten coordinates: the backward pass pays where there are many parameters.
+
+| NUTS, a 125-weight network (131 coordinates), 4 chains, 8 transitions | Threads, forward, s | Threads, checkpointed adjoint, s | Card, checkpointed adjoint, s | of which starting and compiling, s |
+|---|---:|---:|---:|---:|
+| 8 subjects | 22.6 | 1.3 | 46.6 | 14.7 |
+| 64 | 34.6 | 4.0 | 66.0 | 26.7 |
+| 256 | not run | 9.5 | 76.3 | 41.9 |
+| 1,024 | not run | 33.0 | 100.0 | 34.5 |
+
+On the network the gain is the route, not the card: the adjoint on the threads is 9 to 17 times as fast as forward sensitivities, with or without a device. The card gave the same bytes and was behind at every size on this machine. Its time is mostly not solving: a network's right-hand side branches (its activations), each branch a lane meets is recorded and compiled, which took 15 to 42 s of these short runs and would be paid once in a long one; and three items in ten went back to the engine for a branch not yet recorded. Without the compiling the card took 65 s against 33 s at 1,024 subjects. So for a network, `nuts` on this card is a choice that costs time, and whether a data-centre card or a long run changes that is not known. About one item in seven went back to the engine (a lane that met an unrecorded branch of the right-hand side, the smallest step or the step budget), each counted by its reason.
+
+MIE bioequivalence was not built. A study has 24 to 40 subjects; its draws' terms are a closed form's, where the card is behind at that size, and its SIR arm is mode searches, whose passes were not faster on either card at 3,000 subjects (`laplace-fits.md`), far above a study's size.
 
 ## Processor or card
 

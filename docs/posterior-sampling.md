@@ -66,8 +66,9 @@ tolerance and not to the bit, so the draws are another run's, and the result's `
 the route. On the myelosuppression example (24 subjects, 4 chains, 40 warm-up and 20 retained
 draws) the two runs counted the same divergences, failed transitions and subject passes and their
 R-hat values agreed to three digits. Its cost does not grow with the number of parameters, so it
-is for a network's weights; with ten coordinates it took 2.4 times the forward route's time on the
-threads. It needs a `generic_ode` plan the checkpointed adjoint covers
+is for a network's weights: on a 125-weight network it took a seventeenth of the forward route's
+time at 8 subjects and a ninth at 64 (20 threads, `docs/accelerator-followup/README.md`), and with
+ten coordinates 1.3 to 2.4 times the forward route's. It needs a `generic_ode` plan the checkpointed adjoint covers
 (`docs/execution-contract.md`, "The checkpointed adjoint gradient"), and is what `--device cuda`
 takes for `nuts`: there the first-order method is `tsit45_jet` or `vern7_jet`, the chains' subjects
 go to the device together, and the draws are the bytes of the same route on the threads.

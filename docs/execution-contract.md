@@ -531,7 +531,12 @@ second-order, and of a one-compartment closed form's observation terms, on the m
   threads at any thread count (`tests/host_gradient.rs`), and the counts of the report are the
   same. The route is declared and named in the result, with or without a device, because it
   agrees with the forward sensitivities to the solver's tolerance and not to the bit; a `nuts`
-  run that asks for a device without it is refused before any draw. Its times on three cards are below,
+  run that asks for a device without it is refused before any draw. On an RTX 4070 SUPER the
+  card passed the same route on 20 threads at about 400 subjects (4 chains) and was 1.6 times as
+  fast at 1,536, the same bytes at every size; on that ten-coordinate model the forward route on
+  the threads was still ahead, and on a 125-weight network the card was behind the same route on
+  the threads at every size tried, 100 s against 33 s at 1,024 subjects
+  (`docs/accelerator-followup/README.md`). Its times on three cards are below,
   and `tests/host_gradient.rs` holds its source, compiled as C, and whole runs to the engine's bytes.
   The engine's own gradient sweep carries one number since this issue, where it carried two and
   read the first (with or without a device). They are the same bits wherever every second derivative
@@ -593,8 +598,11 @@ second-order, and of a one-compartment closed form's observation terms, on the m
   is a closed form under `simulate`, `sir`, `variational`, a population search or `qsp`, whose
   items are not observation terms. A subject with an aggregate record, or a covariate that varies
   in time, is the engine's with its reason, as is an item whose term is not a finite number.
-  It is there so that a closed-form model can be run where an ODE model is; where it pays is
-  measured below.
+  It is there so that a closed-form model can be run where an ODE model is, not because it is
+  faster: on an RTX 4070 SUPER against 20 threads, importance sampling of a million items took
+  0.96 s against 0.17 s at eight records a subject and 1.8 s against 2.1 s at 200, and a SAEM fit
+  of 1,000 subjects 85 s against 49 s, each with the same bytes
+  (`docs/accelerator-followup/README.md`).
 - **Evidence.** `examples/gate.rs` compares the device with the engine bit for bit: elementary
   functions, closed-form steps, tapes, whole solves and whole items. On a machine without a device,
   `tests/host_ode.rs`, `tests/host_value.rs`, `tests/installed.rs` and `tests/installed_values.rs`
