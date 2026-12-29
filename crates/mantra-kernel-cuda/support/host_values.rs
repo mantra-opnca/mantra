@@ -41,8 +41,8 @@ impl ValueBatchBackend for HostValues {
              for (int at = 0; at < count; at++) {{ int lane = lanes[at];\n\
              ends[at] = value_item(steps, ranges[2 * lane], ranges[2 * lane + 1], \
              inputs + lane * {}, effects + at * {}, values + at); }}\n}}\n",
-            problem.fixed + 2 * problem.terms.len(),
-            problem.effects,
+            problem.lane_width(),
+            problem.item_width(),
         ));
         let name = format!("value-{}-{}", self.0, problem.identity);
         // SAFETY: the function just compiled, whose parameters `Run` lists.
@@ -58,7 +58,7 @@ impl ValueBatchBackend for HostValues {
                 ranges.as_ptr(),
                 items.inputs.as_ptr(),
                 lanes.as_ptr(),
-                items.effects.as_ptr(),
+                items.per_item.as_ptr(),
                 values.as_mut_ptr(),
                 ends.as_mut_ptr(),
                 lanes.len() as i32,

@@ -14,9 +14,17 @@
 //! and an item that leaves what was recorded, or whose term is not a finite number, is the
 //! engine's too, which gives its value or its error. Every item is counted once.
 //!
-//! Implemented: the one-compartment closed form, with additive, proportional, combined and
-//! lognormal residual laws. A subject's table is a list of steps; an action that changes the
-//! lane's leaves (a covariate's step) can join [`ValueAction`] without another format.
+//! Implemented: every stepped closed-form kernel (`kernel_program::stepped`: one-compartment,
+//! mammillary by its spectral modes, Michaelis-Menten and zero-order elimination), with
+//! additive, proportional, combined and lognormal residual laws. A back end runs the kernel's
+//! own step, dose and read-out as recorded programs over the kernel's **carriers**: everything
+//! it holds between two records. Where the individual parameters lower to a program and the
+//! kernel's seed is recorded too (the one-compartment kernel), a back end forms an item's
+//! carriers itself from the lane's fixed leaves and the item's random effects
+//! ([`ValueSeed::Recorded`]); elsewhere the engine seeds each item as its value pass does and
+//! hands the carriers over ([`ValueSeed::Given`]). A subject's table is a list of steps; an
+//! action that changes the lane's leaves (a covariate's step) can join [`ValueAction`] without
+//! another format.
 
 use std::borrow::Cow;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -24,18 +32,14 @@ use std::sync::{Arc, Mutex};
 
 use mantra_data::SubjectEvents;
 use mantra_model::lanes::recorded::{ScalarProgram, ScalarScratch};
-use mantra_model::lanes::JetAlgebra;
 use mantra_model::residual_law::GaussianLaw;
-use mantra_model::{
-    CompiledComponent, ExecutableModelPlan, FirstOrderFixed, GenericOdeSolverPolicy, TapeIdentity,
-};
+use mantra_model::{CompiledComponent, ExecutableModelPlan, GenericOdeSolverPolicy, TapeIdentity};
 use mantra_types::Result;
 
 use crate::kernel_program::staging::{stage, StagedProgram};
-use crate::kernel_program::step_program::{OneCompartmentStep, StepOrder};
+use crate::kernel_program::stepped::{OneCompartment, Recording, Stepped};
 use crate::kernel_program::ValueProgram;
-use crate::kernel_steps::one_compartment::{Amounts, OneCompartmentLanes, OneCompartmentRates};
-use crate::kernel_steps::{is_observation_class, LaneKernel};
+use crate::kernel_steps::is_observation_class;
 use crate::ode_batch::records::{record_terms, LawTerms};
 use crate::ode_batch::OdeBatchReport;
 use crate::prepared::RecordKind;
@@ -56,32 +60,141 @@ impl std::fmt::Display for ValueRefusal {
     }
 }
 
-/// What a back end runs for every item of a batch, as recorded programs.
+/// The individual parameters and a seed's carriers as programs: what a back end forms an item's
+/// carriers from.
 #[derive(Debug, Clone)]
-pub struct ValueProblem {
-    /// Unlike any other problem's of this process: a back end may keep what it made of it.
-    pub identity: u64,
+pub struct RecordedSeed {
     /// What the individual parameters compute: a plan of another tape is not this problem's.
     pub tape: TapeIdentity,
-    /// The clearance, the volume and, with a depot, the absorption rate from the lane's fixed
-    /// leaves and then `random`'s effects: one program per path met, each the engine's bits where
-    /// its guards hold. An item whose values are not all positive and finite has no value here.
+    /// The individual parameters from the lane's fixed leaves and then `random`'s effects: one
+    /// program per path met, each the engine's bits where its guards hold. An item whose values
+    /// are not all positive and finite has no value here.
     pub individual: Vec<ScalarProgram>,
     /// The fixed leaves of a lane.
     pub fixed: usize,
     /// The random effect each random leaf is.
     pub random: Vec<usize>,
+    /// The individual parameters' count.
+    pub parameters: usize,
+    /// The carriers of a seed with no amount, from the individual parameters.
+    pub carriers: ScalarProgram,
+}
+
+/// How an item's carriers are formed.
+#[derive(Debug, Clone)]
+pub enum ValueSeed {
+    /// By the back end, from the lane's fixed leaves and the item's random effects.
+    Recorded(RecordedSeed),
+    /// By the engine: an item's numbers are its carriers.
+    Given,
+}
+
+/// A stepped kernel as a back end runs it. A program reads the carriers and then, for a step,
+/// the interval and, for a dose, its number.
+#[derive(Debug, Clone, Default)]
+pub struct ValueKernel {
+    /// The numbers the kernel holds between two records.
+    pub carriers: usize,
+    /// The carriers a step or a dose writes, ascending: what those programs return, followed by
+    /// one number that is not zero where the engine reports an error.
+    pub state: Vec<u32>,
+    /// The carrier that holds a step's constant inflow.
+    pub inflow: Option<u32>,
+    /// The step over a positive interval, an arm at a time: each holds the engine's bits where
+    /// its guards do. An arm's early part reads the interval and the carriers nothing writes.
+    pub steps: Vec<StagedProgram>,
+    /// Per [`ValueAction`] that is a dose, what it does to the carriers.
+    pub doses: Vec<(i32, ScalarProgram)>,
+    /// Per endpoint, the prediction a record of it reads.
+    pub read_outs: Vec<ScalarProgram>,
+}
+
+impl ValueKernel {
+    /// The numbers every arm's early part hands on, end to end.
+    pub fn carried(&self) -> usize {
+        self.steps.iter().map(StagedProgram::carried).sum()
+    }
+
+    /// The programs of `template`'s kernel over `endpoints` endpoints.
+    fn of(template: &dyn Stepped, endpoints: usize) -> std::result::Result<Self, String> {
+        let at = template.carriers();
+        let count = at.len();
+        let with = |extra: f64| at.iter().copied().chain([extra]).collect::<Vec<f64>>();
+        let refused = |what: &str| {
+            let what = what.to_owned();
+            move |why: mantra_model::lanes::recorded::RecordingRefusal| {
+                format!("the kernel's {what} does not record: {why}")
+            }
+        };
+        let (mut step, _) = template
+            .record(Recording::Step, &with(0.75), true)
+            .map_err(refused("step"))?;
+        let mut doses = Vec::new();
+        for (action, kind) in [
+            (ValueAction::Central, RecordKind::BolusDose),
+            (ValueAction::Depot, RecordKind::ExtravascularDose),
+        ] {
+            // A kind the kernel has no place for is left out: an item that meets it is the
+            // engine's.
+            if let Ok((program, out)) = template.record(Recording::Dose(kind), &with(3.0), true) {
+                if out[count] == 0.0 {
+                    doses.push((action as i32, program));
+                }
+            }
+        }
+        // Inputs are a recording's first operations, in order.
+        let writes =
+            |program: &ScalarProgram, carrier: usize| program.outputs[carrier] != carrier as u32;
+        let state: Vec<u32> = (0..count)
+            .filter(|&carrier| {
+                writes(&step, carrier) || doses.iter().any(|(_, dose)| writes(dose, carrier))
+            })
+            .map(|carrier| carrier as u32)
+            .collect();
+        let inflow = template.inflow();
+        let returned = |program: &mut ScalarProgram| {
+            program.outputs = state
+                .iter()
+                .map(|&carrier| carrier as usize)
+                .chain([count])
+                .map(|output| program.outputs[output])
+                .collect();
+        };
+        returned(&mut step);
+        doses.iter_mut().for_each(|(_, dose)| returned(dose));
+        let held = |input: usize| {
+            input == count || (!state.contains(&(input as u32)) && Some(input) != inflow)
+        };
+        let read_outs = (0..endpoints)
+            .map(|endpoint| {
+                template
+                    .record(Recording::ReadOut(endpoint as u32), &at, true)
+                    .map(|(program, _)| program)
+                    .map_err(refused("read-out"))
+            })
+            .collect::<std::result::Result<_, _>>()?;
+        Ok(Self {
+            carriers: count,
+            inflow: inflow.map(|inflow| inflow as u32),
+            steps: vec![stage(&step, held)],
+            doses,
+            read_outs,
+            state,
+        })
+    }
+}
+
+/// What a back end runs for every item of a batch, as recorded programs.
+#[derive(Debug, Clone)]
+pub struct ValueProblem {
+    /// Unlike any other problem's of this process: a back end may keep what it made of it.
+    pub identity: u64,
+    pub seed: ValueSeed,
     /// The random effects of an item.
     pub effects: usize,
-    pub depot: bool,
-    /// The step's rates from the individual parameters.
-    pub rates: ScalarProgram,
-    /// The step over a positive interval, from the rates, the interval, the central and depot
-    /// amounts and the inflow, to the two amounts; its early part reads the rates and the
-    /// interval alone.
-    pub step: StagedProgram,
-    /// The prediction, from the step's inputs.
-    pub read_out: ScalarProgram,
+    /// The kernel's programs. Under [`ValueSeed::Given`] they are recorded from the first item
+    /// that has a seed, and a problem is handed to a back end only once they are.
+    pub kernel: ValueKernel,
     /// Each endpoint's law and its terms.
     pub terms: Vec<(GaussianLaw, LawTerms)>,
 }
@@ -93,17 +206,24 @@ fn identity() -> u64 {
 }
 
 impl ValueProblem {
-    /// The rates' count.
-    pub fn rate_count(&self) -> usize {
-        self.rates.outputs.len()
+    /// The fixed leaves of a lane.
+    pub fn fixed(&self) -> usize {
+        match &self.seed {
+            ValueSeed::Recorded(seed) => seed.fixed,
+            ValueSeed::Given => 0,
+        }
     }
 
-    /// The individual parameters' count.
-    pub fn parameter_count(&self) -> usize {
-        if self.depot {
-            3
-        } else {
-            2
+    /// The numbers of a lane: its fixed leaves, then each endpoint's two scales.
+    pub fn lane_width(&self) -> usize {
+        self.fixed() + 2 * self.terms.len()
+    }
+
+    /// The numbers of an item: its random effects, or its carriers.
+    pub fn item_width(&self) -> usize {
+        match &self.seed {
+            ValueSeed::Recorded(_) => self.effects,
+            ValueSeed::Given => self.kernel.carriers,
         }
     }
 }
@@ -207,8 +327,9 @@ pub struct ValueItems<'a> {
     pub inputs: &'a [f64],
     /// Per item, its lane.
     pub lane: &'a [u32],
-    /// Per item in turn, its random effects.
-    pub effects: &'a [f64],
+    /// Per item in turn, its numbers ([`ValueProblem::item_width`] of them): its random effects,
+    /// or its carriers.
+    pub per_item: &'a [f64],
 }
 
 /// How an item ended at the back end.
@@ -239,20 +360,29 @@ pub(crate) fn problem(
     solver: GenericOdeSolverPolicy,
 ) -> std::result::Result<ValueProblem, ValueRefusal> {
     let refused = |why: String| ValueRefusal::Plan(why);
-    let CompiledComponent::OneCompartmentLinear(kernel) = &plan.kernel else {
-        return Err(refused(format!(
+    let no_form = || {
+        refused(format!(
             "`{}` has no batched closed form",
             plan.kernel.kind_name()
-        )));
+        ))
     };
-    ValueProgram::new(plan, solver).map_err(|why| refused(why.to_string()))?;
+    if matches!(plan.kernel, CompiledComponent::GenericOde(_)) {
+        return Err(no_form());
+    }
+    ValueProgram::new(plan, solver).map_err(|why| match why {
+        crate::kernel_program::ProgramRefusal::Kernel(_) => no_form(),
+        why => refused(why.to_string()),
+    })?;
+    if !crate::kernel_program::has_stepped_seed(plan) {
+        return Err(no_form());
+    }
     if !plan.residual_effect_bindings.is_empty() {
         return Err(refused("a residual scale has a random effect".into()));
     }
     if plan.declares_state_values() {
         return Err(refused("the model declares initial amounts".into()));
     }
-    let terms = plan
+    let terms: Vec<(GaussianLaw, LawTerms)> = plan
         .endpoints
         .iter()
         .map(|endpoint| {
@@ -266,34 +396,43 @@ pub(crate) fn problem(
             Ok((law, record_terms(law).map_err(refused)?))
         })
         .collect::<std::result::Result<_, _>>()?;
-    let Some((tape, fixed, random)) = plan.individual_value_leaves() else {
-        return Err(refused(
-            "the individual parameters do not lower to a program".into(),
-        ));
+    let effects = plan.eta_ids.len();
+    // The one-compartment kernel's seed is its rates, which record; its individual parameters
+    // are a back end's to form where they lower to a program.
+    let recorded = match (&plan.kernel, plan.individual_value_leaves()) {
+        (CompiledComponent::OneCompartmentLinear(kernel), Some(leaves)) => {
+            Some((kernel.absorption_rate.is_some(), leaves))
+        }
+        _ => None,
     };
-    let depot = kernel.absorption_rate.is_some();
-    let step = OneCompartmentStep::new(StepOrder::First(0), depot).expect("the value carrier");
-    let recorded = |found: std::result::Result<(ScalarProgram, Vec<f64>), _>| {
-        found.map(|(program, _)| program).map_err(
-            |why: mantra_model::lanes::recorded::RecordingRefusal| refused(why.to_string()),
-        )
+    let Some((depot, (tape, fixed, random))) = recorded else {
+        return Ok(ValueProblem {
+            identity: identity(),
+            seed: ValueSeed::Given,
+            effects,
+            kernel: ValueKernel::default(),
+            terms,
+        });
     };
     let parameters = [2.0, 10.0, 1.5];
     let parameters = &parameters[..if depot { 3 } else { 2 }];
-    let mut at = step.rates(parameters);
-    at.extend([0.75, 12.0, 40.0, 3.0]);
-    let whole = recorded(step.record_all_arms(&at))?;
+    let (carriers, mut at) =
+        OneCompartment::record_seed(depot, parameters).map_err(|why| refused(why.to_string()))?;
+    let amounts = at.len() - 3;
+    at[amounts..].copy_from_slice(&[12.0, 40.0, 3.0]);
+    let kernel = ValueKernel::of(&OneCompartment { depot, at }, terms.len()).map_err(refused)?;
     Ok(ValueProblem {
         identity: identity(),
-        tape,
-        individual: Vec::new(),
-        fixed,
-        random,
-        effects: plan.eta_ids.len(),
-        depot,
-        rates: recorded(step.record_rates(parameters))?,
-        step: stage(&whole, |input| input < step.interval_inputs()),
-        read_out: recorded(step.record_read_out(&at))?,
+        seed: ValueSeed::Recorded(RecordedSeed {
+            tape,
+            individual: Vec::new(),
+            fixed,
+            random,
+            parameters: parameters.len(),
+            carriers,
+        }),
+        effects,
+        kernel,
         terms,
     })
 }
@@ -321,17 +460,11 @@ fn steps(
         .map_err(|why| ValueRefusal::Subject(why.to_string()))?;
     let mut rows = program.rows().iter();
     let columns = program.columns();
-    // The kernel's own dosing keeps the inflow: it is the records' numbers alone.
-    type Value = FirstOrderFixed<0>;
-    let constant = |value: f64| <Value as JetAlgebra>::constant(value, 0);
-    let rates = OneCompartmentRates::new((constant(1.0), constant(1.0), None));
-    let mut doses = OneCompartmentLanes {
-        rates: &rates,
-        amounts: Amounts {
-            central: constant(0.0),
-            gut: constant(0.0),
-            infusion_rate: constant(0.0),
-        },
+    // The constant rate into the central compartment is the records' numbers alone, kept here
+    // as every kernel's own dosing keeps it.
+    let mut inflow = crate::kernel_program::stepped::Value {
+        value: 0.0,
+        derivatives: [],
     };
     let mut time = 0.0;
     let mut out = Vec::with_capacity(columns.step_order.len());
@@ -349,7 +482,7 @@ fn steps(
         }
         let mut step = ValueStep {
             interval,
-            inflow: doses.amounts.infusion_rate.value,
+            inflow: inflow.value,
             number: columns.value[record],
             action: ValueAction::Nothing as i32,
             endpoint: 0,
@@ -359,7 +492,7 @@ fn steps(
             RecordKind::BolusDose => step.action = ValueAction::Central as i32,
             RecordKind::ExtravascularDose => step.action = ValueAction::Depot as i32,
             RecordKind::InfusionStart | RecordKind::InfusionStop => {
-                if doses.dose(kind, true, step.number) {
+                if crate::kernel_steps::constant_rate(kind, &mut inflow, step.number) {
                     return Err(faulted());
                 }
             }
@@ -386,6 +519,10 @@ fn steps(
                     (PredictionRecordState::Observed, None) => return Err(faulted()),
                 }
             }
+            // A constant rate into a depot is a share of the dose, which is a parameter's.
+            RecordKind::ExtravascularInfusionStart | RecordKind::ExtravascularInfusionStop => {
+                return Err(refused("a constant-rate extravascular dose"));
+            }
             _ => return Err(faulted()),
         }
         if step.interval != 0.0 || step.action != ValueAction::Nothing as i32 {
@@ -403,6 +540,8 @@ const MAX_ARMS: usize = 16;
 pub struct ValueBatch {
     backend: Arc<dyn ValueBatchBackend>,
     solver: GenericOdeSolverPolicy,
+    /// The plan's kernel: a plan of another is not this batch's.
+    kernel: CompiledComponent,
     problem: Mutex<Arc<ValueProblem>>,
 }
 
@@ -415,6 +554,7 @@ impl ValueBatch {
         Ok(Self {
             backend,
             solver,
+            kernel: plan.kernel.clone(),
             problem: Mutex::new(Arc::new(problem(plan, solver)?)),
         })
     }
@@ -440,9 +580,9 @@ impl ValueBatch {
     /// Whether `plan` is one of this batch's: its lanes are then read by [`Self::lanes`].
     pub(crate) fn is_of(&self, plan: &ExecutableModelPlan) -> bool {
         let problem = self.problem.lock().expect("the batch's problem").clone();
-        let depot = matches!(&plan.kernel,
-            CompiledComponent::OneCompartmentLinear(kernel) if kernel.absorption_rate.is_some() == problem.depot);
-        depot && plan.eta_ids.len() == problem.effects && lane_inputs(&problem, plan).is_some()
+        plan.kernel == self.kernel
+            && plan.eta_ids.len() == problem.effects
+            && lane_inputs(&problem, plan).is_some()
     }
 
     /// The random effects of an item.
@@ -525,21 +665,72 @@ impl ValueBatch {
                 .as_ref()
                 .expect("a placed lane")
         };
-        let stride = problem.fixed + 2 * problem.terms.len();
-        let leaves = |problem: &ValueProblem, item: usize| -> Vec<f64> {
+        let stride = problem.lane_width();
+        // The leaves a recorded seed's individual parameters read at `item`.
+        let leaves = |seed: &RecordedSeed, item: usize| -> Vec<f64> {
             let at = place(item) as usize * stride;
-            let random = problem.random.iter().map(|&effect| of_item(item)[effect]);
-            inputs[at..at + problem.fixed]
+            let random = seed.random.iter().map(|&effect| of_item(item)[effect]);
+            inputs[at..at + seed.fixed]
                 .iter()
                 .copied()
                 .chain(random)
                 .collect()
         };
-        if let (Some(&item), true) = (pending.first(), problem.individual.is_empty()) {
-            let at = leaves(&problem, item);
-            record_path(lanes[items[item] as usize].plan, &mut problem, &at);
+        let plan_of = |item: usize| lanes[items[item] as usize].plan;
+        // Under a given seed, each pending item's carriers as the engine's value pass seeds it.
+        let mut given: Vec<Vec<f64>> = Vec::new();
+        match &problem.seed {
+            ValueSeed::Recorded(seed) => {
+                if let (Some(&item), true) = (pending.first(), seed.individual.is_empty()) {
+                    let at = leaves(seed, item);
+                    record_path(plan_of(item), &mut problem, &at);
+                }
+            }
+            ValueSeed::Given => {
+                let seed = |item: usize| {
+                    let lane = &lanes[items[item] as usize];
+                    crate::kernel_program::stepped_seed(lane.plan, lane.subject, of_item(item))
+                };
+                let seeded = mantra_exec::map(mantra_exec::Axis::Point, &pending, |&item| {
+                    seed(item).map(|seed| seed.carriers())
+                });
+                if problem.kernel.steps.is_empty() {
+                    let first = pending.iter().zip(&seeded).find(|(_, seed)| seed.is_some());
+                    if let Some(template) = first.and_then(|(&item, _)| seed(item)) {
+                        match ValueKernel::of(template.as_ref(), problem.terms.len()) {
+                            Ok(kernel) => {
+                                let problem = Arc::make_mut(&mut problem);
+                                problem.kernel = kernel;
+                                problem.identity = identity();
+                            }
+                            Err(why) => {
+                                for &item in &pending {
+                                    ends[item] = Err(why.clone().into());
+                                }
+                                pending.clear();
+                            }
+                        }
+                    }
+                }
+                let carriers = problem.kernel.carriers;
+                let mut kept = Vec::new();
+                for (&item, seed) in pending.iter().zip(seeded) {
+                    match seed {
+                        Some(seed)
+                            if !problem.kernel.steps.is_empty() && seed.len() == carriers =>
+                        {
+                            kept.push(item);
+                            given.push(seed);
+                        }
+                        Some(_) => ends[item] = Err("the kernel is of another shape there".into()),
+                        None => ends[item] = Err("the kernel has no seed there".into()),
+                    }
+                }
+                pending = kept;
+            }
         }
         let prepared = lap();
+        let mut first = true;
         while !pending.is_empty() {
             let lane: Vec<u32> = pending.iter().map(|&item| place(item)).collect();
             let kept: Vec<f64>;
@@ -547,13 +738,18 @@ impl ValueBatch {
                 ranges,
                 inputs,
                 lane: &lane,
-                effects: if pending.len() == items.len() {
+                per_item: if matches!(problem.seed, ValueSeed::Given) {
+                    assert!(first, "a given seed is asked for once");
+                    kept = given.concat();
+                    &kept
+                } else if pending.len() == items.len() {
                     effects
                 } else {
                     kept = pending.iter().flat_map(|&i| of_item(i)).copied().collect();
                     &kept
                 },
             };
+            first = false;
             let found = self.backend.evaluate(&problem, tables, &request);
             let found = found.and_then(|found| {
                 if found.len() == pending.len() {
@@ -571,7 +767,10 @@ impl ValueBatch {
                     break;
                 }
             };
-            let known = problem.individual.len();
+            let known = match &problem.seed {
+                ValueSeed::Recorded(seed) => seed.individual.len(),
+                ValueSeed::Given => 0,
+            };
             let mut again = Vec::new();
             for (&item, end) in pending.iter().zip(found) {
                 ends[item] = match end {
@@ -580,13 +779,15 @@ impl ValueBatch {
                         Err("the term is not a finite number there".into())
                     }
                     ValueEnd::NoArm => {
-                        let at = leaves(&problem, item);
-                        if problem.individual[known..]
-                            .iter()
-                            .any(|path| answers(path, &at))
-                            || record_path(lanes[items[item] as usize].plan, &mut problem, &at)
-                        {
-                            again.push(item);
+                        if let ValueSeed::Recorded(seed) = &problem.seed {
+                            let at = leaves(seed, item);
+                            if seed.individual[known..]
+                                .iter()
+                                .any(|path| answers(path, &at))
+                                || record_path(plan_of(item), &mut problem, &at)
+                            {
+                                again.push(item);
+                            }
                         }
                         Err("no recorded path of the individual parameters".into())
                     }
@@ -643,12 +844,18 @@ impl ValueBatch {
 
 /// A lane's fixed leaves and each endpoint's scales; `None` for a plan of another program.
 fn lane_inputs(problem: &ValueProblem, plan: &ExecutableModelPlan) -> Option<Vec<f64>> {
-    if plan.individual_value_leaves()?.0 != problem.tape
-        || plan.endpoints.len() != problem.terms.len()
-    {
+    if plan.endpoints.len() != problem.terms.len() {
         return None;
     }
-    let mut out = plan.individual_value_fixed_leaves()?;
+    let mut out = match &problem.seed {
+        ValueSeed::Recorded(seed) => {
+            if plan.individual_value_leaves()?.0 != seed.tape {
+                return None;
+            }
+            plan.individual_value_fixed_leaves()?
+        }
+        ValueSeed::Given => Vec::new(),
+    };
     for (endpoint, (law, _)) in plan.endpoints.iter().zip(&problem.terms) {
         let (found, scales) = GaussianLaw::of(&endpoint.residual)?;
         if found != *law {
@@ -671,12 +878,17 @@ fn record_path(
     problem: &mut Arc<ValueProblem>,
     inputs: &[f64],
 ) -> bool {
-    let (fixed, random) = inputs.split_at(problem.fixed);
+    let ValueSeed::Recorded(seed) = &problem.seed else {
+        return false;
+    };
+    let (fixed, random) = inputs.split_at(seed.fixed);
     match plan.record_individual_values(fixed, random) {
         // A recording that does not answer where it was made would be asked for forever.
-        Ok((path, _)) if problem.individual.len() < MAX_ARMS && answers(&path, inputs) => {
+        Ok((path, _)) if seed.individual.len() < MAX_ARMS && answers(&path, inputs) => {
             let problem = Arc::make_mut(problem);
-            problem.individual.push(path);
+            if let ValueSeed::Recorded(seed) = &mut problem.seed {
+                seed.individual.push(path);
+            }
             problem.identity = identity();
             true
         }

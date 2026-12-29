@@ -58,8 +58,8 @@ impl DeviceValues {
              int lane = lanes[at];\n\
              ends[at] = value_item(steps, ranges[2 * lane], ranges[2 * lane + 1], \
              inputs + (long long)lane * {}, effects + (long long)at * {}, values + at);\n}}\n",
-            problem.fixed + 2 * problem.terms.len(),
-            problem.effects,
+            problem.lane_width(),
+            problem.item_width(),
         ));
         let mut kernels = self.kernels.lock().expect("the kernels");
         if let Some(kernel) = kernels.get(&source) {
@@ -128,7 +128,7 @@ impl DeviceValues {
             .collect();
         let lanes: Vec<i32> = items.lane.iter().map(|&lane| lane as i32).collect();
         let (ranges, lanes) = (device.up(&ranges)?, device.up(&lanes)?);
-        let (inputs, effects) = (device.up(items.inputs)?, device.up(items.effects)?);
+        let (inputs, effects) = (device.up(items.inputs)?, device.up(items.per_item)?);
         let mut values = device.zeros::<f64>(count)?;
         let mut ends = device.zeros::<i32>(count)?;
         let length = |item: usize| {

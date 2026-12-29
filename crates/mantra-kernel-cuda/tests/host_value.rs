@@ -72,3 +72,72 @@ fn a_whole_item_in_the_generated_source_gives_the_engine_s_bits() {
     hold("lognormal", false);
     hold("two endpoints", false);
 }
+
+/// A model and events of the repository, compiled, with its first six subjects.
+fn example(
+    name: &str,
+) -> (
+    mantra_model::ExecutableModelPlan,
+    Vec<mantra_data::SubjectEvents>,
+) {
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/models")
+        .join(name);
+    let read = |file: &str| std::fs::read(directory.join(file)).unwrap();
+    let plan = mantra_model::load_model_package(&read("model.json"))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let events = mantra_data::load_event_document(&read("events.json"))
+        .unwrap()
+        .document;
+    let events = mantra_data::compile_event_document(&events).unwrap();
+    let plan = mantra_engine::covariates::bind_series_backed_covariates(plan, &events.declarations);
+    (plan.unwrap(), events.subjects.into_iter().take(6).collect())
+}
+
+/// The kernels the engine seeds an item of, in the generated source: a mammillary model's modes
+/// (with a depot, and under an infusion) and Michaelis-Menten elimination's Lambert W, each the
+/// engine's own step as recorded.
+#[test]
+fn a_whole_item_of_every_stepped_kernel_gives_the_engine_s_bits() {
+    for name in [
+        "two-compartment-iv",
+        "two-compartment-oral",
+        "three-compartment-iv-infusion",
+        "michaelis-menten-elimination",
+    ] {
+        let name: &'static str = name;
+        let ((plan, subjects), solver) = (example(name), Default::default());
+        let bound: Vec<_> = subjects
+            .iter()
+            .map(|subject| {
+                mantra_engine::covariates::bind_subject_covariates(&plan, subject)
+                    .unwrap()
+                    .unwrap_or_else(|| plan.clone())
+            })
+            .collect();
+        let batch = ValueBatch::new(Arc::new(HostValues(name)), &plan, solver).unwrap();
+        let pairs: Vec<_> = bound.iter().zip(&subjects).collect();
+        let tables = batch.tables(&pairs);
+        let lane = |(table, &(plan, subject)): (usize, &(_, _))| ValueLane {
+            plan,
+            subject,
+            table,
+        };
+        let lanes = batch.lanes(&tables, pairs.iter().enumerate().map(lane).collect());
+        let count = subjects.len() as u32;
+        let items: Vec<u32> = (0..120).map(|item| item % count).collect();
+        let width = plan.eta_ids.len();
+        let effects = effects(items.len(), width, 37);
+        let (found, report) = batch.evaluate(&lanes, &items, &effects);
+        assert_eq!(report.solved, items.len(), "{name}: {report:?}");
+        for (item, found) in found.into_iter().enumerate() {
+            let (plan, subject) = pairs[items[item] as usize];
+            let eta = &effects[width * item..width * (item + 1)];
+            let engine = mantra_engine::observation_nll_at_eta(plan, subject, eta, solver).unwrap();
+            assert_eq!(found.unwrap().to_bits(), engine.to_bits(), "{name} {item}");
+        }
+    }
+}

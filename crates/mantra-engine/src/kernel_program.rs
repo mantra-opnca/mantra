@@ -28,6 +28,7 @@ pub mod higher_order_tapes;
 mod model_event_gates;
 pub mod staging;
 pub mod step_program;
+pub(crate) mod stepped;
 pub mod tape_program;
 
 use std::collections::BTreeMap;
@@ -1208,6 +1209,71 @@ impl<'a> ValueProgram<'a> {
             )
             .then_some(())
     }
+}
+
+/// What a value pass ([`ValueProgram::predictions`]) seeds `model`'s kernel with for `subject` at
+/// `eta`, as the stepped kernel a whole-item batch starts an item from and records (issue #480):
+/// the same values, the same amounts and the same seeding function. `None` where that pass does
+/// not complete, which the per-subject function computes or reports as its error, and for a
+/// kernel seeded from the plan's leaves.
+pub(crate) fn stepped_seed(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Option<Box<dyn stepped::Stepped>> {
+    use stepped::{Seeded, Value};
+    let kernel = Kernel::of(model).ok()?;
+    if kernel.takes_leaves() || dose_events::styles::value_style(model, eta).is_some() {
+        return None;
+    }
+    let lower = <Value as FirstOrderCarrier>::lower;
+    let initial = initial_state::value_style(model, subject, eta).ok()?;
+    let values: Vec<Value> = match model.value_kernel_values::<Value>(eta).ok()? {
+        Some(slots) => slots,
+        None => {
+            let values = kernel.values(model, eta, false).ok()?;
+            if values
+                .iter()
+                .any(|value| mantra_model::DualNumber::dimension(value) != 0)
+            {
+                return None;
+            }
+            values.iter().map(lower).collect()
+        }
+    };
+    let amounts: Vec<Option<Value>> = initial
+        .at_start()
+        .iter()
+        .map(|amount| amount.as_ref().map(lower))
+        .collect();
+    Some(match kernel {
+        Kernel::OneCompartment => {
+            let mut values = values.into_iter();
+            let (clearance, volume) = (values.next()?, values.next()?);
+            let seeds = LaneSeeds::new((clearance, volume, values.next()), &amounts);
+            Box::new(stepped::OneCompartment::seeded(
+                (seeds.clearance, seeds.volume, seeds.absorption_rate),
+                [seeds.central, seeds.gut],
+            ))
+        }
+        Kernel::Mammillary => {
+            let CompiledComponent::MammillaryLinear(compiled) = &model.kernel else {
+                return None;
+            };
+            let seed = crate::mammillary::lane_seed(values, compiled, &amounts)?;
+            Box::new(Seeded::new(seed, |seed| Some(&seed.infusion_rate)))
+        }
+        Kernel::MichaelisMenten | Kernel::ZeroOrderElimination => {
+            let seed = crate::bolus_only_lanes::lane_seed(model, values, &amounts)?;
+            Box::new(Seeded::new(seed, |_| None))
+        }
+        Kernel::MatrixExponential => return None,
+    })
+}
+
+/// Whether [`stepped_seed`] has a seed for a plan of `model`'s kernel.
+pub(crate) fn has_stepped_seed(model: &ExecutableModelPlan) -> bool {
+    Kernel::of(model).is_ok_and(|kernel| !kernel.takes_leaves())
 }
 
 /// One subject's observation term at many latent vectors under one plan: what a method that

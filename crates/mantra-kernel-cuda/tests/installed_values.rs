@@ -144,6 +144,37 @@ fn an_importance_sampling_evaluation_of_a_closed_form_is_the_same_bytes() {
     }
 }
 
+/// The kernels the engine seeds an item of (issue #480): a mammillary model by its modes, with
+/// and without a depot and under an infusion, and Michaelis-Menten elimination. Every draw is
+/// the back end's as above.
+#[test]
+fn an_importance_sampling_evaluation_of_every_stepped_kernel_is_the_same_bytes() {
+    let config = FitConfig {
+        population_objective: PopulationObjective::ImportanceSamplingContinuous,
+        importance_sampling: Some(evaluation()),
+        ..Default::default()
+    };
+    for (name, example_name) in [
+        ("values-two-compartment", "two-compartment-iv"),
+        ("values-two-compartment-oral", "two-compartment-oral"),
+        ("values-three-compartment", "three-compartment-iv-infusion"),
+        ("values-michaelis-menten", "michaelis-menten-elimination"),
+    ] {
+        let report = stage(
+            name,
+            example_name,
+            6,
+            OptimizerKind::ImportanceSampling,
+            &config,
+        );
+        assert_eq!(
+            (report.solved, report.checked, report.engine.len()),
+            (6 * 60, 6, 0),
+            "{name}: {report:?}"
+        );
+    }
+}
+
 #[test]
 fn an_importance_em_fit_of_a_closed_form_is_the_same_bytes() {
     let config = FitConfig {
@@ -388,7 +419,7 @@ fn a_closed_form_with_no_batched_form_is_refused_by_name() {
         importance_sampling: Some(evaluation()),
         ..Default::default()
     };
-    let (plan, population) = example("two-compartment-iv", 3);
+    let (plan, population) = example("transit-absorption", 3);
     let policy = RuntimePolicy::default();
     let optimizer = OptimizerKind::ImportanceSampling;
     let refused = installed("values-refused").run(|| {
