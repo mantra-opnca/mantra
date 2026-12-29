@@ -771,16 +771,17 @@ fn lex(text: &str) -> Result<Vec<Token>, TextError> {
                         break;
                     }
                     Some(b'\\') => {
-                        let next = *bytes.get(i + 1).ok_or(TextError {
+                        let next = text[i + 1..].chars().next().ok_or(TextError {
                             column: i + 1,
                             message: "unterminated escape".into(),
                         })?;
-                        s.push(next as char);
-                        i += 2;
+                        s.push(next);
+                        i += 1 + next.len_utf8();
                     }
-                    Some(&b) => {
-                        s.push(b as char);
-                        i += 1;
+                    Some(_) => {
+                        let next = text[i..].chars().next().expect("a character starts here");
+                        s.push(next);
+                        i += next.len_utf8();
                     }
                 }
             }
@@ -795,6 +796,7 @@ fn lex(text: &str) -> Result<Vec<Token>, TextError> {
             });
             i += 1;
         } else {
+            let c = text[start..].chars().next().unwrap_or(c);
             return Err(TextError {
                 column: start + 1,
                 message: format!("unexpected character `{c}`"),

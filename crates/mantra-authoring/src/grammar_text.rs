@@ -97,6 +97,209 @@ fn word_of_definition(name: &str) -> &'static str {
     }
 }
 
+// ---- one field at a time ------------------------------------------------------------------------
+
+/// What a field of a declaration holds, for a front end that writes a declaration as rows, one per
+/// field (issue #503).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldShape {
+    /// Expression text.
+    Expression,
+    /// A unit symbol.
+    Unit,
+    /// A list of names or words.
+    Names,
+    /// A list of records, tagged variants, expressions or lists.
+    Items,
+    /// Anything else the text form writes.
+    Value,
+}
+
+/// One field of a declaration as the grammar's schema gives it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Field {
+    pub name: String,
+    pub required: bool,
+    pub shape: FieldShape,
+    /// The words the field takes alone: an enumeration's, and every variant with no field it needs.
+    pub words: Vec<String>,
+    /// The variants that hold one id and nothing else (`output {id}`, `individual {id}`).
+    pub id_variants: Vec<String>,
+}
+
+/// The tags of the variants of the grammar definition `name`, in the grammar's order; none for a
+/// definition that is no tagged union.
+pub fn variants(name: &str) -> Vec<String> {
+    alternatives(definition(name))
+        .into_iter()
+        .flatten()
+        .filter_map(|alternative| internal_tag(resolve(alternative)))
+        .map(str::to_string)
+        .collect()
+}
+
+/// The object schema of `name`, or of its variant `variant` where it is a tagged union.
+fn object_schema(name: &str, variant: Option<&str>) -> Option<&'static Value> {
+    let schema = definition(name);
+    match variant {
+        None => Some(schema),
+        Some(variant) => alternatives(schema)?
+            .iter()
+            .map(resolve)
+            .find(|alternative| internal_tag(alternative) == Some(variant)),
+    }
+}
+
+fn field_schema(name: &str, variant: Option<&str>, field: &str) -> Option<&'static Value> {
+    object_schema(name, variant)?.get("properties")?.get(field)
+}
+
+/// Whether a variant is its tag and one id.
+fn id_variant(schema: &Value) -> Option<&str> {
+    let holds_one_id = |object: &Value, others: usize| {
+        object
+            .get("properties")
+            .and_then(Value::as_object)
+            .is_some_and(|p| p.len() == 1 + others && p.contains_key("id"))
+    };
+    if let Some((tag, content)) = external_tag(schema) {
+        return holds_one_id(resolve(content), 0).then_some(tag);
+    }
+    let (_, word) = internal_tag_field(schema)?;
+    holds_one_id(schema, 1).then_some(word)
+}
+
+/// The fields of `name` (of its variant `variant` where it is a tagged union), the tag left out;
+/// none where the grammar has no such variant.
+pub fn fields(name: &str, variant: Option<&str>) -> Option<Vec<Field>> {
+    let object = object_schema(name, variant)?;
+    let tag = variant
+        .and_then(|_| internal_tag_field(object))
+        .map(|(f, _)| f);
+    let required = required(object);
+    let properties = object.get("properties")?.as_object()?;
+    Some(
+        properties
+            .iter()
+            .filter(|(field, _)| Some(field.as_str()) != tag)
+            .map(|(field, schema)| {
+                let schema = without_null(schema);
+                let resolved = resolve(schema);
+                let mut accepted: Vec<String> = Vec::new();
+                let mut id_variants = Vec::new();
+                if let Some(alternatives) = alternatives(resolved) {
+                    for alternative in alternatives.iter().map(resolve) {
+                        accepted.extend(words(alternative).into_iter().map(str::to_string));
+                        if let Some((tag, word)) = internal_tag_field(alternative) {
+                            if crate::grammar_text::required(alternative)
+                                .iter()
+                                .all(|field| *field == tag)
+                            {
+                                accepted.push(word.to_string());
+                            }
+                        }
+                        id_variants.extend(id_variant(alternative).map(str::to_string));
+                    }
+                } else {
+                    accepted.extend(words(resolved).into_iter().map(str::to_string));
+                }
+                let shape = if is_expression(schema) {
+                    FieldShape::Expression
+                } else if schema.get("$ref").and_then(Value::as_str) == Some("#/$defs/Unit") {
+                    FieldShape::Unit
+                } else if types(resolved).contains(&"array") {
+                    let items = &resolved["items"];
+                    let plain = !is_expression(items)
+                        && alternatives(resolve(items)).is_none()
+                        && types(resolve(items)) == ["string"];
+                    if plain {
+                        FieldShape::Names
+                    } else if types(resolve(items))
+                        .iter()
+                        .any(|t| matches!(*t, "number" | "integer"))
+                    {
+                        FieldShape::Value
+                    } else {
+                        FieldShape::Items
+                    }
+                } else {
+                    FieldShape::Value
+                };
+                Field {
+                    name: field.clone(),
+                    required: required.contains(&field.as_str()),
+                    shape,
+                    words: accepted,
+                    id_variants,
+                }
+            })
+            .collect(),
+    )
+}
+
+fn no_field(name: &str, field: &str) -> TextError {
+    TextError {
+        column: 1,
+        message: format!("a {} has no field `{field}`", word_of_definition(name)),
+    }
+}
+
+/// Reads `text` as the value of one field of `name` (of its variant `variant`).
+pub fn parse_field(
+    name: &str,
+    variant: Option<&str>,
+    field: &str,
+    text: &str,
+    declarations: &Declarations,
+) -> Result<Value, TextError> {
+    let schema = field_schema(name, variant, field).ok_or_else(|| no_field(name, field))?;
+    Reader { declarations }.value(&Span::new(text, 0), schema)
+}
+
+/// Reads `text` as one item of a list field.
+pub fn parse_item(
+    name: &str,
+    variant: Option<&str>,
+    field: &str,
+    text: &str,
+    declarations: &Declarations,
+) -> Result<Value, TextError> {
+    let schema = field_schema(name, variant, field).ok_or_else(|| no_field(name, field))?;
+    let items = &resolve(without_null(schema))["items"];
+    Reader { declarations }.value(&Span::new(text, 0), items)
+}
+
+/// Writes the value of one field in the text [`parse_field`] reads back.
+pub fn print_field(
+    name: &str,
+    variant: Option<&str>,
+    field: &str,
+    value: &Value,
+    declarations: &Declarations,
+) -> String {
+    let mut out = String::new();
+    if let Some(schema) = field_schema(name, variant, field) {
+        Writer { declarations }.value(value, schema, &mut out);
+    }
+    out
+}
+
+/// Writes one item of a list field in the text [`parse_item`] reads back.
+pub fn print_item(
+    name: &str,
+    variant: Option<&str>,
+    field: &str,
+    value: &Value,
+    declarations: &Declarations,
+) -> String {
+    let mut out = String::new();
+    if let Some(schema) = field_schema(name, variant, field) {
+        let items = &resolve(without_null(schema))["items"];
+        Writer { declarations }.value(value, items, &mut out);
+    }
+    out
+}
+
 // ---- schema shapes ------------------------------------------------------------------------------
 
 /// The schema a `$ref` names, followed to its definition.
@@ -125,6 +328,12 @@ fn without_null(schema: &Value) -> &Value {
         }
     }
     schema
+}
+
+/// Whether a schema takes `null`: an empty value there is a declaration and an absent one is not
+/// (`iv: {}` accepts intravenous doses).
+fn is_nullable(schema: &Value) -> bool {
+    !std::ptr::eq(without_null(schema), schema) || types(schema).contains(&"null")
 }
 
 /// The alternatives of a union, or none for a schema that is not one.
@@ -831,6 +1040,7 @@ impl Writer<'_> {
                 let omitted = value.is_null()
                     || default == Some(value)
                     || (default.is_none()
+                        && !is_nullable(field_schema)
                         && (value.as_array().is_some_and(Vec::is_empty)
                             || value.as_object().is_some_and(Map::is_empty)));
                 if omitted {
