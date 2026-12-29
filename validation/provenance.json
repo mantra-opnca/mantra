@@ -876,6 +876,12 @@
    "recipe": "directional-sensitivity-spike",
    "working_tree_dirty": false
   },
+  "validation/discrete_geometry/reports/study.json": {
+   "finished": "2026-12-29T06:02:54Z",
+   "head": "32d0b90f88e8606fb6ee34dd9817240c2604eafb",
+   "recipe": "discrete-geometry",
+   "working_tree_dirty": false
+  },
   "validation/execution/reports/execution_carrier_width.json": {
    "finished": "2026-10-17T13:31:02Z",
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",

@@ -10,6 +10,7 @@ Fails when a criterion the report recorded no longer holds.
 import argparse
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -92,6 +93,7 @@ def blocks(report):
     for c in cells.values():
         for kind, f in (("Laplace", c["fits"]["laplace"]), ("quadrature", c["fits"]["quadrature"])):
             for line, count in f["observed"]["fit_diagnostics"].items():
+                line = re.sub(r"in \d+ of \d+ metric assemblies", "in some metric assemblies", line)
                 why[kind, line] = why.get((kind, line), 0) + count
     if why:
         out["fits"] += "\n\n" + table(["fits under", "diagnostic that unqualifies the report", "data sets"],
