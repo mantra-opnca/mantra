@@ -18,6 +18,8 @@ use crate::ode_batch::{
 use crate::PredictionRecordState;
 use mantra_model::{SweepOp, SweepProgram};
 
+pub mod effects;
+
 /// What an endpoint's records read.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SweepReadout {
