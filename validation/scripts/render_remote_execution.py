@@ -25,10 +25,13 @@ def main():
         faults = runs
     else:
         report = json.loads(path.read_text())
+        # A cached image has no build time worth stating, so a report that names its engine says that.
+        engine = report.get("engine")
+        site = (f"the site a `{engine['platform']}` container on {engine['on']}" if engine
+                else f"the site's image built in {report['build_seconds']:.0f} s")
         stamp = (
             f"Revision `{(report.get('head') or 'unknown')[:12]}`"
-            f"{' (working tree dirty)' if report.get('working_tree_dirty') else ''}; the site's image "
-            f"built in {report['build_seconds']:.0f} s. Rendered from "
+            f"{' (working tree dirty)' if report.get('working_tree_dirty') else ''}; {site}. Rendered from "
             "[`reports/remote_slurm.json`](reports/remote_slurm.json) by "
             "`validation/scripts/render_remote_execution.py`.\n\n"
         )

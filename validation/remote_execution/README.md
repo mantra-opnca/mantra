@@ -25,7 +25,8 @@ Two layers of evidence:
   hold the templates and the Lua sandbox: no `io`, `os`, `require`, `load` or `dofile`, an
   instruction budget and a memory limit. `crates/mantra-tui/tests/remote.rs` runs the same
   lifecycle from the workspace.
-- **On demand** (`just on-demand remote-slurm`, needs Docker): a container with Slurm (one node,
+- **On demand** (`just on-demand remote-slurm`, needs Docker here, or on another machine under
+  `DOCKER_HOST=ssh://NAME`): a container with Slurm (one node,
   munge) and sshd. The site's `mantra` is built inside it from `git archive` of the committed
   revision. One fit runs through `mantra job submit --profile`, `job sync` and `job retrieve`
   under four profiles:
