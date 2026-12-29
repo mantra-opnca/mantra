@@ -5,12 +5,15 @@
 //! changes nothing.
 
 use crate::diagnostic::Range;
-use crate::syntax::{is_keyword_row, read, unit_end, Document, HeadingLine, Item, Row};
+use crate::syntax::{
+    group_text, is_group_row, is_keyword_row, read, unit_end, Document, HeadingLine, Item, Row,
+};
 use crate::vocabulary::{normal, Heading};
 
 const WIDTH: usize = 88;
 const INDENT: &str = "    ";
-const CONTINUED: &str = "        ";
+/// The rows under a sub-heading.
+const GROUPED: &str = "        ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Formatted {
@@ -42,6 +45,27 @@ struct Token<'s> {
     spaced: bool,
 }
 
+/// Words a value follows, so a minus after one is a sign.
+const SIGNED: &[&str] = &[
+    "between",
+    "and",
+    "than",
+    "at",
+    "by",
+    "from",
+    "to",
+    "after",
+    "before",
+    "above",
+    "below",
+    "or",
+    "reference",
+    "center",
+    "scale",
+    "offset",
+    "value",
+];
+
 fn tokens(text: &str) -> Vec<Token<'_>> {
     let mut out: Vec<Token> = Vec::new();
     let mut i = 0;
@@ -54,17 +78,17 @@ fn tokens(text: &str) -> Vec<Token<'_>> {
         }
         // `between -1 and 1`: a minus after a domain's word is a sign.
         let after_operand = out.last().is_some_and(|t| {
-            matches!(t.kind, Kind::Operand | Kind::Close | Kind::Unit)
-                && !matches!(t.text, "between" | "and" | "than")
+            matches!(t.kind, Kind::Operand | Kind::Close | Kind::Unit) && !SIGNED.contains(&t.text)
         });
         let word = |c: char| c.is_alphanumeric() || c == '_' || c == '.';
-        let unit = (c == '[' && after_operand)
-            .then(|| unit_end(text, i))
-            .flatten();
+        // `unit = [mg/L]` inside a record is a unit too; a list of one word is laid out alike.
+        let unit = (c == '[').then(|| unit_end(text, i)).flatten();
         let (end, kind) = if let Some(end) = unit {
             (end, Kind::Unit)
         } else if c == '"' {
             (string_end(text, i), Kind::Operand)
+        } else if ["->", ">="].iter().any(|two| text[i..].starts_with(two)) {
+            (i + 2, Kind::Operator)
         } else if c.is_ascii_digit() || c == '.' {
             (number_end(text, i), Kind::Operand)
         } else if word(c) {
@@ -76,7 +100,7 @@ fn tokens(text: &str) -> Vec<Token<'_>> {
                 ')' | ']' | '}' => Kind::Close,
                 ',' => Kind::Comma,
                 '-' | '+' if !after_operand => Kind::Sign,
-                '+' | '-' | '*' | '/' | '^' | '=' => Kind::Operator,
+                '+' | '-' | '*' | '/' | '^' | '=' | '>' => Kind::Operator,
                 _ => Kind::Other,
             };
             (i + c.len_utf8(), kind)
@@ -172,7 +196,8 @@ fn width(text: &str) -> usize {
 
 /// The value over as many lines as it needs, `used` columns being taken on the first. A line
 /// breaks after a comma or, with `operators`, an operator, at the shallowest place it can.
-fn wrapped(tokens: &[Token], used: usize, operators: bool) -> String {
+fn wrapped(tokens: &[Token], indent: &str, used: usize, operators: bool) -> String {
+    let continued = format!("{indent}{INDENT}");
     let mut lines: Vec<String> = Vec::new();
     let mut start = 0;
     while start < tokens.len() {
@@ -180,7 +205,7 @@ fn wrapped(tokens: &[Token], used: usize, operators: bool) -> String {
             - if lines.is_empty() {
                 used.min(WIDTH)
             } else {
-                CONTINUED.len()
+                continued.len()
             };
         if width(&joined(&tokens[start..])) <= room {
             lines.push(joined(&tokens[start..]));
@@ -210,7 +235,7 @@ fn wrapped(tokens: &[Token], used: usize, operators: bool) -> String {
         lines.push(joined(&tokens[start..=end]));
         start = end + 1;
     }
-    lines.join(&format!("\n{CONTINUED}"))
+    lines.join(&format!("\n{continued}"))
 }
 
 /// Whether the laid-out row reads back as one finished row with the same words.
@@ -231,8 +256,8 @@ fn reads_back(laid: &str, tokens_of: &str) -> bool {
 }
 
 /// A row's key, `=` and value laid out, the key padded to `pad`.
-fn laid_out(key: &str, value: &str, pad: usize) -> String {
-    let head = format!("{INDENT}{key:pad$} = ");
+fn laid_out(indent: &str, key: &str, value: &str, pad: usize) -> String {
+    let head = format!("{indent}{key:pad$} = ");
     // A unit row holds a UCUM code: `mg/L` is one word and no division.
     if normal(key) == "unit" && pad == 0 {
         return head + &collapsed(value);
@@ -245,7 +270,7 @@ fn laid_out(key: &str, value: &str, pad: usize) -> String {
     let all = format!("{key} = {value}");
     [true, false]
         .into_iter()
-        .map(|operators| head.clone() + &wrapped(&tokens, width(&head), operators))
+        .map(|operators| head.clone() + &wrapped(&tokens, indent, width(&head), operators))
         .find(|laid| reads_back(laid, &all))
         .unwrap_or(head + &whole)
 }
@@ -272,13 +297,28 @@ fn tidy_key(key: &str) -> String {
 fn aligned(document: &Document, section: Option<Heading>, row: &Row) -> bool {
     let derivative = crate::assemble::derivative_of(row.key.text(&document.clean)).is_some();
     let table = match section {
-        // `Structure` and `Level` say how a block is read and are no row of its table.
+        // The other rows say how a block is read, or when an occasion begins.
         Some(Heading::SubjectVariability | Heading::Variability) => {
-            key_of(document, row).contains(' ')
+            let key = normal(row.key.text(&document.clean));
+            let first = key.split([' ', ',']).next().unwrap_or_default();
+            [
+                "variance",
+                "sd",
+                "covariance",
+                "correlation",
+                "factor",
+                "other",
+            ]
+            .contains(&first)
         }
         other => other.is_some_and(Heading::is_table),
     };
     row.value.is_some() && !is_kept(document, row) && (derivative || table)
+}
+
+/// Rows under a sub-heading are a table of their own.
+fn grouped(document: &Document, group: bool, row: &Row) -> bool {
+    group && row.value.is_some() && !is_kept(document, row)
 }
 
 /// Whether a row is left as written: unfinished, with a comment inside, or no row at all, which
@@ -288,6 +328,11 @@ fn is_kept(document: &Document, row: &Row) -> bool {
         || row.problem.is_some()
         || row.key.start == row.key.end
         || row.value.is_none() && !is_keyword_row(row.range.text(&document.clean))
+}
+
+/// Whether a row is a sub-heading.
+fn is_group(document: &Document, row: &Row) -> bool {
+    row.value.is_none() && is_group_row(row.range.text(&document.clean))
 }
 
 fn heading_text(document: &Document, line: &HeadingLine) -> String {
@@ -309,7 +354,7 @@ fn heading_text(document: &Document, line: &HeadingLine) -> String {
 
 /// The items with their blank lines settled: one above a heading and its comments, none after a
 /// heading, never two together, none at either end.
-fn spaced(items: &[Item]) -> Vec<&Item> {
+fn spaced<'i>(document: &'i Document, items: &'i [Item]) -> Vec<&'i Item> {
     let mut out: Vec<&Item> = Vec::new();
     for item in items {
         match item {
@@ -318,7 +363,9 @@ fn spaced(items: &[Item]) -> Vec<&Item> {
                     out.push(item);
                 }
             }
-            Item::Heading(_) => {
+            Item::Row(row) if !is_group(document, row) => out.push(item),
+            Item::Row(_) if matches!(out.last(), Some(Item::Heading(_))) => out.push(item),
+            Item::Heading(_) | Item::Row(_) => {
                 let above = out
                     .iter()
                     .rposition(|i| !matches!(i, Item::Comment(_)))
@@ -328,7 +375,7 @@ fn spaced(items: &[Item]) -> Vec<&Item> {
                 }
                 out.push(item);
             }
-            _ => out.push(item),
+            Item::Comment(_) => out.push(item),
         }
     }
     while matches!(out.last(), Some(Item::Blank)) {
@@ -374,10 +421,12 @@ fn parameter(value: &str) -> Option<(&str, &str, &str)> {
 pub fn format(source: &str) -> Formatted {
     let document = read(source);
     let clean = &document.clean;
-    let items = spaced(&document.items);
+    let items = spaced(&document, &document.items);
     let mut kept = Vec::new();
     let mut out = String::new();
     let mut section = None;
+    // Rows under a sub-heading are set in once more.
+    let mut group = false;
     let mut i = 0;
     while i < items.len() {
         let end = |out: &mut String, comment: Option<Range>| {
@@ -387,17 +436,21 @@ pub fn format(source: &str) -> Formatted {
             }
             out.push('\n');
         };
+        let indent = if group { GROUPED } else { INDENT };
         match items[i] {
             Item::Blank => out.push('\n'),
             Item::Comment(range) => {
                 if among_rows(&items, i) {
-                    out.push_str(INDENT);
+                    let next = items[i..].iter().find(|i| !matches!(i, Item::Comment(_)));
+                    let opens = matches!(next, Some(Item::Row(row)) if is_group(&document, row));
+                    out.push_str(if opens { INDENT } else { indent });
                 }
                 out.push_str(range.text(source));
                 out.push('\n');
             }
             Item::Heading(line) => {
                 section = Some(line.heading);
+                group = false;
                 out.push_str(&heading_text(&document, line));
                 end(&mut out, line.comment);
             }
@@ -409,11 +462,22 @@ pub fn format(source: &str) -> Formatted {
                 out.push('\n');
                 kept.push(row.range);
             }
-            Item::Row(row) if aligned(&document, section, row) => {
+            Item::Row(row) if is_group(&document, row) => {
+                group = true;
+                out.push_str(INDENT);
+                out.push_str(&tidy_key(&group_text(row.range.text(clean))));
+                end(&mut out, row.comment);
+            }
+            Item::Row(row)
+                if aligned(&document, section, row) || grouped(&document, group, row) =>
+            {
                 let run: Vec<(&Row, String)> = items[i..]
                     .iter()
                     .map_while(|item| match item {
-                        Item::Row(row) if aligned(&document, section, row) => {
+                        Item::Row(row)
+                            if aligned(&document, section, row)
+                                || grouped(&document, group, row) =>
+                        {
                             // Tidied first, so the columns are those of the text written.
                             Some((row, tidy(row.value.expect("a value").text(clean))))
                         }
@@ -434,7 +498,7 @@ pub fn format(source: &str) -> Formatted {
                             );
                             out.push_str(line.trim_end());
                         }
-                        _ => out.push_str(&laid_out(key, value, pad)),
+                        _ => out.push_str(&laid_out(indent, key, value, pad)),
                     }
                     end(&mut out, row.comment);
                 }
@@ -445,7 +509,7 @@ pub fn format(source: &str) -> Formatted {
                 match row.value {
                     Some(value) => {
                         let key = key_of(&document, row);
-                        out.push_str(&laid_out(&key, value.text(clean), 0));
+                        out.push_str(&laid_out(indent, &key, value.text(clean), 0));
                     }
                     None => {
                         out.push_str(INDENT);

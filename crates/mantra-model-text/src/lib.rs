@@ -17,14 +17,17 @@ mod assemble;
 mod diagnostic;
 mod export;
 mod format;
+mod forms;
+mod kinds;
 mod rows;
+mod spellings;
 pub mod syntax;
 pub mod vocabulary;
 
 pub use analysis::{analyze, Analysis, Compiled};
 pub use assemble::Declared;
 pub use diagnostic::{Diagnostic, Position, Range, Related, Severity, Suggestion};
-pub use export::{export, ExportError};
+pub use export::{export, export_in, ExportError};
 pub use format::{format, Formatted};
 
 /// The version of the language this crate reads and writes. A document may state it

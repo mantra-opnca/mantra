@@ -14,12 +14,16 @@ use serde::de::DeserializeOwned;
 use serde_json::{json, Map, Value};
 
 use crate::diagnostic::{Diagnostic, Range, Severity};
-use crate::rows::{self, Owner};
+use crate::forms::{self, Fault, Read};
+use crate::rows::{self, Names, Owner};
+use crate::spellings;
 use crate::syntax::{
-    is_dose_row, is_keyword_row, is_state_row, pieces, trim, unit_end, Document, HeadingLine, Item,
-    Row,
+    is_dose_row, is_group_row, is_keyword_row, is_state_row, near_group, pieces, trim, unit_end,
+    Document, HeadingLine, Item, Row,
 };
-use crate::vocabulary::{label, nearest, normal, phrase, quoted, Declaration, Heading};
+use crate::vocabulary::{
+    label, nearest, normal, phrase, quoted, Declaration, Heading, DECLARATIONS,
+};
 
 /// A name the document declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,17 +58,35 @@ pub(crate) struct Assembly {
 /// The names bare identifiers are looked up in: what the model declares, and never a covariate
 /// that is only read. The assembler and the exporter share it, so what one writes bare the other
 /// reads as the same leaf.
-pub(crate) fn names_of(model: &Value) -> Declarations {
-    let mut names = Declarations::of_value(&json!({
+pub(crate) fn names_of(model: &Value) -> Names {
+    let mut declarations = Declarations::of_value(&json!({
         "parameters": model["parameters"],
         "random_effects": model["random_effects"],
         "individual_parameters": model["individual_parameters"],
         "components": open_components(model),
         "spatial_fields": model["spatial_fields"],
     }));
-    names.covariates = declared_covariates(model);
-    names.states.extend(closed_form_states(model));
-    names
+    declarations.covariates = declared_covariates(model);
+    declarations.states.extend(closed_form_states(model));
+    let ids = |list: &Value| -> Vec<String> {
+        let items = list.as_array().into_iter().flatten();
+        items
+            .filter_map(|e| e["id"].as_str().map(String::from))
+            .collect()
+    };
+    let mixture = &model["population_mixture"];
+    if let Some(id) = mixture["id"].as_str() {
+        let classes = ids(&mixture["classes"]);
+        declarations.mixtures.insert(id.into(), classes);
+    }
+    let residuals = model["parameters"].as_array().into_iter().flatten();
+    Names {
+        declarations,
+        residuals: residuals
+            .filter(|p| p["role"] == "residual")
+            .filter_map(|p| p["id"].as_str().map(String::from))
+            .collect(),
+    }
 }
 
 fn declared_covariates(model: &Value) -> BTreeSet<String> {
@@ -132,6 +154,11 @@ fn placeholder() -> Value {
     json!({"op": "constant", "value": 1.0})
 }
 
+/// Whether a section's rows may stand under sub-headings.
+fn has_groups(section: Option<&Section>) -> bool {
+    section.is_some_and(|s| matches!(s.line.heading, Heading::Observe | Heading::Declaration(_)))
+}
+
 struct Section<'d> {
     line: &'d HeadingLine,
     id: Option<String>,
@@ -140,19 +167,22 @@ struct Section<'d> {
 
 pub(crate) struct Assembler<'d> {
     clean: &'d str,
-    names: Declarations,
+    names: Names,
     places: Vec<Place>,
     declared: Vec<Declared>,
     diagnostics: Vec<Diagnostic>,
+    /// The keys the section being read has given, each under its sub-heading.
+    seen: BTreeMap<String, Range>,
 }
 
 pub(crate) fn assemble(document: &Document) -> Assembly {
     let mut a = Assembler {
         clean: &document.clean,
-        names: Declarations::default(),
+        names: Names::default(),
         places: Vec::new(),
         declared: Vec::new(),
         diagnostics: Vec::new(),
+        seen: BTreeMap::new(),
     };
     let sections = a.sections(document);
     a.package(&sections)
@@ -400,13 +430,20 @@ impl<'d> Assembler<'d> {
                             row.range,
                             "a `Composition` document is not read yet (issue #503)",
                         );
-                    } else if row.value.is_none() && !is_keyword_row(text) {
+                    } else if row.value.is_none()
+                        && (!is_keyword_row(text) || is_group_row(text) && !has_groups(out.last()))
+                    {
                         if row.problem.is_none() {
-                            self.error(
+                            let mut diagnostic = Diagnostic::error(
                                 "not_a_row",
                                 row.range,
                                 "neither a heading nor a row; a row is written `name = value`",
                             );
+                            let near = near_group(text).filter(|_| has_groups(out.last()));
+                            if let Some(near) = near {
+                                diagnostic = diagnostic.suggest(row.range, near);
+                            }
+                            self.report(diagnostic);
                         }
                     } else if row.key.start == row.key.end {
                         self.error("not_a_row", row.range, "a name goes before the `=`");
@@ -440,9 +477,12 @@ impl<'d> Assembler<'d> {
             for row in &section.rows {
                 let key = row.key.text(self.clean);
                 match heading {
-                    Heading::Parameters(_) => {
+                    Heading::Parameters(role) => {
                         if let Some(id) = self.name(row.key) {
                             self.declare("parameter", &id, row.key);
+                            if role == "residual" {
+                                self.names.residuals.insert(id.clone());
+                            }
                             self.names.parameters.insert(id);
                         }
                     }
@@ -498,14 +538,39 @@ impl<'d> Assembler<'d> {
                                 self.names.states.insert(id);
                             }
                         } else if normal(key) == "algebraic" {
-                            self.names.states.extend(self.ids_in(row, "id"));
+                            let ids = self.ids_in(row, "id");
+                            self.names.states.extend(ids);
+                        } else if normal(key).starts_with("algebraic ") {
+                            let id = pieces(self.clean, row.key)[1].text(self.clean);
+                            self.names.states.extend(rows::name(id));
+                        }
+                    }
+                    Heading::Declaration(d) if d.key == "population_mixture" => {
+                        let words = pieces(self.clean, row.key);
+                        let ids = match (normal(words[0].text(self.clean)).as_str(), words.get(1)) {
+                            ("class", Some(id)) => {
+                                rows::name(id.text(self.clean)).into_iter().collect()
+                            }
+                            ("classes", None) => self.ids_in(row, "id"),
+                            _ => Vec::new(),
+                        };
+                        let mixture = section.id.clone().unwrap_or_default();
+                        let classes = self.names.mixtures.entry(mixture).or_default();
+                        for id in ids {
+                            if !classes.contains(&id) {
+                                classes.push(id);
+                            }
                         }
                     }
                     Heading::Declaration(d) if d.key == "spatial_fields" => {
                         self.names.states.extend(section.id.clone());
-                        self.names
-                            .individuals
-                            .extend(self.ids_in(row, "coordinate"));
+                        let ids = match (normal(key).as_str(), row.value) {
+                            ("coordinate", Some(id)) => {
+                                rows::name(id.text(self.clean)).into_iter().collect()
+                            }
+                            _ => self.ids_in(row, "coordinate"),
+                        };
+                        self.names.individuals.extend(ids);
                     }
                     _ => {}
                 }
@@ -679,6 +744,7 @@ impl<'d> Assembler<'d> {
         mut read: impl FnMut(&mut Self, &Section<'d>, &mut Map<String, Value>),
     ) {
         for section in sections {
+            self.seen.clear();
             read(self, section, model);
         }
     }
@@ -948,12 +1014,24 @@ impl<'d> Assembler<'d> {
         let mut spread = Spread::default();
         let mut structure = None;
         let mut level = false;
+        let mut per = Value::Null;
+        let level_path = format!("{path}.level");
         let mut ok = true;
         for row in &section.rows {
             let (Some(value), None) = (row.value, &row.problem) else {
                 ok = false;
                 continue;
             };
+            let before = self.diagnostics.len();
+            level |= normal(row.key.text(self.clean)) == "level";
+            if self.spelled_row("Level", Some(owner), None, row, &level_path, &mut per) {
+                ok &= self.diagnostics.len() == before;
+                continue;
+            }
+            if self.spelled_row(&owner.table(), Some(owner), None, row, &path, &mut block) {
+                ok &= self.diagnostics.len() == before;
+                continue;
+            }
             let words = pieces(self.clean, row.key);
             let form = normal(words[0].text(self.clean));
             let rest = words
@@ -1031,16 +1109,11 @@ impl<'d> Assembler<'d> {
                     }
                 }
                 ("structure", None) => structure = self.structure(value).map(|s| (s, value)),
-                ("level", None) => {
-                    level = true;
+                ("level" | "covariance" | "same", None) => {
                     self.field_row(owner, row, value, &path, &mut block);
                 }
-                ("covariance" | "same", None) => {
-                    self.field_row(owner, row, value, &path, &mut block);
-                }
-                _ => self.unknown_row(
-                    row.key,
-                    &[
+                _ => {
+                    let mut known: Vec<String> = [
                         "variance NAME",
                         "sd NAME",
                         "covariance A, B",
@@ -1051,12 +1124,33 @@ impl<'d> Assembler<'d> {
                         "Level",
                         "Effects",
                         "Same",
-                    ],
-                ),
+                    ]
+                    .map(String::from)
+                    .into();
+                    if section.line.heading == Heading::Variability {
+                        for key in self.spelled_keys("Level", None) {
+                            if !known.contains(&key) {
+                                known.push(key);
+                            }
+                        }
+                    }
+                    let known: Vec<&str> = known.iter().map(String::as_str).collect();
+                    self.unknown_row(row.key, &known);
+                }
             }
             ok &= self.diagnostics[before..]
                 .iter()
                 .all(|d| d.severity != Severity::Error);
+        }
+        if !per.is_null() && ok {
+            match spellings::packed("Level", per) {
+                Ok(per) => block["level"] = per,
+                Err(message) => {
+                    ok = false;
+                    self.error("missing_field", section.line.range, message);
+                }
+            }
+            level = true;
         }
         if section.line.heading == Heading::Variability && !level && section.line.problem.is_none()
         {
@@ -1298,15 +1392,165 @@ impl<'d> Assembler<'d> {
     // ---- fields through the schema ----------------------------------------------------------
 
     /// Reads one row as a field of `owner` into `into`; reports a key that is no field.
+    /// Reports why a spelling does not take a row.
+    fn fault(&mut self, fault: Fault) {
+        if fault.expression {
+            let error = TextError {
+                column: 1,
+                message: fault.message,
+            };
+            return self.unreadable(fault.range, error);
+        }
+        let code = if fault.code.is_empty() {
+            "unreadable"
+        } else {
+            fault.code
+        };
+        let mut diagnostic = Diagnostic::error(code, fault.range, fault.message);
+        for text in fault.suggestions {
+            diagnostic = diagnostic.suggest(fault.range, text);
+        }
+        self.report(diagnostic);
+    }
+
+    /// Reads a row by the spellings of `table` into `into`; false where none has its key, or
+    /// where `owner` takes it in its systematic form.
+    fn spelled_row(
+        &mut self,
+        table: &str,
+        owner: Option<Owner>,
+        header: Option<Range>,
+        row: &Row,
+        path: &str,
+        into: &mut Value,
+    ) -> bool {
+        let forms = spellings::table(table);
+        let read = forms::read_row(forms, self.clean, header, row.key, row.value, &self.names);
+        let (form, bound) = match read {
+            Read::NoKey => return false,
+            Read::Fault(fault) => {
+                let key = normal(row.key.text(self.clean));
+                let systematic = owner.filter(|_| header.is_none()).is_some_and(|owner| {
+                    let fields = owner.fields();
+                    let field = fields.iter().find(|f| normal(&f.name) == key);
+                    field.zip(row.value).is_some_and(|(field, value)| {
+                        let text = value.text(self.clean);
+                        owner.read(field, text, &self.names).is_ok()
+                            || field.shape == FieldShape::Items
+                                && owner.read_item(field, text, &self.names).is_ok()
+                    })
+                });
+                if !systematic {
+                    self.fault(fault);
+                }
+                return !systematic;
+            }
+            Read::Row(form, bound) => (form, bound),
+        };
+        let words = |range: Range| {
+            let words = range.text(self.clean).split_whitespace();
+            words.collect::<Vec<_>>().join(" ")
+        };
+        let given = format!(
+            "{}|{}",
+            header.map(words).unwrap_or_default(),
+            words(row.key)
+        );
+        let earlier = self.seen.insert(given, row.key);
+        let mut places = Vec::new();
+        let mut whole = into.clone();
+        let added = form.add(&mut whole, &bound, path, &mut places);
+        if added.is_err() || earlier.is_some() && form.is_keyed() {
+            let key = row.key.text(self.clean);
+            let mut diagnostic = Diagnostic::error(
+                "duplicate_field",
+                row.key,
+                format!("`{key}` says again what another row said"),
+            );
+            if let Some(first) = earlier {
+                diagnostic = diagnostic.related(first, "first given here");
+            }
+            self.report(diagnostic);
+            return true;
+        }
+        *into = whole;
+        let key = row.key.text(self.clean).to_string();
+        for (at, range) in places {
+            self.place(at, range, Some(&key));
+        }
+        true
+    }
+
+    /// Reads a declaration's rows, readable or systematic, with the sub-heading each is under.
+    fn spelled_rows(
+        &mut self,
+        table: &str,
+        owner: Owner,
+        rows: &[&Row],
+        path: &str,
+        into: &mut Value,
+    ) {
+        let mut header = None;
+        for row in rows {
+            if row.value.is_none() && is_group_row(row.range.text(self.clean)) {
+                let text = row.range.text(self.clean);
+                let end = row.range.start + text.trim_end_matches(':').trim_end().len();
+                header = Some(Range::new(row.range.start, end));
+                if !spellings::table(table).iter().any(|f| f.header.is_some()) {
+                    self.error(
+                        "unknown_field",
+                        row.range,
+                        "this section has no sub-headings",
+                    );
+                }
+                continue;
+            }
+            if row.problem.is_some()
+                || self.spelled_row(table, Some(owner), header, row, path, into)
+            {
+                continue;
+            }
+            match (header, row.value) {
+                (None, Some(value)) => self.field_row(owner, row, value, path, into),
+                _ => {
+                    let keys = self.spelled_keys(table, header);
+                    let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+                    self.unknown_row(row.key, &keys);
+                }
+            }
+        }
+    }
+
+    /// The keys a table's spellings have, under a sub-heading or outside one.
+    fn spelled_keys(&self, table: &str, header: Option<Range>) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for form in spellings::table(table) {
+            let fits = match (&form.header, header) {
+                (None, None) => true,
+                (Some(pieces), Some(range)) => {
+                    let first = |t: &str| normal(t.split_whitespace().next().unwrap_or_default());
+                    first(&forms::shown(pieces)) == first(range.text(self.clean))
+                }
+                _ => false,
+            };
+            let key = forms::shown(&form.key);
+            if fits && !out.contains(&key) {
+                out.push(key);
+            }
+        }
+        out
+    }
+
     fn field_row(&mut self, owner: Owner, row: &Row, value: Range, path: &str, into: &mut Value) {
         let key = row.key.text(self.clean);
         let fields = owner.fields();
         let Some(field) = fields.iter().find(|f| normal(&f.name) == normal(key)) else {
-            let labels: Vec<String> = fields
-                .iter()
-                .filter(|f| f.name != "id")
-                .map(|f| label(&f.name))
-                .collect();
+            let mut labels = self.spelled_keys(&owner.table(), None);
+            for name in fields.iter().map(|f| label(&f.name)) {
+                if name != "Id" && !labels.contains(&name) {
+                    labels.push(name);
+                }
+            }
             self.unknown_row(
                 row.key,
                 &labels.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -1400,7 +1644,10 @@ impl<'d> Assembler<'d> {
             .iter()
             .filter(|f| f.required && f.name != "id" && value.get(&f.name).is_none())
             .filter(|f| !given.contains(&normal(&f.name)))
-            .map(|f| format!("`{}`", label(&f.name)))
+            .map(|f| {
+                let title = spellings::title(&[&owner.table()], &f.name);
+                format!("`{}`", title.unwrap_or_else(|| label(&f.name)))
+            })
             .collect();
         if !missing.is_empty() {
             self.error(
@@ -1439,12 +1686,13 @@ impl<'d> Assembler<'d> {
             value["id"] = json!(id);
         }
         self.place(&path, section.line.range, None);
-        for row in &section.rows {
-            if let (Some(range), None) = (row.value, &row.problem) {
-                self.field_row(owner, row, range, &path, &mut value);
-            }
-        }
+        self.spelled_rows(d.definition, owner, &section.rows, &path, &mut value);
         let what = format!("`{}`", section.line.range.text(self.clean));
+        let before = value.clone();
+        value = spellings::packed(d.definition, value).unwrap_or_else(|message| {
+            self.error("missing_field", section.line.range, message);
+            before
+        });
         let given = self.keys(section);
         self.required(owner, &what, section.line.range, &value, &given);
         if d.list {
@@ -1566,6 +1814,7 @@ impl<'d> Assembler<'d> {
             variant: Some(kind),
         };
         let mut component = json!({"kind": kind, "id": id});
+        let mut rest = Vec::new();
         for row in &section.rows {
             let (Some(value), None) = (row.value, &row.problem) else {
                 continue;
@@ -1573,9 +1822,10 @@ impl<'d> Assembler<'d> {
             if normal(row.key.text(self.clean)) != "type"
                 && !self.initial_row(row, value, &path, &mut component)
             {
-                self.field_row(owner, row, value, &path, &mut component);
+                rest.push(*row);
             }
         }
+        self.spelled_rows(&owner.table(), owner, &rest, &path, &mut component);
         let given = self.keys(section);
         self.required(
             owner,
@@ -1666,7 +1916,7 @@ impl<'d> Assembler<'d> {
                 continue;
             }
             if !self.initial_row(row, value, &path, &mut component) {
-                self.field_row(owner, row, value, &path, &mut component);
+                self.spelled_rows(&owner.table(), owner, &[row], &path, &mut component);
             }
         }
         for (i, (state, range)) in states.iter().enumerate() {
@@ -1760,7 +2010,14 @@ impl<'d> Assembler<'d> {
             match &kind {
                 Some(kind) => endpoint["likelihood"] = json!({ "kind": kind }),
                 None if text.contains('(') => {
-                    match grammar_text::parse_value("ObservationLikelihood", text, &self.names) {
+                    let law = spellings::table("Law");
+                    let parsed = match forms::read_phrase(law, self.clean, value, &self.names) {
+                        Ok(law) => Ok(law),
+                        Err(_) => {
+                            grammar_text::parse_value("ObservationLikelihood", text, &self.names)
+                        }
+                    };
+                    match parsed {
                         Ok(likelihood) => endpoint["likelihood"] = likelihood,
                         Err(error) => self.unreadable(value, error),
                     }
@@ -1788,36 +2045,35 @@ impl<'d> Assembler<'d> {
                 "say how the measurement varies about its prediction: a `Likelihood` row",
             );
         }
+        let mut law_rows: Vec<&Row> = Vec::new();
         for row in &section.rows {
-            let (Some(value), None) = (row.value, &row.problem) else {
-                continue;
-            };
-            match normal(row.key.text(self.clean)).as_str() {
-                "likelihood" => {
+            let key = normal(row.key.text(self.clean));
+            match (key.as_str(), row.value) {
+                _ if row.problem.is_some() => {}
+                ("likelihood", Some(_)) => {
                     if Some(row.range) != find(self, "likelihood").map(|r| r.range) {
                         self.error("duplicate_field", row.key, "`Likelihood` is given twice");
                     }
                 }
-                "unit" | "prediction" => self.field_row(owner, row, value, &path, &mut endpoint),
-                _ => {
-                    if let Some(kind) = &kind {
-                        let law = Owner {
-                            definition: "ObservationLikelihood",
-                            variant: Some(kind),
-                        };
-                        let mut likelihood = endpoint["likelihood"].take();
-                        self.field_row(
-                            law,
-                            row,
-                            value,
-                            &format!("{path}.likelihood"),
-                            &mut likelihood,
-                        );
-                        endpoint["likelihood"] = likelihood;
-                    } else if endpoint.get("likelihood").is_some() {
-                        self.unknown_row(row.key, &["Prediction", "Unit", "Likelihood"]);
-                    }
+                ("unit" | "prediction", Some(value)) => {
+                    self.field_row(owner, row, value, &path, &mut endpoint);
                 }
+                _ => law_rows.push(row),
+            }
+        }
+        if let Some(kind) = &kind {
+            let law = Owner {
+                definition: "ObservationLikelihood",
+                variant: Some(kind),
+            };
+            let table = law.table();
+            let at = format!("{path}.likelihood");
+            let mut likelihood = endpoint["likelihood"].take();
+            self.spelled_rows(&table, law, &law_rows, &at, &mut likelihood);
+            endpoint["likelihood"] = spellings::packed(&table, likelihood).unwrap_or_default();
+        } else if endpoint.get("likelihood").is_some() {
+            for row in law_rows {
+                self.unknown_row(row.key, &["Prediction", "Unit", "Likelihood"]);
             }
         }
         let given = self.keys(section);
@@ -1889,7 +2145,18 @@ impl<'d> Assembler<'d> {
                         .iter()
                         .find(|p| p.path == path)
                         .map_or(Range::new(0, 0), |p| p.range);
-                    self.error("grammar", range, message);
+                    // A nested field no row gave, by the row that would give it.
+                    let missing = message
+                        .strip_prefix("missing field `")
+                        .and_then(|rest| rest.split('`').next());
+                    let section = DECLARATIONS.iter().find(|d| d.key == key);
+                    let tables = [section.map_or("Level", |d| d.definition)];
+                    match missing.and_then(|field| spellings::title(&tables, field)) {
+                        Some(title) => {
+                            self.error("missing_field", range, format!("this needs `{title}`"));
+                        }
+                        None => self.error("grammar", range, message),
+                    }
                 }
             }
         }

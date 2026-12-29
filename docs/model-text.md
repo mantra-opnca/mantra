@@ -58,9 +58,13 @@ Observe DV from PK
 - A **heading** opens a section; every row belongs to the heading above it. Indentation, tabs and
   blank lines mean nothing.
 - A **row** is `name = value`. Two rows have no `=`: `State A, B [mg]` and `Dose into A`.
+- A **sub-heading** (`Initial logits`, `Emissions`, `Regimen`) stands over a table inside a section. Its
+  rows run to the next sub-heading or heading, so a section's other rows go above the first one.
 - Headings, field names and the grammar's words are read in any case. Identifiers and units keep
   their exact case.
-- `#` begins a comment, except inside quotes or a unit's brackets.
+- `#` begins a comment, on its own line or after a row, a heading or a sub-heading, except inside
+  quotes or a unit's brackets. The formatter keeps every comment. A package has no place for one, so a
+  document exported from a package has none.
 - A row continues on the next line while a bracket is open or the line ends with an operator, a
   comma or `=`. A heading always ends it, and so does a line that begins a row of its own, so an
   unfinished formula never swallows what follows.
@@ -107,6 +111,75 @@ covariance, and the check reports the value given and the value stored. An expor
 variances and covariances. `factor X = l1, l2, ...` is a row of a declared Cholesky factor, kept to
 the bit.
 
+### Parameters a fit holds
+
+A document says a model, and which parameters a fit holds is no part of one. A reference weight written
+as a parameter so that it carries a unit (`WT_REF = 70 [kg] positive`) looks like any other: a fit
+estimates it unless its `--held-request` holds it. Say so in a comment.
+
+### Occasions
+
+`Level` says what a block is drawn per: `occasion`, `period`, `inferred occasion`, `group SITE` or
+`group SITE within STUDY`. An occasion or a period then needs its rule:
+
+```text
+Variability IOV
+    Level = occasion
+    Starts at = each dose
+    Before first = reject
+    Sharing = independent
+    Structure = dense
+    variance KAPPA_CL             = 0.04
+    variance KAPPA_KA             = 0.09
+    covariance KAPPA_CL, KAPPA_KA = 0
+```
+
+| Row | Values |
+| --- | --- |
+| `Starts at` | `each dose`, `every 2 doses`, `each dose that changes tag FORM`, `each dose that changes administration`, `each record of VISIT`, `each change of VISIT` |
+| `Before first` | `reject`, `own occasion`, `join first` |
+| `Sharing` | `independent`, `by dose tag FORM`, `by value of VISIT`, `by administration` |
+| `Missing value` | `reject`, `as level` |
+
+`each record of VISIT` begins an occasion at every record of the series; `each change of VISIT` only
+where its value differs from the one in force. `Lumped occasion variability` takes the same rows, with
+`Parameter`, `Occasion effects` and `Max occasions`, and `Same as A = B, C` in its block ties the
+variances. An inferred occasion has `Max breakpoints`, `Count probabilities = fixed at 0.6, 0.3, 0.1`
+(or `estimated from`), `Locations` and `Inadmissible count`.
+
+### Mixtures
+
+```text
+Population mixture PHENOTYPE
+    Weights = estimated
+    Class EM = 0.75
+    Class PM = 0.25
+
+Individual parameters
+    CL_i = PHENOTYPE(EM = CL_EM, PM = CL_PM) * exp(ETA_CL) [L/h]
+```
+
+`Weights` is `estimated` or `fixed`. The mixture's name chooses a value by class; every class is named,
+or the last value is `otherwise = ...`. `Class PM covariance of IIV = [[...]]` gives a class its own
+covariance. A `Gauss-Hermite cohort` has rows `Parameter = LOG_CL with spread OMEGA_CL, 2 nodes`. The
+compiler refuses a mixture beside an occasion-level block.
+
+### Other readable rows
+
+| Section | Rows |
+| --- | --- |
+| `Hidden Markov chain`, `Likelihood = hidden markov likelihood` | sub-headings `Initial logits`, `Transition logits from A`, `Transition rates from A`, `Correlation X, Y`, `Emissions`; rows `A = reference`, `B = T_AB + ETA + SLP * log(dt)`, `A = normal(mu = prediction, sigma = S)` |
+| `Observe` | `Likelihood = bernoulli(theta = expit(prediction))`; `Component = point mass at 1, logit weight W`; `After 0 = ...`, `Otherwise = ...`; `Cause drug = code 2, hazard H`; `Term mean observes = summary ybar` |
+| `Model event` | `When = state start`, `each marker VISIT`, `CP rises above 10, hysteresis 1`, `event 2 of RULE`; `If = assessed(DV) > 4.25 and register(hold) = 0`; `Then = IV dose of 500 after 1 [h]`, `set hold to 1 after 0 [h]` |
+| `Processed value` | `Source = A / V_i [mg/L]`; `Window = after 0 to before 24 from first dose record`; `Metric = duration below 16, strict`; `Available = after window, 0 before`, or `reference regimen` with a `Regimen` sub-heading |
+| `Network` | `Input WT = center 70, scale 15 [kg]`; `Layer = dense 4 tanh, weights W1_, biases B1_`; `Output EFFECT = positive, scale 1 [1]` |
+| `FREM` | `Covariate WT = log, reference 70 [kg], effect Z_WT, mean MU_WT`; `Categorical SEX = levels F, M, reference F`; `Cell SEX F = L`; `Trajectory WT = state W, measured by WT_OBS on identity scale` |
+| `Spatial field` | `Domain = planar, length 1 [cm]`; `Left boundary = zero flux`; `Sensor CORE = code 3 over 0.5 to 1` |
+| Components | `IV dose = into central`; `Extravascular dose lag = ALAG_i`; `Depot = rate KA_i, bolus doses, share FR_i`; `Transfer = A -> B at K`; `Reaction bind = L + R -> C`; `Assignment wash L = 0`; `Diffusion A by W = SW_i` |
+
+A layer's stem stands for its parameters in order: `weights W1_` is `W1_0_0`, `W1_0_1`, ... (unit,
+then input) and `biases B1_` is `B1_0`, `B1_1`, .... A message that refuses a row lists what it may say.
+
 ### Fields and words
 
 No list of kinds or fields is kept here: they are read from the grammar's schema. `Dose compartment`
@@ -114,7 +187,9 @@ is `dose_compartment` and `proportional normal` is `proportional_normal`, with s
 underscores alike. A residual scale keeps its symbol (`sigma_prop`). `mantra model kinds` and
 `mantra model explain` describe every one.
 
-A nested record is written as `mantra model` writes it (`docs/model-authoring.md`):
+These rows are a shorter way to write the grammar's own fields, which are read in every section too, and
+an export uses them for whatever no readable row says. There a nested record is written as
+`mantra model` writes it (`docs/model-authoring.md`):
 `tag(field = value)`, `{field = value}` and `[...]`. A list of records may be given one item to a
 row, under the same field name. A variant that holds one id takes it alone: `output(CP)`.
 
@@ -164,8 +239,10 @@ a document, so a package holding either is refused by path.
 ## What holds this
 
 `crates/mantra-model-text/tests/round_trip.rs` exports every package of the example library and every
-v1alpha5 package in `fixtures/` and `validation/model_composition/fixtures/`. It formats each, reads
-it back and compares digest and semantic hash. New examples are picked up by themselves.
+v1alpha5 package in `fixtures/` and under `validation/` that the grammar loads, in the readable form
+and in the systematic one. It formats each, reads it back and compares digest and semantic hash. New
+examples and studies are picked up by themselves; a study package's `extensions` are left out first.
+`src/spellings.rs`'s own tests read and write every readable row and hold its meaning to the schema.
 `tests/documents.rs` holds documents written by hand, broken drafts, the plausible wrong
 implementations (sorted parameters, a lost factor, a zero covariance taken for a fixed one, a missing
 name taken for a covariate, a copied unit, redrawn weights) and a sweep of damaged documents.

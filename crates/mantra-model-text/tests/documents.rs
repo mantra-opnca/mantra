@@ -262,7 +262,7 @@ fn an_endpoint_unit_is_not_copied_to_a_state() {
 #[test]
 fn a_network_weight_is_the_one_written_and_never_redrawn() {
     let text = export(&example("neural-covariate-effect")).unwrap();
-    assert!(text.contains("seed = 17"));
+    assert!(text.contains("seed 17"));
     let edited = text.replace("0.47570220130560115", "0.25");
     assert_ne!(edited, text);
     let package = analyze(&edited, 1).package.unwrap();
@@ -456,6 +456,304 @@ fn a_package_with_an_extension_is_refused_by_path() {
 
 // ---- the formatter --------------------------------------------------------------------------
 
+/// `text` with everything from `from` up to `to`, or to its end, replaced.
+fn replaced(text: &str, from: &str, to: &str, with: &str) -> String {
+    let start = text.find(from).unwrap_or_else(|| panic!("no {from}"));
+    let end = text[start..].find(to).map_or(text.len(), |i| start + i);
+    format!("{}{with}{}", &text[..start], &text[end..])
+}
+
+/// Occasions written by hand, in another order and case than an export's, with comments.
+#[test]
+fn hand_written_occasion_variability_is_the_committed_package() {
+    let original = example("iov-occasions");
+    let text = export(&original).unwrap();
+    let hand = replaced(
+        &text,
+        "Variability IOV",
+        "Individual parameters",
+        "variability IOV
+  # one draw a dosing occasion
+  sharing = Independent
+  level = occasion      # not a period
+  starts at = each   dose
+  before first = reject
+  structure = dense
+  sd KAPPA_CL = 0.2
+  variance KAPPA_KA = 0.09
+  covariance KAPPA_CL, KAPPA_KA = 0
+",
+    );
+    assert_ne!(hand, text);
+    assert_eq!(
+        analyze(&hand, 1)
+            .package
+            .unwrap()
+            .canonical_digest()
+            .unwrap(),
+        {
+            let mut expected = original.clone();
+            // An SD of 0.2 is the variance 0.2 * 0.2, which is not 0.04 to the bit.
+            expected.scientific_model.random_effects[1].covariance[0][0] = 0.2 * 0.2;
+            expected.canonical_digest().unwrap()
+        }
+    );
+    let level = |rows: &str| {
+        let text = text.replace("    Starts at = each dose\n", rows);
+        let package = analyze(&text, 1)
+            .package
+            .map(|p| serde_json::to_value(p).unwrap());
+        package.map(|p| p["scientific_model"]["random_effects"][1]["level"].clone())
+    };
+    let trigger = |rows: &str| level(rows).unwrap()["occasion"]["trigger"].clone();
+    assert_eq!(
+        trigger("    Starts at = every 2 doses\n"),
+        serde_json::json!({"kind": "dose", "every_nth": 2})
+    );
+    // Every record of a series, and only those whose value differs, are two rules.
+    assert_eq!(
+        trigger("    Starts at = each record of VISIT\n"),
+        serde_json::json!({"kind": "series_occurrence", "series": "VISIT"})
+    );
+    assert_eq!(
+        trigger("    Starts at = each change of VISIT\n"),
+        serde_json::json!({"kind": "series_change", "series": "VISIT"})
+    );
+    assert!(level("").is_none());
+}
+
+#[test]
+fn a_hand_written_mixture_is_the_committed_package() {
+    let original = example("population-mixture");
+    let text = export(&original).unwrap();
+    let hand = replaced(
+        &text,
+        "Population mixture",
+        "\0",
+        "Population mixture PHENOTYPE
+    # poor metabolizers are the fourth part
+    Class EM = 0.75
+    Class PM = 0.25
+    Weights  = estimated
+",
+    )
+    .replace("PM = CL_PM", "otherwise = CL_PM");
+    assert_ne!(hand, text);
+    assert_eq!(digest(&hand), original.canonical_digest().unwrap());
+
+    // A weight belongs to its class, whatever the order; the classes keep theirs.
+    let swapped = text.replace("    Class EM = 0.75\n", "").replace(
+        "    Class PM = 0.25\n",
+        "    Class PM = 0.25\n    Class EM = 0.75\n",
+    );
+    let package = serde_json::to_value(analyze(&swapped, 1).package.unwrap()).unwrap();
+    let mixture = &package["scientific_model"]["population_mixture"];
+    assert_eq!(mixture["classes"][0]["id"], "PM");
+    assert_eq!(
+        mixture["weights"]["initial"],
+        serde_json::json!([0.25, 0.75])
+    );
+
+    // A class's own covariance goes to that class and that block.
+    let own = format!("{text}    Class PM covariance of IIV = [[1, 0, 0], [0, 2, 0], [0, 0, 3]]\n");
+    let package = analyze(&own, 1).package.unwrap();
+    let classes = &package
+        .scientific_model
+        .population_mixture
+        .as_ref()
+        .unwrap()
+        .classes;
+    assert!(classes[0].random_effect_covariance_overrides.is_empty());
+    assert_eq!(
+        classes[1]
+            .random_effect_covariance_overrides
+            .values()
+            .next()
+            .unwrap()[1][1],
+        2.0
+    );
+    assert!(export(&package)
+        .unwrap()
+        .contains("Class PM covariance of IIV = "));
+}
+
+/// The shared chain as issue #503 sketches it: a sub-heading for each table of logits.
+#[test]
+fn a_hand_written_hidden_chain_is_the_committed_package() {
+    let original = example("hmm-fev1-pro-bivariate");
+    let text = export(&original).unwrap();
+    let hand = replaced(
+        &text,
+        "Hidden Markov chain",
+        "Observe",
+        "Hidden Markov chain copd
+    States = remission, exacerbation
+    # where a subject starts
+    Initial logits:   # relative to remission
+        remission = reference
+        # the only free one
+        exacerbation = PI_E
+    Transition logits from remission
+    remission = reference
+    exacerbation = T_RE + ETA_RE - SLP * covariate(TRT)  # treated less often
+    transition logits from exacerbation
+        remission = T_ER
+        exacerbation = reference
+    Correlation FEV1, PRO
+        remission = RHO_R
+        exacerbation = RHO_E
+
+",
+    );
+    assert_eq!(digest(&hand), original.canonical_digest().unwrap());
+    let laid = format(&hand);
+    assert!(laid.kept.is_empty());
+    assert_eq!(format(&laid.text).text, laid.text);
+    let comments = |text: &str| text.matches('#').count();
+    assert_eq!((comments(&hand), comments(&laid.text)), (4, 4));
+    assert!(
+        laid.text.contains(
+            "
+    # where a subject starts
+    Initial logits  # relative to remission
+        remission = reference
+        # the only free one
+        exacerbation = PI_E
+
+    Transition logits from remission
+        remission    = reference
+        exacerbation = T_RE + ETA_RE - SLP * covariate(TRT)  # treated less often
+
+    Transition logits from exacerbation
+"
+        ),
+        "{}",
+        laid.text
+    );
+    assert_eq!(digest(&laid.text), original.canonical_digest().unwrap());
+}
+
+/// Each mistake in a rare section is reported once, at what is wrong, and never read as
+/// something else.
+#[test]
+fn a_mistake_in_a_rare_section_is_placed_and_never_guessed() {
+    let iov = export(&example("iov-occasions")).unwrap();
+    let mixture = export(&example("population-mixture")).unwrap();
+    let chain = export(&example("hmm-fev1-pro-bivariate")).unwrap();
+    let network = export(&example("neural-covariate-effect")).unwrap();
+    for (text, from, to, code, at) in [
+        (
+            &iov,
+            "Before first = reject",
+            "Before first = rejct",
+            "unknown_word",
+            "rejct",
+        ),
+        (
+            &iov,
+            "Starts at = each dose",
+            "Starts at = each dse",
+            "unknown_word",
+            "each dse",
+        ),
+        (
+            &iov,
+            "Starts at = each dose",
+            "Start = each dose",
+            "unknown_field",
+            "Start",
+        ),
+        (
+            &iov,
+            "Starts at = each dose",
+            "Starts at = each dose\n    Starts at = every 2 doses",
+            "duplicate_field",
+            "Starts at",
+        ),
+        (
+            &mixture,
+            "Class PM = 0.25",
+            "Class PM = a",
+            "not_a_number",
+            "a",
+        ),
+        (
+            &mixture,
+            "Class PM = 0.25",
+            "Class EM = 0.25",
+            "duplicate_field",
+            "Class EM",
+        ),
+        (
+            &chain,
+            "= PI_E",
+            "= PI_E + ETA_XX",
+            "undeclared_name",
+            "ETA_XX",
+        ),
+        (&chain, "Emissions", "Emision", "not_a_row", "Emision"),
+        (
+            &network,
+            "dense 4 tanh",
+            "dense 4 tan",
+            "unknown_word",
+            "tan",
+        ),
+        (&network, "center 70", "center x", "not_a_number", "x"),
+    ] {
+        assert!(text.contains(from), "no {from}");
+        let wrong = text.replacen(from, to, 1);
+        let analysis = analyze(&wrong, 1);
+        let found = errors(&analysis);
+        let first = found.iter().find(|d| d.code == code);
+        let ranges: Vec<_> = found
+            .iter()
+            .map(|d| (&d.code, d.range.text(&wrong)))
+            .collect();
+        assert_eq!(
+            first.map(|d| d.range.text(&wrong)),
+            Some(at),
+            "{to}: {ranges:?}"
+        );
+        assert!(analysis.package.is_none(), "{to}");
+    }
+    // A row that is missing is named as a person would write it.
+    for (text, row, name) in [
+        (&iov, "    Sharing = independent\n", "`Sharing`"),
+        (&iov, "    Before first = reject\n", "`Before first`"),
+        (&chain, "    Initial logits\n", "`Initial logits`"),
+    ] {
+        let wrong = text.replacen(row, "", 1);
+        let analysis = analyze(&wrong, 1);
+        let messages: Vec<&str> = errors(&analysis)
+            .iter()
+            .map(|d| d.message.as_str())
+            .collect();
+        assert!(messages.iter().any(|m| m.contains(name)), "{messages:?}");
+    }
+    for (text, from, to, offered) in [
+        (&iov, "Before first", "Before frist", "Before first"),
+        (&chain, "Initial logits", "Initial logit", "Initial logits"),
+        (
+            &chain,
+            "Correlation FEV1, PRO",
+            "Corelation FEV1, PRO",
+            "Correlation FEV1, PRO",
+        ),
+    ] {
+        let wrong = text.replacen(from, to, 1);
+        let analysis = analyze(&wrong, 1);
+        let mut offers = analysis.diagnostics.iter().flat_map(|d| &d.suggestions);
+        assert!(offers.any(|s| s.replacement == offered), "{to}");
+    }
+    // A choice by class names every class, or ends with `otherwise`.
+    let wrong = mixture.replace("(EM = CL_EM, PM = CL_PM)", "(EM = CL_EM)");
+    assert!(!errors(&analyze(&wrong, 1)).is_empty());
+    // A sub-heading belongs to a section that has some.
+    let wrong = iov.replace("Structure = dense", "Structure = dense\n    Emissions");
+    assert!(!errors(&analyze(&wrong, 1)).is_empty());
+}
+
 #[test]
 fn a_document_is_laid_out_and_its_comments_stay_with_their_rows() {
     let text = "\
@@ -497,7 +795,7 @@ C = (CL
     assert_eq!(format(&once.text).text, expected);
 }
 
-/// Every committed example as a document, with its name.
+/// Every committed example as a document, with its name, and the rare sections' fixtures.
 fn library() -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = std::fs::read_dir(models())
         .unwrap()
@@ -509,8 +807,24 @@ fn library() -> Vec<(String, String)> {
             (slug, text)
         })
         .collect();
+    // The library has few examples of the rare sections; these fixtures have the rest.
+    let root = models().join("../..");
+    for path in [
+        "fixtures/one_compartment_oral_iov_lumped_and_occasion_block.model.json",
+        "fixtures/one_compartment_oral_segmented_iov.model.json",
+        "fixtures/mammillary_complex_routes_iv.model.json",
+        "fixtures/hidden_markov_fev1_emission_treatment.model.json",
+        "validation/model_composition/fixtures/cavg_ss_driven_monolith.model.json",
+        "validation/differential_classes/fixtures/dde/delayed_inhibition.model.json",
+        "validation/model_reduction/fixtures/fast_equilibrium.model.json",
+    ] {
+        let bytes = std::fs::read(root.join(path)).unwrap();
+        let mut loaded = load_model_package(&bytes).unwrap();
+        loaded.package.extensions.clear();
+        out.push((path.into(), export(&loaded.package).unwrap()));
+    }
     out.sort();
-    assert!(out.len() >= 49);
+    assert!(out.len() >= 56);
     out
 }
 

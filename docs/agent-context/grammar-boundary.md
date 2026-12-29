@@ -310,7 +310,11 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
 - Models as text (#503, `docs/model-text.md`, `mantra-model-text`): a `.mantra` document is a source
   for a package and never a second model object; no field of a package says it was text. Expressions
   and nested records are `expression_text`'s and `grammar_text`'s own forms, and field names and
-  words are computed from the schema, so a new kind or field needs no edit there. A new **section**
+  words are computed from the schema, so a new kind or field needs no edit there. The readable rows
+  (occasions, mixtures, hidden chains, model events and the rest) are one table, `spellings.rs`, each
+  line a row's text beside the package fragment it means, read and written by the same line; what no
+  line says falls back to the systematic form, so a readable row for a new field is optional and a
+  wrong one fails a test and never an export. A new **section**
   of `ScientificModel` does: add it to `vocabulary::DECLARATIONS`, or `export` refuses it by path.
   Never lost or assumed: declaration order, a declared Cholesky factor, a free covariance at zero
   against a fixed one (`Structure` is required from two effects up), an unverified unit, and an

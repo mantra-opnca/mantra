@@ -70,7 +70,7 @@ pub fn trim(text: &str, range: Range) -> Range {
 }
 
 /// Where a string opened at `at` ends, past its closing quote; the end of the line if it has none.
-fn string_end(text: &str, at: usize) -> usize {
+pub(crate) fn string_end(text: &str, at: usize) -> usize {
     let bytes = text.as_bytes();
     let mut i = at + 1;
     while i < bytes.len() && bytes[i] != b'\n' {
@@ -180,9 +180,72 @@ fn begins_row(text: &str) -> bool {
     })
 }
 
-/// A row with no `=`: `State A, B` and `Dose into A`.
+/// A row with no `=`: `State A, B`, `Dose into A`, and a sub-heading.
 pub fn is_keyword_row(text: &str) -> bool {
-    is_state_row(text) || is_dose_row(text)
+    is_state_row(text) || is_dose_row(text) || is_group_row(text)
+}
+
+/// The sub-headings of a section, each with whether names follow it.
+const GROUPS: &[(&str, bool)] = &[
+    ("initial logits", false),
+    ("transition logits from", true),
+    ("transition rates from", true),
+    ("correlation", true),
+    ("emissions", false),
+    ("regimen", false),
+];
+
+/// A sub-heading: the rows under it, up to the next one or the next heading, are read together.
+pub fn is_group_row(text: &str) -> bool {
+    group_words(text).is_some()
+}
+
+/// How many words of `text` say which sub-heading it is, with what they are.
+fn group_words(text: &str) -> Option<(&'static str, usize)> {
+    let mut scan = Scan::default();
+    scan.read(text, Range::new(0, text.len()));
+    if scan.equals.is_some() {
+        return None;
+    }
+    let text = text.strip_suffix(':').unwrap_or(text);
+    GROUPS.iter().find_map(|(words, named)| {
+        let count = words.split(' ').count();
+        let typed: Vec<&str> = text.split_whitespace().collect();
+        let same = typed.len() >= count && typed[..count].join(" ").eq_ignore_ascii_case(words);
+        (same && (typed.len() > count) == *named).then_some((*words, count))
+    })
+}
+
+/// The sub-heading a line without `=` was perhaps meant to be.
+pub(crate) fn near_group(text: &str) -> Option<String> {
+    let typed: Vec<&str> = text.split_whitespace().collect();
+    GROUPS
+        .iter()
+        .filter_map(|(words, named)| {
+            let count = words.split(' ').count();
+            let fits = typed.len() >= count && (typed.len() > count) == *named;
+            let edits = fits.then(|| distance(&typed[..count].join(" ").to_lowercase(), words))?;
+            let names = typed[count..].join(" ");
+            (edits <= 2).then(|| (edits, group_text(&format!("{words} {names}"))))
+        })
+        .min()
+        .map(|(_, text)| text)
+}
+
+/// A sub-heading as the formatter writes it: its own words in their case, the names kept.
+pub fn group_text(text: &str) -> String {
+    let text = text.trim_end_matches(':').trim_end();
+    let Some((words, count)) = group_words(text) else {
+        return text.into();
+    };
+    let names: Vec<&str> = text.split_whitespace().skip(count).collect();
+    let words = format!(
+        "{}{} {}",
+        words[..1].to_uppercase(),
+        &words[1..],
+        names.join(" ")
+    );
+    words.trim_end().into()
 }
 
 fn begins_with(text: &str, words: &[&str]) -> bool {

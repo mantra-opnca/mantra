@@ -6,11 +6,35 @@
 //!   field has a single such variant the bare name is enough (`Lag = TLAG_i`);
 //! - a list of names needs no brackets.
 
+use std::collections::BTreeSet;
+
 use mantra_authoring::expression_text::{self, Declarations, TextError};
 use mantra_authoring::grammar_text::{self, Field, FieldShape};
 use serde_json::{json, Value};
 
 use crate::vocabulary::{is_plain, normal, phrase, quoted};
+
+/// The names a document's texts are read against.
+#[derive(Debug, Clone, Default)]
+pub struct Names {
+    pub declarations: Declarations,
+    /// The parameters of the residual role: what a chain's logit names bare.
+    pub residuals: BTreeSet<String>,
+}
+
+impl std::ops::Deref for Names {
+    type Target = Declarations;
+
+    fn deref(&self) -> &Declarations {
+        &self.declarations
+    }
+}
+
+impl std::ops::DerefMut for Names {
+    fn deref_mut(&mut self) -> &mut Declarations {
+        &mut self.declarations
+    }
+}
 
 fn at(column: usize, message: impl Into<String>) -> TextError {
     TextError {
@@ -73,6 +97,14 @@ pub struct Owner<'a> {
 }
 
 impl Owner<'_> {
+    /// The name of its table of spellings.
+    pub fn table(&self) -> String {
+        match self.variant {
+            Some(variant) => format!("{}.{variant}", self.definition),
+            None => self.definition.into(),
+        }
+    }
+
     pub fn fields(&self) -> Vec<Field> {
         grammar_text::fields(self.definition, self.variant).unwrap_or_default()
     }

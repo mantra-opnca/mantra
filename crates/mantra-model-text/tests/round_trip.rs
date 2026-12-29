@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use mantra_model::{load_model_package, ModelPackage};
-use mantra_model_text::{analyze, export, format};
+use mantra_model_text::{analyze, export, export_in, format};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -30,7 +30,17 @@ fn package(path: &Path) -> ModelPackage {
 
 /// What the language must hold of one package.
 fn round_trip(original: &ModelPackage, compiles: bool) -> Result<(), String> {
-    let text = export(original).map_err(|e| e.to_string())?;
+    let digest = original.canonical_digest().unwrap();
+    let systematic = export_in(original, false).map_err(|e| format!("systematic form: {e}"))?;
+    let plain = analyze(&systematic, 1).package;
+    if plain.is_none_or(|p| p.canonical_digest().unwrap() != digest) {
+        return Err("the systematic form does not read back".into());
+    }
+    // Not `export`, which would hide a spelling at fault behind the systematic form.
+    let text = export_in(original, true).map_err(|e| e.to_string())?;
+    if export(original).map_err(|e| e.to_string())? != text {
+        return Err("an export is not in the readable form".into());
+    }
     let once = format(&text);
     if once.text != text {
         return Err("an export is not in the formatter's layout".into());
@@ -46,7 +56,7 @@ fn round_trip(original: &ModelPackage, compiles: bool) -> Result<(), String> {
             .map(|d| d.render("export", &text));
         format!("does not read back: {}", first.unwrap_or_default())
     })?;
-    if read.canonical_digest().unwrap() != original.canonical_digest().unwrap() {
+    if read.canonical_digest().unwrap() != digest {
         return Err("the canonical digest moved".into());
     }
     match (&analysis.compiled, compiles) {
@@ -130,4 +140,56 @@ fn every_fixture_package_reads_back_as_itself() {
     }
     assert!(paths.len() >= 79, "only {} packages found", paths.len());
     hold("fixtures", &paths);
+}
+
+/// Every `*model.json` under `directory`.
+fn packages_under(directory: &Path, out: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(directory).unwrap() {
+        let entry = entry.unwrap();
+        let path = entry.path();
+        if entry.file_type().unwrap().is_dir() {
+            packages_under(&path, out);
+        } else if entry
+            .file_name()
+            .to_str()
+            .is_some_and(|n| n.ends_with("model.json"))
+        {
+            out.push(path);
+        }
+    }
+}
+
+/// The study packages use the rare sections the library has one example of or none. What a
+/// package holds beside its model (`extensions`) has no place in a document and is left out here;
+/// a file the grammar itself refuses is a fixture of a refusal.
+#[test]
+fn every_study_package_reads_back_as_itself() {
+    let mut paths = Vec::new();
+    packages_under(&root().join("validation"), &mut paths);
+    paths.sort();
+    let (mut read, mut refused, mut failures) = (0, 0, Vec::new());
+    for path in &paths {
+        let bytes = std::fs::read(path).unwrap();
+        if !String::from_utf8_lossy(&bytes).contains("mantra.model-package/v1alpha5") {
+            continue;
+        }
+        let Ok(mut loaded) = load_model_package(&bytes) else {
+            refused += 1;
+            continue;
+        };
+        loaded.package.extensions.clear();
+        read += 1;
+        let compiles = loaded.package.compile().is_ok();
+        if let Err(why) = round_trip(&loaded.package, compiles) {
+            failures.push(format!("{}: {why}", path.display()));
+        }
+    }
+    let passed = read - failures.len();
+    println!("studies: {passed} of {read} packages; {refused} the grammar refuses");
+    assert!(read >= 400, "only {read} packages found");
+    assert!(
+        failures.is_empty(),
+        "studies: {passed} of {read}; failed:\n{}",
+        failures.join("\n")
+    );
 }

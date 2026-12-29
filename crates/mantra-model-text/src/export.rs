@@ -5,7 +5,6 @@
 
 use std::fmt;
 
-use mantra_authoring::expression_text::Declarations;
 use mantra_authoring::grammar_text::{self, Field, FieldShape};
 use mantra_model::ModelPackage;
 use serde_json::{json, Value};
@@ -13,7 +12,9 @@ use serde_json::{json, Value};
 use crate::analysis::package_of;
 use crate::assemble::{assemble, names_of, pair, symmetric};
 use crate::diagnostic::Severity;
-use crate::rows::{expression, number, Owner};
+use crate::forms;
+use crate::rows::{expression, number, Names, Owner};
+use crate::spellings;
 use crate::syntax;
 use crate::vocabulary::{is_plain, label, normal, phrase, quoted, Heading, DECLARATIONS, ROLES};
 
@@ -57,6 +58,14 @@ const LISTED_ZEROS: usize = 3;
 
 /// Writes a package as a document in the formatter's own layout.
 pub fn export(package: &ModelPackage) -> Result<String, ExportError> {
+    // The systematic form says every package, so a spelling at fault never costs an export.
+    export_in(package, true).or_else(|_| export_in(package, false))
+}
+
+/// An export with the readable spellings, or in the systematic form alone. A test holds the first
+/// to need no second.
+#[doc(hidden)]
+pub fn export_in(package: &ModelPackage, readable: bool) -> Result<String, ExportError> {
     let document =
         serde_json::to_value(package).map_err(|e| refuse("scientific_model", e.to_string()))?;
     for section in ["extensions", "data_bindings"] {
@@ -90,6 +99,8 @@ pub fn export(package: &ModelPackage) -> Result<String, ExportError> {
     let mut writer = Writer {
         names: names_of(model),
         out: String::new(),
+        groups: String::new(),
+        readable,
     };
     writer.model(package, model);
     let text = crate::format::format(&writer.out).text;
@@ -152,8 +163,12 @@ fn difference(a: &Value, b: &Value, path: &str) -> Option<String> {
 }
 
 struct Writer {
-    names: Declarations,
+    names: Names,
     out: String,
+    /// The rows under sub-headings, which stand after every other row of their section.
+    groups: String,
+    /// Whether the readable spellings are used where they say all of a field.
+    readable: bool,
 }
 
 fn text<'v>(value: &'v Value, key: &str) -> &'v str {
@@ -314,7 +329,9 @@ impl Writer {
         self.heading(heading, &quoted(text(block, "id")));
         let field = |name: &str| fields.iter().find(|f| f.name == name);
         if let (false, Some(level)) = (subject, field("level")) {
-            self.field(&owner, level, &block["level"]);
+            if self.spelled("Level", &block["level"]).is_empty() {
+                self.field(&owner, level, &block["level"]);
+            }
         }
         let effects: Vec<&str> = list(block, "effects")
             .iter()
@@ -395,8 +412,11 @@ impl Writer {
                 }
             }
         }
-        if let (Some(field), Some(value)) = (field("same"), block.get("same")) {
-            self.field(&owner, field, value);
+        let same = json!({ "same": block["same"] });
+        if self.spelled(&owner.table(), &same).is_empty() {
+            if let (Some(field), Some(value)) = (field("same"), block.get("same")) {
+                self.field(&owner, field, value);
+            }
         }
     }
 
@@ -463,6 +483,37 @@ impl Writer {
         }
     }
 
+    /// Writes what the spellings of `table` say of `value`, and gives the fields they say.
+    fn spelled(&mut self, table: &str, value: &Value) -> Vec<String> {
+        let Some(laid) = spellings::laid_out(table, value).filter(|_| self.readable) else {
+            return Vec::new();
+        };
+        let (lines, left) = forms::write_rows(spellings::table(table), &laid, &self.names);
+        // A value laid out anew is written whole or not at all: its parts are no fields.
+        if spellings::is_whole(table) && left.iter().any(|field| field != "id") {
+            return Vec::new();
+        }
+        let mut header = None;
+        for line in lines {
+            let value = line.value.unwrap_or_default();
+            let row = format!("    {} = {value}\n", line.key);
+            let Some(words) = line.header else {
+                self.out.push_str(&row);
+                continue;
+            };
+            if header.as_ref() != Some(&words) {
+                self.groups.push_str(&format!("\n    {words}\n"));
+                header = Some(words);
+            }
+            self.groups.push_str(&row);
+        }
+        let fields = value.as_object().into_iter().flatten();
+        fields
+            .map(|(key, _)| key.clone())
+            .filter(|key| !left.contains(key))
+            .collect()
+    }
+
     /// The fields of `value` not in `written`, those its kind needs first.
     fn fields(&mut self, owner: &Owner, value: &Value, written: &[&str]) {
         let mut fields = owner.fields();
@@ -475,6 +526,7 @@ impl Writer {
                 self.field(owner, field, value);
             }
         }
+        self.out.push_str(&std::mem::take(&mut self.groups));
     }
 
     fn declarations(&mut self, model: &Value, keys: &[&str]) {
@@ -501,7 +553,10 @@ impl Writer {
                     definition: d.definition,
                     variant: None,
                 };
-                self.fields(&owner, value, if d.id { &["id"] } else { &[] });
+                let mut written = self.spelled(d.definition, value);
+                written.push("id".into());
+                let written: Vec<&str> = written.iter().map(String::as_str).collect();
+                self.fields(&owner, value, &written);
             }
         }
     }
@@ -544,7 +599,10 @@ impl Writer {
         if kind != "generic_ode" {
             self.heading(Heading::Component, &id);
             self.row("Type", &phrase(kind));
-            self.fields(&owner, component, &["id", "initial_state"]);
+            let mut written = self.spelled(&owner.table(), component);
+            written.extend(["id", "initial_state"].map(String::from));
+            let written: Vec<&str> = written.iter().map(String::as_str).collect();
+            self.fields(&owner, component, &written);
             self.initial(component, &[]);
             return;
         }
@@ -583,6 +641,9 @@ impl Writer {
             written.push("dosing");
         }
         self.initial(component, &states);
+        // `Dose into A` stands above; no spelling says a direct dosing.
+        let spelled = self.spelled(&owner.table(), component);
+        written.extend(spelled.iter().map(String::as_str));
         self.fields(&owner, component, &written);
         self.out.push('\n');
         for (state, derivative) in states.iter().zip(list(component, "derivatives")) {
@@ -619,9 +680,16 @@ impl Writer {
             let whole = crate::rows::whole_numbers(likelihood);
             let text = grammar_text::print_value("ObservationLikelihood", &whole, &self.names);
             self.row("Likelihood", &text);
+        } else if let Some(text) =
+            forms::write_phrase(spellings::table("Law"), likelihood, &self.names)
+                .filter(|_| self.readable)
+        {
+            self.row("Likelihood", &text);
         } else {
             self.row("Likelihood", &phrase(kind));
-            self.fields(&law, likelihood, &[]);
+            let written = self.spelled(&law.table(), likelihood);
+            let written: Vec<&str> = written.iter().map(String::as_str).collect();
+            self.fields(&law, likelihood, &written);
         }
     }
 }
