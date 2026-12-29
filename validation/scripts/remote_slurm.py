@@ -10,10 +10,13 @@ Slurm read by Lua hooks, Slurm described by one Lua file, and the same site with
 for byte with the same command run directly at the site, and its estimates with this machine's run.
 Then the faults a real site gives: a key the site does not accept, a port nothing listens on, a job
 held in Slurm's queue and withdrawn, and a Slurm job cancelled while it runs. Writes
-`validation/remote_execution/reports/remote_slurm.json`; needs Docker.
+`validation/remote_execution/reports/remote_slurm.json`; needs Docker, here or on another machine:
+under `DOCKER_HOST=ssh://NAME` the image is built and run there and its port is tunnelled back.
+`--image-only` builds the image, so that a later run finds it, and stops.
 """
 
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -38,6 +41,35 @@ def run(args, check=True, **kw):
     if check and result.returncode != 0:
         raise SystemExit(f"{' '.join(map(str, args))}: {result.stderr.strip()}")
     return result
+
+
+def engine():
+    """The engine's platform, and the build jobs its memory holds at 4 GB each (issue #19: four in a
+    virtual machine of 8 GB stopped the engine)."""
+    said = run(["docker", "info", "--format", "{{.OSType}}/{{.Architecture}} {{.MemTotal}} {{.NCPU}}"])
+    platform, memory, cores = said.stdout.split()
+    return platform, max(1, min(8, int(cores), int(memory) // (4 * 1000**3)))
+
+
+def build_image(root, work):
+    context = work / "context"
+    shutil.copytree(root / "validation/remote_execution/docker", context)
+    # Only what the build reads, so a change to a script or a page keeps the image's cache.
+    with open(context / "source.tar", "wb") as tar:
+        subprocess.run(["git", "-C", str(root), "archive", "HEAD", "Cargo.toml", "Cargo.lock",
+                        "rust-toolchain.toml", "crates"], stdout=tar, check=True)
+    platform, jobs = engine()
+    run(["docker", "build", "--build-arg", f"BUILD_JOBS={jobs}", "-t", IMAGE, str(context)])
+    return platform
+
+
+def tunnel():
+    """The site's port brought here, where the engine is another machine's."""
+    host = os.environ.get("DOCKER_HOST", "")
+    if not host.startswith("ssh://"):
+        return None
+    return subprocess.Popen(["ssh", "-N", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes",
+                             "-L", f"127.0.0.1:{PORT}:127.0.0.1:{PORT}", host])
 
 
 def ssh_argv(key, port=PORT):
@@ -107,32 +139,40 @@ def lua_profile(root, ssh):
 
 
 def main():
-    root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+    arguments = [a for a in sys.argv[1:] if a != "--image-only"]
+    root = pathlib.Path(arguments[0] if arguments else ".").resolve()
+    if "--image-only" in sys.argv[1:]:
+        with tempfile.TemporaryDirectory() as work:
+            print(f"built {IMAGE} for {build_image(root, pathlib.Path(work))}")
+        return
     mantra = root / "target/release/mantra"
     run(["cargo", "build", "--release", "-p", "mantra-cli"], cwd=root)
     work = pathlib.Path(tempfile.mkdtemp(prefix="mantra-remote-slurm-"))
-    context = work / "context"
-    shutil.copytree(root / "validation/remote_execution/docker", context)
-    # Only what the build reads, so a change to a script or a page keeps the image's cache.
-    with open(context / "source.tar", "wb") as tar:
-        subprocess.run(["git", "-C", str(root), "archive", "HEAD", "Cargo.toml", "Cargo.lock",
-                        "rust-toolchain.toml", "crates"], stdout=tar, check=True)
     keys = work / "keys"
     keys.mkdir()
     run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(keys / "id")])
     run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(keys / "stranger")])
-    shutil.copy(keys / "id.pub", keys / "authorized_keys")
+    site_keys = work / "site-keys"
+    site_keys.mkdir()
+    shutil.copy(keys / "id.pub", site_keys / "authorized_keys")
     started = time.time()
-    run(["docker", "build", "-t", IMAGE, str(context)])
+    platform = build_image(root, work)
     build_seconds = time.time() - started
     run(["docker", "rm", "-f", CONTAINER], check=False)
-    run(["docker", "run", "-d", "--name", CONTAINER, "--hostname", "localhost",
-         "-p", f"{PORT}:22", "-v", f"{keys}:/keys:ro", IMAGE])
+    run(["docker", "create", "--name", CONTAINER, "--hostname", "localhost",
+         "-p", f"127.0.0.1:{PORT}:22", IMAGE])
+    # Copied, not mounted: the engine may be another machine's.
+    run(["docker", "cp", str(site_keys), f"{CONTAINER}:/keys"])
+    run(["docker", "start", CONTAINER])
+    forwarded = tunnel()
     try:
         report = study(root, work, mantra, keys / "id", keys / "stranger")
     finally:
         logs = run(["docker", "logs", CONTAINER], check=False)
         run(["docker", "rm", "-f", CONTAINER], check=False)
+        if forwarded:
+            forwarded.terminate()
+    report["engine"] = {"platform": platform, "on": "another machine" if forwarded else "this machine"}
     report["build_seconds"] = round(build_seconds, 1)
     report["image"] = IMAGE
     report["site_log_tail"] = (logs.stdout + logs.stderr).strip().splitlines()[-5:]
