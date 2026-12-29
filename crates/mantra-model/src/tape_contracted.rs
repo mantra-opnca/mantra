@@ -674,6 +674,19 @@ pub struct WideEta<T = f64> {
 }
 
 impl<T: SweepScalar> WideEta<T> {
+    /// The jet whose entries are `entries`, [`EtaJet`]'s in its order, at the width in force.
+    pub fn of_entries(entries: &[T]) -> Self {
+        assert_eq!(entries.len(), AnyWidth::eta_entries());
+        Self {
+            q: WIDTH.get(),
+            entries: entries.into(),
+        }
+    }
+
+    pub fn entries(&self) -> &[T] {
+        &self.entries
+    }
+
     fn like(&self) -> Self {
         Self {
             q: self.q,
@@ -813,6 +826,13 @@ fn wide_directions<T: SweepScalar>(a: &[T], b: &[T]) -> T {
 impl<T: SweepScalar> WideContracted<T> {
     fn like(&self) -> Self {
         Self(vec![T::constant(0.0); self.0.len()].into_boxed_slice())
+    }
+}
+
+impl<T: SweepScalar> WideContracted<T> {
+    /// The jet whose entries are `entries`, [`ContractedJet`]'s in its order.
+    pub fn of_entries(entries: &[T]) -> Self {
+        Self(entries.into())
     }
 }
 

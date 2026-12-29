@@ -1,10 +1,10 @@
-//! Prototype (issue #480): the contracted adjoint on two random effects as source text and arrays.
+//! The contracted adjoint over the random effects (issue #480) as source text and arrays.
 //! What launches them is [`Launcher`]'s: the device, or in the test the host's C compiler.
 
 use std::fmt::Write;
 
 use mantra_engine::contracted_adjoint::batch::effects::{
-    EffectsGiven, EffectsLanes, EffectsScore, EffectsSwept, CONTRACTED, EFFECTS, ETA_JET,
+    contracted_entries, eta_entries, EffectsGiven, EffectsLanes, EffectsScore, EffectsSwept,
 };
 use mantra_engine::contracted_adjoint::batch::{SweepProblem, SweepReadout};
 use mantra_model::SweepProgram;
@@ -43,14 +43,20 @@ fn walk(name: &str, program: &SweepProgram) -> Result<String, EmitRefusal> {
     Ok(text)
 }
 
-/// The kernel's text up to and including `effects_lane`, and the room of the right-hand side's walk.
-pub fn source(problem: &SweepProblem, keep_stages: bool) -> Result<(String, Room), EmitRefusal> {
+/// The kernel's text for `effects` random effects up to and including `effects_lane`, and the room
+/// of the right-hand side's walk.
+pub fn source(
+    problem: &SweepProblem,
+    effects: usize,
+    keep_stages: bool,
+) -> Result<(String, Room), EmitRefusal> {
+    let (eta, contracted) = (eta_entries(effects), contracted_entries(effects));
     let pair = &problem.solve.pair;
     let mut text = solver(&problem.solve, |leaf| problem.leaf(leaf))?;
     let (dynamics, room) = sweep::source("dyn", &problem.dynamics, true)?;
     let mut line = |line: String| writeln!(text, "{line}").expect("a string");
     line(format!(
-        "#define SWEEP 1\n#define Q {EFFECTS}\n#define ETA_C {ETA_JET}\n#define JET_C {CONTRACTED}\n\
+        "#define SWEEP 1\n#define Q {effects}\n#define ETA_C {eta}\n#define JET_C {contracted}\n\
          #define KEEP_STAGES {}\n#define FIXED {}\n#define DYN_STATES {}\n#define DYN_HELD {}\n\
          #define DYN_JETS {}\n#define DYN_NUMBERS {}\n{JETS}\n{dynamics}",
         u8::from(keep_stages),
@@ -188,7 +194,7 @@ pub fn source(problem: &SweepProblem, keep_stages: bool) -> Result<(String, Room
     for (name, _) in RENAMED {
         line(format!("#undef {name}"));
     }
-    line(format!("#undef JET_C\n#define JET_C {CONTRACTED}"));
+    line(format!("#undef JET_C\n#define JET_C {contracted}"));
     text.push_str(&drive());
     text.push_str(EFFECTS_DRIVE);
     Ok((text, room))
@@ -233,26 +239,31 @@ impl Batch {
         let of = packed.room;
         let n = of.compartments;
         let leaves = problem.fixed + problem.random;
-        let state = n * ETA_JET;
+        let (effects, eta, contracted) = (
+            lanes.effects,
+            eta_entries(lanes.effects),
+            contracted_entries(lanes.effects),
+        );
+        let state = n * eta;
         let kept = state + 2 + usize::from(keep_stages) * problem.solve.pair.stages * state;
         let widths = [
             leaves,
             3 * n,
             state,
-            problem.random * ETA_JET,
-            of.targets * CONTRACTED,
+            problem.random * eta,
+            of.targets * contracted,
             of.targets,
-            problem.random * CONTRACTED,
-            EFFECTS * EFFECTS,
-            EFFECTS * EFFECTS,
-            n * CONTRACTED,
-            n * CONTRACTED,
-            leaves * CONTRACTED,
-            of.targets * ETA_JET,
+            problem.random * contracted,
+            effects * effects,
+            effects * effects,
+            n * contracted,
+            n * contracted,
+            leaves * contracted,
+            of.targets * eta,
             state,
-            room.jets * ETA_JET + room.numbers,
-            room.jets * CONTRACTED + room.numbers,
-            room.jets * CONTRACTED,
+            room.jets * eta + room.numbers,
+            room.jets * contracted + room.numbers,
+            room.jets * contracted,
             of.targets * state,
             of.replaced,
             capacity * kept,
@@ -291,10 +302,9 @@ fn columns(rows: &[Vec<f64>], width: usize) -> Vec<f64> {
     .concat()
 }
 
-fn rows<const C: usize>(columns: &[f64], lanes: usize, lane: usize) -> Vec<[f64; C]> {
-    let count = columns.len() / (lanes * C);
-    let entry = |at: usize| std::array::from_fn(|c| columns[(at * C + c) * lanes + lane]);
-    (0..count).map(entry).collect()
+/// One lane's numbers of columns of the lanes.
+fn row(columns: &[f64], lanes: usize, lane: usize) -> Vec<f64> {
+    columns.iter().skip(lane).step_by(lanes).copied().collect()
 }
 
 /// What holds a batch's arrays and launches the kernel over them.
@@ -360,17 +370,14 @@ pub fn sweep(
             let n = batch.packed.room.compartments;
             let start: Vec<Vec<f64>> = places
                 .iter()
-                .map(|&at| {
-                    lanes.start[at]
-                        .concat()
-                        .into_iter()
-                        .chain(lanes.random[at].concat())
-                        .collect()
-                })
+                .map(|&at| [lanes.start[at].as_slice(), &lanes.random[at]].concat())
                 .collect();
             let mut first = batch.packed.leaves.clone();
             first.extend_from_slice(&batch.packed.saved);
-            first.extend(columns(&start, (n + problem.random) * ETA_JET));
+            first.extend(columns(
+                &start,
+                (n + problem.random) * eta_entries(lanes.effects),
+            ));
             phases.pack += lap().as_secs_f64();
             launcher.load(&batch)?;
             let range = batch.numbers(HOST_FIRST);
@@ -385,7 +392,7 @@ pub fn sweep(
             let given: Vec<Option<EffectsGiven>> =
                 mantra_exec::map(mantra_exec::Axis::Point, &indices, |&lane| {
                     (batch.packed.states[lane].status() == DONE)
-                        .then(|| score(places[lane], &rows(&predictions, across, lane)))?
+                        .then(|| score(places[lane], &row(&predictions, across, lane)))?
                 });
             let targets = batch.packed.room.targets;
             let width = batch.parts[HOST_SECOND.end] - batch.parts[HOST_SECOND.start];
@@ -395,14 +402,18 @@ pub fn sweep(
                     let Some(given) = given else {
                         return vec![0.0; width];
                     };
-                    let of = |target: usize| given.given.get(target).copied().flatten();
+                    let contracted = contracted_entries(lanes.effects);
+                    let of = |target: usize| given.given.get(target).and_then(Option::as_ref);
                     let mut row: Vec<f64> = (0..targets)
-                        .flat_map(|target| of(target).unwrap_or_default())
+                        .flat_map(|target| match of(target) {
+                            Some(given) => given.clone(),
+                            None => vec![0.0; contracted],
+                        })
                         .collect();
                     row.extend((0..targets).map(|target| f64::from(of(target).is_some())));
-                    row.extend(given.random.iter().flatten());
-                    row.extend(given.directions);
-                    row.extend(given.square);
+                    row.extend(&given.random);
+                    row.extend(&given.directions);
+                    row.extend(&given.square);
                     // What the sweep adds to begins at zero.
                     debug_assert_eq!(
                         row.len(),
@@ -426,12 +437,12 @@ pub fn sweep(
             phases.back += lap().as_secs_f64();
             let ended = launcher.read(batch.numbers(BAR..TOTAL + 1))?;
             phases.down += lap().as_secs_f64();
-            let (bar, total) = ended.split_at(n * CONTRACTED * across);
+            let (bar, total) = ended.split_at(n * contracted_entries(lanes.effects) * across);
             for (lane, &at) in places.iter().enumerate() {
                 results[at] = match batch.packed.states[lane].status() {
                     DONE if given[lane].is_some() => Ok(EffectsSwept {
-                        leaves: rows(total, across, lane),
-                        start: rows(bar, across, lane),
+                        leaves: row(total, across, lane),
+                        start: row(bar, across, lane),
                     }),
                     DONE => Err("the records have no score at the predictions".into()),
                     KEPT_FULL => {

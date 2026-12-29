@@ -32,7 +32,14 @@ impl Items {
     pub fn read(model: &Path, events: &Path, count: usize) -> Self {
         let read =
             |path: &Path| std::fs::read(path).unwrap_or_else(|why| panic!("{path:?}: {why}"));
-        let plan = load_model_package(&read(model))
+        Self::of(&read(model), events, count)
+    }
+
+    /// The items of a package given as its bytes.
+    pub fn of(model: &[u8], events: &Path, count: usize) -> Self {
+        let read =
+            |path: &Path| std::fs::read(path).unwrap_or_else(|why| panic!("{path:?}: {why}"));
+        let plan = load_model_package(model)
             .unwrap()
             .package
             .compile()
@@ -97,18 +104,38 @@ impl Items {
 /// `D = B L^-T` with `B` a diagonal of prior standard deviations and `L L' = B' G B + I`, or `B`
 /// where that matrix has no factor (these latent vectors are no conditional modes).
 pub fn directions(_: usize, hessian: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
-    let b = [0.3, 0.2];
-    let h = |i: usize, j: usize| b[i] * hessian[i][j] * b[j] + f64::from(u8::from(i == j));
-    let l00 = h(0, 0).sqrt();
-    let l10 = h(1, 0) / l00;
-    let l11 = (h(1, 1) - l10 * l10).sqrt();
-    if !(l00 > 0.0 && l11 > 0.0) {
-        return Ok(vec![vec![b[0], 0.0], vec![0.0, b[1]]]);
+    let q = hessian.len();
+    let b = |i: usize| 0.3 - 0.1 * (i % 2) as f64 + 0.01 * i as f64;
+    let mut l = vec![vec![0.0; q]; q];
+    let mut factored = true;
+    for i in 0..q {
+        for j in 0..=i {
+            let mut sum = b(i) * hessian[i][j] * b(j) + f64::from(u8::from(i == j));
+            for k in 0..j {
+                sum -= l[i][k] * l[j][k];
+            }
+            l[i][j] = if i == j { sum.sqrt() } else { sum / l[j][j] };
+        }
+        factored &= l[i][i] > 0.0;
     }
-    Ok(vec![
-        vec![b[0] / l00, -b[0] * l10 / (l00 * l11)],
-        vec![0.0, b[1] / l11],
-    ])
+    let mut d = vec![vec![0.0; q]; q];
+    if !factored {
+        for (i, row) in d.iter_mut().enumerate() {
+            row[i] = b(i);
+        }
+        return Ok(d);
+    }
+    // Row `i` of `D` solves `x L' = b_i e_i`: forward over the columns.
+    for i in 0..q {
+        for j in 0..q {
+            let mut sum = if i == j { b(i) } else { 0.0 };
+            for k in 0..j {
+                sum -= d[i][k] * l[j][k];
+            }
+            d[i][j] = sum / l[j][j];
+        }
+    }
+    Ok(d)
 }
 
 /// A pass as bits, or its error's words.

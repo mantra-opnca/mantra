@@ -201,7 +201,8 @@ impl EffectsBackend for DeviceEffects {
     ) -> Result<Vec<Result<EffectsSwept, String>>, String> {
         self.device.bind().map_err(|error| error.to_string())?;
         let keep = self.settings.keep_stages;
-        let (mut text, room) = source(problem, keep).map_err(|why| why.to_string())?;
+        let (mut text, room) =
+            source(problem, lanes.effects, keep).map_err(|why| why.to_string())?;
         text.push_str(&format!(
             "extern \"C\" __global__ void run({PARAMETERS}) {{\n\
              int at = blockIdx.x * blockDim.x + threadIdx.x;\nif (at < count) {CALL};\n}}\n"

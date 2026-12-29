@@ -1,5 +1,4 @@
-//! Prototype (issue #480, step 2 of the Laplace fits): the contracted adjoint of many items at once,
-//! for two random effects. Nothing in a fit reaches it.
+//! The contracted adjoint of many items at once (issue #480), at any number of random effects.
 //!
 //! A back end takes the value solves that choose the steps, those steps on the random effects'
 //! second-order jets, and the contracted sweep back through them. The host does what stands between
@@ -9,46 +8,56 @@
 //! evaluates and which is counted. A reset is refused: its transpose belongs in the sweep's order.
 
 use super::*;
+use mantra_model::{WideContracted, WideEta};
 
-/// The random effects, and the numbers of their second-order jet and of a contracted one.
-pub const EFFECTS: usize = 2;
-pub const ETA_JET: usize = 6;
-pub const CONTRACTED: usize = 4;
+/// The host's jets are sized as the batch starts (`mantra-model`'s `AnyWidth`), which gives a
+/// compiled width its bits; every thread that makes one declares the width first.
+type Width = AnyWidth;
+type Eta = WideEta<f64>;
+type Contracted = WideContracted<f64>;
 
-type Width = Compiled<EFFECTS, ETA_JET, CONTRACTED>;
-type Eta = EtaJet<EFFECTS, ETA_JET>;
-type Contracted = ContractedJet<CONTRACTED>;
+/// The numbers of `effects` random effects' second-order jet and of a contracted one.
+pub fn eta_entries(effects: usize) -> usize {
+    1 + effects + effects * (effects + 1) / 2
+}
+pub fn contracted_entries(effects: usize) -> usize {
+    effects + CONTRACTED_DIRECTIONS
+}
 
 /// The lanes of a batch, with each one's state at its start as jets.
 #[derive(Debug, Clone, Default)]
 pub struct EffectsLanes {
+    /// The random effects of every lane.
+    pub effects: usize,
     pub lanes: SweepLanes,
-    pub start: Vec<Vec<[f64; ETA_JET]>>,
+    /// Per lane, each compartment's jet in turn.
+    pub start: Vec<Vec<f64>>,
     /// The random leaves, as jets.
-    pub random: Vec<Vec<[f64; ETA_JET]>>,
+    pub random: Vec<Vec<f64>>,
 }
 
 /// What a lane is swept back with.
 #[derive(Debug, Clone)]
 pub struct EffectsGiven {
     /// Per target, the prediction's cotangent where its record is scored.
-    pub given: Vec<Option<[f64; CONTRACTED]>>,
+    pub given: Vec<Option<Vec<f64>>>,
     /// `d[effect][direction]` and `sum_j d[a][j] d[b][j]`, by rows.
-    pub directions: [f64; EFFECTS * EFFECTS],
-    pub square: [f64; EFFECTS * EFFECTS],
-    /// The random leaves, contracted.
-    pub random: Vec<[f64; CONTRACTED]>,
+    pub directions: Vec<f64>,
+    pub square: Vec<f64>,
+    /// The random leaves, contracted, each jet in turn.
+    pub random: Vec<f64>,
 }
 
-/// What a lane returns: the cotangents of its leaves and of its state at the start.
+/// What a lane returns: the cotangents of its leaves and of its state at the start, each jet in
+/// turn.
 #[derive(Debug, Clone, Default)]
 pub struct EffectsSwept {
-    pub leaves: Vec<[f64; CONTRACTED]>,
-    pub start: Vec<[f64; CONTRACTED]>,
+    pub leaves: Vec<f64>,
+    pub start: Vec<f64>,
 }
 
-/// `(lane, predictions by target)` to what the lane is swept back with.
-pub type EffectsScore<'a> = dyn Fn(usize, &[[f64; ETA_JET]]) -> Option<EffectsGiven> + Sync + 'a;
+/// `(lane, predictions by target, each jet in turn)` to what the lane is swept back with.
+pub type EffectsScore<'a> = dyn Fn(usize, &[f64]) -> Option<EffectsGiven> + Sync + 'a;
 
 /// What runs the two halves. An unfinished lane says why.
 pub trait EffectsBackend {
@@ -126,16 +135,16 @@ impl<'a> Item<'a> {
             .map(|(index, (id, &eta))| (id.clone(), Eta::coordinate(eta, index)))
             .collect();
         let zero = Eta::constant(0.0);
-        let mut start = vec![zero; base.compartments];
+        let mut start = vec![zero.clone(); base.compartments];
         if let Some(tapes) = &solve.tapes.amounts {
             let declared = solve.amounts(tapes, &solve.plan_leaves(), &random)?;
             for (index, start) in start.iter_mut().enumerate() {
                 *start = declared
                     .at_start()
                     .get(index)
-                    .copied()
+                    .cloned()
                     .flatten()
-                    .unwrap_or(zero);
+                    .unwrap_or_else(|| zero.clone());
             }
         }
         Ok(Self {
@@ -150,7 +159,7 @@ impl<'a> Item<'a> {
     /// sweep, then each record's cotangent as [`Solve::pull_record`] forms it.
     fn between(
         &mut self,
-        predictions: &[[f64; ETA_JET]],
+        predictions: &[f64],
         directions: impl FnOnce(&[Vec<f64>]) -> Result<Vec<Vec<f64>>>,
     ) -> Result<(EffectsGiven, Between)> {
         let sigma: Vec<f64> = self
@@ -160,16 +169,28 @@ impl<'a> Item<'a> {
             .into_iter()
             .map(|(_, value)| value)
             .collect();
+        let q = self.solve.eta.len();
+        let contracted = contracted_entries(q);
         let mut observation_nll = 0.0;
-        let mut hessian = vec![vec![0.0; EFFECTS]; EFFECTS];
+        let mut hessian = vec![vec![0.0; q]; q];
         let mut scored: Vec<Option<ScoredRecord<Width, f64>>> = Vec::new();
-        for (record, prediction) in self.base.records.iter().zip(predictions) {
+        for (record, prediction) in self
+            .base
+            .records
+            .iter()
+            .zip(predictions.chunks(eta_entries(q)))
+        {
             let of = match record {
                 None => None,
                 Some(record) => {
                     let record = &mut self.base.timeline.records[*record];
-                    self.solve
-                        .score::<Width>(record, EtaJet(*prediction), Vec::new(), 0, &sigma)?
+                    self.solve.score::<Width>(
+                        record,
+                        Eta::of_entries(prediction),
+                        Vec::new(),
+                        0,
+                        &sigma,
+                    )?
                 }
             };
             if let Some((nll, record)) = &of {
@@ -181,7 +202,12 @@ impl<'a> Item<'a> {
             }
             scored.push(of.map(|(_, record)| record));
         }
-        hessian[1][0] = hessian[0][1];
+        for a in 1..q {
+            let (above, row) = hessian.split_at_mut(a);
+            for (b, other) in above.iter().enumerate() {
+                row[0][b] = other[a];
+            }
+        }
         let finite = hessian.iter().flatten().all(|h| h.is_finite());
         if !observation_nll.is_finite() || !finite {
             return Err(self
@@ -190,16 +216,17 @@ impl<'a> Item<'a> {
         }
         let contraction = Contraction::<Width, f64>::of(&directions(&hessian)?)?;
         let cotangent = |record: &ScoredRecord<Width, f64>, f: [f64; 3]| {
-            let x = contraction.of_jet(&record.prediction).0;
+            let x = contraction.of_jet(&record.prediction);
+            let x = x.entries();
             let along = &x[CONTRACTED_DIRECTIONS..];
             let square = <f64 as SweepScalar>::sum(along.iter().map(|d| *d * *d));
-            let mut out = [0.0; CONTRACTED];
+            let mut out = vec![0.0; contracted];
             out[0] = f[0] + (f[1] * x[CONTRACTED_SECOND] + f[2] * square).times(0.5);
             out[CONTRACTED_SECOND] = f[0].times(0.5);
             for (out, d) in out[CONTRACTED_DIRECTIONS..].iter_mut().zip(along) {
                 *out = f[1] * *d;
             }
-            ContractedJet(out)
+            Contracted::of_entries(&out)
         };
         // The sweep takes the runs from the last, each run's records from its first.
         let mut residual = vec![Contracted::zero(); sigma.len()];
@@ -226,13 +253,14 @@ impl<'a> Item<'a> {
                 }
             }
         }
-        let flat = |of: &[Vec<f64>]| [of[0][0], of[0][1], of[1][0], of[1][1]];
+        let flat = |of: &[Vec<f64>]| of.concat();
         let given = EffectsGiven {
             given: scored
                 .iter()
                 .map(|record| {
                     let record = record.as_ref()?;
-                    Some(cotangent(record, [record.f1, record.f2, record.f3]).0)
+                    let given = cotangent(record, [record.f1, record.f2, record.f3]);
+                    Some(given.entries().to_vec())
                 })
                 .collect(),
             directions: flat(&contraction.d),
@@ -241,7 +269,7 @@ impl<'a> Item<'a> {
                 .base
                 .random_leaves
                 .iter()
-                .map(|id| contraction.of_jet(&self.random[id]).0)
+                .flat_map(|id| contraction.of_jet(&self.random[id]).entries().to_vec())
                 .collect(),
         };
         let between = Between {
@@ -254,9 +282,12 @@ impl<'a> Item<'a> {
 
     fn finish(&self, between: &Between, swept: &EffectsSwept) -> Result<ContractedAdjointPass> {
         let model = self.solve.model;
-        let (fixed, random) = swept.leaves.split_at(self.base.fixed_leaves.len());
-        let by_id = |ids: &[SemanticId], values: &[[f64; CONTRACTED]]| {
-            let jets = values.iter().map(|value| ContractedJet(*value));
+        let contracted = contracted_entries(self.solve.eta.len());
+        let (fixed, random) = swept
+            .leaves
+            .split_at(self.base.fixed_leaves.len() * contracted);
+        let by_id = |ids: &[SemanticId], values: &[f64]| {
+            let jets = values.chunks(contracted).map(Contracted::of_entries);
             ids.iter().cloned().zip(jets).collect::<BTreeMap<_, _>>()
         };
         let mut leaf = LeafCotangents::<Width, f64> {
@@ -264,7 +295,11 @@ impl<'a> Item<'a> {
             random: by_id(self.base.random_leaves, random),
         };
         if let Some(tapes) = &self.solve.tapes.amounts {
-            let bar: Vec<Contracted> = swept.start.iter().map(|bar| ContractedJet(*bar)).collect();
+            let bar: Vec<Contracted> = swept
+                .start
+                .chunks(contracted)
+                .map(Contracted::of_entries)
+                .collect();
             let all: Vec<usize> = (0..bar.len()).collect();
             let random = self
                 .random
@@ -295,9 +330,6 @@ impl EffectsAdjoint {
         plan: &ExecutableModelPlan,
         solver: GenericOdeSolverPolicy,
     ) -> std::result::Result<Self, String> {
-        if plan.eta_ids.len() != EFFECTS {
-            return Err(format!("the prototype is for {EFFECTS} random effects"));
-        }
         // The steps are the higher-order method's.
         let of_steps = GenericOdeSolverPolicy {
             first_order: solver.higher_order,
@@ -332,7 +364,9 @@ impl EffectsAdjoint {
     ) -> (Vec<Result<ContractedAdjointPass>>, EffectsReport) {
         let mut clock = std::time::Instant::now();
         let mut lap = || std::mem::replace(&mut clock, std::time::Instant::now()).elapsed();
+        let effects = items.first().map_or(0, |item| item.2.len());
         let laid_out = mantra_exec::map(mantra_exec::Axis::Point, items, |(plan, subject, eta)| {
+            let _width = AnyWidth::enter(effects);
             Item::new(self, plan, subject, eta)
                 .map(|item| Mutex::new((item, None::<Between>)))
                 .map_err(|error| error.to_string())
@@ -345,7 +379,13 @@ impl EffectsAdjoint {
             item.lock().expect("one lane an item")
         };
         let mut problem = self.problem.lock().expect("the batch's problem").clone();
-        let mut lanes = EffectsLanes::default();
+        let mut lanes = EffectsLanes {
+            effects,
+            ..Default::default()
+        };
+        let entries = |jets: &mut dyn Iterator<Item = &Eta>| -> Vec<f64> {
+            jets.flat_map(|jet| jet.entries().to_vec()).collect()
+        };
         for &at in &asked {
             let held = lane(at);
             let item = &held.0;
@@ -357,18 +397,15 @@ impl EffectsAdjoint {
             lanes.lanes.schedule.push(known);
             lanes.lanes.leaves.push(item.base.leaves.clone());
             lanes.lanes.amounts.push(start);
-            lanes
-                .start
-                .push(item.start.iter().map(|jet| jet.0).collect());
-            let random = item.base.random_leaves.iter();
-            lanes
-                .random
-                .push(random.map(|id| item.random[id].0).collect());
+            lanes.start.push(entries(&mut item.start.iter()));
+            let mut random = item.base.random_leaves.iter().map(|id| &item.random[id]);
+            lanes.random.push(entries(&mut random));
         }
         *self.problem.lock().expect("the batch's problem") = Arc::clone(&problem);
         let mut report = EffectsReport::default();
         report.seconds[0] = lap().as_secs_f64();
-        let score = |of: usize, predictions: &[[f64; ETA_JET]]| {
+        let score = |of: usize, predictions: &[f64]| {
+            let _width = AnyWidth::enter(effects);
             let at = asked[of];
             let mut held = lane(at);
             let between = held
@@ -401,6 +438,7 @@ impl EffectsAdjoint {
             [at]
         {
             Ok(swept) => {
+                let _width = AnyWidth::enter(effects);
                 let held = lane(at);
                 let between = held.1.as_ref().expect("a finished lane was scored");
                 held.0.finish(between, swept)

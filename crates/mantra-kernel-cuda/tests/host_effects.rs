@@ -5,6 +5,8 @@
 
 #[path = "../support/effects_items.rs"]
 mod effects_items;
+#[path = "../../support/wide_network.rs"]
+mod wide;
 
 use std::ffi::{c_char, c_int, c_void, CString};
 use std::path::Path;
@@ -157,7 +159,8 @@ impl EffectsBackend for Host {
         lanes: &EffectsLanes,
         score: &EffectsScore<'_>,
     ) -> Result<Vec<Result<EffectsSwept, String>>, String> {
-        let (mut text, room) = source(problem, self.keep_stages).map_err(|why| why.to_string())?;
+        let (mut text, room) =
+            source(problem, lanes.effects, self.keep_stages).map_err(|why| why.to_string())?;
         text.push_str(&format!(
             "void run({PARAMETERS}) {{ for (int at = 0; at < count; at++) {CALL}; }}\n"
         ));
@@ -184,14 +187,8 @@ impl EffectsBackend for Host {
     }
 }
 
-#[test]
-fn the_prototype_gives_the_contracted_pass_to_the_bit() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let of = |file: &str| {
-        root.join("examples/models/friberg-myelosuppression")
-            .join(file)
-    };
-    let items = Items::read(&of("model.json"), &of("events.json"), 12);
+/// Holds every item of `items` to the engine's pass, on both steppers, stages kept and not.
+fn holds_the_bits(items: &Items, outgrows: bool) {
     let items_of = items.items();
     for method in [
         GenericOdeSolverMethod::Tsit45Jet,
@@ -210,7 +207,10 @@ fn the_prototype_gives_the_contracted_pass_to_the_bit() {
             let phases = host.phases.lock().unwrap().clone();
             println!("{method:?} {keep_stages}: {report:?} {phases:?}");
             assert_eq!(report.solved, items_of.len(), "{report:?}");
-            assert!(phases.capacity > 32, "no lane outgrew its room");
+            assert!(
+                !outgrows || phases.capacity > 32,
+                "no lane outgrew its room"
+            );
             for (at, (found, expected)) in found.iter().zip(&expected).enumerate() {
                 let (found, expected) = (bits(found).unwrap(), bits(expected).unwrap());
                 assert!(expected.iter().any(|&bits| f64::from_bits(bits) != 0.0));
@@ -223,5 +223,33 @@ fn the_prototype_gives_the_contracted_pass_to_the_bit() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn two_effects_give_the_contracted_pass_to_the_bit() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let of = |file: &str| {
+        root.join("examples/models/friberg-myelosuppression")
+            .join(file)
+    };
+    holds_the_bits(
+        &Items::read(&of("model.json"), &of("events.json"), 12),
+        true,
+    );
+}
+
+/// The hybrid neural ODE at widths on either side of two, one of them past the widths the engine
+/// compiles a copy of the pass for.
+#[test]
+fn other_widths_give_the_contracted_pass_to_the_bit() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let model = std::fs::read(root.join("neural_hybrid_ode.model.json")).unwrap();
+    let model: serde_json::Value = serde_json::from_slice(&model).unwrap();
+    for effects in [1, 3, 6, 9] {
+        let model = serde_json::to_vec(&wide::widened(model.clone(), effects)).unwrap();
+        let events = root.join("neural_hybrid_ode.events.json");
+        println!("{effects} effects");
+        holds_the_bits(&Items::of(&model, &events, 5), false);
     }
 }
