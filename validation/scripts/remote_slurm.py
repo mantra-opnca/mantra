@@ -57,7 +57,7 @@ def build_image(root, work):
     # Only what the build reads, so a change to a script or a page keeps the image's cache.
     with open(context / "source.tar", "wb") as tar:
         subprocess.run(["git", "-C", str(root), "archive", "HEAD", "Cargo.toml", "Cargo.lock",
-                        "rust-toolchain.toml", "crates"], stdout=tar, check=True)
+                        "rust-toolchain.toml", "crates", "docs/references"], stdout=tar, check=True)
     platform, jobs = engine()
     run(["docker", "build", "--build-arg", f"BUILD_JOBS={jobs}", "-t", IMAGE, str(context)])
     return platform
