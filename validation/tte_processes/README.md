@@ -34,8 +34,8 @@ A first full run, of 60 data sets an arm, lost 2 of its 60 assessed fits. In eac
 every visit but a late last one, after the end of follow-up the study had declared: the fit converged,
 and the simulation that follows it then had no visit to find that subject at. The study now declares
 the end its visits can reach, and MANTRA refuses such a record by name before it fits. The other five
-arms had met every criterion. The run above has 40 data sets an arm, the two that were lost among them,
-to stay within the machine time set for it.
+arms had met every criterion. The run above is of the same 60 data sets an arm, the two that were lost
+among them.
 
 ## Simulation
 

@@ -32,7 +32,7 @@ from evidence_tier import add_mode_argument, report_path  # noqa: E402
 LAYER = Path("validation/tte_processes")
 SEED = 401
 SUBJECTS = {"smoke": 150, "full": 300}
-REPLICATES = {"smoke": 1, "full": 40}
+REPLICATES = {"smoke": 1, "full": 60}
 SIMULATED = {"smoke": 10, "full": 60}
 NODES = 15
 CRITERIA = {
