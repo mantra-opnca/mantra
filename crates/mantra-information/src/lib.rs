@@ -630,7 +630,13 @@ pub fn worded(model: &ExecutableModelPlan, text: &str) -> String {
     }
     text.replace("continuous observation model", "declared observation model")
         .replace("continuous-outcome ", "")
+        .replace("no marginalization", UNMARGINALIZED)
 }
+
+/// What leaving the random effects out costs where a record is a category, a count or an event
+/// time, as `validation/discrete_geometry` measured it (issue #57).
+pub(crate) const UNMARGINALIZED: &str = "no marginalization, which over discrete and event-time \
+     records can overstate the marginal information several times (docs/likelihood-library.md)";
 
 /// Attempts a Cholesky factorization of a symmetric matrix and reports the outcome as an
 /// auditable status string rather than silently treating every operator as if it were SPD.
@@ -1048,7 +1054,7 @@ where
             parameters: model.free_fixed_coordinate_labels(),
             chart: model.free_fixed_chart_description(),
             expectation: worded(model, labels.expectation),
-            random_effect_treatment: labels.random_effect_treatment.into(),
+            random_effect_treatment: worded(model, labels.random_effect_treatment),
             observation_model: observation_model_label(model),
             censoring_treatment: worded(
                 model,
@@ -2075,7 +2081,10 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
             ),
             chart: "log-cholesky".into(),
             expectation: "linearized (REML-style) expected information at each subject's conditional mode".into(),
-            random_effect_treatment: "conditional point at subject-specific MAP eta estimate; no marginalization".into(),
+            random_effect_treatment: worded(
+                model,
+                "conditional point at subject-specific MAP eta estimate; no marginalization",
+            ),
             observation_model: observation_model_label(model),
             censoring_treatment:
                 "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
@@ -2377,7 +2386,10 @@ fn expected_information_residual_log_positive_decomposition_impl(
                 .collect(),
             chart: model.residual_chart_description(),
             expectation: "linearized (REML-style) expected information at each subject's conditional mode".into(),
-            random_effect_treatment: "conditional point at subject-specific MAP eta estimate; no marginalization".into(),
+            random_effect_treatment: worded(
+                model,
+                "conditional point at subject-specific MAP eta estimate; no marginalization",
+            ),
             observation_model: observation_model_label(model),
             censoring_treatment:
                 "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"

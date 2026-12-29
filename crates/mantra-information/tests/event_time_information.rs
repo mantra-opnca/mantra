@@ -343,6 +343,14 @@ fn a_discrete_endpoint_is_not_described_as_a_continuous_one() {
             information_decomposition(kind, &plan, &data, &RuntimePolicy::default(), 1e-6).unwrap();
         assert!(report.records.iter().any(|r| r.included));
         let treatments: Vec<String> = report.records.iter().map(|r| r.treatment.clone()).collect();
+        // What conditioning costs is said of these records and of no continuous one.
+        assert_eq!(
+            report
+                .information
+                .random_effect_treatment
+                .contains("can overstate the marginal information"),
+            report.information.expectation.starts_with("declared")
+        );
         (report.information.expectation, treatments.join("; "))
     };
     let (count, treatments) = expectation(

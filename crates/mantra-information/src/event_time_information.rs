@@ -524,7 +524,7 @@ pub fn event_time_expected_information_decomposition(
                  gaps, assessments and end of follow-up), at eta=0; by quadrature along the solve \
                  to {QUADRATURE_TOLERANCE:e} of a coordinate's information"
             ),
-            random_effect_treatment: "conditional point eta=0; no marginalization".into(),
+            random_effect_treatment: format!("conditional point eta=0; {}", crate::UNMARGINALIZED),
             observation_model: crate::observation_model_label(model),
             censoring_treatment: "an event time is censored at the end of follow-up, in the \
                                   expectation; another endpoint's censored record is weighted as \

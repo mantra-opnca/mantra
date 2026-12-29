@@ -97,6 +97,10 @@ fn a_count_designs_information_is_not_called_continuous() {
         report.information.expectation,
         "declared observation model at eta = 0"
     );
+    assert!(report
+        .information
+        .random_effect_treatment
+        .contains("can overstate the marginal information"));
 }
 
 #[test]
