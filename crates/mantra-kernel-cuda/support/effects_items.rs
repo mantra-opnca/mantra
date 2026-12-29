@@ -103,6 +103,8 @@ impl Items {
 
 /// `D = B L^-T` with `B` a diagonal of prior standard deviations and `L L' = B' G B + I`, or `B`
 /// where that matrix has no factor (these latent vectors are no conditional modes).
+// A Cholesky factor and its triangular solve, written by their indices.
+#[allow(clippy::needless_range_loop)]
 pub fn directions(_: usize, hessian: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
     let q = hessian.len();
     let b = |i: usize| 0.3 - 0.1 * (i % 2) as f64 + 0.01 * i as f64;

@@ -40,6 +40,7 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
+use crate::contracted_adjoint::batch::effects::{EffectsLanes, EffectsScore, EffectsSwept};
 use crate::contracted_adjoint::batch::{LaneSweep, RecordCotangents, SweepLanes, SweepProblem};
 pub use crate::explicit_flat::ExplicitTableau;
 use crate::explicit_flat::FlatJet;
@@ -238,6 +239,20 @@ pub trait OdeBatchBackend: Send + Sync {
         _records: &RecordCotangents<'_>,
     ) -> std::result::Result<Vec<LaneSweep>, String> {
         Err(format!("{} has no backward pass", self.name()))
+    }
+    /// The contracted adjoint over the random effects (issue #480): each lane's forward solve on
+    /// their second-order jets and, after `score` has read its predictions, its contracted sweep
+    /// back. One result per lane, in order; `Err` as for [`Self::solve`].
+    fn sweep_effects(
+        &self,
+        _problem: &SweepProblem,
+        _lanes: &EffectsLanes,
+        _score: &EffectsScore<'_>,
+    ) -> std::result::Result<Vec<std::result::Result<EffectsSwept, String>>, String> {
+        Err(format!(
+            "{} has no pass over the random effects",
+            self.name()
+        ))
     }
 }
 
@@ -1698,6 +1713,16 @@ impl OdeBatchBackend for Clocked {
         records: &RecordCotangents<'_>,
     ) -> std::result::Result<Vec<LaneSweep>, String> {
         let sweep = || self.backend.sweep(problem, lanes, records);
+        self.clock.during(sweep)
+    }
+
+    fn sweep_effects(
+        &self,
+        problem: &SweepProblem,
+        lanes: &EffectsLanes,
+        score: &EffectsScore<'_>,
+    ) -> std::result::Result<Vec<std::result::Result<EffectsSwept, String>>, String> {
+        let sweep = || self.backend.sweep_effects(problem, lanes, score);
         self.clock.during(sweep)
     }
 }

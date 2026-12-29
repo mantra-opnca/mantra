@@ -190,10 +190,15 @@ pub fn refuse_ode_gradient_unless_read(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<()> {
+    let entry_point = optimizer.spec().entry_point;
+    if matches!(optimizer, OptimizerKind::Bfgs | OptimizerKind::Lbfgs)
+        && mantra_engine::ode_batch::is_installed()
+    {
+        refuse_installed_unless_batched(entry_point, plan, policy)?;
+    }
     if policy.execution.ode_gradient.is_forward() {
         return Ok(());
     }
-    let entry_point = optimizer.spec().entry_point;
     let reader = derivative_reader(optimizer, config);
     if policy.execution.ode_gradient == OdeGradientRealization::ContractedAdjoint {
         return refuse_contracted_adjoint(entry_point, optimizer, reader, plan, policy, config);
@@ -219,6 +224,24 @@ pub fn refuse_ode_gradient_unless_read(
         mantra_information::checkpointed_adjoint::refuse_unless_fixed_effects(plan, entry_point)?;
     }
     refuse_checkpointed_adjoint_plan(entry_point, plan, policy)
+}
+
+/// A `bfgs` or `lbfgs` fit at an installed back end (issue #480) runs its mode searches and its
+/// gradient's passes there, so it is refused by name, before anything runs, where either has no
+/// batched form: the gradient is the contracted adjoint's, declared, and the plan one whose
+/// searches and passes the back end takes.
+fn refuse_installed_unless_batched(
+    entry_point: &str,
+    plan: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+) -> Result<()> {
+    if policy.execution.ode_gradient != OdeGradientRealization::ContractedAdjoint {
+        return Err(mantra_types::MantraError::Unsupported(format!(
+            "{entry_point}: at a device back end a Laplace fit's gradient is the contracted              adjoint's, which is declared: add `--ode-gradient contracted_adjoint` (the forward              gradient has no batched form)"
+        )));
+    }
+    mantra_engine::check_populations_together(plan, policy)?;
+    mantra_engine::contracted_adjoint::batch::effects::check(plan, policy.generic_ode_solver)
 }
 
 /// Refuses a plan or solver the checkpointed adjoint does not differentiate.

@@ -251,6 +251,64 @@ fn a_support_distribution_is_the_same_bytes() {
     );
 }
 
+/// A Laplace fit by a quasi-Newton optimizer (issue #480): every trial's mode searches a pass at
+/// a time and every gradient's contracted passes in one batch, at the back end, give the fit the
+/// threads give. Fails for a search seeded otherwise, a pass with other directions, or a gradient
+/// assembled from another subject's pass.
+#[test]
+fn a_laplace_fit_by_the_contracted_adjoint_is_the_same_bytes() {
+    let laplace = |method: GenericOdeSolverMethod| {
+        let mut policy = policy();
+        policy.generic_ode_solver.higher_order = method;
+        policy.generic_ode_solver.second_order = method;
+        policy.generic_ode_solver.first_order = method;
+        policy.execution.ode_gradient = mantra_types::OdeGradientRealization::ContractedAdjoint;
+        policy
+    };
+    for (name, optimizer, method) in [
+        (
+            "laplace-lbfgs",
+            OptimizerKind::Lbfgs,
+            GenericOdeSolverMethod::Tsit45Jet,
+        ),
+        (
+            "laplace-bfgs",
+            OptimizerKind::Bfgs,
+            GenericOdeSolverMethod::Vern7Jet,
+        ),
+    ] {
+        let (plan, population) = example("friberg-myelosuppression", 6);
+        let config = FitConfig {
+            max_iterations: 3,
+            ..Default::default()
+        };
+        let policy = laplace(method);
+        let report = held(name, || {
+            let fit =
+                mantra_fit::fit_with_optimizer(optimizer, &plan, &population, &policy, &config);
+            serde_json::to_value(fit.unwrap()).unwrap()
+        });
+        assert!(report.engine.is_empty(), "{name}: {report:?}");
+    }
+}
+
+/// Without the declared contracted adjoint a Laplace fit at a back end is refused by name before
+/// it begins.
+#[test]
+fn a_laplace_fit_by_the_forward_gradient_is_refused_by_name() {
+    let (plan, population) = example("friberg-myelosuppression", 2);
+    let installed = Installed::new(Arc::new(HostCompiler::default()));
+    let config = FitConfig::default();
+    let fit = || {
+        mantra_fit::fit_with_optimizer(OptimizerKind::Lbfgs, &plan, &population, &policy(), &config)
+    };
+    let refused = installed.run(fit).unwrap_err().to_string();
+    assert!(
+        refused.contains("--ode-gradient contracted_adjoint"),
+        "{refused}"
+    );
+}
+
 fn binding_package() -> mantra_model::ModelPackage {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let model = std::fs::read(root.join("fixtures/reactions/binding.model.json")).unwrap();

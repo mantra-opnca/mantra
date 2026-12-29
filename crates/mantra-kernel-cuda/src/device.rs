@@ -11,6 +11,7 @@ use cudarc::driver::{
     ValidAsZeroBits,
 };
 use cudarc::nvrtc::Ptx;
+use mantra_engine::contracted_adjoint::batch::effects::{EffectsLanes, EffectsScore, EffectsSwept};
 use mantra_engine::contracted_adjoint::batch::{
     LaneSweep, RecordCotangents, SweepLanes, SweepProblem,
 };
@@ -51,7 +52,8 @@ pub(crate) fn failed(what: &str) -> impl Fn(&dyn std::fmt::Debug) -> DeviceError
     move |error| DeviceError::Failed(format!("{what}: {error:?}"))
 }
 
-/// A device and the stream its work runs on.
+/// A device and the stream its work runs on. A clone is the same device, stream and clock.
+#[derive(Clone)]
 pub struct Device {
     context: Arc<CudaContext>,
     pub(crate) stream: Arc<CudaStream>,
@@ -310,6 +312,8 @@ pub struct DeviceOdeSolver {
     kernels: Mutex<HashMap<String, CudaFunction>>,
     /// The steps a lane of a gradient batch had room for when they last all fitted.
     kept: AtomicUsize,
+    /// The contracted adjoint over the random effects, from its first batch on.
+    effects: std::sync::OnceLock<crate::effects_device::DeviceEffects>,
 }
 
 impl DeviceOdeSolver {
@@ -318,6 +322,7 @@ impl DeviceOdeSolver {
             device,
             kernels: Mutex::default(),
             kept: AtomicUsize::new(FIRST_KEPT),
+            effects: std::sync::OnceLock::new(),
         }
     }
 
@@ -618,6 +623,22 @@ impl OdeBatchBackend for DeviceOdeSolver {
             )
         };
         run().map_err(|error: DeviceError| error.to_string())
+    }
+
+    fn sweep_effects(
+        &self,
+        problem: &SweepProblem,
+        lanes: &EffectsLanes,
+        score: &EffectsScore<'_>,
+    ) -> Result<Vec<Result<EffectsSwept, String>>, String> {
+        use mantra_engine::contracted_adjoint::batch::effects::EffectsBackend;
+        let effects = self.effects.get_or_init(|| {
+            crate::effects_device::DeviceEffects::new(
+                self.device.clone(),
+                crate::effects_device::Settings::default(),
+            )
+        });
+        effects.sweep(problem, lanes, score)
     }
 }
 

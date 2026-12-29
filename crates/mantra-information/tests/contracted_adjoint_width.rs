@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 
 #[path = "support/contracted_cases.rs"]
 mod cases;
-#[path = "../../support/wide_network.rs"]
+#[path = "../../support/widened_network.rs"]
 mod wide;
 use cases::*;
 

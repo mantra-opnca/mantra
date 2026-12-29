@@ -11461,8 +11461,43 @@ pub fn evaluate_populations_together(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> Result<Vec<Result<PopulationEvaluation>>> {
+    let points: Vec<_> = points
+        .iter()
+        .map(|&(plan, cache)| (plan, cache, None))
+        .collect();
+    populations_together(&points, population, policy)
+}
+
+/// [`evaluate_population_with_predicted_seed`] of a plan with no mixture, bit for bit, by
+/// [`evaluate_populations_together`]'s passes: one point, its searches seeded as that function
+/// seeds them (the predictor's seed at `target_theta`, else the last mode, else none).
+pub fn evaluate_population_together_with_predicted_seed(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+    target_theta: Option<&[f64]>,
+) -> Result<PopulationEvaluation> {
+    let points = [(model, cache, target_theta)];
+    let mut found = populations_together(&points, population, policy)?;
+    found.pop().expect("one evaluation a point")
+}
+
+/// A point of [`populations_together`]: a plan, the modes its searches start from and the
+/// fixed coordinates the cache's predictor is asked at.
+type TogetherPoint<'a> = (
+    &'a ExecutableModelPlan,
+    Option<&'a SubjectModeCache>,
+    Option<&'a [f64]>,
+);
+
+fn populations_together(
+    points: &[TogetherPoint<'_>],
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> Result<Vec<Result<PopulationEvaluation>>> {
     policy.generic_ode_solver.tolerances.validate()?;
-    let Some((first, _)) = points.first() else {
+    let Some((first, _, _)) = points.first() else {
         return Ok(Vec::new());
     };
     check_populations_together(first, policy)?;
@@ -11473,25 +11508,23 @@ pub fn evaluate_populations_together(
         for turn in points.chunks(per_turn) {
             let items: Vec<_> = turn
                 .iter()
-                .flat_map(|(plan, cache)| {
+                .flat_map(|(plan, cache, theta)| {
                     ordered.iter().map(move |subject| mode_search::Item {
                         plan,
                         subject,
-                        seed: cache
-                            .and_then(|cache| cache.seed_for(&subject.subject))
-                            .map(<[f64]>::to_vec),
+                        seed: resolve_mode_seed(*cache, *theta, &subject.subject),
                     })
                 })
                 .collect();
             let mut outcomes = mode_search::evaluate_subjects_together(&items, policy)?.into_iter();
-            for (plan, cache) in turn {
+            for (plan, cache, theta) in turn {
                 let own: SubjectOutcomes = outcomes.by_ref().take(ordered.len()).collect();
                 let evaluation = evaluate_population_with_predicted_seed_inner(
                     plan,
                     population,
                     policy,
                     *cache,
-                    None,
+                    *theta,
                     None,
                     Some(own),
                 );
@@ -11533,6 +11566,21 @@ fn evaluate_population_with_predicted_seed_inner(
     Ok(evaluation)
 }
 
+/// Where a subject's mode search starts: the cache's predicted mode at `target_theta`, else its
+/// last mode, else nowhere given.
+fn resolve_mode_seed(
+    cache: Option<&SubjectModeCache>,
+    target_theta: Option<&[f64]>,
+    subject: &SubjectId,
+) -> Option<Vec<f64>> {
+    if let Some(theta) = target_theta {
+        if let Some(seed) = cache.and_then(|c| c.predicted_seed_for(subject, theta)) {
+            return Some(seed);
+        }
+    }
+    cache.and_then(|c| c.seed_for(subject)).map(<[f64]>::to_vec)
+}
+
 /// The population evaluation of [`evaluate_population_with_predicted_seed_inner`] before its
 /// decomposition is attached. `evaluated` holds the subjects' outcomes in canonical order where
 /// they were evaluated already ([`evaluate_populations_together`]).
@@ -11549,16 +11597,7 @@ fn evaluate_population_terms(
     reject_occasion_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
     reject_group_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
     reject_non_subject_residual_effect_bindings(model, "evaluate_population_with_predicted_seed")?;
-    let resolve_seed = |subject_id: &SubjectId| -> Option<Vec<f64>> {
-        if let Some(theta) = target_theta {
-            if let Some(seed) = cache.and_then(|c| c.predicted_seed_for(subject_id, theta)) {
-                return Some(seed);
-            }
-        }
-        cache
-            .and_then(|c| c.seed_for(subject_id))
-            .map(<[f64]>::to_vec)
-    };
+    let resolve_seed = |subject_id: &SubjectId| resolve_mode_seed(cache, target_theta, subject_id);
 
     let ordered_subjects = in_canonical_order(population);
     let total_subjects = ordered_subjects.len();

@@ -13,6 +13,9 @@ use mantra_kernel_cuda::ode_lanes::{
     pack, pack_records, unpack, unpack_scores, LaneState, Op, Read,
 };
 
+#[path = "host_effects_c.rs"]
+mod host_effects_c;
+
 extern "C" {
     fn dlopen(path: *const c_char, mode: c_int) -> *mut c_void;
     fn dlsym(library: *mut c_void, name: *const c_char) -> *mut c_void;
@@ -122,6 +125,19 @@ impl HostCompiler {
 impl OdeBatchBackend for HostCompiler {
     fn name(&self) -> String {
         "host C".into()
+    }
+
+    fn sweep_effects(
+        &self,
+        problem: &mantra_engine::contracted_adjoint::batch::SweepProblem,
+        lanes: &mantra_engine::contracted_adjoint::batch::effects::EffectsLanes,
+        score: &mantra_engine::contracted_adjoint::batch::effects::EffectsScore<'_>,
+    ) -> Result<
+        Vec<Result<mantra_engine::contracted_adjoint::batch::effects::EffectsSwept, String>>,
+        String,
+    > {
+        let mut phases = mantra_kernel_cuda::effects::Phases::default();
+        host_effects_c::sweep_on_host(problem, lanes, score, false, &mut phases)
     }
 
     fn solve(

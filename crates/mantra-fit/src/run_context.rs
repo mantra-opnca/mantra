@@ -551,6 +551,18 @@ impl<'a> FitRunContext<'a> {
                 target_theta,
                 Some(&self.mixture_cache),
             )?
+        } else if mantra_engine::ode_batch::is_installed()
+            && mantra_engine::check_populations_together(&model, self.policy).is_ok()
+        {
+            // The same evaluation, its mode searches a pass at a time at the installed back end
+            // (issue #480).
+            mantra_engine::evaluate_population_together_with_predicted_seed(
+                &model,
+                &self.active_population,
+                self.policy,
+                Some(&self.cache),
+                target_theta,
+            )?
         } else {
             evaluate_population_with_predicted_seed(
                 &model,

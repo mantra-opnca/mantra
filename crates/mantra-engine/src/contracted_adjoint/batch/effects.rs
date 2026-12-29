@@ -455,3 +455,88 @@ impl EffectsAdjoint {
         (finished, report)
     }
 }
+
+/// An installed back end as what runs the two halves.
+struct Through(Arc<dyn OdeBatchBackend>);
+
+impl EffectsBackend for Through {
+    fn sweep(
+        &self,
+        problem: &SweepProblem,
+        lanes: &EffectsLanes,
+        score: &EffectsScore<'_>,
+    ) -> std::result::Result<Vec<std::result::Result<EffectsSwept, String>>, String> {
+        self.0.sweep_effects(problem, lanes, score)
+    }
+}
+
+fn installed_effects(
+    installed: &Installed,
+    plan: &ExecutableModelPlan,
+    solver: GenericOdeSolverPolicy,
+) -> Result<EffectsAdjoint> {
+    EffectsAdjoint::new(plan, solver).map_err(|why| {
+        MantraError::Unsupported(format!(
+            "{} does not run this model's contracted adjoint: {why}",
+            installed.name()
+        ))
+    })
+}
+
+/// [`ContractedAdjoint::pass`] of every item, to the bit but for its work counts, at the back end
+/// installed for the running work, or `None` where none is. `plan` is the items' own before their
+/// covariates are bound; one the back end has no form of is refused by name. An item the back end
+/// does not finish is the engine's, counted by its reason.
+pub fn passes(
+    plan: &ExecutableModelPlan,
+    solver: GenericOdeSolverPolicy,
+    items: &[(&ExecutableModelPlan, &SubjectEvents, &[f64])],
+    directions: &ItemDirections<'_>,
+) -> Option<Result<Vec<Result<ContractedAdjointPass>>>> {
+    let installed = mantra_exec::context::<Installed>()?;
+    let adjoint = match installed_effects(&installed, plan, solver) {
+        Ok(adjoint) => adjoint,
+        Err(refusal) => return Some(Err(refusal)),
+    };
+    // The plan is another at every point of a fit, and its equations are the same.
+    let bare = &adjoint.base.problem;
+    let known = |sweeps: &[(SweepProblem, Arc<SweepProblem>)]| {
+        sweeps.iter().position(|(problem, _)| problem == bare)
+    };
+    {
+        let sweeps = installed.sweeps.lock().expect("the sweeps");
+        if let Some(at) = known(&sweeps) {
+            *adjoint.problem.lock().expect("the batch's problem") = Arc::clone(&sweeps[at].1);
+        }
+    }
+    let backend = Through(installed.backend());
+    let mut results = Vec::with_capacity(items.len());
+    for (turn, chunk) in items.chunks(ITEMS_AT_ONCE).enumerate() {
+        let first = turn * ITEMS_AT_ONCE;
+        let of = |at: usize, hessian: &[Vec<f64>]| directions(first + at, hessian);
+        let (found, report) = adjoint.evaluate(&backend, chunk, &of);
+        installed.count(&OdeBatchReport {
+            solved: report.solved,
+            engine: report.engine,
+            seconds: report.seconds,
+            ..Default::default()
+        });
+        results.extend(found);
+    }
+    let met = adjoint.problem.lock().expect("the batch's problem").clone();
+    let mut sweeps = installed.sweeps.lock().expect("the sweeps");
+    match known(&sweeps) {
+        Some(at) => sweeps[at].1 = met,
+        None => sweeps.push((bare.clone(), met)),
+    }
+    Some(Ok(results))
+}
+
+/// Refuses by name, before any work, a plan or solver the installed back end has no pass over the
+/// random effects for. Nothing is refused where none is installed.
+pub fn check(plan: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> Result<()> {
+    match mantra_exec::context::<Installed>() {
+        Some(installed) => installed_effects(&installed, plan, solver).map(|_| ()),
+        None => Ok(()),
+    }
+}

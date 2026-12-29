@@ -51,7 +51,12 @@ fn takes_batches(command: &Command) -> bool {
                 | OptimizerKind::MetropolisGibbs
                 // Its gradients, by the declared checkpointed adjoint (issue #480).
                 | OptimizerKind::Nuts
-                // The candidates a search ranks; its local fits run on this machine's threads.
+                // A Laplace fit's mode searches and, by the declared contracted adjoint, its
+                // gradients (issue #480); refused by name without that declaration.
+                | OptimizerKind::Lbfgs
+                | OptimizerKind::Bfgs
+                // The candidates a search ranks; a local fit's mode searches go where the plan
+                // has a batched form.
                 | OptimizerKind::Gage
                 | OptimizerKind::CmaEs
                 | OptimizerKind::Multistart
@@ -80,8 +85,8 @@ pub(crate) fn requested(cli: &Cli) -> Result<Option<Arc<Installed>>> {
     if !takes_batches(&cli.command) {
         bail!(
             "`--device {}` is taken by `simulate`, by `sir`, by `fit` with `importance-sampling`, \
-             `importance-em`, `npag`, `saem`, `variational`, `metropolis-gibbs`, `nuts`, `gage`, `cma-es`, \
-             `multistart` or `ess`, by \
+             `importance-em`, `npag`, `saem`, `variational`, `metropolis-gibbs`, `nuts`, `lbfgs`, `bfgs`, \
+             `gage`, `cma-es`, `multistart` or `ess`, by \
              `information --kind complete_data_louis`, and by `qsp cohort`, `qsp surrogate-cohort`, `qsp abc`, \
              `qsp simulate --vpop`, `qsp sensitivity` of an output and `qsp fit` with a search of \
              the residual cost, by `held-out-density`, and by `postre bank` and the `postre` \

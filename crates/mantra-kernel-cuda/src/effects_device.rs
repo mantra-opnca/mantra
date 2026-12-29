@@ -27,6 +27,19 @@ pub struct Settings {
     pub capacity: usize,
 }
 
+impl Default for Settings {
+    /// What the passes were timed with on a card (`docs/accelerator-followup/laplace-fits.md`).
+    fn default() -> Self {
+        Self {
+            keep_stages: false,
+            forward: 64,
+            back: 32,
+            numbers: 4 << 27,
+            capacity: 1024,
+        }
+    }
+}
+
 pub struct DeviceEffects {
     device: Device,
     settings: Settings,
@@ -125,10 +138,11 @@ impl Launcher for OnDevice<'_> {
 
     fn write(&mut self, from: usize, numbers: &[f64]) -> Result<(), String> {
         let pool = self.pool.as_mut().expect("a loaded batch");
-        let mut into = pool.slice_mut(from..from + numbers.len());
-        let copied = self.device.stream.memcpy_htod(numbers, &mut into);
-        copied.map_err(|error| failed("copying inputs")(&error).to_string())?;
-        drop(into);
+        {
+            let mut into = pool.slice_mut(from..from + numbers.len());
+            let copied = self.device.stream.memcpy_htod(numbers, &mut into);
+            copied.map_err(|error| failed("copying inputs")(&error).to_string())?;
+        }
         self.wait()
     }
 
