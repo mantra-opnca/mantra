@@ -111,7 +111,6 @@ Analysis requests and research capabilities:
   `just on-demand covariates-bayesian-stan`). Neither route is promoted.
 - **Group LASSO as a catalog optimizer** (#368, `docs/group-lasso.md`): `--optimizer group-lasso`;
   `FitResult::penalized()`, and every marginal-fit reader refuses it (`refuse_penalized`).
-- **Causal exposure-response** (#281, `docs/causal-er.md`, `mantra causal-er`).
 - **Composite item scores** (#422, `docs/composite-scores.md`, `mantra score`): a typed score DAG
   over item endpoints; exact laws, never the plug-in `g(E[s])`; read by metrics, VPCs, decisions.
 - **Model-integrated-evidence bioequivalence** (#237, `docs/mie-bioequivalence.md`, `mantra mie-be`,
@@ -156,16 +155,15 @@ Analysis requests and research capabilities:
   both declared; `mantra structural-identifiability` (`docs/structural-identifiability.md`);
   research `qsp surrogate-cohort` and `qsp abc` (`docs/qsp-sbi.md`). #450: `qsp posterior`
   (`DeterministicMechanisticPosterior`) and `qsp pareto` (costs held apart, never a posterior).
-- **PBPK workflows** (#342, `docs/pbpk.md`, `mantra pbpk`): eight typed documents compiled to an
-  ordinary `generic_ode` package (every flow and sink a reaction, UCUM units, a certificate);
-  named partition methods, IVIVE with provenance, DDI by a perpetrator series, trials, populations
-  over `qsp cohort`, calibration only by `qsp fit`; credibility reports never an endorsement.
 - **Nondominated dosing archives** (#350, `docs/decision-analysis.md`, `mantra design`
   `pareto_optimize`, `mantra plot decision`): objectives held apart; never a certified front.
 - **Population model reduction** (#446, research, `docs/nlme-model-reduction.md`, library only): MBAM
   over the first-order Gaussian law of a new subject's records; no marginal-law geodesic.
 - **Model reduction** (#445, `docs/model-reduction.md`, `mantra reduce trace|limit`): MBAM over a
   QSP protocol's QoIs; a declared limit's child is accepted only on held-out gates.
+- Two capability groups (#281 with #338, and #342 with #496 to #498) and their two crates are indexed
+  only in the long forms: `docs/agent-context/capabilities.md` and `docs/agent-context/repo-map.md`.
+  Read their paragraphs there before touching them.
 
 ## Scientific constraints
 
@@ -284,7 +282,6 @@ crates/
   mantra-plot-render       SVG, PNG and HTML rendering, 3-D scenes
   mantra-tuning            tuning sweeps (#176)
   mantra-screening         model screening (#50), covariate score screen (#85), covariate search (#318, #365)
-  mantra-causal-er         causal exposure-response by the parametric g-formula (#281)
   mantra-postre            likelihood-surface covariate identification, draw bank (#318, docs/postre.md)
   mantra-evidence          model-integrated-evidence bioequivalence (#237)
   mantra-averaging         model averaging over a frozen set of fitted models (#322)
@@ -294,7 +291,6 @@ crates/
   mantra-discrimination    calibrated discrimination of a model pair (#238, research)
   mantra-qsp               QSP calibration across a protocol's experiments: contracts and compile path (#329)
   mantra-exchange          SBML import and export of a model package with a translation certificate (#329 slice 3)
-  mantra-pbpk              PBPK workflows: typed documents compiled to an ordinary generic_ode package, trials, populations, credibility (#342)
   mantra-benchmark         mantra benchmark-fit, a strong-scaling probe (#86)
   mantra-document          the document catalog, layered checks, drafts and guided entry (#384)
   mantra-api               assembles the supported library surface
@@ -354,7 +350,7 @@ cargo run -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.js
 - `just check` runs the code-harmonization census (#339, `docs/code-harmonization-g3.md`). It fails
   on an unallowlisted wildcard arm over a catalog enum, an objective name written as a literal
   outside its owning constant, a schema identifier held by two constants, a crate missing from the
-  repo map above, and a script optimizer list the catalog does not accept.
+  repo map above and its long form, and a script optimizer list the catalog does not accept.
 - A new on-demand recipe needs a class in `validation/on_demand.json`.
 - Never edit `validation/dag.json` by hand (#499). After adding, removing or moving a line of
   `validation-serial`, run `run_validation.py . --update-plan`, with `--new LINE LAYERS` for a new one.
