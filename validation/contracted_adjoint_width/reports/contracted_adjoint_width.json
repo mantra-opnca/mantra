@@ -1,0 +1,5633 @@
+{
+ "schema": "mantra.contracted-adjoint-width-evidence/v1",
+ "issue": 502,
+ "head": "ad1a9fa1747e9a9fca3dee2c1bedee584d351900",
+ "working_tree_dirty": false,
+ "preview": false,
+ "build_profile": "heavy",
+ "deviations": [
+  "The release profile's rebuild is timed once, as the whole binary, and its engine rebuild not at all: one took 25 minutes. The heavy profile's rebuilds are timed three times each, as declared.",
+  "A fit with fewer subjects than Omega has free coordinates is refused by mantra-fit, which the protocol did not foresee: 21, 36 and 136 coordinates against 8 subjects. The fits run under the option this issue added for it, `--allow-fewer-subjects-than-omega-coordinates`, and say so in their boundary diagnostics.",
+  "An existing route whose single pass took more than 20 s is not run again in rounds; its one pass is its time, and the row says so.",
+  "The conventional model is linear, so its plan is executed by the matrix exponential, which the contracted adjoint refuses by name. Its cells keep it on the stepper (`GenericOdeBackendChoice::Integrator`) for every route."
+ ],
+ "threads": 4,
+ "rounds": 5,
+ "caps": {
+  "route_run_wall_seconds": 600,
+  "route_run_resident_gib": 8,
+  "binary_growth": "at most 5% of the mantra binary's size in either profile",
+  "engine_rebuild_growth": "at most 25% of the median rebuild time before",
+  "stack": "the pass ends on the stack mantra-exec gives its workers; no stack is raised for it"
+ },
+ "machine": {
+  "processor": "Apple M4 Pro",
+  "cores": 14
+ },
+ "load_average": {
+  "before": [
+   21.1982421875,
+   22.94921875,
+   17.23681640625
+  ],
+  "after": [
+   5.60107421875,
+   6.15673828125,
+   6.9169921875
+  ]
+ },
+ "cells": [
+  {
+   "label": "w41 correlated q6",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.020878875,
+     "one_pass_processor_seconds": 0.034393999999999814,
+     "peak_rss_bytes": 26083328,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1393,
+       "backward_state_equations": 401184,
+       "backward_walks": 8358,
+       "forward_state_equations": 704088,
+       "forward_walks": 8382
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 58.041666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 8406,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1393
+       }
+      ]
+     },
+     "seconds": [
+      0.007058292,
+      0.007090916,
+      0.006995958,
+      0.0069685,
+      0.006866667
+     ],
+     "processor_seconds": [
+      0.02485599999999888,
+      0.024748999999998134,
+      0.02472099999999955,
+      0.024461999999997985,
+      0.024754999999998972
+     ],
+     "median_seconds": 0.006995958,
+     "median_processor_seconds": 0.024748999999998134,
+     "cold_seconds": 0.383889542,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 1.0664983352937149e-10
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.006720208,
+     "one_pass_processor_seconds": 0.019682999999999895,
+     "peak_rss_bytes": 24018944,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 570,
+       "backward_state_equations": 246240,
+       "backward_walks": 5130,
+       "forward_state_equations": 478800,
+       "forward_walks": 5700
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0017513134851138354,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 23.75,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5733,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 570
+       }
+      ]
+     },
+     "seconds": [
+      0.004717917,
+      0.004762875,
+      0.004726917,
+      0.004668958,
+      0.004654042
+     ],
+     "processor_seconds": [
+      0.016208000000000666,
+      0.01638200000000012,
+      0.016155999999998727,
+      0.0164080000000002,
+      0.016044000000000835
+     ],
+     "median_seconds": 0.004717917,
+     "median_processor_seconds": 0.016208000000000666,
+     "cold_seconds": 0.381278958,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 1.9258446874566314e-11
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 0.636994083,
+     "one_pass_processor_seconds": 2.957943,
+     "peak_rss_bytes": 102760448,
+     "counts": {
+      "compiled_calls": 2757,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 58.041666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 8406,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1393
+       }
+      ]
+     },
+     "seconds": [
+      0.214574667,
+      0.211300708,
+      0.215595458,
+      0.208203709,
+      0.2143525
+     ],
+     "processor_seconds": [
+      0.8034120000000016,
+      0.803761999999999,
+      0.806375000000001,
+      0.8033650000000012,
+      0.8020200000000006
+     ],
+     "median_seconds": 0.2143525,
+     "median_processor_seconds": 0.8034120000000016,
+     "cold_seconds": 0.577978708,
+     "rounds": 5
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 0.56300575,
+     "one_pass_processor_seconds": 2.7270149999999997,
+     "peak_rss_bytes": 100597760,
+     "counts": {
+      "compiled_calls": 324,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0017513134851138354,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 23.75,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5733,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 570
+       }
+      ]
+     },
+     "seconds": [
+      0.16914425,
+      0.168064375,
+      0.163833291,
+      0.16906925,
+      0.167043209
+     ],
+     "processor_seconds": [
+      0.6293299999999977,
+      0.6296640000000018,
+      0.627581000000001,
+      0.6306030000000007,
+      0.6290459999999989
+     ],
+     "median_seconds": 0.168064375,
+     "median_processor_seconds": 0.6293299999999977,
+     "cold_seconds": 0.556058375,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 56,
+   "random_effects": 6,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.028072082498149895,
+   "ratios": [
+    0.027892860679567887,
+    0.028339587137369237,
+    0.028851993213027748,
+    0.027615654532092616,
+    0.027861306232449114
+   ],
+   "model": "network",
+   "tier": "w41",
+   "weights": 51,
+   "omega": "correlated"
+  },
+  {
+   "label": "w41 correlated q7",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.009386958,
+     "one_pass_processor_seconds": 0.031252999999999975,
+     "peak_rss_bytes": 28491776,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1295,
+       "backward_state_equations": 419580,
+       "backward_walks": 7770,
+       "forward_state_equations": 841752,
+       "forward_walks": 7794
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.958333333333336,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 7818,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1295
+       }
+      ]
+     },
+     "seconds": [
+      0.008318917,
+      0.007800958,
+      0.008159333,
+      0.007914875,
+      0.007993083
+     ],
+     "processor_seconds": [
+      0.02873699999999957,
+      0.027195999999996445,
+      0.028126999999997793,
+      0.0275070000000035,
+      0.027885999999998745
+     ],
+     "median_seconds": 0.007993083,
+     "median_processor_seconds": 0.027885999999998745,
+     "cold_seconds": 0.411556625,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 5.979151354701397e-11
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.006214417,
+     "one_pass_processor_seconds": 0.021691000000000127,
+     "peak_rss_bytes": 26984448,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 533,
+       "backward_state_equations": 259038,
+       "backward_walks": 4797,
+       "forward_state_equations": 575640,
+       "forward_walks": 5330
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.003738317757009346,
+        "error_test_failures": 2,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.208333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5372,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 533
+       }
+      ]
+     },
+     "seconds": [
+      0.005418833,
+      0.005598167,
+      0.0055355,
+      0.0053045,
+      0.00549975
+     ],
+     "processor_seconds": [
+      0.01830100000000101,
+      0.018891999999999243,
+      0.018539000000000527,
+      0.018683000000002892,
+      0.018639000000000294
+     ],
+     "median_seconds": 0.00549975,
+     "median_processor_seconds": 0.018639000000000294,
+     "cold_seconds": 0.40924,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 8.53078362718523e-11
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 0.978706333,
+     "one_pass_processor_seconds": 4.562780000000001,
+     "peak_rss_bytes": 128172032,
+     "counts": {
+      "compiled_calls": 2756,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.958333333333336,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 7818,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1295
+       }
+      ]
+     },
+     "seconds": [
+      0.365293708,
+      0.381127292,
+      0.364042459,
+      0.362488458,
+      0.365911792
+     ],
+     "processor_seconds": [
+      1.3999189999999988,
+      1.414171999999997,
+      1.4170900000000017,
+      1.4105090000000011,
+      1.422302000000002
+     ],
+     "median_seconds": 0.365293708,
+     "median_processor_seconds": 1.414171999999997,
+     "cold_seconds": 0.764152,
+     "rounds": 5
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 0.842099416,
+     "one_pass_processor_seconds": 4.115468,
+     "peak_rss_bytes": 138199040,
+     "counts": {
+      "compiled_calls": 667,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.003738317757009346,
+        "error_test_failures": 2,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.208333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5372,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 533
+       }
+      ]
+     },
+     "seconds": [
+      0.297599166,
+      0.290126542,
+      0.299321625,
+      0.298593083,
+      0.3013185
+     ],
+     "processor_seconds": [
+      1.1306469999999997,
+      1.135316000000003,
+      1.149563999999998,
+      1.1643390000000018,
+      1.1424489999999992
+     ],
+     "median_seconds": 0.298593083,
+     "median_processor_seconds": 1.1424489999999992,
+     "cold_seconds": 0.713210167,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 66,
+   "random_effects": 7,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.01841887944872454,
+   "ratios": [
+    0.01820849524826961,
+    0.019295604467653292,
+    0.018493485059758046,
+    0.017764979505570128,
+    0.018252281224020433
+   ],
+   "model": "network",
+   "tier": "w41",
+   "weights": 61,
+   "omega": "correlated"
+  },
+  {
+   "label": "w41 correlated q8",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.010585167,
+     "one_pass_processor_seconds": 0.035742999999999636,
+     "peak_rss_bytes": 32030720,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1280,
+       "backward_state_equations": 460800,
+       "backward_walks": 7680,
+       "forward_state_equations": 1040040,
+       "forward_walks": 7704
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.333333333333336,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 7728,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1280
+       }
+      ]
+     },
+     "seconds": [
+      0.009227791,
+      0.009229667,
+      0.009140833,
+      0.009208542,
+      0.009288625
+     ],
+     "processor_seconds": [
+      0.0322509999999987,
+      0.03216099999999855,
+      0.032214000000003296,
+      0.031998000000001525,
+      0.03229600000000943
+     ],
+     "median_seconds": 0.009227791,
+     "median_processor_seconds": 0.032214000000003296,
+     "cold_seconds": 0.622531583,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 5.5992693879401315e-11
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.007295125,
+     "one_pass_processor_seconds": 0.02468400000000015,
+     "peak_rss_bytes": 29360128,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 530,
+       "backward_state_equations": 286200,
+       "backward_walks": 4770,
+       "forward_state_equations": 715500,
+       "forward_walks": 5300
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0037593984962406013,
+        "error_test_failures": 2,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.083333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5342,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 530
+       }
+      ]
+     },
+     "seconds": [
+      0.006580333,
+      0.006592875,
+      0.006459459,
+      0.006412458,
+      0.006556375
+     ],
+     "processor_seconds": [
+      0.021823000000001258,
+      0.022196999999998468,
+      0.021855999999999653,
+      0.021612999999994997,
+      0.02183100000000593
+     ],
+     "median_seconds": 0.006556375,
+     "median_processor_seconds": 0.02183100000000593,
+     "cold_seconds": 0.65837975,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 8.85345599070674e-12
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 1.445156041,
+     "one_pass_processor_seconds": 6.90065,
+     "peak_rss_bytes": 192708608,
+     "counts": {
+      "compiled_calls": 2986,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.333333333333336,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 7728,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1280
+       }
+      ]
+     },
+     "seconds": [
+      0.584164708,
+      0.584047375,
+      0.585080667,
+      0.599657833,
+      0.585094417
+     ],
+     "processor_seconds": [
+      2.2923699999999982,
+      2.2913419999999967,
+      2.2896789999999996,
+      2.3221890000000016,
+      2.3026459999999958
+     ],
+     "median_seconds": 0.585080667,
+     "median_processor_seconds": 2.2923699999999982,
+     "cold_seconds": 1.239747917,
+     "rounds": 5
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 1.249646666,
+     "one_pass_processor_seconds": 6.116519,
+     "peak_rss_bytes": 198754304,
+     "counts": {
+      "compiled_calls": 1234,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0037593984962406013,
+        "error_test_failures": 2,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.083333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5342,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 530
+       }
+      ]
+     },
+     "seconds": [
+      0.496721917,
+      0.484579583,
+      0.4911375,
+      0.489531583,
+      0.479718
+     ],
+     "processor_seconds": [
+      1.9347670000000008,
+      1.9248510000000003,
+      1.907163999999998,
+      1.906911000000001,
+      1.9052979999999948
+     ],
+     "median_seconds": 0.489531583,
+     "median_processor_seconds": 1.907163999999998,
+     "cold_seconds": 1.156640125,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 76,
+   "random_effects": 8,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.013393160375517589,
+   "ratios": [
+    0.013247518933214296,
+    0.013605350351708895,
+    0.01315203787126823,
+    0.013099171172373572,
+    0.013667144030451224
+   ],
+   "model": "network",
+   "tier": "w41",
+   "weights": 71,
+   "omega": "correlated"
+  },
+  {
+   "label": "w41 correlated q12",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.025518,
+     "one_pass_processor_seconds": 0.0673370000000002,
+     "peak_rss_bytes": 54951936,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1282,
+       "backward_state_equations": 646128,
+       "backward_walks": 7692,
+       "forward_state_equations": 2106468,
+       "forward_walks": 7716
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.416666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 7740,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1282
+       }
+      ]
+     },
+     "seconds": [
+      0.02273625,
+      0.0223155,
+      0.022294417,
+      0.022255875,
+      0.022624
+     ],
+     "processor_seconds": [
+      0.06244399999999928,
+      0.06033899999999903,
+      0.06062600000001339,
+      0.06067799999999579,
+      0.06144100000005892
+     ],
+     "median_seconds": 0.0223155,
+     "median_processor_seconds": 0.06067799999999579,
+     "cold_seconds": 1.067776833,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 2.724992844568571e-11
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.020540542,
+     "one_pass_processor_seconds": 0.04794199999999993,
+     "peak_rss_bytes": 50298880,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 534,
+       "backward_state_equations": 403704,
+       "backward_walks": 4806,
+       "forward_state_equations": 1457820,
+       "forward_walks": 5340
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.001869158878504673,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.25,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5373,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 534
+       }
+      ]
+     },
+     "seconds": [
+      0.01758025,
+      0.018155208,
+      0.017870333,
+      0.017965166,
+      0.017873375
+     ],
+     "processor_seconds": [
+      0.04316399999999021,
+      0.044086000000021386,
+      0.043780000000026575,
+      0.043704999999931715,
+      0.04360799999994924
+     ],
+     "median_seconds": 0.017873375,
+     "median_processor_seconds": 0.043704999999931715,
+     "cold_seconds": 1.114450709,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 3.226135097262966e-11
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 8.201536166,
+     "one_pass_processor_seconds": 37.463823,
+     "peak_rss_bytes": 490946560,
+     "counts": {
+      "compiled_calls": 2776,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.416666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 7740,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1282
+       }
+      ]
+     },
+     "seconds": [
+      5.667436541,
+      5.66365175,
+      5.78451225,
+      5.674197041,
+      5.811742
+     ],
+     "processor_seconds": [
+      21.81146899999999,
+      21.837072000000006,
+      22.273063000000008,
+      21.89733100000001,
+      22.365219000000025
+     ],
+     "median_seconds": 5.674197041,
+     "median_processor_seconds": 21.89733100000001,
+     "cold_seconds": 6.65278625,
+     "rounds": 5
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 6.6232250409999995,
+     "one_pass_processor_seconds": 31.624242000000002,
+     "peak_rss_bytes": 577110016,
+     "counts": {
+      "compiled_calls": 1455,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.001869158878504673,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.25,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5373,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 534
+       }
+      ]
+     },
+     "seconds": [
+      4.656203583,
+      4.671477083,
+      4.881937167,
+      4.697143417,
+      4.725357833
+     ],
+     "processor_seconds": [
+      17.97015300000001,
+      17.99201199999999,
+      18.15328200000002,
+      18.083287999999982,
+      18.411320000000046
+     ],
+     "median_seconds": 4.697143417,
+     "median_processor_seconds": 18.083287999999982,
+     "cold_seconds": 5.685522583,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 116,
+   "random_effects": 12,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.0038051584576515815,
+   "ratios": [
+    0.003775661799708726,
+    0.0038863956040946284,
+    0.0036605004097136915,
+    0.0038247003348844096,
+    0.0037824384166590583
+   ],
+   "model": "network",
+   "tier": "w41",
+   "weights": 111,
+   "omega": "correlated"
+  },
+  {
+   "label": "w41 correlated q16",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.073478708,
+     "one_pass_processor_seconds": 0.14445400000000141,
+     "peak_rss_bytes": 135610368,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1342,
+       "backward_state_equations": 869616,
+       "backward_walks": 8052,
+       "forward_state_equations": 3706884,
+       "forward_walks": 8076
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 55.916666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 8100,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1342
+       }
+      ]
+     },
+     "seconds": [
+      0.068112375,
+      0.069427667,
+      0.067716916,
+      0.072101166,
+      0.075274834
+     ],
+     "processor_seconds": [
+      0.13669400000000032,
+      0.14030099999999912,
+      0.1368439999999982,
+      0.13823599999999914,
+      0.13858000000000104
+     ],
+     "median_seconds": 0.069427667,
+     "median_processor_seconds": 0.13823599999999914,
+     "cold_seconds": 3.260455958,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 6.220538795338674e-11
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.068530041,
+     "one_pass_processor_seconds": 0.1163280000000011,
+     "peak_rss_bytes": 130891776,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 548,
+       "backward_state_equations": 532656,
+       "backward_walks": 4932,
+       "forward_state_equations": 2515320,
+       "forward_walks": 5480
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0018214936247723133,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.833333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5513,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 548
+       }
+      ]
+     },
+     "seconds": [
+      0.058922209,
+      0.058500542,
+      0.058436583,
+      0.058666041,
+      0.059054625
+     ],
+     "processor_seconds": [
+      0.10470100000000038,
+      0.10410800000000187,
+      0.10424299999999853,
+      0.10428700000000113,
+      0.10492799999999924
+     ],
+     "median_seconds": 0.058666041,
+     "median_processor_seconds": 0.10428700000000113,
+     "cold_seconds": 3.134466084,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 1.553906556917062e-11
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 33.760443792,
+     "one_pass_processor_seconds": 127.094813,
+     "peak_rss_bytes": 1237450752,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 55.916666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 8100,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1342
+       }
+      ]
+     },
+     "median_seconds": 33.760443792,
+     "rounds": "one pass"
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 26.627171583,
+     "one_pass_processor_seconds": 101.429733,
+     "peak_rss_bytes": 1297121280,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0018214936247723133,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.833333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5513,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 548
+       }
+      ]
+     },
+     "median_seconds": 26.627171583,
+     "rounds": "one pass"
+    }
+   ],
+   "fixed_effects": 156,
+   "random_effects": 16,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.002203239680081345,
+   "model": "network",
+   "tier": "w41",
+   "weights": 151,
+   "omega": "correlated"
+  },
+  {
+   "label": "w125 correlated q6",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.012903042,
+     "one_pass_processor_seconds": 0.04634399999999994,
+     "peak_rss_bytes": 30408704,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1397,
+       "backward_state_equations": 402336,
+       "backward_walks": 8382,
+       "forward_state_equations": 706104,
+       "forward_walks": 8406
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 58.208333333333336,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 8430,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1397
+       }
+      ]
+     },
+     "seconds": [
+      0.01183925,
+      0.011656834,
+      0.011645625,
+      0.011917042,
+      0.011785625
+     ],
+     "processor_seconds": [
+      0.043475999999998294,
+      0.04296199999999928,
+      0.0431430000000006,
+      0.042301999999999396,
+      0.04213600000000639
+     ],
+     "median_seconds": 0.011785625,
+     "median_processor_seconds": 0.04296199999999928,
+     "cold_seconds": 0.7960135,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 2.8358296515932747e-11
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.009097292,
+     "one_pass_processor_seconds": 0.0320330000000002,
+     "peak_rss_bytes": 29065216,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 569,
+       "backward_state_equations": 245808,
+       "backward_walks": 5121,
+       "forward_state_equations": 477960,
+       "forward_walks": 5690
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0017543859649122807,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 23.708333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5723,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 569
+       }
+      ]
+     },
+     "seconds": [
+      0.007909167,
+      0.00792875,
+      0.007934834,
+      0.008018792,
+      0.008258209
+     ],
+     "processor_seconds": [
+      0.02869500000000258,
+      0.028935000000004152,
+      0.02856100000000339,
+      0.027937000000001433,
+      0.028490999999988276
+     ],
+     "median_seconds": 0.007934834,
+     "median_processor_seconds": 0.02856100000000339,
+     "cold_seconds": 0.793488583,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 9.652507826188035e-12
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 1.258658708,
+     "one_pass_processor_seconds": 5.757226,
+     "peak_rss_bytes": 247791616,
+     "counts": {
+      "compiled_calls": 4918,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 58.208333333333336,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 8430,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1397
+       }
+      ]
+     },
+     "seconds": [
+      0.675395,
+      0.673757416,
+      0.687418125,
+      0.693724667,
+      0.682043125
+     ],
+     "processor_seconds": [
+      2.6075490000000023,
+      2.621662999999998,
+      2.6234759999999966,
+      2.6402769999999975,
+      2.6313229999999947
+     ],
+     "median_seconds": 0.682043125,
+     "median_processor_seconds": 2.6234759999999966,
+     "cold_seconds": 1.492534583,
+     "rounds": 5
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 1.140315208,
+     "one_pass_processor_seconds": 5.298411,
+     "peak_rss_bytes": 256753664,
+     "counts": {
+      "compiled_calls": 2307,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0017543859649122807,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 23.708333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5723,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 569
+       }
+      ]
+     },
+     "seconds": [
+      0.572017875,
+      0.564473041,
+      0.578124417,
+      0.567590542,
+      0.575513
+     ],
+     "processor_seconds": [
+      2.2376400000000025,
+      2.1879349999999995,
+      2.206965999999994,
+      2.2080740000000034,
+      2.1961080000000024
+     ],
+     "median_seconds": 0.572017875,
+     "median_processor_seconds": 2.206965999999994,
+     "cold_seconds": 1.3974665,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 138,
+   "random_effects": 6,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.013871653923402305,
+   "ratios": [
+    0.01382678294799791,
+    0.014046286401833672,
+    0.013725132111138632,
+    0.014127775934645507,
+    0.014349300537086043
+   ],
+   "model": "network",
+   "tier": "w125",
+   "weights": 133,
+   "omega": "correlated"
+  },
+  {
+   "label": "w125 correlated q7",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.013994333,
+     "one_pass_processor_seconds": 0.04893500000000017,
+     "peak_rss_bytes": 33701888,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1299,
+       "backward_state_equations": 420876,
+       "backward_walks": 7794,
+       "forward_state_equations": 844344,
+       "forward_walks": 7818
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 54.125,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 7842,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1299
+       }
+      ]
+     },
+     "seconds": [
+      0.013265583,
+      0.013151708,
+      0.013093959,
+      0.012435625,
+      0.012941
+     ],
+     "processor_seconds": [
+      0.04808599999999785,
+      0.04811099999999158,
+      0.04645200000000216,
+      0.046303999999999235,
+      0.0458759999999927
+     ],
+     "median_seconds": 0.013093959,
+     "median_processor_seconds": 0.04645200000000216,
+     "cold_seconds": 1.006936875,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 2.6484495595371277e-11
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.009513125,
+     "one_pass_processor_seconds": 0.03323699999999974,
+     "peak_rss_bytes": 31555584,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 532,
+       "backward_state_equations": 258552,
+       "backward_walks": 4788,
+       "forward_state_equations": 574560,
+       "forward_walks": 5320
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.003745318352059925,
+        "error_test_failures": 2,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.166666666666668,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5362,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 532
+       }
+      ]
+     },
+     "seconds": [
+      0.008758125,
+      0.009030292,
+      0.008720083,
+      0.008842916,
+      0.008923041
+     ],
+     "processor_seconds": [
+      0.03178600000000387,
+      0.03171700000000044,
+      0.03158799999999928,
+      0.030332999999998833,
+      0.03142000000001133
+     ],
+     "median_seconds": 0.008842916,
+     "median_processor_seconds": 0.03158799999999928,
+     "cold_seconds": 1.042542167,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 9.73696682700296e-11
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 1.8991280000000001,
+     "one_pass_processor_seconds": 8.750611000000001,
+     "peak_rss_bytes": 386924544,
+     "counts": {
+      "compiled_calls": 4561,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 54.125,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 7842,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1299
+       }
+      ]
+     },
+     "seconds": [
+      1.128004667,
+      1.134070792,
+      1.155343125,
+      1.163083334,
+      1.143959833
+     ],
+     "processor_seconds": [
+      4.429448999999991,
+      4.442996000000008,
+      4.405667000000001,
+      4.410970999999996,
+      4.371568000000011
+     ],
+     "median_seconds": 1.143959833,
+     "median_processor_seconds": 4.410970999999996,
+     "cold_seconds": 2.125797417,
+     "rounds": 5
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 1.7413392079999999,
+     "one_pass_processor_seconds": 8.112284,
+     "peak_rss_bytes": 399278080,
+     "counts": {
+      "compiled_calls": 2166,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.003745318352059925,
+        "error_test_failures": 2,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.166666666666668,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5362,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 532
+       }
+      ]
+     },
+     "seconds": [
+      0.981288583,
+      1.075643125,
+      0.990673541,
+      0.976468667,
+      0.986561083
+     ],
+     "processor_seconds": [
+      3.819578000000007,
+      3.9632640000000023,
+      3.8110459999999975,
+      3.815466999999998,
+      3.866755999999995
+     ],
+     "median_seconds": 0.986561083,
+     "median_processor_seconds": 3.819578000000007,
+     "cold_seconds": 1.9633919579999999,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 146,
+   "random_effects": 7,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.008963374039760292,
+   "ratios": [
+    0.008925126768747904,
+    0.008395249121310564,
+    0.008802176134832291,
+    0.009056016131237521,
+    0.009044590501042497
+   ],
+   "model": "network",
+   "tier": "w125",
+   "weights": 141,
+   "omega": "correlated"
+  },
+  {
+   "label": "w125 correlated q8",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.014955667,
+     "one_pass_processor_seconds": 0.05364400000000025,
+     "peak_rss_bytes": 37765120,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1284,
+       "backward_state_equations": 462240,
+       "backward_walks": 7704,
+       "forward_state_equations": 1043280,
+       "forward_walks": 7728
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.5,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 7752,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1284
+       }
+      ]
+     },
+     "seconds": [
+      0.014012666,
+      0.013665833,
+      0.01377625,
+      0.013903167,
+      0.013654834
+     ],
+     "processor_seconds": [
+      0.05103899999999584,
+      0.04946599999999535,
+      0.04990199999998879,
+      0.04983899999999153,
+      0.04995999999999867
+     ],
+     "median_seconds": 0.01377625,
+     "median_processor_seconds": 0.04990199999998879,
+     "cold_seconds": 1.1056224590000001,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 3.5986649778473137e-11
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.01118675,
+     "one_pass_processor_seconds": 0.03941799999999951,
+     "peak_rss_bytes": 35176448,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 532,
+       "backward_state_equations": 287280,
+       "backward_walks": 4788,
+       "forward_state_equations": 718200,
+       "forward_walks": 5320
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.003745318352059925,
+        "error_test_failures": 2,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.166666666666668,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5362,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 532
+       }
+      ]
+     },
+     "seconds": [
+      0.009771958,
+      0.009655166,
+      0.009821541,
+      0.0096765,
+      0.009651625
+     ],
+     "processor_seconds": [
+      0.034732999999995684,
+      0.03435000000000343,
+      0.033963000000014176,
+      0.0342820000000188,
+      0.03386400000000833
+     ],
+     "median_seconds": 0.0096765,
+     "median_processor_seconds": 0.0342820000000188,
+     "cold_seconds": 1.076769208,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 4.658600508728857e-11
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 2.818883208,
+     "one_pass_processor_seconds": 13.082354000000002,
+     "peak_rss_bytes": 397115392,
+     "counts": {
+      "compiled_calls": 4497,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.5,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 7752,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1284
+       }
+      ]
+     },
+     "seconds": [
+      1.686541583,
+      1.654930166,
+      1.667265958,
+      1.6729643749999998,
+      1.651181583
+     ],
+     "processor_seconds": [
+      6.575502,
+      6.533828000000007,
+      6.582329000000001,
+      6.5639970000000005,
+      6.518255000000011
+     ],
+     "median_seconds": 1.667265958,
+     "median_processor_seconds": 6.5639970000000005,
+     "cold_seconds": 2.764807041,
+     "rounds": 5
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 2.671830459,
+     "one_pass_processor_seconds": 12.418962999999998,
+     "peak_rss_bytes": 420855808,
+     "counts": {
+      "compiled_calls": 2273,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.003745318352059925,
+        "error_test_failures": 2,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.166666666666668,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5362,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 532
+       }
+      ]
+     },
+     "seconds": [
+      1.5033064170000001,
+      1.461308833,
+      1.4505659579999999,
+      1.472728875,
+      1.453128542
+     ],
+     "processor_seconds": [
+      5.853874000000005,
+      5.767220000000009,
+      5.734386999999998,
+      5.7797450000000055,
+      5.745073000000005
+     ],
+     "median_seconds": 1.461308833,
+     "median_processor_seconds": 5.767220000000009,
+     "cold_seconds": 2.564140334,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 154,
+   "random_effects": 8,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.006621803537678336,
+   "ratios": [
+    0.006500310175952638,
+    0.006607204296560904,
+    0.0067708337878972895,
+    0.0065704558145503866,
+    0.006641962304804829
+   ],
+   "model": "network",
+   "tier": "w125",
+   "weights": 149,
+   "omega": "correlated"
+  },
+  {
+   "label": "w125 diagonal q8",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.014645541,
+     "one_pass_processor_seconds": 0.052674999999999805,
+     "peak_rss_bytes": 36503552,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1279,
+       "backward_state_equations": 460440,
+       "backward_walks": 7674,
+       "forward_state_equations": 1039230,
+       "forward_walks": 7698
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.291666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 7722,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1279
+       }
+      ]
+     },
+     "seconds": [
+      0.014435708,
+      0.013931458,
+      0.013522334,
+      0.027971625,
+      0.0141425
+     ],
+     "processor_seconds": [
+      0.05199700000000007,
+      0.04993799999999737,
+      0.049635999999992464,
+      0.05033399999999233,
+      0.05076200000002018
+     ],
+     "median_seconds": 0.0141425,
+     "median_processor_seconds": 0.05033399999999233,
+     "cold_seconds": 1.174853583,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 1.0383121362375103e-10
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.01067075,
+     "one_pass_processor_seconds": 0.03723599999999916,
+     "peak_rss_bytes": 34799616,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 526,
+       "backward_state_equations": 284040,
+       "backward_walks": 4734,
+       "forward_state_equations": 710100,
+       "forward_walks": 5260
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 21.916666666666668,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5284,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 526
+       }
+      ]
+     },
+     "seconds": [
+      0.009817583,
+      0.009655167,
+      0.009625125,
+      0.009475791,
+      0.009565292
+     ],
+     "processor_seconds": [
+      0.03412399999999849,
+      0.034028999999996756,
+      0.03368700000000047,
+      0.033455000000003565,
+      0.03337100000000248
+     ],
+     "median_seconds": 0.009625125,
+     "median_processor_seconds": 0.03368700000000047,
+     "cold_seconds": 1.18701975,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 4.5856687447682004e-11
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 2.783780292,
+     "one_pass_processor_seconds": 12.887478,
+     "peak_rss_bytes": 419545088,
+     "counts": {
+      "compiled_calls": 4479,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.291666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 7722,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1279
+       }
+      ]
+     },
+     "seconds": [
+      1.672842917,
+      1.64669475,
+      1.651502333,
+      1.646149958,
+      1.659854584
+     ],
+     "processor_seconds": [
+      6.5765559999999965,
+      6.513106999999998,
+      6.533318999999992,
+      6.5263610000000085,
+      6.509820000000005
+     ],
+     "median_seconds": 1.651502333,
+     "median_processor_seconds": 6.5263610000000085,
+     "cold_seconds": 2.806035792,
+     "rounds": 5
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 2.56714625,
+     "one_pass_processor_seconds": 12.060779999999998,
+     "peak_rss_bytes": 443449344,
+     "counts": {
+      "compiled_calls": 2090,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 21.916666666666668,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5284,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 526
+       }
+      ]
+     },
+     "seconds": [
+      1.454476166,
+      1.463942375,
+      1.431667708,
+      1.440246375,
+      1.437573041
+     ],
+     "processor_seconds": [
+      5.731634999999997,
+      5.742315000000005,
+      5.671165000000002,
+      5.688459000000009,
+      5.682217999999992
+     ],
+     "median_seconds": 1.440246375,
+     "median_processor_seconds": 5.688459000000009,
+     "cold_seconds": 2.597307792,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 154,
+   "random_effects": 8,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.0066829711687349325,
+   "ratios": [
+    0.006749909850361892,
+    0.006595319026816202,
+    0.006723016064562937,
+    0.006579284742167812,
+    0.0066537780879267336
+   ],
+   "model": "network",
+   "tier": "w125",
+   "weights": 149,
+   "omega": "diagonal"
+  },
+  {
+   "label": "w125 correlated q12",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.033509125,
+     "one_pass_processor_seconds": 0.09204800000000013,
+     "peak_rss_bytes": 60719104,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1288,
+       "backward_state_equations": 649152,
+       "backward_walks": 7728,
+       "forward_state_equations": 2116296,
+       "forward_walks": 7752
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.666666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 7776,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1288
+       }
+      ]
+     },
+     "seconds": [
+      0.029726625,
+      0.030353333,
+      0.029166334,
+      0.029296917,
+      0.02891925
+     ],
+     "processor_seconds": [
+      0.08732399999996687,
+      0.08817200000004277,
+      0.08548799999994117,
+      0.08550500000001193,
+      0.08420999999998457
+     ],
+     "median_seconds": 0.029296917,
+     "median_processor_seconds": 0.08550500000001193,
+     "cold_seconds": 2.161864,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 1.4874053097471677e-11
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.02539725,
+     "one_pass_processor_seconds": 0.06477600000000017,
+     "peak_rss_bytes": 57049088,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 535,
+       "backward_state_equations": 404460,
+       "backward_walks": 4815,
+       "forward_state_equations": 1460550,
+       "forward_walks": 5350
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0055762081784386614,
+        "error_test_failures": 3,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.291666666666668,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5401,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 535
+       }
+      ]
+     },
+     "seconds": [
+      0.022381333,
+      0.023959417,
+      0.0227255,
+      0.022322042,
+      0.022216666
+     ],
+     "processor_seconds": [
+      0.060611999999991895,
+      0.060653000000002066,
+      0.059887000000003354,
+      0.059851999999978034,
+      0.05942800000002535
+     ],
+     "median_seconds": 0.022381333,
+     "median_processor_seconds": 0.059887000000003354,
+     "cold_seconds": 2.130728417,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 8.655398932683435e-11
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 15.134666,
+     "one_pass_processor_seconds": 67.165018,
+     "peak_rss_bytes": 1424572416,
+     "counts": {
+      "compiled_calls": 3697,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.666666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 7776,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1288
+       }
+      ]
+     },
+     "seconds": [
+      12.650680167,
+      12.55619975,
+      12.481230542,
+      12.610140709,
+      12.035867333
+     ],
+     "processor_seconds": [
+      48.56102699999997,
+      48.43598800000001,
+      48.02267199999994,
+      48.26839700000005,
+      46.180473000000006
+     ],
+     "median_seconds": 12.55619975,
+     "median_processor_seconds": 48.26839700000005,
+     "cold_seconds": 14.511784083,
+     "rounds": 5
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 12.690533166,
+     "one_pass_processor_seconds": 57.16797900000001,
+     "peak_rss_bytes": 1270890496,
+     "counts": {
+      "compiled_calls": 1718,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0055762081784386614,
+        "error_test_failures": 3,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.291666666666668,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5401,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 535
+       }
+      ]
+     },
+     "seconds": [
+      10.111909792,
+      10.408710083999999,
+      10.689111,
+      10.457846834,
+      10.063732292
+     ],
+     "processor_seconds": [
+      39.25335200000001,
+      39.918384,
+      40.878585999999984,
+      40.69672800000001,
+      38.52840100000003
+     ],
+     "median_seconds": 10.408710083999999,
+     "median_processor_seconds": 39.918384,
+     "cold_seconds": 11.791936458,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 186,
+   "random_effects": 12,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.0021502503979243313,
+   "ratios": [
+    0.002213363594056872,
+    0.002301862267912505,
+    0.002126042100227044,
+    0.0021344778092778865,
+    0.002207597077841665
+   ],
+   "model": "network",
+   "tier": "w125",
+   "weights": 181,
+   "omega": "correlated"
+  },
+  {
+   "label": "w125 correlated q16",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.084235,
+     "one_pass_processor_seconds": 0.18149299999999968,
+     "peak_rss_bytes": 143572992,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1330,
+       "backward_state_equations": 861840,
+       "backward_walks": 7980,
+       "forward_state_equations": 3673836,
+       "forward_walks": 8004
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 55.416666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 8028,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1330
+       }
+      ]
+     },
+     "seconds": [
+      0.080932084,
+      0.078464291,
+      0.078735,
+      0.0777605,
+      0.077196459
+     ],
+     "processor_seconds": [
+      0.17460699999999996,
+      0.1746970000000001,
+      0.1734720000000003,
+      0.17050000000000054,
+      0.17040800000000011
+     ],
+     "median_seconds": 0.078464291,
+     "median_processor_seconds": 0.1734720000000003,
+     "cold_seconds": 3.227355042,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 3.4777027649197043e-11
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.077012041,
+     "one_pass_processor_seconds": 0.14234700000000267,
+     "peak_rss_bytes": 137625600,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 545,
+       "backward_state_equations": 529740,
+       "backward_walks": 4905,
+       "forward_state_equations": 2501550,
+       "forward_walks": 5450
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0018315018315018315,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.708333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5483,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 545
+       }
+      ]
+     },
+     "seconds": [
+      0.068159791,
+      0.067073834,
+      0.066253792,
+      0.066944417,
+      0.066499167
+     ],
+     "processor_seconds": [
+      0.1311449999999983,
+      0.1301869999999994,
+      0.1294360000000001,
+      0.12966000000000122,
+      0.12964800000000132
+     ],
+     "median_seconds": 0.066944417,
+     "median_processor_seconds": 0.12966000000000122,
+     "cold_seconds": 3.329850459,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 4.580616113912892e-12
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 55.092815917,
+     "one_pass_processor_seconds": 210.303921,
+     "peak_rss_bytes": 2142781440,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 55.416666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 8028,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1330
+       }
+      ]
+     },
+     "median_seconds": 55.092815917,
+     "rounds": "one pass"
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 43.464598291,
+     "one_pass_processor_seconds": 167.912167,
+     "peak_rss_bytes": 2143764480,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0018315018315018315,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.708333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5483,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 545
+       }
+      ]
+     },
+     "median_seconds": 43.464598291,
+     "rounds": "one pass"
+    }
+   ],
+   "fixed_effects": 218,
+   "random_effects": 16,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.0015402055841353963,
+   "model": "network",
+   "tier": "w125",
+   "weights": 213,
+   "omega": "correlated"
+  },
+  {
+   "label": "w125 diagonal q16",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.083941375,
+     "one_pass_processor_seconds": 0.18038299999999907,
+     "peak_rss_bytes": 144736256,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1321,
+       "backward_state_equations": 856008,
+       "backward_walks": 7926,
+       "forward_state_equations": 3649050,
+       "forward_walks": 7950
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 55.041666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 7974,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1321
+       }
+      ]
+     },
+     "seconds": [
+      0.079368458,
+      0.076318167,
+      0.077879541,
+      0.076976541,
+      0.076773042
+     ],
+     "processor_seconds": [
+      0.17370299999999972,
+      0.16913800000000023,
+      0.1707049999999981,
+      0.16886599999999952,
+      0.16875000000000107
+     ],
+     "median_seconds": 0.076976541,
+     "median_processor_seconds": 0.16913800000000023,
+     "cold_seconds": 3.5828777499999998,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 2.0469120490859022e-11
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.070754167,
+     "one_pass_processor_seconds": 0.13713399999999965,
+     "peak_rss_bytes": 146292736,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 539,
+       "backward_state_equations": 523908,
+       "backward_walks": 4851,
+       "forward_state_equations": 2474010,
+       "forward_walks": 5390
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.001851851851851852,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.458333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5423,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 539
+       }
+      ]
+     },
+     "seconds": [
+      0.067708625,
+      0.066127583,
+      0.06751625,
+      0.065442458,
+      0.065947709
+     ],
+     "processor_seconds": [
+      0.13054400000000044,
+      0.1285399999999992,
+      0.12991300000000017,
+      0.12819400000000059,
+      0.1275850000000016
+     ],
+     "median_seconds": 0.066127583,
+     "median_processor_seconds": 0.1285399999999992,
+     "cold_seconds": 3.611749209,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 4.28582737231374e-11
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 52.762175042,
+     "one_pass_processor_seconds": 199.83656,
+     "peak_rss_bytes": 2192244736,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 55.041666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 7974,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1321
+       }
+      ]
+     },
+     "median_seconds": 52.762175042,
+     "rounds": "one pass"
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 43.01390025,
+     "one_pass_processor_seconds": 164.84032200000001,
+     "peak_rss_bytes": 2106327040,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.001851851851851852,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.458333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5423,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 539
+       }
+      ]
+     },
+     "median_seconds": 43.01390025,
+     "rounds": "one pass"
+    }
+   ],
+   "fixed_effects": 218,
+   "random_effects": 16,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.00153735379994982,
+   "model": "network",
+   "tier": "w125",
+   "weights": 213,
+   "omega": "diagonal"
+  },
+  {
+   "label": "w394 correlated q6",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.026909917,
+     "one_pass_processor_seconds": 0.09708299999999959,
+     "peak_rss_bytes": 50446336,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1399,
+       "backward_state_equations": 402912,
+       "backward_walks": 8394,
+       "forward_state_equations": 707112,
+       "forward_walks": 8418
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 58.291666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 8442,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1399
+       }
+      ]
+     },
+     "seconds": [
+      0.025481875,
+      0.024685792,
+      0.02499525,
+      0.025127375,
+      0.032389583
+     ],
+     "processor_seconds": [
+      0.09293700000000626,
+      0.09196800000000849,
+      0.09211700000000178,
+      0.09139399999997977,
+      0.10751700000000142
+     ],
+     "median_seconds": 0.025127375,
+     "median_processor_seconds": 0.09211700000000178,
+     "cold_seconds": 1.902217334,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 2.2753029892428935e-11
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.019415791,
+     "one_pass_processor_seconds": 0.06906900000000071,
+     "peak_rss_bytes": 46202880,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 569,
+       "backward_state_equations": 245808,
+       "backward_walks": 5121,
+       "forward_state_equations": 477960,
+       "forward_walks": 5690
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0035026269702276708,
+        "error_test_failures": 2,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 23.708333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5732,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 569
+       }
+      ]
+     },
+     "seconds": [
+      0.017261833,
+      0.017899375,
+      0.018006792,
+      0.017727959,
+      0.018294083
+     ],
+     "processor_seconds": [
+      0.06310699999998803,
+      0.06294099999999503,
+      0.06340099999999893,
+      0.06225300000002676,
+      0.06677400000000944
+     ],
+     "median_seconds": 0.017899375,
+     "median_processor_seconds": 0.06310699999998803,
+     "cold_seconds": 1.840367375,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 5.5144096179723027e-11
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 4.7799478749999995,
+     "one_pass_processor_seconds": 20.560726000000003,
+     "peak_rss_bytes": 2393227264,
+     "counts": {
+      "compiled_calls": 6998,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 58.291666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 8442,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1399
+       }
+      ]
+     },
+     "seconds": [
+      3.784763292,
+      3.859316083,
+      3.824741459,
+      3.811698625,
+      3.784413625
+     ],
+     "processor_seconds": [
+      14.755951999999994,
+      14.989453000000012,
+      14.83823000000001,
+      14.770197999999993,
+      14.745208999999988
+     ],
+     "median_seconds": 3.811698625,
+     "median_processor_seconds": 14.770197999999993,
+     "cold_seconds": 5.420733333,
+     "rounds": 5
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 4.327668625,
+     "one_pass_processor_seconds": 18.947270000000003,
+     "peak_rss_bytes": 2387951616,
+     "counts": {
+      "compiled_calls": 4529,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0035026269702276708,
+        "error_test_failures": 2,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 23.708333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5732,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 569
+       }
+      ]
+     },
+     "seconds": [
+      3.516903625,
+      3.434934417,
+      3.532249916,
+      3.475436584,
+      3.556547084
+     ],
+     "processor_seconds": [
+      13.62767100000002,
+      13.601934,
+      13.807859000000008,
+      13.636359000000027,
+      13.817481999999984
+     ],
+     "median_seconds": 3.516903625,
+     "median_processor_seconds": 13.636359000000027,
+     "cold_seconds": 5.287903083,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 416,
+   "random_effects": 6,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.005089526728216784,
+   "ratios": [
+    0.0049082473791132114,
+    0.0052109801315021725,
+    0.005097825020374351,
+    0.005100930076415401,
+    0.005143776412324308
+   ],
+   "model": "network",
+   "tier": "w394",
+   "weights": 411,
+   "omega": "correlated"
+  },
+  {
+   "label": "w394 correlated q7",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.029332375,
+     "one_pass_processor_seconds": 0.10480200000000028,
+     "peak_rss_bytes": 51118080,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1279,
+       "backward_state_equations": 414396,
+       "backward_walks": 7674,
+       "forward_state_equations": 831384,
+       "forward_walks": 7698
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.291666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 7722,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1279
+       }
+      ]
+     },
+     "seconds": [
+      0.035116417,
+      0.027536208,
+      0.029615125,
+      0.027939125,
+      0.027589667
+     ],
+     "processor_seconds": [
+      0.10893200000001002,
+      0.10168399999997746,
+      0.10450100000002749,
+      0.09905700000001616,
+      0.1000910000000772
+     ],
+     "median_seconds": 0.027939125,
+     "median_processor_seconds": 0.10168399999997746,
+     "cold_seconds": 2.101997041,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 4.120035108324052e-11
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.020230042,
+     "one_pass_processor_seconds": 0.07254100000000019,
+     "peak_rss_bytes": 50003968,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 527,
+       "backward_state_equations": 256122,
+       "backward_walks": 4743,
+       "forward_state_equations": 569160,
+       "forward_walks": 5270
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.005660377358490566,
+        "error_test_failures": 3,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 21.958333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5321,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 527
+       }
+      ]
+     },
+     "seconds": [
+      0.023462375,
+      0.019145209,
+      0.018152042,
+      0.018523208,
+      0.019180125
+     ],
+     "processor_seconds": [
+      0.07444399999999973,
+      0.06857499999995298,
+      0.06731700000000274,
+      0.06939199999999346,
+      0.06748299999998153
+     ],
+     "median_seconds": 0.019145209,
+     "median_processor_seconds": 0.06857499999995298,
+     "cold_seconds": 2.090092167,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 2.4193851773042872e-11
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 7.934325375,
+     "one_pass_processor_seconds": 33.87871,
+     "peak_rss_bytes": 2607595520,
+     "counts": {
+      "compiled_calls": 6338,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.291666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 7722,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1279
+       }
+      ]
+     },
+     "seconds": [
+      6.755317167,
+      6.650900625,
+      6.679047375,
+      6.608788958,
+      6.56018975
+     ],
+     "processor_seconds": [
+      26.197677000000027,
+      26.019078000000007,
+      25.98143799999997,
+      26.11926699999998,
+      25.916493000000003
+     ],
+     "median_seconds": 6.650900625,
+     "median_processor_seconds": 26.019078000000007,
+     "cold_seconds": 8.463286708,
+     "rounds": 5
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 7.16196775,
+     "one_pass_processor_seconds": 31.550600999999993,
+     "peak_rss_bytes": 2774040576,
+     "counts": {
+      "compiled_calls": 4160,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.005660377358490566,
+        "error_test_failures": 3,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 21.958333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5321,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 527
+       }
+      ]
+     },
+     "seconds": [
+      6.124495083,
+      6.065322708,
+      6.169191375,
+      6.073044875,
+      5.999289084
+     ],
+     "processor_seconds": [
+      24.176683999999966,
+      24.142580000000038,
+      24.119713000000047,
+      23.982398999999987,
+      23.668154000000015
+     ],
+     "median_seconds": 6.073044875,
+     "median_processor_seconds": 24.119713000000047,
+     "cold_seconds": 8.051365666,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 433,
+   "random_effects": 7,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.0031524893021640976,
+   "ratios": [
+    0.003830907639247753,
+    0.0031565029466194727,
+    0.002942369736422709,
+    0.003050069344333636,
+    0.003197066307598522
+   ],
+   "model": "network",
+   "tier": "w394",
+   "weights": 428,
+   "omega": "correlated"
+  },
+  {
+   "label": "w394 correlated q8",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.031537166,
+     "one_pass_processor_seconds": 0.11528000000000027,
+     "peak_rss_bytes": 59654144,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1292,
+       "backward_state_equations": 465120,
+       "backward_walks": 7752,
+       "forward_state_equations": 1049760,
+       "forward_walks": 7776
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.833333333333336,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 7800,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1292
+       }
+      ]
+     },
+     "seconds": [
+      0.028938541,
+      0.028942417,
+      0.028246,
+      0.028427375,
+      0.028782959
+     ],
+     "processor_seconds": [
+      0.10895499999998037,
+      0.10879700000003822,
+      0.10675100000003113,
+      0.10639800000001287,
+      0.10617000000013377
+     ],
+     "median_seconds": 0.028782959,
+     "median_processor_seconds": 0.10675100000003113,
+     "cold_seconds": 2.6697965,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 3.56237067460261e-11
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.029211,
+     "one_pass_processor_seconds": 0.09693700000000227,
+     "peak_rss_bytes": 55820288,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 530,
+       "backward_state_equations": 286200,
+       "backward_walks": 4770,
+       "forward_state_equations": 715500,
+       "forward_walks": 5300
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0018832391713747645,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.083333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5333,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 530
+       }
+      ]
+     },
+     "seconds": [
+      0.019954791,
+      0.020507375,
+      0.019846208,
+      0.020126667,
+      0.019836542
+     ],
+     "processor_seconds": [
+      0.07378499999998667,
+      0.0736039999999889,
+      0.0737219999999752,
+      0.07287399999995614,
+      0.07312999999987824
+     ],
+     "median_seconds": 0.019954791,
+     "median_processor_seconds": 0.0736039999999889,
+     "cold_seconds": 2.6286845,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 5.7918885696862935e-11
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 11.600199041,
+     "one_pass_processor_seconds": 50.764691,
+     "peak_rss_bytes": 3380019200,
+     "counts": {
+      "compiled_calls": 6658,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.833333333333336,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 7800,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1292
+       }
+      ]
+     },
+     "seconds": [
+      10.326218791,
+      10.567654166,
+      10.349226959,
+      10.234366,
+      10.298231541
+     ],
+     "processor_seconds": [
+      40.73359400000001,
+      41.56875200000002,
+      40.937093999999945,
+      40.51148599999999,
+      40.69192500000008
+     ],
+     "median_seconds": 10.326218791,
+     "median_processor_seconds": 40.73359400000001,
+     "cold_seconds": 12.466106417,
+     "rounds": 5
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 10.78238125,
+     "one_pass_processor_seconds": 47.72958199999999,
+     "peak_rss_bytes": 3698360320,
+     "counts": {
+      "compiled_calls": 4438,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0018832391713747645,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.083333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5333,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 530
+       }
+      ]
+     },
+     "seconds": [
+      9.591270334,
+      9.882983667,
+      9.604304041,
+      9.538773833,
+      9.523365833
+     ],
+     "processor_seconds": [
+      37.839315,
+      39.41126499999996,
+      38.20416,
+      37.67976500000003,
+      37.742552000000046
+     ],
+     "median_seconds": 9.591270334,
+     "median_processor_seconds": 37.839315,
+     "cold_seconds": 11.928065709,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 450,
+   "random_effects": 8,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.0020805159593158848,
+   "ratios": [
+    0.0020805159593158848,
+    0.0020750186068277756,
+    0.002066386894383824,
+    0.0021099847163133802,
+    0.0020829339487582403
+   ],
+   "model": "network",
+   "tier": "w394",
+   "weights": 445,
+   "omega": "correlated"
+  },
+  {
+   "label": "w394 correlated q12",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.055033291,
+     "one_pass_processor_seconds": 0.17900900000000064,
+     "peak_rss_bytes": 104349696,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1284,
+       "backward_state_equations": 647136,
+       "backward_walks": 7704,
+       "forward_state_equations": 2109744,
+       "forward_walks": 7728
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.5,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 7752,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1284
+       }
+      ]
+     },
+     "seconds": [
+      0.053823958,
+      0.051765667,
+      0.051756208,
+      0.051925125,
+      0.052097834
+     ],
+     "processor_seconds": [
+      0.1717259999999996,
+      0.1710380000000029,
+      0.1711020000000012,
+      0.17102599999999768,
+      0.1712859999999985
+     ],
+     "median_seconds": 0.051925125,
+     "median_processor_seconds": 0.1711020000000012,
+     "cold_seconds": 4.732904792,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 1.7018597632310555e-11
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.04260825,
+     "one_pass_processor_seconds": 0.12826499999999896,
+     "peak_rss_bytes": 83787776,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 533,
+       "backward_state_equations": 402948,
+       "backward_walks": 4797,
+       "forward_state_equations": 1455090,
+       "forward_walks": 5330
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.003738317757009346,
+        "error_test_failures": 2,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.208333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5372,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 533
+       }
+      ]
+     },
+     "seconds": [
+      0.038488375,
+      0.038248625,
+      0.038618875,
+      0.038302792,
+      0.038391958
+     ],
+     "processor_seconds": [
+      0.12041100000000071,
+      0.1196910000000031,
+      0.11963499999999883,
+      0.1196029999999979,
+      0.11916700000000091
+     ],
+     "median_seconds": 0.038391958,
+     "median_processor_seconds": 0.11963499999999883,
+     "cold_seconds": 4.733432416,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 9.248912717411353e-12
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "one_pass_seconds": 65.83390475,
+     "one_pass_processor_seconds": 279.650307,
+     "peak_rss_bytes": 7601668096,
+     "counts": {
+      "compiled_calls": 6544,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 53.5,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 7752,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1284
+       }
+      ]
+     },
+     "median_seconds": 65.83390475,
+     "rounds": "one pass"
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "one_pass_seconds": 60.6305505,
+     "one_pass_processor_seconds": 260.406946,
+     "peak_rss_bytes": 7096778752,
+     "counts": {
+      "compiled_calls": 4388,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.003738317757009346,
+        "error_test_failures": 2,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.208333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 5372,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 533
+       }
+      ]
+     },
+     "median_seconds": 60.6305505,
+     "rounds": "one pass"
+    }
+   ],
+   "fixed_effects": 518,
+   "random_effects": 12,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "network_forward:vern7_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.0006332114368646545,
+   "model": "network",
+   "tier": "w394",
+   "weights": 513,
+   "omega": "correlated"
+  },
+  {
+   "label": "w394 correlated q16",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.12542075,
+     "one_pass_processor_seconds": 0.33216999999999786,
+     "peak_rss_bytes": 190267392,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 1333,
+       "backward_state_equations": 863784,
+       "backward_walks": 7998,
+       "forward_state_equations": 3682098,
+       "forward_walks": 8022
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 55.541666666666664,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 8046,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 1333
+       }
+      ]
+     },
+     "seconds": [
+      0.118009708,
+      0.116490208,
+      0.116195958,
+      0.115801708,
+      0.117070083
+     ],
+     "processor_seconds": [
+      0.318878999999999,
+      0.3155830000000037,
+      0.31634799999999785,
+      0.31562600000000174,
+      0.31466199999999844
+     ],
+     "median_seconds": 0.116490208,
+     "median_processor_seconds": 0.31562600000000174,
+     "cold_seconds": 8.584216958,
+     "rounds": 5
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.100854167,
+     "one_pass_processor_seconds": 0.24036800000000014,
+     "peak_rss_bytes": 197148672,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 545,
+       "backward_state_equations": 529740,
+       "backward_walks": 4905,
+       "forward_state_equations": 2501550,
+       "forward_walks": 5450
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0018315018315018315,
+        "error_test_failures": 1,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 22.708333333333332,
+        "mean_targets_per_solve": 3.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 5483,
+        "segment_targets": 72,
+        "solves": 24,
+        "steps": 545
+       }
+      ]
+     },
+     "seconds": [
+      0.091446792,
+      0.09117975,
+      0.093208083,
+      0.091451833,
+      0.091440209
+     ],
+     "processor_seconds": [
+      0.22579200000000554,
+      0.2242700000000042,
+      0.22766999999998916,
+      0.2253690000000006,
+      0.22585600000000738
+     ],
+     "median_seconds": 0.091446792,
+     "median_processor_seconds": 0.22579200000000554,
+     "cold_seconds": 8.41057775,
+     "rounds": 5
+    },
+    {
+     "route": "network_forward:tsit45_jet",
+     "budget_stop": "past 8 GiB resident",
+     "seconds_to_stop": 99.35591033427045
+    },
+    {
+     "route": "network_forward:vern7_jet",
+     "budget_stop": "past 8 GiB resident",
+     "seconds_to_stop": 103.78458787500858
+    }
+   ],
+   "fixed_effects": 586,
+   "random_effects": 16,
+   "compartments": 3,
+   "subjects": 8,
+   "model": "network",
+   "tier": "w394",
+   "weights": 581,
+   "omega": "correlated"
+  },
+  {
+   "label": "conventional q6",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.00323225,
+     "one_pass_processor_seconds": 0.006086999999999995,
+     "peak_rss_bytes": 20414464,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 606,
+       "backward_state_equations": 174528,
+       "backward_walks": 3636,
+       "forward_state_equations": 306096,
+       "forward_walks": 3644
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 75.75,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 3652,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 606
+       }
+      ]
+     },
+     "seconds": [
+      0.001404458,
+      0.001199542,
+      0.001270541,
+      0.001298708,
+      0.001333041
+     ],
+     "processor_seconds": [
+      0.003940999999999972,
+      0.0036999999999998145,
+      0.003578999999999999,
+      0.0036560000000001036,
+      0.003741999999999912
+     ],
+     "median_seconds": 0.001298708,
+     "median_processor_seconds": 0.0036999999999998145,
+     "cold_seconds": 0.024307125,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 5.707952350887218e-15
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.002094875,
+     "one_pass_processor_seconds": 0.00653200000000001,
+     "peak_rss_bytes": 19759104,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 249,
+       "backward_state_equations": 107568,
+       "backward_walks": 2241,
+       "forward_state_equations": 209160,
+       "forward_walks": 2490
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 31.125,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 2498,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 249
+       }
+      ]
+     },
+     "seconds": [
+      0.001063917,
+      0.001028375,
+      0.001079584,
+      0.000958666,
+      0.001024792
+     ],
+     "processor_seconds": [
+      0.0028079999999999217,
+      0.0027039999999998177,
+      0.0029880000000002127,
+      0.0026889999999997194,
+      0.002717999999999998
+     ],
+     "median_seconds": 0.001028375,
+     "median_processor_seconds": 0.002717999999999998,
+     "cold_seconds": 0.0236355,
+     "rounds": 5
+    },
+    {
+     "route": "direct:tsit45_jet",
+     "one_pass_seconds": 0.045161,
+     "one_pass_processor_seconds": 0.195445,
+     "peak_rss_bytes": 44597248,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 3.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 75.75,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 3652,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 606
+       }
+      ]
+     },
+     "seconds": [
+      0.032523709,
+      0.02837025,
+      0.028417834,
+      0.031981083,
+      0.028318291
+     ],
+     "processor_seconds": [
+      0.1079810000000001,
+      0.10794499999999996,
+      0.10783999999999994,
+      0.10915700000000017,
+      0.10843599999999998
+     ],
+     "median_seconds": 0.028417834,
+     "median_processor_seconds": 0.1079810000000001,
+     "cold_seconds": 0.050595875,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 9,
+   "random_effects": 6,
+   "compartments": 3,
+   "subjects": 8,
+   "fastest_existing": "direct:tsit45_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.036187663000635445,
+   "ratios": [
+    0.032712044004575246,
+    0.03624835875609133,
+    0.03798966522219815,
+    0.02997603301926955,
+    0.036188342015413294
+   ],
+   "model": "conventional",
+   "omega": "correlated"
+  },
+  {
+   "label": "conventional q7",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.002866209,
+     "one_pass_processor_seconds": 0.008450000000000013,
+     "peak_rss_bytes": 22740992,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 599,
+       "backward_state_equations": 258768,
+       "backward_walks": 3594,
+       "forward_state_equations": 518688,
+       "forward_walks": 3602
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 4.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 74.875,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 3610,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 599
+       }
+      ]
+     },
+     "seconds": [
+      0.002061042,
+      0.001940791,
+      0.0019175,
+      0.001842334,
+      0.002073166
+     ],
+     "processor_seconds": [
+      0.005831999999999837,
+      0.005323999999999662,
+      0.005449000000000259,
+      0.005225999999999953,
+      0.005839999999999623
+     ],
+     "median_seconds": 0.001940791,
+     "median_processor_seconds": 0.005449000000000259,
+     "cold_seconds": 0.03016075,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 1.054113194365355e-14
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.002253542,
+     "one_pass_processor_seconds": 0.0061119999999999924,
+     "peak_rss_bytes": 21397504,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 247,
+       "backward_state_equations": 160056,
+       "backward_walks": 2223,
+       "forward_state_equations": 355680,
+       "forward_walks": 2470
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 4.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 30.875,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 2478,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 247
+       }
+      ]
+     },
+     "seconds": [
+      0.001595,
+      0.001531375,
+      0.001448958,
+      0.001427458,
+      0.001644875
+     ],
+     "processor_seconds": [
+      0.004017999999999855,
+      0.0038520000000001886,
+      0.003823000000000132,
+      0.0036929999999999463,
+      0.00432699999999997
+     ],
+     "median_seconds": 0.001531375,
+     "median_processor_seconds": 0.0038520000000001886,
+     "cold_seconds": 0.030248833,
+     "rounds": 5
+    },
+    {
+     "route": "direct:tsit45_jet",
+     "one_pass_seconds": 0.078104458,
+     "one_pass_processor_seconds": 0.295338,
+     "peak_rss_bytes": 49463296,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 4.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 74.875,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 3610,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 599
+       }
+      ]
+     },
+     "seconds": [
+      0.076636166,
+      0.07746125,
+      0.080960042,
+      0.080753167,
+      0.082188417
+     ],
+     "processor_seconds": [
+      0.28480000000000016,
+      0.28824499999999986,
+      0.2860290000000001,
+      0.28435900000000003,
+      0.2878350000000003
+     ],
+     "median_seconds": 0.080753167,
+     "median_processor_seconds": 0.2860290000000001,
+     "cold_seconds": 0.113542875,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 12,
+   "random_effects": 7,
+   "compartments": 4,
+   "subjects": 8,
+   "fastest_existing": "direct:tsit45_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.0189636525339,
+   "ratios": [
+    0.020812627813348594,
+    0.019769562200455067,
+    0.0178971992134095,
+    0.017676805170997192,
+    0.020013464914405154
+   ],
+   "model": "conventional",
+   "omega": "correlated"
+  },
+  {
+   "label": "conventional q8",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.00376375,
+     "one_pass_processor_seconds": 0.010051000000000032,
+     "peak_rss_bytes": 24870912,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 666,
+       "backward_state_equations": 319680,
+       "backward_walks": 3996,
+       "forward_state_equations": 720720,
+       "forward_walks": 4004
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 4.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 83.25,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 4012,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 666
+       }
+      ]
+     },
+     "seconds": [
+      0.00316025,
+      0.00292575,
+      0.002866084,
+      0.002812834,
+      0.002851
+     ],
+     "processor_seconds": [
+      0.008326999999999973,
+      0.0078990000000001,
+      0.007840999999999543,
+      0.007598999999999467,
+      0.00787099999999974
+     ],
+     "median_seconds": 0.002866084,
+     "median_processor_seconds": 0.00787099999999974,
+     "cold_seconds": 0.050456375,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 1.4525174593107287e-14
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.003138833,
+     "one_pass_processor_seconds": 0.007861000000000007,
+     "peak_rss_bytes": 22937600,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 268,
+       "backward_state_equations": 192960,
+       "backward_walks": 2412,
+       "forward_state_equations": 482400,
+       "forward_walks": 2680
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 4.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 33.5,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 2688,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 268
+       }
+      ]
+     },
+     "seconds": [
+      0.002280583,
+      0.002329792,
+      0.002261292,
+      0.002178625,
+      0.0022715
+     ],
+     "processor_seconds": [
+      0.005553999999999837,
+      0.005762000000000045,
+      0.005825000000000635,
+      0.005351000000000106,
+      0.005671999999999677
+     ],
+     "median_seconds": 0.0022715,
+     "median_processor_seconds": 0.005671999999999677,
+     "cold_seconds": 0.046433416,
+     "rounds": 5
+    },
+    {
+     "route": "direct:tsit45_jet",
+     "one_pass_seconds": 0.118244083,
+     "one_pass_processor_seconds": 0.440303,
+     "peak_rss_bytes": 64372736,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 4.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 83.25,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 4012,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 666
+       }
+      ]
+     },
+     "seconds": [
+      0.112449792,
+      0.116159083,
+      0.114366667,
+      0.114325917,
+      0.114886333
+     ],
+     "processor_seconds": [
+      0.4330830000000001,
+      0.4295049999999998,
+      0.426949,
+      0.4233690000000001,
+      0.4248799999999999
+     ],
+     "median_seconds": 0.114366667,
+     "median_processor_seconds": 0.426949,
+     "cold_seconds": 0.157453125,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 12,
+   "random_effects": 8,
+   "compartments": 4,
+   "subjects": 8,
+   "fastest_existing": "direct:tsit45_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.0198615563396632,
+   "ratios": [
+    0.020280900119406177,
+    0.020056907646214803,
+    0.01977229956347333,
+    0.019056265256109865,
+    0.019771716449510146
+   ],
+   "model": "conventional",
+   "omega": "correlated"
+  },
+  {
+   "label": "conventional q12",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.014142667,
+     "one_pass_processor_seconds": 0.026497999999999966,
+     "peak_rss_bytes": 46956544,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 623,
+       "backward_state_equations": 627984,
+       "backward_walks": 3738,
+       "forward_state_equations": 2045316,
+       "forward_walks": 3746
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 6.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 77.875,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 3754,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 623
+       }
+      ]
+     },
+     "seconds": [
+      0.013243541,
+      0.012461917,
+      0.011605083,
+      0.011405291,
+      0.011626417
+     ],
+     "processor_seconds": [
+      0.022955999999999754,
+      0.021837999999998914,
+      0.02074900000000035,
+      0.020284999999999442,
+      0.020904000000001588
+     ],
+     "median_seconds": 0.011626417,
+     "median_processor_seconds": 0.020904000000001588,
+     "cold_seconds": 0.111945042,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 5.235862692747858e-15
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.012226,
+     "one_pass_processor_seconds": 0.019430999999999976,
+     "peak_rss_bytes": 43597824,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 250,
+       "backward_state_equations": 378000,
+       "backward_walks": 2250,
+       "forward_state_equations": 1365000,
+       "forward_walks": 2500
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 6.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 31.25,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 2508,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 250
+       }
+      ]
+     },
+     "seconds": [
+      0.0111055,
+      0.0103135,
+      0.010433209,
+      0.018323458,
+      0.010261292
+     ],
+     "processor_seconds": [
+      0.017065999999999804,
+      0.01624600000000065,
+      0.016529000000000238,
+      0.0172959999999982,
+      0.015917000000001735
+     ],
+     "median_seconds": 0.010433209,
+     "median_processor_seconds": 0.016529000000000238,
+     "cold_seconds": 0.10923275,
+     "rounds": 5
+    },
+    {
+     "route": "direct:tsit45_jet",
+     "one_pass_seconds": 0.45210425,
+     "one_pass_processor_seconds": 1.6805219999999998,
+     "peak_rss_bytes": 201539584,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 6.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 77.875,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 3754,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 623
+       }
+      ]
+     },
+     "seconds": [
+      0.426777208,
+      0.426339334,
+      0.440000542,
+      0.425567208,
+      0.4683895
+     ],
+     "processor_seconds": [
+      1.6517349999999995,
+      1.6524030000000005,
+      1.655123999999999,
+      1.6493409999999997,
+      1.6448909999999994
+     ],
+     "median_seconds": 0.426777208,
+     "median_processor_seconds": 1.6517349999999995,
+     "cold_seconds": 0.52734525,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 18,
+   "random_effects": 12,
+   "compartments": 6,
+   "subjects": 8,
+   "fastest_existing": "direct:tsit45_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.024446499963981207,
+   "ratios": [
+    0.02602177387129821,
+    0.0241908244853617,
+    0.02371180942772566,
+    0.04305655524097619,
+    0.02190760467516885
+   ],
+   "model": "conventional",
+   "omega": "correlated"
+  },
+  {
+   "label": "conventional q16",
+   "routes": [
+    {
+     "route": "contracted:tsit45_jet",
+     "one_pass_seconds": 0.059334917,
+     "one_pass_processor_seconds": 0.08453200000000005,
+     "peak_rss_bytes": 141230080,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 695,
+       "backward_state_equations": 1200960,
+       "backward_walks": 4170,
+       "forward_state_equations": 5113872,
+       "forward_walks": 4178
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 8.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 86.875,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 4186,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 695
+       }
+      ]
+     },
+     "seconds": [
+      0.050155292,
+      0.049893375,
+      0.050536375,
+      0.049648417,
+      0.049624666
+     ],
+     "processor_seconds": [
+      0.07347899999999896,
+      0.07247499999999718,
+      0.07297900000000368,
+      0.07224800000000187,
+      0.07093899999999564
+     ],
+     "median_seconds": 0.049893375,
+     "median_processor_seconds": 0.07247499999999718,
+     "cold_seconds": 0.282639958,
+     "rounds": 5,
+     "gap_to_same_stepper_forward": 7.505688020914935e-15
+    },
+    {
+     "route": "contracted:vern7_jet",
+     "one_pass_seconds": 0.054265792,
+     "one_pass_processor_seconds": 0.07027799999999995,
+     "peak_rss_bytes": 122421248,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": {
+       "accepted_steps": 281,
+       "backward_state_equations": 728352,
+       "backward_walks": 2529,
+       "forward_state_equations": 3439440,
+       "forward_walks": 2810
+      },
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 8.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 35.125,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "value",
+        "rhs_evaluations": 2818,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 281
+       }
+      ]
+     },
+     "seconds": [
+      0.04833225,
+      0.046976416,
+      0.047393666,
+      0.046947042,
+      0.0460405
+     ],
+     "processor_seconds": [
+      0.06240300000000332,
+      0.061533000000000726,
+      0.06199999999999051,
+      0.060866000000004306,
+      0.060000999999992644
+     ],
+     "median_seconds": 0.046976416,
+     "median_processor_seconds": 0.061533000000000726,
+     "cold_seconds": 0.279060208,
+     "rounds": 5
+    },
+    {
+     "route": "direct:tsit45_jet",
+     "one_pass_seconds": 1.413723833,
+     "one_pass_processor_seconds": 5.31828,
+     "peak_rss_bytes": 677789696,
+     "counts": {
+      "compiled_calls": 0,
+      "contracted": null,
+      "mode_search_passes": 0,
+      "solves": [
+       {
+        "back_solves": 0,
+        "construction_wall_time_ns": 0,
+        "domain_rollbacks": 0,
+        "error_test_failure_rate": 0.0,
+        "error_test_failures": 0,
+        "failed_solves": 0,
+        "jacobian_evaluations": 0,
+        "jacobian_products": 0,
+        "linear_solver_setups": 0,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 0,
+        "mean_augmented_state_width": 8.0,
+        "mean_construction_wall_time_ns": 0.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "mean_steps_per_solve": 86.875,
+        "mean_targets_per_solve": 10.0,
+        "newton_failures": 0,
+        "newton_iterations": 0,
+        "order": "higher",
+        "rhs_evaluations": 4186,
+        "segment_targets": 80,
+        "solves": 8,
+        "steps": 695
+       }
+      ]
+     },
+     "seconds": [
+      1.39076,
+      1.383368291,
+      1.381197375,
+      1.394295583,
+      1.39763475
+     ],
+     "processor_seconds": [
+      5.218721000000002,
+      5.217112,
+      5.191779999999998,
+      5.204512000000001,
+      5.190814000000003
+     ],
+     "median_seconds": 1.39076,
+     "median_processor_seconds": 5.204512000000001,
+     "cold_seconds": 1.5885944159999998,
+     "rounds": 5
+    }
+   ],
+   "fixed_effects": 24,
+   "random_effects": 16,
+   "compartments": 8,
+   "subjects": 8,
+   "fastest_existing": "direct:tsit45_jet",
+   "contracted": "contracted:vern7_jet",
+   "median_ratio": 0.03377751445252955,
+   "ratios": [
+    0.03475240156461216,
+    0.033957996800723256,
+    0.0343134637075313,
+    0.03367079590038406,
+    0.032941725296970474
+   ],
+   "model": "conventional",
+   "omega": "correlated"
+  }
+ ],
+ "stack": {
+  "6": {
+   "ends_on_worker_stack": true,
+   "worker_stack_kib": 65536,
+   "least_stack_kib": 31
+  },
+  "7": {
+   "ends_on_worker_stack": true,
+   "worker_stack_kib": 65536,
+   "least_stack_kib": 31
+  },
+  "8": {
+   "ends_on_worker_stack": true,
+   "worker_stack_kib": 65536,
+   "least_stack_kib": 31
+  },
+  "12": {
+   "ends_on_worker_stack": true,
+   "worker_stack_kib": 65536,
+   "least_stack_kib": 31
+  },
+  "16": {
+   "ends_on_worker_stack": true,
+   "worker_stack_kib": 65536,
+   "least_stack_kib": 31
+  }
+ },
+ "fits": {
+  "6": {
+   "wall_seconds": 13.718085374683142,
+   "processor_seconds": 47.53136100000015,
+   "converged": false,
+   "objective": 94.30906676400397,
+   "iterations": 30,
+   "evaluations": {
+    "objective": 36,
+    "gradient": 30
+   },
+   "execution": {
+    "numerical_mode": "strict",
+    "reduction": "ordered_left_fold",
+    "ode_gradient": "contracted_adjoint"
+   },
+   "gradient_realization": "contracted_adjoint",
+   "last_iteration": {
+    "gradient_norm": 31.37818572644526,
+    "step": 1.0
+   },
+   "boundary_diagnostics": [
+    "Omega is near-singular: eigenvalue ratio 1.864e4 exceeds 1e4 (min 1.383e-4, max 2.577e0)",
+    "fewer_subjects_than_omega_coordinates: the fit was declared to run with 8 subjects and 21 free Omega log-Cholesky coordinates (eta dimension 6); the data do not determine such a covariance, so the point is where the search stopped and its uncertainty is not qualified"
+   ],
+   "said": [],
+   "declared_few_subjects": [
+    "fewer_subjects_than_omega_coordinates: the fit was declared to run with 8 subjects and 21 free Omega log-Cholesky coordinates (eta dimension 6); the data do not determine such a covariance, so the point is where the search stopped and its uncertainty is not qualified"
+   ]
+  },
+  "8": {
+   "wall_seconds": 330.32305254228413,
+   "processor_seconds": 555.2703820000003,
+   "error": "Error: numerical failure: subject s01 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)"
+  },
+  "16": {
+   "wall_seconds": 640.4680117089301,
+   "processor_seconds": 1685.112951,
+   "converged": false,
+   "objective": 116.47501774275861,
+   "iterations": 17,
+   "evaluations": {
+    "objective": 90,
+    "gradient": 17
+   },
+   "execution": {
+    "numerical_mode": "strict",
+    "reduction": "ordered_left_fold",
+    "ode_gradient": "contracted_adjoint"
+   },
+   "gradient_realization": "contracted_adjoint",
+   "last_iteration": {
+    "gradient_norm": 2493600.8165610116,
+    "step": 0.0
+   },
+   "boundary_diagnostics": [
+    "1 of 8 subjects' conditional mode stopped at the objective's numerical resolution (generic_ode solver tolerance) with the gradient norm still above eta_tolerance; the mode is as precise as the objective allows and is reported as converged",
+    "3 trial points proposed a prior covariance at the fit's covariance pivot floor and were refused (covariance_pivot_floor = 1e-14: a Cholesky pivot at or below that fraction of its variance): a variance, or a combination of random effects, is going to zero and the search does not follow it further; unless the fit converged, its estimate is at that bound and not at a stationary point of the objective (issue #278)",
+    "fewer_subjects_than_omega_coordinates: the fit was declared to run with 8 subjects and 136 free Omega log-Cholesky coordinates (eta dimension 16); the data do not determine such a covariance, so the point is where the search stopped and its uncertainty is not qualified",
+    "whether a variance or a residual scale has collapsed could not be assessed at the fitted point: the expected information could not be assembled there (numerical failure: subject s08 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it))",
+    "2 of 8 subjects have a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: s08 (smallest prior-whitened eigenvalue 0.000453: the approximating Gaussian has 2205 times the prior's variance along its widest direction), s05 (smallest prior-whitened eigenvalue 0.264: the approximating Gaussian has 3.78 times the prior's variance along its widest direction); LaplaceContinuous adds half the log-determinant of that Hessian to the objective, a term that falls without bound as the Hessian goes singular while the marginal likelihood it approximates does not, so the objective and the estimates at this point are unreliable for those blocks and a fit may have followed them here; refit with `--agq-nodes N` (AdaptiveGaussHermiteContinuous, docs/agq.md) and compare; `mantra laplace-adequacy --agq-nodes N` measures what the grid changes for each subject",
+    "the line search accepted no step at the last iteration, with the gradient norm (2.494e6) above the plateau bound the noise-floor stop is held to (stop `no_step`); the fit is not converged"
+   ],
+   "said": [
+    "warning: 2 of 8 subjects have a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: s08 (smallest prior-whitened eigenvalue 0.000453: the approximating Gaussian has 2205 times the prior's variance along its widest direction), s05 (smallest prior-whitened eigenvalue 0.264: the approximating Gaussian has 3.78 times the prior's variance along its widest direction); LaplaceContinuous adds half the log-determinant of that Hessian to the objective, a term that falls without bound as the Hessian goes singular while the marginal likelihood it approximates does not, so the objective and the estimates at this point are unreliable for those blocks and a fit may have followed them here; refit with `--agq-nodes N` (AdaptiveGaussHermiteContinuous, docs/agq.md) and compare; `mantra laplace-adequacy --agq-nodes N` measures what the grid changes for each subject"
+   ],
+   "declared_few_subjects": [
+    "fewer_subjects_than_omega_coordinates: the fit was declared to run with 8 subjects and 136 free Omega log-Cholesky coordinates (eta dimension 16); the data do not determine such a covariance, so the point is where the search stopped and its uncertainty is not qualified"
+   ]
+  }
+ },
+ "existing_widths": {
+  "rows": [
+   {
+    "tier": "w41",
+    "random_effects": 1,
+    "same_bytes": true,
+    "one_pass_seconds_before": [
+     0.0149155,
+     0.002743916
+    ],
+    "one_pass_seconds_after": [
+     0.004190542,
+     0.002225958
+    ]
+   },
+   {
+    "tier": "w41",
+    "random_effects": 2,
+    "same_bytes": true,
+    "one_pass_seconds_before": [
+     0.005525333,
+     0.0027205
+    ],
+    "one_pass_seconds_after": [
+     0.004366667,
+     0.00247475
+    ]
+   },
+   {
+    "tier": "w41",
+    "random_effects": 4,
+    "same_bytes": true,
+    "one_pass_seconds_before": [
+     0.006713292,
+     0.003429959
+    ],
+    "one_pass_seconds_after": [
+     0.0058585,
+     0.003200708
+    ]
+   },
+   {
+    "tier": "w41",
+    "random_effects": 6,
+    "same_bytes": true,
+    "one_pass_seconds_before": [
+     0.00854,
+     0.004789
+    ],
+    "one_pass_seconds_after": [
+     0.007944125,
+     0.005055917
+    ]
+   },
+   {
+    "tier": "w125",
+    "random_effects": 1,
+    "same_bytes": true,
+    "one_pass_seconds_before": [
+     0.007917625,
+     0.00416275
+    ],
+    "one_pass_seconds_after": [
+     0.007421583,
+     0.0045285
+    ]
+   },
+   {
+    "tier": "w125",
+    "random_effects": 2,
+    "same_bytes": true,
+    "one_pass_seconds_before": [
+     0.007924584,
+     0.004786417
+    ],
+    "one_pass_seconds_after": [
+     0.008645333,
+     0.004868084
+    ]
+   },
+   {
+    "tier": "w125",
+    "random_effects": 4,
+    "same_bytes": true,
+    "one_pass_seconds_before": [
+     0.009665458,
+     0.006108666
+    ],
+    "one_pass_seconds_after": [
+     0.009764625,
+     0.006119083
+    ]
+   },
+   {
+    "tier": "w125",
+    "random_effects": 6,
+    "same_bytes": true,
+    "one_pass_seconds_before": [
+     0.012657167,
+     0.008181083
+    ],
+    "one_pass_seconds_after": [
+     0.01246375,
+     0.007982292
+    ]
+   }
+  ],
+  "same_bytes": true
+ },
+ "build": {
+  "before": {
+   "rows": [
+    {
+     "what": "heavy_example_cold",
+     "seconds": 214.94,
+     "exit": 0,
+     "load": "{ 23.94 17.50 10.99 }"
+    },
+    {
+     "what": "heavy_cli_first",
+     "seconds": 457.48,
+     "exit": 0,
+     "load": "{ 28.80 42.14 26.47 }"
+    },
+    {
+     "what": "heavy_engine_1",
+     "seconds": 183.03,
+     "exit": 0,
+     "load": "{ 24.65 31.54 24.76 }"
+    },
+    {
+     "what": "heavy_engine_2",
+     "seconds": 12.35,
+     "exit": 0,
+     "load": "{ 20.07 30.19 24.40 }"
+    },
+    {
+     "what": "heavy_engine_3",
+     "seconds": 7.43,
+     "exit": 0,
+     "load": "{ 18.70 29.74 24.27 }"
+    },
+    {
+     "what": "heavy_cli_1",
+     "seconds": 32.3,
+     "exit": 0,
+     "load": "{ 15.01 27.55 23.69 }"
+    },
+    {
+     "what": "heavy_cli_2",
+     "seconds": 25.59,
+     "exit": 0,
+     "load": "{ 14.01 26.28 23.34 }"
+    },
+    {
+     "what": "heavy_cli_3",
+     "seconds": 28.38,
+     "exit": 0,
+     "load": "{ 10.45 24.23 22.70 }"
+    },
+    {
+     "what": "heavy_binary_bytes",
+     "bytes": 396840528
+    },
+    {
+     "what": "release_cli_first",
+     "seconds": 1534.0,
+     "exit": 0,
+     "load": "{ 21.46 16.53 16.05 }"
+    },
+    {
+     "what": "release_cli_1",
+     "seconds": 1472,
+     "exit": 0,
+     "load": "{ 11.23 16.81 14.25 }"
+    },
+    {
+     "what": "release_binary_bytes",
+     "bytes": 314867824
+    }
+   ],
+   "binary_bytes": {
+    "heavy": 396840528,
+    "release": 314867824
+   },
+   "engine_rebuild_seconds": 12.35,
+   "binary_rebuild_seconds": {
+    "heavy": 28.38,
+    "release": 1472
+   }
+  },
+  "after": {
+   "rows": [
+    {
+     "what": "heavy_example",
+     "seconds": 2.32,
+     "exit": 0,
+     "load": "{ 17.41 12.71 11.44 }"
+    },
+    {
+     "what": "heavy_cli_first",
+     "seconds": 179.58,
+     "exit": 0,
+     "load": "{ 14.53 16.49 13.49 }"
+    },
+    {
+     "what": "heavy_engine_1",
+     "seconds": 10.37,
+     "exit": 0,
+     "load": "{ 12.37 15.97 13.34 }"
+    },
+    {
+     "what": "heavy_engine_2",
+     "seconds": 7.44,
+     "exit": 0,
+     "load": "{ 10.86 15.52 13.21 }"
+    },
+    {
+     "what": "heavy_engine_3",
+     "seconds": 7.27,
+     "exit": 0,
+     "load": "{ 10.15 15.30 13.15 }"
+    },
+    {
+     "what": "heavy_cli_1",
+     "seconds": 31.22,
+     "exit": 0,
+     "load": "{ 8.97 14.44 12.92 }"
+    },
+    {
+     "what": "heavy_cli_2",
+     "seconds": 29.91,
+     "exit": 0,
+     "load": "{ 7.56 13.58 12.66 }"
+    },
+    {
+     "what": "heavy_cli_3",
+     "seconds": 31.49,
+     "exit": 0,
+     "load": "{ 6.02 12.63 12.35 }"
+    },
+    {
+     "what": "heavy_binary_bytes",
+     "bytes": 399108992
+    },
+    {
+     "what": "release_cli_1",
+     "seconds": 1378.53,
+     "exit": 0,
+     "load": "{ 4.28 6.62 8.47 }"
+    },
+    {
+     "what": "release_binary_bytes",
+     "bytes": 316574560
+    }
+   ],
+   "binary_bytes": {
+    "heavy": 399108992,
+    "release": 316574560
+   },
+   "engine_rebuild_seconds": 7.44,
+   "binary_rebuild_seconds": {
+    "heavy": 31.22,
+    "release": 1378.53
+   }
+  },
+  "growth": {
+   "binary": {
+    "heavy": 0.005716311313848532,
+    "release": 0.005420483993308967
+   },
+   "engine_rebuild": -0.3975708502024291,
+   "binary_rebuild": {
+    "heavy": 0.10007047216349552,
+    "release": -0.06349864130434779
+   }
+  }
+ },
+ "recommendation": {
+  "by_width": {
+   "7": {
+    "every_contracted_run_ended": true,
+    "W1_worst_gap": 9.73696682700296e-11,
+    "W1_holds": true,
+    "W1_cells_compared": 7,
+    "ends_on_worker_stack": true,
+    "measured_parts_hold": true
+   },
+   "8": {
+    "every_contracted_run_ended": true,
+    "W1_worst_gap": 1.0383121362375103e-10,
+    "W1_holds": true,
+    "W1_cells_compared": 9,
+    "ends_on_worker_stack": true,
+    "measured_parts_hold": true
+   },
+   "12": {
+    "every_contracted_run_ended": true,
+    "W1_worst_gap": 8.655398932683435e-11,
+    "W1_holds": true,
+    "W1_cells_compared": 7,
+    "ends_on_worker_stack": true,
+    "measured_parts_hold": true
+   },
+   "16": {
+    "every_contracted_run_ended": true,
+    "W1_worst_gap": 6.220538795338674e-11,
+    "W1_holds": true,
+    "W1_cells_compared": 7,
+    "ends_on_worker_stack": true,
+    "measured_parts_hold": true
+   }
+  },
+  "build_caps_hold": true,
+  "W5_existing_widths_same_bytes": true,
+  "tests": "W2, W3, W4 and W6 are tests of crates/mantra-information/tests/contracted_adjoint_width.rs; the README records their run"
+ }
+}

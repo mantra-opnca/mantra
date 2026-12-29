@@ -63,12 +63,24 @@ def stack_block(report):
                  ["---:"] * 3, rows)
 
 
+def ended(fit):
+    """How a fit ended, from its own record."""
+    said = " ".join(fit.get("boundary_diagnostics", []))
+    if fit["converged"]:
+        return "converged"
+    if "stopped at the point before the last step it accepted" in said:
+        return "a subject's Laplace term was lost at an accepted step; ended at the point before it"
+    if "accepted no step" in said:
+        return "the line search accepted no step"
+    return "its iterations"
+
+
 def fits_block(report):
     cells = {c["label"]: c for c in report["cells"]}
     rows = []
     for q, fit in report["fits"].items():
         if "wall_seconds" not in fit or "iterations" not in fit:
-            rows.append([q, fit.get("budget_stop") or f"failed: {fit.get('error', '')[:80]}", "", "", "", "", "", "", ""])
+            rows.append([q, fit.get("budget_stop") or f"failed: {fit.get('error', '')[:80]}", "", "", "", "", "", "", "", ""])
             continue
         tier = "w41" if report["preview"] else "w125"
         cell = cells.get(f"{tier} correlated q{q}")
@@ -78,10 +90,13 @@ def fits_block(report):
                      fit["evaluations"]["objective"], fit["evaluations"]["gradient"],
                      f"{in_gradients:.1f} ({100 * in_gradients / fit['wall_seconds']:.0f}%)" if in_gradients else "",
                      f"{(fit.get('last_iteration') or {}).get('gradient_norm') or float('nan'):.2g}",
-                     "yes" if fit["converged"] else "no"])
+                     "yes" if any("nearly singular against the random-effect prior" in line
+                                  for line in fit.get("boundary_diagnostics", [])) else "no",
+                     ended(fit)])
     return table(["random effects", "wall (s)", "processor (s)", "iterations", "objective evaluations", "gradients",
-                  "of which in gradients, from the cell above (s)", "gradient norm at the end", "converged"],
-                 ["---:"] * 8 + [":---"], rows)
+                  "of which in gradients, from the cell above (s)", "gradient norm at the last iteration",
+                  "a subject's conditional Hessian nearly singular at the end", "ended on"],
+                 ["---:"] * 8 + [":---", ":---"], rows)
 
 
 def build_block(report):
@@ -140,9 +155,17 @@ def verify(report):
     assert all(w["measured_parts_hold"] for w in found["by_width"].values()), "a width fails a measured part"
     assert found["build_caps_hold"] is True, "a build cap fails"
     assert found["W5_existing_widths_same_bytes"] is True, "an existing width moved"
+    assert set(report["fits"]) == {"6", "8", "16"}, report["fits"].keys()
     for q, fit in report["fits"].items():
+        # Every fit ends with a result, under the declared route and the declared option.
         assert fit.get("gradient_realization") == "contracted_adjoint", (q, fit)
         assert fit.get("declared_few_subjects"), f"the fit at {q} effects did not name its declaration"
+        assert not fit["converged"], f"the page says no fit converged; the one at {q} effects did"
+    # What the page says of the wide fits: each ends beside a nearly singular conditional Hessian.
+    for q in ("8", "16"):
+        assert any("nearly singular against the random-effect prior" in line
+                   for line in report["fits"][q]["boundary_diagnostics"]), q
+    assert "error" in report["fits_superseded"]["8"], "the page says the study's 8-effect fit ended in an error"
     for cell in report["cells"]:
         for row in cell["routes"]:
             if row["route"].startswith("contracted"):
@@ -162,6 +185,9 @@ def main():
         return
     study = args.root / "validation/contracted_adjoint_width"
     report = json.loads((study / "reports/contracted_adjoint_width.json").read_text())
+    # The whole fits were run again by themselves (`--fits`); the page shows those.
+    again = json.loads((study / "reports/contracted_adjoint_width_fits.json").read_text())
+    report["fits"], report["fits_superseded"] = again["fits"], again["superseded"]
     verify(report)
     render(study / "README.md", blocks(report), args.check, COMMAND)
 

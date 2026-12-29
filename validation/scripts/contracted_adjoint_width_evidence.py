@@ -381,6 +381,29 @@ def fit(files, threads, limit):
         return row
 
 
+def fits_alone(workload, caps, threads):
+    """The whole fits again, by themselves: the study's own cells stay as its report has them."""
+    shape = workload["network"]["tiers"]["w125"]
+    fits = {}
+    for q in (6, 8, 16):
+        package, _ = network_model(shape["hidden"], q, True)
+        files = Files(package, *network_data(q, True, workload["network"]["subjects"]))
+        fits[str(q)] = fit(files, threads, 4 * caps["route_run_wall_seconds"])
+        print(f"  fit q{q}: {fits[str(q)]}", flush=True)
+    cells = json.loads((STUDY / "reports/contracted_adjoint_width.json").read_text())
+    report = {"schema": "mantra.contracted-adjoint-width-fits/v1", "issue": 502, **provenance(ROOT),
+              "build_profile": PROFILE, "threads": threads, "cells_head": cells["head"],
+              "why": "The study's 8-effect fit ended in an error: a step was accepted, the derivatives at its "
+                     "point could not be computed, and the closing evaluation there failed too, which lost the "
+                     "fit. A fit now ends at the point before such a step and says so. The fits were run again "
+                     "after that change; the cells were not.",
+              "superseded": {q: {k: v for k, v in found.items() if k in ("error", "wall_seconds", "converged",
+                                                                           "objective", "iterations")}
+                             for q, found in cells["fits"].items()},
+              "fits": fits}
+    (STUDY / "reports/contracted_adjoint_width_fits.json").write_bytes((json.dumps(report, indent=1) + "\n").encode())
+
+
 def builds():
     """The two build records and what the caps make of them."""
     out = {}
@@ -441,11 +464,15 @@ def decide(report, widths):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--preview", action="store_true")
+    parser.add_argument("--fits", action="store_true",
+                        help="run the whole fits alone, into reports/contracted_adjoint_width_fits.json")
     args = parser.parse_args()
     declared = json.loads((STUDY / "protocol.json").read_text())
     caps = declared["resources"]["caps"]
     threads = declared["resources"]["threads"]
     workload = declared["workload"]
+    if args.fits:
+        return fits_alone(workload, caps, threads)
     widths = workload["widths"]
     subjects = workload["network"]["subjects"]
     tiers = list(workload["network"]["tiers"].items())

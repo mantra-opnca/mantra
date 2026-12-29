@@ -3939,6 +3939,14 @@ contracted-adjoint-width:
     python3 validation/scripts/contracted_adjoint_width_evidence.py
     python3 validation/scripts/render_contracted_adjoint_width.py .
 
+# Issue #502: the study's three whole fits again, by themselves (about 20 minutes), into
+# reports/contracted_adjoint_width_fits.json. The study's 8-effect fit was lost to a closing evaluation; a
+# fit now ends at the point before such a step. Run on a clean tree (`just on-demand contracted-adjoint-width-fits`).
+contracted-adjoint-width-fits:
+    cargo build --profile heavy -p mantra-cli
+    python3 validation/scripts/contracted_adjoint_width_evidence.py --fits
+    python3 validation/scripts/render_contracted_adjoint_width.py .
+
 # Issue #455: the observed Laplace Hessian by the contracted adjoint against the exact existing routes and
 # differences, as validation/contracted_curvature/protocol.json declares it. Each existing route's process ends
 # itself at 8 GiB. Run on a clean tree (`just on-demand contracted-curvature`) and commit the report.

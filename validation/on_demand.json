@@ -798,6 +798,9 @@
    "class": "heavy",
    "external": "target/contracted_adjoint_width/before and after, made by validation/scripts/contracted_adjoint_width_build.sh"
   },
+  "contracted-adjoint-width-fits": {
+   "class": "heavy"
+  },
   "contracted-curvature": {
    "class": "heavy"
   },

@@ -84,10 +84,28 @@ Peak memory is in the tables above, against a cap of 8 GiB a run.
 `mantra fit --optimizer lbfgs --max-iterations 30 --ode-gradient contracted_adjoint` on the
 125-weight network with a correlated Omega and the study's eight subjects, under
 `--allow-fewer-subjects-than-omega-coordinates`. No fit is expected to converge in 30 iterations and
-none is read as an estimate: the question is what a step costs.
+none is read as an estimate: the question is what a step costs, and where such a fit goes.
 
 <!-- fits:start -->
 <!-- fits:end -->
+
+**With 8 subjects and 36 or 136 covariance coordinates the objective is not bounded below, and the
+wide fits show it.** Both end beside a subject whose conditional Hessian is nearly singular against
+its prior: `LaplaceContinuous` adds half that Hessian's log-determinant, which falls without bound
+as the Hessian goes singular, and with more covariance coordinates than subjects the search has the
+freedom to follow it. The conditional-Hessian audit names the subject in each result, the fits say
+they were declared under the option, and neither is converged. Issue #500's fits will meet the same
+direction; it is a property of the objective on such data, not of the gradient route.
+
+In the study's own run the 8-effect fit ended in an error instead: the line search accepted a step,
+the derivatives at its point could not be computed (a block with no Laplace term), the fit was to end
+there with the step kept, and the closing evaluation of that point failed in the same way, which lost
+the fit and its trace. That was a defect of every quasi-Newton fit, found here. A fit now ends at the
+point before such a step, says so with both reasons, and is not converged
+(`a_kept_step_whose_point_cannot_be_evaluated_again_is_not_kept`). The three fits were run again
+after the change (`just on-demand contracted-adjoint-width-fits`,
+[`reports/contracted_adjoint_width_fits.json`](reports/contracted_adjoint_width_fits.json), which keeps
+what the first run recorded); the cells above were not, and no cell reads that code.
 
 **The gradient is not what limits a wide fit; the mode searches are.** The contracted pass grows
 gently with the width, and at 16 effects it is a small part of the fit. The rest is the objective
@@ -106,6 +124,7 @@ by the search, not by the number of weights.
 
 ```sh
 just on-demand contracted-adjoint-width      # the cells, the stack, the fits and W5
+just on-demand contracted-adjoint-width-fits # the three whole fits again, by themselves
 python3 validation/scripts/contracted_adjoint_width_evidence.py --preview   # a reduced look into target/
 ```
 
