@@ -287,6 +287,120 @@ fn a_variational_run_with_batched_gradients_is_the_run_without() {
     assert!(why.contains("`checkpointed_adjoint` route"), "{why}");
 }
 
+/// A NUTS run whose gradients are the checkpointed adjoint's (issue #480), with the chains'
+/// subjects taken together at the back end, is the run on the threads: the same bytes at any
+/// thread count, though which chains shared a batch differs from run to run. The route differs
+/// from the forward sensitivities' in the last digits, so it is taken only where it is declared,
+/// and a run with a back end installed that did not declare it is refused by name.
+#[test]
+fn a_nuts_run_with_batched_gradients_is_the_run_without() {
+    use mantra_engine::ode_batch::Installed;
+    use mantra_fit::{FitConfig, OptimizerKind, PopulationObjective};
+    use mantra_model::RuntimePolicy;
+    use mantra_types::OdeGradientRealization;
+    use serde_json::{json, Value};
+
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/models");
+    let read = |name: &str| std::fs::read(root.join("friberg-myelosuppression").join(name));
+    let package = load_model_package(&read("model.json").unwrap()).unwrap();
+    let plan = package.package.compile().unwrap();
+    let events = mantra_data::load_event_document(&read("events.json").unwrap()).unwrap();
+    let mut population = mantra_data::compile_event_document(&events.document).unwrap();
+    population.subjects.truncate(3);
+    let plan =
+        mantra_engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
+            .unwrap();
+    let lognormal = |(parameter, mean): (&str, f64)| {
+        json!({"kind": "scalar", "parameter": parameter, "measure": "natural",
+               "family": {"kind": "lognormal", "mu": mantra_types::math::ln(mean), "sigma": 0.3}})
+    };
+    let mut factors: Vec<Value> = [
+        ("CL", 35.0),
+        ("V", 50.0),
+        ("CIRC0", 5.05),
+        ("MTT", 88.7),
+        ("GAMMA", 0.161),
+        ("SLOPE", 10.6),
+        ("PROP_CP", 0.15),
+        ("PROP_ANC", 0.273),
+    ]
+    .map(lognormal)
+    .into();
+    factors.push(json!({
+        "kind": "inverse_wishart", "block": "IIV", "effects": ["ETA_CIRC0", "ETA_SLOPE"],
+        "input": {"convention": "mode", "df": 8.0, "matrix": [[0.16, 0.0], [0.0, 0.3]]}
+    }));
+    let prior = json!({
+        "schema_version": mantra_fit::population_prior::POPULATION_PRIOR_SCHEMA,
+        "factors": factors
+    });
+    let config = FitConfig {
+        population_objective: PopulationObjective::BayesianJointContinuous,
+        population_prior: Some(Box::new(serde_json::from_value(prior).unwrap())),
+        posterior_sampling: Some(mantra_fit::posterior_sampling::PosteriorSamplingPolicy {
+            seed: 480,
+            chains: 3,
+            warmup: 3,
+            draws: 4,
+            retain_latent: true,
+            nuts: Some(mantra_fit::posterior_sampling::nuts::NutsSettings {
+                max_depth: 3,
+                ..Default::default()
+            }),
+            ..Default::default()
+        }),
+        ..FitConfig::default()
+    };
+    let mut policy = RuntimePolicy::default();
+    policy.generic_ode_solver.value_only = GenericOdeSolverMethod::Tsit45Jet;
+    policy.generic_ode_solver.first_order = GenericOdeSolverMethod::Tsit45Jet;
+    let run = |policy: &RuntimePolicy| {
+        let optimizer = OptimizerKind::Nuts;
+        // Without its wall times and the thread count it records.
+        fn untimed(value: &mut Value) {
+            match value {
+                Value::Object(map) => {
+                    map.retain(|key, _| !key.ends_with("seconds") && key != "threads");
+                    map.values_mut().for_each(untimed);
+                }
+                Value::Array(items) => items.iter_mut().for_each(untimed),
+                _ => {}
+            }
+        }
+        mantra_fit::stage::fit_stage("nuts", optimizer, &plan, &population, policy, &config).map(
+            |stage| {
+                let mut value = serde_json::to_value(&stage).unwrap();
+                untimed(&mut value);
+                value.to_string()
+            },
+        )
+    };
+    let forward = run(&policy).unwrap();
+    policy.execution.ode_gradient = OdeGradientRealization::CheckpointedAdjoint;
+    let alone = run(&policy).unwrap();
+    // The declared route is named in the result, and is another route: not the forward bytes.
+    assert!(alone.contains("checkpointed_adjoint"));
+    assert!(alone != forward);
+    for threads in [1, 4] {
+        let mut policy = policy.clone();
+        policy.num_threads = Some(threads);
+        assert!(run(&policy).unwrap() == alone, "{threads} threads");
+        let installed = Installed::new(Arc::new(HostSweeps::default()));
+        let found = installed.run(|| run(&policy)).unwrap();
+        assert!(found == alone, "{threads} threads, installed");
+        let report = installed.report();
+        println!("nuts, {threads} threads: {report:?}");
+        assert!(report.solved > 0);
+    }
+    policy.execution.ode_gradient = OdeGradientRealization::Forward;
+    let installed = Installed::new(Arc::new(HostSweeps::default()));
+    let why = installed.run(|| run(&policy)).unwrap_err().to_string();
+    assert!(
+        why.contains("`--ode-gradient checkpointed_adjoint`"),
+        "{why}"
+    );
+}
+
 /// One lane that takes many more steps than the rest is run again alone with more room: the same
 /// bits, nothing of the others repeated, and the room of the next batch as it was.
 #[test]

@@ -449,11 +449,12 @@ generator (`check_optional_backends.py`).
 ### On a CUDA device (issues #425, #88)
 
 `mantra --device cuda` computes a run's batches of `generic_ode` solves, value-only and
-second-order, on the machine's first CUDA device. It is runtime policy, like `--threads`: the output is the same bytes.
+second-order, and of a one-compartment closed form's observation terms, on the machine's first CUDA device. It is runtime policy, like `--threads`: the output is the same bytes.
 `off` is the default.
 
 - **What takes it.** `simulate`, `sir`, `fit` with `importance-sampling`, `importance-em`, `npag`,
-  `saem`, `variational`, `metropolis-gibbs`, `gage`, `cma-es`, `multistart` or `ess`, `information --kind complete_data_louis`, and `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
+  `saem`, `variational`, `metropolis-gibbs`, `nuts` (its gradients, by the declared checkpointed
+  adjoint; below), `gage`, `cma-es`, `multistart` or `ess`, `information --kind complete_data_louis`, and `qsp cohort`, `qsp surrogate-cohort`, `qsp simulate --vpop`, `qsp abc` (its proposals, drawn
   ahead in rounds, each on its own stream, and read in the particle's order), `qsp sensitivity` of
   a protocol output (not of a derived metric, and not a profile), and `qsp fit` with a population
   search of `WeightedResidualCost` (its candidates' scores; its local fits read derivatives and
@@ -521,7 +522,16 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
   more. `variational` takes it,
   the plain bound under the `joint` schedule and the encoder's, with its closing draws as value
   solves. It needs `--ode-gradient checkpointed_adjoint` and a first-order method `tsit45_jet` or
-  `vern7_jet`; another route or schedule is refused by name. Its times on three cards are below,
+  `vern7_jet`; another route or schedule is refused by name. `nuts` takes it under the same two
+  declarations (issue #480): every leapfrog step's gradient is each subject's backward pass, and
+  the chains, which run side by side, hand their subjects to the device together
+  (`subject_gradient::SharedGradients`: whoever finds the device free takes everything asked so
+  far). Which chains share a batch depends on arrival, and no number does: a lane's gradient is
+  its own whatever shares its batch, so the draws are the same bytes as the same route on the
+  threads at any thread count (`tests/host_gradient.rs`), and the counts of the report are the
+  same. The route is declared and named in the result, with or without a device, because it
+  agrees with the forward sensitivities to the solver's tolerance and not to the bit; a `nuts`
+  run that asks for a device without it is refused before any draw. Its times on three cards are below,
   and `tests/host_gradient.rs` holds its source, compiled as C, and whole runs to the engine's bytes.
   The engine's own gradient sweep carries one number since this issue, where it carried two and
   read the first (with or without a device). They are the same bits wherever every second derivative
@@ -550,8 +560,9 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
     a dose that depends on the item's parameters change the lane's inputs along the solve; such
     items run on the threads and are counted with their reason.
   - *Plans with no stepper solve.* A closed-form component, and a linear `generic_ode` executed by
-    the matrix exponential, make no solve to batch. Whole closed-form items have a device form
-    (below) that no command uses.
+    the matrix exponential, make no solve to batch. The one-compartment closed form has a device
+    form of its whole observation term (below), which the commands whose items are observation
+    terms take; a simulation's items are predictions, and it is refused for every closed form.
 
   Over the example library's 49 models (`simulate --device cuda`, four replicates, an RTX 4070
   SUPER; `docs/accelerator-followup/data/library-4070.jsonl`): 12 run wholly on the device; 16 are
@@ -564,17 +575,31 @@ second-order, on the machine's first CUDA device. It is runtime policy, like `--
 - **More than one card.** One run uses the machine's first device. Several runs on several cards,
   one each by `CUDA_VISIBLE_DEVICES`, should work as any CUDA program does and is untested: no
   machine with two cards was used.
-- **Whole items** (`mantra_engine::value_batch`, issue #480; no command uses it yet). Here the
-  device computes an item's whole observation term: random effects go in and one number comes out.
-  A population's records are uploaded once, and parameter values, covariates and residual scales
-  are inputs, so another parameter set needs no new program. It covers the one-compartment closed
-  form with additive, proportional, combined or lognormal residual error, left censoring included. Any other plan is refused
-  by name. A subject with an aggregate record, or a covariate that varies in time, is
-  the engine's with its reason, as is an item whose term is not a finite number.
+- **Whole items of a closed form** (`mantra_engine::value_batch`, `ode_batch/terms.rs`, issue
+  #480). For a one-compartment closed form the device computes an item's whole observation term:
+  random effects go in and one number comes out. A population's records are uploaded once, and
+  parameter values, covariates and residual scales are inputs, so another parameter set needs no
+  new program. It covers additive, proportional, combined or lognormal residual error, left
+  censoring included. The commands whose items are observation terms take it through
+  `ode_batch::batched_terms`: `importance-sampling`, `importance-em`, `npag`, `saem`'s and
+  `metropolis-gibbs`' sweeps and Gibbs' population blocks, `complete_data_louis`' draws,
+  `held-out-density` and a draw bank. Each item's evaluation runs up to its observation term,
+  which gives the effects it is asked at, the device answers every term, and the evaluation runs
+  again with its term answered, so everything around the term is the engine's. The first number
+  of each distinct set of records is held against the engine's, and a set that differs in a bit
+  is the engine's from then on. A closed form's derivative passes (SAEM's M-step, the Louis
+  scores) have no batched form and run on the threads, counted by that name where a batch asks
+  for them. Any other closed form is refused by name (`<kind> has no batched closed form`), as
+  is a closed form under `simulate`, `sir`, `variational`, a population search or `qsp`, whose
+  items are not observation terms. A subject with an aggregate record, or a covariate that varies
+  in time, is the engine's with its reason, as is an item whose term is not a finite number.
+  It is there so that a closed-form model can be run where an ODE model is; where it pays is
+  measured below.
 - **Evidence.** `examples/gate.rs` compares the device with the engine bit for bit: elementary
   functions, closed-form steps, tapes, whole solves and whole items. On a machine without a device,
-  `tests/host_ode.rs`, `tests/host_value.rs` and `tests/installed.rs` compile the same source as C
-  and hold it, and each workload through it, to the engine's bytes.
+  `tests/host_ode.rs`, `tests/host_value.rs`, `tests/installed.rs` and `tests/installed_values.rs`
+  (the closed form's commands) compile the same source as C and hold it, and each workload through
+  it, to the engine's bytes.
 - **Where a batch's time goes.** With the environment variable `MANTRA_BATCH_SPLIT` set, the binary
   prints on stderr the wall time of each part of its batches, the launches, and the bytes copied
   each way (`mantra_exec::split`). The device is waited for at the end of each part, so such a run

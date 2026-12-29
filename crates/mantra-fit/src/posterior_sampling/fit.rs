@@ -177,6 +177,7 @@ fn sample(
     // Metropolis-within-Gibbs.
     let nuts = kernel == OptimizerKind::Nuts;
     let (rows, chains, counts, mut reasons, mut diagnostics) = if nuts {
+        target.check_gradients(name)?;
         let settings = rules.nuts_settings();
         rules.nuts = Some(settings.clone());
         let runs = run_chains(&target, &settings, &schedule, &starts, threads)?;

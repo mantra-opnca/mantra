@@ -423,7 +423,7 @@ pub fn draws_together<O: Send>(
         let of_batch = &lanes[from..=(end - 1) / count];
         let items: Vec<usize> = (first..end).map(|item| item / count - from).collect();
         split.end("draws: points");
-        let found = crate::ode_batch::batched(
+        let found = crate::ode_batch::batched_terms(
             mantra_exec::Axis::Draw,
             &solver,
             of_batch,

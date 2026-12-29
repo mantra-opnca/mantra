@@ -85,15 +85,16 @@ pub fn support_log_likelihoods(
         let items: Vec<usize> = (0..subjects.len() * points.len())
             .map(|item| item / points.len())
             .collect();
-        let found = crate::ode_batch::batched(Axis::Node, &solver, &subjects, &items, |item| {
-            let (plan, subject) = subjects[items[item]];
-            let eta = &points[item % points.len()];
-            entry(
-                crate::zero_variance::observation_nll_at_eta_or_zero_density(
-                    plan, subject, eta, solver,
-                ),
-            )
-        })?;
+        let found =
+            crate::ode_batch::batched_terms(Axis::Node, &solver, &subjects, &items, |item| {
+                let (plan, subject) = subjects[items[item]];
+                let eta = &points[item % points.len()];
+                entry(
+                    crate::zero_variance::observation_nll_at_eta_or_zero_density(
+                        plan, subject, eta, solver,
+                    ),
+                )
+            })?;
         let mut found = found.into_iter();
         subjects
             .iter()

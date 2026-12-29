@@ -59,7 +59,7 @@ pub struct Device {
     /// The processors a launch's blocks are shared among; a block runs on one of them.
     processors: usize,
     /// The time spent starting the device and compiling for it.
-    started: Mutex<Duration>,
+    started: Arc<Mutex<Duration>>,
 }
 
 /// A program compiled for a [`Device`].
@@ -79,6 +79,18 @@ pub struct DeviceRun {
 impl Device {
     /// The machine's first device. Loading the runtime is part of this call: a machine without
     /// one gets [`DeviceError::Unavailable`].
+    /// This device once more, for a second back end of one run: the same context, stream and
+    /// clock.
+    pub fn shared(&self) -> Self {
+        Self {
+            context: Arc::clone(&self.context),
+            stream: Arc::clone(&self.stream),
+            compiler: self.compiler,
+            processors: self.processors,
+            started: Arc::clone(&self.started),
+        }
+    }
+
     pub fn open() -> Result<Self, DeviceError> {
         let start = Instant::now();
         // The loader panics where the library is absent; that is an answer here, not a defect.
@@ -105,7 +117,7 @@ impl Device {
             context,
             stream,
             compiler,
-            started: Mutex::new(start.elapsed()),
+            started: Arc::new(Mutex::new(start.elapsed())),
         })
     }
 

@@ -153,6 +153,29 @@ impl ValueTables {
     pub fn identity(&self) -> u64 {
         self.identity
     }
+
+    /// The tables of subjects' steps end to end, each subject's or why it has none.
+    pub(crate) fn of(found: Vec<std::result::Result<Vec<ValueStep>, ValueRefusal>>) -> Arc<Self> {
+        let mut all = Vec::new();
+        let subjects = found
+            .into_iter()
+            .map(|found| {
+                let steps = found?;
+                let first = all.len();
+                all.extend(steps);
+                let place = |at: usize| {
+                    u32::try_from(at)
+                        .map_err(|_| ValueRefusal::Subject("the records are too many".into()))
+                };
+                Ok((place(first)?, place(all.len())?))
+            })
+            .collect();
+        Arc::new(Self {
+            identity: identity(),
+            steps: all,
+            subjects,
+        })
+    }
 }
 
 /// A parameter set of one subject: what an item reads beside its random effects.
@@ -400,27 +423,31 @@ impl ValueBatch {
     /// parameter's value, so they serve every parameter set of the plan.
     pub fn tables(&self, subjects: &[(&ExecutableModelPlan, &SubjectEvents)]) -> Arc<ValueTables> {
         let found = mantra_exec::map(mantra_exec::Axis::Subject, subjects, |(plan, subject)| {
-            steps(plan, subject, self.solver)
+            self.steps(plan, subject)
         });
-        let mut all = Vec::new();
-        let subjects = found
-            .into_iter()
-            .map(|found| {
-                let steps = found?;
-                let first = all.len();
-                all.extend(steps);
-                let place = |at: usize| {
-                    u32::try_from(at)
-                        .map_err(|_| ValueRefusal::Subject("the records are too many".into()))
-                };
-                Ok((place(first)?, place(all.len())?))
-            })
-            .collect();
-        Arc::new(ValueTables {
-            identity: identity(),
-            steps: all,
-            subjects,
-        })
+        ValueTables::of(found)
+    }
+
+    /// The steps of `subject` under `plan`, bound to its covariates, or why it has none.
+    pub(crate) fn steps(
+        &self,
+        plan: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+    ) -> std::result::Result<Vec<ValueStep>, ValueRefusal> {
+        steps(plan, subject, self.solver)
+    }
+
+    /// Whether `plan` is one of this batch's: its lanes are then read by [`Self::lanes`].
+    pub(crate) fn is_of(&self, plan: &ExecutableModelPlan) -> bool {
+        let problem = self.problem.lock().expect("the batch's problem").clone();
+        let depot = matches!(&plan.kernel,
+            CompiledComponent::OneCompartmentLinear(kernel) if kernel.absorption_rate.is_some() == problem.depot);
+        depot && plan.eta_ids.len() == problem.effects && lane_inputs(&problem, plan).is_some()
+    }
+
+    /// The random effects of an item.
+    pub(crate) fn effects(&self) -> usize {
+        self.problem.lock().expect("the batch's problem").effects
     }
 
     /// `lanes` over `tables`: their parameter values are read here, once.
@@ -457,14 +484,18 @@ impl ValueBatch {
         }
     }
 
-    /// [`crate::observation_nll_at_eta`] of every item, in order, bit for bit: `items` names each
-    /// one's lane, and `effects` holds their random effects end to end.
-    pub fn evaluate(
+    /// What the back end came to for every item, in order, or why the item is the engine's:
+    /// [`Self::evaluate`] before the engine is asked for anything. With them, the seconds before
+    /// the back end was asked and those it took.
+    pub(crate) fn ends<'a>(
         &self,
-        lanes: &ValueLanes<'_>,
+        lanes: &'a ValueLanes<'_>,
         items: &[u32],
         effects: &[f64],
-    ) -> (Vec<Result<f64>>, OdeBatchReport) {
+    ) -> (
+        Vec<std::result::Result<f64, Cow<'a, str>>>,
+        [std::time::Duration; 2],
+    ) {
         let mut clock = std::time::Instant::now();
         let mut lap = || std::mem::replace(&mut clock, std::time::Instant::now()).elapsed();
         let mut problem = self.problem.lock().expect("the batch's problem").clone();
@@ -564,7 +595,23 @@ impl ValueBatch {
             pending = again;
         }
         *self.problem.lock().expect("the batch's problem") = problem;
-        let asked = lap();
+        (ends, [prepared, lap()])
+    }
+
+    /// [`crate::observation_nll_at_eta`] of every item, in order, bit for bit: `items` names each
+    /// one's lane, and `effects` holds their random effects end to end.
+    pub fn evaluate(
+        &self,
+        lanes: &ValueLanes<'_>,
+        items: &[u32],
+        effects: &[f64],
+    ) -> (Vec<Result<f64>>, OdeBatchReport) {
+        let (ends, [prepared, asked]) = self.ends(lanes, items, effects);
+        let mut clock = std::time::Instant::now();
+        let mut lap = || std::mem::replace(&mut clock, std::time::Instant::now()).elapsed();
+        let width = self.effects();
+        let of_item = |item: usize| &effects[item * width..(item + 1) * width];
+        let lanes = &lanes.lanes;
         let indices: Vec<usize> = (0..items.len()).collect();
         let on_engine: Vec<usize> = indices.into_iter().filter(|&i| ends[i].is_err()).collect();
         let redone = mantra_exec::map(mantra_exec::Axis::Point, &on_engine, |&item| {

@@ -433,7 +433,7 @@ fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Resul
         iteration: 0,
     };
     if drawn {
-        mantra_engine::ode_batch::check(&plan, &solver)?;
+        mantra_engine::ode_batch::check_terms(&plan, &solver)?;
     }
     let banked = mantra_exec::map_outer(
         mantra_exec::Axis::Subject,
@@ -679,7 +679,7 @@ pub fn check_redraws(inputs: &BankInputs<'_>) -> Result<()> {
         return Ok(());
     }
     let (plan, _) = fitted_plan(inputs)?;
-    mantra_engine::ode_batch::check(&plan, &inputs.policy.generic_ode_solver)
+    mantra_engine::ode_batch::check_terms(&plan, &inputs.policy.generic_ode_solver)
 }
 
 /// Every draw's `ln q` as the mixture of the subject's proposals, each weighted by its share of

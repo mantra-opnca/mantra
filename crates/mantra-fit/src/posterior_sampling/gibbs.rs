@@ -565,7 +565,7 @@ fn read_populations<R: Send>(
             .collect();
         let items: Vec<usize> = (0..lanes.len()).collect();
         let solver = target.policy().generic_ode_solver;
-        ode_batch::batched(Axis::Point, &solver, &of_lanes, &items, |item| {
+        ode_batch::batched_terms(Axis::Point, &solver, &of_lanes, &items, |item| {
             let ((at, i), plan) = lanes[item];
             work(at, i, plan)
         })?

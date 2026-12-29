@@ -651,7 +651,7 @@ pub fn refresh_together(
             .iter()
             .map(|one| (&*one.chain, one.whitening))
             .collect();
-        crate::ode_batch::batched(axis, &solver, &subjects, &items, |item| {
+        crate::ode_batch::batched_terms(axis, &solver, &subjects, &items, |item| {
             let (model, subject) = subjects[item];
             let (chain, whitening) = states[item];
             let mut chain = chain.clone();
@@ -692,7 +692,7 @@ pub fn sweep_together(
         }
         let items: Vec<usize> = ready.iter().map(|(at, _)| *at).collect();
         let axis = mantra_exec::Axis::Point;
-        let terms = crate::ode_batch::batched(axis, &solver, &subjects, &items, |item| {
+        let terms = crate::ode_batch::batched_terms(axis, &solver, &subjects, &items, |item| {
             let (model, subject) = subjects[items[item]];
             let (whitening, z) = (whitenings[items[item]], &ready[item].1.candidate);
             target_term(model, subject, whitening, z, settings, solver, |eta| {

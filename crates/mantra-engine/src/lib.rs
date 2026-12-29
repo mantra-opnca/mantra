@@ -5708,8 +5708,8 @@ pub fn observation_nll_at_eta(
         return sde_kalman::observation_nll(model, subject, eta);
     }
     // Where a back end solved and scored this item (issue #480), its number is this one's.
-    if let Some(scored) = ode_batch::score(model, eta) {
-        return Ok(scored);
+    if let Some(scored) = ode_batch::score(model, subject, eta) {
+        return scored;
     }
     // `simulate_subject_predictions` (not the public `simulate_subject`) — a residual-effect
     // binding only ever perturbs a downstream residual *scale*, never the mean prediction computed

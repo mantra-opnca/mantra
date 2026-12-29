@@ -653,8 +653,8 @@ impl Draws<'_> {
     /// the lowest subject's first, in its chains' order.
     fn together(&self) -> Result<Vec<SubjectTerms>> {
         let order = OdeBatchOrder::joint(self.model);
-        ode_batch::check(self.model, &self.solver)?;
-        ode_batch::check_of_order(self.model, &self.solver, order)?;
+        ode_batch::check_terms(self.model, &self.solver)?;
+        ode_batch::check_passes_beside_terms(self.model, &self.solver, order)?;
         let subjects = &self.population.subjects;
         let bound = mantra_exec::try_map(Axis::Subject, subjects, |subject| self.bound(subject));
         // A subject that cannot be bound or started fails the evaluation, after any failure of a
@@ -708,11 +708,17 @@ impl Draws<'_> {
             }
             let items: Vec<usize> = waiting.iter().map(|(at, _)| owners[*at].0).collect();
             let axis = Axis::Point;
-            let scored =
-                ode_batch::batched_of_order(axis, &self.solver, order, &plans, &items, |item| {
+            let scored = ode_batch::batched_passes_beside_terms(
+                axis,
+                &self.solver,
+                order,
+                &plans,
+                &items,
+                |item| {
                     let i = items[item];
                     self.derivatives(i, plans[i].0, plans[i].1, &waiting[item].1)
-                })?;
+                },
+            )?;
             for ((at, _), scored) in waiting.drain(..).zip(scored) {
                 match scored {
                     Ok(derivatives) => kept[at].sums.add(&derivatives),

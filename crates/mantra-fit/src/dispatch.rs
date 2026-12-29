@@ -181,7 +181,7 @@ pub(crate) fn derivative_reader(
 /// Refuses a declared adjoint ODE gradient (`OdeGradientRealization`) wherever it would not be read,
 /// before anything runs. The checkpointed adjoint (issue #329, slice 5) is the gradient of a plan with no random effect, integrated by `bdf`, under an
 /// optimizer that steps on a gradient alone, or a population search (which takes no gradient)
-/// polished by one. The contracted adjoint (issue #455) is the `LaplaceContinuous` gradient of a
+/// polished by one; the variational stage and `nuts` read it at given latent vectors, so with random effects too (issues #55, #480). The contracted adjoint (issue #455) is the `LaplaceContinuous` gradient of a
 /// plan with random effects under the same optimizers, `rbfgs` and `rtr`. Every other fit, stage and structure would
 /// ignore either.
 pub fn refuse_ode_gradient_unless_read(
@@ -198,14 +198,19 @@ pub fn refuse_ode_gradient_unless_read(
     if policy.execution.ode_gradient == OdeGradientRealization::ContractedAdjoint {
         return refuse_contracted_adjoint(entry_point, optimizer, reader, plan, policy, config);
     }
-    // The variational stage (issue #55) reads each subject's joint gradient at given latent
-    // vectors, never a conditional mode's derivatives, so its plan may declare random effects.
-    let variational = reader == Some(OptimizerKind::Variational);
+    // The variational stage (issue #55) and the NUTS sampler (issue #480) read each subject's
+    // joint gradient at given latent vectors, never a conditional mode's derivatives, so their
+    // plans may declare random effects.
+    let variational = matches!(
+        reader,
+        Some(OptimizerKind::Variational | OptimizerKind::Nuts)
+    );
     if !variational && !matches!(reader, Some(OptimizerKind::Bfgs | OptimizerKind::Lbfgs)) {
         return Err(mantra_types::MantraError::Validation(format!(
             "{entry_point}: the checkpointed adjoint (`--ode-gradient checkpointed_adjoint`, issue \
              #329) gives a gradient and no curvature, so only bfgs and lbfgs, which step on a \
-             gradient alone, read it (a population search reads it in a polish by one); {} \
+             gradient alone, the variational stage and nuts read it (a population search reads it in \
+             a polish by one); {} \
              would ignore it",
             optimizer.name()
         )));
