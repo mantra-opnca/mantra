@@ -97,11 +97,12 @@ pub(crate) fn resolution_stop_diagnostic(stop: ResolutionStop) -> String {
              evaluated again from fresh conditional-mode searches"
         }
     };
+    // The first reason tests no gradient (`NoiseFloorStop`), so the gradient bound is not claimed.
     format!(
-        "{found} (generic_ode solver tolerance, or the conditional-mode tolerance that biases the \
-         objective along a step by more than the decrease the gradient predicts): it stopped under \
-         the same plateau gradient bound an accepted step is held to, so the fit is reported as \
-         converged although the gradient norm is above gradient_tolerance"
+        "{found}: either the decrease the gradient predicts is below the generic_ode solver's \
+         error in the objective, whatever the gradient norm (a tighter solver tolerance resolves \
+         it), or the gradient norm is under the plateau bound an accepted step is held to; the fit \
+         is reported as converged although the gradient norm is above gradient_tolerance"
     )
 }
 

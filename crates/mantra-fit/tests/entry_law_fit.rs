@@ -10,7 +10,8 @@ use mantra_engine::time_to_event::{declare_entry_law, EntryLaw};
 use mantra_fit::entry_selection::{refuse_survival_selected, survival_selected_objective_name};
 use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind};
 use mantra_model::{
-    load_model_package, ExecutableModelPlan, MarginalApproximation, ModelPackage, RuntimePolicy,
+    load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, GenericOdeTolerances,
+    MarginalApproximation, ModelPackage, RuntimePolicy,
 };
 use mantra_types::math;
 use serde_json::{json, Value};
@@ -162,6 +163,16 @@ fn quadrature() -> MarginalApproximation {
 fn policy() -> RuntimePolicy {
     RuntimePolicy {
         eta_tolerance: 1e-10,
+        // At the default tolerance a line search stops where the predicted decrease is below the
+        // solver's error (2e-5 here), which leaves a slope of 0.03.
+        generic_ode_solver: GenericOdeSolverPolicy {
+            tolerances: GenericOdeTolerances {
+                rtol: 1e-10,
+                atol: 1e-12,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
         ..RuntimePolicy::default()
     }
 }
