@@ -2317,6 +2317,13 @@
    ],
    "seconds": 127.8
   },
+  "tte-processes": {
+   "head": "f5ce7be96c109619351193dae3a628aaddba5aa0",
+   "reports": [
+    "validation/tte_processes/reports/processes.json"
+   ],
+   "seconds": 4711.0
+  },
   "tui-agent": {
    "head": "8a6a0cb68238f721f92b627cb22a45d89ce7ed41",
    "reports": [

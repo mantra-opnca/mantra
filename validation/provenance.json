@@ -2184,6 +2184,12 @@
    "recipe": "sir-full",
    "working_tree_dirty": false
   },
+  "validation/tte_processes/reports/processes.json": {
+   "finished": "2026-12-29T04:53:51Z",
+   "head": "f5ce7be96c109619351193dae3a628aaddba5aa0",
+   "recipe": "tte-processes",
+   "working_tree_dirty": false
+  },
   "validation/tui/reports/terminal_rows.json": {
    "finished": "2026-10-17T23:45:44Z",
    "head": "249ebbd5b6f3bfb97c867351e4f89413e3d3cc90",
