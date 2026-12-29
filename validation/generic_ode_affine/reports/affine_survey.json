@@ -2434,6 +2434,102 @@
       ]
     },
     {
+      "path": "validation/tte_processes/fixtures/assessed.model.json",
+      "model": "tte-process-assessed",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "__time_to_event::EVENT",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        },
+        {
+          "compartment": "__time_to_event::EVENT::assessed",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/tte_processes/fixtures/causes.model.json",
+      "model": "tte-process-causes",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "__time_to_event::EVENT",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/tte_processes/fixtures/entrant.model.json",
+      "model": "tte-process-entrant",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "__time_to_event::EVENT",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/tte_processes/fixtures/origin.model.json",
+      "model": "tte-process-origin",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "__time_to_event::EVENT",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/tte_processes/fixtures/recurrent_gap.model.json",
+      "model": "tte-process-recurrent-gap",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "__time_to_event::EVENT",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/tte_processes/fixtures/recurrent_total.model.json",
+      "model": "tte-process-recurrent-total",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "__time_to_event::EVENT",
+          "reason": {
+            "kind": "time_coefficient"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/units/fixtures/cases/ode_derivative_not_state_per_time.model.json",
       "model": "generic-ode-transit-fixed-n",
       "compartments": 1,

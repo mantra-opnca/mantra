@@ -154,14 +154,14 @@ its joint gradient and Hessian over `[fixed_log; eta]`, and the population `Lapl
 objective.
 
 <!-- generated:lowering-headline:begin -->
-264 analytical fixtures: 179 lowered and compared against their closed forms (162 of them through the joint Hessian), 68 lowered without a comparison the generated design could make, 17 refused by name. The largest prediction gap is 2.99e-09 and the largest conditional NLL, gradient or Hessian gap 1.23e-10, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
+265 analytical fixtures: 179 lowered and compared against their closed forms (162 of them through the joint Hessian), 68 lowered without a comparison the generated design could make, 18 refused by name. The largest prediction gap is 2.99e-09 and the largest conditional NLL, gradient or Hessian gap 1.23e-10, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
 <!-- generated:lowering-headline:end -->
 
 <!-- generated:lowering-summary:begin -->
 | kind | fixtures | lowered and compared | lowered, not compared | refused | largest prediction gap | largest conditional NLL gap | largest joint gradient gap | largest joint Hessian gap | largest Laplace objective gap |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `one_compartment_linear` | 218 | 151 | 63 | 4 | 2.21e-14 | 1.13e-13 | 3.54e-13 | 1.62e-13 | 9.56e-14 |
-| `mammillary_linear` | 24 | 11 | 2 | 11 | 1.18e-14 | 1.58e-13 | 3.55e-13 | 6.56e-13 | 6.93e-14 |
+| `mammillary_linear` | 25 | 11 | 2 | 12 | 1.18e-14 | 1.58e-13 | 3.55e-13 | 6.56e-13 | 6.93e-14 |
 | `one_compartment_michaelis_menten` | 2 | 1 | 1 | 0 | 9.88e-10 | 9.13e-12 | 4.50e-12 | 5.81e-12 | 1.08e-12 |
 | `transit_absorption_linear` | 5 | 4 | 1 | 0 | 2.99e-09 | 2.61e-11 | 4.14e-11 | 1.23e-10 | 7.12e-11 |
 | `matrix_exponential` | 13 | 12 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -175,7 +175,7 @@ objective.
 <!-- generated:lowering-refused:begin -->
 | kind | reason | fixtures |
 |---|---|---|
-| `mammillary_linear` | unsupported feature: a mammillary_linear component cannot be written as a generic_ode exactly: a closed-form absorption submodel has no ODE form here (issue #34) | `mammillary_k0ka.model.json`, `mammillary_k0ka_event_lag.model.json`, `mammillary_k0ka_linked.model.json`, `mammillary_multi_route_absorption.model.json`, `one_compartment_lag_proportional.model.json` |
+| `mammillary_linear` | unsupported feature: a mammillary_linear component cannot be written as a generic_ode exactly: a closed-form absorption submodel has no ODE form here (issue #34) | `mammillary_k0ka.model.json`, `mammillary_k0ka_event_lag.model.json`, `mammillary_k0ka_linked.model.json`, `mammillary_multi_route_absorption.model.json`, `one_compartment_lag_proportional.model.json`, `hand_written.model.json` |
 | `mammillary_linear` | unsupported feature: a mammillary_linear component cannot be written as a generic_ode exactly: a complex administration (depots plus a closed-form absorption submodel sharing each dose) has no ODE form here (issue #34) | `mammillary_complex_routes_iv.model.json`, `mammillary_complex_transit_late_depot.model.json`, `complex_control_no_release.model.json`, `complex_control_no_transit.model.json`, `complex_recovery_start.model.json` |
 | `mammillary_linear` | unsupported feature: a mammillary_linear component cannot be written as a generic_ode exactly: a dose split across several depots has no route form (issue #34) | `mammillary_multi_depot_absorption.model.json` |
 | `one_compartment_linear` | unsupported feature: a one_compartment_linear component cannot be written as a generic_ode exactly: covariate WT is smooth-imputed, which the closed form resamples at events and a generic_ode evaluates continuously (issue #34) | `initial_covariate_smooth.model.json`, `oracle_smooth_log_one_compartment_linear.model.json`, `oracle_smooth_one_compartment_linear.model.json`, `truth_smooth.model.json` |

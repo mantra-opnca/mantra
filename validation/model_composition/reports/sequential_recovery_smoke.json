@@ -59,7 +59,7 @@
               "standard_error": 0.09078407453081574
             }
           },
-          "seconds": 4.043302833,
+          "seconds": 0.828422125,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -94,7 +94,7 @@
               "standard_error": 0.09071783408020591
             }
           },
-          "seconds": 2.095781375,
+          "seconds": 0.420749083,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -129,7 +129,7 @@
               "standard_error": 0.08496564616213714
             }
           },
-          "seconds": 1.913383375,
+          "seconds": 0.438005833,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -164,7 +164,7 @@
               "standard_error": 0.09017941900809495
             }
           },
-          "seconds": 0.606043334,
+          "seconds": 0.172477459,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -199,7 +199,7 @@
               "standard_error": 0.09066917296649282
             }
           },
-          "seconds": 1.70465825,
+          "seconds": 0.434403208,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -234,7 +234,7 @@
               "standard_error": 0.09008135322266625
             }
           },
-          "seconds": 5.366847292,
+          "seconds": 1.3105052910000001,
           "status": "fitted",
           "uncertainty_failure": null
         }
@@ -244,7 +244,7 @@
       "upstream_fit": {
         "converged": true,
         "objective": 42.474370025948254,
-        "seconds": 0.046274584
+        "seconds": 0.040307708
       }
     },
     {
@@ -281,7 +281,7 @@
               "standard_error": 0.0699348364400147
             }
           },
-          "seconds": 3.9864722500000003,
+          "seconds": 0.90567125,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -316,7 +316,7 @@
               "standard_error": 0.06987128836875856
             }
           },
-          "seconds": 1.684499208,
+          "seconds": 0.422774583,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -351,7 +351,7 @@
               "standard_error": 0.07151091675094282
             }
           },
-          "seconds": 1.859685209,
+          "seconds": 0.450177041,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -386,7 +386,7 @@
               "standard_error": 0.06935455157685108
             }
           },
-          "seconds": 0.590353666,
+          "seconds": 0.17169625,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -421,7 +421,7 @@
               "standard_error": 0.06996515406407483
             }
           },
-          "seconds": 1.743139458,
+          "seconds": 0.424402166,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -456,7 +456,7 @@
               "standard_error": 0.06942675064983736
             }
           },
-          "seconds": 5.255030958,
+          "seconds": 1.309842625,
           "status": "fitted",
           "uncertainty_failure": null
         }
@@ -466,11 +466,11 @@
       "upstream_fit": {
         "converged": true,
         "objective": 35.35176330272574,
-        "seconds": 0.011082042
+        "seconds": 0.008053375
       }
     }
   ],
-  "seconds": 49.697286334,
+  "seconds": 11.296706375,
   "truth": {
     "indirect response": {
       "omega[pd.ETA_IC50]": 0.08,

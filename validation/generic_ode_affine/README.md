@@ -57,9 +57,9 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | affine | 36 |
 | affine, with constant input | 45 |
-| not affine | 94 |
+| not affine | 100 |
 | does not compile | 3 |
-| **total** | 178 |
+| **total** | 184 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -70,7 +70,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | nonlinear operation on the state | 8 |
 | coefficient reads a smooth covariate | 10 |
 | transit input | 9 |
-| term reads the event time | 23 |
+| term reads the event time | 29 |
 <!-- generated:affine-survey-reasons:end -->
 
 ![Survey of checked-in generic_ode packages](assets/affine_survey.svg)
@@ -246,6 +246,12 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/transit_absorption/fixtures/transit_population_control.model.json` | 1 | not affine | transit input |
 | `validation/transit_absorption/fixtures/transit_population_initial.model.json` | 1 | not affine | transit input |
 | `validation/transit_absorption/fixtures/transit_population_truth.model.json` | 1 | not affine | transit input |
+| `validation/tte_processes/fixtures/assessed.model.json` | 1 | not affine | term reads the event time in d__time_to_event::EVENT/dt; term reads the event time in d__time_to_event::EVENT::assessed/dt |
+| `validation/tte_processes/fixtures/causes.model.json` | 1 | not affine | term reads the event time in d__time_to_event::EVENT/dt |
+| `validation/tte_processes/fixtures/entrant.model.json` | 1 | not affine | term reads the event time in d__time_to_event::EVENT/dt |
+| `validation/tte_processes/fixtures/origin.model.json` | 1 | not affine | term reads the event time in d__time_to_event::EVENT/dt |
+| `validation/tte_processes/fixtures/recurrent_gap.model.json` | 1 | not affine | term reads the event time in d__time_to_event::EVENT/dt |
+| `validation/tte_processes/fixtures/recurrent_total.model.json` | 1 | not affine | term reads the event time in d__time_to_event::EVENT/dt |
 | `validation/units/fixtures/cases/ode_derivative_not_state_per_time.model.json` | 1 | does not compile | Error: validation error: unit check, generic_ode PK: d(Central)/dt: the state has M (scale 1e-3) so its derivative must have that per time, found L^3·T^-1 (scale 2.7777777777777787e-7) |
 | `validation/units/fixtures/cases/ode_derivative_time_against_events.model.json` | 1 | not affine | transit input |
 | `validation/units/fixtures/cases/ode_rate_slot_holds_a_volume.model.json` | 1 | does not compile | Error: validation error: unit check, component generic_ode PK: transit rate `V_i` has L^3 (scale 1.0000000000000002e-3) but must have T^-1 |

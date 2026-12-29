@@ -29,8 +29,8 @@
           "argument": "composition"
         }
       ],
-      "fields": 324,
-      "described_fields": 243
+      "fields": 326,
+      "described_fields": 244
     },
     {
       "key": "composition-stage",
@@ -156,8 +156,8 @@
           "argument": "request"
         }
       ],
-      "fields": 74,
-      "described_fields": 50
+      "fields": 75,
+      "described_fields": 51
     },
     {
       "key": "structural-identifiability-request",
@@ -281,8 +281,8 @@
           "argument": "request"
         }
       ],
-      "fields": 336,
-      "described_fields": 151
+      "fields": 338,
+      "described_fields": 152
     },
     {
       "key": "transform-operations",
@@ -316,8 +316,37 @@
           "argument": "operations"
         }
       ],
-      "fields": 1237,
-      "described_fields": 608
+      "fields": 1255,
+      "described_fields": 621
+    },
+    {
+      "key": "model-source",
+      "schema_id": "mantra.model-source/v1alpha1",
+      "title": "MANTRA model source",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_macros::source::ModelSource",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "model expand",
+          "argument": "source"
+        },
+        {
+          "command": "*",
+          "argument": "model_source"
+        }
+      ],
+      "fields": 15,
+      "described_fields": 9
     },
     {
       "key": "network-replay-request",
@@ -366,8 +395,8 @@
           "argument": "proposals"
         }
       ],
-      "fields": 345,
-      "described_fields": 156
+      "fields": 347,
+      "described_fields": 157
     },
     {
       "key": "population-description",
@@ -628,8 +657,8 @@
           "argument": "request"
         }
       ],
-      "fields": 325,
-      "described_fields": 137
+      "fields": 327,
+      "described_fields": 138
     },
     {
       "key": "pbpk-system",
@@ -829,8 +858,8 @@
           "argument": "population"
         }
       ],
-      "fields": 325,
-      "described_fields": 138
+      "fields": 327,
+      "described_fields": 139
     },
     {
       "key": "pbpk-analysis-request",
@@ -904,8 +933,8 @@
           "argument": "request"
         }
       ],
-      "fields": 334,
-      "described_fields": 145
+      "fields": 336,
+      "described_fields": 146
     },
     {
       "key": "qsp-abc-request",
@@ -929,8 +958,8 @@
           "argument": "request"
         }
       ],
-      "fields": 327,
-      "described_fields": 141
+      "fields": 329,
+      "described_fields": 142
     },
     {
       "key": "qsp-posterior-request",
@@ -1128,8 +1157,8 @@
           "argument": "request"
         }
       ],
-      "fields": 481,
-      "described_fields": 235
+      "fields": 483,
+      "described_fields": 236
     },
     {
       "key": "postre-request",
@@ -2128,8 +2157,8 @@
           "argument": "request"
         }
       ],
-      "fields": 2172,
-      "described_fields": 1229
+      "fields": 2191,
+      "described_fields": 1243
     },
     {
       "key": "covariate-screening-request",
@@ -2492,6 +2521,45 @@
       "described_fields": 33
     },
     {
+      "key": "event-process-vpc-request",
+      "schema_id": "mantra.event-process-vpc-request/v1alpha1",
+      "title": "MANTRA event-process visual predictive check request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_predictive_check::event_process::EventProcessVpcRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": true,
+        "migrate": false
+      },
+      "context": [
+        {
+          "name": "model",
+          "description": "the model the check is of (the fitted model's package)"
+        },
+        {
+          "name": "events",
+          "description": "the observed events the check compares"
+        }
+      ],
+      "consumers": [
+        {
+          "command": "vpc",
+          "argument": "request"
+        },
+        {
+          "command": "project starter-plotset",
+          "argument": "vpc_request"
+        }
+      ],
+      "fields": 32,
+      "described_fields": 32
+    },
+    {
       "key": "derived-metric-vpc-request",
       "schema_id": "mantra.derived-metric-vpc-request/v1alpha3",
       "title": "MANTRA derived-metric visual predictive check request",
@@ -2656,8 +2724,8 @@
           "argument": "request"
         }
       ],
-      "fields": 1296,
-      "described_fields": 652
+      "fields": 1314,
+      "described_fields": 665
     },
     {
       "key": "step-analysis",
@@ -2702,44 +2770,44 @@
     {
       "keyword": "$defs",
       "supported": true,
-      "nodes": 89,
-      "entries": 89
+      "nodes": 91,
+      "entries": 91
     },
     {
       "keyword": "$id",
       "supported": true,
-      "nodes": 91,
-      "entries": 91
+      "nodes": 93,
+      "entries": 93
     },
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 4903,
-      "entries": 89
+      "nodes": 4930,
+      "entries": 91
     },
     {
       "keyword": "$schema",
       "supported": true,
-      "nodes": 91,
-      "entries": 91
+      "nodes": 93,
+      "entries": 93
     },
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 4384,
-      "entries": 91
+      "nodes": 4427,
+      "entries": 93
     },
     {
       "keyword": "anyOf",
       "supported": true,
-      "nodes": 1003,
-      "entries": 66
+      "nodes": 1013,
+      "entries": 67
     },
     {
       "keyword": "const",
       "supported": true,
-      "nodes": 4543,
-      "entries": 89
+      "nodes": 4580,
+      "entries": 91
     },
     {
       "keyword": "default",
@@ -2750,26 +2818,26 @@
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 9920,
-      "entries": 91
+      "nodes": 10040,
+      "entries": 93
     },
     {
       "keyword": "enum",
       "supported": true,
-      "nodes": 421,
-      "entries": 71
+      "nodes": 423,
+      "entries": 72
     },
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 3060,
-      "entries": 85
+      "nodes": 3072,
+      "entries": 86
     },
     {
       "keyword": "format:double",
       "supported": true,
-      "nodes": 2225,
-      "entries": 83
+      "nodes": 2232,
+      "entries": 84
     },
     {
       "keyword": "format:int32",
@@ -2780,14 +2848,14 @@
     {
       "keyword": "format:int64",
       "supported": true,
-      "nodes": 3,
+      "nodes": 6,
       "entries": 3
     },
     {
       "keyword": "format:uint",
       "supported": true,
-      "nodes": 611,
-      "entries": 65
+      "nodes": 613,
+      "entries": 66
     },
     {
       "keyword": "format:uint32",
@@ -2810,8 +2878,8 @@
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 1280,
-      "entries": 86
+      "nodes": 1291,
+      "entries": 88
     },
     {
       "keyword": "maxItems",
@@ -2834,38 +2902,38 @@
     {
       "keyword": "minimum",
       "supported": true,
-      "nodes": 811,
-      "entries": 70
+      "nodes": 813,
+      "entries": 71
     },
     {
       "keyword": "oneOf",
       "supported": true,
-      "nodes": 1097,
-      "entries": 84
+      "nodes": 1107,
+      "entries": 85
     },
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 4681,
-      "entries": 91
+      "nodes": 4723,
+      "entries": 93
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 4539,
-      "entries": 91
+      "nodes": 4580,
+      "entries": 93
     },
     {
       "keyword": "title",
       "supported": true,
-      "nodes": 98,
-      "entries": 91
+      "nodes": 100,
+      "entries": 93
     },
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 17829,
-      "entries": 91
+      "nodes": 17994,
+      "entries": 93
     },
     {
       "keyword": "uniqueItems",

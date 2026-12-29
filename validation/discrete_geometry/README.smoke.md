@@ -3,7 +3,7 @@
 > **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just on-demand discrete-geometry`; a smoke run never writes it.
 
 <!-- stamp:start -->
-Computed at `3d7afc2b9d`. Each cell: 2 data sets of 200 subjects, half in each arm.
+Computed at `93b0ff04ad`. Each cell: 2 data sets of 200 subjects, half in each arm.
 <!-- stamp:end -->
 
 <!-- cells:start -->

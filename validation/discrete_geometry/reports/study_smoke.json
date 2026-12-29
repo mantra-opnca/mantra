@@ -3,13 +3,14 @@
  "issue": 57,
  "mode": "smoke",
  "provenance": {
-  "head": "3d7afc2b9de5adcc5505a0cef48654b18eda6d9f",
-  "working_tree_dirty": true
+  "head": "93b0ff04adb74a418bb8174d6058a0e836b40274",
+  "working_tree_dirty": false
  },
  "seed": 57,
  "subjects": 200,
  "replicates": 2,
  "quadrature_nodes": 15,
+ "more_quadrature_nodes": 40,
  "classes": {
   "supported": 1.1,
   "degraded": 1.5
