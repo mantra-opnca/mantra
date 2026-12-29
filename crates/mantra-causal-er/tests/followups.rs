@@ -443,17 +443,159 @@ struct Joint {
     intervention: mantra_model::ModelPackage,
 }
 
-fn joint() -> Joint {
+/// The joint fixture's fit takes most of a minute in a debug build: the tests share one.
+static JOINT: LazyLock<Joint> = LazyLock::new(|| {
     let study = support::study_with("joint", "joint.events.json", "joint.request.json");
-    let intervention = load_model_package(
-        &std::fs::read(support::fixture("joint.intervention.model.json")).unwrap(),
-    )
-    .unwrap()
-    .package;
+    let intervention = joint_intervention(|_| {});
     Joint {
         study,
         intervention,
     }
+});
+
+fn joint() -> &'static Joint {
+    &JOINT
+}
+
+/// The committed intervention package, edited.
+fn joint_intervention(f: impl FnOnce(&mut Value)) -> mantra_model::ModelPackage {
+    let mut document = truth_of("joint.intervention.model.json");
+    f(&mut document);
+    load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+}
+
+/// The joint route on two levels and a grid of two intervals, short enough for every commit: the
+/// horizon's risk does not depend on where the grid is cut and rises with exposure, and a package
+/// the route cannot use fails by name.
+#[test]
+fn the_joint_route_reads_one_cumulative_hazard_wherever_the_grid_is_cut() {
+    let joint = joint();
+    let small = |boundaries: Value| -> CausalErRequest {
+        let mut request = serde_json::to_value(&joint.study.request).unwrap();
+        request["estimand"]["grids"][0]["boundaries"] = boundaries;
+        request["estimand"]["interventions"]["levels"] = serde_json::json!([1.0, 2.0]);
+        request["numerics"]["draws_per_subject"] = serde_json::json!(2);
+        request["outputs"] = serde_json::json!({"person_interval_rows": true});
+        serde_json::from_value(request).unwrap()
+    };
+    let halves = small(serde_json::json!([0.0, 5.0, 10.0]));
+    let report = same_at_every_thread_count(|p| joint.inputs(p), &halves);
+    assert_eq!(report.estimator, "JointModelGFormula");
+    assert_eq!(
+        report.identifying_functional.name,
+        mantra_causal_er::JOINT_FUNCTIONAL_NAME
+    );
+    assert!(report.provenance.intervention_model_hash.is_some());
+    assert!(report
+        .continuous_time
+        .as_ref()
+        .expect("the continuous-time statement")
+        .hazard
+        .contains("along the solve"));
+    let grid = &report.grids[0];
+    assert!(
+        grid.nuisance_fits.is_empty(),
+        "no discrete-time model is fit"
+    );
+    assert!(grid.rows.as_ref().is_some_and(|rows| !rows.is_empty()));
+    assert_eq!(grid.curve.len(), 2);
+    let truth = truth_of("joint.truth.json");
+    for arm in &grid.curve {
+        let risk = &arm.cumulative_risk;
+        assert_eq!(risk.len(), 2);
+        assert!(
+            0.0 < risk[0] && risk[0] < risk[1] && risk[1] < 1.0,
+            "{risk:?}"
+        );
+        let level = arm.level.unwrap();
+        let exact = truth["cumulative_risk"][format!("{level:?}")]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .as_f64()
+            .unwrap();
+        assert!(
+            (risk[1] - exact).abs() < FIXTURE_TOLERANCE,
+            "e={level}: {} vs {exact}",
+            risk[1]
+        );
+    }
+    let low = grid.curve[0].cumulative_risk[1];
+    let high = grid.curve[1].cumulative_risk[1];
+    assert!(high > low, "the risk rises with exposure: {low}, {high}");
+    assert_eq!(grid.contrasts.len(), 1);
+    assert!((grid.contrasts[0].risk_difference - (high - low)).abs() < 1e-12);
+    // One interval over the same horizon, on the same draws (the grid's id keys them): the same
+    // cumulative hazard, so the same risk to the solver's tolerance. A risk formed from the last
+    // interval alone would be the smaller by the first half's share.
+    let whole = run(&joint.inputs(&ONE), &small(serde_json::json!([0.0, 10.0]))).unwrap();
+    for (arm, cut) in whole.grids[0].curve.iter().zip(&grid.curve) {
+        let uncut = arm.cumulative_risk[0];
+        assert!(
+            (uncut - cut.cumulative_risk[1]).abs() < 1e-4,
+            "{uncut} vs {:?}",
+            cut.cumulative_risk
+        );
+    }
+
+    // An intervention package the fit cannot fill is refused before any draw.
+    let unfilled = joint_intervention(|document| {
+        document["scientific_model"]["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .push(
+                serde_json::json!({"id": "EXTRA", "value": 1.0, "unit": {"symbol": "1"},
+                "domain": "positive", "role": "structural"}),
+            );
+    });
+    let error = run(
+        &Inputs {
+            intervention_model: Some(&unfilled),
+            ..joint.study.inputs(&ONE)
+        },
+        &halves,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("could not write the fitted joint model's estimates"),
+        "{error}"
+    );
+
+    // A hazard that is not one: every subject fails by name and none is given a risk.
+    let negative = joint_intervention(|document| {
+        let model = &mut document["scientific_model"];
+        let output = model["endpoints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["id"] == "EVT")
+            .unwrap()["prediction"]["output"]["id"]
+            .clone();
+        for declared in model["interface"]["outputs"].as_array_mut().unwrap() {
+            if declared["id"] == output {
+                declared["expression"] =
+                    serde_json::json!({"op": "negate", "arg": declared["expression"]});
+            }
+        }
+    });
+    let error = run(
+        &Inputs {
+            intervention_model: Some(&negative),
+            ..joint.study.inputs(&ONE)
+        },
+        &halves,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("no subject of grid 'unit' could be simulated under the joint route"),
+        "{error}"
+    );
+    assert!(error.contains("60 of 60 failed"), "{error}");
 }
 
 impl Joint {

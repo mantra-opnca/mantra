@@ -392,3 +392,98 @@ fn a_model_with_no_event_time_is_sent_to_its_own_kind() {
         .to_string();
     assert!(error.contains("no time_to_event endpoint"), "{error}");
 }
+
+/// An event time beside a continuous endpoint: the event informs by its process and the
+/// concentration by its own Fisher weight, `(d mu / d ln L)^2 / sigma^2` with `mu = L`; a missing
+/// and an excluded record are kept with nothing added. Dropping either endpoint, or weighting the
+/// concentration as an event, fails the sum.
+#[test]
+fn another_endpoints_records_inform_by_their_own_likelihood() {
+    const SIGMA: f64 = 0.1;
+    let document = json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "event-time-and-level",
+            "parameters": [
+                {"id": "L", "value": L, "unit": {"symbol": "1/h"}, "domain": "positive",
+                    "role": "structural"},
+                {"id": "SIGMA", "value": SIGMA, "unit": {"symbol": "1/h"}, "domain": "positive",
+                    "role": "residual"}],
+            "random_effects": [{"id": "IIV", "effects": ["ETA"], "covariance": [[0.2]]}],
+            "individual_parameters": [{"id": "L_i", "unit": {"symbol": "1/h"},
+                "expression": times(vec![fixed("L"),
+                    json!({"op": "exp", "arg": {"op": "random_effect", "id": "ETA"}})])}],
+            "components": [{"kind": "generic_ode", "id": "PK", "compartments": ["A"],
+                "derivatives": [{"op": "negate", "arg": {"op": "state", "id": "A"}}],
+                "dosing": {"mode": "direct", "dose_compartment": "A"}}],
+            "interface": {"outputs": [
+                {"id": "HAZ", "expression": rate()},
+                {"id": "LEVEL", "expression": rate()}]},
+            "endpoints": [
+                {"id": "EVENT", "component": "PK", "prediction": {"output": {"id": "HAZ"}},
+                    "likelihood": {"kind": "time_to_event", "end_of_follow_up": "FU"}},
+                {"id": "LEVEL", "component": "PK", "prediction": {"output": {"id": "LEVEL"}},
+                    "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA"}}]
+        }
+    });
+    let plan = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let level = |kind: Value, time: f64| {
+        let mut row = kind;
+        row["time"] = json!(time);
+        row["order"] = json!(2);
+        row["endpoint"] = json!("LEVEL");
+        row
+    };
+    let data = population(
+        &[],
+        vec![
+            level(json!({"kind": "observation", "value": 0.06}), 2.0),
+            event(3.0),
+            level(json!({"kind": "missing_observation"}), 4.0),
+            level(
+                json!({"kind": "excluded_observation", "value": 9.0, "reason": "hemolysed"}),
+                5.0,
+            ),
+        ],
+    );
+    let report =
+        information_decomposition(KIND, &plan, &data, &RuntimePolicy::default(), 1e-6).unwrap();
+    assert_eq!(report.records.len(), data.total_records);
+    let record = |time: f64, endpoint: &str| {
+        report
+            .records
+            .iter()
+            .find(|r| r.time == time && r.endpoint.as_deref() == Some(endpoint))
+            .unwrap_or_else(|| panic!("the record at {time}"))
+    };
+    let own = (L / SIGMA) * (L / SIGMA);
+    let observed = record(2.0, "LEVEL");
+    assert!(observed.included);
+    assert_eq!(
+        observed.treatment,
+        "expected information of the record's own likelihood"
+    );
+    close(observed.values[0][0], own);
+    let timed = record(3.0, "EVENT");
+    assert!(timed.included);
+    assert!(
+        timed.treatment.contains("over its at-risk time"),
+        "{}",
+        timed.treatment
+    );
+    close(timed.values[0][0], -exp_m1(-L * END));
+    for (time, words) in [
+        (4.0, "missing observation"),
+        (5.0, "excluded by declared source reason"),
+    ] {
+        let kept = record(time, "LEVEL");
+        assert!(!kept.included);
+        assert!(kept.treatment.contains(words), "{}", kept.treatment);
+        assert!(kept.values.iter().flatten().all(|v| *v == 0.0));
+    }
+    close(report.information.values[0][0], own - exp_m1(-L * END));
+}

@@ -307,3 +307,58 @@ fn a_delayed_entry_is_checked_from_its_simulation() {
         "{error}"
     );
 }
+
+/// An event record's time is its outcome: a selection that reads record times or doses would
+/// choose subjects by what the check compares.
+#[test]
+fn a_selection_by_record_time_is_refused_for_an_event_process() {
+    let mut by_time = request(vec![1.0, 2.0]);
+    by_time.select = Some(
+        serde_json::from_value(json!({"time": {"on": {"kind": "time"}, "from": 1.0}})).unwrap(),
+    );
+    let problems = by_time.problems().join("; ");
+    assert!(
+        problems.contains("selects subjects by baseline covariates only"),
+        "{problems}"
+    );
+    // The selection's own problems are named beside it.
+    let mut empty_window = request(vec![1.0, 2.0]);
+    empty_window.select =
+        Some(serde_json::from_value(json!({"time": {"on": {"kind": "time"}}})).unwrap());
+    let problems = empty_window.problems().join("; ");
+    assert!(
+        problems.contains("select.time: declare `from`, `to` or both"),
+        "{problems}"
+    );
+    assert!(request(vec![1.0, 2.0]).problems().is_empty());
+}
+
+/// Each process has its own quantity, and Turnbull's estimate is for subjects at risk from the
+/// start: an assessed event with a delayed entry or a gap has none here.
+#[test]
+fn an_endpoints_quantity_follows_its_declared_process() {
+    let quantity = |fields: Value| {
+        let plan = plan(fields);
+        EventQuantity::of(plan.endpoints[0].time_to_event.as_ref().unwrap())
+    };
+    assert_eq!(quantity(json!({})), Ok(EventQuantity::EventFree));
+    assert_eq!(
+        quantity(json!({"entry": "ENTRY"})),
+        Ok(EventQuantity::EventFree)
+    );
+    assert_eq!(
+        quantity(json!({"process": {"kind": "recurrent", "clock": "total"}})),
+        Ok(EventQuantity::MeanCumulativeCount)
+    );
+    assert_eq!(
+        quantity(json!({"assessments": "VISIT"})),
+        Ok(EventQuantity::EventFreeByAssessment)
+    );
+    for refused in [
+        json!({"assessments": "VISIT", "entry": "ENTRY"}),
+        json!({"assessments": "VISIT", "risk_gaps": {"suspend": "OUT", "resume": "BACK"}}),
+    ] {
+        let error = quantity(refused).unwrap_err();
+        assert!(error.contains("has no estimator here"), "{error}");
+    }
+}
