@@ -3927,6 +3927,18 @@ contracted-adjoint:
     python3 validation/scripts/contracted_adjoint_evidence.py
     python3 validation/scripts/render_contracted_adjoint.py .
 
+# Issue #502: the contracted adjoint at 7, 8, 12 and 16 random effects, as
+# validation/contracted_adjoint_width/protocol.json declares it: agreement with the same stepper's forward
+# route, time, memory and stack by width and network size, whole fits on eight subjects, and the widths
+# compiled before against the earlier build's bytes. Reads the two build records of
+# validation/scripts/contracted_adjoint_width_build.sh from target/. About two hours; `--preview` is a
+# reduced look into target/.
+contracted-adjoint-width:
+    cargo build --profile heavy -p mantra-kernel-jit --example contracted_adjoint_cost
+    cargo build --profile heavy -p mantra-cli
+    python3 validation/scripts/contracted_adjoint_width_evidence.py
+    python3 validation/scripts/render_contracted_adjoint_width.py .
+
 # Issue #455: the observed Laplace Hessian by the contracted adjoint against the exact existing routes and
 # differences, as validation/contracted_curvature/protocol.json declares it. Each existing route's process ends
 # itself at 8 GiB. Run on a clean tree (`just on-demand contracted-curvature`) and commit the report.

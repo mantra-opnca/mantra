@@ -384,7 +384,9 @@ not grow with the structural parameters. It is the forward gradient on the same 
 (`tsit45_jet` or `vern7_jet`) to rounding, thread-invariant, read by `bfgs`, `lbfgs`, `rbfgs` (#480)
 and `rtr`, the conventional step included, named in
 `execution` and `gradient_realization`, and refused by name outside its envelope
-(`contracted_adjoint::refusal`). Declared initial states and state assignments are in it (#480): their
+(`contracted_adjoint::refusal`). The pass is compiled for 1 to 8, 12 and 16 random effects (issue
+#502, `contracted_adjoint::compiled_for`): each width is one more copy of the solve, so a width between
+is refused by name, and `validation/contracted_adjoint_width/` holds what each costs. Declared initial states and state assignments are in it (#480): their
 expressions are walked and swept back at the start and at each reset, by `initial_state`'s own
 instants and rules; an equilibrated start is refused. The default stays `forward`, byte-identical. Its two rules: the
 gradient's weight is never differentiated (`the_inverse_hessian_is_a_held_weight`), and a step decision

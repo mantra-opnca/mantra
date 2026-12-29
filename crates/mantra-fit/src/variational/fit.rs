@@ -164,6 +164,9 @@ struct Finished<'a> {
     prior_started_subjects: Vec<SubjectUpdateFailure>,
     encoder: Option<AmortizedEncoder>,
     gap: Option<AmortizationGap>,
+    /// The finding of a run declared to go on with fewer subjects than Omega has coordinates
+    /// (issue #502).
+    few_subjects: Option<String>,
 }
 
 /// What one iteration did.
@@ -785,6 +788,12 @@ fn fit_in_region(
     if crate::run_context::asks_population_size(OptimizerKind::Variational, config, initial) {
         crate::run_context::validate_population_size(initial, population, config)?;
     }
+    let few_subjects =
+        if crate::run_context::asks_population_size(OptimizerKind::Variational, config, initial) {
+            crate::run_context::fewer_subjects_diagnostic(initial, population, config)?
+        } else {
+            None
+        };
     let uses_closed_form = matches!(
         rules.schedule,
         VariationalSchedule::Alternating {
@@ -877,6 +886,7 @@ fn fit_in_region(
                 prior_started_subjects: Vec::new(),
                 encoder: Some(trained.encoder),
                 gap: trained.gap,
+                few_subjects,
             },
             &rules,
             gradient_route,
@@ -1024,6 +1034,7 @@ fn fit_in_region(
             prior_started_subjects,
             encoder: None,
             gap: None,
+            few_subjects,
         },
         &rules,
         gradient_route,
@@ -1078,6 +1089,7 @@ fn close(
         prior_started_subjects,
         encoder,
         gap,
+        few_subjects,
     } = finished;
     let (population, policy, k) = (objective.population, objective.policy, objective.k);
     let name = rules.objective_name();
@@ -1143,6 +1155,7 @@ fn close(
     if encoder.is_some() {
         boundary_diagnostics.extend(unread_coordinates(&point, rules.family, k));
     }
+    boundary_diagnostics.extend(few_subjects);
     let failed_trials: usize = trace.iter().map(|t| t.failed_trials).sum();
     if failed_trials > 0 {
         boundary_diagnostics.push(format!(

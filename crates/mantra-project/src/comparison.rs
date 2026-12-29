@@ -352,6 +352,10 @@ pub struct Settings {
     pub conditional_hessian_flag_below: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub covariance_pivot_floor: Option<f64>,
+    /// Whether the fit was declared to run with fewer subjects than Omega has free coordinates
+    /// (issue #502).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_fewer_subjects_than_omega_coordinates: bool,
     pub fixed_effect_metric: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_iterations: Option<u64>,
@@ -1575,6 +1579,8 @@ pub fn settings(fit: &LoadedFit, marginal: &str) -> Settings {
             .unwrap_or_else(|| enum_word(&mantra_fit::LatentCoordinates::default())),
         conditional_hessian_flag_below: config.and_then(|c| c.conditional_hessian_flag_below),
         covariance_pivot_floor: config.and_then(|c| c.covariance_pivot_floor),
+        allow_fewer_subjects_than_omega_coordinates: config
+            .is_some_and(|c| c.allow_fewer_subjects_than_omega_coordinates),
         fixed_effect_metric: config
             .map(|c| enum_word(&c.fixed_effect_metric))
             .unwrap_or_else(|| enum_word(&mantra_fit::FixedEffectMetric::default())),

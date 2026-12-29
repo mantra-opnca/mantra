@@ -513,6 +513,11 @@ struct ConditionalHessianAuditArgs {
     /// that meets it says so in its trace and boundary diagnostics.
     #[arg(long, value_name = "FRACTION")]
     covariance_pivot_floor: Option<f64>,
+    /// Fit with fewer subjects than Omega has free coordinates, which is refused by default: the
+    /// data do not determine such a covariance. The fit says so in its boundary diagnostics and
+    /// its uncertainty is not qualified.
+    #[arg(long)]
+    allow_fewer_subjects_than_omega_coordinates: bool,
 }
 
 // The saddle audit of a plain `fit` (issue #286, `docs/saddle-audit.md`): an analysis request,
@@ -3779,6 +3784,7 @@ impl<'a> FitFlags<'a> {
                 && self.latent_coordinates == "centered"
                 && self.audit.conditional_hessian_flag_below.is_none()
                 && self.audit.covariance_pivot_floor.is_none()
+                && !self.audit.allow_fewer_subjects_than_omega_coordinates
                 && self.marginal.agq_nodes.is_none()
                 && self.marginal.agq_grid_factor.is_none()
                 && self.marginal.agq_anchor.is_none()
@@ -3820,6 +3826,9 @@ impl<'a> FitFlags<'a> {
             stopping: self.stopping.policy()?,
             conditional_hessian_flag_below: self.audit.conditional_hessian_flag_below,
             covariance_pivot_floor: self.audit.covariance_pivot_floor,
+            allow_fewer_subjects_than_omega_coordinates: self
+                .audit
+                .allow_fewer_subjects_than_omega_coordinates,
             marginal_approximation: self.marginal.approximation()?,
             saddle_audit: self.saddle.request()?,
             population_objective,

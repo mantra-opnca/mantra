@@ -18,6 +18,57 @@ fn fitting_a_dense_omega_from_fewer_subjects_than_free_parameters_is_an_explicit
     assert!(error.to_string().contains("not well-posed"));
 }
 
+/// Issue #502: the refusal above is lifted by its declaration and by nothing else. A fit that
+/// only ignored the check would give this result without the finding; one that dropped the
+/// finding where the population is large enough would name it on the second fit too.
+#[test]
+fn a_declared_fit_with_fewer_subjects_than_omega_coordinates_runs_and_says_so() {
+    let few = synthetic_population(TRUTH_CL, TRUTH_V, &ETAS[..1], TRUTH_SIGMA_ADD, &NOISE_UNITS);
+    let initial = perturbed_initial_model();
+    let policy = RuntimePolicy::default();
+    let declared = FitConfig {
+        allow_fewer_subjects_than_omega_coordinates: true,
+        max_iterations: 3,
+        ..FitConfig::default()
+    };
+    let named = |result: &FitResult| {
+        result
+            .boundary_diagnostics
+            .iter()
+            .filter(|line| line.starts_with("fewer_subjects_than_omega_coordinates:"))
+            .count()
+    };
+    let result = fit_euclidean(&initial, &few, &policy, &declared).unwrap();
+    assert_eq!(named(&result), 1, "{:?}", result.boundary_diagnostics);
+    let line = result
+        .boundary_diagnostics
+        .iter()
+        .find(|line| line.starts_with("fewer_subjects"))
+        .unwrap();
+    assert!(
+        line.contains("1 subjects and 3 free Omega"),
+        "the counts are the refusal's: {line}"
+    );
+    // With subjects enough the declaration changes nothing: the same bytes, and no finding.
+    let enough = truth_population();
+    let plain = FitConfig {
+        max_iterations: 3,
+        ..FitConfig::default()
+    };
+    let with = fit_euclidean(&initial, &enough, &policy, &declared).unwrap();
+    let without = fit_euclidean(&initial, &enough, &policy, &plain).unwrap();
+    assert_eq!(named(&with), 0);
+    assert_eq!(with.objective.to_bits(), without.objective.to_bits());
+    assert_eq!(with.boundary_diagnostics, without.boundary_diagnostics);
+    // The declaration is part of the request, and absent from one that does not make it.
+    assert!(serde_json::to_string(&declared)
+        .unwrap()
+        .contains("allow_fewer_subjects_than_omega_coordinates"));
+    assert!(!serde_json::to_string(&plain)
+        .unwrap()
+        .contains("allow_fewer_subjects"));
+}
+
 /// Regression coverage for issue #114: `run_descent`'s (and `bfgs.rs`'s/`rbfgs.rs`'s)
 /// objective-plateau stopping check used to set `converged = true` from a tiny accepted-step
 /// objective decrease alone, with no requirement that the gradient actually be small — an

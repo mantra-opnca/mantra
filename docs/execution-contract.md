@@ -871,10 +871,19 @@ gradient on the same stepper to rounding, at any solver tolerance.
   product, and no matrix. The steps agree to the asymmetry that forming the matrix takes off, not to
   the bit. It is declared, never chosen by size.
   `validation/contracted_curvature/` holds the predeclared comparison and its decision.
-- **What it covers.** One Gaussian subject-level random-effect block of at most six effects, one
+- **What it covers.** One Gaussian subject-level random-effect block of 1 to 8, 12 or 16 effects, one
   `generic_ode` on the integrator under `tsit45_jet` or `vern7_jet`, smooth dynamics and outputs, and
   continuous endpoints scored record by record; boluses, fixed-rate infusions and resets at recorded
   times; step-valued series covariates; declared initial states and state assignments.
+- **Widths** (issue #502, `validation/contracted_adjoint_width/`). The forward solve carries the
+  random effects' second-order jets as fixed-size arrays, so the pass is compiled once for each
+  width: 1 to 6 as before, with the same bytes, and 7, 8, 12 and 16
+  (`contracted_adjoint::compiled_for`). A plan of 9 to 11, 13 to 15 or more than 16 effects is
+  refused by name before anything runs. The curvature and the device batch do not dispatch on the
+  width. A whole fit at such a width on a few subjects also meets `mantra-fit`'s rule that a
+  population have as many subjects as Omega has free coordinates; the declared way on is
+  `--allow-fewer-subjects-than-omega-coordinates` (`FitConfig::allow_fewer_subjects_than_omega_coordinates`),
+  which the result names in its boundary diagnostics.
 - **Declared state values** (issue #480). A start, or a reset, that reads the parameters or the random
   effects is a function of them like any other: its expression is walked forward on the random
   effects' second-order jets at the state start and at each reset, and its transpose takes what the

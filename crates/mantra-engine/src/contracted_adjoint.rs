@@ -41,7 +41,17 @@ use crate::{ConditionalJoint, Prediction};
 pub mod batch;
 
 /// The most random effects the pass is compiled for.
-pub const MAX_RANDOM_EFFECTS: usize = 6;
+pub const MAX_RANDOM_EFFECTS: usize = 16;
+
+/// The widths above six the pass is compiled for (issue #502,
+/// `validation/contracted_adjoint_width/`): every width costs a copy of the solve, so the ones
+/// between are refused by name.
+pub const WIDE_RANDOM_EFFECTS: [usize; 4] = [7, 8, 12, 16];
+
+/// Whether the pass is compiled for `q` random effects.
+pub fn compiled_for(q: usize) -> bool {
+    (1..=6).contains(&q) || WIDE_RANDOM_EFFECTS.contains(&q)
+}
 
 /// Why the pass does not cover `model` under `solver`, or `None` where it does. A subject's own
 /// records can still be refused, by name, when it is solved.
@@ -50,9 +60,9 @@ pub fn refusal(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> O
     if q == 0 {
         return Some("the plan has no random effect".into());
     }
-    if q > MAX_RANDOM_EFFECTS {
+    if !compiled_for(q) {
         return Some(format!(
-            "the plan has {q} random effects and the pass is compiled for at most \
+            "the plan has {q} random effects and the pass is compiled for 1 to 6, 7, 8, 12 and \
              {MAX_RANDOM_EFFECTS}"
         ));
     }
@@ -392,6 +402,10 @@ impl ContractedAdjoint {
             4 => solve.run::<4, 15, 6>(directions),
             5 => solve.run::<5, 21, 7>(directions),
             6 => solve.run::<6, 28, 8>(directions),
+            7 => solve.run::<7, 36, 9>(directions),
+            8 => solve.run::<8, 45, 10>(directions),
+            12 => solve.run::<12, 91, 14>(directions),
+            16 => solve.run::<16, 153, 18>(directions),
             q => Err(refused(&format!("{q} random effects"))),
         }
     }

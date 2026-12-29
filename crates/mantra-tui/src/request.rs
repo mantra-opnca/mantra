@@ -897,6 +897,15 @@ impl Request {
                     Some(value) => push(format!("  {:<31} {value}", key.replace('_', " "))),
                 }
             }
+            // Shown only where it was declared (issue #502): the default is the refusal.
+            if fit
+                .configuration
+                .get("allow_fewer_subjects_than_omega_coordinates")
+                .and_then(serde_json::Value::as_bool)
+                == Some(true)
+            {
+                push("  fewer subjects than Omega coordinates  declared".into());
+            }
         }
         push(String::new());
         push("RESULT".into());

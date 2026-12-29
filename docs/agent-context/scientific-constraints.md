@@ -237,6 +237,15 @@ or `fit-pipeline` ends in a named error, the fit is kept with `uncertainty_unava
 (`fit::record_parameter_uncertainty`, `record_uncertainty_for`; never qualified), exit 0, a `partial`
 bundle with the failure counted and an `uncertainty_unavailable` progress count; a request the step
 would refuse alone is refused before the fit (`check_uncertainty_request_before_fit`).
+A single-level fit with fewer subjects than Omega has free log-Cholesky coordinates is refused before
+its first evaluation (`mantra-fit`'s `validate_population_size`; a proper inverse-Wishart prior on
+every Omega coordinate lifts it, and so do the stages `asks_population_size` names). The declared way
+on is an analysis request (issue #502, `FitConfig::allow_fewer_subjects_than_omega_coordinates`,
+`--allow-fewer-subjects-than-omega-coordinates`): it removes that refusal and nothing else, the default
+is byte-identical, and a fit that needed it carries a `fewer_subjects_than_omega_coordinates` line in
+its boundary diagnostics, so its uncertainty is never qualified. The covariance pivot floor still
+bounds the search. It is never set from a numerical failure, and a neural ODE with many random effects
+on a few subjects (issue #500) is what it is for.
 A plan with no estimated coordinate (every parameter held, as a simple hypothesis is; issue #382,
 `mantra-fit`'s `no_estimated_coordinate.rs`, `estimated_coordinate_names` the one count, which
 `information_criteria` reads too) is one evaluation under every marginal optimizer, single-level

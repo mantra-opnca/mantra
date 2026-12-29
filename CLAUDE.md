@@ -93,7 +93,8 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
   bits; `vern7_jet` and `--generic-ode-backend affine_split` (#437, a feed-forward affine block
   in closed form) are declared.
   The contracted adjoint (#455, `--ode-gradient contracted_adjoint`) is declared: the Laplace
-  gradient, and its Hessian by tangents, by one backward sweep per subject, for many weights.
+  gradient, and its Hessian by tangents, by one backward sweep per subject, for many weights;
+  1 to 8, 12 or 16 random effects (#502, `validation/contracted_adjoint_width/`), others refused.
 
 Analysis requests and research capabilities:
 
@@ -199,6 +200,9 @@ Numerical rules that have each cost a defect (issue; evidence under `validation/
 - **Uncertainty** (#106, #297, `uncertainty_failure`): every provider factors its metric with no
   ridge first and reports `metric_spectrum`; only a full-rank metric is qualified. A fit is never
   lost to its uncertainty (#323): the fit is kept with `uncertainty_unavailable`.
+- **Small populations** (#502): a fit with fewer subjects than Omega has free coordinates is refused
+  by name; `--allow-fewer-subjects-than-omega-coordinates` is the declared way on, named in the
+  result's boundary diagnostics, its uncertainty never qualified.
 - **Line search**: `armijo_c1` defaults to `1e-2`; a quasi-Newton state with no pair steps at most
   one chart unit (#331).
 - **Saddle audit** (#286, `docs/saddle-audit.md`): opt-in, byte-identical when off.

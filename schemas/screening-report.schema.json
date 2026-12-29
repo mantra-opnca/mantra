@@ -18191,6 +18191,10 @@
       "additionalProperties": false,
       "description": "The analysis requests a fit ran under, as recorded in its result and configuration.",
       "properties": {
+        "allow_fewer_subjects_than_omega_coordinates": {
+          "description": "Whether the fit was declared to run with fewer subjects than Omega has free coordinates\n(issue #502).",
+          "type": "boolean"
+        },
         "conditional_hessian_flag_below": {
           "format": "double",
           "type": [

@@ -63,6 +63,15 @@ pub struct FitConfig {
     /// a covariance below it are not refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub covariance_pivot_floor: Option<f64>,
+    /// Whether the fit runs with fewer subjects than Omega has free coordinates (issue #502). By
+    /// default such a fit is refused before its first evaluation
+    /// ([`crate::validate_population_size`]): its covariance is not determined by the data and a
+    /// search can follow a variance to zero. An analysis request: declaring it removes that
+    /// refusal and nothing else, the fit says so in its boundary diagnostics, so its uncertainty
+    /// is never qualified, and the covariance pivot floor still bounds the search. The default is
+    /// `false` and serializes to nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_fewer_subjects_than_omega_coordinates: bool,
     /// The coordinates `JointSimultaneous` carries each subject's random effects in (issue #282).
     /// An analysis request: it is the parameterization the joint step is taken in, which changes
     /// the path of the fit and what it can converge to at a singular covariance, not what is
@@ -200,6 +209,7 @@ impl Default for FitConfig {
             marginal_approximation: MarginalApproximation::default(),
             conditional_hessian_flag_below: None,
             covariance_pivot_floor: None,
+            allow_fewer_subjects_than_omega_coordinates: false,
             latent_coordinates: LatentCoordinates::default(),
             trust_region_step: Default::default(),
             block_schedule: None,

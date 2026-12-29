@@ -801,6 +801,9 @@ pub(crate) fn finalize_result(
     boundary_diagnostics.extend(crate::chart::covariance_pivot_floor_diagnostic(
         config.covariance_pivot_floor()?,
     ));
+    boundary_diagnostics.extend(crate::run_context::fewer_subjects_diagnostic(
+        &model, population, config,
+    )?);
     let closure_unconverged = closure_unconverged_subjects();
     if !closure_unconverged.is_empty() {
         boundary_diagnostics.push(format!(
